@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installHost } from "../../../lib/core/session/index.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { meshTransport } from "../../../lib/mesh/node-transport.ts";
 
 let root: string;
@@ -78,7 +79,7 @@ async function nodes(...realms: string[]): Promise<void> {
 		});
 		servers.push(server);
 		await new Promise<void>((done) =>
-			server.listen(join(folder, `${realm}.sock`), done),
+			server.listen(socketName(join(folder, `${realm}.sock`)), done),
 		);
 	}
 }

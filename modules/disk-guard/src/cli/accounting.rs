@@ -59,10 +59,6 @@ pub(super) fn help() -> Help {
             Exit::TryAgain,
             "a count of the disk is under way, or a balance is moving it",
         )
-        .exit(
-            Exit::Unavailable,
-            "--count was asked of a disk that isn't Btrfs",
-        )
 }
 
 /// A share of a whole, to a tenth of a percent.
@@ -151,18 +147,16 @@ fn peaks_in_words(peaks: &Peaks) -> Option<String> {
 }
 
 /// What a count of the disk `path` is on, asked by hand, says of the
-/// `error` it ended with. A disk of another kind, and a count already
-/// under way, are told by what the count says and not by the kind of
-/// error, which a call beneath a real count gives too, as where the
-/// kernel doesn't offer it or a file's lease refuses its open: that one
-/// is a count that failed, as the guard's own by night says it.
+/// `error` it ended with. A count already under way is told by what
+/// the count says and not by the kind of error, which a call beneath a
+/// real count gives too, as where a file's lease refuses its open: that
+/// one is a count that failed, as the guard's own by night says it.
 #[must_use]
 pub fn uncounted(error: &std::io::Error, path: &Path) -> Failure {
     use crate::counting::said::Answer;
     match crate::counting::said::answer(error) {
-        Some(Answer::AnotherKind) => return Failure::new(Exit::Unavailable, error.to_string()),
         Some(Answer::UnderWay) => return Failure::new(Exit::TryAgain, error.to_string()),
-        Some(Answer::NoRoot) | None => {}
+        Some(Answer::AnotherKind | Answer::NoRoot) | None => {}
     }
     match error.kind() {
         std::io::ErrorKind::ResourceBusy => Failure::new(
@@ -201,7 +195,14 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     }
 }
 
-/// A Btrfs disk counted by its trees.
+/// Why a Btrfs disk whose trees can't be reached isn't walked in their
+/// place.
+#[cfg(target_os = "linux")]
+const UNREACHED: &str = "its Btrfs trees can't be reached from here, and a walk in their \
+                         place would count what its subvolumes share in each class";
+
+/// A Btrfs disk counted by its trees, and a disk of another kind, which
+/// keeps none a count could read, by a walk of each class's roots.
 #[cfg(target_os = "linux")]
 fn counted(
     env: &Env,
@@ -218,18 +219,31 @@ fn counted(
     // takes no path that passes through one, since by night whoever
     // owns a folder on the way to a root could aim it anywhere.
     let real = std::fs::canonicalize(path)?;
-    crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false)
+    match crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false) {
+        Err(error) if crate::counting::said::is_another_kind(&error) => {
+            // A Btrfs disk whose trees can't be reached, as where its
+            // sysfs isn't mounted, is answered as another kind too.
+            if rustix::fs::statfs(&real).is_ok_and(|said| crate::linux::is_btrfs(&said)) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    UNREACHED,
+                ));
+            }
+            crate::walked::disk(&real, classes, &swaps, "the machine's guard", &|| false)
+        }
+        counted => counted,
+    }
 }
 
-/// Anywhere else no disk keeps trees a count could read, so each
-/// class's roots are walked.
+/// On a Mac no disk keeps trees a count could read, so each class's
+/// roots are walked.
 #[cfg(target_os = "macos")]
 fn counted(
     _env: &Env,
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    crate::walked::disk(path, classes, "the machine's guard", &|| false)
+    crate::walked::disk(path, classes, &[], "the machine's guard", &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and

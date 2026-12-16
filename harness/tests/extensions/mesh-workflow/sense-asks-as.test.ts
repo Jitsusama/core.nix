@@ -142,9 +142,11 @@ it("names a change's, Slack's, a calendar's and the calls' units and fields in i
 	);
 	// The one unit a machine may be told where the calendar itself
 	// stays on the machine that reads it: a cell there that is told only
-	// of `calendar/WORD/events` asks for what its node refuses.
+	// of `calendar/WORD/events` asks for what its node refuses. Its
+	// third word is said with what to do on it: a cell that read
+	// `unknown` as `no` would interrupt a meeting nobody could see.
 	expect(words).toMatch(
-		/its fields: near \(yes\|no: .*\), since \(.*\)\. The calls/,
+		/its fields: near \(yes\|no\|unknown: .*unknown where the calendar couldn't be read, which is held to as yes is\), since \(.*\)\. The calls/,
 	);
 	// And the calls' (its modules/call-transcripts/senses.json).
 	expect(words).toMatch(

@@ -223,7 +223,7 @@ opens itself, which never took a proxy.
   role names a box that plays to a screen. The answer stays as
   `detail.airplay`, but for the keys it pairs with and the address it
   was asked from. What it's playing and its volume are said only to a
-  paired device, and pairing waits on Joel's yes, so none is asked.
+  paired device (HomeKit Accessories).
 - A Samsung TV: each device eero lists with Samsung as its maker and
   generic or media streamer as its kind, at the address eero gives, so
   a box eero places as a phone, tablet or computer isn't asked. A box
@@ -461,11 +461,11 @@ while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
 network with `away` true, `last_on` when its source last saw it (an RFC
 3339 time or null), its maker and model as its figures and a null
-`network`, since the network holds no entry for one away. eero's fold,
-so every reader, leaves out one a device on the network holds by its
-id, or by the hardware address its id names, in any case, as the home
-page does, and the later of one listed twice; a dock's address holds
-nothing. `home devices NAME` of one away is refused
+`network`, since the network holds no entry for one away. eero's fold
+leaves out one an eero device holds by its id, or by the hardware
+address its id names, in any case, and says one listed twice once, at
+its later time; Home and the home page leave out one any device holds;
+a dock's address holds nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -655,13 +655,14 @@ offers `power standby` again, never the bare key or a wake.
   listed again only while some id went unasked or failed for a
   reason that may pass (a timeout, a 5xx, a 408, a 425 or a 429), never
   one refused or answered otherwise at every id. Still silent, it fails as
-  its page said: on, offering `apps` again; another hardware address, as
-  maybe not the TV (a cabled TV gives its Wi-Fi one); else `wake`. One
-  that says some lists them, and says how many ids net didn't learn
-  either way of, refused, cut short or not reached in time. Away from
-  home nothing is asked. They're said with
-  the app on screen first, then those running, then the rest by name.
-  An app not in the list isn't found.
+  its page said: on, offering `apps` again, or refused if each app was,
+  for good; another hardware address (a cabled TV's Wi-Fi one) or
+  standby, `wake`; no power, its look; this machine's network down,
+  said so. One that says some lists them, and says how many ids net
+  didn't learn either way of, refused, cut short or not reached in time.
+  Away, nothing is asked. They're said with the app on screen first,
+  then those running, then the rest by name. An app not in the list
+  isn't found.
 - `apps open APP` and `apps close APP` (`television/open.rs`) take no
   channel and no Allow either: the same page opens its app on a POST and
   closes it on a DELETE. Away from home, by the record, nothing is
@@ -800,9 +801,8 @@ the key net keeps won't open, which pairing anew mends. Nothing is
 offered where verify's answer is HTTP but unlike HAP, at any step, or
 a key net draws afresh failed; inside the session the answer is the
 proven accessory's, so one unlike HAP there is a refusal to forget.
-An answer in the clear that isn't HTTP (a line opening `HTTP/` and a
-version's number, then a status of three digits from 100, spaced by
-spaces or tabs) reads as a broken connection; one inside the session
+An answer in the clear that isn't HTTP (`HTTP/`, a version, then a
+three-digit status from 100, spaced by blanks) reads as broken; one inside the session
 that opened under its key yet won't read as HTTP net holds came from
 the proven accessory, which may have forgotten before answering, so
 it's said as unreadable, naming the accessory, and asked again. A
@@ -816,8 +816,8 @@ screen, are said as what answered at its address says at pair-setup
 and verify, since nothing may have proved itself before M2, and M4,
 which comes after the accessory's proof, travels in the clear; at
 remove-pairing, inside the session, each is said as the error it is,
-since pair's reading of it can't be true of an accessory that has
-just taken this machine's pairing. An advert is unproven mDNS, so
+since pair's reading can't hold for an accessory that just took this
+machine's pairing. An advert is unproven mDNS, so
 what it says of pairing is said as the advert's word. Its `sf` is HAP's
 status flags, a number whose lowest bit says it's paired with nothing,
 so `sf=1` and `sf=5` (a fault found) are open; one whose bit is clear
@@ -838,23 +838,20 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
 `humidity`, `running`, `mode`, `target_c`, `heat_below_c`,
 `cool_above_c`, `sensors`) under `--json`.
 
-- An accessory picks a new port at each start, and says it only over
-  mDNS, so each act first asks the accessory's own address on 5353 from
-  a port of net's, with the unicast-answer bit set, rather than asking
-  224.0.0.251, whose answers a firewall may drop (`discover.rs`). Its
-  TXT says whether it's open to pairing (`sf`'s lowest bit), and may
-  come in a datagram apart from the SRV, so the two are joined by
-  their instance's name, the instance whose SRV came first being the
-  accessory's, and nothing else being kept once it is. Only pair reads
-  the TXT (`advert`), so only pair waits for it, asking that instance's
-  TXT by its name as written beside every instance at each round
-  after, two rounds at least; verify, and every act after it, ends its
-  ask at the port (`listening`). An ask is four rounds of half a
-  second, or up to six where the SRV comes late, each read waiting
-  only what's left of its round. A datagram is taken as the
-  accessory's by its source address alone, so a forger on the link who
-  answers first can refuse a pair or miss a read, but never pairs, as
-  pair-setup and verify prove the accessory.
+- An accessory picks a new port at each start and says it only over
+  mDNS, so each act asks the accessory's own address on 5353 from a
+  port of net's, unicast-answer bit set, rather than 224.0.0.251, whose
+  answers a firewall may drop (`discover.rs`). Its TXT says whether
+  it's open to pairing (`sf`'s lowest bit) and may come apart from the
+  SRV, so the two are joined by instance name, the first SRV's
+  instance being the accessory's and nothing else kept once it is.
+  Only pair reads the TXT (`advert`) and waits for it, asking it by
+  name at each round after, two rounds at least; verify and every act
+  after it end at the port (`listening`). An ask is four half-second
+  rounds, six where the SRV comes late, each read waiting only what's
+  left of its round. A datagram is the accessory's by its source
+  address alone, so a forger on the link can refuse a pair or miss a
+  read, but never pairs: pair-setup and verify prove the accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -873,6 +870,10 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   accessory, by its hardware address. The code is never kept.
 - An Apple TV pairs the same way over Companion Link (`src/companion/`),
   its four-digit code shown once asked, kept under `net/apple-tv/`.
+  Paired, `press`, `apps`, `apps open` and `power` go over its sealed
+  session (`remote.rs`). No app is said running (null); an open answers
+  `net.launched/1`, confirming nothing; `power` presses its wake or
+  sleep key, heard once `FetchAttentionState` agrees.
 - A thermostat is the `/accessories` answer's Thermostat service (`4A`),
   every type read in HAP's short form (`thermostat.rs`); an accessory
   with a temperature or occupancy sensor and no thermostat is a room
@@ -1089,12 +1090,12 @@ leaves within the week; that is eero's doing as seen, not net's. A
 record with a `game-console` role can't be read by a net from before
 the role, which says so (69) until its daemon writes the record anew.
 
-- `net`: how each source answers and how long ago, how many devices do
+- `net status`, as `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
   under Worth a Look, the ceilings under The Internet, since they're the
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
-  busiest hour, and the commands that go further.
+  busiest hour.
 - `net` also names each game console off the network, with how long
   ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and

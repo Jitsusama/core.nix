@@ -11,7 +11,7 @@ use crate::hold::Held;
 use crate::node::Shared;
 use crate::node::asking_hold;
 use crate::node::starts::Kept;
-use crate::placement::Need;
+use crate::placement::{FenceKind, Need};
 use crate::store::Store;
 use crate::wire::{Asked, Maker, Model, Started, Typed, Unattended};
 
@@ -234,21 +234,27 @@ pub(in crate::node::worker) fn told(kept: Option<&Kept>) -> Told {
 /// its asker's hold as one begun beside. Where none was present
 /// within its patience, or more than one says that hold, it says no
 /// address; the word is left out then, as a node from before it
-/// leaves it.
+/// leaves it. With them it says the `fence` this node declared for
+/// the lane's start, which the machine that begins the lane runs it
+/// in or refuses, so its asker knows what the lane can't reach that
+/// its own hold can: this node's word of what it asked, and no word
+/// of that machine's.
 #[derive(Debug, Serialize)]
 pub(in crate::node::worker) struct Lane {
     machine: String,
     held: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     address: Option<String>,
+    fence: FenceKind,
 }
 
-impl From<Started> for Lane {
-    fn from(started: Started) -> Self {
+impl From<(Started, FenceKind)> for Lane {
+    fn from((started, fence): (Started, FenceKind)) -> Self {
         Self {
             machine: started.machine,
             held: started.held,
             address: started.address,
+            fence,
         }
     }
 }

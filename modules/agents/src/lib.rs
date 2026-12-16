@@ -98,6 +98,7 @@
 //! - `causes`: why Health can't say Spec or Asked For, for its drawer.
 //! - `footprint`: the place Footprint, what the whole takes of its machines.
 //! - `node_cost`: what the node itself takes of each machine, in Footprint.
+//! - `delivered`: what a cell's own quest delivered, on its page.
 //! - `node`: the node followed, every kind of record Agents reads of it.
 //! - `measured`: the node's machines and the agents' holds, as last told.
 //! - `holds`: what each held session takes of this machine, by its scope.
@@ -125,6 +126,7 @@ pub mod closed;
 pub mod closed_row;
 #[cfg(test)]
 pub mod contract;
+pub mod delivered;
 pub mod desk;
 pub mod drawer;
 pub mod feedback;

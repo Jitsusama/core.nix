@@ -5931,6 +5931,49 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // One its session holds for its wake says it is parked and that his answer
+        // wakes it: at its side, in its drawer, on its words' prompt and on the foot
+        // his answer leaves. On its way back it says it is waking. One whose record
+        // says no `parked`, where no wake can happen, is as any unheard one, as every
+        // case above holds. Said as unheard, a parked session's ask read as one to
+        // wait out, though it waits on him alone (DM2UB0's shape, 2026-12-16).
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: true })];
+        const parkedGone = goneRow();
+        const parkedFacts = (parkedGone?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        const parkedOwn = parkedGone?.verbs()[2]?.ask;
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        parkedGone?.verbs()[0].run();
+        const parkedFoot = theLauncher.said[0][0];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an ask its parked session holds says it is parked and that his answer wakes "
+            + "it: on its row, in its drawer, on its words' prompt and on his answer's foot",
+            parkedGone !== undefined && parkedGone !== gone
+                && parkedGone.side === "parked \u00b7 your answer wakes it"
+                && JSON.stringify(parkedFacts.slice(-1))
+                    === JSON.stringify([["Session", "parked \u00b7 your answer wakes it"]])
+                && parkedOwn === "your answer \u00b7 its session wakes to take it"
+                && parkedFoot === "North kept \u00b7 its session wakes to take it"
+                && JSON.stringify(actsOf(parkedGone)) === JSON.stringify(actsOf(gone)),
+            JSON.stringify([parkedGone?.side, parkedFacts.slice(-1), parkedOwn, parkedFoot,
+                actsOf(parkedGone ?? { verbs: () => [] })]));
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
+        const wakingGone = goneRow();
+        expect("one held by a session on its way back says it is waking, his answer taken there",
+            wakingGone !== parkedGone
+                && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
+                && wakingGone?.verbs()[2]?.ask
+                    === "your answer \u00b7 its session wakes to take it",
+            JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
+        // A mark that is no word of the daemon's is no word: the row is an unheard one.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: "yes" })];
+        const misparked = goneRow();
+        expect("a parked that is neither true nor false says the session isn't heard",
+            misparked?.side === "its session isn't heard just now"
+                && misparked?.verbs()[2]?.ask
+                    === "your answer \u00b7 kept until its session is heard again",
+            JSON.stringify([misparked?.side, misparked?.verbs()[2]?.ask]));
         // As Super+N's letter it is said from that record too, the only place it
         // stands: named for its session, saying its line and what led to it, each
         // answer below saying what follows it, and held still, with no session
@@ -6494,6 +6537,7 @@ ShellRoot {
         answersInPlace(forYou);
         nextLetterOpens(toDo);
         answeredLetterGoes();
+        answeredAskStandsUncounted(forYou);
         letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
@@ -8056,6 +8100,48 @@ ShellRoot {
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];
+    }
+
+    // For You's row for an ask he has answered, the node having put his answer, says so
+    // and that its session is yet to take it, and the ask is counted no more in what needs
+    // him, at For You's head or in who waits on his answer, by the test the pile leaves it
+    // on (E6N55C, 2026-12-16: "his count is one number everywhere, so Needs You must not
+    // list one more than the pile for those seconds"); one only sent, or one its session
+    // took nothing of, is counted and says what it takes as before.
+    function answeredAskStandsUncounted(forYou) {
+        const stood = Sessions.wanting;
+        const counts = () => [now.needsNow, now.toDoCount, ForYouHolds.asks];
+        Sessions.wanting = [];
+        const bare = counts();
+        Sessions.wanting = [{ address: "WANTH", title: "Session H",
+            presence: { session: "s-WANTH", addresses: ["WANTH"],
+                wants: { kind: "question", since: "2026-11-12T07:00:00Z", said: "Push it?" } } }];
+        agents.wants = { WANTH: { answers: { want: "question@2", own: true,
+            choices: [{ value: "yes", label: "Yes", description: "", recommended: true }] } } };
+        agents.asked = { WANTH: "Push it?" };
+        const his = fields => ({ WANTH: [Object.assign({ want: "question@2",
+            at: "2026-11-12T07:20:00.000Z", words: "Yes" }, fields)] });
+        const says = () => counts().map((count, at) => count - bare[at]).concat(
+            [forYou().find(row => row.key === "on:waiting:want:WANTH")?.side ?? "no row"]);
+        const asking = says();
+        agents.answeredTo = his({ stage: "sent" });
+        const sent = says();
+        agents.answeredTo = his({ stage: "answered" });
+        const put = says();
+        agents.answeredTo = his({ stage: "answered", untaken: true });
+        same("an ask he has answered is counted and says what it takes while his answer is "
+            + "only sent; once the node has put it the row stands, saying it is answered "
+            + "and waits for its session, counted in nothing that needs him; and it is "
+            + "counted again where its session took nothing of his answer",
+            [asking, sent, put, says()],
+            [[1, 1, 1, "needs your answer \u00b7 1 choice"],
+                [1, 1, 1, "needs your answer \u00b7 1 choice"],
+                [0, 0, 0, "answered \u00b7 waiting for its session"],
+                [1, 1, 1, "needs your answer \u00b7 1 choice"]]);
+        Sessions.wanting = stood;
+        agents.answeredTo = {};
+        agents.wants = {};
+        agents.asked = {};
     }
 
     // A letter's head as it's laid (launcher/Letter.qml): what led to it in three lines

@@ -4085,7 +4085,7 @@ impl<S: Store> End<S> {
             Frame::Ended { session } => self.hear_ended(&session)?,
             Frame::Away { since, sessions } => self.hear_away(since, sessions),
             Frame::Back { at } => self.hear_back(at),
-            Frame::Bidding { bidding } => self.take_bidding(bidding),
+            told @ (Frame::Bidding { .. } | Frame::Arrangement { .. }) => self.take_said(told),
             // What is said of a quest is let go while none is carried
             // with the other end, an ask among it, so this arm stands
             // ahead of the paced one.
@@ -4352,7 +4352,7 @@ impl<S: Store> End<S> {
             | Frame::Patch { .. }
             | Frame::Ended { .. }
             | Frame::Away { .. }
-            | Frame::Back { .. } | Frame::Bidding { .. }
+            | Frame::Back { .. } | Frame::Bidding { .. } | Frame::Arrangement { .. }
             | Frame::Share(_)
             | Frame::Machine(_)
             // Kept or let go by what the two machines are to each
@@ -17877,8 +17877,8 @@ mod tests {
             said(&skiff, &recent(5000, "WCJQSG", n), "@20KSI7");
             said(&kestrel, &recent(5000, "20KSI7", n), "@WCJQSG");
         }
-        // A pipe narrower than one message, so neither end can write its
-        // backlog without the other reading.
+        // A pipe narrower than a message; paused, only a deadlock fails.
+        tokio::time::pause();
         apart_since(&skiff, &kestrel, 60_000);
         let _link = linked(&skiff, &kestrel, 64);
         until(&skiff, |store| store.message_ids(0).len() == 2 * many).await;

@@ -596,6 +596,20 @@ in
           ];
         };
       };
+      # His look list, as the to-do daemon keeps it
+      # (modules/to-do/src/stream.rs): the map draws, under the cell that
+      # pointed him at each, the looks that still wait
+      # (modules/mycelium/site/looks.ts). The daemon says a look as its
+      # session's file under one field, so the feed passes that file
+      # whole, its target and choices with it; the map reads its title,
+      # what it says happened or why, how it stands, when it lapses and
+      # the quest that asked, writes each as text and follows no target.
+      # A to-do, and the count of what waits, reach no page: only `look`
+      # is named. It names no act: the map opens and settles no look.
+      to-do = {
+        socket = "daemons/to-do.sock";
+        kinds.look.fields = [ "look" ];
+      };
     }
     // lib.optionalAttrs (roots != null) {
       # The repos daemon's reading, repositories, checkouts, trees and
