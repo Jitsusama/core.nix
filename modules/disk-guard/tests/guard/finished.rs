@@ -1,8 +1,8 @@
-use disk_guard::finished::{Answers, Checkout, Predicate, ask, changed, read};
+use disk_guard::finished::{Answers, Checkout, Predicate, ask, changed, read, tracked_installs};
 use regex_lite::Regex;
 use std::ffi::OsString;
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::time::Duration;
 
@@ -29,7 +29,7 @@ pub(crate) fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8(out.stdout).unwrap().trim().to_owned()
 }
 
-fn repository(dir: &Path) -> String {
+pub(crate) fn repository(dir: &Path) -> String {
     git(dir, &["init", "-q", "-b", "main"]);
     git(dir, &["commit", "-q", "--allow-empty", "-m", "first"]);
     git(
@@ -51,6 +51,88 @@ fn repository(dir: &Path) -> String {
         ],
     );
     git(dir, &["rev-parse", "HEAD"])
+}
+
+/// Whether git tracks a file in `folder` of the checkout at `dir`, asked
+/// now, as a guard that has just started asks.
+pub(crate) fn tracks(dir: &Path, folder: &Path) -> bool {
+    Answers::default().tracks((dir, folder), 0.0, || tracked_installs(dir))
+}
+
+#[test]
+fn git_names_the_files_it_tracks_in_folders_named_as_installs_are() {
+    let dir = tempfile::tempdir().unwrap();
+    let top = dir.path().canonicalize().unwrap();
+    repository(&top);
+    let write = |path: &str| {
+        fs::create_dir_all(top.join(path).parent().unwrap()).unwrap();
+        fs::write(top.join(path), "x").unwrap();
+    };
+    // A fixture committed, a file staged and no more, and an install
+    // nothing tracks beside a file of the checkout's own.
+    write("test/fixtures/rails/node_modules/test_module.js");
+    git(&top, &["add", "-f", "test"]);
+    git(&top, &["commit", "-q", "-m", "a fixture"]);
+    write(".venv/pyvenv.cfg");
+    git(&top, &["add", "-f", ".venv"]);
+    write("web/node_modules/left-pad/index.js");
+    write("web/package.json");
+    git(&top, &["add", "-f", "web/package.json"]);
+    let mut tracked = tracked_installs(&top).unwrap();
+    tracked.sort();
+    assert_eq!(
+        tracked,
+        [
+            top.join(".venv/pyvenv.cfg"),
+            top.join("test/fixtures/rails/node_modules/test_module.js")
+        ],
+        "the files git tracks in the checkout's installs"
+    );
+    assert!(
+        tracks(&top, &top.join("test/fixtures/rails/node_modules")),
+        "a fixture committed"
+    );
+    assert!(tracks(&top, &top.join(".venv")), "staged and no more");
+    assert!(
+        !tracks(&top, &top.join("web/node_modules")),
+        "an install git tracks nothing in"
+    );
+    // A folder git reads no repository in tracks nothing; a repository it
+    // can't read gives no answer, and so keeps every install in it.
+    let loose = tempfile::tempdir().unwrap();
+    fs::create_dir(loose.path().join(".git")).unwrap();
+    assert_eq!(tracked_installs(loose.path()), Some(Vec::new()));
+    fs::write(top.join(".git/index"), "not an index").unwrap();
+    assert_eq!(tracked_installs(&top), None, "an index git can't read");
+    assert!(
+        tracks(&top, &top.join("web/node_modules")),
+        "with no answer"
+    );
+}
+
+#[test]
+fn what_git_tracks_in_a_checkout_is_asked_once_an_hour() {
+    let mut answers = Answers::default();
+    let (dir, folder) = (Path::new("/src/app"), Path::new("/src/app/node_modules"));
+    let asked = std::cell::Cell::new(0);
+    let mut tracks = |now: f64, files: Option<Vec<PathBuf>>| {
+        answers.tracks((dir, folder), now, || {
+            asked.set(asked.get() + 1);
+            files
+        })
+    };
+    let found = [
+        tracks(0.0, Some(vec![folder.join("fixture.js")])),
+        tracks(3_599.0, Some(Vec::new())),
+        tracks(3_600.0, Some(vec![dir.join("web/node_modules/x.js")])),
+        tracks(7_200.0, None),
+    ];
+    assert_eq!(
+        (found, asked.get()),
+        ([true, true, false, true], 3),
+        "whether the folder counted as tracked at each ask, the second within the hour of \
+         the first and the last with no answer, and how many times git was asked"
+    );
 }
 
 #[test]

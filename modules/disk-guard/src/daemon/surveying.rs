@@ -329,7 +329,8 @@ impl Guard {
         let boot = crate::sys::boot(Path::new("/proc/stat"))?;
         let parks = self.parks(&boot, tick);
         let (uses, (short, calm)) = (self.uses_now(), self.short_and_calm(part.is_none()));
-        let (predicates, answers) = (&self.predicates, &mut self.answers);
+        let predicates = &self.predicates;
+        let answers = std::cell::RefCell::new(&mut self.answers);
         // A tree a finished quest cut is finished with it, whatever its
         // branch says: its builds were the quest's. So is one nobody holds
         // any more, its builds having been its holders'. A pid holds its
@@ -354,23 +355,11 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if spending.spends(dir) {
-                return true;
-            }
-            let Some(checkout) = finished::read(dir) else {
-                return false;
-            };
-            let Some(predicate) = finished::predicate_for(predicates, &checkout.remote) else {
-                return false;
-            };
-            // Asked afresh each time, before what's remembered of its head:
-            // a merged head stays merged while someone goes on editing.
-            if finished::changed(dir) {
-                return false;
-            }
-            answers.finished(dir, &checkout.head, tick.wall, || {
-                finished::ask(predicate, dir, &checkout)
-            })
+            spending.spends(dir) || answers.borrow_mut().done(dir, predicates, tick.wall)
+        };
+        let tracked = |dir: &Path, folder: &Path| {
+            let ask = || finished::tracked_installs(dir);
+            answers.borrow_mut().tracks((dir, folder), tick.wall, ask)
         };
         self.sizes.began(tick.wall);
         let mut world = World {
@@ -383,6 +372,7 @@ impl Guard {
             awake: &self.memory.awake,
             now: tick.wall,
             finished: &mut finished,
+            tracked: &tracked,
             pinned: &pinned,
             ran: &self.memory.ran,
             said: &self.memory.said,

@@ -33,20 +33,27 @@ const GIT_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long an unfinished answer is believed.
 const RECHECK: f64 = 3_600.0;
 
-/// Asks git, without taking the optional locks a status would, so a
-/// checkout someone is working in sees nothing of it.
-fn git(dir: &Path, args: &[&str]) -> Option<String> {
+/// Git asked `args` of the checkout at `dir`, keeping `limit` bytes of
+/// what it says, without taking the optional locks a status would, so a
+/// checkout someone is working in sees nothing of it, and in its own
+/// words whatever the machine's language.
+fn git_job(dir: &Path, args: &[&str], limit: usize) -> Job {
     let mut command = vec![OsString::from("git"), OsString::from("-C"), dir.into()];
     command.extend(args.iter().map(OsString::from));
-    let job = Job {
+    let env = [("GIT_OPTIONAL_LOCKS", "0"), ("LC_ALL", "C")];
+    Job {
         argv: command,
         cwd: None,
-        env: vec![(OsString::from("GIT_OPTIONAL_LOCKS"), OsString::from("0"))],
+        env: env.map(|(name, value)| (name.into(), value.into())).into(),
         timeout: GIT_TIMEOUT,
-        limit: 64 << 10,
+        limit,
         idle: false,
-    };
-    match commands::run(&job).ok()? {
+    }
+}
+
+/// What git says of the checkout at `dir`, asked `args`.
+fn git(dir: &Path, args: &[&str]) -> Option<String> {
+    match commands::run(&git_job(dir, args, 64 << 10)).ok()? {
         Ran::Finished(output) if output.status == Some(0) => {
             Some(String::from_utf8(output.stdout).ok()?.trim().to_owned())
         }
@@ -99,6 +106,35 @@ pub fn changed(dir: &Path) -> bool {
     .is_none_or(|out| !out.is_empty())
 }
 
+/// The folders an install is named as, wherever one lies in a checkout.
+const INSTALLS: [&str; 2] = [":(glob)**/node_modules/**", ":(glob)**/.venv/**"];
+
+/// The files git tracks in a folder named as an install is, anywhere in
+/// the checkout at `dir`: such a folder is the checkout's own, as a
+/// test's fixture named `node_modules` is, and emptied it reads as work
+/// not committed for ever. None where git reads no repository there, and
+/// no answer where git can't say in time or says more than is kept, so
+/// every such folder of the checkout is kept.
+#[must_use]
+pub fn tracked_installs(dir: &Path) -> Option<Vec<PathBuf>> {
+    use std::os::unix::ffi::OsStrExt;
+    let mut args = vec!["ls-files", "-z", "--"];
+    args.extend(INSTALLS);
+    match commands::run(&git_job(dir, &args, 1 << 20)).ok()? {
+        Ran::Finished(said) if said.status == Some(0) && !said.truncated => Some(
+            said.stdout
+                .split(|byte| *byte == 0)
+                .filter(|file| !file.is_empty())
+                .map(|file| dir.join(std::ffi::OsStr::from_bytes(file)))
+                .collect(),
+        ),
+        Ran::Finished(said) => String::from_utf8_lossy(&said.stderr)
+            .contains("not a git repository")
+            .then(Vec::new),
+        _ => None,
+    }
+}
+
 /// The first predicate for a checkout's remote.
 pub fn predicate_for<'a>(predicates: &'a [Predicate], remote: &str) -> Option<&'a Predicate> {
     predicates
@@ -146,12 +182,55 @@ pub fn ask(predicate: &Predicate, dir: &Path, checkout: &Checkout) -> bool {
 pub struct Answers {
     #[serde(with = "crate::state::paths::keys")]
     known: HashMap<PathBuf, (String, bool, f64)>,
+    /// The files git tracks in each checkout's installs, where it could
+    /// say, and when it was asked: asked again after an hour, and by a
+    /// guard that starts.
+    #[serde(skip)]
+    tracked: HashMap<PathBuf, (Option<Vec<PathBuf>>, f64)>,
 }
 
 impl Answers {
     /// Drops the answers for checkouts that are gone.
     pub fn forget_gone(&mut self) {
         self.known.retain(|dir, _| dir.symlink_metadata().is_ok());
+        self.tracked.retain(|dir, _| dir.symlink_metadata().is_ok());
+    }
+
+    /// Whether the work of the checkout at `dir` is finished at `now`, as
+    /// the first of `predicates` for its remote says of its head: never
+    /// one git can't read, one with no predicate, or one changed.
+    pub fn done(&mut self, dir: &Path, predicates: &[Predicate], now: f64) -> bool {
+        let Some(checkout) = read(dir) else {
+            return false;
+        };
+        let Some(predicate) = predicate_for(predicates, &checkout.remote) else {
+            return false;
+        };
+        // Asked afresh each time, before what's remembered of its head:
+        // a merged head stays merged while someone goes on editing.
+        if changed(dir) {
+            return false;
+        }
+        self.finished(dir, &checkout.head, now, || ask(predicate, dir, &checkout))
+    }
+
+    /// Whether git tracks a file in `folder` of the checkout at `dir`, as
+    /// `ask` gives the tracked files of its installs where it wasn't
+    /// asked within the hour. With no answer the folder counts as
+    /// tracked, and so is kept.
+    pub fn tracks(
+        &mut self,
+        (dir, folder): (&Path, &Path),
+        now: f64,
+        ask: impl FnOnce() -> Option<Vec<PathBuf>>,
+    ) -> bool {
+        let fresh = |(_, at): &(_, f64)| now - at < RECHECK;
+        if !self.tracked.get(dir).is_some_and(fresh) {
+            self.tracked.insert(dir.to_owned(), (ask(), now));
+        }
+        let (files, _) = &self.tracked[dir];
+        let within = |files: &Vec<PathBuf>| files.iter().any(|file| file.starts_with(folder));
+        files.as_ref().is_none_or(within)
     }
 
     pub fn finished(
