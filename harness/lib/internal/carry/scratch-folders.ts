@@ -2,12 +2,13 @@
  * The folders a carry's walk of a scratch reads, each through no
  * link: the scratch's own entries, and the quest's folder apart,
  * under the cache's own workspaces, where the scratch lies under
- * another root (scratch-packed.ts walks both).
+ * another root (scratch-packed.ts walks both); and the trees a
+ * carry left in the scratch, which no walk names.
  */
 
 import type { Dirent } from "node:fs";
 import { lstat, readdir, realpath } from "node:fs/promises";
-import { basename, join } from "node:path";
+import { basename, join, relative, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
@@ -77,4 +78,40 @@ export async function apartOf(packing: {
 		if (errnoOf(error) === "ENOENT") return [];
 		return [{ path: `${named}/`, why: unread(error) }];
 	}
+}
+
+/**
+ * Each tree of `packing.left`, those a carry was given and left
+ * where they stood, that stands in the scratch, as one that stays
+ * and is needed: nothing of it went by a bundle, and the carry
+ * didn't look whether anything in it was changed. The walk names none
+ * of them, since it would name one only where it reached it and found
+ * a `.git` there: it stops at a folder that stays by its name, as
+ * build output does and the quest's temporary folder may, and it
+ * packs a folder git reads no tree in. One that is gone stays
+ * nowhere; one that can't be looked at is named.
+ */
+export async function leftIn(packing: {
+	readonly scratch: string;
+	readonly left?: readonly string[] | undefined;
+}): Promise<Stayed[]> {
+	const within = join(packing.scratch, sep);
+	const stayed: Stayed[] = [];
+	for (const tree of packing.left ?? []) {
+		if (!tree.startsWith(within)) continue;
+		let folder = true;
+		try {
+			folder = (await lstat(tree)).isDirectory();
+		} catch (error) {
+			const code = errnoOf(error);
+			if (code === "ENOENT" || code === "ENOTDIR") continue;
+		}
+		const path = relative(packing.scratch, tree).split(sep).join("/");
+		stayed.push({
+			path: folder ? `${path}/` : path,
+			why: WHY.left,
+			needed: true,
+		});
+	}
+	return stayed;
 }

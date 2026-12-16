@@ -20,7 +20,8 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
-`scratch-folders.ts` for the folders that walk reads,
+`scratch-folders.ts` for the folders that walk reads and the trees
+a carry left among them,
 `scratch-going.ts` for the order what goes is packed in and which
 of it stays where the archive's bytes run out: the quest's
 temporary folder, `tmp`, goes last and stays first, and only for
@@ -35,9 +36,12 @@ declared line, so a room's line is written again from
 asked by hand, which holds no such word, never takes it. A hidden
 name below a scratch's top goes by a word of the same line
 (`scratchHidden`) and the same road, after all else, the temporary
-folder too; one right in the scratch, what git reads as its own
-folder in any spelling and a name that commonly holds a sign-in
-(`.env`, `.npmrc`, `.aws`) stay whichever machine it goes to,
+folder too, taking an archive's entries only once all that is not
+hidden has its own, and staying where its bytes run out after that
+folder's files and before any other; one right in the scratch, what
+git reads as its own folder in any spelling and a name that commonly
+holds a sign-in (`.env`, `.npmrc`, `.aws`) stay whichever machine
+it goes to,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under

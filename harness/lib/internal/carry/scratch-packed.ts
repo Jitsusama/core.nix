@@ -15,7 +15,9 @@
  * - an entry right in the scratch that would take the archive past
  *   its count of entries stays whole, named alone, and the walk of
  *   it ends at the first entry past the count; each folder met is
- *   listed whole, and an entry that stays counts for nothing;
+ *   listed whole, and an entry that stays counts for nothing. A
+ *   hidden name that goes is walked once the rest is, so one past
+ *   the count stays itself and not the folder it lies in;
  * - past the archive's bytes the largest files stay, the largest
  *   first, so the many small ones a session wrote by hand go.
  *
@@ -42,12 +44,18 @@ import {
 	realpath,
 	rm,
 } from "node:fs/promises";
-import { join, relative, sep } from "node:path";
+import { join, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { isSavedUnscrubbed } from "../secrets/saved-output.ts";
 import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
-import { apartOf, entriesOf, unread, whyNoFolder } from "./scratch-folders.ts";
+import {
+	apartOf,
+	entriesOf,
+	leftIn,
+	unread,
+	whyNoFolder,
+} from "./scratch-folders.ts";
 import {
 	type AlsoGoes,
 	BOUNDS,
@@ -266,8 +274,9 @@ export async function staysOf(
  * the bounds, and what stays; nothing where the scratch isn't there
  * and that folder holds nothing. A scratch that is there and is no
  * folder stays whole. Given `weigh`, each folder left as build output
- * or as a cache says its bytes, as far as that has entries left. The
- * quest's temporary folder is walked after all else, so it takes no
+ * or as a cache says its bytes, as far as that has entries left. A
+ * hidden name that goes is walked after all that is not hidden, and
+ * the quest's temporary folder after that, so neither takes an
  * entry another needs.
  */
 export async function planned(
@@ -292,7 +301,7 @@ export async function planned(
 	const keep = listed ? await keepIn(packing.scratch, lists) : KEEPS_NONE;
 	stayed.push(...keep.amiss);
 	if (keep.read) going.push(listGoing(packing.scratch, keep.read));
-	const plan = { going, stayed, bounds, weigh, keep };
+	const plan: Plan = { going, stayed, bounds, weigh, keep, later: [] };
 	const last = (entry: Dirent) =>
 		packing.tmpGoes === true && entry.name.toLowerCase() === TMP;
 	const first = (entries: readonly Dirent[]) =>
@@ -303,6 +312,7 @@ export async function planned(
 	const beside = Array.isArray(apart) ? undefined : { ...apart, held };
 	if (Array.isArray(apart)) stayed.push(...apart);
 	if (beside) await gathered(packing, first(beside.entries), plan, beside);
+	await putOffTaken(plan);
 	await gathered(packing, all.filter(last), plan);
 	if (beside) {
 		await gathered(packing, beside.entries.filter(last), plan, beside);
@@ -326,38 +336,6 @@ function listGoing(scratch: string, read: NonNullable<Keep["read"]>): Going {
 	return { path: KEEP_NAME, at, folder: false, size, modified, list };
 }
 
-/**
- * Each tree of `packing.left` that stands in the scratch, as one that
- * stays and is needed: nothing of it went by a bundle, and the carry
- * didn't look whether anything in it was changed. The walk names none
- * of them, since it would name one only where it reached it and found
- * a `.git` there: it stops at a folder that stays by its name, as
- * build output does and the quest's temporary folder may, and it
- * packs a folder git reads no tree in. One that is gone stays
- * nowhere; one that can't be looked at is named.
- */
-async function leftIn(packing: Packing): Promise<Stayed[]> {
-	const within = join(packing.scratch, sep);
-	const stayed: Stayed[] = [];
-	for (const tree of packing.left ?? []) {
-		if (!tree.startsWith(within)) continue;
-		let folder = true;
-		try {
-			folder = (await lstat(tree)).isDirectory();
-		} catch (error) {
-			const code = errnoOf(error);
-			if (code === "ENOENT" || code === "ENOTDIR") continue;
-		}
-		const path = relative(packing.scratch, tree).split(sep).join("/");
-		stayed.push({
-			path: folder ? `${path}/` : path,
-			why: WHY.left,
-			needed: true,
-		});
-	}
-	return stayed;
-}
-
 /** What a walk of top entries adds to: what goes, what stays. */
 interface Plan {
 	readonly going: Going[];
@@ -366,6 +344,54 @@ interface Plan {
 	readonly weigh: Weighing | undefined;
 	/** What the session's list keeps of the scratch itself. */
 	readonly keep: Keep;
+	/** The hidden entries that go, each put off until the rest is walked. */
+	readonly later: Later[];
+}
+
+/** An entry of the folder `under`, in the quest's folder `apart` or not. */
+interface Later {
+	readonly from: Packing;
+	readonly entry: Entry;
+	readonly under: string;
+	readonly apart: Apart | undefined;
+}
+
+/**
+ * Walks `one` into `plan` on the room it has left; false where it
+ * has more entries than that, and then nothing of it is taken. A
+ * hidden entry met below it is put off where `puts` says so.
+ */
+async function taken(plan: Plan, one: Later, puts: boolean): Promise<boolean> {
+	const { from, entry, under, apart } = one;
+	const own: Going[] = [];
+	const inside: Stayed[] = [];
+	const later: Walk["later"] = puts ? [] : undefined;
+	const keep = apart ? KEEPS_NONE : plan.keep;
+	const room = plan.bounds.entries - plan.going.length;
+	const walk = { own, stayed: inside, room, weigh: plan.weigh, keep, later };
+	if (!(await walked(from, entry, under, walk, plan.bounds))) return false;
+	const said = (path: string) => (apart ? `${apart.named}/${path}` : path);
+	plan.going.push(...own.map((went) => (apart ? { ...went, apart } : went)));
+	plan.stayed.push(...inside.map((was) => ({ ...was, path: said(was.path) })));
+	plan.later.push(...(later ?? []).map((met) => ({ ...met, from, apart })));
+	return true;
+}
+
+/**
+ * Walks each hidden entry the walk put off, on the room all that is
+ * not hidden left: one with more entries than that stays itself,
+ * named and needed.
+ */
+async function putOffTaken(plan: Plan): Promise<void> {
+	for (const one of plan.later.splice(0)) {
+		if (await taken(plan, one, false)) continue;
+		const path = named(`${one.under}/${one.entry.name}`, one.entry);
+		plan.stayed.push({
+			path: one.apart ? `${one.apart.named}/${path}` : path,
+			why: WHY.pastEntries(plan.bounds),
+			needed: true,
+		});
+	}
 }
 
 /**
@@ -384,7 +410,7 @@ async function gathered(
 	plan: Plan,
 	apart?: Apart & { readonly held: ReadonlySet<string> },
 ): Promise<void> {
-	const { going, stayed, bounds, weigh } = plan;
+	const { stayed, bounds } = plan;
 	const keep = apart ? KEEPS_NONE : plan.keep;
 	// A tree left is named only where it lies in the scratch itself, so
 	// one under the folder apart is walked as any folder there is.
@@ -414,15 +440,7 @@ async function gathered(
 			stayed.push({ path: whole, why: WHY.twice });
 			continue;
 		}
-		const own: Going[] = [];
-		const inside: Stayed[] = [];
-		const room = bounds.entries - going.length;
-		const walk = { own, stayed: inside, room, weigh, keep };
-		if (await walked(from, entry, "", walk, bounds)) {
-			going.push(...own.map((one) => (apart ? { ...one, apart } : one)));
-			stayed.push(...inside.map((one) => ({ ...one, path: said(one.path) })));
-			continue;
-		}
+		if (await taken(plan, { from, entry, under: "", apart }, true)) continue;
 		stayed.push({ path: whole, why: WHY.pastEntries(bounds) });
 	}
 }
@@ -441,6 +459,8 @@ interface Walk {
 	readonly weigh: Weighing | undefined;
 	/** The paths its session keeps of what is left as made again. */
 	readonly keep: Keep;
+	/** Where it puts off a hidden entry that goes; none where it walks one. */
+	readonly later?: Pick<Later, "entry" | "under">[] | undefined;
 }
 
 /**
@@ -504,6 +524,11 @@ async function walked(
 		});
 		return true;
 	}
+	// A hidden name that goes waits until all that is not hidden has room.
+	if (walk.later && under !== "" && entry.name.startsWith(".")) {
+		walk.later.push({ entry, under });
+		return true;
+	}
 	if (walk.own.length >= walk.room) return false;
 	const inside = entry.isDirectory()
 		? await entriesOf(at).catch(unread)
@@ -539,7 +564,7 @@ async function alone(
 	const own: Going[] = [];
 	const stayed: Stayed[] = [];
 	const room = walk.room - walk.own.length;
-	const inside = { ...walk, own, stayed, room };
+	const inside = { ...walk, own, stayed, room, later: undefined };
 	if (!(await walked(packing, entry, under, inside, bounds))) return undefined;
 	walk.stayed.push(...stayed);
 	return own;

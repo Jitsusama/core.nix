@@ -16,7 +16,9 @@
  *   largest first, before any file of the rest is;
  * - a path with a hidden name in it goes after all of those, since
  *   a harness from before such a name was laid ends its laying at
- *   the first.
+ *   the first; where the archive's bytes run out its files stay
+ *   after the temporary folder's and before any file of the rest,
+ *   so a tool's hidden cache keeps no file of a session's behind.
  */
 
 import { type Bounds, type Stayed, WHY } from "./scratch-goes.ts";
@@ -64,11 +66,15 @@ const IN_TMP = /^tmp(\/|$)/i;
 /** Whether `path` is the quest's temporary folder or lies in it. */
 export const inTmp = (path: string): boolean => IN_TMP.test(path);
 
+/** A path with a hidden name in it, at whatever depth. */
+const HIDDEN = /(^|\/)\./;
+
 /**
  * `going` less its largest files, until what is left fits the
- * archive's bytes: the temporary folder's first, but for those a
- * list keeps, the largest first, and only then the largest of the
- * rest. Each left out is named in `stayed`.
+ * archive's bytes: the temporary folder's first, then those under a
+ * hidden name, but for those a list keeps, the largest first, and
+ * only then the largest of the rest. Each left out is named in
+ * `stayed`.
  */
 export function withinBytes(
 	going: readonly Going[],
@@ -76,10 +82,13 @@ export function withinBytes(
 	bounds: Bounds,
 ): Going[] {
 	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
-	const first = (one: Going) => inTmp(one.path) && one.kept !== true;
+	const first = (one: Going) => {
+		if (one.kept === true) return 0;
+		return inTmp(one.path) ? 2 : Number(HIDDEN.test(one.path));
+	};
 	const largest = going
 		.filter((one) => !one.folder && one.list === undefined)
-		.sort((a, b) => Number(first(b)) - Number(first(a)) || b.size - a.size);
+		.sort((a, b) => first(b) - first(a) || b.size - a.size);
 	const out = new Set<Going>();
 	for (const one of largest) {
 		if (total <= bounds.archiveBytes) break;
@@ -89,9 +98,6 @@ export function withinBytes(
 	}
 	return going.filter((one) => !out.has(one));
 }
-
-/** A path with a hidden name in it, at whatever depth. */
-const HIDDEN = /(^|\/)\./;
 
 /**
  * `within` in the order it is written: what needed no list, then
