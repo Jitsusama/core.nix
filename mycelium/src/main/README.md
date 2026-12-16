@@ -23,6 +23,11 @@ its path, since the crate's own modules sit beside `../main.rs`.
   and what bare `mycelium` says.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
+- `hyphae_asked.rs`: what is asked of the quests a node holds by the
+  words after `hyphae`, and how each is read and printed: the list a
+  table at a terminal, of the quests that haven't ended, the one
+  changed last at its end and the rest counted under it, and every
+  row into a pipe, as it always was.
 - `began.rs`: what `mycelium sprout` says of where the session it
   started began, and of one its node says has no starter.
 - `keeper.rs`: the machine that keeps copies of the quests a node
