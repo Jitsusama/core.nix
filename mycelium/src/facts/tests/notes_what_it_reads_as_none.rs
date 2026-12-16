@@ -209,8 +209,8 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
         machine.misread
     );
     let line = "tern said `reached`, `declared` in a way skiff's build doesn't read, so each is \
-                read as none said, or without what isn't read; update whichever of the two holds \
-                the older build";
+                read as none said, or without what isn't read; update whichever holds the older \
+                build";
     let lines = crate::lines::said_holding("build doesn't read");
     assert_eq!(lines, [line], "one line, of the two machines and each key");
 
@@ -246,7 +246,7 @@ fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
         );
     }
     let keys = line.matches('`').count() / 2;
-    assert_eq!(keys, 21, "each key the one reader reads is named: {line}");
+    assert_eq!(keys, 22, "each key the one reader reads is named: {line}");
     assert!(line.len() < 480, "{} bytes: {line}", line.len());
 }
 
