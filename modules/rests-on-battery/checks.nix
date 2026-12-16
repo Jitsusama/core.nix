@@ -14,9 +14,10 @@
 onLinux {
   # The look a unit with a bound is asked by lets it start on the charger,
   # and off it only once it has rested its bound on batteries over half
-  # between them, a device's own left out; a start let go rests the bound
-  # again, or by the unit's own file every start goes until the unit
-  # writes it; and a look that can't tell lets the start go, naming the
+  # between them, or over the charge it is given, a device's own left
+  # out; a start let go rests the bound again, or by the unit's own file
+  # every start goes until the unit writes it; and a look that can't tell
+  # lets the start go, naming the
   # unit: asked wrongly, told nothing of the power, reading no battery
   # past its bound, or kept from its file (rests-on-battery-check.sh, a
   # stand-in saying where the power comes from).
@@ -30,11 +31,12 @@ onLinux {
   # Each unit an account names gets a drop-in beside its service that
   # systemd itself reads as the condition meant: ConditionACPower for one
   # with no bound, and for one with a bound the look, asked as it reads
-  # its words, of the look's own file or the unit's, each line in a
-  # section systemd reads it in. An account naming none gets no drop-in,
-  # a file named with no bound, a timer's name and a service's whole
-  # name are each refused, a template's is not, and a laptop's account
-  # can name them (drop-ins-check.sh).
+  # its words, of the look's own file or the unit's and of the charge
+  # it needs, each line in a section systemd reads it in. An account
+  # naming none gets no drop-in, a file or a charge named with no bound,
+  # a timer's name and a service's whole name are each refused, a
+  # template's is not, and a laptop's account can name them
+  # (drop-ins-check.sh).
   a-named-unit-rests-off-the-charger =
     let
       naming =
@@ -54,6 +56,7 @@ onLinux {
         repack = {
           longestHours = 1;
           ran = "%S/night-shift/repack.done";
+          overCharge = 0;
         };
       };
       # The module alone, with stand-ins for the two options of an
@@ -102,6 +105,7 @@ onLinux {
             files.${dropIn "repack"}.source
             (lib.concatMapStringsSep " " refused [
               { tidy.ran = "%S/tidy.done"; }
+              { tidy.overCharge = 0; }
               { "tidy.timer" = { }; }
               { "tidy.service" = { }; }
               { "tidy@".longestHours = 1; }

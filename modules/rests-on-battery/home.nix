@@ -18,7 +18,8 @@
 # later of the unit's last start and the timer's last tick). One naming
 # `longestHours` is asked by a look before each start instead
 # (rests-on-battery.sh), which lets it run off the charger once it has
-# rested that long, on a battery over half.
+# rested that long, on a battery over half, or over the charge it names
+# as `overCharge`.
 #
 # The condition is the service's, so it skips every start off the charger,
 # one by hand or by another unit as much as its timer's. A unit something
@@ -73,7 +74,9 @@ let
         # Rests off the charger, ${toString unit.longestHours} hours at most
         # (jitsusama.rests-on-battery.units).
         [Service]
-        ExecCondition=${lib.getExe look} %N ${toString (unit.longestHours * 3600)} ${asked unit}
+        ExecCondition=${lib.getExe look} %N ${
+          toString (unit.longestHours * 3600)
+        } ${asked unit} ${toString unit.overCharge}
       '';
 in
 {
@@ -109,10 +112,10 @@ in
               How long the unit rests off the charger at most, in hours, for
               one whose work must not wait for as long as a laptop is
               opened only on battery. Once it has rested this long, the
-              next run due on a battery over half goes, and it rests the
-              same again; at half or under it waits for the charger
-              whatever its rest. Null rests it for as long as the machine
-              is off the charger.
+              next run due on a battery over `overCharge` goes, and it
+              rests the same again; at that charge or under it waits for
+              the charger whatever its rest. Null rests it for as long as
+              the machine is off the charger.
             '';
             type = lib.types.nullOr lib.types.ints.positive;
             default = null;
@@ -135,6 +138,20 @@ in
             default = null;
             example = "%S/night-shift/repack.done";
           };
+          overCharge = lib.mkOption {
+            description = ''
+              The charge, in percent, the machine's batteries must be over
+              between them for a run past `longestHours` to go off the
+              charger: half unless set, for work heavy enough to wait for
+              the charger on a battery running low. 0 lets it go at any
+              charge, for a light unit other work depends on, which a
+              floor would stop for as long as a low battery is all the
+              machine has. It means nothing without `longestHours`.
+            '';
+            type = lib.types.ints.between 0 99;
+            default = 50;
+            example = 0;
+          };
         };
       }
     );
@@ -145,6 +162,10 @@ in
       lib.mapAttrsToList (name: unit: {
         assertion = unit.ran == null || unit.longestHours != null;
         message = "rests-on-battery: ${name} names the file its runs write but no longestHours, so nothing reads it: give it longestHours or drop ran";
+      }) units
+      ++ lib.mapAttrsToList (name: unit: {
+        assertion = unit.overCharge == 50 || unit.longestHours != null;
+        message = "rests-on-battery: ${name} names the charge a run past its bound needs but no longestHours, so nothing reads it: give it longestHours or drop overCharge";
       }) units
       # A drop-in's folder is named for the unit, and the look is told the
       # name on a command line systemd reads.

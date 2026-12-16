@@ -1,8 +1,8 @@
 # shellcheck shell=bash # The check runs it with bash.
 # Holds the drop-ins an account naming three units is given to what
 # systemd makes of them (checks.nix says which account): tidy, with no
-# bound, fold, bounded at 72 hours by the look's own file, and repack, at
-# one hour by a file of its own. It is told the drop-ins written and
+# bound, fold, bounded at 72 hours by the look's own file on a battery
+# over half, and repack, at one hour by a file of its own at any charge. It is told the drop-ins written and
 # those wanted, those of an account naming none, whether a laptop's
 # account can name any, the three files, and how many times each of
 # four namings is refused. No machine's supplies are in a build, which
@@ -27,8 +27,8 @@ fail() {
 [[ $written == "$wanted" ]] || fail "the drop-ins written are «$written», not «$wanted»"
 [[ -z $none ]] || fail "an account naming no unit is given $none"
 [[ $on_laptop == 1 ]] || fail "a laptop's account can't name the units that rest"
-[[ $refused == "1 1 1 0" ]] ||
-  fail "a file with no bound, a timer's name and a service's whole name are each refused once and a template not, and were: $refused"
+[[ $refused == "1 1 1 1 0" ]] ||
+  fail "a file with no bound, a charge with none, a timer's name and a service's whole name are each refused once and a template not, and were: $refused"
 
 # Each drop-in beside a service of its name, as an account's units lie.
 work=$(mktemp -d)
@@ -86,14 +86,14 @@ run() {
 }
 
 look=$(asked fold)
-[[ $look == *" fold 259200 --let-go $work/state/rests-on-battery/fold" ]] ||
+[[ $look == *" fold 259200 --let-go $work/state/rests-on-battery/fold 50" ]] ||
   fail "fold's look is asked «$look»"
 run
 [[ $status == 0 && -z $said && -e state/rests-on-battery/fold ]] ||
   fail "fold's look ended $status, kept no start let go, or said: $said"
 
 look=$(asked repack)
-[[ $look == *" repack 3600 --ran $work/state/night-shift/repack.done" ]] ||
+[[ $look == *" repack 3600 --ran $work/state/night-shift/repack.done 0" ]] ||
   fail "repack's look is asked «$look»"
 run
 [[ $status == 0 && -z $said && ! -e state/night-shift/repack.done ]] ||

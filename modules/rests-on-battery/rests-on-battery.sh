@@ -1,8 +1,9 @@
 # shellcheck shell=bash # Its package runs it with bash.
 # Says whether a timed unit that rests off the charger may start, as its
-# ExecCondition: rests-on-battery UNIT SECONDS --let-go FILE | --ran FILE.
+# ExecCondition: rests-on-battery UNIT SECONDS --let-go FILE | --ran FILE,
+# then the CHARGE in percent a run needs more than, half unless given.
 # It ends 0, so the unit starts, on the charger, and off it once FILE is
-# SECONDS old or missing while the batteries are over half between them;
+# SECONDS old or missing while the batteries are over CHARGE between them;
 # otherwise 1, which systemd reads as a start skipped, not failed, and
 # says why in a line. With --let-go the file is the look's own, touched
 # at each start it lets go, so one let go off the charger rests SECONDS
@@ -17,7 +18,7 @@
 # one asked wrongly, one told nothing of the power, one past its bound
 # that can read no battery, and one that fails, as where the unit may not
 # write the look's own file. Such a unit is never seen to have run, so
-# off the charger it starts at every beat on a battery over half.
+# off the charger it starts at every beat on a battery over CHARGE.
 #
 # The look is the service's own command, so it runs as the unit does, and
 # a start it skips still runs the unit's ExecStopPost, where a unit
@@ -33,15 +34,17 @@ rests-on-battery  say if a resting unit may start
 
   A timed unit that rests off the charger asks it before
   each start: rests-on-battery UNIT SECONDS, then
-  --let-go FILE or --ran FILE. On the charger the unit
-  starts. Off it, the unit starts once FILE is SECONDS
-  old, or missing, on a battery over half. --let-go
-  touches FILE at each start let go; --ran leaves FILE
-  to the unit, its mark of work done.
+  --let-go FILE or --ran FILE, then CHARGE if not 50.
+  On the charger the unit starts. Off it, the unit
+  starts once FILE is SECONDS old, or missing, on a
+  battery over CHARGE percent. --let-go touches FILE at
+  each start let go; --ran leaves FILE to the unit, its
+  mark of work done.
 
 EXAMPLES
   rests-on-battery tidy 259200 \
     --let-go ~/.local/state/rests-on-battery/tidy
+  rests-on-battery tick 3600 --ran ~/tick.done 0
 
 EXIT
   0   the unit starts, a look that can't tell included
@@ -55,7 +58,7 @@ esac
 unit=${1:-a unit}
 set -E
 trap 'echo "rests-on-battery: $unit starts, since its look failed at line $LINENO" >&2; exit 0' ERR
-if (($# != 4)) || [[ ! $2 =~ ^[0-9]+$ || ! $3 =~ ^--(let-go|ran)$ ]]; then
+if (($# != 4 && $# != 5)) || [[ ! $2 =~ ^[0-9]+$ || ! $3 =~ ^--(let-go|ran)$ || ! ${5:-50} =~ ^[0-9]+$ ]]; then
   echo "rests-on-battery: $unit starts, since its look was asked wrongly: $*" >&2
   exit 0
 fi
@@ -63,6 +66,7 @@ fi
 longest=$2
 kind=$3
 file=$4
+over=${5:-50}
 supplies=${POWER_SUPPLIES:-/sys/class/power_supply}
 
 go() {
@@ -124,8 +128,8 @@ if ((count == 0)); then
 fi
 charge=$((total / count))
 
-if ((charge <= 50)); then
-  echo "rests-on-battery: $unit waits for the charger, $told, since the battery is at $charge%, not over half" >&2
+if ((charge <= 10#$over)); then
+  echo "rests-on-battery: $unit waits for the charger, $told, since the battery is at $charge%, not over $over%" >&2
   exit 1
 fi
 echo "rests-on-battery: $unit starts off the charger, $told, the battery at $charge%" >&2
