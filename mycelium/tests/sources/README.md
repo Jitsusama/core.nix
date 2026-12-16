@@ -16,6 +16,11 @@ cases of those helpers; each other file is a module of it by subject:
   value is counted by the file and held to the file's line in
   `../library-readers.txt`, whose counts only fall.
 - `holds.rs`: the words said of a hold its node did not answer.
+- `leaves.rs`: what each kind of frame bears of a session off its
+  machine. Every kind a link has is classed: it bears no word a
+  session wrote or read, or it is sent only past a judge whose call
+  its named file holds, or it passes none and is a line of
+  `../leaves-unjudged.txt`, whose lines only grow fewer.
 - `links.rs`: what a link, a dial over ssh and a node's start hold to,
   a device's numbers read off the system's stat, every frame named, and
   each kind named by its own name where a link tallies it.

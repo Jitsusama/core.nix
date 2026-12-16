@@ -92,7 +92,14 @@ Some pages let a reader in by a token a command on the machine hands
 out, and a machine with no signed-in browser of yours has only that.
 The package's config names such hosts in its `web` section, which
 [`web-search-integration`](../web-search-integration/README.md#tokens)
-describes, and a browser is lent by the same rules as a page read.
+describes, and a browser is lent by the same rules as a page read,
+where the host's rule says `"browser": true`. A rule without it
+lends to page reads alone: a browser stays where a read is gone, and
+what its session clicks, types and runs there is asked of the host
+with the token, a write as much as a read. So say it only for a host
+where a session may act as the machine does. Sent to a host whose
+rule doesn't say it, a browser asks no command and goes without, and
+the going's answer says so.
 
 `browser_go` asks the host's command each time it sends a browser to
 an address, by `navigate` or an `open` with a url, and the browser
@@ -108,9 +115,9 @@ stay that outlasts it is mended by navigating again.
 
 The token is never said in an answer, kept in what the browser
 records of its requests, written to a network archive or put in the
-browser's cookies. A command that gave none, and a section that
-can't be taken, are said under the going's answer as a page read
-says them (`lib/core/web/session/lending.ts`,
+browser's cookies. That a token was sent, a command that gave none,
+and a section that can't be taken are said under the going's answer
+as a page read says them (`lib/core/web/session/lending.ts`,
 `lib/internal/web/tokens.ts`).
 
 ## Paired Skills

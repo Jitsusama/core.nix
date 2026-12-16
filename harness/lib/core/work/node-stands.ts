@@ -91,6 +91,12 @@ export interface NodeStands {
 	whole?: readonly (readonly ClaimSaid[])[];
 	/** The nodes the system's own reader couldn't read, where it read others. */
 	blind?: NodeBlind;
+	/**
+	 * When the readers were started for this answer, in milliseconds
+	 * since the epoch. The word knows nothing later: a session record
+	 * written since is of a session that came back after it.
+	 */
+	askedAt?: number;
 }
 
 /**

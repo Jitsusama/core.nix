@@ -293,6 +293,10 @@ describe("a reply marked as needing its person", () => {
 		"nothing until I get the green light",
 		"nothing pending a green-light on the deploy",
 		"nothing until the deploy is greenlit",
+		// Known wrong: a yes named after the word is somebody else's,
+		// and is read as the person's all the same.
+		"nothing until the OK from the gate",
+		"nothing pending approval from the council",
 		"nothing until it is authorised",
 		"nothing until the gate ends, then please look at it",
 		"nothing, pending approval of the plan",
