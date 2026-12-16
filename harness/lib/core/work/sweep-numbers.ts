@@ -27,6 +27,12 @@ export const SWEEP_NUMBERS = {
 	 * between its removals.
 	 */
 	hostPacedPauseSeconds: 2,
+	/**
+	 * How many characters a line may run to, short of this, in what a
+	 * session woken where its tree was taken is told (`tree-taken.ts`):
+	 * a line its window shows whole, and a model reads as one thing.
+	 */
+	takenLineChars: 240,
 } as const;
 
 /** {@link SWEEP_NUMBERS.parkedFolderDays} in milliseconds. */
