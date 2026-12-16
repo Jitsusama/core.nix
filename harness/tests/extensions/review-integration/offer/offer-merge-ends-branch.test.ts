@@ -232,7 +232,13 @@ async function merged(): Promise<{ said: string; details: unknown }> {
 	try {
 		const answer = (await toolNamed(stub, "review_offer").execute(
 			"1",
-			{ action: "merge", change: "7", expectedHead: head, repo: checkout },
+			{
+				action: "merge",
+				person: "Nothing to see or try.",
+				change: "7",
+				expectedHead: head,
+				repo: checkout,
+			},
 			undefined,
 			undefined,
 			HEADLESS,

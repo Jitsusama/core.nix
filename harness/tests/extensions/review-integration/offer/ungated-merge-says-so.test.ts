@@ -37,6 +37,15 @@ const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
 const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
 
+/** What undoes the merge these cases make, as its answer and its details say it. */
+const UNDO =
+	"revert deadbeefcafe on main, with -m 1 where it is a merge commit";
+const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}.`;
+
+/** What a queued merge's answer says of the telling. */
+const TOLD_LATER =
+	"The person is told when it lands, with your line and what undoes it.";
+
 const CAN_MERGE: AuthoringCapabilities = {
 	propose: false,
 	proposeStack: false,
@@ -167,7 +176,12 @@ async function merged(
 	}
 	const answer = (await toolNamed(stub, "review_offer").execute(
 		"1",
-		{ action: "merge", change: "438", ...params },
+		{
+			action: "merge",
+			person: "Nothing to see or try.",
+			change: "438",
+			...params,
+		},
 		undefined,
 		undefined,
 		ctx,
@@ -193,12 +207,15 @@ describe("a merge where this machine names no gate for the repo", () => {
 		const { text, details } = await merged();
 
 		expect(merges, "it merged").toHaveLength(1);
-		expect(text).toBe(`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED}`);
+		expect(text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+		);
 		expect(details).toEqual({
 			ok: true,
 			merged: true,
 			detached: false,
 			commit: "deadbeefcafe",
+			undo: UNDO,
 			mergeGate: "none",
 		});
 	});
@@ -210,7 +227,9 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		const { text } = await merged();
 
-		expect(text).toBe(`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED}`);
+		expect(text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+		);
 	});
 
 	it("says none ran where the config has a review section and no merge in it", async () => {
@@ -222,7 +241,9 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		const { text } = await merged();
 
-		expect(text).toBe(`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED}`);
+		expect(text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE}`,
+		);
 	});
 
 	it("says none ran of a change a queue took, before what the queue may do", async () => {
@@ -233,7 +254,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		expect(merges, "it was handed to the queue").toHaveLength(1);
 		expect(text).toBe(
-			`▷ quay/world#438 enqueued. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.`,
+			`▷ quay/world#438 enqueued. ${UNGATED} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
 		);
 		expect(details).toEqual({
 			ok: true,
@@ -250,7 +271,7 @@ describe("a merge where this machine names no gate for the repo", () => {
 		const { text, details } = await merged({}, { attached: true });
 
 		expect(text).toBe(
-			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} Detached, since it is no longer what you are working on.`,
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNGATED} ${UNDONE} Detached, since it is no longer what you are working on.`,
 		);
 		expect(details).toMatchObject({ detached: true, mergeGate: "none" });
 	});
@@ -283,12 +304,15 @@ describe("a merge that says nothing of a gate", () => {
 		}
 
 		expect(merges, "the gate let it through").toEqual([{ expectedHead: AT }]);
-		expect(said.text).toBe("✔ quay/world#438 merged at deadbeefcafe.");
+		expect(said.text).toBe(
+			`✔ quay/world#438 merged at deadbeefcafe. ${UNDONE}`,
+		);
 		expect(said.details).toEqual({
 			ok: true,
 			merged: true,
 			detached: false,
 			commit: "deadbeefcafe",
+			undo: UNDO,
 		});
 	});
 
@@ -307,7 +331,7 @@ describe("a merge that says nothing of a gate", () => {
 
 		expect(merges, "the gate let it through").toEqual([{ expectedHead: AT }]);
 		expect(said.text).toBe(
-			"▷ quay/world#438 enqueued. It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.",
+			`▷ quay/world#438 enqueued. It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this. ${TOLD_LATER}`,
 		);
 		expect(said.details).toEqual({ ok: true, merged: false, enqueued: true });
 	});

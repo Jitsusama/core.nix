@@ -18,6 +18,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CHANGED_PATHS_MS } from "../../../../extensions/review-integration/changed-paths.ts";
 import { queuedHere } from "../../../../extensions/review-integration/queued.ts";
+import { MERGE_NEEDS_PERSON } from "../../../../extensions/review-integration/tools/offer-merge.ts";
 import {
 	type AuthoringCapabilities,
 	type Change,
@@ -87,6 +88,7 @@ const fetchedAsRef: string[] = [];
 function backend(outcome: {
 	kind: "merged" | "enqueued";
 	commit?: string | null;
+	how?: "merge" | "squash" | "rebase";
 	readBack?: Partial<Change>;
 	diff?: string;
 	checkout?: string;
@@ -133,6 +135,7 @@ function backend(outcome: {
 								...(outcome.commit === null
 									? {}
 									: { commit: outcome.commit ?? "deadbeefcafe" }),
+								...(outcome.how ? { how: outcome.how } : {}),
 							}
 						: { kind: "enqueued" as const },
 			},
@@ -140,10 +143,21 @@ function backend(outcome: {
 	});
 }
 
-/** Attach 438, then merge it, and report what is left attached. */
+/** The line for the person a merge is asked with, where a case says none of its own. */
+const NOTHING_TO_SEE = { person: "Nothing to see or try." };
+
+/**
+ * Attach 438, then merge it, and report what is left attached. The
+ * merge says `asked`, which is a line for the person and nothing
+ * more unless a case gives its own: no merge goes through without one.
+ */
 async function attachThenMerge(
 	outcome: Parameters<typeof backend>[0],
-	asked: { person?: string; noticeKind?: string } = {},
+	asked: {
+		person?: string;
+		noticeKind?: string;
+		undo?: string;
+	} = NOTHING_TO_SEE,
 ) {
 	registerReviewProvider(backend(outcome));
 	const stub = activate();
@@ -229,7 +243,6 @@ describe("what merging says it landed", () => {
 		expect(landed).toEqual([
 			expect.objectContaining({ url: "https://example.invalid/438" }),
 		]);
-		expect(landed[0]).not.toHaveProperty("person");
 	});
 
 	it("carries the commit it landed as, so the launcher can tell when it reaches the machine", async () => {
@@ -390,11 +403,104 @@ describe("what merging says it landed", () => {
 			{ noticeKind: "important" },
 		);
 
-		expect(merged).toContain(
-			"A landing said as important says what changes for the person.",
-		);
+		expect(merged).toContain(MERGE_NEEDS_PERSON);
 		expect(landed).toEqual([]);
 		expect(listed).toContain("quay/world#438");
+	});
+
+	// Joel, 8 December, to a session holding a merge for his word:
+	// "stop blocking on me". Sessions now merge what they can undo
+	// without asking, so whether he is told after can't rest on a
+	// session remembering to: a merge that gives no line for him is
+	// refused before anything merges, his own asks included.
+	it.each([
+		["none", {}],
+		["a blank one", { person: "  \n" }],
+	])(
+		"refuses a merge that gives %s as its line for the person, and merges nothing",
+		async (_name, asked) => {
+			const { merged, landed, listed } = await attachThenMerge(
+				{ kind: "merged" },
+				asked,
+			);
+
+			expect(merged).toContain(MERGE_NEEDS_PERSON);
+			expect(landed).toEqual([]);
+			expect(listed).toContain("quay/world#438");
+		},
+	);
+
+	it("lets through a merge that says there is nothing for them to see", async () => {
+		const { landed } = await attachThenMerge(
+			{ kind: "merged" },
+			{ person: "Nothing to see or try: a test's name changed." },
+		);
+
+		expect(landed).toEqual([
+			expect.objectContaining({
+				person: "Nothing to see or try: a test's name changed.",
+			}),
+		]);
+	});
+
+	// The commit to revert doesn't exist until the merge is made, so
+	// no session can be asked for it: the merge works it out, keeps it
+	// with the landing and answers it for the closing reply to tell.
+	it.each([
+		["a merge commit", "merge", "git revert -m 1 deadbeefcafe"],
+		["a squash", "squash", "git revert deadbeefcafe"],
+		[
+			"a rebase",
+			"rebase",
+			"revert the commits it brought onto main, the last of them deadbeefcafe",
+		],
+		[
+			"a way its host doesn't tell",
+			undefined,
+			"revert deadbeefcafe on main, with -m 1 where it is a merge commit",
+		],
+	] as const)(
+		"says what undoes a change landed as %s, with the landing and in its answer",
+		async (_name, how, undo) => {
+			const { merged, landed } = await attachThenMerge({
+				kind: "merged",
+				...(how ? { how } : {}),
+			});
+
+			expect(landed).toEqual([expect.objectContaining({ undo })]);
+			expect(merged).toContain(
+				`What undoes it, to tell the person with what changed: ${undo}.`,
+			);
+		},
+	);
+
+	it("keeps the session's own words of what undoes it, where a revert is not the whole of it", async () => {
+		const { landed } = await attachThenMerge(
+			{ kind: "merged", how: "merge" },
+			{
+				person: "Nothing to see or try.",
+				undo: "run the migration back,\nthen git revert -m 1 the merge",
+			},
+		);
+
+		expect(landed).toEqual([
+			expect.objectContaining({
+				undo: "run the migration back, then git revert -m 1 the merge",
+			}),
+		]);
+	});
+
+	it("says what undoes it is the reply's to tell, where its host named no commit", async () => {
+		const { merged, landed } = await attachThenMerge({
+			kind: "merged",
+			commit: null,
+		});
+
+		expect(landed).toHaveLength(1);
+		expect(landed[0]).not.toHaveProperty("undo");
+		expect(merged).toContain(
+			"What undoes it couldn't be worked out, since its host named no commit: say it in the reply that ends the run.",
+		);
 	});
 
 	it("lets a landing said as important through with its line", async () => {
@@ -418,9 +524,9 @@ describe("what merging says it landed", () => {
 		const root = mkdtempSync(join(tmpdir(), "enqueued-"));
 		vi.stubEnv("XDG_STATE_HOME", root);
 		try {
-			const { landed } = await attachThenMerge(
+			const { merged, landed } = await attachThenMerge(
 				{ kind: "enqueued" },
-				{ person: "Nothing to try." },
+				{ person: "Nothing to try.", undo: "put the setting back" },
 			);
 
 			expect(landed).toEqual([]);
@@ -428,8 +534,13 @@ describe("what merging says it landed", () => {
 				expect.objectContaining({
 					change: expect.objectContaining({ label: "quay/world#438" }),
 					person: "Nothing to try.",
+					undo: "put the setting back",
 				}),
 			]);
+			// The telling comes when the queue lands it, not when it is asked.
+			expect(merged).toContain(
+				"The person is told when it lands, with your line and what undoes it.",
+			);
 		} finally {
 			vi.unstubAllEnvs();
 			rmSync(root, { recursive: true, force: true });

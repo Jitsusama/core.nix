@@ -951,12 +951,39 @@ otherwise be surprised by, as a change to what every session runs
 on or to how their machines or their sessions behave; a thing they
 may try
 when they like is interest, and a report of finished work is none.
-A merge that says important without `person`, the one sentence of
-what changes for them, is refused before anything merges, so
-nothing reaches their important unexplained. A landing that says
-no kind carries none, and its reader takes it as no reaction. A
-session never says `needs`: that is worked out from what a thing
-is, and an approval or a post said as a landing carries no kind.
+A landing that says no kind carries none, and its reader takes it
+as no reaction. A session never says `needs`: that is worked out
+from what a thing is, and an approval or a post said as a landing
+carries no kind.
+
+### What a Merge Tells the Person
+
+A session merges a change it can undo without asking, and tells the
+person after. So that the telling doesn't rest on the session
+remembering it, every `review_offer merge` is refused, before
+anything merges, unless `person` says in one sentence what changes
+for them; that there is nothing for them to see or try is such a
+sentence. So nothing reaches their important unexplained either.
+
+What undoes the merge is kept with the landing as `undo`, and
+answered to the session for its closing reply. The merge works it
+out, since the commit to revert doesn't exist until it is made
+(`lib/internal/session/landing-undo.ts`): `git revert -m 1` of a
+merge commit, `git revert` of a squash, and words where the change
+was rebased or how it landed can't be told, as for a queue's merge.
+A session says `undo` itself only where a revert is not the whole
+of it, and its words are kept in place of the line. Where the host
+names no commit, none is kept and the answer says the reply must
+tell it. A queued change keeps its line, its kind and any such
+words with its note, and the person is told when the queue lands
+it, not when it is asked. The note is its session's own, so a
+queued change whose session has ended before it lands is said
+landed by nobody.
+
+A merge typed in the shell says no landing, so on github.com, the
+one host `review_offer` reaches through `gh`, it is refused and
+sent here (the
+[GitHub CLI interceptor](../github-cli-interceptor/README.md)).
 
 ### Who a Round Asks
 

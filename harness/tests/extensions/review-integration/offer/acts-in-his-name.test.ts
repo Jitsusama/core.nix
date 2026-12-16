@@ -96,7 +96,7 @@ describe("a change the person did not write", () => {
 		{ action: "close", comment: "Not this way." },
 		{ action: "reopen" },
 		{ action: "rerun" },
-		{ action: "merge" },
+		{ action: "merge", person: "Nothing to see or try." },
 		{ action: "reviewers", reviewers: ["robin"] },
 		{ action: "retarget-stack" },
 	])(
