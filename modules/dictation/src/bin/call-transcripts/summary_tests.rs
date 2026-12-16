@@ -589,3 +589,61 @@ fn a_title_with_line_breaks_heads_the_summary_on_one_line_and_plants_nothing() {
 fn a_pick_reads_each_number_it_names() {
     assert_eq!(numbers("L3, L12,L40 and L"), [3, 12, 40]);
 }
+
+/// Answers as a model that finds what comes of the call in the lines
+/// `comes` names and bears out the quotes that hold `borne`, and
+/// answers every other question as its [`Model`] does.
+struct Deciding {
+    comes: &'static str,
+    borne: &'static str,
+    model: Model,
+}
+
+impl Deciding {
+    fn ask(&mut self, prompt: &str) -> String {
+        if prompt.contains("these are numbered lines") {
+            self.comes.to_owned()
+        } else if prompt.contains("Quoted from it") && !prompt.contains("learn something") {
+            let quote = prompt.split("Quoted from it: ").nth(1).unwrap_or_default();
+            let verdict = if quote.contains(self.borne) {
+                "YES"
+            } else {
+                "NO"
+            };
+            verdict.to_owned()
+        } else {
+            self.model.ask(prompt)
+        }
+    }
+
+    fn summed(&mut self, call: &str) -> String {
+        summarize(&mut |p, _| Ok(self.ask(p)), "Review", None, call).unwrap()
+    }
+}
+
+#[test]
+fn what_comes_of_a_call_stands_first_under_its_own_words_and_is_quoted_once() {
+    let mut model = Deciding {
+        comes: "L2",
+        borne: "tell the team",
+        model: Model {
+            picks: "L1, L2",
+            quotes: vec![
+                "I will tell the team that the review moves to Thursday morning",
+                "we should move the review to Thursday",
+            ],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    assert_eq!(
+        model.summed(CALL),
+        format!(
+            "# Review\n\n{HOW_MADE}\n\nWhat was decided, or who is to do what:\n\n\
+             - Joel, to the others: \"I will tell the team that the review moves to Thursday \
+             morning\" [1:02]\n\nWhat else was said:\n\n\
+             - Others, to Joel: \"we should move the review to Thursday\" [0:19]"
+        ),
+        "what someone said they'd do stands among the other quotes, unmarked, or twice"
+    );
+}
