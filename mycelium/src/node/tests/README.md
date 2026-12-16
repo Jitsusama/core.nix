@@ -1909,6 +1909,11 @@ areas sharing one would hide one from a reader:
   judgement, where one of this machine's saying the same in its
   presence says neither. A node asked of a session come back says
   the holds it stood in before, as its row does.
+  `held_before/ended_by.rs` holds a starter's end asked by the hold
+  its lane began in, once the lane's session stands in another: the
+  hold it stands in now is ended for the machine that relayed the
+  lane's first start, where the node itself brought the session
+  back, and each hold that is no such one is refused in its words.
 - `boot_ended.rs`: the row of a session a boot ended where no presence
   of it is here. The node's first judgement makes it of the kept
   line, ended and held by nothing, saying it waits, and a judgement
