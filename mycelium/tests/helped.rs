@@ -107,6 +107,18 @@ fn row(lines: &[&str], name: &str) -> usize {
         .unwrap_or_else(|| panic!("help lists {name}: {lines:#?}"))
 }
 
+/// Whether `help` lists `option`, said as it is typed, among its
+/// options: on a line that opens with it where an option's name
+/// stands, and not in the words said of another.
+fn lists(help: &str, option: &str) -> bool {
+    help.lines().any(|line| {
+        let named = line
+            .strip_prefix("      --")
+            .or_else(|| line.strip_prefix("  -o, --"));
+        named.and_then(|named| named.split_whitespace().next()) == option.strip_prefix("--")
+    })
+}
+
 // Help is read in panes sixty columns wide and by whatever is piped
 // it, so a pipe gets no line wider. It opens with the line to type,
 // which a person came for, then the one line saying what the command
@@ -414,6 +426,36 @@ fn a_command_s_help_keeps_what_it_says_at_length() {
         brief.contains("Lists the cells, or says what one is ")
             && !brief.contains("Lists every cell:"),
         "-h says its one line and nothing at length: {brief}"
+    );
+}
+
+// The help asked at length lists every option a command takes, those
+// only a cell's session says among them, and closes as every command's
+// does.
+#[test]
+fn a_command_s_help_at_length_lists_every_option_it_takes() {
+    let help = piped(&["sprout", "--help"]);
+    for option in [
+        "--on",
+        "--need",
+        "--tolerate",
+        "--model",
+        "--in",
+        "--from",
+        "--asker",
+        "--once",
+        "--typed",
+        "--behind",
+        "--quest",
+        "--unattended",
+        "--join",
+        "--output",
+    ] {
+        assert!(lists(&help, option), "{option} is listed: {help}");
+    }
+    assert!(
+        help.ends_with("\n\nRun 'mycelium --help' for the options every command takes.\n"),
+        "{help}"
     );
 }
 
