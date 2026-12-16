@@ -19,7 +19,13 @@ How the repository is built and checked, read by `flake.nix`:
   `--name-raised FOLDER` each line of the two lists FOLDER's lack or
   count lower, and, of `tests/old-words.txt`, the words the crate is
   letting go by the file, which a case of `tests/sources` counts, the
-  sum where it is above FOLDER's, with each line that rose or arrived;
+  sum where it is above FOLDER's, with each line that rose or arrived,
+  and, with no list, the comment lines of the Rust under `src`,
+  `tests` and `benches` that name a day, counted in both trees: the
+  sum where it is above FOLDER's, with each such line FOLDER's tree
+  doesn't hold, by its file and line, asked of a tree that raises no
+  list, and under what it refuses the way out, which the gate says of
+  the head;
   with `--against FOLDER`, main's tree, it runs as with nothing and
   refuses as well, in the merge gate's words, what `--name-raised`
   names, so a writer meets a raised row before a push

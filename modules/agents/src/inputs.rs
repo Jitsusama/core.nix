@@ -318,6 +318,9 @@ pub struct Inputs {
     /// was. Cells' headline says it (`cells_place.rs`), so a search that
     /// stands is asked again when a cell it found may read otherwise.
     pub heard_at: i64,
+    /// What the last weighing of what was heard found, which the loop
+    /// counts for the minute's line (turns.rs) and nothing made reads.
+    pub weighing: crate::turns::Weighing,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.
