@@ -100,3 +100,20 @@ another in a circle.
   and says nothing landed. A note heard
   after the net already said the merge untold mends nothing, and a
   session that starts later than its catch-up reaches hears none.
+
+## What Bounds the Read of a Quest's Changes
+
+Every clock and bound the read of what quests proposed runs on, and
+the name that holds each in code.
+
+| What | Bound | Name | In |
+|---|---|---|---|
+| The machine's turn at the quests no session is left on | one in ten minutes, taken by one session | `LEFT_TURN_MS` | `lib/mesh/looks/left-quests.ts` |
+| A host's sessions looking whether that turn is due | once a minute a host, however many sessions it runs | `LOOK_EVERY_MS` | `left-quests.ts` |
+| Quests whose hosts one such turn asks | five, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
+| How long a quest with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
+| Pull requests one ask of GitHub names | fifty, in one query | `MOST_PULLS_ASKED` | `lib/mesh/looks/own-landed.ts` |
+| Changes on other hosts one ask reads | ten, a read each | `MOST_ASKED_ELSEWHERE` | `lib/mesh/looks/own-landed.ts` |
+| How long past a merge before it is said by the net | ten minutes | `UNTOLD_WAIT_MS` | `lib/mesh/looks/untold.ts` |
+| How long past a merge it is still said | a day | `UNTOLD_WITHIN_MS` | `lib/mesh/looks/untold.ts` |
+| A change left to a running session's note, before it is judged again | five minutes | `LEFT_FOR_MS` | `own-landed.ts` |
