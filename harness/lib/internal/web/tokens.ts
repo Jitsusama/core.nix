@@ -14,18 +14,18 @@
  * runs is told to no window.
  */
 
-import { minted, type TokenFor } from "../../lib/core/web/token.ts";
+import { minted, type TokenFor } from "../../core/web/token.ts";
 import {
 	parseWebSettings,
 	ruleFor,
 	type TokenRule,
 	WEB_SECTION,
-} from "../../lib/core/web/token-rules.ts";
+} from "../../core/web/token-rules.ts";
 import {
 	type ConfigLoadResult,
 	getSection,
 	loadPackageConfig,
-} from "../../lib/internal/config/loader.ts";
+} from "../config/loader.ts";
 
 /** The rules a machine's config holds, or why none of them is taken. */
 export interface Rules {
