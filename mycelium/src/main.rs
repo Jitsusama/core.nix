@@ -2744,51 +2744,9 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// This machine's own node at a socket, as a follower asks it.
-struct OwnNode<'a>(&'a Path);
-
-impl mycelium::follow::Node for OwnNode<'_> {
-    fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
-        let within = mycelium::follow::ANSWERS_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&Request::Machine)? {
-            Ok(Response::Machine(machine)) => {
-                // A fact that isn't how a take ended says nothing of one.
-                let taken = machine
-                    .taken
-                    .and_then(|said| serde_json::from_value(said).ok());
-                Ok((machine.name, taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Err(io::Error::other(why)),
-        }
-    }
-
-    fn take(
-        &mut self,
-        machine: &str,
-        take: &mycelium::take::Take,
-    ) -> io::Result<mycelium::follow::Answered> {
-        use mycelium::follow::Answered;
-        let request = Request::Take {
-            machine: machine.to_owned(),
-            kind: take.kind,
-            path: take.path.clone(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: take.onward.clone(),
-        };
-        let within = mycelium::follow::TAKES_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&request)? {
-            Ok(Response::Taken(said)) => {
-                let taken = serde_json::from_value(said).map_err(io::Error::other)?;
-                Ok(Answered::Taken(taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Ok(Answered::Refused(why)),
-        }
-    }
-}
+#[path = "main/own_node.rs"]
+mod own_node;
+use own_node::OwnNode;
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a

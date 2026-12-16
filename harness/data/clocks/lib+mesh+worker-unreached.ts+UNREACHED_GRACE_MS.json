@@ -1,0 +1,7 @@
+{
+	"name": "UNREACHED_GRACE_MS",
+	"where": "lib/mesh/worker-unreached.ts",
+	"number": 75,
+	"unit": "s",
+	"why": "How long a worker's node may stay out of reach, from the first connection to its socket that failed, before its session is told. A node that starts again for a new build is back within a minute, and the link's retries come 2, 6, 14, 30, 60 and 90 seconds after the first failure, so a node back by the retry at 60 seconds is told of nothing and one still gone is told at the retry at 90."
+}
