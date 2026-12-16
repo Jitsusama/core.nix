@@ -8,9 +8,10 @@
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
  * each tool declared against whether it was called that day, what
- * each line said into the void cost to route, and what each quest
- * spent in seven days against what it landed that is live
- * (missions.ts). Its
+ * each line said into the void cost to route, what each quest spent
+ * in seven days against what it landed that is live (missions.ts),
+ * and what this machine's idle cells and their wakes cost on the UTC
+ * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
@@ -59,6 +60,7 @@ import {
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
+import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
@@ -170,6 +172,10 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
+	const idle = await idleSection(
+		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
+		opts.now,
+	);
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -190,6 +196,8 @@ export async function measure(opts: {
 		"",
 		missions.trimEnd(),
 		"",
+		idle.trimEnd(),
+		"",
 		sensed.trimEnd(),
 		"",
 		...(opts.span === "day" ? [runsSection(opts.now).trimEnd(), ""] : []),
@@ -202,6 +210,24 @@ export async function measure(opts: {
 }
 
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */
+/**
+ * The idle cells' section for `day`. A count that throws says so in
+ * the section's place: the audit above it is already gathered, and a
+ * day's report is worth more than one section of it.
+ */
+export async function idleSection(
+	day: string,
+	now: number,
+	count: typeof countHere = countHere,
+): Promise<string> {
+	try {
+		return formatIdleCells(await count(day, now));
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Idle Cells\n\nNot counted for ${day}: ${why}\n`;
+	}
+}
+
 async function leaseWithin(
 	dir: string,
 	waitMs: number,

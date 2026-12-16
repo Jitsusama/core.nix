@@ -11,6 +11,8 @@
 use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::Value;
 
+use super::bidding::Pick;
+
 /// The most choices of an ask a record keeps. The harness holds a
 /// look's choices to four and names no most for a question's, which
 /// the ask tool's caller writes, so this bounds what a presence can
@@ -140,6 +142,11 @@ pub struct Choice {
     /// [`DESCRIPTION_MOST`] characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
+    /// What picking it bids of a post in the person's name, where it
+    /// says: the node carries it to whichever machine's launcher shows
+    /// the choice, and bids nothing by it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub bid: Option<Pick>,
 }
 
 impl Choice {
@@ -147,7 +154,9 @@ impl Choice {
     /// of at most [`NAME_MOST`] characters: a value is what an answer
     /// gives back, so one cut would answer nothing. Its `label` and
     /// its `description` are only shown, so each is cut to its bound,
-    /// and left out where it is no text.
+    /// and left out where it is no text. Its `bid` is kept whole or
+    /// left out: one read in part would bid what its session never
+    /// offered, and a choice without one still answers.
     fn said(said: &Value) -> Option<Self> {
         let shown = |word: &str, most: usize| {
             let said = said.get(word)?.as_str()?;
@@ -157,6 +166,7 @@ impl Choice {
             value: said.get("value").and_then(name)?.to_owned(),
             label: shown("label", NAME_MOST),
             description: shown("description", DESCRIPTION_MOST),
+            bid: said.get("bid").and_then(|bid| Pick::deserialize(bid).ok()),
         })
     }
 }

@@ -34,3 +34,20 @@ battery as on a charger, with no bound. The store's listing, its
 read after a count the bound let run among it, and deduplicating
 still wait for the charger.
 `src/daemon/routine.rs` holds the bound and what the status says.
+
+## A Path That Comes Alive Under a Delete
+
+A dead store path can come alive between the listing and its
+delete: a build makes something that refers to it. Nix then
+refuses the whole delete and names one such path after "Cannot
+delete path". The guard knows the path by that name, whatever
+words follow: Nix says it is still alive, and a later Determinate
+Nix says what refers to it or has it in use. Where the path is
+one the delete gave, the guard passes it over and runs the delete
+again for the rest, up to three times a delete; a refusal naming
+any other path is a failure of the delete, said with Nix's words.
+Nix deletes no path while one outside the delete refers to it,
+dead or not. So what a path left out of the batches refers to is
+left out with it: one the system refused, one written since the
+listing, or one held alive. Offered alone it would be refused at
+every listing. `src/daemon/revived.rs` holds what is left out.
