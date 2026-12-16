@@ -3,5 +3,6 @@
   address with when a line was typed, its length, its sum, how it came and its quest, and reads
   the home realm's record for the home realm's node alone, half a minute after each round, while
   a cell may sense it; a machine giving no word says and reads nothing, a Mac and a machine with
-  no node read nothing, and a unit opened beneath another word is warned of
+  no node read nothing, a unit opened beneath another word is warned of, and a machine naming
+  another machine's word says it once beside its own and is not warned of the row it opens for it
 ''

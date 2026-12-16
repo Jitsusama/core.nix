@@ -31,6 +31,18 @@
 # the home realm's, handed to the home realm's node alone: a line typed
 # to a session of another realm this machine joins is read by nothing
 # and told to no cell, of either realm.
+#
+# A machine that makes others says their words too (`elsewhere`). A
+# made machine's node asks its maker's of every unit its cells sense
+# that no receptor's record there covers (mycelium's
+# node/maker_reads.rs), a made machine's reader holds no such record,
+# and a maker that says this source answers a unit its table doesn't
+# name as shut, on which the asking node refuses its own cells the
+# lines typed on their own machine (node/sensed/machines.rs). So the
+# maker says each such word in the source and opens a row for it, and
+# then holds what is asked open and unread: nothing here reads another
+# machine's record, and nothing typed here is told there, since the
+# made machine's own table opens only its own word.
 {
   config,
   lib,
@@ -43,6 +55,8 @@ let
   cfg = config.jitsusama.mycelium;
   inherit (cfg.readers.typed) word;
   said = word != null;
+  # The words other machines say their own lines under, less this one's.
+  elsewhere = lib.filter (other: other != word) (lib.unique cfg.readers.typed.elsewhere);
   # The home realm's record of the person's lines, as the harness names
   # it under the account's state.
   record = "${config.xdg.stateHome}/pi/agentic-harness.pi/own-lines";
@@ -77,9 +91,34 @@ let
   );
   # Whether `unit` is the machine's own or beneath it.
   read = unit: said && (unit == "typed/${word}" || lib.hasPrefix "typed/${word}/" unit);
-  strays = lib.filter (unit: !read unit) ofTyped;
+  # Whether `unit` is another machine's, said here to be held open for
+  # the node that asks of it and read by nothing.
+  heldFor =
+    unit:
+    said && lib.any (other: unit == "typed/${other}" || lib.hasPrefix "typed/${other}/" unit) elsewhere;
+  strays = lib.filter (unit: !read unit && !heldFor unit) ofTyped;
 in
 {
+  options.readers.typed.elsewhere = lib.mkOption {
+    type = lib.types.listOf (lib.types.strMatching "[a-z][a-z0-9-]{0,31}");
+    default = [ ];
+    example = [ "osprey" ];
+    description = ''
+      The words other machines say the lines typed to their own
+      sessions under, where their nodes ask this machine's of what
+      their cells sense, as a machine this one made does. Each is
+      said in the `typed` source beside this machine's own word, so a
+      row `senses` opens for it, `typed/OTHER`, holds what such a node
+      asks open and unread: this machine's node would answer a unit
+      its table doesn't name as shut, and the asking node would then
+      refuse its own cells the lines typed on their own machine.
+      Nothing here reads another machine's record, so a cell here
+      that senses such a unit is told nothing, and nothing typed here
+      is told under it. None by default, and none is said where
+      `word` isn't.
+    '';
+  };
+
   options.readers.typed.word = lib.mkOption {
     # A word of a table of senses, as mycelium takes one: it is a unit's
     # part and one of a list the table says.
@@ -114,7 +153,7 @@ in
     typed = {
       units = [
         [
-          [ word ]
+          ([ word ] ++ elsewhere)
           "id"
         ]
       ];
@@ -152,6 +191,7 @@ in
     "jitsusama.mycelium.senses opens ${lib.concatStringsSep ", " strays}, which nothing on this "
     + "machine reads: the lines typed are read for cells only beneath typed/WORD, where "
     + "jitsusama.mycelium.readers.typed.word is WORD, so a cell sensing one of these is never "
-    + "told anything."
+    + "told anything. A word another machine's node asks this one of is named in "
+    + "jitsusama.mycelium.readers.typed.elsewhere."
   );
 }

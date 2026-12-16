@@ -6698,7 +6698,10 @@ onLinux {
   # told inside the minute it was typed in. One giving no word says and
   # reads nothing, so no machine's units change until it gives one, and
   # a unit opened beneath another word is warned of, since nothing
-  # reads it.
+  # reads it. A machine that names another's word says it in the source
+  # beside its own and is not warned of a row opened for it, which holds
+  # what that machine's node asks open, where one unnamed would be
+  # answered shut.
   mycelium-typed-reader-reads-where-the-machine-says =
     let
       named = settings: linux (both // settings);
@@ -6713,6 +6716,22 @@ onLinux {
           ];
         }
       );
+      # A machine that made another, whose node asks it of `typed/osprey`.
+      making = named {
+        readers.typed = {
+          word = "kestrel";
+          elsewhere = [
+            "osprey"
+            "kestrel"
+            "osprey"
+          ];
+        };
+        senses.unfenced = [
+          "typed/kestrel"
+          "typed/osprey"
+          "typed/tern"
+        ];
+      };
       wordless = named { senses.unfenced = [ "typed/kestrel" ]; };
       realmless = linux (worded // { senses.unfenced = [ "typed/kestrel" ]; });
       onMac = mac (both // worded // { senses.unfenced = [ "typed/kestrel" ]; });
@@ -6778,6 +6797,21 @@ onLinux {
             true
           ]
           && map (lib.hasInfix "opens typed/kestrel, which nothing on") (warned wordless) == [ true ];
+        "one naming another machine's word doesn't say it once beside its own, is warned of its row" =
+          (source making).units == [
+            [
+              [
+                "kestrel"
+                "osprey"
+              ]
+              "id"
+            ]
+          ]
+          && map (lib.hasInfix "opens typed/tern, which nothing on") (warned making) == [ true ];
+        "one naming another machine's word, with none of its own, says a source" =
+          source (named {
+            readers.typed.elsewhere = [ "osprey" ];
+          }) == null;
         "a word no table takes isn't refused, or one a table takes is" =
           typeRefuses "Kestrel"
           && typeRefuses "kes.trel"
