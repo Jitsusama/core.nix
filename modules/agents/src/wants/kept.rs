@@ -74,6 +74,14 @@ const PARKED: &str = "heldThroughPark";
 /// go what he took out of For You (ForYouGone.js's `ENDED_AFTER`).
 pub const BACK_FOR_MS: i64 = 30_000;
 
+/// How long no session record of the node's, its listing whole, has
+/// to name an ask's address before the ask says so (`unlistedSince`):
+/// a session moving or started again is named again well inside it.
+/// The ask stands on all the same, since a machine stopped or out of
+/// reach for a night shows the same, and absence alone ends no ask
+/// (DM2UB0 and VV0WMB, 2026-12-16).
+pub const UNLISTED_AFTER_MS: i64 = 15 * 60_000;
+
 /// How long after an answer was handed to the node it may be handed
 /// again, at a making of the rows, where nothing said how it went:
 /// the five seconds the node is given to answer an act (acts.rs), so
@@ -127,6 +135,9 @@ pub enum Heard {
     Held,
     /// No session running or parked says a presence under the address.
     Unheard,
+    /// As `Unheard`, and more: the node's listing, whole, holds no
+    /// record at all that names the address.
+    Unlisted,
     /// A presence is said under the address, by none of the sessions
     /// that stood under it as its ask was last made: that session ended
     /// and another began there, which says the ask again seconds on, if
@@ -177,6 +188,21 @@ struct Stood {
     /// given `GIVEN_AGAIN_MS` from then to be read, past which the
     /// answer is handed once more. None once it was.
     woke_at: Option<i64>,
+    /// Whether the node's listings name its address still.
+    listing: Listing,
+}
+
+/// How an ask's address stands in the node's listings: named by some
+/// session's record, or by none `since` then, in listings that were
+/// whole, and for `long` enough by now that the ask says so.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Listing {
+    #[default]
+    Named,
+    Unnamed {
+        since: i64,
+        long: bool,
+    },
 }
 
 /// How an ask stands by a park of its session: never held through
@@ -468,6 +494,9 @@ impl Kept {
                 if one.park != Park::Never {
                     entry[PARKED] = json!(true);
                 }
+                if let Listing::Unnamed { since, .. } = one.listing {
+                    entry["unlistedAt"] = json!(since);
+                }
                 entry
             })
             .collect();
@@ -509,6 +538,10 @@ impl Kept {
         }
         let asking: Vec<String> = made.iter().map(address).collect();
         self.asks.retain_mut(|one| {
+            let unnamed = match std::mem::take(&mut one.listing) {
+                Listing::Unnamed { since, .. } => Some(since),
+                Listing::Named => None,
+            };
             if asking.contains(&one.address) {
                 one.back_at = None;
                 return true;
@@ -531,7 +564,12 @@ impl Kept {
                 return true;
             }
             one.park = one.park.past();
-            if stands == Heard::Unheard {
+            if stands == Heard::Unlisted {
+                let since = unnamed.unwrap_or(now_ms);
+                let long = now_ms - since >= UNLISTED_AFTER_MS;
+                one.listing = Listing::Unnamed { since, long };
+            }
+            if matches!(stands, Heard::Unheard | Heard::Unlisted) {
                 one.unheard = true;
                 one.back_at = None;
                 one.taken = false;
@@ -669,6 +707,7 @@ impl Kept {
                 words: 0,
                 park: Park::Never,
                 woke_at: None,
+                listing: Listing::Named,
             });
             return None;
         };
@@ -830,6 +869,9 @@ impl Kept {
                 }
                 if let Some(at) = one.lost_at {
                     record["answeredAt"] = json!(at);
+                }
+                if let Listing::Unnamed { since, long: true } = one.listing {
+                    record["unlistedSince"] = json!(clock::text_of(since));
                 }
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
@@ -1049,21 +1091,35 @@ impl Kept {
         self.asks
             .iter()
             .filter_map(|one| {
-                if matches!(one.park, Park::Held { .. }) || one.woke_at.is_some() {
-                    // His answer to an ask held through a park: due the
-                    // node now, again a minute on where it missed it,
-                    // and once more where its wake leaves the ask said.
-                    let woke = one.woke_at.map(|woke| woke + GIVEN_AGAIN_MS);
-                    let handed = one.tried_at.filter(|_| one.owed());
-                    let again = handed.map(|tried| tried + WORDS_AGAIN_MS);
-                    return woke.or(again).or_else(|| one.owed().then_some(now_ms));
-                }
-                let back = one.back_at? + BACK_FOR_MS;
-                let again = one.tried_at.filter(|_| one.owed());
-                Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
+                // An ask no listing names is due to say so once that
+                // has stood long enough.
+                let unlisted = match one.listing {
+                    Listing::Unnamed { since, long: false } => Some(since + UNLISTED_AFTER_MS),
+                    _ => None,
+                };
+                one.due(now_ms).into_iter().chain(unlisted).min()
             })
             .min()
             .map(|due| Duration::from_millis(u64::try_from(due - now_ms).unwrap_or(0)))
+    }
+}
+
+impl Stood {
+    /// When what is owed of it, or its letting go, is next due, as
+    /// `Kept::wait` says it; none while nothing of it waits.
+    fn due(&self, now_ms: i64) -> Option<i64> {
+        if matches!(self.park, Park::Held { .. }) || self.woke_at.is_some() {
+            // His answer to an ask held through a park: due the
+            // node now, again a minute on where it missed it,
+            // and once more where its wake leaves the ask said.
+            let woke = self.woke_at.map(|woke| woke + GIVEN_AGAIN_MS);
+            let handed = self.tried_at.filter(|_| self.owed());
+            let again = handed.map(|tried| tried + WORDS_AGAIN_MS);
+            return woke.or(again).or_else(|| self.owed().then_some(now_ms));
+        }
+        let back = self.back_at? + BACK_FOR_MS;
+        let again = self.tried_at.filter(|_| self.owed());
+        Some(again.map_or(back, |tried| back.max(tried + WORDS_AGAIN_MS)))
     }
 }
 
@@ -1181,6 +1237,12 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
             Park::Never
         },
         woke_at: None,
+        listing: said["unlistedAt"]
+            .as_i64()
+            .map_or(Listing::Named, |since| Listing::Unnamed {
+                since,
+                long: false,
+            }),
     };
     Some((stood, held.is_some()))
 }
@@ -1215,6 +1277,78 @@ mod tests {
     fn served(kept: &mut Kept, made: &[Value], heard: Heard, now_ms: i64) -> Vec<Value> {
         let _ = kept.heard(made, |_| heard, now_ms);
         kept.standing(made.to_vec())
+    }
+
+    /// An ask whose address no record of a whole listing names says since
+    /// when once that has stood a quarter of an hour, and stands on,
+    /// unheard and his to answer; it says so no more the moment its
+    /// address is only unheard again, and counts anew from the next
+    /// listing that names nobody under it. The rows are due again as
+    /// the quarter hour ends. Three rows of ended sessions stood on his
+    /// list saying only that their session wasn't heard (2026-12-16).
+    #[test]
+    fn an_ask_no_listing_names_says_since_when_a_quarter_hour_on_and_stands() {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[asks("SKIFF", AT, "aa")], Heard::Unheard, NOON);
+        let first = served(&mut kept, &[], Heard::Unlisted, NOON + 1_000);
+        let due = kept.wait(NOON + 1_000);
+        let before = served(&mut kept, &[], Heard::Unlisted, NOON + UNLISTED_AFTER_MS);
+        let long = served(
+            &mut kept,
+            &[],
+            Heard::Unlisted,
+            NOON + 1_000 + UNLISTED_AFTER_MS,
+        );
+        let folder = std::env::temp_dir().join(format!("agents-unlisted-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let path = folder.join(FILE);
+        kept.write(&path).expect("the asks written");
+        let (mut read, _) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        let again = served(
+            &mut read,
+            &[],
+            Heard::Unlisted,
+            NOON + 2_000 + UNLISTED_AFTER_MS,
+        );
+        let named = served(
+            &mut kept,
+            &[],
+            Heard::Unheard,
+            NOON + 3_000 + UNLISTED_AFTER_MS,
+        );
+        let anew = served(
+            &mut kept,
+            &[],
+            Heard::Unlisted,
+            NOON + 4_000 + UNLISTED_AFTER_MS,
+        );
+        let said = |served: &[Value]| served.first().map(|one| one["unlistedSince"].clone());
+        assert_eq!(
+            (
+                said(&first),
+                due,
+                said(&before),
+                said(&long),
+                said(&again),
+                said(&named),
+                said(&anew),
+                long[0]["unheard"].clone(),
+            ),
+            (
+                Some(Value::Null),
+                Some(Duration::from_millis(UNLISTED_AFTER_MS.unsigned_abs())),
+                Some(Value::Null),
+                Some(json!("2026-12-15T12:00:01.000Z")),
+                Some(json!("2026-12-15T12:00:01.000Z")),
+                Some(Value::Null),
+                Some(Value::Null),
+                json!(true),
+            ),
+            "an ask no listing names, as (just unlisted, when it is due, a second short of \
+             the quarter hour, at it, read back by a daemon started again, unheard only, \
+             unlisted anew, whether it stands unheard)"
+        );
     }
 
     /// SKIFF's ask of `sum` kept, its session gone unheard a millisecond

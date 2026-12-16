@@ -280,6 +280,17 @@ describe("how the undelivered are said", () => {
 		);
 	});
 
+	it("names every one where its reader is told to name more than eight", () => {
+		const many = Array.from({ length: 10 }, (_, index) => ({
+			url: pull(index + 1),
+			machines: ["kestrel"],
+		}));
+
+		expect(notOnSaid(many, many.length)[0]).toMatch(
+			/^10 changes merged and not yet on kestrel \(.*widgets#9, widgets#10\)$/u,
+		);
+	});
+
 	it("says the unread as a merge and no more, and nothing where there are none", () => {
 		expect([unreadSaid(0), unreadSaid(1), unreadSaid(2)]).toEqual([
 			undefined,

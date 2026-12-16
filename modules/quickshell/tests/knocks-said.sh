@@ -20,7 +20,10 @@
 # standing, a failed read and the good one behind it, both knocked;
 # and last three messages held at a locked screen, the second while
 # the read throws: its line for the clock claims no sound and stands
-# above the line that says it was held, and the third says none.
+# above the line that says it was held, and the third says none. Then
+# the knocks the notices daemon is told of, or not: one that sounds, one
+# held at a locked screen, his safe word's, one made while a call is
+# heard, and one once it is heard no more.
 #
 # Usage: knocks-said.sh QS, QS being Quickshell's own program.
 set -euo pipefail
@@ -103,6 +106,11 @@ $word
 $held his screen is locked
 $unread
 $held his screen is locked
+$knocked
+$held his screen is locked
+$word
+$knocked
+$knocked
 LINES
   echo "FAIL said the knock lines above marked <, meant those marked >, in that order" >&2
   cat heard

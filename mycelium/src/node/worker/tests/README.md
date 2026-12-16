@@ -124,7 +124,8 @@ area, each a module of `tests.rs` that shares its helpers:
   One `omni` object, kept as said within its bounds, in bytes and
   in how deep it nests; nothing in it is read as the message's own,
   and one that is no object or past a bound refuses the message,
-  saying nothing it held.
+  saying nothing it held. And what it says it `bears`: the one word
+  a node knows is kept, and any other refuses the message.
 - `own.rs`: a lane's own record, read through the worker socket.
   Whole for its own, known by its hold's wake; another lane's cut to
   who and where it is, its folder under its presence, as the cell

@@ -407,6 +407,6 @@ impl<S: Store> Shared<S> {
                 );
             }
         }
-        Came::Began(started.held)
+        Came::Began(Box::new(started))
     }
 }

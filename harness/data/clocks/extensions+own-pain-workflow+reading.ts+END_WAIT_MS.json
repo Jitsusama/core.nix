@@ -1,0 +1,7 @@
+{
+	"name": "END_WAIT_MS",
+	"where": "extensions/own-pain-workflow/reading.ts",
+	"number": 2,
+	"unit": "s",
+	"why": "The longest a session's end waits on the pains it is still keeping: a line's append and its mark's read are milliseconds, so two seconds lets them land without an end hanging on a file that won't answer. A reload waits on none."
+}
