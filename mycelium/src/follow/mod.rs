@@ -75,6 +75,8 @@ use serde::{Deserialize, Serialize};
 use crate::store::folder::Folder;
 use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNPROVED};
 
+#[cfg(test)]
+mod apart;
 pub mod laid;
 #[cfg(test)]
 mod tests;
