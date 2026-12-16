@@ -2582,8 +2582,16 @@ fn step_links(
         .map(|(link, rates)| (Some(link.to_string()), rates));
     // Until a start has read the recorder's backlog, each link keeps the
     // hold `start` gave it, rather than going at its whole rate while no
-    // link is named (a start hears its stop round 1's F7).
+    // link is named (a start hears its stop round 1's F7). Agents' cap
+    // follows the call from the first step all the same, on the links as
+    // `held_anew` moves it on the VPNs, so a call begun while a start
+    // reads that backlog, about 13 s on a machine kept a while, isn't
+    // left uncapped here, status saying the cap failed (the cap's reason
+    // round 1's A).
     if !live.caught_up() {
+        for s in shaped.values_mut() {
+            go_straight(s, s.download.straight());
+        }
         return;
     }
     let (link, rates) = polled.unwrap_or((None, replay::Rates::default()));
@@ -3301,12 +3309,13 @@ struct LinkStatus {
     #[serde(default)]
     capped: Option<bool>,
     /// Why agents' downloads go uncapped, or none while they're held or
-    /// from a shaper before the cap.
-    #[serde(default)]
+    /// from a shaper before the cap; beside `capped`, why a cap that still
+    /// stands was asked off.
+    #[serde(default, deserialize_with = "known")]
     uncapped: Option<Uncapped>,
     /// Why agents' downloads are held to their cap, or none while they
     /// aren't or from a shaper before it said.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "known")]
     held_for: Option<HeldFor>,
     /// What the one-way controller last heard of the link it holds, and
     /// made of it, so a trace can say why its rate held where it did.
@@ -3331,6 +3340,18 @@ struct LinkStatus {
     sent: Option<classes::sent::Sent>,
 }
 
+/// Reads a reason this shaper doesn't know, as a later one may write it,
+/// as none, so status still says the link, rather than failing the whole
+/// file and saying no link at all (the cap's reason round 1's D).
+fn known<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
 /// The links shaped, and the one VPNs ride, if any, with the VPNs.
 type Links<'a> = (
     &'a BTreeMap<String, Shaped>,
@@ -3340,14 +3361,17 @@ type Links<'a> = (
 /// Whether status says agents' downloads on a link are held to their
 /// cap, and why not: its `way` must hold the cap, as must the VPNs when
 /// it's the link they ride (`ridden`, `vpns_hold`), and a cap that doesn't
-/// was asked off for the reason `off`, or failed where none.
+/// was asked off for the reason `off`, or failed where none. A cap asked
+/// off that still holds keeps its reason, so status says it couldn't be
+/// taken off rather than giving a call's reason (the cap's reason round
+/// 1's B).
 fn cap_of(
     way: qdisc::Way,
     (ridden, vpns_hold): (bool, bool),
     off: Option<Uncapped>,
 ) -> (bool, Option<Uncapped>) {
     if way.holds_cap() && (vpns_hold || !ridden) {
-        (true, None)
+        (true, off)
     } else {
         (false, Some(off.unwrap_or(Uncapped::Failed)))
     }
@@ -3360,12 +3384,15 @@ fn write_status(
     agents: &classes::agents::Said,
 ) {
     let vpns_hold = vpns.values().all(|v| v.way.holds_cap());
-    let off = cap_off();
+    // Each link is judged by the reason its last move took, not a fresh
+    // look at the switch, so a switch taken away between the two doesn't
+    // read as a cap that failed for that second (the cap's reason round
+    // 1's B).
     let all: Vec<LinkStatus> = shaped
         .values()
         .map(|s| {
             let ridden = primary == Some(s.uplink.name.as_str());
-            (s, cap_of(s.way, (ridden, vpns_hold), off))
+            (s, cap_of(s.way, (ridden, vpns_hold), s.uncapped_for))
         })
         .map(|(s, (capped, uncapped))| LinkStatus {
             name: s.uplink.name.clone(),
@@ -3381,7 +3408,7 @@ fn write_status(
             straight: s.way.straight(),
             capped: Some(capped),
             uncapped,
-            held_for: held_for().filter(|_| capped),
+            held_for: held_for().filter(|_| capped && uncapped.is_none()),
             heard: heard
                 .filter(|(link, _)| *link == s.uplink.name)
                 .map(|(_, heard)| heard.clone()),
@@ -5440,8 +5467,8 @@ mod tests {
         );
         assert_eq!(
             cap_of(held, (false, true), Some(Uncapped::NoCall)),
-            (true, None),
-            "a cap still held as a call ends was said to be off already"
+            (true, Some(Uncapped::NoCall)),
+            "a cap asked off that still holds was said to be off, or held for a call"
         );
     }
 
@@ -5508,6 +5535,37 @@ mod tests {
             [Some(HeldFor::Silent), Some(HeldFor::Call)],
             "a call elsewhere was said as one here gone silent"
         );
+    }
+
+    // A step that hears the cap's reason change brings the look forward,
+    // so the VPNs and the links move in the step the call is heard, and
+    // one that hears the same reason leaves it; what the step kept is what
+    // status and `cap_off` read (the cap's reason round 1's C). No other
+    // test touches `CAP_HELD_FOR`, so the first step seeds it.
+    #[test]
+    fn a_step_brings_the_look_forward_only_as_the_cap_s_reason_changes() {
+        let start = Instant::now();
+        let mut call = Call::default();
+        placed(&mut call, Some(false), start);
+        held_anew(&call, false, start);
+        let mut at = start;
+        for (heard, elsewhere, anew, why) in [
+            (None, false, false, None),
+            (None, true, true, Some(HeldFor::Call)),
+            (None, true, false, Some(HeldFor::Call)),
+            (Some(true), false, false, Some(HeldFor::Call)),
+            (Some(false), false, true, Some(HeldFor::Ending)),
+        ] {
+            at += CALL_EVERY;
+            if let Some(on) = heard {
+                placed(&mut call, Some(on), at);
+            }
+            assert_eq!(
+                (held_anew(&call, elsewhere, at), held_for()),
+                (anew, why),
+                "a step hearing {heard:?}, a call elsewhere {elsewhere}"
+            );
+        }
     }
 
     // A said end holds the cap `CALL_ENDING` more, as a calls-heard started
