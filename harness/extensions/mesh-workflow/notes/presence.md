@@ -346,6 +346,14 @@ told at once and carries the usage, so it is exact whenever no
 run goes on. Whoever holds another key to this pace, or judges a
 running session by its usage, has that to keep.
 
+The count of a `load` goes at this pace too: it moves at each
+model call and each note handed over, so told as it moved it
+would be a telling for every step of a run. Which bars its hour
+is over does not wait, since a sender reads that before it sends
+the next: a load that passes a bar, or a new hour that puts it
+back within them, is told at once
+(`overNow` in `lib/mesh/load.ts`).
+
 Not all of a footer waits. Who draws the line (`drawn`), each
 part's rank and tone, and which parts there are, are told at
 once: the session reads its own cell back from its node within
@@ -454,8 +462,9 @@ one of its own, and at the pace of the words: about half a
 minute old while a run goes on, and current once it ends.
 `load` is what the mesh took
 of its UTC hour under way, of the day's hours before it and of
-the day before, as [Damping](damping.md) counts a load; it is said with
-the next write too, and at once when the hour passes a bar.
+the day before, as [Damping](damping.md) counts a load; its count
+is told as usage is, with the next write and at the pace of the
+words, and at once when the hour passes a bar.
 `waits` is the jobs it has
 running, each its `job` id, `label`, `since` and, for a
 command with a time limit, `until`, as job-workflow's running

@@ -91,7 +91,9 @@ A cell's presence says its `load`: `now`, the UTC hour under
 way and what it took so far; `today`, the hours of that day
 that ended, with how many were over a bar and its `peak` hour;
 and `last`, the day before, whole. It carries across a reload
-and a restart. It is said with the next presence written, and
+and a restart. It is said with the next presence written, its
+count at the pace of a presence's words (up to 30 seconds late
+while a run goes on, [Presence](presence.md)), and
 at once when the hour passes a bar or a new hour puts the cell
 back within them. A presence reaches every machine of the
 realm, so any cell reads any other's load there.

@@ -12,8 +12,9 @@
  * judgement on such a telling still pays for hearing it, so the
  * telling itself is held, here, where it starts.
  *
- * The words are a footer's words, the usage and the step, in short
- * and in full. A telling made for them alone goes at most once in
+ * The words are a footer's words, the usage, the count of its load
+ * and the step, in short and in full. A telling made for them alone
+ * goes at most once in
  * {@link WORDS_EVERY_MS}: at once where none went in that long, and
  * otherwise when that long is up, as they then stand, so a run of
  * changes is told as its first and its last. Anything else that moves
@@ -27,6 +28,12 @@
  * carries it, so usage is exact whenever no run goes on; whoever
  * holds another key here, or judges a running session by its usage,
  * has that to keep.
+ *
+ * A load is counted at each model call and each note handed over
+ * (load.ts), so its count is words as usage is. Which bars its hour
+ * is over is not: a sender reads that before it sends the next, so
+ * a load that passes a bar, or an hour that puts it back within
+ * them, is told at once.
  *
  * A footer is not all words. Who draws the line, each part's rank
  * and tone and which parts there are, are read back by the session
@@ -46,6 +53,7 @@
  */
 
 import type { SaidFooter } from "../internal/session/footer.ts";
+import { overNow } from "./load.ts";
 import type { Presence } from "./presence.ts";
 import type { Footer, FooterPart } from "./presence-footer.ts";
 
@@ -92,10 +100,18 @@ function partActedOn(byHand: ReadonlySet<number>) {
 	});
 }
 
-/** `said` with its words taken out: what is told at once when it moves. */
-function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
+/**
+ * `said` with its words taken out: what is told at once when it
+ * moves. Of its load that is the bars its hour is over at `at`.
+ */
+function actedOn(
+	said: SaidPresence,
+	byHand: ReadonlySet<number>,
+	at: number,
+): string {
 	const {
 		footer,
+		load,
 		usage: _usage,
 		step: _step,
 		stepDetail: _stepDetail,
@@ -110,6 +126,7 @@ function actedOn(said: SaidPresence, byHand: ReadonlySet<number>): string {
 	return JSON.stringify({
 		...rest,
 		...(footer ? { footer: shape(footer) } : {}),
+		over: overNow(load, at),
 	});
 }
 
@@ -128,13 +145,13 @@ export function wordsPace(
 	let wordsAt = Number.NEGATIVE_INFINITY;
 	return {
 		holdsFor(said) {
-			if (actedOn(said, byHand()) !== acted) return 0;
+			if (actedOn(said, byHand(), now()) !== acted) return 0;
 			const since = now() - wordsAt;
 			// A clock set back reads as a time before any telling.
 			return since < 0 ? 0 : Math.max(0, WORDS_EVERY_MS - since);
 		},
 		told(said) {
-			const next = actedOn(said, byHand());
+			const next = actedOn(said, byHand(), now());
 			// One that moved more than words is no telling of theirs.
 			if (next === acted) wordsAt = now();
 			acted = next;
