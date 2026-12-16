@@ -78,7 +78,6 @@ for the two forms of pi-carry that only read), arriving
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `scratch-laid.ts` for the archive laid where its session lands,
 `scratch-told.ts` for the session told what of its scratch it lacks,
-
 `scratch-parts-laid.ts` for its parts laid from where the node
 brought them, each counted against its done file's sum before any
 is laid and taken away once it is,
