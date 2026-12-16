@@ -17,8 +17,9 @@ For `sprout` one more:
 
 - `sprout-worker`: a sprout asked from a worker's session.
 
-- `support/`: the needs, cells and ties the need-routing tests build, and
-  the runner the sprout tests answer through.
+- `support/`: the needs, cells and ties the need-routing tests build,
+  the runner the sprout tests answer through, and a stand-in node that
+  keeps the marks of typed lines it is told and says which it holds.
 
 Many entries because they mirror `lib/mesh` file for file, so a split
 here would have to split the library first.
