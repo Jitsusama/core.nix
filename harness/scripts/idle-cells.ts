@@ -181,6 +181,7 @@ const KNOWN_WRONG = [
 	"A run that called no tool is read as coming to nothing, though its words may have been the work.",
 	"A cell that left this machine or ended keeps its wakes and loses its last rest, which nothing in its log ended.",
 	"A cell parked before a version that says so as it wakes reads as holding its process.",
+	"The seconds to a parked cell's first act run from the sending machine's clock to this one's.",
 ];
 
 /** Sum the day from what each log said and the cells that live here. */

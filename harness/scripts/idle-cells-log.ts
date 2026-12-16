@@ -29,6 +29,8 @@ export const CACHE_WINDOW_MS = 5 * 60_000;
 const WARM_SHARE = 0.5;
 
 const DAY_MS = 86_400_000;
+/** How long a prompt cache written to be kept an hour lives. */
+export const HOUR_MS = 3_600_000;
 
 /**
  * Messages that reach the log within this long of a call beginning came
@@ -91,14 +93,20 @@ export interface Wake {
 	readonly meant: boolean;
 	/** From the message that woke it reaching its log to the call beginning. */
 	readonly lagMs?: number;
-	/** It rested holding no process, which it said as it started again. */
+	/**
+	 * It rested holding no process: it said so as it started again, and
+	 * what woke it came in with that word, not long after it.
+	 */
 	readonly parked?: true;
 	/**
 	 * From the message that woke it being sent to its first call ending,
-	 * which is the cell's first act; from the message reaching its log
-	 * where it says no sending.
+	 * which is the cell's first act. From the message reaching its log
+	 * where it says no sending, or one that can't be: after it reached
+	 * the log, or before the rest began.
 	 */
 	readonly actMs?: number;
+	/** Its first call was also the first after a restart onto a laid harness. */
+	readonly restarted?: true;
 	/** Whether most of the first call's prompt was read from the cache. */
 	readonly warm: boolean;
 	/**
@@ -157,9 +165,11 @@ interface OpenWake {
 	began: number;
 	/** When its first call ended. */
 	acted: number;
+	/** When what woke it was sent, or reached the log. */
+	from: number | undefined;
 	restedMs: number | null;
-	/** A park's note came in as it rested. */
 	parked: boolean;
+	restarted: boolean;
 	waker: Waker;
 	warm: boolean;
 	short: boolean;
@@ -209,8 +219,8 @@ export class LogCount {
 	private born: number | undefined;
 	private came: Waker[] = [];
 	private parkedWaiting = 0;
-	/** The rest under way was a park, by the note the session started again with. */
-	private wokeParked = false;
+	/** When the session said, at rest, that it started again from a park. */
+	private wokeParkedAt: number | undefined;
 	/** The harness the session last started again on, until its next call. */
 	private restartedOnto: string | undefined;
 	/** Its last write to the cache was kept five minutes only. */
@@ -269,8 +279,7 @@ export class LogCount {
 			entry.type === "custom" &&
 			entry.customType === "reload-restarting"
 		) {
-			const laid = isRecord(entry.data) ? String(entry.data.laid ?? "") : "";
-			this.restartedOnto = laid.split("/").at(-1)?.split("-").at(-1) ?? "";
+			this.restartedOnto = laidBy(entry.data);
 		}
 	}
 
@@ -302,8 +311,12 @@ export class LogCount {
 		const kind = String(entry.customType ?? "");
 		const details = isRecord(entry.details) ? entry.details : {};
 		if (kind === "park-woke") {
-			this.parkedWaiting += this.parkedWithin(details, at);
-			this.wokeParked = true;
+			// Said mid-run it is no word of a rest: only a session at rest
+			// was parked.
+			if (this.atRest || this.cut) {
+				this.parkedWaiting += this.parkedWithin(details, at);
+				this.wokeParkedAt = at;
+			}
 			this.came.push({ by: "parked", meant: true, at });
 			return;
 		}
@@ -351,6 +364,7 @@ export class LogCount {
 		if (!this.fresh(entry, ended)) {
 			this.came = [];
 			this.restartedOnto = undefined;
+			this.wokeParkedAt = undefined;
 			return;
 		}
 		const gap = this.lastEnd === undefined ? undefined : began - this.lastEnd;
@@ -365,18 +379,28 @@ export class LogCount {
 		}
 		const usage = usageOf(message);
 		const counted = began >= this.from;
+		// A restart's first call is one that sent a prompt, soon enough
+		// after the call before that the cache it wrote was still kept:
+		// past that, the rest is why it read cold, not the restart.
+		const kept = this.shortKept ? CACHE_WINDOW_MS : HOUR_MS;
+		const restarted =
+			this.restartedOnto !== undefined &&
+			usage.sent &&
+			(gap === undefined || gap < kept);
 		if (rested) {
 			this.close();
-			const parked = this.wokeParked;
+			const waker = this.wokenBy(began);
 			this.rested(began);
 			if (counted) {
 				this.open = {
 					at: new Date(began).toISOString(),
 					began,
 					acted: ended,
+					from: this.sentOrCame(waker),
 					restedMs: gap ?? null,
-					parked,
-					waker: this.wokenBy(began),
+					parked: this.fromPark(waker),
+					restarted,
+					waker,
 					warm: usage.warm,
 					short: this.shortKept,
 					firstCost: usage.cost,
@@ -391,7 +415,7 @@ export class LogCount {
 		if (counted) {
 			this.calls += 1;
 			this.cost += usage.cost;
-			if (this.restartedOnto !== undefined) {
+			if (restarted && this.restartedOnto !== undefined) {
 				this.restarts.push({
 					laid: this.restartedOnto,
 					read: usage.read,
@@ -399,8 +423,11 @@ export class LogCount {
 				});
 			}
 		}
-		this.restartedOnto = undefined;
-		if (usage.keeps !== undefined) this.shortKept = usage.keeps === "minutes";
+		// A call cut short before it sent a prompt says nothing of the
+		// cache, so the restart waits for the next one.
+		if (usage.sent) this.restartedOnto = undefined;
+		this.wokeParkedAt = undefined;
+		if (usage.short !== undefined) this.shortKept = usage.short;
 		if (this.open !== undefined) {
 			const tools = toolCalls(message.content);
 			this.open.calls += 1;
@@ -444,6 +471,31 @@ export class LogCount {
 		);
 	}
 
+	/**
+	 * Whether the rest a wake ended was a park: the session said it
+	 * started again from one, and what woke it is that word or came in
+	 * with it. A message that reached a cell long since started again
+	 * found it holding its process.
+	 */
+	private fromPark(waker: Waker): boolean {
+		const woke = this.wokeParkedAt;
+		if (woke === undefined) return false;
+		if (waker.by === "parked") return true;
+		return waker.at !== undefined && Math.abs(waker.at - woke) <= TOGETHER_MS;
+	}
+
+	/**
+	 * When what woke it was sent, where it says a time that can be:
+	 * within the rest and no later than it reached the log. The sender
+	 * stamped it by its own clock, so any other is taken as when it
+	 * reached the log.
+	 */
+	private sentOrCame(waker: Waker): number | undefined {
+		const { sent, at } = waker;
+		if (sent === undefined || at === undefined || sent > at) return at;
+		return this.lastEnd !== undefined && sent < this.lastEnd ? at : sent;
+	}
+
 	/** Book the rest that a call beginning at `began` ended. */
 	private rested(began: number): void {
 		const since = this.lastEnd ?? this.born ?? this.from;
@@ -451,7 +503,6 @@ export class LogCount {
 		this.idleMs += idle;
 		this.parkedMs += Math.min(this.parkedWaiting, idle);
 		this.parkedWaiting = 0;
-		this.wokeParked = false;
 	}
 
 	/** Whether no log fed before this one held the call. */
@@ -470,7 +521,7 @@ export class LogCount {
 		const wake = this.open;
 		if (wake === undefined) return;
 		this.open = undefined;
-		const from = wake.waker.sent ?? wake.waker.at;
+		const from = wake.from;
 		this.wakes.push({
 			at: wake.at,
 			restedMs: wake.restedMs,
@@ -485,6 +536,7 @@ export class LogCount {
 			...(from === undefined ? {} : { actMs: Math.max(0, wake.acted - from) }),
 			warm: wake.warm,
 			...(wake.short ? { short: true as const } : {}),
+			...(wake.restarted ? { restarted: true as const } : {}),
 			firstCost: wake.firstCost,
 			firstWrite: wake.firstWrite,
 			calls: wake.calls,
@@ -493,6 +545,18 @@ export class LogCount {
 			outcome: outcomeOf(wake.tools, wake.waits),
 		});
 	}
+}
+
+/**
+ * The harness a `reload-restarting` entry says the session started
+ * again on, by the end of its name. Undefined for one that says the
+ * session stayed after all, or that names no laid harness, as a
+ * reload onto a folder does.
+ */
+function laidBy(data: unknown): string | undefined {
+	if (!isRecord(data) || data.stayed === true) return undefined;
+	if (typeof data.laid !== "string") return undefined;
+	return data.laid.split("/").at(-1)?.split("-").at(-1) || undefined;
 }
 
 /** Whom a mesh message's addresses and groups reach. */
@@ -589,15 +653,19 @@ function startOf(
 }
 
 /**
- * A call's cost, what of it wrote the cache, how much of its prompt it
- * read there, and how long what it wrote is kept, where it wrote any.
+ * A call's cost, what of it wrote the cache, whether it sent a prompt
+ * at all and how much of it was read from the cache, and whether what
+ * it wrote there is kept five minutes only: undefined where it wrote
+ * nothing, and false where its usage doesn't say how much was written
+ * to be kept an hour, as another provider's doesn't.
  */
 function usageOf(message: Readonly<Record<string, unknown>>): {
 	cost: number;
 	write: number;
+	sent: boolean;
 	warm: boolean;
 	read: CacheRead;
-	keeps: "hour" | "minutes" | undefined;
+	short: boolean | undefined;
 } {
 	const usage = isRecord(message.usage) ? message.usage : {};
 	const cost = isRecord(usage.cost) ? usage.cost : {};
@@ -605,13 +673,13 @@ function usageOf(message: Readonly<Record<string, unknown>>): {
 	const wrote = amount(usage.cacheWrite);
 	const prompt = amount(usage.input) + read + wrote;
 	const warm = prompt === 0 || read / prompt >= WARM_SHARE;
-	const kept = amount(usage.cacheWrite1h) > 0 ? "hour" : "minutes";
 	return {
 		cost: amount(cost.total),
 		write: amount(cost.cacheWrite),
+		sent: prompt > 0,
 		warm,
 		read: warm ? "warm" : read === 0 ? "none" : "part",
-		keeps: wrote > 0 ? kept : undefined,
+		short: wrote > 0 ? usage.cacheWrite1h === 0 : undefined,
 	};
 }
 

@@ -91,14 +91,17 @@ function mesh(clock: string, head: string): string {
  * A delivery as the mesh writes it in a log, copied from one of
  * 16 December with its words cut: every message that waited, each with
  * its intent, whom it went to and what it answers, and whether the
- * delivery began a turn.
+ * delivery began a turn. Each says it was sent at `sent`, or half a
+ * second before it reached the log.
  */
 function delivered(
 	clock: string,
 	messages: readonly { intent: string; to: readonly string[]; re?: string }[],
 	turn = true,
+	sent?: string,
 ): string {
 	const at = Date.parse(on(clock));
+	const stamped = sent === undefined ? at - 500 : Date.parse(on(sent));
 	return JSON.stringify({
 		type: "custom_message",
 		customType: "mesh",
@@ -113,7 +116,7 @@ function delivered(
 			messages: messages.map((one) => ({
 				v: 1,
 				id: "1797402735894-HARBOR-1-f937e8c3",
-				at: new Date(at - 500).toISOString(),
+				at: new Date(stamped).toISOString(),
 				from: "HARBOR",
 				to: one.to,
 				intent: one.intent,
@@ -433,9 +436,14 @@ describe("what a log says of a day's rests and wakes", () => {
 		const day = counted([
 			call("10:00:00"),
 			parkWoke("12:30:18", 2 * HOUR_MS),
-			// Sent half a second before 12:30:00, as the helper writes it, and
-			// in the log only once the session was started again.
-			delivered("12:30:00", [{ intent: "question", to: ["@TERN"] }]),
+			// Sent at 12:30:00, and in the log only once the session was
+			// started again.
+			delivered(
+				"12:30:19",
+				[{ intent: "question", to: ["@TERN"] }],
+				true,
+				"12:30:00",
+			),
 			call("12:30:21", { tools: [{ name: "bash" }] }),
 			call("12:30:25"),
 			said("13:00:00", JOB),
@@ -445,9 +453,56 @@ describe("what a log says of a day's rests and wakes", () => {
 			day.wakes.slice(1).map((wake) => [wake.by, wake.parked, wake.actMs]),
 			"the parked wake from the question's sending to its first call's end, then a job's from its report",
 		).toEqual([
-			["mesh", true, 21_500],
+			["mesh", true, 21_000],
 			["job", undefined, 5000],
 		]);
+	});
+
+	it("reads a message that reached a cell long since started again as finding its process held", () => {
+		const day = counted([
+			call("10:00:00"),
+			// Its person ended the park and said nothing.
+			parkWoke("12:30:00", 2 * HOUR_MS),
+			delivered("14:30:00", [{ intent: "question", to: ["@TERN"] }]),
+			call("14:30:05"),
+			// Word of a park said mid-run is no word of the rest after it.
+			said("15:00:00", JOB),
+			call("15:00:01", { tools: [{ name: "bash" }] }),
+			parkWoke("15:00:02", HOUR_MS),
+			call("15:00:05"),
+			said("15:00:30", JOB),
+			call("15:00:31"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.by, wake.parked]),
+			"none of the three is a wake from a park",
+		).toEqual([
+			["mesh", undefined],
+			["job", undefined],
+			["job", undefined],
+		]);
+		expect(day.parkedMs, "the park's two hours are still booked").toBe(
+			2 * HOUR_MS,
+		);
+	});
+
+	it("times a message stamped before the rest began, or after it came, from when it reached the log", () => {
+		const woken = (clock: string, sent: string) => [
+			parkWoke(clock, HOUR_MS),
+			delivered(clock, [{ intent: "question", to: ["@TERN"] }], true, sent),
+		];
+		const day = counted([
+			call("10:00:00"),
+			// The sender's clock ran behind, then ahead.
+			...woken("12:00:00", "09:00:00"),
+			call("12:00:07"),
+			...woken("14:00:00", "14:05:00"),
+			call("14:00:09"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => wake.actMs),
+			"seven and nine seconds from the log's line",
+		).toEqual([7000, 9000]);
 	});
 
 	it("times a message that says no sending from when it reached the log", () => {
@@ -605,9 +660,11 @@ describe("the day summed over a machine's cells", () => {
 			call("10:00:20", { cost: 0.25 }),
 			...woken("12:00:00"),
 			call("12:00:30", { cost: 0.75 }),
-			// A park its person ended, with only context waiting for it.
+			// A park its person ended, with only context waiting for it, whose
+			// run went on to a second call.
 			...woken("14:00:00", "fyi"),
-			call("14:00:10", { cost: 0.5 }),
+			call("14:00:10", { cost: 0.5, tools: [{ name: "read" }] }),
+			call("14:00:15", { cost: 8 }),
 			said("16:00:00", JOB),
 			call("16:00:01"),
 		]);
@@ -620,7 +677,7 @@ describe("the day summed over a machine's cells", () => {
 		});
 		expect(
 			count.sums.suspended,
-			"three wakes from a park, two by a message meant for the cell",
+			"three wakes from a park by their first calls alone, two by a message meant for the cell",
 		).toEqual({
 			wakes: 3,
 			cost: 1.5,

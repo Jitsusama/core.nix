@@ -15,6 +15,7 @@
 import {
 	CACHE_WINDOW_MS,
 	type CacheRead,
+	HOUR_MS,
 	type Restart,
 	type Wake,
 } from "./idle-cells-log.ts";
@@ -70,9 +71,11 @@ export function laysOf(restarts: readonly Restart[]): Lay[] {
 }
 
 /**
- * Each cell's cold wakes after five minutes or more of rest on a cache
- * it had last written to be kept five minutes, the costliest cell
- * first. A rest shorter than that isn't why such a cache was cold.
+ * Each cell's cold wakes after five minutes to an hour of rest on a
+ * cache it had last written to be kept five minutes, the costliest
+ * cell first. Those are the wakes a cache kept an hour would have
+ * found warm: a shorter rest isn't why such a cache was cold, a longer
+ * one loses either cache, and a restart's first call is the lay's.
  */
 export function shortKeptOf(
 	cells: readonly {
@@ -87,7 +90,10 @@ export function shortKeptOf(
 				(wake) =>
 					wake.short === true &&
 					!wake.warm &&
-					(wake.restedMs ?? CACHE_WINDOW_MS) >= CACHE_WINDOW_MS,
+					wake.restarted !== true &&
+					wake.restedMs !== null &&
+					wake.restedMs >= CACHE_WINDOW_MS &&
+					wake.restedMs < HOUR_MS,
 			);
 			return {
 				cell: cell.address ?? cell.session.slice(0, 8),
@@ -113,7 +119,7 @@ export function cacheLines(
 		const unread = all((lay) => lay.unread);
 		const part = all((lay) => lay.part);
 		lines.push(
-			`- **After a restart onto a newly laid harness:** ${sum(lays.map((lay) => lay.restarts))} first calls. ${unread.wakes} read nothing from the prompt cache, for ${dollars(unread.cost)}, and ${part.wakes} read under half of its prompt there, for ${dollars(part.cost)}.`,
+			`- **After a restart onto a newly laid harness:** ${sum(lays.map((lay) => lay.restarts))} first calls while the cache written before the restart was still kept. ${unread.wakes} read nothing from the prompt cache, for ${dollars(unread.cost)}, and ${part.wakes} read under half of its prompt there, for ${dollars(part.cost)}.`,
 		);
 	}
 	if (short.length > 0) {
@@ -124,7 +130,7 @@ export function cacheLines(
 		const more =
 			short.length > NAMED ? `, and ${short.length - NAMED} more` : "";
 		lines.push(
-			`- **On a cache kept five minutes:** ${sum(short.map((one) => one.wakes))} wakes found cold a prompt cache their cell had last written to be kept five minutes, as a harness from before the hour cache writes it, for ${dollars(sum(short.map((one) => one.cost)))}. By cell: ${named}${more}.`,
+			`- **On a cache kept five minutes:** ${sum(short.map((one) => one.wakes))} wakes after five minutes to an hour of rest found cold a prompt cache their cell had last written to be kept five minutes, as a harness from before the hour cache writes it, for ${dollars(sum(short.map((one) => one.cost)))}. By cell: ${named}${more}.`,
 		);
 	}
 	return lines;
@@ -144,6 +150,12 @@ export function laysTable(lays: readonly Lay[]): string[] {
 					`| ${lay.laid} | ${lay.restarts} | ${cell(lay.unread)} | ${cell(lay.part)} | ${cell(lay.warm)} |`,
 			),
 		"",
+		...(lays.length > NAMED
+			? [
+					`The table names the ${NAMED} lays that cost most, and leaves out ${lays.length - NAMED} more.`,
+					"",
+				]
+			: []),
 	];
 }
 
