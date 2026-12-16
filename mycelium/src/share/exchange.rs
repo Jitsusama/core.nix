@@ -52,6 +52,7 @@ mod asked_given;
 mod begun_listed;
 mod beside_marks;
 mod beside_record;
+mod carried_beside;
 mod carry_named;
 mod emptied;
 mod ended_here;
@@ -76,14 +77,13 @@ mod taken_up;
 mod took_said;
 
 use above_kept::ABOVE;
-pub use asked_given::AskedGiven;
 pub use begun_listed::{BegunListed, TookUp};
 use carry_named::names_read;
-pub use marking::Marking;
 pub use on_its_word::{HELD_ON_ONE_WORD, HELD_ON_WORDS, OnNoWord};
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
+pub use {asked_given::AskedGiven, carried_beside::CarriedBeside, marking::Marking};
 
 /// Where this machine keeps quests, and mycelium's own folder.
 #[derive(Debug, Clone)]
