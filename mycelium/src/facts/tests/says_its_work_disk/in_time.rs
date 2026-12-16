@@ -3,17 +3,19 @@
 //! second read while one is out. Only a read that is held is waited
 //! for the measure's own second, and it is held until its case
 //! frees it, by no clock; one that is to answer is waited for half
-//! a minute. So a busy machine reds no case.
+//! a minute. So a busy machine reds no case. A held read that half
+//! a minute frees of nothing gives up and fails its case by name,
+//! so a measure that waits for its read without end hangs no case.
 
 use std::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{self, Sender};
 use std::time::{Duration, Instant};
 
 use rustix::fs::{Mode, OFlags};
 
+use super::gives_up::{Frees, until_freed};
 use super::{apart_from, disk_of, record_in};
 use crate::facts::WorkDisk;
 
@@ -29,14 +31,16 @@ const ANSWERS: Duration = Duration::from_secs(30);
 /// and then opens it as a folder. Each read that reaches it is
 /// counted in `begun`. A read that reaches it on the thread that
 /// asked for this way is refused aloud, since it would hold that
-/// thread, the case's own, for good.
+/// thread, the case's own, for good. One that isn't freed within
+/// half a minute gives up aloud, and what frees it says so as it
+/// is dropped ([`until_freed`]).
 fn held(
     begun: &Arc<AtomicUsize>,
 ) -> (
-    Sender<()>,
+    Frees,
     impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
 ) {
-    let (free, freed) = mpsc::channel::<()>();
+    let (guard, wait) = until_freed();
     let (begun, asker) = (Arc::clone(begun), std::thread::current().id());
     let open = move |name: &Path| {
         begun.fetch_add(1, Ordering::SeqCst);
@@ -45,11 +49,10 @@ fn held(
             asker,
             "a read is made on a thread of its own, never on its measure's"
         );
-        // Nothing is sent: it is freed as what frees it is dropped.
-        let _ = freed.recv();
+        wait();
         rustix::fs::open(name, OFlags::RDONLY | OFlags::DIRECTORY, Mode::empty()).map(File::from)
     };
-    (free, open)
+    (guard, open)
 }
 
 /// A way to open a data home that answers at once, each read that

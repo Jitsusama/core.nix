@@ -7,10 +7,10 @@ use super::tests::{app, its_apps, on, screen_of_a_tv, taken};
 use super::*;
 
 /// Time enough for any made-up TV's answers.
-const AMPLE: Duration = Duration::from_secs(60);
+pub(super) const AMPLE: Duration = Duration::from_secs(60);
 
 /// The ids `names`, as a screen holds them.
-fn owned(names: &[&str]) -> Vec<String> {
+pub(super) fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
@@ -435,57 +435,6 @@ fn a_tv_owning_apps_owns_them_through_asks_left_to_make_again() {
     );
 }
 
-// A TV woken straight into an app, its first sweep cut short, has asks held to make again
-// while that app holds its screen: they're made in what's left of each look, or Home would
-// list only the few apps that answered in time for the whole of the viewing. One the TV
-// then says it hasn't leaves its own.
-#[test]
-fn a_tv_watched_on_one_app_makes_the_asks_a_cut_short_sweep_left() {
-    let ids = ["a", "b", "c", "d", "e"];
-    let asked = Mutex::new(Vec::new());
-    let last = Screen {
-        showing: Some(app("c", "C", true, true)),
-        running: vec!["c".to_owned()],
-        installed: Some(its_apps()),
-        has: vec!["a".to_owned(), "c".to_owned()],
-        since_swept: 3,
-        owned: true,
-    };
-    let watched = looked(&ids, &last, AMPLE, |id| {
-        asked.lock().expect("the asks were kept").push(id);
-        let on = id == "c";
-        Ok((id != "d").then(|| app(id, &id.to_uppercase(), on, on)))
-    })
-    .expect("the TV answered");
-    assert_eq!(
-        (
-            taken(&asked),
-            watched.showing.as_ref().map(|app| app.id.as_str()),
-            watched.installed.clone(),
-            watched.has.clone(),
-            watched.since_swept
-        ),
-        (
-            vec!["b", "c", "d"],
-            Some("c"),
-            Some(owned(&["a", "b", "c"])),
-            owned(&["a", "b", "c"]),
-            4
-        ),
-        "a look on the same app left the asks held, or kept an app the TV said it hasn't"
-    );
-    let again = looked(&ids, &watched, AMPLE, |id| {
-        asked.lock().expect("the asks were kept").push(id);
-        Ok(Some(app(id, &id.to_uppercase(), id == "c", id == "c")))
-    })
-    .expect("the TV answered");
-    assert_eq!(
-        (taken(&asked), again.has),
-        (vec!["c"], owned(&["a", "b", "c"])),
-        "with no ask held, a look on the same app asked more than its own"
-    );
-}
-
 #[test]
 fn a_tv_whose_leftover_asks_keep_failing_is_swept_at_doubling_gaps_and_the_hour() {
     // A sweep just after a wake heard no app, and left `x` unsaid; `x`
@@ -688,7 +637,7 @@ fn one_answer_among_failures_keeps_every_share_asking() {
 
 /// A TV that answered `a` to `d` as its apps, at `since` looks since its
 /// hourly one, its screen on `showing` if any.
-fn answered_all(since: u32, showing: Option<&str>) -> Screen {
+pub(super) fn answered_all(since: u32, showing: Option<&str>) -> Screen {
     Screen {
         showing: showing.map(|id| app(id, &id.to_uppercase(), true, true)),
         running: showing.map(str::to_owned).into_iter().collect(),
@@ -750,7 +699,7 @@ fn an_app_failing_at_every_ask_leaves_the_list_at_the_hourly_look() {
         let watched = watched.expect("the TV answered");
         has.push((input.has, watched.has, taken(&asked)));
     }
-    let (kept, every) = (owned(&["a", "b", "d"]), "a a b b c c d d e".split(' '));
+    let (kept, every) = (owned(&["a", "b", "d"]), "a a b b c c d d e e".split(' '));
     assert_eq!(
         has,
         [

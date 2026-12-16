@@ -30,7 +30,7 @@ fn what_refuses_a_path_as_none_to_count_through_answers_no_root_and_another_fail
 }
 
 #[test]
-fn a_count_stands_down_for_the_first_of_a_hold_its_hours_low_power_and_a_full_disk() {
+fn a_count_stands_down_for_the_first_of_a_hold_its_hours_no_spare_power_and_a_full_disk() {
     // Whether a writers' hold stands, whether the count may go on by
     // its hours and that hold, and whether the machine is powered. A
     // hold makes `may` false too, so it is said before the hours are.
@@ -40,7 +40,7 @@ fn a_count_stands_down_for_the_first_of_a_hold_its_hours_low_power_and_a_full_di
         ((true, true, true), "a writers' hold"),
         ((false, false, true), "the end of its hours"),
         ((false, false, false), "the end of its hours"),
-        ((false, true, false), "low power"),
+        ((false, true, false), "no power to spare"),
         ((false, true, true), "a nearly full disk"),
     ];
     for ((held, may, powered), why) in rows {

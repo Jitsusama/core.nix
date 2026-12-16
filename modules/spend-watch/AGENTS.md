@@ -100,18 +100,33 @@ feed speaks.
   been whole, by a watch on hold and by an older watch.
   `questsOver` holds the same four spans for each quest that spent
   this month, or in the last seven days, by its whole id: the sum of
-  what each session spent while it had that quest loaded, a run's
-  agents with the session that started them, whatever the sessions'
-  ids. A cell outlives its sessions, so a reader takes a cell's spend
-  there by its quest; by its newest session's id it read that
-  session's alone. It is the quest's own spend and none of a quest
-  under it. Spend on no quest is no quest's, so the quests' sum can
-  be under the sessions': a session is on the quest its log last
-  named, and until it names one on the quest whose workspace it
-  began in, or on none. `questsOverNames` says `month` and is read as
-  `sessionsOverNames` is, of quests whose sessions' logs this watch
-  reads; a watch on hold holds `questsOver` empty and leaves the
-  names' key out.
+  what each session spent while on that quest, with the runs it
+  started then, whatever the sessions' ids and across every machine
+  `machinesRead` names. On 16 December nothing reads it yet: it is
+  there so a reader can take a cell's spend by its quest, since a
+  cell outlives its sessions and by its newest session's id reads
+  that session's alone. It is the quest's own spend and none of a
+  quest under it. The id is a log's word, held against no quest's
+  record. A turn is on the quest its log last named, and until it
+  names one on the quest whose workspace it began in, or on none. A
+  run's agent whose own log names a quest is on that one. One whose
+  log names none, what of the run's cost no log covers, and a
+  session's bill in an hour it has no turn in are on the quest their
+  session spent most on in the last hour it spent in, at or before
+  theirs: spend is kept by the clock hour, so a session that changed
+  quests inside the hour it started a run in can have the run on the
+  one it had left. Spend on no quest is no quest's, so the quests'
+  sum can be under the sessions'; it can be over too, by a run no
+  session is recorded as starting whose agent's log names a quest.
+  `questsOverNames` says `month`: each quest that spent a cent this
+  month in a log this watch reads is named. It vouches for less than
+  `sessionsOverNames` does, since a quest is many sessions. A quest
+  left out is not thereby one that spent nothing, and a named one's
+  figure is whole only where each session that served it this month
+  is one whose log this watch reads, which the file doesn't say: a
+  reader holds a cell's sessions to the session's rule before it
+  says a quest's figure as the cell's whole. A watch on hold holds
+  `questsOver` empty and leaves the names' key out.
   Spend is
   kept by the clock hour, so the last hour is this
   hour's whole and the part of the hour before that sixty minutes reach

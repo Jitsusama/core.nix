@@ -244,17 +244,32 @@ impl Filed {
             .is_some_and(|key| asks_of_changes(key, &self.owner))
     }
 
+    /// Whether it asks a median of changes' one owner of the whole, under
+    /// the measure's own key, as `clean:REPO:NAME` with no owner after.
+    /// Read by where each part sits, as `asks_of_changes` is: a miss's
+    /// key opens `miss:`, whatever its owner's words then hold.
+    fn of_a_median(&self) -> bool {
+        self.key
+            .strip_prefix("hour:clean:")
+            .and_then(|named| named.rsplit_once(':'))
+            .is_some_and(|(_, name)| OF_CHANGES.contains(&name))
+    }
+
     /// The time its owner has to answer, filed of a measure of `class`,
     /// before the day judges whether they're on it. A queue's ask is
     /// answered by a change weighed against others, which takes longer.
     /// An ask of changes closes by its age a day after it's asked, so due
     /// then it could be said late by a day read before the hour that
     /// closes it, beside an owner with nothing left to do: it is given a
-    /// week, as a claim's is ([`RULED_DUE`]).
+    /// week, as a claim's is ([`RULED_DUE`]). So is the whole ask of a
+    /// median of changes, which waits for its figure: that is read from
+    /// changes merged already, the day's or on a quiet day the week's
+    /// newest, so nothing its keeper lands brings it in within a day,
+    /// and due then it went late beside a keeper already on it.
     fn due_in(&self, class: Class) -> i64 {
         match class {
             Class::Queues => QUEUE_DUE,
-            _ if self.of_changes() => RULED_DUE,
+            _ if self.of_changes() || self.of_a_median() => RULED_DUE,
             _ => DAY,
         }
     }
@@ -934,12 +949,16 @@ fn landings_asked(m: &Measure, says: String) -> Filed {
 }
 
 /// A routed measure's lines, a clean measure's files or a cell measure's
-/// cells, by the owner each is said with; empty for every other class.
-/// A line said with no owner is no one's, as a measure owned by no one
-/// is (`asked_whole`), and is left out: filed, it was an ask no one was
+/// cells, by the owner each is said with, after the last ` · ` of the
+/// line; empty for every other class. A line that ends at that mark,
+/// its owner empty, is no one's, as a measure owned by no one is
+/// (`asked_whole`), and is left out: filed, it was an ask no one was
 /// told of and no answer could close, which each reader of these owners
-/// then had to tell from an ask of someone's. Where every line is no
-/// one's the measure files nothing (`unowned`).
+/// then had to tell from an ask of someone's. Where every line that
+/// holds the mark is no one's the measure files nothing (`unowned`). A
+/// line with no mark at all is said bare, of the measure itself: a
+/// clean measure all of whose lines are bare is its own owner's, whole
+/// (`whole_clean`).
 pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     let mut owners: BTreeMap<String, Vec<String>> = BTreeMap::new();
     if routed(m) {
@@ -958,10 +977,11 @@ pub fn by_owner(m: &Measure) -> BTreeMap<String, Vec<String>> {
     owners
 }
 
-/// Whether a routed measure's lines are all said with no owner, which
-/// `by_owner` then leaves empty. It files nothing: asked of the whole,
-/// its own owner was woken for lines that woke nobody before they were
-/// left out. One with no lines at all is still its owner's, whole.
+/// Whether a routed measure's lines that hold the mark are each said
+/// with no owner after it, which `by_owner` then leaves empty. It files
+/// nothing: asked of the whole, its own owner was woken for lines that
+/// woke nobody before they were left out. One with no lines at all, or
+/// whose lines hold no mark, is still its owner's, whole.
 fn unowned(m: &Measure) -> bool {
     let said: Vec<&str> = m
         .behind
@@ -979,15 +999,32 @@ fn routed(m: &Measure) -> bool {
     matches!(m.class, Class::Clean | Class::Cells)
 }
 
+/// Whether `m` is a clean measure none of whose lines names an owner:
+/// code-health gave no one a file of it, or its lines are the changes
+/// behind the median of files, said bare (`measures::written`). The
+/// hour asks its one owner of the whole, under the measure's own key.
+fn whole_clean(m: &Measure) -> bool {
+    m.class == Class::Clean && !m.behind.iter().any(|line| line.contains(" · "))
+}
+
+/// Code-health's median whose changes are each its writer's: the
+/// minutes from a change's last commit to its merge.
+pub(super) const OF_WRITERS: &str = "edit-to-merge";
+
+/// Code-health's median whose changes are its keeper's, whole: the
+/// files of behaviour the middle change touched.
+pub(super) const OF_ITS_KEEPER: &str = "files-per-change";
+
 /// Code-health's two medians of the merges, by the last part of a clean
 /// measure's key: those of its `merges::MEASURES` whose lines are
 /// changes. A slow change is its writer's where a landing names one,
 /// and the wide ones are their measure's keeper's, whole, said with no
-/// owner of their own (`measures::written`). The second stays named
-/// here for the hour's lines that say an owner beside a wide change,
-/// as an ask filed with a writer before that was so does: it closes
-/// once the measure names none of theirs.
-const OF_CHANGES: [&str; 2] = ["edit-to-merge", "files-per-change"];
+/// owner of their own (`measures::written`, which reads the two names
+/// from here). The second stays named here for the whole ask's due
+/// (`Filed::due_in`) and for the hour's lines that say an owner beside
+/// a wide change, as an ask filed with a writer before that was so
+/// does: it closes once the measure names none of theirs.
+const OF_CHANGES: [&str; 2] = [OF_WRITERS, OF_ITS_KEEPER];
 
 /// How the ask about an owner's changes behind a median closes.
 const CHANGES_CLOSE: &str =
@@ -1052,7 +1089,7 @@ pub fn of_changes(m: &Measure) -> bool {
 #[must_use]
 pub fn asked_whole(m: &Measure) -> bool {
     let by_line = m.class == Class::Miss
-        || routed(m)
+        || (routed(m) && !whole_clean(m))
         || [causes::KEY, FINDINGS, UNTESTED, ruled::KEY].contains(&m.key.as_str());
     !(by_line || m.owner.is_empty() || m.key == HELD_BY_A_HOLD)
 }
@@ -2042,7 +2079,23 @@ mod tests {
     fn only_a_measure_filed_whole_to_its_one_owner_may_be_laid_by_an_owner_line() {
         // A plain line, one of his apps, a queue, a count on the way out
         // and a merge's rounds: each is one ask, its measure's owner's.
+        // So is a clean measure whose lines name no owner: code-health
+        // gave no one a file of it, or its changes are its keeper's.
+        let mut bare = measure(
+            "clean:core.nix:files-per-change",
+            Class::Clean,
+            9.0,
+            Some(4.0),
+        );
+        bare.behind = vec!["abc1234 Launcher rows: 39 of 40 files".to_owned()];
         let whole = [
+            bare,
+            measure(
+                "clean:core.nix:suppressions",
+                Class::Clean,
+                12.0,
+                Some(10.0),
+            ),
             measure("drift", Class::Slip, 3.0, Some(0.0)),
             measure("apps:launcher open ms p99", Class::Apps, 57.0, Some(50.0)),
             measure(&format!("{QUEUE}sends"), Class::Queues, 90.0, Some(60.0)),
@@ -2070,15 +2123,23 @@ mod tests {
                 m.key
             );
         }
-        // A cell's line and a miss go to their own owners, and a hold's
-        // ask is kept by its holder: none is filed under the measure's
-        // key alone, so a line laying the measure would move no ask.
+        // A cell's line, a clean file said with its owner and a miss go
+        // to their own owners, and a hold's ask is kept by its holder:
+        // none is filed under the measure's key alone, so a line laying
+        // the measure would move no ask.
         let mut cells = measure("cells-idle", Class::Cells, 1.0, Some(0.0));
         cells.behind = vec!["AAAAAA idle · THEIRS".to_owned()];
+        let mut owned = measure(
+            "clean:core.nix:suppressions",
+            Class::Clean,
+            12.0,
+            Some(10.0),
+        );
+        owned.behind = vec!["net/a.rs · THEIRS".to_owned(), "x.rs".to_owned()];
         let mut miss = measure("misses", Class::Miss, 1.0, Some(0.0));
         miss.behind = vec!["the host crashed · OSPHT4".to_owned()];
         let hold = measure(HELD_BY_A_HOLD, Class::Ship, 40.0, Some(18.0));
-        for m in [cells, miss, hold] {
+        for m in [cells, owned, miss, hold] {
             let filed = filed(&m, None, None);
             assert!(
                 !asked_whole(&m)
@@ -2088,6 +2149,10 @@ mod tests {
                 m.key
             );
         }
+        assert!(
+            !asked_whole(&measure("cells-idle", Class::Cells, 1.0, Some(0.0))),
+            "a cell measure that names no cell, its orchestrator's to steer, may be laid"
+        );
         let mut unowned = measure("drift", Class::Slip, 3.0, Some(0.0));
         unowned.owner = String::new();
         assert!(
@@ -4273,6 +4338,68 @@ mod tests {
             open_owners(&ledger),
             ["CARDER", "NETTER"],
             "an hour that couldn't read the medians closed their drags inside their day"
+        );
+    }
+
+    /// The changes behind the median of files are said with no owner
+    /// beside them (`measures::written`): one ask, its keeper's, under
+    /// the measure's own key, and a writer's ask of before closes. The
+    /// median is of merged changes, so nothing its keeper lands brings
+    /// it in within a day: the ask is due in a week, as a writer's is.
+    #[test]
+    fn a_medians_changes_said_with_no_owner_are_one_ask_of_its_keeper_due_in_a_week() {
+        let key = "clean:core.nix:files-per-change";
+        let mut wide = measure(key, Class::Clean, 6.0, Some(4.0));
+        wide.behind = vec!["abc1234 Launcher rows: 39 of 40 files · WRITER".to_owned()];
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[wide.clone()], "2026-12-06", 1000);
+        assert_eq!(
+            open_owners(&ledger),
+            ["WRITER"],
+            "a change said with its writer wasn't asked of that writer"
+        );
+        let widest = [
+            "abc1234 Launcher rows: 39 of 40 files",
+            "def5678 Net walks: 12 of 12 files",
+            "aaa1111 Idle tells: 9 of 30 files",
+        ];
+        wide.behind = widest.map(str::to_owned).to_vec();
+        let told = file(&mut ledger, &[wide.clone()], "2026-12-06", 4600);
+        let open: Vec<(&str, Option<&str>, i64)> = ledger
+            .iter()
+            .filter(|e| e.open)
+            .map(|e| (e.key.as_str(), e.owner.as_deref(), e.due))
+            .collect();
+        assert_eq!(
+            open,
+            [(
+                "hour:clean:core.nix:files-per-change",
+                Some("OWNER"),
+                4600 + RULED_DUE
+            )],
+            "the changes said with no owner weren't one ask of the measure's keeper \
+             under its own key, due in a week, or the writer's ask of before stayed open"
+        );
+        assert!(
+            told.len() == 1
+                && told[0].0 == "OWNER"
+                && widest.iter().all(|change| told[0].1.contains(change)),
+            "the keeper alone wasn't told, once, with the three widest behind it: {told:?}"
+        );
+        // A clean file's whole ask, which its owner can move, is due in a day.
+        let mut plain = measure(
+            "clean:core.nix:suppressions",
+            Class::Clean,
+            12.0,
+            Some(10.0),
+        );
+        plain.behind = vec!["x.rs".to_owned()];
+        let mut ledger = Vec::new();
+        file(&mut ledger, &[plain], "2026-12-06", 1000);
+        assert_eq!(
+            ledger.iter().map(|e| e.due).collect::<Vec<_>>(),
+            [1000 + DAY],
+            "a whole ask of a clean measure that is no median of changes isn't due in a day"
         );
     }
 

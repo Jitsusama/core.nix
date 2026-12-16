@@ -1,43 +1,46 @@
 // What lies on the ledge beside one screen's margin cat (MarginCatScreen.qml
-// makes one): a letter for each thing that's for Joel, in a row on her
-// ground line, and the puppy on duty, sitting beside the letter nearest
-// her while somebody waits on his answer to one (Joel, 2026-12-14, of the
-// letters, the puppy and the corner's things: "i actually like that quite
-// a bit more than what i have now"). The margin says how many and whether
-// one is waited on (MarginSays.qml), each as soon as it's true, whether
-// he's typing or not, and this waits on her seat, and its puppy on the
-// visit at play ending, never on his typing (Joel, 2026-12-14: "I
-// really don't want my typing stopping anything"): neither this nor its
-// script names what hears his keys, which the margin's check reads them
-// for (the-margins-things-stand-level). What her screen hands this, her
-// seat, what she's doing and the visit, that check doesn't read, since
+// makes one): a letter for each thing that's for Joel, fanned in one pile on
+// her ground line, the puppy's mailbag past the pile, and the puppy, which
+// brings every letter (Joel, 2026-12-14: "I want to make sure that things
+// don't ever just pop into view, I want them to be brought in"; and
+// 2026-12-15, of the puppy that rose from behind the windows' edge where she
+// sat: "i hate how he just appears when the kitty picks a spot, and he just
+// starees at me. i also think he should have like a mailbag and follow after
+// the kitty when I move windows"). The margin says how many and whether one
+// is waited on (MarginSays.qml), each as soon as it's true, whether he's
+// typing or not, and this waits on her seat, and its puppy on the visit at
+// play ending, never on his typing (Joel, 2026-12-14: "I really don't want
+// my typing stopping anything"): neither this nor its scripts name what
+// hears his keys, which the margin's check reads them for
+// (the-margins-things-stand-level). What her screen hands this, her seat,
+// what she's doing and the visit, that check doesn't read, since
 // MarginCatScreen.qml hears his keys for her play. MarginCatLetters.js
-// works out where each lies and how it comes and goes; this draws it: in
-// the cat's own pixels, the
-// letters in a made thing's shades and the puppy in an animal's, each up
-// from behind the windows' edge and back down behind it, a frame each
-// time the screen draws while one moves and none at rest. They lie where
-// she sits, on her window or on the floor of an empty workspace, up there
-// from below the screen's own edge, so where she's gone, in fullscreen,
-// the overview or a shared screen, they're gone with her, on the surface
-// that draws her.
+// works out where each thing lies, MarginCatPosts.js what the puppy does to
+// get it there, and this plays that: in the cat's own pixels, the letters in
+// a made thing's shades and the puppy and its bag in an animal's, a frame
+// each time the screen draws while the puppy is about and none while it
+// rests. They lie where she sits, on her window or on the floor of an empty
+// workspace, drawn no further out than her top goes, so the puppy comes in
+// from behind its end; and where she's gone, in fullscreen, the overview
+// or a shared screen, they're gone with her, on the surface that draws her.
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
 import "MarginCat.js" as MarginCat
 import "MarginCatLetters.js" as Letters
+import "MarginCatMail.js" as Mail
+import "MarginCatPosts.js" as Posts
+import "MarginCatTrots.js" as Trots
 import "../Pixels.js" as Pixels
 
 Item {
     id: ledge
 
     // Each of her drawing's pixels and the screen's to a logical one, her
-    // size, the air under her feet and the screen's width, as her screen
-    // has them.
+    // size and the screen's width, as her screen has them.
     required property real pixel
     required property real ratio
     required property real wide
-    required property real air
     required property real across
     // Her seat on the window she sits on, or on the floor, and that
     // window's tile, or null; and what she does now, as Letters.holds
@@ -49,11 +52,18 @@ Item {
     // whether the puppy is at play with her, since there is one puppy.
     required property bool carded
     required property bool visited
+    // Whether she's asleep or kept still (Do Not Disturb, a call, the lock,
+    // no screen that draws her): the puppy idles for nobody then, as she
+    // "sleeps rather than playing for an empty room" (MarginCat.qml), so
+    // the shell draws nothing while nothing shows and behind the lock
+    // (vm-desktop-shows-then-rests). What comes still comes: a letter is
+    // brought, laid and taken up as ever.
+    required property bool unwatched
 
-    // What the margin says: how many letters, and whether the puppy stands
-    // for one, which waits for its visit at play to end.
+    // What the margin says: how many letters, and whether somebody waits
+    // on his answer to one.
     readonly property int asked: MarginSays.letters
-    readonly property bool duty: MarginSays.waited && !visited
+    readonly property bool waited: MarginSays.waited
     // The corner the made things stand in, which her room ends before.
     readonly property var corner: Letters.corner({
         across,
@@ -63,31 +73,56 @@ Item {
         pixel
     })
 
-    // Where the row is laid, her seat as it was laid there, or null, and
-    // where it's drawn, which is there until what was up has gone down,
-    // so it goes down where it lay; and how it stands (Letters.bare), each
-    // part set only as it changes, so a letter rising lays nothing out
-    // again.
+    // Where the ledge is laid, her seat as it was laid there, or null, and
+    // where it's drawn, which is there until the puppy has packed up and
+    // gone, so it goes from where it lay, on the column it lay on
+    // (Letters.bears), which is kept for as long as she sits there.
     property var laidAt: null
     property var drawnAt: null
-    property var ups: [0, 0, 0, 0]
-    property bool past: false
-    property string pose: ""
-    property real puppyUp: 0
-    property bool met: false
+    property var drawnOn: null
+    // The way she was last going across the screen (Letters.trails), the
+    // side she came to her seat from, and the side she left the ledge's top
+    // by, null while she's on it yet (Letters.went): the puppy comes in by
+    // the one end and goes out by the other, after her.
+    property var trail: ({ x: null, way: 0 })
+    property int came: 0
+    property var wentBy: null
+    // How the ledge stands (Mail.bare), whole for what's planned from it,
+    // and by its parts for what's drawn, each set only as it changes, so
+    // a puppy stepping lays no letter out again.
+    property var stands: Mail.bare()
     property int side: 0
+    property var lie: []
+    property real shut: -1
+    property string pose: ""
+    property real puppyAt: 0
+    property int faces: -1
+    property var held: null
+    property real bagAt: -1
     property string beat: ""
-    // The showing under way (Letters.shows), or null at rest, and what it
+    // The showing under way (Posts.shows), or null at rest, and what it
     // was planned for, so the same want plans nothing again.
     property var showing: null
     property string wantedFor: ""
 
-    // The row as it lies on the side it's up on, and as it would on
-    // either, which it takes only as it comes up from nothing.
+    // Whether anything is on the ledge, and whether the puppy is about on
+    // it, which her screen holds its visit at play off for, since there
+    // is one puppy: it's still trotting out for some seconds after the
+    // last letter went.
+    readonly property bool up: stands.puppy !== null || stands.lie.length > 0
+    readonly property bool about: stands.puppy !== null
+    // The ledge as it lies on the side it's on, and as it would on
+    // either, which it takes only with nothing on it.
     readonly property var lies: laid(side)
     readonly property var free: laid(0)
-    // What she keeps off as she plays and wanders, the corner and the row.
+    // What she keeps off as she plays and wanders, the corner and the ledge.
     readonly property var keeps: Letters.kept(home, across, corner, lies?.spans ?? null)
+    // The stretch of the screen it's drawn within, and within that the
+    // stretch lying letters are, on her side of the bag's lip as they go
+    // under it.
+    readonly property var within: lies?.top ?? { from: 0, to: 0 }
+    readonly property real lip: lies && shut >= 0
+        ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
 
     // Said as a letter comes to lie or goes, or the puppy changes its
     // pose, so her report says what's drawn (says()).
@@ -97,78 +132,93 @@ Item {
         return Letters.laid({
             seat: drawnAt,
             wide,
-            tall: wide,
             pixel,
-            air,
-            column,
+            column: Letters.bears(drawnAt, home, column, drawnOn),
             across,
             corner,
             count: asked,
-            duty,
-            past,
             side: held
         });
     }
 
-    function stands(): var {
-        return {
-            up: ups,
-            past,
-            puppy: pose === "" ? null : { pose, up: puppyUp },
-            met,
-            side
-        };
-    }
-
     // What her report says of the ledge (Letters.said).
     function says(): var {
-        return Letters.said(Object.assign(stands(), { beat }), lies, asked);
+        return Letters.said(stands, lies, asked);
     }
 
-    // How it now stands, `now` (Letters.frame), each part set as it changes.
+    // How it now stands, `now` (Posts.frame), each part set as it changes.
     function stood(now: var): void {
-        const whole = up => up.filter(one => one >= 1).length;
-        const tells = whole(now.up) !== whole(ups) || (now.puppy?.pose ?? "") !== pose
-            || (now.beat ?? "") !== beat;
-        if (now.up.some((one, place) => one !== ups[place]))
-            ups = now.up;
-        past = now.past;
-        pose = now.puppy?.pose ?? "";
-        puppyUp = now.puppy?.up ?? 0;
-        met = now.met;
+        const puppy = now.puppy;
+        const tells = now.lie.length !== lie.length || (puppy?.pose ?? "") !== pose
+            || (now.beat ?? "") !== beat || now.offers !== stands.offers;
+        if (JSON.stringify(now.lie) !== JSON.stringify(lie))
+            lie = now.lie;
+        if (JSON.stringify(now.held) !== JSON.stringify(held))
+            held = now.held;
         side = now.side;
+        shut = now.shut ?? -1;
+        pose = puppy?.pose ?? "";
+        puppyAt = puppy?.x ?? 0;
+        faces = puppy?.faces ?? -1;
+        bagAt = now.bag ?? -1;
         beat = now.beat ?? "";
+        stands = now;
         if (tells)
             changed();
     }
 
-    // Lays the row where she sits and sets it on its way to what's wanted,
-    // from how it stands (Letters.lays, Letters.shows); at once under the
-    // launcher's card.
+    // What the theme's motion gives a showing, and how far out her top
+    // ends where it's drawn, on the pile's side and on her other, and
+    // which of those is no end to go by.
+    function paced(): var {
+        return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
+            closed: lies?.closed };
+    }
+
+    // Lays the ledge where she sits and sets the puppy about what's wanted,
+    // from how it stands (Letters.lays, Posts.shows); at once under the
+    // launcher's card. With the puppy about already, it's let get to its
+    // next rest first, never stopped mid-gesture; under the card, or with
+    // the ground gone from under it, it's taken as having got where it
+    // was going.
     function settle(): void {
-        const lay = Letters.lays({
-            laid: laidAt,
-            drawn: drawnAt,
-            up: pose !== "" || ups.some(one => one > 0)
-        }, Object.assign({ home }, doing));
-        if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt))
+        const now = Object.assign({ home }, doing);
+        trail = Letters.trails(trail, now);
+        const lay = Letters.lays({ laid: laidAt, drawn: drawnAt, up }, now);
+        if (JSON.stringify(lay.laid) !== JSON.stringify(laidAt)) {
+            // Sat at a seat that's new, she came to it from behind her.
+            // Leaving one, her way is counted from there, so a wander
+            // before it isn't taken for the way she went.
+            if (lay.laid !== null)
+                came = -trail.way;
+            else
+                trail = { x: trail.x, way: 0 };
             laidAt = lay.laid;
+        }
         if (JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
             drawnAt = lay.drawn;
-        const wanted = Letters.wants(stands(), lay.here, duty, { held: lies, free });
+        if (lay.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
+            drawnOn = column;
+        wentBy = lay.here || !up ? null : Letters.went(wentBy, lies, now, { wide, way: trail.way });
+        // The puppy at play with her comes with the mail once its visit ends.
+        if (visited && stands.puppy === null)
+            return;
+        const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now),
+            left: wentBy, came }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;
+        if (showing !== null && !(carded || wanted.gone)) {
+            showing = Posts.cut(showing, clock.elapsedTime * 1000);
+            wantedFor = "";
+            return;
+        }
         wantedFor = wants;
-        const next = Letters.shows(stands(), wanted, {
-            rises: Theme.motion.medium,
-            sinks: Theme.motion.short,
-            slowdown: Theme.motion.slowdown
-        });
-        if (next.stages.length === 0 || carded) {
+        const next = Posts.shows(showing?.done ?? stands, wanted, paced());
+        if (next.steps.length === 0 || carded || wanted.gone) {
             clock.stop();
             showing = null;
-            stood(next.done);
+            stood(Object.assign({ beat: "" }, next.done));
             later();
             return;
         }
@@ -183,13 +233,14 @@ Item {
     }
 
     // Her report says how many the margin asks for, so it's said again as
-    // that changes though nothing drawn does: a row already down, for her
-    // being off her seat, has nothing to take down for the last one read.
+    // that changes though nothing drawn does: a ledge already bare, for her
+    // being off her seat, has nothing to take away for the last one read.
     onAskedChanged: {
         later();
         changed();
     }
-    onDutyChanged: later()
+    onWaitedChanged: later()
+    onVisitedChanged: later()
     onHomeChanged: later()
     onDoingChanged: later()
     onLiesChanged: later()
@@ -197,8 +248,9 @@ Item {
         if (!carded || showing === null)
             return;
         clock.stop();
-        stood(showing.done);
+        stood(Object.assign({ beat: "" }, showing.done));
         showing = null;
+        wantedFor = "";
         later();
     }
     Component.onCompleted: later()
@@ -207,14 +259,36 @@ Item {
         id: clock
 
         onTriggered: {
-            const now = Letters.frame(ledge.showing, clock.elapsedTime * 1000);
+            // Read half a frame in, so a frame that comes a hair early
+            // or late shows the drawing it falls in: read on the frame's
+            // edge, which is each drawing's edge too, a hold of four
+            // frames would show as three on one pass and five the next.
+            const now = Posts.frame(ledge.showing, clock.elapsedTime * 1000 + Trots.TICK / 2);
             ledge.stood(now);
             if (now.done) {
                 clock.stop();
                 ledge.showing = null;
-                // Gone down where it lay, it may be laid where she sits now.
+                // At rest, it may be about what's wanted now.
                 ledge.later();
             }
+        }
+    }
+
+    // Sat with nothing to do, it's never still for long: a rest, then an
+    // idle, at the theme's pace, and none under the launcher's card,
+    // while it's at play with her, or while nobody's there to see one.
+    Timer {
+        interval: Posts.rests(Math.random(), Theme.motion.slowdown)
+        repeat: true
+        running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
+            && !ledge.unwatched
+        onTriggered: {
+            const idle = Posts.idles(ledge.stands, Math.random(), ledge.paced());
+            interval = Posts.rests(Math.random(), Theme.motion.slowdown);
+            if (idle === null)
+                return;
+            ledge.showing = idle;
+            clock.restart();
         }
     }
 
@@ -223,83 +297,103 @@ Item {
         return Math.round(at * ratio) / ratio;
     }
 
-    // Drawn only above the windows' edge, or the screen's on its floor,
-    // so each comes up from behind it and goes back down behind it, never
-    // appearing in open space.
+    // Where a drawing is put that begins `out` of her pixels from her
+    // middle, within the stretch that's drawn.
+    function put(out: real): real {
+        return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.within.from) : 0;
+    }
+
+    // Drawn no further than her top goes either way, so the puppy comes
+    // along it from behind an end and goes out behind one, never appearing
+    // in open space.
     Item {
-        width: ledge.width
-        height: ledge.lies ? ledge.snapped(ledge.lies.edge) : 0
+        x: ledge.snapped(ledge.within.from)
+        y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
+        width: ledge.snapped(ledge.within.to) - x
+        height: ledge.wide
         clip: true
         visible: ledge.lies !== null
 
-        Repeater {
-            model: Letters.MOST
+        // The pile, the top letter over those under it, and only on her
+        // side of the bag's lip.
+        Item {
+            readonly property real from: Math.min(ledge.lies?.middle ?? 0, ledge.lip)
 
-            Item {
-                id: letter
+            x: ledge.snapped(from - ledge.within.from)
+            width: ledge.snapped(Math.abs(ledge.lip - (ledge.lies?.middle ?? 0)))
+            height: parent.height
+            clip: true
 
-                required property int index
-                readonly property real up: ledge.ups[index]
-                readonly property bool lain: up > 0 && index < (ledge.lies?.places.length ?? 0)
+            Repeater {
+                model: Letters.MOST
 
-                visible: lain
-                x: lain ? ledge.snapped(ledge.lies.places[index]) : 0
-                y: lain ? ledge.snapped(ledge.lies.y + (1 - up) * ledge.lies.sinks.letter) : 0
-                width: ledge.wide
-                height: ledge.wide
+                Drawn {
+                    required property int index
+                    readonly property bool lain: index < ledge.lie.length
 
-                Toned {
-                    rows: letter.lain ? Theme.pixels.letter : []
+                    x: lain ? ledge.put(ledge.lie[index]) - parent.x : 0
+                    z: Letters.MOST - index
+                    rows: lain ? Theme.pixels.letter : []
                     tones: Theme.made
-                    pixel: ledge.pixel
                 }
             }
         }
 
-        // A step back from its letter in every pose, the letter whole
-        // beside it (Letters.laid).
-        Item {
-            id: puppy
+        // The letter in the puppy's jaws, under the puppy, or over it as
+        // it turns about with it.
+        Drawn {
+            x: ledge.held ? ledge.put(ledge.held.x) : 0
+            y: ledge.held ? ledge.held.y * ledge.pixel : 0
+            z: ledge.held?.over ? 4 : 1
+            rows: ledge.held ? Theme.pixels.letter : []
+            tones: Theme.made
+        }
 
-            readonly property bool here: ledge.pose !== "" && ledge.lies?.puppy != null
+        Drawn {
+            x: ledge.put(ledge.puppyAt)
+            z: 2
+            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
+                ledge.faces * ledge.side)
+            tones: Theme.tone
+        }
 
-            visible: here
-            x: here ? ledge.snapped(ledge.lies.puppy.x) : 0
-            y: here ? ledge.snapped(ledge.lies.y
-                + (1 - ledge.puppyUp) * ledge.lies.sinks.puppy) : 0
-            width: ledge.wide
-            height: ledge.wide
-
-            Toned {
-                rows: puppy.here ? MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
-                    ledge.lies.puppy.facing) : []
-                tones: Theme.tone
-                pixel: ledge.pixel
-            }
+        // The bag, its mouth to her, over the puppy as its nose goes in
+        // and as it goes by behind, and under the letter it sits holding
+        // out, which is his to see whole.
+        Drawn {
+            x: ledge.put(ledge.bagAt)
+            z: ledge.stands.offers ? 0 : 3
+            rows: ledge.bagAt < 0 ? []
+                : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
+            tones: Theme.tone
         }
     }
 
     // A drawing's runs of one shade, each a rectangle in the shade its
     // letter names in `tones`, a made thing's or an animal's, each of its
-    // pixels `pixel` across.
-    component Toned: Repeater {
-        id: toned
+    // pixels one of the cat's across.
+    component Drawn: Item {
+        id: drawn
 
         required property var rows
         required property var tones
-        required property real pixel
 
-        model: Pixels.toned(rows)
+        width: ledge.wide
+        height: ledge.wide
 
-        Rectangle {
-            required property var modelData
+        Repeater {
+            model: Pixels.toned(drawn.rows)
 
-            x: modelData.x * toned.pixel
-            y: modelData.y * toned.pixel
-            width: modelData.across * toned.pixel
-            height: toned.pixel
-            antialiasing: false
-            color: toned.tones[modelData.tone] ?? Theme.text
+            Rectangle {
+                required property var modelData
+
+                x: modelData.x * ledge.pixel
+                y: modelData.y * ledge.pixel
+                width: modelData.across * ledge.pixel
+                height: ledge.pixel
+                antialiasing: false
+                color: drawn.tones[modelData.tone] ?? Theme.text
+            }
         }
     }
 }

@@ -23,7 +23,15 @@
   where it is, who said it and its first words, the messages around one oldest first, and
   Slack too busy apart from signed out or out of reach; and says whether a channel's notice
   was a post there or a thread's reply, by its words and time in the channel's history, and
-  that it knows no channel by a name not yet held; and reads for the cells that sense Slack
+  that it knows no channel by a name not yet held, a notice short of a line being a post only
+  as the whole of one unless it ends as one cut short does, and whether a post it may be names
+  Joel by his id or a group he's in, his groups read for it; says what Joel set in Slack, his
+  names and by name each channel he set to tell him every message, or where every channel does
+  those he set to less, one Slack won't name, a group's and a person's left out, each channel's
+  name asked once, groups Slack won't list costing none of it and one channel it faults on
+  naming all of it; keeps a wait Slack asks of one notice's ask through the next notice's, his
+  unreads and what he set read all the same, and a wait asked of reading what he set from
+  costing a notice its answer; and reads for the cells that sense Slack
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a
   thread's with its count of replies and what waits on Joel with where, asking Slack nothing
   while nothing is wanted; reads a direct message, one person's or a group's and however its

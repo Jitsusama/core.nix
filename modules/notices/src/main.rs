@@ -451,6 +451,7 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     if let Some(most) = most {
         eprintln!("notices: every notice reaches {most} at the most, as the machine's levels say");
     }
+    keep_set(&state);
     // Everything changed meanwhile is taken at once, so a burst is told
     // and written once; each burst is written as it's told, so a notice
     // that's arrived is never lost to a stop. It's written first, so a
@@ -478,6 +479,48 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     Ok(())
 }
 
+/// Where a sender's daemon is asked, by the socket its sender names.
+fn daemon(posted: &str) -> PathBuf {
+    let runtime = std::env::var_os("XDG_RUNTIME_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_default();
+    posted::socket(posted, &runtime)
+}
+
+/// Asks each chat program's daemon, on a thread of its own for as long
+/// as this runs, what Joel set in the program, and judges its notices by
+/// that from then on: at once, then each time what it said has stood a
+/// while, and sooner after it couldn't say, when what it last said
+/// stands. The journal says what was read, by its counts, and each time
+/// a daemon stops saying or says again.
+fn keep_set(state: &Arc<Mutex<State>>) {
+    let asked: Vec<(String, String)> = {
+        let state = state.lock().unwrap_or_else(PoisonError::into_inner);
+        let senders = state.judge.addressed.iter();
+        senders
+            .filter_map(|(sender, addressed)| Some((sender.clone(), addressed.posted.clone()?)))
+            .collect()
+    };
+    for (sender, posted) in asked {
+        let state = Arc::clone(state);
+        std::thread::spawn(move || {
+            let socket = daemon(&posted);
+            let mut reads = posted::Reads::default();
+            loop {
+                let set = posted::set(&socket, posted::SETTING);
+                if let Some(line) = reads.line(&socket, set.as_ref()) {
+                    eprintln!("notices: {line}");
+                }
+                let rest = {
+                    let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
+                    state.set(&sender, set)
+                };
+                std::thread::sleep(rest);
+            }
+        });
+    }
+}
+
 /// The senders' daemons that last went unheard (posted.rs's `Silences`).
 static SILENCES: posted::Silences = posted::Silences::new();
 
@@ -490,10 +533,7 @@ static SILENCES: posted::Silences = posted::Silences::new();
 /// daemon stops saying and when it says again.
 fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Asked, at: i64) {
     std::thread::spawn(move || {
-        let runtime = std::env::var_os("XDG_RUNTIME_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        let socket = posted::socket(&asked.socket, &runtime);
+        let socket = daemon(&asked.socket);
         let say = || {
             let answer = posted::post(&socket, &asked, at, posted::PATIENCE);
             if let Some(line) = SILENCES.line(&socket, answer) {
@@ -501,24 +541,31 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
             }
             answer
         };
-        let told = |post| {
+        let told = |answer: posted::Answer| {
             let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-            state.told(id, post, now_ms())
+            state.answered(id, answer, now_ms())
         };
         let wait = || std::thread::sleep(posted::AGAIN);
         let (answer, moved) = posted::settled(say, told, wait);
-        let post = answer.post();
         if moved {
             // A post's answer moves only one from a channel he doesn't
-            // read every message of, to him. It's said by its id, as the
-            // journal holds no word of a sender's: the history has its
-            // channel, so a channel the machine should list as one he
-            // reads every message of shows by how many of these are its.
-            if post == Some(true) {
-                eprintln!(
+            // read every message of, to him, and one said to name him
+            // moves any. Each is said by its id, as the journal holds no
+            // word of a sender's: the history has its channel, so a
+            // channel that should be one he reads every message of
+            // shows by how many of the first are its. They count such
+            // posts, not knocks: one that came while notices were held
+            // is said too, and sounded nothing.
+            match answer {
+                posted::Answer::Named => eprintln!(
+                    "notices: notice {id} was a post that names Joel in a way its words \
+                     don't show, so it's to him"
+                ),
+                posted::Answer::Post(true) => eprintln!(
                     "notices: notice {id} was a post in a channel Joel doesn't read every \
                      message of, so it's to him"
-                );
+                ),
+                _ => {}
             }
             let _ = changed.send(());
         }

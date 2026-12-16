@@ -543,3 +543,32 @@ fn what_another_program_said_shared_on_the_socket_stands_until_it_ends() {
          senders are told apart ({held}): {kept} {gone}"
     );
 }
+
+/// His answer kept is handed the node by the answer's own road, held
+/// to the ask kept, and its words, for a session that asks it no more,
+/// as a talk: words are never an answer to what a session asks, and an
+/// answer never a talk.
+#[test]
+fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
+    let give = |ask: Value| wants::kept::Give {
+        address: "SKIFF".to_owned(),
+        ask,
+        record: Value::Null,
+    };
+    let words = give(json!({"ask": "talk", "address": "SKIFF", "text": "they said yes"}));
+    assert_eq!(
+        kept_steer(&words, 7),
+        Ok(json!({"ask": "steer", "address": "SKIFF",
+            "steer": {"text": "they said yes", "id": "talk-7", "from": "joel"}})),
+        "his answer in words wasn't steered as a talk to its session"
+    );
+    let answer = give(json!({"ask": "answer", "address": "SKIFF",
+        "want": "question@2026-12-15T12:00:00.000Z", "value": "yes"}));
+    let steered = kept_steer(&answer, 7);
+    assert!(
+        steered
+            .as_ref()
+            .is_err_and(|why| !why.contains("what is kept of it is no answer")),
+        "an answer to no ask kept wasn't refused as an answer is: {steered:?}"
+    );
+}

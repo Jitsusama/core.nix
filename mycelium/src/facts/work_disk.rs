@@ -6,12 +6,12 @@
 use std::fs::File;
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use rustix::fs::{Mode, OFlags, StatVfs};
 use serde::Serialize;
 
-mod in_time;
+pub(super) mod in_time;
 
 /// The reads of a work disk that are out
 /// ([`in_time::Reads::within`]).
@@ -86,7 +86,8 @@ impl WorkDisk {
         let (home, shared) = (home.to_owned(), record?.parent()?.parent()?.to_owned());
         let folder = shared.clone();
         let read = move || Self::apart(&home, &shared, open);
-        OUT.within("this machine's work disk", &folder, within, read)?
+        let asked = (within, Instant::now());
+        OUT.within("this machine's work disk", &folder, asked, read)?
     }
 
     /// The disk of `shared`, a data home opened by `open`, where it

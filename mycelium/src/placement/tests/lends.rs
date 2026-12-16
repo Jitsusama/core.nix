@@ -34,16 +34,25 @@ fn preferring(asked: u32) -> Work {
 
 /// Where `work` goes among `realm`, whose first machine carries
 /// `load`, and whether that first machine met what `work` prefers.
+/// Each case here lays a realm that takes its work, so work placed
+/// nowhere fails its case aloud with what was decided instead, and
+/// is never read as a machine of another name.
 fn sent(work: &Work, realm: &[Machine], load: Load) -> (String, usize) {
-    let loads = Loads::from([(realm[0].name.clone(), load)]);
+    let carries = realm.first().expect("a realm here holds a machine");
+    let loads = Loads::from([(carries.name.clone(), load)]);
     let unheard = (&[][..], &Kits::default());
     let run = Weights::for_a_run();
     let decided = decide_at(work, realm, &loads, unheard, now(), &mut first, &run);
-    let went = match decided.placement {
-        Placement::Placed { machine, .. } => machine,
-        _ => String::new(),
+    let met = decided
+        .judged
+        .iter()
+        .find(|judged| judged.machine == carries.name)
+        .expect("each machine of the realm is judged, the one that carries the load too")
+        .preferred;
+    let Placement::Placed { machine, .. } = decided.placement else {
+        panic!("the work was placed nowhere: {:?}", decided.placement);
     };
-    (went, decided.judged[0].preferred)
+    (machine, met)
 }
 
 /// Kestrel, with the most memory free, lending half of its eight

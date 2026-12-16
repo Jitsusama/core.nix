@@ -16,7 +16,6 @@ src/declared/trees.rs 2 FCF1K1
 src/forage.rs 1 KP0L6A
 src/hold/outcome.rs 1 VTE40Q
 src/lend/lender/allowed.rs 5 3FF1KI
-src/lend/lender/kept.rs 1 3FF1KI
 src/lend/lender/spend.rs 1 3FF1KI
 src/lend/mod.rs 1 3FF1KI
 src/link/before.rs 2 20JEF4
@@ -37,7 +36,6 @@ src/room.rs 5 KP0L6A
 src/sense/open.rs 3 J181AW
 src/sense/sources/mod.rs 2 J181AW
 src/starts_of.rs 4 KP0L6A
-src/store/folders.rs 1 G2E0EI
 src/wire.rs 11 Q6MSGA
 src/wire/bid.rs 1 Q6MSGA
 src/wire/entries.rs 1 Q6MSGA

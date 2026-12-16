@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use crate::notice::Notice;
+use crate::notice::{Kind, Notice};
 
 /// How far past what Joel would scroll the history keeps: every unread,
 /// and the newest of the rest up to this many in all (VKCF3Z, 2026-11-09).
@@ -115,7 +115,8 @@ impl Holding {
     /// Takes a notice as it arrives, already judged. One whose id is open
     /// already is said again in place: its words, actions and hints are
     /// the new ones, and its place, its judging and whether it's read stay,
-    /// as the specification's `replaces_id` means; one held and kept isn't
+    /// as the specification's `replaces_id` means, but for its kind, which
+    /// is what its new words say it is; one held and kept isn't
     /// made to pass by it. One held back and
     /// transient is closed at once and never kept, as its sender asked it
     /// pass, and that's answered so its sender is told. Every other is kept
@@ -134,6 +135,7 @@ impl Holding {
             open.urgency = notice.urgency;
             open.category = notice.category;
             open.hints = notice.hints;
+            open.notice_kind = notice.notice_kind;
             open.expire = notice.expire;
             // One held from the screen and kept stays kept: said again to
             // pass, it would drop from every list while still open, and a
@@ -272,6 +274,18 @@ impl Holding {
                 notice.live && !notice.read && !newer
             },
             |notice| notice.stands_for = Some(at),
+        )
+    }
+
+    /// Has one be no lighter a kind than `kind`, that of one whose place
+    /// it took or of what it turned out to be, while it's unread, open
+    /// or not: what it is doesn't wait on its card. Answers whether it
+    /// changed.
+    pub fn weigh(&mut self, id: u32, kind: Option<Kind>) -> bool {
+        self.change(
+            id,
+            |notice| !notice.read && notice.notice_kind < kind,
+            |notice| notice.notice_kind = kind,
         )
     }
 

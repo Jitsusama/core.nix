@@ -360,7 +360,7 @@
   # modules/quickshell/tests/marks.qml holds them. The rule is told nothing
   # of his keys, which only says the margin can't hand it any while it has
   # none: so the margin, what it says, its rule and the ledge that lays the
-  # letters and its script (modules/margin-cat) are read too, and none may
+  # letters and its scripts (modules/margin-cat) are read too, and none may
   # name what hears his keys in this shell, as
   # tests/margin-names-no-keys.sh says (Joel, 2026-12-14: "I really don't
   # want my typing stopping anything"). What the cat's screen hands the
@@ -375,6 +375,9 @@
         ../Marks.js
         ../../margin-cat/MarginCatLedge.qml
         ../../margin-cat/MarginCatLetters.js
+        ../../margin-cat/MarginCatMail.js
+        ../../margin-cat/MarginCatPosts.js
+        ../../margin-cat/MarginCatTrots.js
       ];
     in
     pkgs.runCommandLocal "the-margins-things-stand-level" { } ''

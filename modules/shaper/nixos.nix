@@ -724,8 +724,8 @@ in
   # controller is replayed over a real week before it shapes anything. It
   # needs a raw socket and nothing else. It runs as a user of its own rather
   # than a dynamic one, whose state systemd keeps in a folder only root can
-  # open: the days are replayed by the machine's user, and they
-  # hold only delays to public resolvers and what the link carried.
+  # open: the days are replayed by the machine's user, and hold delays to
+  # public resolvers, what the link carried and a modem's measures, no more.
   config.users.users.shaper-record = {
     isSystemUser = true;
     group = "shaper-record";

@@ -56,19 +56,7 @@ fn live_at(resume: &Value) -> i64 {
     if let Some(at) = clock::ms_of(&resume["at"]) {
         return at;
     }
-    let hex: String = resume["id"]
-        .as_str()
-        .unwrap_or("")
-        .chars()
-        .filter(|one| *one != '-')
-        .collect();
-    let v7 = hex.len() == 32
-        && hex.chars().all(|one| one.is_ascii_hexdigit())
-        && hex.as_bytes()[12] == b'7';
-    if !v7 {
-        return 0;
-    }
-    i64::from_str_radix(&hex[..12], 16).unwrap_or(0)
+    clock::stamped(resume["id"].as_str().unwrap_or("")).unwrap_or(0)
 }
 
 /// The addresses of every session running or parked, any machine's,

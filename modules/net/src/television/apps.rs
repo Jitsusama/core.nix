@@ -6,11 +6,12 @@
 //! a 404 for one it hasn't, so net asks after each app it knows. The
 //! command lists them all; the daemon looks each minute for the one on
 //! screen (`Screens`), asking first after those it saw last, then only
-//! those the TV said it has.
+//! those the TV said it has. The command's list, asked again while a TV
+//! just woken says nothing yet, is listed.rs's.
 //!
-//! Long because the asks, what each answer says, the minute's looks and
-//! the command's list all read the same per-app page, and kept apart they
-//! would each need the page's rules said again.
+//! Long because the asks, what each answer says and the minute's looks
+//! all read the same per-app page, and kept apart they would each need
+//! the page's rules said again.
 
 use std::collections::BTreeMap;
 use std::net::{IpAddr, Ipv4Addr};
@@ -19,10 +20,8 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use serde_json::Value;
-use terminal_kit::{Context, Failure};
 
-use super::{allowed_before, away, off_home_now, reached, said, television, unanswered};
-use crate::model::{Device, Network, ScreenApp};
+use crate::model::ScreenApp;
 use crate::sources::samsung;
 
 /// The apps net asks after, one Samsung app id a line (apps.txt).
@@ -39,15 +38,6 @@ const AT_ONCE: usize = 4;
 /// How long the command's list may take in all: a TV that's on says every
 /// app net knows in about a second.
 const LISTED: Duration = Duration::from_secs(10);
-
-/// How long the command asks again a TV that says nothing of any app
-/// while its page says it's on: one just woken said nothing of its apps
-/// for ten to forty seconds after its page said it was on, then answered
-/// each in under a second.
-const WARMS: Duration = Duration::from_secs(45);
-
-/// How long the command waits between lists of a TV saying nothing yet.
-const RELISTED: Duration = Duration::from_millis(500);
 
 /// How long a minute's look may take in all, so whatever answers slowly
 /// at a TV's address holds the daemon's minute no longer than a source's
@@ -396,12 +386,24 @@ pub fn found<'a>(
     by: Instant,
     ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
 ) -> Sweep {
+    found_after(ids, by, false, ask)
+}
+
+/// `found`, after a round that `heard` the TV answer where it did, so
+/// a TV known to be awake isn't taken for a silent one by failures alone:
+/// its asks that fail each fail on their own, and the rest are asked.
+fn found_after<'a>(
+    ids: &[&'a str],
+    by: Instant,
+    heard: bool,
+    ask: impl Fn(&'a str) -> Result<Option<App>, String> + Sync,
+) -> Sweep {
     let count = ids.len().clamp(1, AT_ONCE);
     let dealt: Vec<Vec<&'a str>> = (0..count)
         .map(|first| ids.iter().skip(first).step_by(count).copied().collect())
         .collect();
     let hearing = Hearing {
-        answered: AtomicBool::new(false),
+        answered: AtomicBool::new(heard),
         failed: AtomicUsize::new(0),
         shares: dealt.iter().filter(|some| !some.is_empty()).count(),
     };
@@ -478,8 +480,8 @@ fn asked_in_turn<'a>(
 /// sweep left to make again, so most minutes' looks are a few asks and a
 /// TV woken straight into an app still learns the apps it has.
 /// Otherwise the apps the TV said it has are asked, but those the first
-/// round heard of; or, at the first look and the
-/// `RESWEEP`th since, every one net knows, which says which it has, as
+/// round heard of; or, at the first look and the `RESWEEP`th since,
+/// whatever is on screen, every one net knows, which says which it has, as
 /// at each look a power of two since the TV first said it has none, or
 /// while it owns to none and holds only a cut-short sweep's asks.
 /// So a TV showing an input asks after its own apps each minute, not
@@ -512,10 +514,12 @@ fn looked_by<'a>(
     };
     let likeliest: Vec<&'a str> = ids.iter().copied().filter(seen).collect();
     let first = found(&likeliest, by, &ask);
-    if first.apps.iter().any(|app| app.on_screen) {
+    let next = last.since_swept + 1;
+    // The hour's look sweeps whole whatever is on screen, so an app a
+    // watched look dropped on one wrong answer is asked after again.
+    if first.apps.iter().any(|app| app.on_screen) && next < RESWEEP {
         return Ok(watched(ids, last, first, &likeliest, by, &ask));
     }
-    let next = last.since_swept + 1;
     let (asking, since_swept) = match &last.installed {
         // A TV that said it has none may have said so just after it
         // woke, so it's asked again at gaps that double from when it
@@ -600,9 +604,10 @@ fn looked_by<'a>(
 /// into an app, whose first sweep was cut short, would list only the few
 /// that answered in time for as long as that app held its screen. An id
 /// asked now that the TV says it hasn't leaves its own, and with them
-/// what it answered as an app. Every `RESWEEP` looks those it answered
-/// are asked too, so one it then fails to answer as an app leaves its
-/// list, as at the hourly look an app on no screen gets.
+/// what it answered as an app, until the hour's look, which sweeps whole.
+/// An ask that fails, or isn't reached by `by`, stays held and is made
+/// again at the next look. The TV has just answered the first round, so
+/// the held asks failing don't stop the rest as a silent TV's would.
 fn watched<'a>(
     ids: &[&'a str],
     last: &Screen,
@@ -612,16 +617,14 @@ fn watched<'a>(
     ask: &(impl Fn(&'a str) -> Result<Option<App>, String> + Sync),
 ) -> Screen {
     let own = last.installed.as_deref().unwrap_or_default();
-    let next = last.since_swept + 1;
-    let whole = next.is_multiple_of(RESWEEP);
     let answered_before = |id: &&str| last.has.iter().any(|one| one == id);
     let held: Vec<&'a str> = ids
         .iter()
         .copied()
-        .filter(|id| own.iter().any(|one| one == id) && (whole || !answered_before(id)))
+        .filter(|id| own.iter().any(|one| one == id) && !answered_before(id))
         .filter(|id| !likeliest.contains(id))
         .collect();
-    let sweep = first.and(found(&held, by, ask));
+    let sweep = first.and(found_after(&held, by, true, ask));
     let asked = |id: &str| likeliest.iter().chain(&held).any(|one| *one == id);
     let gone = |id: &String| {
         asked(id)
@@ -635,9 +638,9 @@ fn watched<'a>(
         screen.installed.as_deref().unwrap_or_default(),
         &sweep,
         last,
-        whole,
+        false,
     );
-    screen.since_swept = next;
+    screen.since_swept = last.since_swept + 1;
     screen.owned = true;
     screen
 }
@@ -676,8 +679,10 @@ fn screen_of(apps: &[App], installed: Option<Vec<String>>) -> Screen {
 }
 
 /// The screen of the TV at `address` now, asked through `agent` after
-/// `last`: about a second at its first look, an ask or two while it shows
-/// the same app, and one for each app it has while it shows another.
+/// `last`: about a second at its first look; while it shows the same app,
+/// an ask or two and those a cut-short sweep left to make again, in what
+/// is left of the look; and one for each app it has while it shows
+/// another.
 pub fn look(agent: &ureq::Agent, address: IpAddr, last: &Screen) -> Result<Screen, String> {
     let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
     looked(&ids, last, LOOKED, |id| asked(agent, address, id))
@@ -820,121 +825,16 @@ pub fn order(apps: &mut [App]) {
     apps.sort_by_cached_key(|app| (!app.on_screen, !app.running, app.name.to_lowercase()));
 }
 
-/// `home devices <name> apps`: the apps the TV has installed, which is on
-/// screen and which are running. `network` is the record the TV was
-/// found in, which says whether this machine is home: away, whatever
-/// answers at the TV's address is a stranger's, so nothing is asked. A
-/// TV silent of its apps is listed again only while its own page says
-/// it's on, as one just woken does; one in standby, off or not the TV is
-/// listed once, so its failure comes in seconds.
-pub fn apps(context: &Context, network: &Network, device: &Device) -> Result<(), Failure> {
-    let mac = television(device, allowed_before)?;
-    let address = reached(device)?;
-    if off_home_now(network) {
-        return Err(away(format!("{} can't be asked", device.name)));
-    }
-    let warms = if open::says_on(mac, address) {
-        WARMS
-    } else {
-        Duration::ZERO
-    };
-    let sweep = listed(context, device, &agent(), address, warms);
-    if let Some(why) = sweep.silence(LISTED) {
-        return Err(unanswered(device, &why));
-    }
-    let unsaid = sweep.unsaid().count();
-    let mut apps = sweep.apps;
-    order(&mut apps);
-    said(
-        context,
-        &answer(device, &apps, unsaid),
-        &view(device, &apps, unsaid, &context.out, context.room),
-    )
-}
-
-/// The apps of the TV at `address` as `found` hears them, the command's
-/// way: listed again for `warms` while it says nothing of any and may
-/// yet, a wait shown from the second list on, since the first takes about
-/// a second and a TV just woken says its apps only some seconds later.
-/// No list runs past `warms` or the first list's `LISTED`, whichever is
-/// later, so that is the longest it takes.
-pub fn listed(
-    context: &Context,
-    device: &Device,
-    agent: &ureq::Agent,
-    address: IpAddr,
-    warms: Duration,
-) -> Sweep {
-    let ids: Vec<&str> = known().filter(|id| plain_id(id)).collect();
-    let (by, first) = (Instant::now() + warms, Instant::now() + LISTED);
-    let mut waiting = None;
-    let sweep = heard_by(
-        by,
-        || {
-            let bound = (Instant::now() + LISTED).min(by.max(first));
-            found(&ids, bound, |id| asked(agent, address, id))
-        },
-        || {
-            if waiting.is_none() {
-                let words = format!(
-                    "asking {} for its apps, for up to {} seconds",
-                    device.name,
-                    warms.as_secs()
-                );
-                waiting = context.wait(&words).ok();
-            }
-            thread::sleep(RELISTED);
-        },
-    );
-    // The wait is shown only where the TV was listed again, which only a
-    // TV whose page said it's on is, so its failure says so.
-    if let Some(waiting) = waiting {
-        let _ = match sweep.silence(LISTED) {
-            None => waiting.done(&format!("{} said its apps", device.name)),
-            Some(_) => waiting.failed(&format!(
-                "{} said it's on but said none of its apps in {} seconds",
-                device.name,
-                warms.as_secs()
-            )),
-        };
-    }
-    sweep
-}
-
-/// `sweep`'s list, listed again while it may yet say an app, until `by`,
-/// `again` called before each list again.
-fn heard_by(by: Instant, mut sweep: impl FnMut() -> Sweep, mut again: impl FnMut()) -> Sweep {
-    loop {
-        let heard = sweep();
-        if !may_pass(&heard) || Instant::now() >= by {
-            return heard;
-        }
-        again();
-    }
-}
-
-/// Whether a list in which the TV said nothing of any app may say one if
-/// asked again: an id went unasked, or failed for a reason the TV doesn't
-/// give at each ask, as a timeout, a connection not made, a 5xx, a 408, a
-/// 425 or a 429, which a TV just woken may give while it's busy
-/// (`open::said_for_good`). Every id's reason counts, not the first's
-/// alone. A list that heard an app, or that the TV hasn't one, is its
-/// answer, as is one refused or answered otherwise at every id.
-fn may_pass(sweep: &Sweep) -> bool {
-    sweep.silence(LISTED).is_some()
-        && (!sweep.unasked.is_empty()
-            || sweep
-                .unsure
-                .iter()
-                .any(|(_, why)| !open::said_for_good(why)))
-}
-
 #[path = "apps_said.rs"]
 mod apps_said;
+#[path = "listed.rs"]
+mod listed;
 #[path = "open.rs"]
 pub mod open;
 
 pub use apps_said::{answer, view};
+use listed::WARMS;
+pub use listed::{apps, listed};
 
 #[cfg(test)]
 #[path = "apps_tests.rs"]
@@ -945,9 +845,9 @@ mod tests;
 mod screen_tests;
 
 #[cfg(test)]
-#[path = "names_tests.rs"]
-mod names_tests;
+#[path = "watched_tests.rs"]
+mod watched_tests;
 
 #[cfg(test)]
-#[path = "listed_tests.rs"]
-mod listed_tests;
+#[path = "names_tests.rs"]
+mod names_tests;
