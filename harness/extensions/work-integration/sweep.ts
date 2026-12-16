@@ -32,7 +32,6 @@ import { sessionSlot, withSession } from "../../lib/core/session/index.ts";
 import {
 	type SweptAside,
 	type SweptTrees,
-	type TreeClaims,
 	WORK_TREE_CLAIMS,
 	WORK_TREES_SWEPT,
 } from "../../lib/core/work/events.ts";
@@ -73,6 +72,7 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
+import { askedOfHolders, holdsSaid } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
 import {
@@ -185,26 +185,10 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 		// Asked only by a sweep that runs, as the sweep says why, and
 		// waited on, so a quest answers from its tree as it stands now.
 		claimed: async () => {
-			const claims: TreeClaims = {
-				paths: [],
-				untilSpent: [],
-				idleMayTake: [],
-				idleMayTakePinned: [],
-				claimedBy: new Map(),
-				answering: [],
-			};
+			const claims = askedOfHolders();
 			pi.events.emit(WORK_TREE_CLAIMS, claims);
 			await Promise.all(claims.answering ?? []);
-			return {
-				held: claims.paths,
-				untilSpent: claims.untilSpent ?? [],
-				idleMayTake: claims.idleMayTake ?? [],
-				claimedBy: claims.claimedBy ?? new Map(),
-				...(claims.idleMayTakePinned?.length
-					? { idleMayTakePinned: claims.idleMayTakePinned }
-					: {}),
-				...(claims.unread === undefined ? {} : { unread: claims.unread }),
-			};
+			return holdsSaid(claims);
 		},
 		// Whoever listed a tree it took stops listing a folder that is gone.
 		// pi's bus reports a listener's error itself, never to the emitter.
