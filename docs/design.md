@@ -3018,9 +3018,10 @@ launcher's own.
   every row at once and not only under the cursor, so he compares where
   each leads from the question (Joel, 2026-12-14: "the context needed to
   handle it in that dialog"). It's the one note in the launcher that
-  stands off the cursor, and it's said whole or not at all: one its row
-  can't say whole isn't said there, and is in its drawer once he's on
-  it, whole and nothing else, while what led to them stays above. Where
+  stands off the cursor, and the one that wears an ellipsis: one its row
+  can't say whole is cut there at a whole word, the mark saying there's
+  more, as the card cuts what led to it, and is in its drawer once he's
+  on it, whole and nothing else, while what led to them stays above. Where
   a session serves no answers but lists its options, those and the one
   it would choose are said under what led to it, as it labelled them.
   The one row that is the way in isn't listed, being the first row's own

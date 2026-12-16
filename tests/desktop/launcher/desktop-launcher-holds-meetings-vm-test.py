@@ -1182,9 +1182,11 @@ def context_stands(shown: Json) -> str:
     assert head["stands"].startswith("holds up "), head
     assert not shown["drawer"]["out"], shown["drawer"]
     # From the question he reads where each answer leads, on its row: all of one that
-    # fits there, and nothing of one that doesn't, which its side says once he's on it.
-    leads = {"The First Trip": "it counts in that trip alone", "Both Trips": ""}
-    assert shown["notesStanding"] == leads, shown
+    # fits there, and one that doesn't cut at a whole word with a mark saying there's more.
+    leads = shown["notesStanding"]
+    assert leads["The First Trip"] == "it counts in that trip alone", leads
+    assert leads["Both Trips"].endswith("\u2026"), leads
+    assert BOTH.startswith(leads["Both Trips"][:-1] + " "), leads
     # Put It Off, its last row, is never a scroll away, whatever the card says over its rows.
     assert shown["inView"] == {"top": 0, "bottom": 4}, shown
     # Its path, too long for the line with its count, is cut from its root: never the menu
@@ -1200,14 +1202,13 @@ def context_stands(shown: Json) -> str:
 def a_count_goes_by_the_numbers_drawn(desktop: Desktop) -> None:
     """Press 2G on the ask's letter: the cursor is on the row drawn 2; gg is what it is.
 
-    That row's answer says what follows it at its side, whole, and not on its row, which
-    couldn't say it whole.
+    That row's answer says what follows it at its side, whole, its row having cut it.
     """
 
     def aside(shown: Json) -> bool:
         on = shown["selected"] or {}
         said = shown["drawer"]["out"] and shown["drawer"]["body"] == BOTH
-        cut = shown["noteCut"] and shown["noted"] == ""
+        cut = shown["noteCut"] and shown["noted"].endswith("\u2026")
         return on.get("name") == "Both Trips" and cut and said
 
     desktop.machine.send_chars("2G")

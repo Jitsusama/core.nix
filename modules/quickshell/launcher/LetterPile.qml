@@ -210,8 +210,8 @@ QtObject {
     // the rows the thing has where it stands, an answer saying what
     // follows it after its name on every row at once, cursor or not, so
     // he compares them from the question (E6N55C, 2026-12-16: "to decide
-    // he must compare"; `noteStands`). One too long for its row to say
-    // whole isn't said there, and is whole at the row's side once he's on
+    // he must compare"; `noteStands`). One too long for its row is cut
+    // there at a whole word, and is whole at the row's side once he's on
     // it: its drawer is that note, which the launcher shows only where
     // the row cut it (Launcher.qml's drawerOf). A piece's are its acts,
     // however few. Its way in and the door to its cell aren't listed

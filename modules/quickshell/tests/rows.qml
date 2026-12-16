@@ -399,7 +399,8 @@ ShellRoot {
                 side: "not answering"; sides: 60; note: "a password"; glyph: "$"
                 selected: true }
             // A note that stands off the cursor: whole where the row holds
-            // it, and none of it where it doesn't, the cursor's row or not.
+            // it, and cut at a whole word with an ellipsis where it
+            // doesn't, the cursor's row or not.
             Choice { id: standingShort; width: root.panel; name: "The First Trip"
                 side: "recommended"; note: "it counts in that trip alone"; noteStands: true
                 glyph: "$" }
@@ -1247,12 +1248,19 @@ ShellRoot {
             standingShort.noteWhole === standingShort.note && !standingShort.noteCut
                 && stood.some(t => t.text.includes("it counts in that trip alone")),
             said(stood));
-        const unstood = drawn(standingLong, []).concat(drawn(standingLongOn, []));
-        expect("one its row can't say whole isn't said there at all, on the cursor or off, "
-            + "and says it's cut",
-            [standingLong, standingLongOn].every(row => row.noteWhole === "" && row.noteCut)
-                && unstood.every(t => !t.text.includes("billed")),
-            said(unstood));
+        const cutShort = standingLong.noteWhole;
+        const stem = cutShort.slice(0, -1);
+        const cutTexts = [standingLong, standingLongOn].map(row => drawn(row, [])
+            .filter(t => t.text.endsWith(cutShort)));
+        expect("one its row can't say whole is cut at a whole word with an ellipsis, the same "
+            + "on the cursor as off, inside the row, and says it's cut",
+            cutShort.endsWith("\u2026") && stem.startsWith("$4,199 billed")
+                && standingLong.note.startsWith(`${stem} `)
+                && standingLongOn.noteWhole === cutShort
+                && standingLong.noteCut && standingLongOn.noteCut
+                && cutTexts.every(texts => texts.length === 1 && !texts[0].truncated
+                    && texts[0].to <= root.panel),
+            `${cutShort}: ${said(cutTexts[0])}`);
     }
 
     function sayHolds() {

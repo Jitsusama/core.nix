@@ -126,8 +126,11 @@ Rectangle {
     property string note
     // Whether its note stands off the cursor too, as an answer's says
     // where it leads on every row at once (E6N55C, 2026-12-16). One that
-    // stands is said whole or not at all: given way by words, as the
-    // cursor's is, it would read on each row as all there was to say.
+    // stands and doesn't fit is cut at a whole word with an ellipsis,
+    // which no other note wears: given way by words with no mark it
+    // would read on each row as all there was to say, and left off, as
+    // an answer nobody explained (E6N55C, 2026-12-16: "the mark says
+    // there is more").
     property bool noteStands: false
     // Whether its note isn't said whole on the row, so the launcher says
     // it whole at the row's side (its drawerOf).
@@ -476,8 +479,8 @@ Rectangle {
             return "";
         const room = row.noteEnd - row.noteFrom
             - (row.noteApart === "" ? 0 : row.wordsAdvanced(row.noteApart));
-        const fitted = Reading.noteFitted(row.note, room, row.wordsMeasured);
-        return row.noteStands && fitted !== row.note ? "" : fitted;
+        return row.noteStands ? Reading.wholeWords(row.note, room, row.wordsMeasured)
+            : Reading.noteFitted(row.note, room, row.wordsMeasured);
     }
 
     Text {

@@ -19812,7 +19812,7 @@ Scope {
 
                             // The notes that stand off the cursor as each
                             // is drawn, by its row's name, for the report:
-                            // "" for one that didn't fit whole.
+                            // cut at a whole word where one didn't fit.
                             function notesStanding() {
                                 const said = {};
                                 for (let at = 0; at < root.matches.length; at += 1) {
