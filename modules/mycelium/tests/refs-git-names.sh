@@ -56,9 +56,17 @@ asked() {
 	calls=$(grep -c . <<<"$called" || true)
 }
 
-# The unit $1 said with the head $2, as a line.
-line() {
-	printf '{"unit":"%s","fields":{"head":"%s"}}' "$1" "$2"
+# Sets `want` to what a read says of the units given, each followed by
+# its head: a line each, in the order given. It sets a name and prints
+# nothing, so no case reads it through a substitution that would hide
+# how it ended.
+says() {
+	want=""
+	while [ $# -gt 0 ]; do
+		printf -v want '%s{"unit":"%s","fields":{"head":"%s"}}\n' "$want" "$1" "$2"
+		shift 2
+	done
+	want=${want%$'\n'}
 }
 
 # A named branch, its main and a ref beside the branches are read with
@@ -72,9 +80,8 @@ asked refs/library/main refs/library/heads/someone/a-branch refs/library/judged/
 [ "$calls" -eq 1 ] || fail "the repository was asked $calls times, not once: $called"
 want="ls-remote -- $url refs/heads/main refs/heads/someone/a-branch refs/judged/main"
 [ "$called" = "$want" ] || fail "the repository wasn't asked for each ref by its name: $called"
-want="$(line refs/library/main "$one")
-$(line refs/library/heads/someone/a-branch "$two")
-$(line refs/library/judged/main "$one")"
+says refs/library/main "$one" refs/library/heads/someone/a-branch "$two" \
+	refs/library/judged/main "$one"
 [ "$said" = "$want" ] || fail "each wasn't said by its unit: $said"
 
 # A branch named `main` under heads is the same branch, said by the
@@ -82,8 +89,8 @@ $(line refs/library/judged/main "$one")"
 standin "$one	refs/heads/main
 "
 asked refs/library/heads/main
-[ "$said" = "$(line refs/library/heads/main "$one")" ] ||
-	fail "main asked by name wasn't said so: $said"
+says refs/library/heads/main "$one"
+[ "$said" = "$want" ] || fail "main asked by name wasn't said so: $said"
 
 # A named branch the repository doesn't hold is said with no commit,
 # while main and a ref beside the branches that aren't there are left
@@ -92,7 +99,8 @@ standin "$two	refs/heads/not/someone/gone
 "
 asked refs/library/heads/someone/gone refs/library/main refs/library/judged/main
 [ "$ended" -eq 0 ] || fail "a read with a named branch missing ended $ended"
-[ "$said" = "$(line refs/library/heads/someone/gone "$none")" ] ||
+says refs/library/heads/someone/gone "$none"
+[ "$said" = "$want" ] ||
 	fail "a named branch that isn't there wasn't said with no commit alone: $said"
 
 # A unit above every branch names none, so it reads nothing, and alone
@@ -107,7 +115,8 @@ asked refs/library/heads
 asked refs/library/heads refs/library/heads/a
 [ "$called" = "ls-remote -- $url refs/heads/a" ] ||
 	fail "beside a branch, what is above every branch was asked for: $called"
-[ "$said" = "$(line refs/library/heads/a "$none")" ] ||
+says refs/library/heads/a "$none"
+[ "$said" = "$want" ] ||
 	fail "beside a branch, what is above every branch was said: $said"
 
 # A read that fails says nothing of a named branch, never that it is
