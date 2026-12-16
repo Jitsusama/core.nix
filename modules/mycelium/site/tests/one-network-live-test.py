@@ -270,7 +270,7 @@ def test_the_keys_stand_on_its_lead_and_the_foot_says_which_network_with_no_cont
     page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     expect(foot(page), "the network was not let go").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     assert controls.count() == shown, (
         f"{shown} controls with a network held, {controls.count()} with none"
@@ -291,7 +291,7 @@ def test_letting_go_lets_the_cell_go_first_and_then_the_network(
     assert rest <= BACK * own, "the network went with the cell the keys held"
     lets_go(page, how)
     expect(foot(page), "the network was not let go").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     own, rest = strengths(laid(page), cells)
     assert (own, rest) == (1, 1), f"marks are still dimmed with no network held: {own}, {rest}"
@@ -310,7 +310,7 @@ def test_two_quick_presses_that_let_a_network_go_step_no_closer(on_the_middle: P
     # and the view stays as it is: a step closer as well is more than its press asks.
     page.mouse.dblclick(x, y)
     expect(foot(page), "the second press let no network go").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     page.evaluate("() => new Promise(requestAnimationFrame)")
     expect(web, "the map never came to rest").to_have_attribute(
@@ -352,7 +352,7 @@ def test_a_tie_off_the_network_is_painted_at_less_than_half_its_strength(
     page.keyboard.press("Escape")
     page.keyboard.press("Escape")
     expect(foot(page), "the network was not let go").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     page.evaluate("() => new Promise(requestAnimationFrame)")
     whole = statistics.median(page.evaluate(PAINTED, ends))
@@ -373,7 +373,7 @@ def test_minus_steps_out_of_the_view_and_then_lets_the_network_go(on_the_middle:
     expect(foot(page), "the network went with the view").to_contain_text(" on Rig The Harbour")
     page.keyboard.press("-")
     expect(foot(page), "minus didn't let the network go").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     assert page.url.endswith("/mycelium/"), f"minus left the page, or the address: {page.url}"
 
@@ -425,7 +425,7 @@ def test_the_outline_keeps_the_network_its_cells_leading_and_the_rest_standing_b
     # Escape, with nothing open there, lets the network go as on the map.
     page.keyboard.press("Escape")
     expect(foot(page), "Escape kept the network in the outline").to_contain_text(
-        "No network held.", timeout=SOON_MS
+        "Every network shown.", timeout=SOON_MS
     )
     expect(page.locator("#outline .cells a").first, "a mark still stands back").to_have_css(
         "opacity", "1"
@@ -578,7 +578,7 @@ def test_his_first_act_lets_go_of_a_network_the_node_stops_telling(
         # The second is spent on no network: none is held, and none is said let go.
         lets_go(page, "Escape")
         expect(foot(page), "Escape was spent on a network not held").not_to_contain_text(
-            "No network held."
+            "Every network shown."
         )
         # Told again once he has acted, it is not taken under his hands.
         told_again(node)

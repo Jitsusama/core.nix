@@ -302,7 +302,7 @@ that network's (`network.ts`):
 - **Let go a layer a press.** Escape, or a press on open ground, lets
   go of the cell the keys hold and, at the next, of the network; minus
   steps out of the closer view and then lets it go, before it goes up.
-  The foot says "No network held.", the address goes bare, every cell
+  The foot says "Every network shown.", the address goes bare, every cell
   is drawn as it stands and the view stays where it was.
 - **Kept.** The address names the network while it is held, a cell
   opened taking its place until it is shut, so a reload opens it again.
