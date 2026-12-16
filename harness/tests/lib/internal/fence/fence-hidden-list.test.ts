@@ -208,6 +208,25 @@ describe("the key files the fence hides beside the rest", () => {
 		}
 	});
 
+	it("names the browsers' profiles, where each site the person is signed in to keeps its cookies, and the key pi caches that opens Chrome's", () => {
+		for (const browsers of [
+			".config/google-chrome/",
+			".config/google-chrome-beta/",
+			".config/google-chrome-unstable/",
+			".config/chromium/",
+			".config/BraveSoftware/",
+			".mozilla/firefox/",
+			".config/mozilla/firefox/",
+			".config/agentic-harness/chrome-cookie-key",
+		]) {
+			expect(HIDDEN, browsers).toContain(browsers);
+		}
+	});
+
+	it("names the folder the sites' server keeps its word in, whole", () => {
+		expect(HIDDEN).toContain(".local/state/local-sites-word/");
+	});
+
 	it("names the other shells' and consoles' history, where a pasted token lingers too", () => {
 		for (const history of [
 			".histfile",

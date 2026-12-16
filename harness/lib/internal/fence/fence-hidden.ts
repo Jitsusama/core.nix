@@ -46,6 +46,35 @@
  * a shell's history, and nothing an agent does reads it; an honest
  * fenced command loses those two folders' reading and nothing else.
  *
+ * And the browsers' profiles under a Linux home, each hidden whole:
+ * Chrome's three channels, Chromium's, Brave's, and Firefox's in
+ * both folders it keeps them in. Every site the person is signed in
+ * to keeps its cookies there, beside each saved password. A Mac's
+ * profile closes its own (`MAC_SECRETS` in `fence-seatbelt.ts`);
+ * until 16 December 2026 this list named none, and a fenced command
+ * read them whole. With them, on both systems, the key pi caches to
+ * open Chrome's sealed cookies (`../../core/web/cookies/setup.ts`).
+ * The other kind of sealed cookie opens with a password built into
+ * Chrome, so only the profile's hide keeps those. pi reads both in
+ * its own process, outside the fence (`extract.ts` beside it), and
+ * the browser a tool drives has a profile of its own in the
+ * temporary folder, so an honest fenced command loses nothing.
+ * Not closed by these rows: a profile not there as a command starts
+ * isn't emptied for it, and no command can make one, each lying in
+ * an entry kept read-only, so a browser first run while a command
+ * runs is read by that command until it ends. The key is a file's
+ * row, so one first cached while a command runs is read by it too,
+ * though the profile it opens is emptied for it; once there it is
+ * written in place, never renamed over, and its hide holds. No row
+ * names a browser installed with a home of its own (a snap's, a
+ * flatpak's), another browser's, or a profile named to one by a
+ * flag. What Firefox keeps beside its profiles stays to read.
+ *
+ * And the folder the person's sites' server keeps its word in,
+ * hidden whole, and made before a fence as a machine's own row is
+ * (`PACKAGE_ROWS_MADE_FIRST` in `fence-home.ts`, which says why and
+ * what it rests on), since it lies where a command may write.
+ *
  * A machine hides more of its own, which a list published for every
  * machine can't name: what one place of work keeps under the home
  * folder, a tool's logins or work it saved aside. Its config names
