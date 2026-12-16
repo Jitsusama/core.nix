@@ -5,6 +5,10 @@ sign-in, which may be able to change or delete production
 projects. This guardian makes the changes that can't be taken
 back ask first, and records the rest without stopping the work.
 
+A head that loosens this guard keeps the five terms in
+[the note beside its source](../../lib/core/internal/guardian/README.md)
+before it goes to its merge gate.
+
 ## What It Does
 
 - **Asks:** a shell command that reaches a production project and

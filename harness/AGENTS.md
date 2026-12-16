@@ -222,6 +222,14 @@ core's `tests/repository/stands-alone-waiting/`, and fails on a file
 that says more or fewer, so a change that takes such a line out
 lowers the file's row there.
 
+## Who Has the Say Before the Gate
+
+No head here asks this folder's owner for a yes. One that touches
+the fence, a guard, a token's reach, an ask of the person's, a
+sweep of disk or a post in the person's name has a holder to tell
+or ask first:
+[`docs/before-the-gate.md`](./docs/before-the-gate.md) says who.
+
 ## Bindings
 
 How this repository holds the `repo-quality-standard` skill's
@@ -341,8 +349,3 @@ rules, and where it doesn't yet.
   contracts differ (quest-workflow intercepts writes,
   job-workflow hosts work that outlives its tool). File naming
   convention is the right level of shared structure.
-- Do not mutate `event.input.command` outside of the
-  guardian registration helper or interceptor extensions.
-  Those are the two sanctioned mutation sites.
-- Do not leave empty `catch {}` blocks without a comment
-  explaining why the error is safe to ignore.
