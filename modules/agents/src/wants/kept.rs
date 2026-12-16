@@ -1361,6 +1361,44 @@ mod tests {
         );
     }
 
+    /// An ask kept of an unheard session says no line of his came. The
+    /// mark is its session's to say while it runs his words, and a
+    /// session parked or gone runs none: served from what was kept, the
+    /// ask stood as written to, out of his pile, for as long as the
+    /// park.
+    #[test]
+    fn an_ask_kept_says_no_line_of_his_came() {
+        let mut kept = Kept::default();
+        let came = json!("2026-12-15T12:00:30.000Z");
+        let mut written = asks("SKIFF", AT, "aa");
+        written["writtenTo"] = came.clone();
+        written["also"] = json!([{"wants": "question", "since": AT, "writtenTo": came}]);
+        let marks = |served: &[Value]| -> Vec<(Value, Value, Value)> {
+            served
+                .iter()
+                .map(|one| {
+                    (
+                        one["unheard"].clone(),
+                        one["writtenTo"].clone(),
+                        one["also"][0]["writtenTo"].clone(),
+                    )
+                })
+                .collect()
+        };
+        let heard = served(&mut kept, &[written], Heard::Unheard, NOON);
+        assert_eq!(
+            marks(&heard),
+            [(Value::Null, came.clone(), came)],
+            "an ask its session says he wrote to isn't served saying so while it is heard"
+        );
+        let stood = served(&mut kept, &[], Heard::Unheard, NOON + 1_000);
+        assert_eq!(
+            marks(&stood),
+            [(json!(true), Value::Null, Value::Null)],
+            "an ask kept of an unheard session still says a line of his came"
+        );
+    }
+
     #[test]
     fn an_ask_stands_while_its_session_is_unheard_and_says_so() {
         let mut kept = Kept::default();
