@@ -57,6 +57,20 @@ impl Looks {
         self.taken = (look + 1) % GIVEN_LOOKED_EVERY;
         look
     }
+
+    /// Counts a look that rested, which read nothing: one that was
+    /// to read the marks leaves that to the next look that looks.
+    pub(super) fn rested(&mut self) {
+        if self.taken != 0 {
+            self.taken = (self.taken + 1) % GIVEN_LOOKED_EVERY;
+        }
+    }
+
+    /// Whether the next look reads the marks whatever it finds.
+    #[cfg(test)]
+    pub(super) fn reads_next(&self) -> bool {
+        self.taken == 0
+    }
 }
 
 impl Places {

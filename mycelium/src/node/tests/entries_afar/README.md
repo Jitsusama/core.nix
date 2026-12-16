@@ -41,14 +41,18 @@ it:
   of the four is let go the next ask is answered.
 - `looser.rs`: a session its own machine's node says runs looser
   than strictly fenced. Over a link whose key proved its machine it
-  is read a session this node's record shows on a quest that names
-  this node's realm and whose documents it sends, one another
-  session started among them, from a machine beside this one,
-  whether a person works here or none does. One on a quest that
-  names no realm, another's, or this one in no way that is sure,
-  that keeps its documents home, or that the store holds none of,
-  on no quest, or that the record doesn't list, is refused as
-  staying on this machine. Said over a link no
+  is read a session this node keeps, one another session started
+  among them, from a machine beside this one, whether a person
+  works here or none does: one on a quest that names this node's
+  realm, one on a quest that names no realm or whose README can't
+  be read to say, one on a quest the store holds none of, one on
+  no quest or that the record doesn't list, and one kept by a node
+  with no store of quests. One on a quest whose README says
+  another realm on any line of its front matter, beside this
+  node's or in place of it, or this node's in quotes, and one on a
+  quest that keeps its documents home, is refused as staying on
+  this machine, in a line whole in 240 characters. Said over a
+  link no
   key proved, or by a session's own process, the word is refused in
   one fixed line; an id the node keeps no session of is refused
   saying so; and no reader hears of any. What the judge of what

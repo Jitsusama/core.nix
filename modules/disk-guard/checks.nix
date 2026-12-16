@@ -479,7 +479,7 @@
   # account's workspaces source stays whole around it. The source was one
   # default, which a line said of it replaced: its kind and its folders
   # were gone, and the guard refused the config it was given.
-  disk-guard-takes-one-term-of-a-quests-source =
+  disk-guard-takes-one-term-of-a-hyphas-source =
     let
       saying =
         workspaces:
@@ -494,8 +494,8 @@
       source = home: home.jitsusama.disk-guard.settings.sources.workspaces;
       plain = source (account workstation);
     in
-    holds "disk-guard-takes-one-term-of-a-quests-source"
-      "A machine that says how long a quest keeps its tmp/ loses the rest of its workspaces source, or the term it said; or one that forces the source to null still has it."
+    holds "disk-guard-takes-one-term-of-a-hyphas-source"
+      "A machine that says how long a hypha keeps its tmp/ loses the rest of its workspaces source, or the term it said; or one that forces the source to null still has it."
       (
         !(plain ? temp_keeps)
         && plain.kind == "workspaces"
