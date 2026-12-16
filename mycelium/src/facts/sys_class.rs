@@ -608,6 +608,34 @@ mod tests {
         );
     }
 
+    // A supply that says no kind, as one whose folder went away
+    // between the listing and the reading of its files, was caught
+    // as it came or went: it is said as it was found, this once,
+    // and the listing isn't kept.
+    #[test]
+    fn a_supply_that_says_no_kind_is_said_once_and_the_listing_is_not_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        battery(sys.path(), "80");
+        supply(sys.path(), "usb-c", &[]);
+        let kept = KeptFor::new(KEPT);
+        let own = |at: Duration| {
+            let supplies = supplies_by(&kept, sys.path(), || at)?;
+            let own = supplies.iter().find(|supply| supply.kind == "Battery")?;
+            Some((supplies.len(), own.capacity))
+        };
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(80))),
+            "both are listed, the battery with its charge"
+        );
+        battery(sys.path(), "70");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(70))),
+            "a measure at the same instant reads again, since a supply of no kind kept nothing"
+        );
+    }
+
     // A card is a device named by its class's word and a number
     // alone, so a card's outputs are none; each kind is said in its
     // drivers' order, the graphics processors first.
