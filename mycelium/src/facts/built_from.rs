@@ -124,7 +124,8 @@ impl BuiltFrom {
 
     /// What the system whose files are `files` says it was built
     /// from. None where no file names a commit, which is no fault: a
-    /// Mac lays none, nor does a system built from no commit. None
+    /// system whose configuration takes no module that lays one has
+    /// none, nor does a system built from no commit. None
     /// too where the file is not read as a commit, and the commit
     /// alone where the other file is not read as that commit's
     /// moment; the log is then told why, each such line once an hour.

@@ -139,6 +139,21 @@ does, beside these, so a field a sender adds reaches those reading
 through a node built before it. None of them crosses into another
 realm, and a link carries a message's file whole, as it always has.
 
+A `Send` on a machine that declares itself a worker is judged by the
+name it is said under, since another machine takes a worker's line
+only from a session it holds a presence for. One said under a name
+only another machine's session answers to, as the presences held here
+say, or under a name no session holds by a process the kernel puts in
+no hold here, goes no further than this machine. Where no session
+standing here hears it (none answers to an address it names, or lists
+a group it names or one within it), it is answered `Err` in one line
+that opens with the machine's name, and nothing is kept. Where one
+does, the message is kept carrying `no_further`, `held-elsewhere` for
+the first and `held-nowhere` for the second, and no link says it to
+another machine. A message to the machine-wide group, one said while
+the reading of presences came up short, and one said on a worker that
+made a machine still standing are not judged so, and go as before.
+
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
 its machine's claim while it runs, so these are the machines the node
@@ -8112,6 +8127,36 @@ the log says its line. A node from before `surface` passes it over
 as any field it doesn't know, tells the steer and answers no
 `surface`: an asker reads from the answer whether its surface was
 laid, and asks nothing again.
+A steer's `typed`, among its own words as `"typed": true`, says the
+person typed those words themselves at a surface of theirs, away from
+the session's own window. Its session reads such words as a line
+typed in it, where words without `typed` come from outside, so the
+word is the node's alone to lay and it lays it only on proof. At its
+own socket the proof is that it saw the person's own login ask, the
+`checked` a link carries (A Link, `Steer`). At a link's far end it is
+that the sending end said `checked` and is the machine that made this
+one, over a link a key proved, as a here-mark is kept. Proved, the
+line written bears `"typed": true` beside the steer's own words,
+written by the node itself, and a node sending the steer through a
+link sends the word with it. Unproved, the steer is refused whole and
+nothing of it written, where a `surface` the node can't prove is
+dropped: told without the word, the person's line would read as a
+stranger's and nobody be the wiser. The socket says `this line says
+the person typed it, and this node didn't see the person's own login
+say it`, and a link's far end `a line the person typed crosses a link
+only from the machine that made this one`; one a worker's end sends
+is refused as every steer of a worker's is. It is said only of the
+person's bare words: beside an `act`, or a `from` naming anybody but
+the person, the steer is refused, saying `only words of the person's
+own are said as typed`, and said as anything but `true`, saying `a
+line the person typed says`. Each refusal ends on the way round it:
+the same words without `typed` are told as words from outside. The
+answer says nothing of the word, so it reads as any steer's. A node
+from before `typed` (16 December 2026) passes it over as a field of
+no name, at a link's far end as where the steer was first asked: the
+steer is told, its line bears no word, and its session reads words
+from outside. An asker can't tell that from the answer; the session's
+own record says how the words were read.
 The session going by `address` is one listed by it, or where none
 is, the one that says it and whose own address it is, the last eight
 characters of its id with the dashes aside; what is said lies in the
