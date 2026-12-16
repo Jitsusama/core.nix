@@ -6,11 +6,16 @@
 //! the machine it came from: the node refused them, the session gave
 //! its names up, and its peers could reach it by none of them until
 //! it offered them again a minute on.
+//!
+//! What lets such a presence go is read from the node's own keeping
+//! alone, and each case past the first holds one part of that
+//! reading: the hold's command, the book's line of its start, and
+//! which machine and which session the presence heard is of.
 
 use serde_json::json;
 
 use super::kept::rests;
-use super::{connects, presence, records};
+use super::{P4343, connects, presence, records, runs_below};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::store::Store as _;
@@ -66,6 +71,11 @@ fn presents(shared: &Shared<Memory>) -> (Result<(), String>, Option<String>) {
     let answer = arriving.be(presence("05f6", "3WRKR5"));
     let kept = (shared.store.presences().into_iter()).find(|one| one.session == "05f6");
     (answer.map(drop), kept.and_then(|one| one.elsewhere))
+}
+
+/// What the node says as it refuses the address 3WRKR5.
+fn refused() -> Result<(), String> {
+    Err("3WRKR5 is a session living or parked here or elsewhere, so a worker can't be it".into())
 }
 
 /// Has the store of `shared` hear `machine` say `session`, by the
@@ -125,4 +135,140 @@ async fn an_arrival_takes_its_names_while_the_machine_it_left_is_still_heard_to_
 
     assert!(answer.is_ok(), "it is present by its name: {answer:?}");
     assert_eq!(elsewhere, None, "and the session is this machine's");
+}
+
+// A line that only names the machine it was relayed from proves
+// nothing of it, since whoever asked the start chose the name.
+#[tokio::test]
+async fn an_arrival_whose_relay_no_key_proved_is_refused_the_names_that_machine_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("brig", false)),
+    );
+    heard(&shared, "05f6", "brig");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("brig"), "and brig's word stands");
+}
+
+// The command is the asker's words, so the machine it names is let
+// go of nothing unless the book says that machine relayed the start.
+#[tokio::test]
+async fn an_arrival_another_machine_relayed_is_refused_the_names_the_one_it_names_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("tern", true)),
+    );
+    heard(&shared, "05f6", "brig");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("brig"), "and brig's word stands");
+}
+
+// A machine that relayed an arrival gave up the session it carried
+// from itself, and no session it carried for another machine.
+#[tokio::test]
+async fn an_arrival_from_one_machine_is_refused_the_names_its_relayer_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("tern", true)),
+    );
+    heard(&shared, "05f6", "tern");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("tern"), "and tern's word stands");
+}
+
+// A start a machine relayed that is no arrival carried nothing from
+// it, so a session presenting in its hold takes nothing of that
+// machine's.
+#[tokio::test]
+async fn a_start_that_is_no_arrival_is_refused_the_names_its_relayer_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    let command = ["pi".to_owned(), "--session".to_owned(), "05f6".to_owned()];
+    holds(&shared, &command, Some(("brig", true)));
+    heard(&shared, "05f6", "brig");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("brig"), "and brig's word stands");
+}
+
+// The hold is the arrival of one session, and a program in it that
+// presents another takes nothing: the machine gave up the session
+// its arrival names.
+#[tokio::test]
+async fn an_arrival_of_one_session_is_refused_the_names_of_another_that_machine_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f7", "brig"),
+        Some(("brig", true)),
+    );
+    heard(&shared, "05f6", "brig");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("brig"), "and brig's word stands");
+}
+
+// The arrival is its hold's: a program below another hold, or below
+// none, that presents the session the arrival names takes nothing.
+#[tokio::test]
+async fn a_program_outside_the_arrivals_hold_is_refused_the_names_that_machine_says() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("brig", true)),
+    );
+    heard(&shared, "05f6", "brig");
+    runs_below(dir.path(), P4343);
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    assert_eq!(elsewhere.as_deref(), Some("brig"), "and brig's word stands");
+}
+
+// Only the arriving session's own presence is let go: a name another
+// session answers to on the machine it left is that session's still,
+// that machine heard to say both.
+#[tokio::test]
+async fn an_arrival_is_refused_a_name_another_session_answers_to_where_it_left() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("brig", true)),
+    );
+    heard(&shared, "05f6", "brig");
+    heard(&shared, "06a1", "brig");
+
+    let (answer, _) = presents(&shared);
+
+    assert_eq!(answer, refused(), "it is refused as it was");
+    let stands = (shared.store.presences().iter()).any(|one| one.session == "06a1");
+    assert!(stands, "and the other session's presence stands");
 }
