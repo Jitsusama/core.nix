@@ -59,11 +59,11 @@
  * said of it here, unless its host says it merged after it arrived or
  * a session here kept a note of queueing it. A carried change's
  * landing is said by its name alone, never by the title its host
- * gives, so no done file chooses words on the person's list; unless
- * the account signed in to its host wrote the change (written-by.ts),
- * whose title is then that account's own words and stands on the
- * list. The session reading the hosts is told its name alone either
- * way. The
+ * gives, so no done file puts another's words on the person's list;
+ * unless the account signed in to its host wrote the change in its
+ * own repository (written-by.ts), whose title then stands on the list
+ * as that of a change this machine's own tool put up does. The
+ * session reading the hosts is told its name alone either way. The
  * line a keeper's loop copied for its writer is said of it as of any
  * change: a read keeps one only of the signed-in account's own change
  * in its own repository (own-landed.ts), whoever named the change. What
@@ -275,8 +275,8 @@ export function refOf(
 
 /**
  * The landing of `change`, with what its host said of the merge: all
- * but its title where it is `carried` and another account wrote it,
- * which is then its name alone.
+ * but its title where it is `carried` and not the signed-in
+ * account's own, which is then its name alone.
  */
 function landingOf(
 	change: Landed,
@@ -285,7 +285,7 @@ function landingOf(
 ): SaidLanding {
 	const { stands } = change;
 	const ref = refOf(change, label);
-	const trusted = !carried || stands.authorSignedIn === true;
+	const trusted = !carried || stands.own === true;
 	return {
 		ref,
 		what: (trusted ? stands.title : undefined) ?? `${ref} merged`,

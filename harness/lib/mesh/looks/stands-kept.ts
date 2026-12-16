@@ -15,7 +15,7 @@
 import { isRecord } from "../../internal/record.ts";
 import { handedLine } from "../../internal/session/handed-landing.ts";
 import type { Stands } from "./own-landed.ts";
-import { type WrittenBy, writtenByIn } from "./written-by.ts";
+import { saidAfar, type WrittenBy, writtenByIn } from "./written-by.ts";
 
 /** A commit id as a host writes one, whole. */
 const COMMIT = /^[0-9a-f]{7,64}$/;
@@ -98,10 +98,11 @@ export function standsIn(parsed: Record<string, unknown>): Stands | undefined {
 /**
  * The standing `value` says, as a file beside a change keeps one, or
  * none where it holds none whole: for a reader of what another machine
- * wrote of a change. Who was signed in to the host there is that
- * machine's to know, and a file's word of it is taken by nobody here.
+ * wrote of a change. Whether the change is the account's own that was
+ * signed in there is that machine's to know, and a file's word of it
+ * is taken by nobody here (written-by.ts).
  */
 export function standsSaid(value: unknown): Stands | undefined {
-	if (!isRecord(value)) return undefined;
-	return standsIn({ ...value, authorSignedIn: undefined });
+	const stands = isRecord(value) ? standsIn(value) : undefined;
+	return stands === undefined ? undefined : saidAfar(stands);
 }

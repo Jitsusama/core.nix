@@ -356,8 +356,8 @@ describe("a change a carry brought here that merged after it came", () => {
 		keepCarried(change?.file ?? "", MERGED_AT - MINUTE);
 	}
 
-	it("is said by its title where their own account wrote it, its session told its name alone", async () => {
-		carriedIn({ author: "acme", authorSignedIn: true });
+	it("is said by its title where it is their own account's own, its session told its name alone", async () => {
+		carriedIn({ author: "acme", own: true });
 		const { pass, landings, told } = passing();
 
 		await sayUntold(pass);
@@ -377,6 +377,7 @@ describe("a change a carry brought here that merged after it came", () => {
 		await sayUntold(pass);
 
 		expect(landings.map((one) => one.what)).toEqual(["widgets#7 merged"]);
-		expect(told[0]).not.toContain("Count the Widgets Twice");
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("widgets#7, widgets#7 merged, which");
 	});
 });

@@ -350,15 +350,15 @@ describe("what the net does of a change a carry brought into the record", () => 
 		});
 	});
 
-	// A fenced command holds none of the person's credentials, so the
-	// change a done file names is one another account wrote: a title
-	// their own account wrote is no word a done file chose.
-	it("says one their own account wrote by its title on their list, and by its name alone to its session", () => {
+	// A change their own account wrote in its own repository is one of
+	// their sessions' making, as one this machine's tool put up is: its
+	// title stands on their list on the same trust, whoever named it.
+	it("says their own account's own by its title on their list, and by its name alone to its session", () => {
 		const change = carried({
 			...MERGED,
 			mergedAt: CAME + MINUTE,
 			author: "acme",
-			authorSignedIn: true,
+			own: true,
 		});
 
 		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
@@ -375,7 +375,7 @@ describe("what the net does of a change a carry brought into the record", () => 
 		expect(telling).not.toContain("Count the Widgets Twice");
 	});
 
-	it("says one another account wrote by its name alone, whoever its file says wrote it", () => {
+	it("says one that is not their account's own by its name alone, whoever its file says wrote it", () => {
 		const change = carried({
 			...MERGED,
 			mergedAt: CAME + MINUTE,
@@ -388,11 +388,14 @@ describe("what the net does of a change a carry brought into the record", () => 
 	});
 
 	// A read keeps a loop's line only of the account's own change in its
-	// own repository, so it is no word a done file chose.
-	it("says one a keeper's loop merged after it came with the line its writer left, by its name and never its title", () => {
+	// own repository, so it is no word a done file chose; and such a
+	// read says the change is the account's own, so its title stands.
+	it("says one a keeper's loop merged after it came with the line its writer left, and its title", () => {
 		const change = carried({
 			...MERGED,
 			mergedAt: CAME + MINUTE,
+			author: "acme",
+			own: true,
 			byLoop: { person: "Try the count on the home page." },
 		});
 
@@ -401,7 +404,7 @@ describe("what the net does of a change a carry brought into the record", () => 
 		expect(verdict).toMatchObject({
 			judged: "kept",
 			landing: {
-				what: "widgets#7 merged",
+				what: "Count the Widgets Twice",
 				person: "Try the count on the home page.",
 			},
 		});

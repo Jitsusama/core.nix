@@ -551,6 +551,12 @@ export function standsFrom(
 				? Date.parse(pull.mergedAt)
 				: Number.NaN;
 		const trunk = branch(fields(repository?.defaultBranchRef)?.name);
+		const author = loginOf(pull.author);
+		// The signed-in account's own change, in its own repository.
+		const own =
+			signedIn !== undefined &&
+			loginOf(repository?.owner) === signedIn &&
+			author === signedIn;
 		return {
 			state: "merged",
 			readAt: now,
@@ -559,13 +565,8 @@ export function standsFrom(
 				? { onTrunk: base === trunk }
 				: {}),
 			...named,
-			...writtenBy(loginOf(pull.author), signedIn),
-			...landedAsSaid(
-				pull,
-				signedIn !== undefined &&
-					loginOf(repository?.owner) === signedIn &&
-					loginOf(pull.author) === signedIn,
-			),
+			...writtenBy(author, own),
+			...landedAsSaid(pull, own),
 		};
 	});
 }
