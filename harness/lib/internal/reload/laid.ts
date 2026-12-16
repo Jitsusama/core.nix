@@ -32,6 +32,7 @@ import { recordSays } from "../carry/begins.ts";
 import { isGone } from "../files/errno.ts";
 import { sessionFolderOf } from "../quest/reopening/carried.ts";
 import { sitsInRemoved } from "../session/remade-folder.ts";
+import { socketName } from "../socket-name.ts";
 import type { LauncherWord, ReadFrom } from "./launcher-says.ts";
 
 /** The link a room's node lays its harness under, read as a session starts. */
@@ -464,7 +465,7 @@ function said<T>(
 	read: (line: string) => T | { ok: false; why: string },
 ): Promise<T | { ok: false; why: string }> {
 	return new Promise((resolve) => {
-		const connection = createConnection(socket);
+		const connection = createConnection(socketName(socket));
 		let heard = "";
 		const settle = (answer: T | { ok: false; why: string }) => {
 			clearTimeout(late);

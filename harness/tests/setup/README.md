@@ -15,7 +15,13 @@ pi install the suite runs under. `xdg-sandbox.test.ts` proves the sandbox holds.
 chose for the run, such as `MYCELIUM_BIN`, which `held-session.test.ts`
 proves on an environment it plants.
 
-The run's end removes its temp root and short folder. Where /tmp may not
+The run's end removes its temp root and short folder. The short folder
+also keeps the links the run's long sockets are named by
+(`PI_SOCKET_NAMES`): a socket whose path passes what a Unix address
+holds, as nearly every one does under a session's temp folder, is bound
+and reached through a link to its folder
+(lib/internal/socket-name.ts), and the harness keeps such links only
+in the runtime folder or where the environment names. Where /tmp may not
 be written, or isn't there, there is no short folder; a /tmp that isn't
 there, or isn't a folder, is said. A run killed
 outright leaves its short folder in /tmp, so each run first sweeps this

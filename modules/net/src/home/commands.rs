@@ -229,12 +229,13 @@ fn forget() -> Help {
 fn press() -> Help {
     Help::new(
         "press",
-        "press a key on a TV's remote, which the TV asks to allow once",
+        "press a key on a TV's remote, or a paired Apple TV's",
     )
     .argument(
         "<key>",
         "power, volume-up, volume-down, mute, home, source, back, ok, up, down, left, \
-         right, play or pause",
+         right, play or pause; on an Apple TV, sleep and wake in place of power, mute \
+         and source",
     )
     .example(
         "home devices Living press volume-up",
@@ -297,6 +298,10 @@ fn apps() -> Help {
         "home devices Living apps open prime video",
         "an app of two words, named unquoted",
     )
+    .example(
+        "home devices Lounge apps open YouTube",
+        "a paired Apple TV is asked to open it; net.launched/1 with --json",
+    )
     .exit(
         Exit::Usage,
         "it isn't a TV, no such act, no app named, or two apps go by the name",
@@ -305,7 +310,10 @@ fn apps() -> Help {
         Exit::NotFound,
         "no device goes by that name or address, or the TV has no such app",
     )
-    .exit(Exit::Refused, "the TV refused to open or close it")
+    .exit(
+        Exit::Refused,
+        "the TV refused to open or close it, or to say any app",
+    )
     .exit(
         Exit::Unavailable,
         "the TV is asleep, off or not saying it's on, isn't what answers, there's no record of \
@@ -313,8 +321,8 @@ fn apps() -> Help {
     )
     .exit(
         Exit::TryAgain,
-        "the app didn't stand as asked within 10 s, or net didn't learn either way of an id it \
-         may be",
+        "the app didn't stand as asked within 10 s, net didn't learn either way of an id it may \
+         be, or a TV on said none of its apps",
     )
     .exit(Exit::Failed, "net couldn't write its answer")
     .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
@@ -343,41 +351,42 @@ fn wake() -> Help {
 
 /// Set a TV's power on or to standby, rather than toggling it.
 fn power() -> Help {
-    Help::new(
-        "power",
-        "set a TV on or to standby, pressing power only while it says it's on",
-    )
-    .argument("<power>", "on or standby")
-    .example(
-        "home devices Living power standby",
-        "the TV goes to standby, or is left there",
-    )
-    .example(
-        "home devices Living power on --json",
-        "the TV comes on, said as net.powered/1",
-    )
-    .exit(
-        Exit::Usage,
-        "it isn't a TV, or the power isn't on or standby",
-    )
-    .exit(Exit::NotFound, "no device goes by that name or address")
-    .exit(
-        Exit::Refused,
-        "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
-    )
-    .exit(
-        Exit::Unavailable,
-        "the TV didn't wake or take its key, what answers at its address isn't it or says no \
-         power, this machine is likely away, it's a console off, or there's no record yet",
-    )
-    .exit(
-        Exit::TryAgain,
-        "the TV broke off, or still said it was on after its key went",
-    )
-    .exit(
-        Exit::Failed,
-        "the wake couldn't be sent, what the TV allowed can't be opened, or what answered \
+    Help::new("power", "set a TV, or a paired Apple TV, on or to standby")
+        .argument(
+            "<power>",
+            "on or standby; a TV's power key is pressed only while it says it's on, and an \
+             Apple TV's wake or sleep key always",
+        )
+        .example(
+            "home devices Living power standby",
+            "the TV goes to standby, or is left there",
+        )
+        .example(
+            "home devices Living power on --json",
+            "the TV comes on, said as net.powered/1",
+        )
+        .exit(
+            Exit::Usage,
+            "it isn't a TV, an Apple TV isn't paired here, or the power isn't on or standby",
+        )
+        .exit(Exit::NotFound, "no device goes by that name or address")
+        .exit(
+            Exit::Refused,
+            "the TV refused or nobody pressed Allow, or what answered isn't the TV that allowed it",
+        )
+        .exit(
+            Exit::Unavailable,
+            "the TV didn't wake or take its key, what answers at its address isn't it or says no \
+             power, this machine is likely away, it's a console off, or there's no record yet",
+        )
+        .exit(
+            Exit::TryAgain,
+            "the TV broke off, or still said it was on after its key went",
+        )
+        .exit(
+            Exit::Failed,
+            "the wake couldn't be sent, what the TV allowed can't be opened, or what answered \
          doesn't speak as a TV",
-    )
-    .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
+        )
+        .exit(Exit::Config, "XDG_RUNTIME_DIR isn't set")
 }
