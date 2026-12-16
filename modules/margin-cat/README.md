@@ -193,8 +193,8 @@ each fore leg going with the hind leg across from it, its trunk dipping as a
 pair lands, its head nodding, its ear flopping and its tail wagging, so no part
 of it is carried stiff, which the theme's check holds each drawing to
 (`every-puppy-pose-reads-as-one-puppy`). It stops on all four paws, bows to her
-with its fore legs out and its rump high, and sits square to him as she
-answers. Her yarn is drawn at her size too, a third bigger than it was.
+with its fore legs out and its rump high, and sits turned three quarters
+her way as she answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
 By her each pose of it was once one drawing held and then swapped for
@@ -202,6 +202,16 @@ the next (Joel, 2026-12-15 19:39Z: "i want more attention on the dog"):
 it stood, held one bow most of a second, was sat a frame later and sat
 frozen a second more, then faced the other way mid-trot. The guide says
 how it's brought from each into the next now.
+
+Up from its bow, and up from its sit, it stood side on for a drawing
+before it turned, so in a quarter of a second it swung side on, three
+quarters round and side on again (Joel, 16 December: "the puppy needs
+more attention on the quality of its animations and natural flow of what
+it does"). It rises from each straight into its stand three quarters
+round (`puppyTurning`) now: from its bow to sit by her, and from its sit
+to turn the other way and go, 70 ms sooner off. Known wrong: between that
+drawing facing her and facing away there's none of it square on, so its
+turn about is still one mirrored step.
 
 Until 2026-12-16 it came out from behind the end of her room and went
 back behind it, which on a top that ends out in the screen was a puppy
