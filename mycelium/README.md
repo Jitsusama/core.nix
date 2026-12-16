@@ -616,8 +616,9 @@ The harness mesh's messages and presence, carried between machines:
   reading said, the share of their cores busy over the whole stretch,
   the reading with the most cores busy and, as `needed`, the reading
   that needed the most cores, those taken and those held unplaced
-  together, in a line or with `-o json` as one JSON line. Its sessions are a least where a machine that took
-  work didn't say how many it held. Only readings that say it count,
+  together, in a line or with `-o json` as one JSON line. Its
+  sessions are a least where a machine that took work didn't say how
+  many it held. Only readings that say it count,
   and where none of the stretch does it fails, naming `--follow`, so a
   unit sending the figure each hour fails aloud rather than say an idle
   hour. The lines are those of the machine asked: one that runs no
