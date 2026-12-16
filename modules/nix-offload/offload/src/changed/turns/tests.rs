@@ -98,7 +98,7 @@ fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
     let fifth = here(turns.path(), None);
     assert!(
         matches!(&fifth, Here::Away(why) if why.contains(
-            "already runs 4 changed-checks runs of its own, so this one isn't run here"
+            "4 turns for changed-checks runs of its own are all taken, so this one isn't run here"
         )),
         "a fifth run here wasn't told the machine is full: {fifth:?}"
     );
@@ -168,7 +168,7 @@ fn four_here_once_given_back(turns: &Path) -> Vec<Here> {
             continue;
         }
         assert!(
-            matches!(&turn, Here::Away(why) if why.contains("already runs")),
+            matches!(&turn, Here::Away(why) if why.contains("are all taken")),
             "a run here among four held no turn: {held:?}, then {turn:?}"
         );
         assert!(
@@ -195,7 +195,7 @@ fn a_turn_let_go_stays_taken_while_a_copy_of_its_file_is_open() {
     drop(files);
     let full: Vec<_> = (0..EACH).map(|_| here(turns.path(), None)).collect();
     assert!(
-        matches!(full.last(), Some(Here::Away(why)) if why.contains("already runs")),
+        matches!(full.last(), Some(Here::Away(why)) if why.contains("are all taken")),
         "a fourth run had a turn whose file's copy was still open: {full:?}"
     );
     drop(full);

@@ -240,8 +240,8 @@ fn moved(turns: &Path) -> io::Result<Result<fs::File, String>> {
     }
     Ok(free(turns, HERE, EACH)?.0.ok_or_else(|| {
         format!(
-            "this machine already runs {EACH} changed-checks runs of its own, so this one \
-             isn't run here and doesn't wait"
+            "this machine's {EACH} turns for changed-checks runs of its own are all taken, so \
+             this one isn't run here and doesn't wait"
         )
     }))
 }
@@ -389,12 +389,13 @@ fn in_line(
     };
     match &waits.behind {
         None => say(&format!(
-            "this machine already runs {EACH} changed-checks runs of its own, and this one is \
-             kept to it, so this waits its turn"
+            "this machine's {EACH} turns for changed-checks runs of its own are all taken, \
+             and this one is kept to it, so this waits its turn"
         )),
         Some(elsewhere) => say(&format!(
-            "this machine already runs {EACH} changed-checks runs of its own, or a run kept to \
-             it waits for the next turn, so this waits its turn behind any kept to it; \
+            "this machine's {EACH} turns for changed-checks runs of its own are all taken, or \
+             a run kept to it waits for the next turn, so this waits its turn behind any kept \
+             to it; \
              {elsewhere} could take it instead, and with {}=0 set it is turned away at once \
              rather than waiting",
             crate::there::WAITS_HERE.0
