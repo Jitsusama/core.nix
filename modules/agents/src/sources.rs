@@ -36,6 +36,7 @@ use crate::session::{self, Session};
 use crate::shut;
 use crate::starts_stopped::Stood;
 use crate::talks::Talk;
+use crate::turns::{self, Weighing};
 use crate::wants;
 
 /// Something a source said.
@@ -188,6 +189,48 @@ impl Heard {
             self,
             Self::Sessions(_) | Self::Windows(_) | Self::Workspaces(_) | Self::Screens(_)
         )
+    }
+
+    /// The source it came from, as the minute's line counts it
+    /// (turns.rs). Word that no file landed is a watch beginning or
+    /// ending (watching.rs's `follow`), told apart from a file.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Sessions(_) => "sessions",
+            Self::SessionsStand(_) => "sessions-stand",
+            Self::Jobs(_) => "jobs",
+            Self::Landings(_) => "landings",
+            Self::Quests(_) => "quests",
+            Self::Talks(_) => "talks",
+            Self::Teams(_) => "teams",
+            Self::Networks(_) => "networks",
+            Self::Carries(_) => "carries",
+            Self::CarriesStand(_) => "carries-stand",
+            Self::Measured(_) => "measured",
+            Self::ToDos(_) => "to-dos",
+            Self::Windows(_) => "windows",
+            Self::Workspaces(_) => "workspaces",
+            Self::Screens(_) => "screens",
+            Self::Files(landed) if landed.is_empty() => "watches",
+            Self::Files(_) => "files",
+            Self::Sharing(_) => "sharing",
+            Self::PutOff => "put-off",
+            Self::Forget(_) => "forget",
+            Self::JoinShut(..) => "join-shut",
+            Self::Joined(_) => "joined",
+            Self::Read(..) => "read",
+            Self::Opened(..) => "opened",
+            Self::KeepPlaces(_) => "keep-places",
+            Self::FedBack(_) => "fed-back",
+            Self::Inboxes(_) => "inboxes",
+            Self::PutOffWant(..) => "put-off-want",
+            Self::KeptAnswer(..) => "kept-answer",
+            Self::WantGiven(..) => "want-given",
+            Self::StartsMoved => "starts-moved",
+            Self::Starts(_) => "starts",
+            Self::StartsUnheard => "starts-unheard",
+            Self::Asked => "asked",
+        }
     }
 
     /// Whose doing it is, for the floor between makings (floor.rs). The
@@ -366,6 +409,9 @@ impl Inputs {
     /// Takes everything said at `at` (now, and the wall's milliseconds)
     /// into the inputs, saying whether the rows are to be made again, and
     /// the most any of it lifts of the floor between makings (floor.rs).
+    /// What it found is kept for the loop to count (turns.rs): each thing
+    /// heard and whether it moved, by which fields a session said did,
+    /// which files landed, and what moved with nothing heard of it.
     fn heard_all(
         &mut self,
         said: Vec<Heard>,
@@ -378,8 +424,21 @@ impl Inputs {
         // is weighed below.
         let mut moved = false;
         let mut lift = Lift::None;
+        let mut found = Weighing::default();
         for one in said {
-            let (places, whose) = (one.moves_places(), one.whose());
+            let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
+            match &one {
+                Heard::Sessions(answer) => {
+                    let fields = turns::differing(&self.sessions, answer);
+                    found.fields.extend(fields);
+                }
+                Heard::Files(landed) => {
+                    let names = landed.iter().filter_map(|path| path.file_name());
+                    let names = names.map(|name| name.to_string_lossy().into_owned());
+                    found.files.extend(names);
+                }
+                _ => {}
+            }
             // A session's answer is stamped by the clock the rides are weighed by.
             let heard = match one {
                 Heard::Sessions(answer) => self.hear_sessions(&answer, paths, ms),
@@ -393,20 +452,26 @@ impl Inputs {
                 still.moved(now);
             }
             moved |= heard;
+            found.heard.push((name, heard));
         }
         // A watch that stopped says nothing as it does: its heartbeat
         // going silent is found at each wake, on the wait's own clock,
         // which a sleep stops as it stops the watch.
-        moved |= self.spend_watch.show(&mut self.spend, now);
+        let mut came = |by: &'static str, came: bool| {
+            found.came.extend(came.then_some(by));
+            came
+        };
+        moved |= came("spend-watch", self.spend_watch.show(&mut self.spend, now));
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
         if moved {
             self.stamp(ms);
         }
-        moved |= self.keep_when_still(still, paths, now);
+        moved |= came("still", self.keep_when_still(still, paths, now));
         // The wait's clock stops in a sleep, but the sessions said again
         // on waking weigh the wall's.
-        moved |= self.came_due(ms);
+        moved |= came("due", self.came_due(ms));
+        self.weighing = found;
         if moved {
             // What the sessions ask is kept before the rows are made of
             // it, so a making serves what stands while one is unheard.
@@ -1352,6 +1417,60 @@ pub(crate) mod tests {
                 )
                 .0,
             "said again a day on, the drawers' day moved"
+        );
+    }
+
+    // The hourly line never said which source asked for a making, so
+    // each weighing keeps what it found for the minute's (turns.rs).
+    #[test]
+    fn a_weighing_keeps_what_it_heard_and_what_of_it_moved() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-weighing-kept"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let session = |step: &str| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:a", "standing": "running",
+                "presence": {"session": "a", "step": step}}]}),
+            )
+        };
+        let _ = inputs.heard_all(vec![session("reading")], &mut still, &paths, (now, ms));
+        let first = inputs.weighing.clone();
+        let said = vec![
+            session("writing"),
+            session("writing"),
+            Heard::Files(Vec::new()),
+            Heard::Files(vec![paths.budgets.clone()]),
+        ];
+        let _ = inputs.heard_all(said, &mut still, &paths, (now, ms + 60_000));
+        let second = inputs.weighing.clone();
+        let _ = inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000));
+        assert_eq!(
+            (first, second, inputs.weighing.clone()),
+            (
+                Weighing {
+                    heard: vec![("sessions", true)],
+                    fields: vec!["new".to_owned()],
+                    ..Weighing::default()
+                },
+                Weighing {
+                    heard: vec![
+                        ("sessions", true),
+                        ("sessions", false),
+                        ("watches", false),
+                        ("files", false)
+                    ],
+                    came: vec!["due"],
+                    fields: vec!["presence.step".to_owned()],
+                    files: vec!["budgets.json".to_owned()],
+                },
+                Weighing::default()
+            ),
+            "a session first heard is new; then its step moved and the same said again \
+             didn't, a watch began and a file landed as it was held, a minute on, when a \
+             time came due; and a wait ended with nothing due found nothing"
         );
     }
 
