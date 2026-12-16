@@ -535,11 +535,13 @@ in
       # on the acting name in a browser proven as his may ask it, and the
       # server keeps a line of each asked. A command in a fence reads
       # neither the word nor that browser's own copy of it, which the
-      # harness hides from one; no words can be said to a session yet.
-      # A cell that asks is answered by a pick of a choice it offers,
-      # which the server hands to the launcher's daemon, the feed
-      # `agents` below: it finds the want and keeps what bids on a change
-      # to a key of his own (modules/agents/src/wants.rs).
+      # harness hides from one. A talk is his words, typed on the map's
+      # own line, and a cell that asks is answered by a pick of a choice
+      # it offers. The server hands both to the launcher's daemon, the
+      # feed `agents` below: it says a talk as a page's where it proves
+      # this server sent it (modules/agents/src/by_page.rs), finds an
+      # answer's want and keeps what bids on a change to a key of his
+      # own (modules/agents/src/wants.rs).
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
@@ -549,6 +551,7 @@ in
           "wake"
           "stop"
           "close"
+          "talk"
           "answer"
         ];
         kinds = {
@@ -617,10 +620,20 @@ in
         socket = "daemons/to-do.sock";
         kinds.look.fields = [ "look" ];
       };
-      # The launcher's daemon, asked only for an answer: no page reads it.
+      # The launcher's daemon, asked a talk and an answer, and read for
+      # his talks with each session of this machine as it keeps them
+      # (modules/agents/src/inboxes.rs): the map draws, on the cell he
+      # said it to, the newest thing he said and how it stands or what
+      # the session said back (modules/mycelium/site/talks.ts), each as
+      # text. Only a session's address and its talks are named, so no
+      # other record of the daemon's reaches a page, and the server
+      # feeds it to none but a page that may act.
       agents = {
         socket = "daemons/agents.sock";
-        kinds = { };
+        kinds.talks.fields = [
+          "address"
+          "talks"
+        ];
       };
     }
     // lib.optionalAttrs (roots != null) {

@@ -13,7 +13,7 @@ use std::time::Duration;
 
 use serde_json::Value;
 
-use crate::act::{ACTS, ANSWER, ANSWERED_BY, SPOKEN};
+use crate::act::{ACTS, ANSWERED_BY, SPOKEN};
 
 /// Everything the server serves, as its module declared it.
 #[derive(Debug, Clone)]
@@ -61,8 +61,9 @@ pub struct Feed {
     /// The acts a page the acting name served may ask of its daemon, each
     /// one of [`ACTS`]; a feed naming none takes no act.
     pub acts: Vec<String>,
-    /// The socket an answer is asked at, where the feed takes one: that
-    /// of the feed [`ANSWERED_BY`] names, the launcher's own daemon.
+    /// The socket a talk and an answer are asked at, where the feed
+    /// takes either: that of the feed [`ANSWERED_BY`] names, the
+    /// launcher's own daemon.
     pub answers: Option<PathBuf>,
 }
 
@@ -81,6 +82,17 @@ impl Feed {
                 .filter(|act| !spoken(act))
                 .cloned()
                 .collect(),
+            ..self.clone()
+        }
+    }
+
+    /// The feed as a page that may not act reads it: no kind of it.
+    /// The launcher's daemon's feed says what he said to each session
+    /// and what it said back, which a document a session wrote, served
+    /// under a plain name, must not read.
+    pub fn unread(&self) -> Self {
+        Self {
+            kinds: BTreeMap::new(),
             ..self.clone()
         }
     }
@@ -185,20 +197,21 @@ impl Config {
     }
 }
 
-/// The `feeds` with each that takes an answer given the socket one is
-/// asked at, the feed [`ANSWERED_BY`]'s, or why one that takes it can't
-/// ask it: the launcher's daemon keeps what a choice bids of a post in
-/// the person's name before it answers, so an answer goes by it or not
-/// at all.
+/// The `feeds` with each that takes a talk or an answer given the
+/// socket one is asked at, the feed [`ANSWERED_BY`]'s, or why one that
+/// takes either can't ask it: the launcher's daemon says whose words a
+/// talk is and keeps what a choice bids of a post in the person's name
+/// before it answers, so each goes by it or not at all.
 fn answered(mut feeds: BTreeMap<String, Feed>) -> Result<BTreeMap<String, Feed>, String> {
     let daemon = feeds.get(ANSWERED_BY).map(|feed| feed.socket.clone());
     for (name, feed) in &mut feeds {
-        if feed.acts.iter().any(|act| act == ANSWER) {
+        let spoken = feed.acts.iter().find(|act| SPOKEN.contains(&act.as_str()));
+        if let Some(act) = spoken {
             feed.answers = Some(daemon.clone().ok_or_else(|| {
                 format!(
-                    "feed {name}'s acts names {ANSWER}, which is asked of the daemon of \
+                    "feed {name}'s acts names {act}, which is asked of the daemon of \
                      the feed {ANSWERED_BY}, and no feed is named {ANSWERED_BY}: name \
-                     one, or take {ANSWER} out"
+                     one, or take {act} out"
                 )
             })?);
         }
@@ -479,11 +492,11 @@ mod tests {
         assert_eq!(unnamed.feeds["node"].acts, [""; 0], "a feed naming none");
         assert_eq!(node("null"), Ok(Vec::new()), "null says what absence does");
         assert_eq!(node("[]"), Ok(Vec::new()), "as an empty list does");
-        let every = r#"["pause", "resume", "wake", "park", "stop", "close", "talk"]"#;
+        let every = r#"["pause", "resume", "wake", "park", "stop", "close"]"#;
         assert_eq!(
             node(every).map(|acts| acts.len()),
-            Ok(7),
-            "each of the seven the node is asked is an act a feed may take"
+            Ok(6),
+            "each of the six the node is asked is an act a feed may take"
         );
         for other in ["carry", "move", "fill", "steer", "Pause"] {
             let why = node(&format!(r#"["pause", "{other}"]"#))
@@ -520,8 +533,22 @@ mod tests {
         );
         assert_eq!(
             answers(AGENTS, r#"["pause", "talk"]"#),
+            Ok(Some(PathBuf::from("/run/daemons/agents.sock"))),
+            "a talk is asked at the socket of the feed named agents"
+        );
+        assert_eq!(
+            answers(AGENTS, r#"["pause", "stop"]"#),
             Ok(None),
-            "a feed that takes no answer asks none of it"
+            "a feed that takes nothing spoken as him asks none of it"
+        );
+        assert_eq!(
+            answers("", r#"["talk", "pause"]"#),
+            Err(
+                "feed node's acts names talk, which is asked of the daemon of the feed \
+                 agents, and no feed is named agents: name one, or take talk out"
+                    .to_owned()
+            ),
+            "a talk with no daemon to ask it of is refused as the server starts"
         );
         assert_eq!(
             answers("", r#"["pause", "answer"]"#),

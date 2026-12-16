@@ -224,8 +224,8 @@ fn acted(
     upstreams: &Arc<Upstreams>,
     to: &Sender<Value>,
 ) -> Option<Value> {
-    // An answer is asked of the launcher's daemon, every other act of
-    // the feed's own.
+    // What speaks as the person is asked of the launcher's daemon, every
+    // other act of the feed's own.
     let (feed, road) = (opened.feed, act.road());
     let socket = feed.answers.as_ref().filter(|_| road == &act::DAEMON);
     let socket = socket.unwrap_or(&feed.socket).clone();
@@ -244,11 +244,11 @@ fn acted(
     let Some(leave) = upstreams.leave_to_ask(opened.name) else {
         return unasked("unavailable", CROWDED);
     };
-    let (steer, talk) = act.steer(upstreams.acted_at(upstream::now()));
+    let steer = act.steer(upstream::now());
     let (to, told) = (to.clone(), id.clone());
     let asking = thread::Builder::new().spawn(move || {
         let said = steered(socket, &steer, leave, road);
-        let answer = act.answer(&told, talk.as_deref(), said);
+        let answer = act.answer(&told, said);
         let answer = keeps(&origin, act.name, &act.address, answer);
         // Let go before the page is told, so that an act it asks on
         // hearing this one answered isn't refused as asked already.
