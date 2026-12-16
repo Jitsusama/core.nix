@@ -94,6 +94,10 @@ pub struct State {
     /// when it came, oldest first, which the daemon's loop asks on threads
     /// of their own so no arrival waits on one.
     pub asking: Vec<(u32, Asked, i64)>,
+    /// The direct messages that came from a bot, by their notices' ids,
+    /// oldest first, which the daemon's loop says in the journal, so a
+    /// day's shows how many were counted with no sound.
+    pub from_bots: Vec<u32>,
     /// Every notice's texts made ready for the launcher's searches.
     searched: Searched,
     /// The paged places' rows their watches aren't served, by key, as
@@ -119,9 +123,22 @@ impl State {
             pictures,
             owed: Vec::new(),
             asking: Vec::new(),
+            from_bots: Vec::new(),
             searched: Searched::default(),
             unserved: BTreeMap::new(),
             knocked: BTreeMap::new(),
+        }
+    }
+
+    /// Leaves for the daemon's loop what follows one just judged: its
+    /// sender's daemon is asked of it where only that can tell of it,
+    /// and one that's a bot's direct message is said in the journal.
+    fn queue(&mut self, id: u32, notice: &Notice, now: i64) {
+        if let Some(asked) = self.judge.asks(notice) {
+            self.asking.push((id, asked, now));
+        }
+        if self.judge.from_a_bot(notice) {
+            self.from_bots.push(id);
         }
     }
 
@@ -294,9 +311,7 @@ impl State {
             self.once(&mut notice, now);
             let took = folding.and_then(|(_, _, _, kind)| kind);
             notice.notice_kind = notice.notice_kind.max(took);
-            if let Some(asked) = self.judge.asks(&notice) {
-                self.asking.push((id, asked, now));
-            }
+            self.queue(id, &notice, now);
         }
         let passing = notice.picture.clone();
         if let Some(why) = self.holding.arrive(notice) {
@@ -800,6 +815,8 @@ mod tests {
         assert_eq!(kind(&state, learned), Some(Kind::Interest), "a bot learned");
         let person = state.notify(direct("Grace"), 7);
         assert_eq!(kind(&state, person), Some(Kind::Needs), "a person");
+        // Only the bot's is one for the journal to count.
+        assert_eq!(state.from_bots, [learned], "those said a bot's");
         let quiet = || Sent {
             summary: "[work] in #quiet".into(),
             ..busy("Grace: lunch?")

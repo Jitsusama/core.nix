@@ -25,7 +25,8 @@
   of the many as one from a bot the machine gives is, a refusal, an answer with no name or
   silence being no reading
   of them and leaving the last to stand, a group's direct message being to him whatever he set,
-  and the journal told what was read by its counts alone; and a post the program's daemon says
+  and the journal told what was read by its counts alone, again as the bots known grow,
+  and each direct message from a bot by its notice's id; and a post the program's daemon says
   names him is to him in a channel he hears every message of too, as is a thread's reply it
   says names him, which lay with no sound until then
 ''

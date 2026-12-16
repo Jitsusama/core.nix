@@ -137,9 +137,8 @@ impl Addressed {
         else {
             return To::Him;
         };
-        if let Some(from) = said.strip_prefix("from ") {
-            let mut bots = self.bots.iter().chain(&self.set.bots);
-            return if bots.any(|bot| bot == from) {
+        if said.starts_with("from ") {
+            return if self.from_a_bot(summary) {
                 To::Batched
             } else {
                 To::Him
@@ -200,6 +199,17 @@ impl Addressed {
         } else {
             To::Followed
         }
+    }
+
+    /// Whether a notice is a direct message from a bot, one the machine
+    /// gives or one the program's daemon learned, by its sender's name
+    /// whole and as written.
+    pub fn from_a_bot(&self, summary: &str) -> bool {
+        let said = summary.strip_prefix('[');
+        let said = said.and_then(|rest| rest.split_once("] "));
+        let from = said.and_then(|(_, said)| said.strip_prefix("from "));
+        let mut bots = self.bots.iter().chain(&self.set.bots);
+        from.is_some_and(|from| bots.any(|bot| bot == from))
     }
 
     /// How a channel's notice asked of stands once its sender's daemon

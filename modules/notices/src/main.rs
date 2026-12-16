@@ -458,14 +458,17 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     // notice the shell has been told of is already kept.
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking) = {
+        let (told, owed, asking, from_bots) = {
             let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
             if let Err(why) = store::write(&kept, &held.holding) {
                 eprintln!("notices: can't write {}: {why}", kept.display());
             }
             let owed = std::mem::take(&mut held.owed);
-            (records(&mut held), owed, std::mem::take(&mut held.asking))
+            let asking = std::mem::take(&mut held.asking);
+            let from_bots = std::mem::take(&mut held.from_bots);
+            (records(&mut held), owed, asking, from_bots)
         };
+        counted(&from_bots);
         shared.change(told, json!({}));
         for (id, asked, at) in asking {
             ask(Arc::clone(&state), asker.clone(), id, asked, at);
@@ -477,6 +480,17 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
         }
     }
     Ok(())
+}
+
+/// Says each direct message from a bot in the journal, so a day's shows
+/// how many were counted with no sound: by its notice's id, as the
+/// journal holds no word of a sender's.
+fn counted(from_bots: &[u32]) {
+    for id in from_bots {
+        eprintln!(
+            "notices: notice {id} was a direct message from a bot, so it's counted with no sound"
+        );
+    }
 }
 
 /// Where a sender's daemon is asked, by the socket its sender names.

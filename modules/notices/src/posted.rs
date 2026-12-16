@@ -29,7 +29,9 @@ use crate::addressed::{Asked, Set};
 
 /// How long the daemon has to answer: Slack answers a channel's newest
 /// messages in well under a second, and a knock later than this would
-/// come too long after Slack's own.
+/// come too long after Slack's own. For a thread's reply the daemon
+/// asks Slack a few times more, and starts none of those once half of
+/// this has gone (modules/slack's replied.rs).
 pub const PATIENCE: Duration = Duration::from_secs(3);
 
 /// How long after a daemon said it doesn't know a channel yet it's asked
@@ -207,22 +209,29 @@ pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
 /// with nothing between: while it can't, a channel he set to every
 /// message in Slack that no machine gives knocks at each post, and
 /// nothing else would say why. It says how many of each it read, never
-/// which: the journal holds no word of a sender's.
+/// which: the journal holds no word of a sender's. It says so again
+/// as the bots the daemon knows grow, since it learns them over its
+/// first minutes and the first count would else stand for the day.
 #[derive(Debug, Default)]
-pub struct Reads(Option<bool>);
+pub struct Reads {
+    /// Whether anything was said yet.
+    said: bool,
+    /// How many bots the daemon knew when it last said, none where it
+    /// couldn't say.
+    bots: Option<usize>,
+}
 
 impl Reads {
     /// What the journal says of the daemon at `socket` now it said
     /// `set`, or couldn't.
     pub fn line(&mut self, socket: &Path, set: Option<&Set>) -> Option<String> {
-        if self.0 == Some(set.is_some()) {
+        let read = set.map(|set| set.bots.len());
+        if self.said && self.bots == read {
             return None;
         }
-        self.0 = Some(set.is_some());
+        (self.said, self.bots) = (true, read);
         let named = socket.display();
-        // How many it has learned so far: they come as its rounds name
-        // his direct messages, and none is said as each does.
-        let bots = set.map_or(0, |set| set.bots.len());
+        let bots = read.unwrap_or_default();
         Some(match set {
             Some(set) if set.every_unset => format!(
                 "{named} says what Joel set in it: {} of his names, and every channel \
@@ -473,6 +482,16 @@ mod tests {
             "a channel or a bot was named: {first}"
         );
         assert_eq!(reads.line(chat, Some(&read)), None, "said at each read");
+        // The daemon learns its bots over its first minutes, so one
+        // more known is said, and the same read again isn't.
+        let mut more = read.clone();
+        more.bots.push("Standup".into());
+        let grown = reads.line(chat, Some(&more)).unwrap_or_default();
+        assert!(
+            grown.contains("4 bots"),
+            "a bot more went unsaid: {grown:?}"
+        );
+        assert_eq!(reads.line(chat, Some(&more)), None, "said at each read");
         let fell = reads.line(chat, None).unwrap_or_default();
         assert!(
             fell.contains("can't say"),
