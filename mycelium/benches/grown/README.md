@@ -75,6 +75,68 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500 --a-machine 36 --passing 1.2 --hold 600 --out grown.json
 ```
 
+With `--part N --parts FILE` it runs one part of a realm spread
+over several machines, so the links between them cross a real
+network and no one machine holds every node. Every part is given
+the same one size, hold and file, and makes the same cells and day
+from the same seeds. Worker `w` runs on part `w` modulo how many
+parts there are; each part starts its own workers' nodes, holds its
+own cells and does what its own cells do, at the times the day sets
+from one begin. The first part alone runs the person's node and
+asks the views.
+
+```json
+{
+  "peers": ["run@10.0.0.1", "run@10.0.0.2"],
+  "ssh": ["/usr/bin/ssh", "-i", "/run/key", "-o", "BatchMode=yes"]
+}
+```
+
+`peers` names each part's machine in the parts' order, and `ssh`
+the program that reaches one, by its whole path, with its words
+before the peer.
+
+A link to a worker on another part's machine is dialled as
+`ssh PEER WORKER REALM`. What answers there is the one command each
+part lays at `--far-link` once its nodes are started, which takes
+two words and refuses anything else: a worker's name and the realm,
+for which it runs that worker's `mycelium link`; `ready MACHINES`,
+which it answers once this part's workers' nodes are linked with
+each other; or `begin SECOND`, which it keeps in a file beside it.
+So the key between the machines can be held to that one command
+(`command="…/far-link"` beside it in `authorized_keys`). It is
+taken away when the nodes stop.
+
+The parts are started in any order and keep step by those words,
+with no time set beforehand. Each part starts its workers' nodes,
+waits for their links to stand and says it is ready. The first then
+starts the person's node, waits for it to hold every cell and tells
+every other part the second the hold begins, half a minute on and
+five more seconds for each thousand cells; the others wait to be
+told. The day is played from that second by each machine's own
+clock, so the clocks must agree, and a part that stood ready after
+it says by how much and is past its bound.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 4000 --a-machine 36 --beside 99999 --hold 3600 \
+  --part 0 --parts parts.json --far-link /run/far-link \
+  --out part-0.json
+```
+
+Each part prints its own table of what ran on its machine: its
+cells' watches and what they heard, its workers' nodes, its links
+and its machine. A message is counted by each part for the cells it
+holds, so the realm's figure is every part's together, and the realm
+held a size only where every part did. `--together` reads every
+part's result and says them as one: each measure with each part's
+figure beside it, none summed, and the count of them together.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --together part-0.json,part-1.json --out realm.json
+```
+
 It prints a raw table, one line a measure, with `PAST` on each measure
 past its bound, and then the count: the most cells it held with every
 measure inside its bound, and the measure that failed first above it.
@@ -95,6 +157,12 @@ may write, since a node refuses a mesh that one may.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
+- `parts.rs`: one realm run as parts, a part to a machine: what
+  every part is given alike, when each size's hold begins, the way
+  to a worker on another part's machine and the one command that
+  answers a dial from one.
+- `merged.rs`: the results of a realm run as parts read as one,
+  and the count of them together.
 - `crossed.rs`: what crossed the links of a spread realm while it
   was held, as each node counts what it sent (`mycelium health`):
   the bytes a second the person's own line would carry were the
@@ -137,7 +205,9 @@ run. Whichever shape: the harness's own work on each message, need
 routing itself, receptors, shared quests, the programs that draw the
 launcher, the map and the terminal, and parks, wakes and starts. Alone
 on a person's machine: links and the worker socket. Spread: a network
-between the machines, since every node runs on the one machine, cells
-beside the person, and a worker's own hold of each session. The words
+between the machines, since every node runs on the one machine unless
+the realm is run as parts, cells beside the person, and a worker's own
+hold of each session. As parts: a link between two workers of one part
+is still a pipe. The words
 each of those asks of the node are timed where they have any; the rest
 is still to add.

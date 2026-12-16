@@ -13,7 +13,7 @@
 //! tally, so one silent at the first read is counted from its
 //! beginning, not the hold's, and how many were is said.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
 use std::process::Stdio;
@@ -95,6 +95,9 @@ struct Sent {
     home: u64,
     /// How many links that stood had said nothing of what they sent.
     silent: usize,
+    /// How many other workers a link stood with: of one node, never
+    /// summed.
+    beside: usize,
     /// Each kind of frame's bytes.
     kinds: BTreeMap<String, u64>,
 }
@@ -132,6 +135,13 @@ impl Sent {
                 .iter()
                 .filter(|link| link.state == "up" && link.sent.is_none())
                 .count(),
+            beside: health
+                .links
+                .iter()
+                .filter(|link| link.state == "up" && link.machine != MACHINE)
+                .map(|link| link.machine.as_str())
+                .collect::<BTreeSet<_>>()
+                .len(),
             kinds: health
                 .sent
                 .kinds
@@ -163,6 +173,7 @@ impl Sent {
             between: self.between.saturating_sub(before.between),
             home: self.home.saturating_sub(before.home),
             silent: before.silent,
+            beside: self.beside,
             kinds: self
                 .kinds
                 .iter()
@@ -191,18 +202,30 @@ impl Sent {
 pub struct Crossed {
     /// When it was read.
     at: Instant,
-    /// What the person's node sent, or why that was not read.
-    person: Result<Sent, String>,
+    /// What the person's node sent, or why that was not read: none
+    /// where it runs on another part's machine.
+    person: Option<Result<Sent, String>>,
     /// What the workers' nodes that answered sent, summed.
     workers: Sent,
     /// How many workers' nodes did not answer, and why the first
     /// did not.
     unread: (usize, Option<String>),
+    /// The fewest other workers any worker's node that answered had
+    /// a link standing with.
+    beside: Option<usize>,
 }
 
-/// Reads what the person's node and each worker's sent over their
-/// links, the workers [`READERS`] at once.
-pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
+impl Crossed {
+    /// The fewest other workers any worker's node here has a link
+    /// standing with: none where one did not answer.
+    pub fn fewest_beside(&self) -> Option<usize> {
+        self.beside.filter(|_| self.unread.0 == 0)
+    }
+}
+
+/// Reads what the person's node, where it runs here, and each
+/// worker's sent over their links, the workers [`READERS`] at once.
+pub fn read(person: Option<&Home>, workers: &[&Home], mycelium: &Path) -> Crossed {
     let at = Instant::now();
     let each = workers.len().div_ceil(READERS).max(1);
     let read: Vec<io::Result<Sent>> = thread::scope(|scope| {
@@ -223,9 +246,13 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
     });
     let mut summed = Sent::default();
     let mut unread = (0, None);
+    let mut beside: Option<usize> = None;
     for one in read {
         match one {
-            Ok(sent) => summed = summed.and(&sent),
+            Ok(sent) => {
+                beside = Some(beside.map_or(sent.beside, |fewest| fewest.min(sent.beside)));
+                summed = summed.and(&sent);
+            }
             Err(why) => {
                 unread.0 += 1;
                 unread.1.get_or_insert_with(|| why.to_string());
@@ -234,9 +261,10 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
     }
     Crossed {
         at,
-        person: Sent::of(person, mycelium).map_err(|why| why.to_string()),
+        person: person.map(|home| Sent::of(home, mycelium).map_err(|why| why.to_string())),
         workers: summed,
         unread,
+        beside,
     }
 }
 
@@ -253,12 +281,14 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
     let mut why = after.unread.1.clone().or_else(|| before.unread.1.clone());
     let mut measures = Vec::new();
     let down = match (&before.person, &after.person) {
-        (Ok(before), Ok(after)) => Some(after.since(before)),
-        (Err(error), _) | (_, Err(error)) => {
+        (Some(Ok(before)), Some(Ok(after))) => Some(after.since(before)),
+        (Some(Err(error)), _) | (_, Some(Err(error))) => {
             why = Some(error.clone());
             None
         }
+        _ => None,
     };
+    let unasked = before.person.is_none() || after.person.is_none();
     if let Some(down) = &down {
         measures.push(
             Measure::said(
@@ -328,7 +358,7 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
              above say too much",
         ),
     );
-    let unread = usize::from(down.is_none()) + failed;
+    let unread = usize::from(down.is_none() && !unasked) + failed;
     let mut unread = Measure::said(
         "links",
         "nodes that did not say what they sent",
