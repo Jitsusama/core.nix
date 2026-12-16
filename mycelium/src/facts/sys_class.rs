@@ -115,12 +115,13 @@ fn listed(folder: &Path) -> Option<(Vec<linux::Supply>, bool)> {
 }
 
 /// The power supply whose folder is `folder`, and whether it is
-/// whole: its kind said, and each of its files that is there read.
-/// One whose scope says it is a peripheral's own battery is whole
-/// whatever its other files answer: no measure says anything of one
-/// ([`linux::power`]), and a device that sleeps answers its charge
-/// with an error for as long as it does, which would else keep the
-/// machine's own supplies from ever being kept.
+/// whole: its kind said, the last of its files asked, and each of
+/// its files that is there read. One whose scope says it is a
+/// peripheral's own battery is whole whatever its other files
+/// answer: no measure says anything of one ([`linux::power`]), and
+/// a device that sleeps answers its charge with an error for as
+/// long as it does, which would else keep the machine's own
+/// supplies from ever being kept.
 fn supply(folder: &Path) -> (linux::Supply, bool) {
     let read = Cell::new(true);
     // A supply's folder holds the files of its kind alone, mains no
@@ -135,15 +136,27 @@ fn supply(folder: &Path) -> (linux::Supply, bool) {
             String::new()
         }
     };
+    let online = said("online") == "1";
+    let capacity = said("capacity").parse().ok();
+    let scope = said("scope");
+    // Every supply the kernel lists says its kind while its folder
+    // stands, and it is asked last. So one that says none had gone
+    // by then, or was not yet all there: whichever of its other
+    // files read as not there, that is no word of what it is, and
+    // it isn't whole. Asked first, the kind was said by a supply
+    // that went at any moment of the reading after, as long as its
+    // charge takes to answer. The kernel lays a supply's files one
+    // by one as it comes and takes them one by one as it goes, so a
+    // reading made within those moments of its own may find the
+    // kind still beside a file not there, and that is kept for the
+    // span.
+    let kind = said("type");
     let supply = linux::Supply {
-        kind: said("type"),
-        scope: said("scope"),
-        online: said("online") == "1",
-        capacity: said("capacity").parse().ok(),
+        kind,
+        scope,
+        online,
+        capacity,
     };
-    // Every supply the kernel lists says its kind, so one that says
-    // none was caught as it came or went: its other files read as
-    // not there, which is no word of what it is.
     let said_whole = read.get() || supply.scope == "Device";
     let whole = !supply.kind.is_empty() && said_whole;
     (supply, whole)
