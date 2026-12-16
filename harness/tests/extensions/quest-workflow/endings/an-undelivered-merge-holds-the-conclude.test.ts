@@ -10,7 +10,9 @@
  * whose changes were merged concluded with nothing of it on a machine
  * of theirs. The machine's node says what each of their machines is
  * built from, so the conclude asks it, and holds a change against the
- * point of trunk that build holds.
+ * point of trunk that build holds. A machine whose build holds none
+ * of the change's repository is left out of that, and the conclude
+ * names it, so «delivered» is never read as true of it.
  */
 
 import { describe, expect, it } from "vitest";
@@ -38,7 +40,8 @@ const place = aRootAndNodeEachCase("quest-undelivered-quests-", "und-");
  * build holds the widgets' trunk as of `made`, reached as a worker
  * machine reaches its node.
  */
-const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
+const kestrelHolds = (made: number, beside?: string) =>
+	place.kestrelHolds(made, NOON, beside);
 
 /**
  * A quest the person asked for, made and loaded in a session whose
@@ -85,7 +88,21 @@ describe("concluding a quest of theirs that merged a change", () => {
 
 		expect(state.questStatus).toBe("concluded");
 		expect(sealed.message).not.toContain("merged");
+		expect(sealed.message).toContain("Reach is read on kestrel.");
 		expect(row(), "a row was raised for a quest delivered").toBeUndefined();
+	});
+
+	it("concludes naming the machine its merge could not be held against, where another's build holds it", async () => {
+		await kestrelHolds(NOON, "tern");
+		const { state, concludes, row } = await quest(NOON - MINUTE);
+
+		const sealed = succeeded(await concludes());
+
+		expect(state.questStatus).toBe("concluded");
+		expect(sealed.message).toContain(
+			"Reach is read on kestrel; not known on tern.",
+		);
+		expect(row(), "a row was raised for a machine left out").toBeUndefined();
 	});
 
 	it("concludes where no node answers, saying the merge is all that is known", async () => {

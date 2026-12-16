@@ -27,7 +27,11 @@ import {
 	saidStands,
 	standsFrom,
 } from "../../lib/mesh/looks/own-landed.ts";
-import type { TrunkHeld } from "../../lib/mesh/looks/reach.ts";
+import {
+	heldReadOn,
+	type MachineHeld,
+	machinesReadOn,
+} from "../../lib/mesh/looks/reach-read.ts";
 import {
 	type RunGh,
 	type Trunk,
@@ -186,14 +190,15 @@ async function readDue(
 
 /**
  * What every machine in `built` holds of each of `trunks`, less every
- * trunk a machine's host gave no answer of: a landing reads as live by
- * the machine furthest behind, so one machine's answer never stands
- * for the one that gave none, and that trunk's landings are not known.
+ * trunk a machine's host gave no answer of (reach-read.ts): a landing
+ * reads as live by the machine furthest behind, so one machine's
+ * answer never stands for the one that gave none, and that trunk's
+ * landings are not known.
  */
 async function heldBy(
 	sources: MissionsSources,
 	trunks: readonly Trunk[],
-): Promise<TrunkHeld[]> {
+): Promise<MachineHeld[]> {
 	const built = sources.built ?? [];
 	const held = await Promise.all(
 		built.map((one) =>
@@ -206,10 +211,13 @@ async function heldBy(
 			),
 		),
 	);
-	const unanswered = new Set(
-		built.flatMap((one) => unansweredOf(sources.trunkHeld, one.commit, trunks)),
+	return heldReadOn(
+		built.map((one, at) => ({
+			machine: one.machine,
+			held: held[at] ?? [],
+			unanswered: unansweredOf(sources.trunkHeld, one.commit, trunks),
+		})),
 	);
-	return held.flat().filter((one) => !unanswered.has(one.repository));
 }
 
 /** Gather the window's missions: their spend, and what each landed by how far it came. */
@@ -236,7 +244,13 @@ export async function gatherMissions(
 	);
 	const proposed = read();
 	const all = [...proposed.values()].flatMap((changes) => changes ?? []);
-	const held = await heldBy(sources, trunksOf(all));
+	const trunks = trunksOf(all);
+	const machines = await heldBy(sources, trunks);
+	const held = machines.flatMap((one) => one.held);
+	const reach = machinesReadOn(
+		machines,
+		new Set(trunks.map((one) => one.repository)),
+	);
 	const unnamed = spend.find((one) => one.quest === null);
 	return {
 		now: sources.now,
@@ -256,5 +270,6 @@ export async function gatherMissions(
 			since,
 		})),
 		held,
+		...(reach ? { reach } : {}),
 	};
 }

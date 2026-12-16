@@ -100,6 +100,7 @@ import {
 	openLeftHeldOn,
 	openLeftSince,
 } from "../../../lib/mesh/looks/own-open.ts";
+import { reachReadSaid } from "../../../lib/mesh/looks/reach-read.ts";
 import {
 	notOnSaid,
 	reachAsksHere,
@@ -345,8 +346,11 @@ export async function undeliveredAtSeal(
  * The answer `result` of a conclude that went on, with what of the
  * quest is `undelivered` said after it: the changes it merged that
  * are not on a machine of the person's, where it concluded all the
- * same (a session's own quest, or theirs on their yes), and those
- * nothing could be held against. A refusal is answered as it was.
+ * same (a session's own quest, or theirs on their yes), those
+ * nothing could be held against, and which machines its changes were
+ * held against and which they could not be, so a conclude that read
+ * every change as delivered says of which machines that is true. A
+ * refusal is answered as it was.
  */
 export function saidWithSeal(
 	result: QuestResult,
@@ -361,6 +365,9 @@ export function saidWithSeal(
 				]
 			: []),
 		...[unreadSaid(undelivered.unread)].filter((line) => line !== undefined),
+		...[reachReadSaid(undelivered.machines, true)].filter(
+			(line) => line !== "",
+		),
 	];
 	if (said.length === 0) return result;
 	return { ...result, message: `${result.message} ${said.join(" ")}` };
@@ -435,6 +442,9 @@ export function sealHeld(
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	// Said to the session after what is open, never on the person's row.
+	const reach = reachReadSaid(undelivered?.machines, true);
+	const reached = reach === "" ? "" : ` ${reach}`;
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
 	// Only a call that says why asks for their word: with no reason no
 	// row is raised, and the act is held only where a window stands for
@@ -470,13 +480,13 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.`,
+			`The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.${reached}`,
 		);
 	}
 	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;
 	return refuse(
 		action === "conclude"
-			? `The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`
+			? `The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.${reached}`
 			: `The person asked for ${named}, so this session's word alone doesn't retire it. ${held}`,
 	);
 }

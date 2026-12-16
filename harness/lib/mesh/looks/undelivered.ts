@@ -28,6 +28,12 @@
  * where another machine's build holds the repository, the change is
  * named with the unanswered machine too: one machine's answer never
  * stands for the one that gave none.
+ *
+ * A machine whose build is kept as not holding a change's repository
+ * is left out of the deciding, and so a quest can read as delivered
+ * on the one machine that was read. What was read on and what was
+ * not is kept beside the changes (reach-read.ts), so the seal says it
+ * in the words a session's own reading does.
  */
 
 import { count } from "../../ui/count.ts";
@@ -38,7 +44,11 @@ import {
 	ownChanges,
 	repositoryOf,
 } from "./own-landed.ts";
-import type { TrunkHeld } from "./reach.ts";
+import {
+	type MachineHeld,
+	machinesReadOn,
+	type ReachRead,
+} from "./reach-read.ts";
 import {
 	type RunGh,
 	type Trunk,
@@ -50,14 +60,6 @@ import { refOf } from "./untold.ts";
 
 /** The most changes named in the one phrase; the rest are counted. */
 export const MOST_UNDELIVERED_NAMED = 8;
-
-/** What one machine's build holds of each trunk asked of it. */
-export interface MachineHeld {
-	readonly machine: string;
-	readonly held: readonly TrunkHeld[];
-	/** The repositories asked of whose host gave no answer for its build. */
-	readonly unanswered: readonly string[];
-}
 
 /** A change on trunk and the machines it is not known to be on. */
 export interface NotOn {
@@ -75,6 +77,12 @@ export interface Undelivered {
 	readonly unread: number;
 	/** Every change on trunk that was looked at, those two among them. */
 	readonly landed: number;
+	/**
+	 * The machines those changes were held against and those they could
+	 * not be: nothing where no change was looked at or no machine says
+	 * its build.
+	 */
+	readonly machines?: ReachRead;
 }
 
 /** What is asked, and of whom, to learn what each machine holds. */
@@ -187,7 +195,16 @@ export function undeliveredOf(
 			});
 		}
 	}
-	return { notOn, unread, landed: landings.length };
+	const machinesRead = machinesReadOn(
+		machines ?? [],
+		new Set(landings.map((landing) => repositoryOf(landing.change.url))),
+	);
+	return {
+		notOn,
+		unread,
+		landed: landings.length,
+		...(machinesRead ? { machines: machinesRead } : {}),
+	};
 }
 
 /**

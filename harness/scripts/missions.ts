@@ -92,6 +92,7 @@ export function missionsDay(input: MissionsInput, machine: string): string {
 		unnamed: input.unnamed,
 		built: input.built ?? null,
 		held: input.held,
+		reach: input.reach ?? null,
 		rows: missionsOrdered(input.rows).map((row) => ({
 			...row,
 			live: named(row.live),

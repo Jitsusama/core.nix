@@ -19,6 +19,12 @@ import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
 /** The commit the machine kestrel is built from. */
 const COMMIT = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
 
+/** The commit a machine beside it is built from, which the widgets don't hold. */
+const ELSEWHERE = "7c1e0b9a44b15c83bcf8d2f46f63d9f7ec8d3aa1";
+
+/** The widgets' repository, as a change's address names it. */
+const WIDGETS = "github.com/acme/widgets";
+
 /**
  * Set a quests root named from `quests` and a folder of sockets named
  * from `short` around every test of the file, `short` kept brief since
@@ -54,13 +60,24 @@ export function aRootAndNodeEachCase(quests: string, short: string) {
 		/**
 		 * Start a node that says kestrel is built from a commit whose
 		 * build holds the widgets' trunk as of `made`, a fact kept at
-		 * `at`, reached as a worker machine reaches its node.
+		 * `at`, reached as a worker machine reaches its node. With
+		 * `beside`, it says a machine of that name too, built from a
+		 * commit the widgets' host was asked of just now and doesn't know.
 		 */
-		kestrelHolds: async (made: number, at: number): Promise<void> => {
+		kestrelHolds: async (
+			made: number,
+			at: number,
+			beside?: string,
+		): Promise<void> => {
 			const answer = JSON.stringify({
 				Ok: {
 					Machines: [
 						{ name: "kestrel", built_from: { commit: COMMIT, since: 1 } },
+						...(beside === undefined
+							? []
+							: [
+									{ name: beside, built_from: { commit: ELSEWHERE, since: 1 } },
+								]),
 					],
 				},
 			});
@@ -72,7 +89,16 @@ export function aRootAndNodeEachCase(quests: string, short: string) {
 			const path = join(sockets, "node.sock");
 			await new Promise<void>((listening) => server.listen(path, listening));
 			vi.stubEnv("MYCELIUM_WORKER_SOCKET", path);
-			keepOfCommit(trunkHeldDir(), COMMIT, "github.com/acme/widgets", made, at);
+			keepOfCommit(trunkHeldDir(), COMMIT, WIDGETS, made, at);
+			if (beside !== undefined) {
+				keepOfCommit(
+					trunkHeldDir(),
+					ELSEWHERE,
+					WIDGETS,
+					"not-held",
+					Date.now(),
+				);
+			}
 		},
 	};
 }

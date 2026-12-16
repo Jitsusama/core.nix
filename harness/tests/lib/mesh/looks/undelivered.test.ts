@@ -12,9 +12,9 @@ import {
 	ownChanges,
 	type Stands,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import type { MachineHeld } from "../../../../lib/mesh/looks/reach-read.ts";
 import { keepOfCommit } from "../../../../lib/mesh/looks/trunk-held.ts";
 import {
-	type MachineHeld,
 	machinesHeld,
 	notOnSaid,
 	type ReachAsks,
@@ -93,6 +93,7 @@ describe("what of a quest's landings is undelivered", () => {
 			notOn: [{ url: pull(2), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
 			landed: 2,
+			machines: { read: ["kestrel"], unknown: [] },
 		});
 	});
 
@@ -110,6 +111,7 @@ describe("what of a quest's landings is undelivered", () => {
 			notOn: [{ url: pull(2), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
 			landed: 1,
+			machines: { read: ["kestrel"], unknown: [] },
 		});
 	});
 
@@ -143,8 +145,14 @@ describe("what of a quest's landings is undelivered", () => {
 				notOn: [{ url: pull(1), machines: ["osprey"], nowhere: false }],
 				unread: 0,
 				landed: 1,
+				machines: { read: ["kestrel"], unknown: ["osprey"] },
 			},
-			{ notOn: [], unread: 1, landed: 1 },
+			{
+				notOn: [],
+				unread: 1,
+				landed: 1,
+				machines: { read: [], unknown: ["osprey"] },
+			},
 		]);
 	});
 
@@ -157,10 +165,34 @@ describe("what of a quest's landings is undelivered", () => {
 			undeliveredOf(kept(), []),
 			undeliveredOf(kept(), undefined),
 		]).toEqual([
-			{ notOn: [], unread: 1, landed: 2 },
+			{
+				notOn: [],
+				unread: 1,
+				landed: 2,
+				machines: { read: ["kestrel"], unknown: [] },
+			},
 			{ notOn: [], unread: 2, landed: 2 },
 			{ notOn: [], unread: 2, landed: 2 },
 		]);
+	});
+
+	it("keeps which machines its landings were held against and which they could not be, a machine holding another repository left out", () => {
+		standing(pull(1), merged(NOON - 3 * MINUTE));
+		const elsewhere: MachineHeld = {
+			machine: "tern",
+			held: [{ repository: "github.com/acme/gadgets", made: NOON }],
+			unanswered: [],
+		};
+
+		expect(
+			undeliveredOf(kept(), [holding("kestrel", NOON), elsewhere]),
+			"delivered on the one machine read, the other named as not known",
+		).toEqual({
+			notOn: [],
+			unread: 0,
+			landed: 1,
+			machines: { read: ["kestrel"], unknown: ["tern"] },
+		});
 	});
 });
 
@@ -205,6 +237,7 @@ describe("asking what each machine holds", () => {
 			notOn: [{ url: pull(1), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
 			landed: 1,
+			machines: { read: ["kestrel"], unknown: [] },
 		});
 		expect(ran).toEqual([]);
 	});

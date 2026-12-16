@@ -202,6 +202,40 @@ describe("a mission's row", () => {
 		]);
 	});
 
+	it("leaves a machine built from another repository out of «live», and names it in the head", async () => {
+		standing(SHIPS, pull(1), merged(NOW - DAY));
+		const other = COMMIT.replace(/^./, (first) => (first === "a" ? "b" : "a"));
+		const oneHolds = async (args: readonly string[]) =>
+			args.some((arg) => arg.endsWith(COMMIT))
+				? gh(args)
+				: JSON.stringify({ message: "Not Found", status: "404" });
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 5 } }),
+			sources({
+				gh: oneHolds,
+				built: [
+					{ machine: "kestrel", commit: COMMIT, since: NOW - 4 * HOUR },
+					{ machine: "tern", commit: other, since: NOW - 4 * HOUR },
+				],
+			}),
+		);
+
+		expect([
+			input.rows.map(read),
+			input.reach,
+			formatMissions(input, 5).split("\n").slice(1, 4),
+		]).toEqual([
+			[{ quest: SHIPS, live: 1, merged: 0, unknown: 0, open: 0, whole: true }],
+			{ read: ["kestrel"], unknown: ["tern"] },
+			[
+				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
+				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  Reach is read on kestrel; not known on tern.",
+			],
+		]);
+	});
+
 	it("reads from its host a change this machine has not read, and keeps what it said", async () => {
 		const changes = join(dir, "own-changes");
 		keepProposed(changes, SHIPS, [pull(7)]);
@@ -281,6 +315,7 @@ describe("the missions report", () => {
 				"Missions with spend from 9 Dec 06:00Z to 16 Dec 06:00Z, against what each landed that is live",
 				"  live: merged onto trunk no later than the trunk held by kestrel (commit d3049eb4, run since 16 Dec 02:00Z)",
 				"  trunk held: widgets as of 16 Dec 01:00Z; a change in any other repository is not known",
+				"  Reach is read on kestrel.",
 				"  3 missions spent $2,401: $1,201 in this machine's logs, $1,200 as sessions on other machines said it",
 				"  nothing live: 2 missions, $1,501",
 				"  rows this machine's record is the whole of: 2 of 3; a row «in part» has sessions on other machines, or called the proposing tool here with no change of theirs kept here, so it may have landed more than it says",

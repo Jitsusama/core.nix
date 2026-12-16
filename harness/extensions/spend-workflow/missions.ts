@@ -28,7 +28,10 @@
  * part», never as a mission that landed nothing. And live is a merge
  * held by the commit a machine is built from: a change in a
  * repository no machine here is built from stays not known, never
- * not live.
+ * not live. A machine whose build could not be held against any
+ * landing is left out of «live», and the head names it in the words a
+ * session's own reading does (lib/mesh/looks/reach-read.ts), so
+ * «live» is never read as true of it.
  */
 
 import {
@@ -40,6 +43,10 @@ import {
 	landingsReached,
 	type TrunkHeld,
 } from "../../lib/mesh/looks/reach.ts";
+import {
+	type ReachRead,
+	reachReadSaid,
+} from "../../lib/mesh/looks/reach-read.ts";
 
 /** How long the window a row counts runs. */
 export const MISSION_WINDOW_MS = 7 * 24 * 60 * 60_000;
@@ -117,6 +124,11 @@ export interface MissionsInput {
 	readonly built: readonly BuiltSaid[] | undefined;
 	/** What their builds hold of each repository's trunk. */
 	readonly held: readonly TrunkHeld[];
+	/**
+	 * The machines the landings were held against and those they could
+	 * not be; nothing where there is no landing or no machine.
+	 */
+	readonly reach?: ReachRead;
 }
 
 /** A landing as a row names it. */
@@ -274,18 +286,27 @@ function heldSaid(input: MissionsInput): string[] {
 			"  no machine says what it is built from, so every landing is not known",
 		];
 	}
-	const machines = input.built.map(
-		(one) =>
-			`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
-	);
+	const read = input.reach?.read;
+	const machines = input.built
+		.filter((one) => read === undefined || read.includes(one.machine))
+		.map(
+			(one) =>
+				`${one.machine} (commit ${one.commit.slice(0, 8)}, run since ${minuteOf(one.since)})`,
+		);
 	const points = input.held.map(
 		(one) => `${one.repository.split("/").at(-1)} as of ${minuteOf(one.made)}`,
 	);
+	const reach = reachReadSaid(input.reach, true);
 	return [
-		`  live: merged onto trunk no later than the trunk held by ${machines.join(" and ")}`,
-		points.length > 0
-			? `  trunk held: ${points.join(", ")}; a change in any other repository is not known`
-			: "  the host of no landing here knows that commit, or it couldn't be asked: every landing is not known",
+		...(points.length > 0 && machines.length > 0
+			? [
+					`  live: merged onto trunk no later than the trunk held by ${machines.join(" and ")}`,
+					`  trunk held: ${points.join(", ")}; a change in any other repository is not known`,
+				]
+			: [
+					"  the host of no landing here knows the commit a machine is built from, or it couldn't be asked: every landing is not known",
+				]),
+		...(reach === "" ? [] : [`  ${reach}`]),
 	];
 }
 

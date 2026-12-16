@@ -52,10 +52,9 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { automatedHeader } from "../internal/automated.ts";
-import { isMachineName } from "../internal/machine/machine.ts";
 import type { Standing } from "../internal/quest/fields/mission.ts";
-import { count } from "../ui/count.ts";
 import { isAddress } from "./address.ts";
+import { type ReachRead, reachReadSaid } from "./looks/reach-read.ts";
 
 /**
  * The most letters a reading is said in, its header counted. The
@@ -72,12 +71,6 @@ export const MOST_LINE_BYTES = 1024;
 
 /** The most askers a reading names by address. */
 const MOST_ASKERS_NAMED = 4;
-
-/** The most machines a reading names on either side of its reach. */
-const MOST_MACHINES_NAMED = 3;
-
-/** The most letters of a machine's name that a reading prints. */
-const MOST_NAME_LETTERS = 32;
 
 /** Why the block was sent, as its header says it. */
 const REASON =
@@ -119,10 +112,7 @@ export interface OwnReading {
 	 * read on, and those it could not be read on. A machine left out of
 	 * the deciding is named, so «reached» is never read as true of it.
 	 */
-	readonly machines?: {
-		readonly read: readonly string[];
-		readonly unknown: readonly string[];
-	};
+	readonly machines?: ReachRead;
 	/**
 	 * What the quest's sessions spent in the seven days before, in
 	 * dollars, where the machine's ledger said: in its own logs, and as
@@ -192,38 +182,15 @@ function openSaid(reading: OwnReading): string {
 }
 
 /**
- * Machines as one phrase: with `named`, each once by its name, three
- * at the most, where it has a machine's shape and a name's length;
- * else, and for the rest, how many.
- */
-function machinesSaid(machines: readonly string[], named: boolean): string {
-	const all = [...new Set(machines)];
-	const shown = named
-		? all
-				.filter(
-					(name) => isMachineName(name) && name.length <= MOST_NAME_LETTERS,
-				)
-				.slice(0, MOST_MACHINES_NAMED)
-		: [];
-	if (shown.length === 0) return count(all.length, "machine");
-	const more = all.length - shown.length;
-	return together([...shown, ...(more > 0 ? [`${more} more`] : [])]);
-}
-
-/**
  * Which machines the landings were held against and which they could
- * not be, as a sentence after the landings' own, led by a space:
- * nothing where no machine says its build, or for a session on no
- * quest.
+ * not be (looks/reach-read.ts), as a sentence after the landings'
+ * own, led by a space: nothing where no machine says its build, or
+ * for a session on no quest.
  */
 function reachSaid(reading: OwnReading, named: boolean): string {
 	if (reading.asker.by === "no-quest") return "";
-	const { read = [], unknown = [] } = reading.machines ?? {};
-	const sides = [
-		read.length > 0 && `read on ${machinesSaid(read, named)}`,
-		unknown.length > 0 && `not known on ${machinesSaid(unknown, named)}`,
-	].filter((side) => side !== false);
-	return sides.length === 0 ? "" : ` Reach is ${sides.join("; ")}.`;
+	const said = reachReadSaid(reading.machines, named);
+	return said === "" ? "" : ` ${said}`;
 }
 
 /**
