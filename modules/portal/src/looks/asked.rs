@@ -308,6 +308,17 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_cut_by_one_line_says_one_and_a_blank_title_is_what_it_asks() {
+        let mut session = asking(&json!({"choices": [{"value": "yes"}]}));
+        let body = ["The tree is clean."];
+        session["wants"]["panel"] = json!({"title": " \n ", "body": body, "cut": 1});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run it now?", "what it asks, its title blank");
+        let told = ["The tree is clean.", "1 more line was cut from this"];
+        assert_eq!(look.offers.told, told, "one line, said as one");
+    }
+
+    #[test]
     fn a_panel_s_body_past_what_is_read_is_cut_and_says_so() {
         let ask = json!({"choices": [{"value": "yes"}]});
         let mut session = asking(&ask);
