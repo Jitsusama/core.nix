@@ -150,5 +150,11 @@ The tests of what a machine says of itself past those in
   that steps back has changed. One that says the word no more is
   judged no longer and is met still: said again unchanged it is
   silent three minutes from its first sight, and said again changed
-  it is heard. One whose record left the store is forgotten and
-  met anew. Two that don't hear each other both act.
+  it is heard. One whose record left the store is met still where
+  it is back inside three minutes, and forgotten and met anew past
+  that, the three minutes run from the last look that held its
+  record, whatever it said then. Two that don't hear each other
+  both act. One reading says
+  the whole of it: a node listens three minutes from its first look
+  and acts on nothing meanwhile, and after them names each other
+  machine unknown and the first it hears before its own name.
