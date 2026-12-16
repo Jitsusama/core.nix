@@ -21,10 +21,9 @@
  * at once and is run once more, ending on what that says: on 16
  * December a new spawner's first word was refused for a moment, and its
  * session's reads were refused until the next saying 30 seconds on.
- * Where the host's word is refused, or the
- * spawner can't start or is lost, the read runs as the host's child as
- * before, the host's log says so once for the session, and the node's
- * own answer says what it held back.
+ * Where the spawner can't start or is lost, the read runs as the
+ * host's child as before, the host's log says so once for the session,
+ * and the node's own answer says what it held back.
  */
 
 import { constants } from "node:fs";

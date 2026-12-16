@@ -419,6 +419,9 @@ export function spawnedBy(
 				const began = Promise.resolve()
 					.then(() => (options.startOf ?? startOf)(pid))
 					.catch(() => undefined);
+				// Whether any saying of this spawner, at whatever pace or asked
+				// for, was taken or found no node to tell.
+				let settled = false;
 				// A telling that fails, at once or later, counts as refused and
 				// leaves the spawner unnamed until the next says it; with no
 				// start, as with no /proc, nothing is said.
@@ -429,7 +432,11 @@ export function spawnedBy(
 								? "unsaid"
 								: register({ pid, started }, session),
 						)
-						.catch((): Told => "refused");
+						.catch((): Told => "refused")
+						.then((told) => {
+							settled ||= told !== "refused";
+							return told;
+						});
 				const first = tell();
 				// A command waits on the first saying only, whatever it came to.
 				linkTold = first.then(() => undefined);
@@ -437,7 +444,9 @@ export function spawnedBy(
 				// One the node didn't take is said again sooner than the pace
 				// below, so what the spawner runs isn't told no session for it.
 				void first.then((told) => {
-					if (told === "refused") void saidSooner(tell, () => ended);
+					if (told === "refused") {
+						void saidSooner(tell, () => ended || settled);
+					}
 				});
 				// Said again while it runs, even once retired, since what it
 				// still runs may ask the node; never holding pi open.
@@ -561,9 +570,9 @@ export function spawnedBy(
 /**
  * Say a spawner's session again, by `tell`, at each of SOONER past now,
  * for as long as the node refuses it or leaves it unanswered and `over`
- * doesn't say the spawner ended. Each waits for the one before it, so a
- * node slow to answer is asked by this one saying at a time, and no wait
- * holds pi open.
+ * doesn't say the spawner ended or another saying of it settled the
+ * matter. Each waits for the one before it, so a node slow to answer is
+ * asked by this one saying at a time, and no wait holds pi open.
  */
 async function saidSooner(
 	tell: () => Promise<Told>,
