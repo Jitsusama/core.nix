@@ -6,4 +6,8 @@ What `../easing.rs` keeps apart from itself for its length:
   carried off its machine, the two keys a harness may say it under,
   and which of the two is read where both are said.
 
+- `unkept.rs`: how a node keeps the line of a look, and how often
+  its log is told that one wasn't kept: once in ten minutes, those
+  between counted and said in the next told.
+
 `tests` holds the cases of `../easing.rs` kept in files of their own.

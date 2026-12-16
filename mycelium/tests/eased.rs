@@ -276,7 +276,7 @@ fn a_node_whose_file_of_where_it_eases_onto_names_no_machine_says_it_carries_now
         let nowhere = format!("to ease its machine this node carries nowhere: {named} ");
         let saying = match names {
             Some(_) => format!("{nowhere}names no machine"),
-            None => format!("{nowhere}can't be read ("),
+            None => format!("{nowhere}isn't there, and so names no machine to ease onto"),
         };
         says(&mut node, &said, &saying);
         // It runs on: what it is held to only keeps its carries here.

@@ -18222,7 +18222,7 @@ impl<S: Store> Shared<S> {
             }
             parking = Some(sleep::Parking::new(folder, left));
         }
-        let mut every = ticking(eases.every);
+        let (mut every, mut unkept) = (ticking(eases.every), easing::Unkept::default());
         loop {
             every.tick().await;
             let now = jiff::Timestamp::now();
@@ -18244,7 +18244,7 @@ impl<S: Store> Shared<S> {
                             "at": now.to_string(), "would": true, "choice": "nothing", "why": why,
                         });
                         unread = Some(why);
-                        self.keep_easing(&eases.folder, now, line).await;
+                        unkept.keep(&eases.folder, now, line).await;
                         continue;
                     }
                 }
@@ -18273,7 +18273,7 @@ impl<S: Store> Shared<S> {
                 if let Some(parking) = &mut parking {
                     self.sleep_to_ease(&mut line, parking, easing, now).await;
                 }
-                self.keep_easing(&eases.folder, now, line).await;
+                unkept.keep(&eases.folder, now, line).await;
             }
         }
     }
@@ -19054,20 +19054,6 @@ impl<S: Store> Shared<S> {
                 Some((id.to_owned(), session_runs_in(session, started, seen)))
             })
             .collect()
-    }
-
-    /// Keeps `line`, said `now`, in `folder`, saying so where it can't.
-    async fn keep_easing(&self, folder: &Path, now: jiff::Timestamp, line: serde_json::Value) {
-        let folder = folder.to_owned();
-        let kept = tokio::task::spawn_blocking(move || {
-            easing::keep(&folder, now, &line, easing::DAY_HOLDS)
-        })
-        .await
-        .map_err(|error| error.to_string())
-        .and_then(|kept| kept.map_err(|error| error.to_string()));
-        if let Err(error) = kept {
-            said!("what this machine would do to ease itself isn't kept: {error}");
-        }
     }
 
     /// The presences of this machine's sessions that run, or wait parked
