@@ -17,14 +17,14 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { FOLDER_GONE } from "../../../../lib/internal/reload/laid.ts";
 import {
 	keptWhileHeld,
 	WAKE_BEGINS_UNTOLD,
 	type Woken,
 	wakeAstray,
 	wakeDrops,
-} from "../../../extensions/park-workflow/worker-clock.ts";
-import { FOLDER_GONE } from "../../../lib/internal/reload/laid.ts";
+} from "../../../../lib/internal/session/worker-clock.ts";
 
 const NAME = "sprout-1796760210339-73680d05";
 /** A worker machine that says a wake begins where the conversation was made. */

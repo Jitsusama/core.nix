@@ -585,6 +585,30 @@ The names the harness
 does write there are the rows of `lib/core/work/work-names.ts`,
 and a writer that makes a new folder adds its row.
 
+A repository's main checkout is a person's own clone, which no
+session cut and every other tree hangs off, so `tidy` and `reclaim`
+keep it whichever tree they are asked from. They used to keep the
+tree they were asked from and call that the checkout: on 16
+December a `tidy` asked from a worktree of a clone listed the
+clone itself as a tree nothing holds, and only git's own refusal
+to remove a main working tree stood behind a `reclaim` there. Git
+lists the main checkout first from wherever it is asked, so the
+listing marks it (`lib/core/work/history.ts`) and the plan keeps
+it ahead of every other question, saying the others hang off it.
+The two ask it nothing of what it holds, its status least of all:
+a clone's index is the heaviest there is. The tree asked from
+stays too, since whoever asks stands in it, and is not listed:
+the main checkout is, since which tree that is may not be known.
+`reclaim` refuses a main checkout it is offered before git is
+asked anything, knowing one by the `.git` folder it holds where a
+linked worktree holds a file (`lib/core/work/reclaim.ts`): read
+from the folder, so no refusal of the guard's and no clock leaves
+it unsaid. Where a checkout's git folder lies apart from it, as a
+submodule's does, git lists the git folder in its place: `tidy`
+then says of that folder that the others hang off it, the
+checkout is in no list to be offered from, and one offered all
+the same is left to git, which calls it no working tree.
+
 ## Trees Whose Sessions Have Ended
 
 When a session starts in a pi host, the records of the trees it holds
@@ -1457,6 +1481,60 @@ holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
 
+A holder whose record does name a pid namespace reads «unknown»
+from every other seat, running or gone: a seat sees no process of
+another. So a row whose pi had ended still counted as a holder to a
+session asking by name, which was refused the worktree, and whose
+release left it. On 16 December one cloud machine held 60 rows on
+64 records; read from its first pid namespace, 50 named a process
+that had gone, on 47 records whose trees all stood. A Mac has no
+pid namespace, and none of its 200 rows named one.
+
+The sweeper outside every seat ends such a row: last in a run that
+had its turn, it writes `ended` on each row whose process it sees
+gone (when, and that the machine's first namespace read it), and
+logs each once as `rowEnded` (`sweep-rows.ts`,
+`lib/core/work/rows-ended.ts`). The row stays, since a record that
+names nobody is judged by no ended rule again. Only a row of this
+boot named by its start in ticks is ended, on a listing that saw
+every process and is later than the record; no seat writes one,
+nor a Mac. A reader in a seat takes the row's word only where it
+can't tell of itself, never of a process it sees; the first
+namespace reads the process and never the word, and a reader with
+no namespace reads its own table. So that sweep judges a tree
+exactly as before, and takes none by a row it ended that run. A
+session in a seat then meets the rules for a tree whose other
+holders have gone: it takes the worktree up, a release takes it
+down, and tidy and reclaim offer it, keeping one with a change
+nobody committed.
+
+A record is a file a sandboxed command can write, so an `ended`
+is believed only as far as the record is. The sweeper takes one
+off a row it sees running, logs it as `rowEndedWrongly` and fails
+its unit for that run; one it couldn't take off, its record
+unwritten, fails the unit too. A pass it couldn't read is logged
+as `rowsUnread` and each record it couldn't rewrite as
+`rowsUnwritten`, and its journal says both. A record whose lock is
+held past its wait ends the pass, so a run waits on one lock at
+most, and a run after it asks again. A seat's own sweep, which
+left such a tree as held by somebody it couldn't see ended, then
+judges it by the ended rules the sweeper goes by, and no other:
+clean and landed, it goes.
+
+Left as they are: a release or a reclaim removes a tree with
+git's own `worktree remove`, which takes the files git ignores
+with it, as on every machine before this. An `ended` forged on a
+row whose process runs is believed by other seats until the
+sweeper next has its turn, which a rest or a stand-down puts off.
+The word is taken wherever a record named by its start in ticks
+is read, while only a tree's rows are looked over. A record's
+lock is told by a pid, which a seat reads in its own table, so a
+session there can take the sweeper's lock over: the sweeper
+awaits nothing between reading a record under its lock and
+writing it, and what such a session wrote in that moment is
+written over. And a row counted in the first namespace itself is
+never ended, though a seat can't see it either.
+
 A snapshot a session still open holds goes too, once nothing has
 used it for four hours: clean, with no untracked file, at its pin,
 not locked and holding no submodules. So does one whose record names
@@ -1530,7 +1608,12 @@ meanwhile waits and cuts afresh; one asked for since the sweep looked
 is left unmarked. A removal that fails leaves its record saying a
 removal stopped, as an ended tree's does, so whoever asks for it next
 finishes the removal and cuts it afresh, and the run takes no more of
-them. One its provider keeps is logged with why and remembered in
+them. A removal that fails saying the tree stands leaves it whole and
+its record as it was: it rests, remembered in `provided-kept.json`
+for a day at most (`RELEASE_REST_MS`) while nothing uses it, each run
+saying in its line that it rests and why, and the run goes on to the
+next. Until 16 December such a one, the oldest, was tried first at
+every run and ended that run's takes. One its provider keeps is logged with why and remembered in
 `provided-kept.json`, beside the lock, at the use it was judged at; a
 later run passes it over unasked while that reads the same, for a week
 at most, and `idleProvidedStood` says how many. A keep its provider

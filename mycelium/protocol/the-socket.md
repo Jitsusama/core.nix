@@ -98,7 +98,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -114,7 +114,8 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Tends": {"session"}}` | `"Tends"`, then held open while the tender runs, from a program in the hold that tends the session (A Session's Tender) |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -185,6 +186,66 @@ answer by address to a program's line reaches nobody, and its sayer
 is told so: a line to that name names no group, and is refused as it
 is said. A `Send` with no `program` is written and read as it was
 before the key.
+
+A message may say what it `bears`: words that are none of its
+sender's own to send as it likes, marked by its session's harness
+on its own road for them and never from what a model wrote. One
+word is known, `"bears": "typed-line"`, a line the person typed
+that is sent on as a need. A node from before this word reads
+nothing under it, and drops it from a message said at its worker
+socket, so a typed line crosses such a node unjudged. Where it
+is read, the message leaves the machine its session runs on only
+once that machine's node has asked of it the one judge of what
+leaves a machine (The Daemon Interface, `EntriesAs`), by the
+road `typed-line`: every session of the machine that answers to the
+message's `from` is on a quest whose README names the node's realm
+and whose documents the node sends. `from` is what the message was
+signed with, and no proof of who laid its file. The harness lays
+the file where a link reads it, so the node keeps its answer for
+its links, in memory alone, and a link sends the message only once
+it is marked to leave: one not judged yet waits, as does one marked
+to stay, of which a link notes nothing, so it goes should a later
+node mark it to leave, and one a node
+that stopped had judged is judged again as the next reads it, among
+the newest messages it reads as it starts. It keeps its answer of
+4,096 messages at most and lets the oldest go first, saying so once
+in its log as the first goes; a line whose answer is gone stays, as
+one not judged yet, until the node judges it again. The end of a
+link another machine dialled runs apart from its node and reads
+none of that memory, so on a machine nothing made it keeps the
+node's answers by a watch of the kind `leaves` (The Daemon
+Interface), asked on the connection it already watches that node
+by: it holds no answer until the watch's first, lets each go as the
+watch ends, and under a node from before the kind holds none, so a
+line that waits on the judge stays there, which the end's log says
+once. A message under a name
+only another machine's session holds is passed on unasked, since a
+machine nothing made marks nothing it hears from another and so
+can't tell such a line by any other sign; one under a name no
+session holds stays; one a link kept as heard from another machine
+is asked of nothing; and on a machine made to work nothing is
+asked, as of a carry (Carrying a Quest), and a link's end there,
+which holds the node's own test of that (it declares a worker and
+its record names its maker), sends such a line with no answer
+read. Any other value under
+`bears` stays where it was laid, whoever said it, and is refused
+to a worker's session as it is said (The Worker Socket). The
+sender of a message that stays is told so by the node, in one
+finding that answers it, once a day for each reason: `MACHINE
+sends your line ID to no other machine: its node finds your
+session on no quest its realm shares, so nothing shows its words
+may leave: say it to a cell here instead`, the one line whatever
+the judge's reason, 234 characters at a machine's name of 34 and
+an id of 36; or, of a word unknown, `…: it bears a word this
+node's build doesn't know: say it again once this machine's node
+is of a later build`. Each cell on its own machine hears the
+message as ever, and the node tells no sender that such a line
+reached nobody. A flow carries no `bears` into another realm. A
+program's line bears nothing: the `Send` that says one carries no
+`bears`, a worker's message that names a `program` is refused
+before what it bears is read, and a message laid under a node's
+name that says `bears` all the same is under a name no session
+holds, so it stays.
 
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
@@ -486,7 +547,10 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 `{"Senses": {"source", "units", "after", "fences"?}}` for what a worker
 machine asks that machine to tell it of a source, `fences` left out
 where its node hands none and dropped unread by a link built before the
-word, `{"Run": run}` for a command to run
+word, `{"Chemosense": {"asked": {"words", "most"}, "by", "held"?,
+"below"?, "session"?}}` for a chemosense asked of that machine
+([Chemosense](the-socket/chemosense.md#chemosense)),
+`{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
@@ -525,7 +589,11 @@ machine's way in runs. Where that is the machine's image's build, the
 machine asks what it senses only from an image whose link says `senses`;
 where it is the build the machine's node took, the machine asks from a
 take of one that does. That machine's own end is kept in its node, and
-takes one where it says `senses` in its hello. A link
+takes one where it says `senses` in its hello. A link says
+`chemosense` as it connects too, since one older can't read a
+`Chemosense`, and to one that doesn't the node answers such an ask
+itself as `<machine>'s link here is too old to carry a chemosense`.
+A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A link says `runs` as it connects too,
@@ -1882,8 +1950,10 @@ of the holder named, join as before. A session
 that runs among others in one pi host, whose presence says `hosted`
 (`host`, the host's own key, and `conversation`, the id that outlives
 the host's restarts), says its `host` and `conversation` too, and is
-never `held`: its process is the host's, which many share, so the
-host's holder is none of its own. A part of `hosted` it can't read is
+`held` by no process of its own: its process is the host's, which
+many share, so the host's holder is none of its own. It says `held`
+only where a hold here joins it by its command or tends it (A
+Session's Tender). A part of `hosted` it can't read is
 left out, as is all of it where the presence names as its `machine`
 the machine that reads it (A Link). Its `attach` is
 `mycelium --realm REALM attach --host HOST
@@ -2119,6 +2189,22 @@ over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
 share among them; a key in it that a reader doesn't know is passed
 over. Counts made before a clock was set back move no rate.
+Its `takes_hyph` is true where the reader its node's build reads a
+record's id by (`is_quest` in `src/share/ledger.rs`) takes a
+hypha's id under `HYPH` as it takes a quest's under `QEST`. The
+node asks that reader itself, as it gathers what it measures from
+at each measure, and no configuration sets it. It is absent where
+the reader takes none, and from every measure that is not the
+node's own: the end of a link that measures for a node that gives
+it no answer says nothing of it, since the build it would answer
+for is its own, which may be newer than its node's. Whoever would
+write a machine an id under `HYPH`, or rename a record there to
+one, reads it of that machine first, and of a machine in reach: a
+machine that says nothing, or says any word but true, is read as
+no, as a node built before the word is, and one out of reach says
+what it said last, which may be another build's. A machine's record
+put back as ready over a new link says none until its node says the
+machine again.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -3479,7 +3565,8 @@ its last line, and never a word the machine said. The keys are
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
-`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`starts_under`, `state`, `stops_and_starts`, `taken`,
+`takes_hyph`, `talked`,
 `unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
 something and
 is in a shape the node doesn't read or is past reading;
@@ -11188,8 +11275,8 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by", "quest", "names",
-"temporary", "untemporary"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "asked_on", "quest",
+"names", "temporary", "untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
 `"quest"` only where it runs for one, `"names"` the quest its asker
@@ -11198,6 +11285,15 @@ was told as its `TMPDIR`, only on the machine running it, and
 `"untemporary"`, why, where that folder was refused there or no
 quest was proved for the session asking here, and `"asked_by"`
 only where the person's run was sent to a worker machine as an agent's,
+and `"asked_on"` only on a machine a run or an act was handed on to
+for another: `"from"` is the machine this node's link proved it came
+from, and `"asked_on"` is that machine's word of the worker it handed
+it on for, kept only in a machine's name's shape and proved by
+nothing here. A node says `asked_on` of a run only as it hands on one
+it took from a worker it dialled, naming that worker as its own link
+proved it, never what the worker said; it keeps none that a run asked
+at its socket says, and a node from before the word reads past it,
+so its record keeps `"from"` alone, as before,
 then `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}` where its asker let go. A word of `"command"`
 past 512 bytes, such as a lent job's script, is kept as its first 512
@@ -11209,7 +11305,11 @@ that finds `runs.jsonl` past 64 MiB sets it aside whole as
 `runs.jsonl.1`, in place of any set aside before, and begins a new
 file, so whoever reads the record reads `runs.jsonl.1` and then
 `runs.jsonl`, and what was set aside twice is gone. A file that
-can't be set aside is kept on in, and the node logs why.
+can't be set aside is kept on in, and the node logs why. One set
+aside is let go by its age too: a line kept more than 14 days after
+`runs.jsonl.1` was last written removes it, and the log says so with
+its age, so a record a slow writer set aside doesn't wait on the next
+64 MiB to go.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 

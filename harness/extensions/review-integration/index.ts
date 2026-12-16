@@ -66,6 +66,7 @@ import {
 } from "./engine.ts";
 import { guardPublishes } from "./guard-publish.ts";
 import { watchQueued } from "./queued.ts";
+import { refuseShellPosts } from "./shell-posts.ts";
 import { settleModule } from "./tools/ask-tool.ts";
 import { watchWithdrawals } from "./tools/draft-approved.ts";
 import {
@@ -417,6 +418,9 @@ export default function reviewIntegration(pi: ExtensionAPI) {
 	registerDraftTool(stoppable);
 	registerOfferTool(stoppable);
 	hearTypedWords(pi);
+	// A comment or a review typed in the shell is held to the same rule
+	// as one a tool would post (shell-posts.ts).
+	refuseShellPosts(pi);
 
 	const api: ReviewSubstrateApi = {
 		registerProvider(provider: ReviewProvider) {

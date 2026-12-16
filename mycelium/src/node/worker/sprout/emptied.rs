@@ -18,7 +18,7 @@ use crate::store::Store;
 /// what that start would name but the machine, so placement holds it
 /// to the cloud machines as it does any work asked on one being
 /// emptied ([`placement::asked_on`]).
-fn unnamed(asked: &Sprouting) -> Work {
+pub(super) fn unnamed(asked: &Sprouting) -> Work {
     Work {
         needs: asked.needs.clone(),
         prefers: Vec::new(),
@@ -29,6 +29,35 @@ fn unnamed(asked: &Sprouting) -> Work {
             kind: FenceKind::Fence,
             from: FenceFrom::Spawn,
         }),
+    }
+}
+
+/// The machine placement would choose now for `work`, a lane's
+/// before its start names a machine ([`unnamed`]), among this
+/// machine and the worker machines beside it that a sprout here may
+/// name ([`Known::worker_machines`]); none where no machine takes
+/// it now. Weighed and kept nowhere: the lane's own start names the
+/// machine answered, and is counted as it is placed.
+///
+/// # Errors
+///
+/// Where which machine made this one can't be read ([`Known::of`]).
+pub(super) fn placed<S: Store>(shared: &Shared<S>, work: &Work) -> Result<Option<String>, String> {
+    let this = &shared.machine;
+    let may_name = Known::of(shared, Asks::Sprout)?.worker_machines(shared);
+    let passed: Vec<Miss> = (shared.store.machines().into_iter())
+        .filter(|one| one.name != *this && !may_name.contains(&one.name))
+        .map(|one| Miss {
+            machine: one.name,
+            because: vec![Because::Unreachable],
+        })
+        .collect();
+    let fence = Some(Kind::Fence);
+    let ground = (fence, held_screen(fence), &Admits::All);
+    let (record, _) = shared.weigh(work, Counts::Never, ground, &passed);
+    match record.decision.placement {
+        Placement::Placed { machine, .. } => Ok(Some(machine)),
+        Placement::Pending { .. } | Placement::Refused { .. } => Ok(None),
     }
 }
 
@@ -86,20 +115,9 @@ pub(super) fn sent_on<S: Store>(
              and that one is being emptied: ask again once {hold}'s session has moved"
         )
     })?;
-    let may_name = Known::of(shared, Asks::Sprout)?.worker_machines(shared);
-    let passed: Vec<Miss> = (shared.store.machines().into_iter())
-        .filter(|one| one.name != *this && !may_name.contains(&one.name))
-        .map(|one| Miss {
-            machine: one.name,
-            because: vec![Because::Unreachable],
-        })
-        .collect();
-    let fence = Some(Kind::Fence);
-    let ground = (fence, held_screen(fence), &Admits::All);
-    let (record, _) = shared.weigh(&work, Counts::Never, ground, &passed);
-    match record.decision.placement {
-        Placement::Placed { machine, .. } => Ok((Begins::OwnBeside(machine), true)),
-        Placement::Pending { .. } | Placement::Refused { .. } => Err(format!(
+    match placed(shared, &work)? {
+        Some(machine) => Ok((Begins::OwnBeside(machine), true)),
+        None => Err(format!(
             "{this} is being emptied and no machine beside it that a sprout on it may \
                  name takes a lane now, so {hold} sprouts nothing: ask again once one does, \
                  or once its session has moved"

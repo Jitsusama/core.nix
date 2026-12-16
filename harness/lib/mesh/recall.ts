@@ -127,6 +127,17 @@ const SHORTEST_PART = 3;
  */
 const SHARE_HELD = 0.5;
 
+/**
+ * How many of a need's things a passage says for a lower bar to hold
+ * it, and that bar: a cell that says what it lacks in eight or more
+ * words is held by no one passage at half their weight, so every
+ * recall no record held on 16 December was of seven things or more.
+ * Four things together is no shared word, and under this bar the same
+ * day's passages said two or three things of unrelated work.
+ */
+const MANY_SAID = 4;
+const SHARE_MANY = 0.4;
+
 /** The fewest things of a need a passage says, where the need names several. */
 const FEWEST_WORDS = 2;
 
@@ -259,7 +270,9 @@ export function recalled(
 			.flatMap((one) => best(one, units, finders, weight))
 			.filter(
 				(one) =>
-					one.line.says.length >= fewest && one.sum / whole >= SHARE_HELD,
+					one.line.says.length >= fewest &&
+					one.sum / whole >=
+						(one.line.says.length >= MANY_SAID ? SHARE_MANY : SHARE_HELD),
 			)
 			.sort((a, b) => b.weight - a.weight || newer(a.line, b.line));
 		const top = weighed[0];

@@ -59,6 +59,7 @@ import {
 	RESTART_ASK,
 	type RestartAsk,
 } from "../../../lib/internal/session/park.ts";
+import { NAMING_TAKEN_BACK } from "../../../lib/internal/session/record-named.ts";
 import {
 	answerRestartCarries,
 	quitsToStartAgain,
@@ -980,6 +981,10 @@ describe("a room's seat that stays on the code it runs", () => {
 
 	it("stays, and takes back what it named, where its folder went while its node was asked", async () => {
 		const room = seat({ spreadMs: MINUTE });
+		// Each naming taken back, as the bus carried it: the command that
+		// carries its record on went with it, to be named again.
+		const takenBack: unknown[] = [];
+		room.events.on(NAMING_TAKEN_BACK, (data) => takenBack.push(data));
 		room.gate.hold = true;
 		room.follower?.consider(true);
 		await until("its node to be asked", () => room.order.includes("name"));
@@ -1002,6 +1007,7 @@ describe("a room's seat that stays on the code it runs", () => {
 			"take back",
 			"disarm",
 		]);
+		expect(takenBack).toEqual([{ session: SESSION }, { session: SESSION }]);
 		expect(room.whys()).toEqual([
 			"another harness is laid, and the folder it runs in is gone, where a start made again would begin, so it keeps the code it runs",
 		]);

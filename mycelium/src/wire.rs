@@ -75,6 +75,8 @@ mod taking;
 pub use taking::Taking;
 mod tell;
 pub use tell::Tell;
+mod tends;
+pub use tends::Tends;
 mod typed;
 pub use typed::Typed;
 mod unattended;
@@ -745,6 +747,10 @@ pub enum Request {
         /// The session it serves.
         session: String,
     },
+    /// A tender's word that it tends a session a pi host here holds,
+    /// from the hold it runs in, kept while the connection stays open
+    /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
+    Tends(Tends),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -854,6 +860,11 @@ pub enum Request {
         /// say is handed none.
         #[serde(default)]
         entries_as: bool,
+        /// Whether the link carries a chemosense asked of the machine
+        /// it reaches ([`Chemosense`]), which one older than that
+        /// can't read; a link that doesn't say is handed none.
+        #[serde(default)]
+        chemosense: bool,
     },
     /// This machine's own health as its health daemon says it, now and
     /// then each time a word moves, for as long as the connection stays:
@@ -1180,18 +1191,6 @@ pub struct Start {
     #[serde(default, skip_serializing_if = "Behind::nobody")]
     pub behind: Behind,
 }
-
-/// Whether `said` is a SHA-256 as these words write one: 64 lowercase
-/// hex digits.
-fn is_a_hash(said: &str) -> bool {
-    said.len() == HASH_DIGITS
-        && said
-            .bytes()
-            .all(|digit| matches!(digit, b'0'..=b'9' | b'a'..=b'f'))
-}
-
-/// How many hex digits a SHA-256 is written in.
-const HASH_DIGITS: usize = 64;
 
 /// The words of one thing said key by key, each kept as often as it
 /// was said, and what they make once all are read ([`OrNone`]).
@@ -1640,6 +1639,16 @@ pub struct Run {
     /// run that names no command, as for [`Self::act`], and runs nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fed: Option<Box<crate::run::fed::Fed>>,
+    /// The worker the node that hands this run on took it from, where
+    /// it hands on one a worker it dialled asked: that node's own
+    /// word, which the link that carries it proves nothing of. The
+    /// machine that hears it keeps it beside `from` in its record of
+    /// runs, only in a machine's name's shape, and steers nothing by
+    /// it. Left out where none, so a run is read as it was, and a
+    /// node or an end from before the word reads past it. Only a node
+    /// handing on its worker's run says it: one asked here keeps none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asked_on: Option<String>,
 }
 
 /// Who asks a run: the person, or an agent and the fence it runs in.
@@ -2251,6 +2260,8 @@ pub enum Response {
     Joined,
     /// The spawner said, registered for its session.
     Spawned,
+    /// The session is tended until its tender hangs up.
+    Tends,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
@@ -2636,7 +2647,9 @@ mod tests {
     mod made_said;
     mod regrow;
     mod relayed_ended;
+    mod runs;
     mod senses;
+    mod spawned;
     mod steer;
     mod watch;
 
@@ -2693,37 +2706,6 @@ mod tests {
         ] {
             assert!(answered(unread.clone()).is_err(), "unread: {unread}");
         }
-    }
-
-    // Followup 507(b): a run a node recast, saying who asked it, is read
-    // and written as PROTOCOL.md says, so a node clearing it has it to
-    // clear, and a run that says nothing of it is written as before it was
-    // said.
-    #[test]
-    fn a_run_saying_who_asked_it_reads_and_writes_as_said() {
-        let said = r#"{"Run":{"work":{},"command":["true"],"by":{"Agent":"fence"},"from":"tern","asked_by":"Person"}}"#;
-        let request = serde_json::from_str::<Request>(said).expect("a run reads");
-        let Request::Run(run) = &request else {
-            panic!("a run: {request:?}");
-        };
-        assert_eq!(run.asked_by, Some(By::Person), "{said}");
-        assert_eq!(run.by, Some(By::Agent(Kind::Fence)), "{said}");
-        let written = serde_json::to_string(&request).expect("a run writes");
-        assert!(written.contains(r#""asked_by":"Person""#), "{written}");
-        assert_eq!(
-            serde_json::from_str::<Request>(&written).expect("it reads back"),
-            request
-        );
-        let plain = Run {
-            asked_by: None,
-            ..run.clone()
-        };
-        assert!(
-            !serde_json::to_string(&plain)
-                .expect("a run writes")
-                .contains("asked_by"),
-            "a run no node recast says nothing of it"
-        );
     }
 
     #[test]
@@ -3065,25 +3047,6 @@ mod tests {
             read.map_err(|error| error.to_string()),
             Ok(answer.to_owned()),
             "and its answer is the recall's own, whole"
-        );
-    }
-
-    #[test]
-    fn a_spawner_is_said_and_answered_as_the_protocol_writes_it() {
-        let said = r#"{"Spawned":{"pid":82,"started":5,"session":"s-one"}}"#;
-        assert_eq!(
-            serde_json::from_str::<Request>(said).expect("a spawner's word reads"),
-            Request::Spawned {
-                pid: 82,
-                started: 5,
-                session: "s-one".to_owned(),
-            },
-            "{said}"
-        );
-        assert_eq!(
-            serde_json::to_string(&Response::Spawned).expect("its answer writes"),
-            r#""Spawned""#,
-            "the answer is the bare word"
         );
     }
 

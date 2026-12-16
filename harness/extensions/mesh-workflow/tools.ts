@@ -618,7 +618,7 @@ export function registerTools(
 
 	pi.registerTool({
 		...sproutTool(),
-		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
+		execute: async (id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.
 			const at = local();
@@ -629,7 +629,7 @@ export function registerTools(
 				at?.peer.signature,
 				undefined,
 				signal,
-				await seatOf(ctx),
+				await seatOf(ctx, id),
 			);
 		},
 	});

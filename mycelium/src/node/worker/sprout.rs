@@ -31,6 +31,7 @@ mod emptied;
 mod ends_with;
 mod lanes;
 pub(super) mod maker;
+mod placed;
 pub(super) mod regrow;
 mod within;
 
@@ -96,7 +97,7 @@ pub(super) async fn sprout<S: Store>(
         Some(on_its_maker) => on_its_maker,
         None => begins(shared, &hold, asked)?,
     };
-    let (begins, sent_on) = emptied::sent_on(shared, &hold, asked, begins)?;
+    let (begins, sent_on) = placed::sent_on(shared, &hold, asked, begins)?;
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
     let fence = match maker::fenced(shared, &begins) {
         Some(strict) => strict,

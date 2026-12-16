@@ -41,8 +41,16 @@
 # lines typed on their own machine (node/sensed/machines.rs). So the
 # maker says each such word in the source and opens a row for it, and
 # then holds what is asked open and unread: nothing here reads another
-# machine's record, and nothing typed here is told there, since the
-# made machine's own table opens only its own word.
+# machine's record.
+#
+# What is typed here stays here. A maker's node tells a machine it
+# made any unit its table names, the made machine's own table being
+# the only judge of what it asks, and that table is the made machine's
+# sessions' to change. So this machine's own word is said to stay
+# (`stays`, senses.nix): its node answers a unit beneath it shut to
+# every machine it made, whatever fence is said, and keeps nothing of
+# it for one. The words said for other machines are never among those
+# that stay, or their nodes would be refused their own.
 {
   config,
   lib,
@@ -169,6 +177,10 @@ in
       };
     };
   };
+
+  # This machine's own word stays: a line typed here is told to no
+  # machine this one made.
+  stays = lib.mkIf said { typed = [ word ]; };
 
   # Whether a cell may sense a line typed to a session read here.
   sensed = lib.any read ofTyped;
