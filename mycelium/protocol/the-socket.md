@@ -9966,8 +9966,9 @@ word, and each machine that takes it from there passes it no further.
 
 How a take went is each machine's own to say, so that whether a build is
 good for every worker machine is read from the machines themselves. Any
-machine a link proves may ask it: `{"Stood": {"machine"}}` at a node's
-socket, which `mycelium stood MACHINE` asks, answers for the node's own
+machine a link proves may ask it, and so may one the asked machine's
+node dialled by a provider's program: `{"Stood": {"machine"}}` at a
+node's socket, which `mycelium stood MACHINE` asks, answers for the node's own
 machine from what it kept, and for another as that machine's node
 answers over the link reaching it (`Stood`, A Link), whole or not at
 all. A session on a worker machine, which has no node socket, asks the
