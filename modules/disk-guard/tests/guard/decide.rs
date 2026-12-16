@@ -345,6 +345,8 @@ fn upkeep_comes_round_every_six_hours_when_the_machine_can_spare_it() {
     now.spare = true;
     now.upkept = None;
     assert_eq!(decide(&now), Decision::Upkeep);
+    now.upkept = Some(now.now + HOUR);
+    assert_eq!(decide(&now), Decision::Upkeep, "one dated an hour ahead");
 }
 
 fn awake_for(seconds: f64) -> Awake {

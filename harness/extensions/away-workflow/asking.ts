@@ -60,7 +60,7 @@ const FENCED = /^(```|~~~)[^\n]*\n[\s\S]*?^\1[^\n]*$/gm;
 
 /** What a mark says when its reply needs nothing: no ask at all. */
 const NOTHING =
-	/^(?:nothing|none|n\/a|no)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now))*[.!]?$/i;
+	/^(?:nothing|none|n\/a|no)(?:\s+(?:yet|more|else|new|now|further|here|at all|for now|right now))*[.!]?$/i;
 
 /** A flat nothing: the word, with at most how flat it is. */
 const FLAT =
@@ -69,10 +69,12 @@ const FLAT =
 /**
  * A nothing for now: the word, with how far it reaches or whose it
  * is. It asks nothing in this reply and leaves an earlier ask
- * standing.
+ * standing. "Nothing new" is one: of sixty asks read from the week
+ * to 15 December 2026, six opened so and went on to list what
+ * already stood.
  */
 const FOR_NOW =
-	/^(?:nothing|none)(?:\s+(?:yet|more|else|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
+	/^(?:nothing|none)(?:\s+(?:yet|more|else|new|now|further|here|at all|for now|right now|needed|from you|from me|from this session))*/i;
 
 /**
  * A nothing that says whose it is: its session's own. On 15 December

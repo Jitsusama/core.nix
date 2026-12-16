@@ -490,9 +490,11 @@ describe("the quest tool on a machine with a node to ask", () => {
 	});
 
 	/**
-	 * A room: a node at a worker socket the machine names, and its asks.
-	 * It answers for the one quest, says nothing at all, or is a node
-	 * from before the ask.
+	 * A room: a node at a worker socket the machine names, and its asks
+	 * about quests. It answers for the one quest, says nothing at all, or
+	 * is a node from before the ask. What a quest's making asks of its
+	 * session's start is no ask about a quest: it is told the start is
+	 * not known, and is not kept.
 	 */
 	async function room(node: "answers" | "silent" | "older" = "answers") {
 		const asked: unknown[] = [];
@@ -503,6 +505,10 @@ describe("the quest tool on a machine with a node to ask", () => {
 				const ask = JSON.parse(line.trim()) as {
 					Hyphae: { quest: string; document?: string };
 				};
+				if (!("Hyphae" in ask)) {
+					client.write(`${JSON.stringify({ Err: "no start is known" })}\n`);
+					return;
+				}
 				asked.push(ask);
 				if (node === "silent") return;
 				const said =

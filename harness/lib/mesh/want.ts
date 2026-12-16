@@ -23,6 +23,7 @@
 import {
 	ASKED_CHARS,
 	askFrom,
+	firstSinceOf,
 	oneLine,
 	onlyShows,
 	type WantAsk,
@@ -82,6 +83,14 @@ export interface Want {
 	 * you:".
 	 */
 	readonly answer?: true;
+	/**
+	 * When its ask first stood, as an ISO time earlier than `since`,
+	 * where the person's words ended it and it was asked again: `since`
+	 * is then that asking's start, by which the want is known, and this
+	 * is how long the ask has waited in all. Absent where it never
+	 * stood before, and from older harnesses.
+	 */
+	readonly firstSince?: string;
 }
 
 /**
@@ -116,6 +125,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		typeof one.asked === "string" && one.asked.length <= ASKED_CHARS
 			? wholeAsk(one.asked, said)
 			: undefined;
+	const firstSince = firstSinceOf(one.firstSince, began);
 	return {
 		id: wantId(one.kind, began),
 		kind: one.kind,
@@ -125,6 +135,7 @@ export function wantFrom(value: unknown): Want | undefined {
 		...(ask ? { ask } : {}),
 		...(one.held === true ? { held: true as const } : {}),
 		...(one.answer === true ? { answer: true as const } : {}),
+		...(firstSince === undefined ? {} : { firstSince }),
 	};
 }
 

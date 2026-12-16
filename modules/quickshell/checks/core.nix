@@ -1382,8 +1382,8 @@ in
     pkgs.runCommandLocal "a-long-name-reads-at-one-pace" { } ''
       cp ${../tests/reading.qml} reading.qml
       ${copied [
+        "Crumbs.js"
         "Measures.js"
-        "Reading.js"
       ]}
       export HOME=$TMPDIR LANG=C.UTF-8 QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen
       export FONTCONFIG_FILE=${noFonts}

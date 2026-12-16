@@ -184,14 +184,14 @@ const NOT_A_LINK: &str = "and what stands there is no link, so kestrel says noth
                           leads to the harness's build, by --harness-link or \
                           MYCELIUM_HARNESS_LINK in its unit";
 
-/// What it says after that where the link there leads to `leads`
-/// and nothing stands there.
-fn leads_nowhere(leads: &str) -> String {
+/// What it says after that where the link there leads by `hop`, its
+/// first, to nothing that stands.
+fn leads_nowhere(hop: &str) -> String {
     format!(
-        "and the link leads to {leads}, where nothing stands, so kestrel says nothing of what \
-         its sessions start under until something does; lay the build where it leads, point \
-         the link at the harness's build, or tell the node another by --harness-link or \
-         MYCELIUM_HARNESS_LINK in its unit"
+        "and the link leads by \"{hop}\" to nothing that stands, so kestrel says nothing of \
+         what its sessions start under until it does; lay the build where that way ends, \
+         point the link at the harness's build, or tell the node another by --harness-link \
+         or MYCELIUM_HARNESS_LINK in its unit"
     )
 }
 
@@ -356,6 +356,7 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     std::os::unix::fs::symlink(fourth.join("plain/build"), &aimed).expect("a link laid");
     let aimed = aimed.to_str().expect("a path of plain words");
     let node = started_with(fourth, &[], Some(("MYCELIUM_HARNESS_LINK", aimed)));
+    let says = starts_under(fourth);
     drop(node);
     let stands = format!("mycelium: kestrel's node is told {aimed} {LINK_TAKEN}");
     assert_eq!(
@@ -363,6 +364,9 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
         1,
         "a link whose target can't be reached stands, and is said as taken"
     );
+    assert_eq!(says, Value::Null, "a build not reached says nothing");
+    let why = "can't be read: Not a directory (os error 20)";
+    assert_eq!(said(fourth, why), 1, "and a measure says why, once");
 }
 
 // A node told a link that stands and leads to nothing that stands
@@ -400,9 +404,11 @@ fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_onc
     drop(node);
 }
 
-// Where a link leads is said in the link's own words: one laid to a
-// name beside it is said by that name, and by no path the node made
-// of it.
+// Where a link leads is said in the link's own words, by its first
+// hop: one laid to a name beside it is said by that name, and by no
+// path the node or a measure made of it, and one that leads to
+// nothing through a second link is said by that link's name, never
+// as a place where nothing stands.
 #[test]
 fn a_link_that_leads_to_nothing_is_said_with_where_it_leads_as_the_link_says_it() {
     let home = tempfile::tempdir().expect("a home");
@@ -411,7 +417,9 @@ fn a_link_that_leads_to_nothing_is_said_with_where_it_leads_as_the_link_says_it(
     std::os::unix::fs::symlink(&beside, &link).expect("a link to a name beside it");
     let link = link.to_str().expect("a path of plain words");
     let node = started_with(home.path(), &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+    let says = starts_under(home.path());
     drop(node);
+    assert_eq!(says, Value::Null, "a link to nothing says nothing");
     let nowhere = leads_nowhere(&beside);
     let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {nowhere}");
     assert_eq!(
@@ -421,7 +429,26 @@ fn a_link_that_leads_to_nothing_is_said_with_where_it_leads_as_the_link_says_it(
     );
     let made = home.path().join(&beside);
     let made = made.to_str().expect("a path of plain words");
-    assert_eq!(said(home.path(), made), 0, "and by no path made of them");
+    assert_eq!(
+        said(home.path(), made),
+        0,
+        "and by no path made of them, at the start or at a measure"
+    );
+
+    let other = tempfile::tempdir().expect("a home");
+    let chained = other.path().join("current");
+    std::os::unix::fs::symlink("second", &chained).expect("a link to a second link");
+    std::os::unix::fs::symlink(&beside, other.path().join("second")).expect("the second link");
+    let chained = chained.to_str().expect("a path of plain words");
+    let node = started_with(other.path(), &[], Some(("MYCELIUM_HARNESS_LINK", chained)));
+    drop(node);
+    let through = leads_nowhere("second");
+    let through = format!("mycelium: kestrel's node is told {chained} {LINK_TAKEN}, {through}");
+    assert_eq!(
+        ended(other.path(), &through),
+        1,
+        "a way that ends at nothing past a second link is said by its first hop"
+    );
 }
 
 /// A folder shut to every account, opened to its own again once its

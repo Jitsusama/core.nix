@@ -1,0 +1,487 @@
+//! google-senses, the program the calendar's reader runs: it asks
+//! google's daemon for the meetings it holds, says each wanted unit as
+//! times, counts and fixed words, and says nothing of an account the
+//! machine didn't declare. A stand-in answers as the daemon on a socket
+//! made here.
+
+use std::io::{BufRead, BufReader, Write};
+use std::os::unix::net::UnixListener;
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::mpsc::{self, Receiver};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+use serde_json::{Value, json};
+
+/// An hour, in milliseconds.
+const HOUR: i64 = 3_600_000;
+
+/// The account the machine declares.
+const DECLARED: &str = "someone@work.example";
+
+/// A folder of this test's own, gone once it's dropped.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        static MADE: AtomicU32 = AtomicU32::new(0);
+        let folder = std::env::temp_dir().join(format!(
+            "google-senses-{}-{}",
+            std::process::id(),
+            MADE.fetch_add(1, Ordering::Relaxed)
+        ));
+        let _ = std::fs::remove_dir_all(&folder);
+        std::fs::create_dir_all(folder.join("state")).expect("a folder for the test");
+        Self(folder)
+    }
+
+    fn socket(&self) -> PathBuf {
+        self.0.join("google.sock")
+    }
+
+    fn state(&self) -> PathBuf {
+        self.0.join("state")
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn now() -> i64 {
+    let since = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a clock past 1970");
+    i64::try_from(since.as_millis()).expect("a time that fits")
+}
+
+/// A stand-in for google's daemon at `socket`, which answers the one
+/// ask it is sent with `answer` under the ask's own id, and hands on
+/// what it was asked.
+fn daemon(socket: &Path, answer: Value) -> Receiver<Value> {
+    let listener = UnixListener::bind(socket).expect("google's socket is made");
+    let (heard, asked) = mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut line = String::new();
+        let _ = BufReader::new(&stream).read_line(&mut line);
+        let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
+        let mut answer = answer;
+        answer["id"] = ask["id"].clone();
+        // A line of its own first, as a daemon telling a watch would.
+        let _ = writeln!(stream, "{}", json!({"id": "another", "records": []}));
+        let _ = writeln!(stream, "{answer}");
+        let _ = heard.send(ask);
+    });
+    asked
+}
+
+/// A meeting's record of `kind`, as the daemon tells one, planted with
+/// words no reading may hold.
+fn record(kind: &str, id: &str, start: i64, end: i64) -> Value {
+    json!({"key": format!("{kind}:{id}"), "kind": kind, kind: {
+        "id": id, "title": "planted title", "start": start, "end": end, "allDay": false,
+        "answer": "yes", "guestsCounted": 2, "place": "planted place",
+        "about": "planted words", "link": "https://planted.example/call",
+        "organizer": {"name": "planted holder", "email": "holder@planted.example"},
+        "guests": [{"name": "planted guest", "email": "guest@planted.example"}],
+    }})
+}
+
+/// The account's record, standing `standing` and signed in as `address`.
+fn account(standing: &str, address: Option<&str>) -> Value {
+    json!({"key": "account:google", "kind": "account",
+           "account": {"standing": standing, "address": address, "unread": 3}})
+}
+
+/// What the daemon answers: `records`, read at `read`.
+fn answer(records: &[Value], read: Option<i64>) -> Value {
+    json!({"records": records, "read": read, "sources": {"google": "ready"}})
+}
+
+/// google-senses run with `args`, `wanted` on its input and what
+/// `surroundings` sets.
+fn run(args: &[&str], wanted: &[&str], surroundings: &[(&str, &Path)]) -> Output {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_google-senses"));
+    command
+        .args(args)
+        .env_remove("MYCELIUM_ACCOUNT")
+        .env_remove("STATE_DIRECTORY")
+        .env_remove("XDG_RUNTIME_DIR")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (name, value) in surroundings {
+        command.env(name, value);
+    }
+    let mut child = command.spawn().expect("google-senses starts");
+    let mut input = child.stdin.take().expect("its input");
+    for unit in wanted {
+        writeln!(input, "{}", json!({"unit": unit, "fields": {}})).expect("a unit is wanted");
+    }
+    drop(input);
+    child.wait_with_output().expect("google-senses ends")
+}
+
+/// google-senses reading `wanted` of the calendar `work` from the
+/// daemon in `folder`, as its unit runs it.
+fn read(folder: &Folder, wanted: &[&str]) -> Output {
+    let socket = folder.socket();
+    run(
+        &["read", "work", socket.to_str().expect("a plain path")],
+        wanted,
+        &[
+            ("MYCELIUM_ACCOUNT", Path::new(DECLARED)),
+            ("STATE_DIRECTORY", &folder.state()),
+        ],
+    )
+}
+
+/// Each line `output` said, as JSON.
+fn lines(output: &Output) -> Vec<Value> {
+    wrote(output)
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("a line of JSON"))
+        .collect()
+}
+
+/// What it wrote to its output.
+fn wrote(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+/// What it wrote to its error output.
+fn erred(output: &Output) -> String {
+    String::from_utf8_lossy(&output.stderr).into_owned()
+}
+
+#[test]
+fn each_wanted_unit_is_said_from_the_daemons_meetings_and_no_word_of_one() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at + HOUR, at + 2 * HOUR),
+        record(
+            "held",
+            "weekly_20261209T150000Z",
+            at - 3 * HOUR,
+            at - 2 * HOUR,
+        ),
+        account("ready", Some("Someone@Work.Example")),
+    ];
+    let asked = daemon(&folder.socket(), answer(&records, Some(at - 5000)));
+    let wanted = [
+        "calendar/work/events",
+        "calendar/work/events/ABC123",
+        "calendar/work/events/WEEKLY/20261209.150000",
+        "calendar/work/events/NEVER",
+        "calendar/home/events",
+    ];
+    let output = read(&folder, &wanted);
+    assert!(
+        output.status.success(),
+        "it ended {:?}: {}",
+        output.status,
+        erred(&output)
+    );
+    let ask = asked
+        .recv_timeout(Duration::from_secs(10))
+        .expect("it asked");
+    assert_eq!(ask["ask"], "list");
+    assert_eq!(ask["kind"], json!(["meeting", "held", "account"]));
+
+    let said = lines(&output);
+    assert_eq!(said.len(), 3, "the three units held are said: {said:?}");
+    assert_eq!(said[0]["unit"], wanted[0]);
+    assert_eq!(said[0]["fields"]["events"], 1);
+    assert_eq!(said[0]["fields"]["underway"], 0);
+    assert_eq!(said[0]["fields"]["soon"], 0);
+    let moved = said[0]["fields"]["moved"].as_str().expect("when it moved");
+    assert!(
+        moved.ends_with('Z') && moved.len() == 20,
+        "a time to the second: {moved}"
+    );
+    assert_eq!(said[1]["unit"], wanted[1]);
+    assert_eq!(said[1]["fields"]["state"], "coming");
+    assert_eq!(said[1]["fields"]["guests"], 2);
+    assert_eq!(said[1]["fields"]["answer"], "yes");
+    assert_eq!(said[2]["unit"], wanted[2]);
+    assert_eq!(said[2]["fields"]["state"], "over");
+
+    let marks = std::fs::read_to_string(folder.state().join("calendar.json")).expect("its marks");
+    for written in [wrote(&output), erred(&output), marks] {
+        let lower = written.to_lowercase();
+        assert!(
+            !lower.contains("planted") && !lower.contains("someone@"),
+            "a word of a meeting or the account was written: {written}"
+        );
+    }
+    let kept: Vec<_> = std::fs::read_dir(folder.state())
+        .expect("the state folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(kept, ["calendar.json"], "the marks alone are kept, whole");
+}
+
+#[test]
+fn a_second_round_reads_the_marks_the_first_kept() {
+    let folder = Folder::new();
+    let at = now();
+    let held = |read| {
+        let records = vec![
+            record("meeting", "abc123", at + HOUR, at + 2 * HOUR),
+            account("ready", Some(DECLARED)),
+        ];
+        answer(&records, Some(read))
+    };
+    let wanted = ["calendar/work/events", "calendar/work/events/ABC123"];
+    let _first_asked = daemon(&folder.socket(), held(at - 120_000));
+    let first = lines(&read(&folder, &wanted));
+    std::fs::remove_file(folder.socket()).expect("the first daemon's socket goes");
+    let _second_asked = daemon(&folder.socket(), held(at));
+    let second = lines(&read(&folder, &wanted));
+    assert_eq!(
+        first[0]["fields"]["moved"], second[0]["fields"]["moved"],
+        "nothing moved between the rounds, so when it last did holds"
+    );
+
+    // The meeting gone from what the daemon holds, a third says so.
+    std::fs::remove_file(folder.socket()).expect("the second daemon's socket goes");
+    let gone = answer(&[account("ready", Some(DECLARED))], Some(at));
+    let _third_asked = daemon(&folder.socket(), gone);
+    let third = lines(&read(&folder, &wanted));
+    assert_eq!(third[1]["fields"], json!({"state": "gone"}));
+    assert_ne!(first[0]["fields"]["moved"], third[0]["fields"]["moved"]);
+}
+
+#[test]
+fn the_marks_are_never_written_through_a_link_left_in_their_folder() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at + HOUR, at + 2 * HOUR),
+        account("ready", Some(DECLARED)),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at)));
+    let another = folder.0.join("another");
+    std::fs::write(&another, "another's own").expect("a file of another's");
+    let partial = folder.state().join("calendar.partial");
+    std::os::unix::fs::symlink(&another, &partial).expect("a link is left");
+
+    let output = read(&folder, &["calendar/work/events"]);
+
+    assert!(output.status.success(), "{}", erred(&output));
+    assert_eq!(
+        std::fs::read_to_string(&another).expect("another's file"),
+        "another's own",
+        "the marks went through the link"
+    );
+    let marks = std::fs::symlink_metadata(folder.state().join("calendar.json"))
+        .expect("the marks are kept");
+    assert!(marks.file_type().is_file(), "the marks are a link");
+    assert!(!partial.exists(), "the file written first is left behind");
+}
+
+#[test]
+fn nothing_is_said_of_an_account_the_machine_didnt_declare_or_one_unheard() {
+    let at = now();
+    let meeting = || record("meeting", "abc123", at + HOUR, at + 2 * HOUR);
+    for (records, read, why) in [
+        (
+            vec![meeting(), account("ready", Some("another@home.example"))],
+            Some(at),
+            "isn't the one declared",
+        ),
+        (
+            vec![meeting(), account("ready", None)],
+            Some(at),
+            "isn't the one declared",
+        ),
+        (
+            vec![meeting(), account("signedOut", Some(DECLARED))],
+            Some(at),
+            "no account is signed in",
+        ),
+        (
+            vec![meeting(), account("none", Some(DECLARED))],
+            Some(at),
+            "no account is signed in",
+        ),
+        (vec![meeting()], Some(at), "says nothing of the account"),
+        (
+            vec![meeting(), account("ready", Some(DECLARED))],
+            None,
+            "hasn't heard Google",
+        ),
+    ] {
+        let folder = Folder::new();
+        let _asked = daemon(&folder.socket(), answer(&records, read));
+        let output = read_units(&folder);
+        assert_eq!(output.status.code(), Some(75), "{why}: {}", erred(&output));
+        assert_eq!(wrote(&output), "", "{why}: something was said");
+        assert!(erred(&output).contains(why), "{why}: {}", erred(&output));
+        assert!(!erred(&output).contains('@'), "an address was written");
+        assert!(
+            !folder.state().join("calendar.json").exists(),
+            "{why}: marks were kept of what wasn't read"
+        );
+    }
+}
+
+/// google-senses asked for the calendar and its one meeting.
+fn read_units(folder: &Folder) -> Output {
+    read(
+        folder,
+        &["calendar/work/events", "calendar/work/events/ABC123"],
+    )
+}
+
+#[test]
+fn an_account_google_cant_be_reached_for_is_said_as_last_heard() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at - HOUR, at + HOUR),
+        account("unreachable", Some(DECLARED)),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at - 600_000)));
+    let said = lines(&read_units(&folder));
+    assert_eq!(said.len(), 2);
+    assert_eq!(said[0]["fields"]["underway"], 1);
+    assert_eq!(said[1]["fields"]["state"], "on");
+}
+
+#[test]
+fn a_daemon_that_doesnt_answer_is_unavailable() {
+    let folder = Folder::new();
+    let absent = read_units(&folder);
+    assert_eq!(absent.status.code(), Some(69), "{}", erred(&absent));
+    assert_eq!(wrote(&absent), "");
+
+    let _asked = daemon(&folder.socket(), json!({"error": {"code": "unknown-kind"}}));
+    let refused = read_units(&folder);
+    assert_eq!(refused.status.code(), Some(69), "{}", erred(&refused));
+    assert!(
+        erred(&refused).contains("refused the ask"),
+        "{}",
+        erred(&refused)
+    );
+
+    // One that hangs up with no answer of the ask's own id.
+    let hung = Folder::new();
+    let listener = UnixListener::bind(hung.socket()).expect("a socket");
+    std::thread::spawn(move || {
+        if let Ok((mut stream, _)) = listener.accept() {
+            let _ = BufReader::new(&stream).read_line(&mut String::new());
+            let _ = writeln!(stream, "{}", json!({"id": "another", "records": []}));
+        }
+    });
+    let output = read_units(&hung);
+    assert_eq!(output.status.code(), Some(69), "{}", erred(&output));
+    assert!(
+        erred(&output).contains("hung up before it answered"),
+        "{}",
+        erred(&output)
+    );
+}
+
+#[test]
+fn it_reads_only_as_its_unit_runs_it() {
+    let folder = Folder::new();
+    let socket = folder.socket();
+    let socket = socket.to_str().expect("a plain path");
+    let state = folder.state();
+    let declared = ("MYCELIUM_ACCOUNT", Path::new(DECLARED));
+    let kept = ("STATE_DIRECTORY", state.as_path());
+    for args in [
+        &["read", "work"][..],
+        &["read", "work", socket, "more"],
+        &["write", "work", socket],
+    ] {
+        let output = run(args, &[], &[declared, kept]);
+        assert_eq!(
+            output.status.code(),
+            Some(64),
+            "{args:?}: {}",
+            erred(&output)
+        );
+    }
+    // Typed bare it reads nothing and says how it is run.
+    let bare = run(&[], &[], &[declared, kept]);
+    assert_eq!(bare.status.code(), Some(0), "{}", erred(&bare));
+    assert!(
+        wrote(&bare).contains("google-senses read"),
+        "{}",
+        wrote(&bare)
+    );
+    let undeclared = run(&["read", "work", socket], &[], &[kept]);
+    assert_eq!(undeclared.status.code(), Some(78), "{}", erred(&undeclared));
+    assert!(
+        erred(&undeclared).contains("MYCELIUM_ACCOUNT"),
+        "{}",
+        erred(&undeclared)
+    );
+    let empty = run(
+        &["read", "work", socket],
+        &[],
+        &[("MYCELIUM_ACCOUNT", Path::new("")), kept],
+    );
+    assert_eq!(empty.status.code(), Some(78), "{}", erred(&empty));
+    let unkept = run(&["read", "work", socket], &[], &[declared]);
+    assert_eq!(unkept.status.code(), Some(78), "{}", erred(&unkept));
+    assert!(
+        erred(&unkept).contains("STATE_DIRECTORY"),
+        "{}",
+        erred(&unkept)
+    );
+}
+
+#[test]
+fn a_socket_named_from_the_runtime_folder_is_found_there() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![account("ready", Some(DECLARED))];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at)));
+    let output = run(
+        &["read", "work", "google.sock"],
+        &["calendar/work/events"],
+        &[
+            ("MYCELIUM_ACCOUNT", Path::new(DECLARED)),
+            ("STATE_DIRECTORY", &folder.state()),
+            ("XDG_RUNTIME_DIR", &folder.0),
+        ],
+    );
+    assert!(output.status.success(), "{}", erred(&output));
+    assert_eq!(lines(&output)[0]["fields"]["events"], 0);
+}
+
+#[test]
+fn what_is_wanted_must_be_a_unit_a_line() {
+    let folder = Folder::new();
+    let _asked = daemon(&folder.socket(), answer(&[], Some(now())));
+    let socket = folder.socket();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_google-senses"))
+        .args(["read", "work", socket.to_str().expect("a plain path")])
+        .env("MYCELIUM_ACCOUNT", DECLARED)
+        .env("STATE_DIRECTORY", folder.state())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("google-senses starts");
+    let mut input = child.stdin.take().expect("its input");
+    writeln!(input, "\n{}", json!({"fields": {}})).expect("a line is written");
+    drop(input);
+    let output = child.wait_with_output().expect("google-senses ends");
+    assert_eq!(output.status.code(), Some(65), "{}", erred(&output));
+    assert!(
+        erred(&output).contains("names no unit"),
+        "{}",
+        erred(&output)
+    );
+}

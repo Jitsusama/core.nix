@@ -3175,8 +3175,10 @@ Provider {
     // passing through where Desktop stands, so - climbs to the notices'
     // own place rather than a For You that may hold nothing of them.
     // "next", as Super+N with none on screen, is the next thing that needs
-    // him, opened as a letter (LetterPile.qml), so - climbs to For You,
-    // where it's listed among the rest. "needsYou", as Super+N on a thing
+    // him, opened as a letter (LetterPile.qml) inside Needs You, so its
+    // path says where it's filed and - climbs to where it's listed among
+    // the rest (E6N55C's brief, 2026-12-15: "For You › Needs You ›
+    // Receipts Filed by Trip"). "needsYou", as Super+N on a thing
     // that opens where it came from, is Needs You inside For You, where
     // what needs him now stands since For You went under its four menus.
     leadsInto: ["forYou", "notices", "onScreen", "next", "needsYou"]
@@ -3192,13 +3194,13 @@ Provider {
             return null;
         if (name === "forYou")
             return [waiting];
-        if (name === "next")
-            return [waiting, letters.place];
-        // For You is listed for it, as stepping into it lists it, since
+        // For You is listed for them, as stepping into it lists it, since
         // what Needs You holds is written as For You is listed (menuHolds)
         // and a walk only passes For You on its way.
-        if (name === "needsYou")
-            return [waiting, waitingRows().find(row => row.key === needsYouKey)];
+        if (name === "next" || name === "needsYou") {
+            const needs = waitingRows().find(row => row.key === needsYouKey);
+            return name === "next" ? [waiting, needs, letters.place] : [waiting, needs];
+        }
         const { holding } = latelyBands(Date.now());
         const desktop = keptNoticesRow("desktop", Lately.members(holding.desktop, one => one.who),
             { kind: "notice", source: "desktop" });
@@ -4849,6 +4851,8 @@ Provider {
             note: note,
             empty: Words.of(id).empty,
             nested: true,
+            // The path never folds the menu a thing is filed in (Crumbs.js).
+            keeps: true,
             // It regroups what For You listed in one run, so the catalogue
             // counts no step for it (Launcher.qml's catalogueWalked).
             regroups: true,

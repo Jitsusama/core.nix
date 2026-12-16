@@ -65,7 +65,7 @@
       touch $out
     '';
 
-  # The knock for a message to Joel is held by what holds the want bell:
+  # The knock for a notice that needs Joel is held by what holds the want bell:
   # held notices, his away mark, his locked screen and his keys an hour
   # still, where held notices alone held it; his safe word knocks whatever
   # holds, a knock held or one just made spending no burst of its; a

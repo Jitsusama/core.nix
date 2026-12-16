@@ -571,6 +571,7 @@ impl Guard {
             };
             self.upkeep_judged = Some((tick.wall, before));
             let kept = self.kept_unvouched(scan, report);
+            self.memory.upkeep_ran = Some(tick.wall);
             if let Some((upkept, unheard)) =
                 upkept_after(self.memory.upkept, (tick.wall, retry), before, kept)
             {

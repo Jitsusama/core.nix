@@ -9,7 +9,9 @@
 // what is only to read; the pile holds still while the launcher is open, a
 // newcomer joining at its end; ending a letter opens the next, and ]b and [b
 // step and leave it lying; only what can say all six parts opens as a
-// letter; and one whose session left out what led to it says so.
+// letter; and one whose session left out what led to it says so. Then
+// the head an opened letter says above its rows: what led to it, how it
+// stands and since when, and nothing a letter doesn't have.
 import QtQuick
 import "Letters.js" as Letters
 
@@ -28,10 +30,12 @@ QtObject {
     // them.
     readonly property var said: ({
             count: "{at} of {of}",
-            next: "{count} \u00b7 {chord} next",
+            onPath: "\u00b7 {count}",
+            next: "next",
             holds: "holds up {name}",
+            holdsOwn: "holds up its own work",
+            by: "with {names}",
             began: "began {ago}",
-            from: "{kind} \u00b7 from {from}",
             ledLeftOut: "{name} didn't say what led to this"
         })
 
@@ -112,12 +116,17 @@ QtObject {
             + "another a space apart",
             [chord, Letters.chordSaid([{ text: "g" }, { text: "t", after: true }]),
                 Letters.chordSaid(undefined)], ["Super+N", "g t", ""]);
-        check(failures, "said as the place says it, with the key that opens the next while "
-            + "one stands after it",
-            [Letters.countSaid(Letters.placed(first, "a"), said, chord),
-                Letters.countSaid(Letters.placed(first, "d"), said, ""),
-                Letters.countSaid(null, said, chord)],
-            ["1 of 4 \u00b7 Super+N next", "4 of 4", ""]);
+        check(failures, "said after the letter's name on the path, and not at all for one "
+            + "the pile doesn't hold",
+            [Letters.countSaid(Letters.placed(first, "a"), said),
+                Letters.countSaid(Letters.placed(first, "d"), said),
+                Letters.countSaid(null, said)],
+            ["\u00b7 1 of 4", "\u00b7 4 of 4", ""]);
+        check(failures, "the foot names the key that opens the next only while one stands "
+            + "after it, and only where a chord opens it",
+            [Letters.nextKey(chord, said, true), Letters.nextKey(chord, said, false),
+                Letters.nextKey("", said, true)],
+            [["Super+N", "next"], null, null]);
     }
 
     function steps(failures) {
@@ -168,43 +177,10 @@ QtObject {
 
         const noon = Date.parse("2026-12-15T12:00:00Z");
         const ago = at => `${Math.round((noon - at) / 60000)} min ago`;
-        check(failures, "it says what it holds up and since when",
-            Letters.holdsSaid({ holds: "Receipts Filed by Trip", since: "2026-12-15T11:48:00Z" },
-                said, ago), "holds up Receipts Filed by Trip \u00b7 12 min ago");
-        check(failures, "one holding nobody up names nobody, one saying no time says no time, "
-            + "and one saying neither says nothing",
-            [Letters.holdsSaid({ since: "2026-12-15T11:48:00Z" }, said, ago),
-                Letters.holdsSaid({ holds: "The Cloud Machines" }, said, ago),
-                Letters.holdsSaid({}, said, ago)],
-            ["12 min ago", "holds up The Cloud Machines", ""]);
-        check(failures, "what began says when and who is in it, never what it holds up",
-            [Letters.holdsSaid({ began: true, holds: "Ana Lima and 2 others",
-                since: "2026-12-15T11:58:00Z" }, said, ago),
-                Letters.holdsSaid({ began: true, since: "2026-12-15T11:58:00Z" }, said, ago)],
-            ["began 2 min ago \u00b7 Ana Lima and 2 others", "began 2 min ago"]);
-        check(failures, "and what says what he's to do says only that",
-            Letters.holdsSaid({ does: "plug in to keep going", holds: "Reef Quest",
-                since: "2026-12-15T11:48:00Z" }, said, ago), "plug in to keep going");
         check(failures, "since when is said with how long ago",
             Letters.sinceSaid(Date.parse("2026-12-15T11:48:00Z"), () => "11:48", ago),
             "11:48 \u00b7 12 min ago");
-        const names = { holds: "Holds Up", since: "Waiting Since", by: "With", began: "Began" };
-        check(failures, "a drawer's facts are what it holds up and since when, a meeting's who "
-            + "it's with and when it began, and a part it lacks no fact",
-            [Letters.factsSaid({ holds: "Reef Quest" }, names, "11:48 \u00b7 12 min ago"),
-                Letters.factsSaid({ began: true, holds: "Ana Lima" }, names, "11:58"),
-                Letters.factsSaid({ began: true }, names, "11:58"),
-                Letters.factsSaid({}, names, "")],
-            [[{ label: "Holds Up", value: "Reef Quest" },
-                    { label: "Waiting Since", value: "11:48 \u00b7 12 min ago" }],
-                [{ label: "With", value: "Ana Lima" }, { label: "Began", value: "11:58" }],
-                [{ label: "Began", value: "11:58" }], []]);
-        check(failures, "its small line names what triggered it, but not a second time",
-            [Letters.fromSaid({ triggered: "Battery", is: "8% left" }, "yours to do", said),
-                Letters.fromSaid({ triggered: "Design Review", is: "Design Review now" },
-                    "yours to do", said),
-                Letters.fromSaid({ is: "8% left" }, "yours to do", said)],
-            ["yours to do \u00b7 from Battery", "yours to do", "yours to do"]);
+        heads(failures);
 
         const letter = { triggered: "Receipts Filed by Trip", is: line, led: "Eleven name two." };
         check(failures, "a letter saying what led to it says nothing was left out",
@@ -217,6 +193,48 @@ QtObject {
             [Letters.leftSaid({ triggered: "Sign In", is: "Sign In" }, said),
                 Letters.leftSaid({ is: "Sign In" }, said), Letters.leftSaid(null, said)],
             ["", "", ""]);
+    }
+
+    // What a letter says above its rows (Letters.headSaid).
+    function heads(failures) {
+        const since = "11:48 \u00b7 12 min ago";
+        const asked = { triggered: "Receipts Filed by Trip", is: "Which trip?",
+            led: "Eleven of March's receipts\nname two trips.\n\n  Nothing says which paid.",
+            holds: "March's other 140 receipts" };
+        check(failures, "a letter's head says what led to it as one run of words, its lines "
+            + "the head's to break, what it holds up and since when",
+            Letters.headSaid(asked, said, since),
+            { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
+                left: "", stands: "holds up March's other 140 receipts", when: since });
+        check(failures, "one holding up only the thing its path names says its own work "
+            + "waits, never that name again",
+            Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
+                said, since).stands, "holds up its own work");
+        check(failures, "one whose session left out what led to it says so in that place, "
+            + "and one saying no time says none",
+            Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
+                said, ""),
+            { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
+                when: "" });
+        check(failures, "what began says who is in it and when it began, never what it "
+            + "holds up",
+            [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
+                Letters.headSaid({ began: true }, said, since)],
+            [{ led: "", left: "", stands: "with Ana Lima and 2 others",
+                    when: "began 11:48 \u00b7 12 min ago" },
+                { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago" }]);
+        check(failures, "what says what he's to do leaves that to its row, and says here "
+            + "only what happens otherwise",
+            Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
+                does: "plug in to keep going", led: "left unplugged, the machine stops" },
+                said, ""),
+            { led: "left unplugged, the machine stops", left: "", stands: "", when: "" });
+        check(failures, "a head saying nothing takes no room, and one saying any part does",
+            [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
+                Letters.headSays(null),
+                Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, since)),
+                Letters.headSays(Letters.headSaid(asked, said, ""))],
+            [false, false, true, true]);
     }
 
     function ways(failures) {
@@ -238,6 +256,24 @@ QtObject {
                 Letters.wayOf("machine", [{ name: "Stop" }, { name: "Show", into: "timers" }]),
                 Letters.wayOf("machine", [])],
             [null, { name: "Show", into: "timers" }, null]);
+        const cell = { key: "verb:agent:cell:AB12CD" };
+        check(failures, "under what it is a letter lists what he chooses among: never its "
+            + "way in, which is Return there, nor the door to its cell's page",
+            [Letters.listed("session", [key("answer:0"), key("deal"), cell, key("go"),
+                key("notNow")]),
+                Letters.listed("meeting", [{ name: "Join" }, { name: "Open in Calendar" }]),
+                Letters.listed("machine", [{ name: "Save Power", into: "" }])],
+            [[key("answer:0"), key("deal"), key("notNow")], [{ name: "Open in Calendar" }],
+                [{ name: "Save Power", into: "" }]]);
+        const long = "It counts in both totals, which doubles March's spend in the summary "
+            + "until the split is mended.";
+        check(failures, "what follows an answer is said after its name where it's a phrase, "
+            + "and at the side, whole and only there, where a row would cut it",
+            [Letters.followsSaid("it counts in that trip alone"),
+                Letters.followsSaid(`  ${long.replace("which", "\n which")} `),
+                Letters.followsSaid(""), Letters.followsSaid(undefined)],
+            [{ note: "it counts in that trip alone", aside: "" }, { note: "", aside: long },
+                { note: "", aside: "" }, { note: "", aside: "" }]);
     }
 
     function run() {

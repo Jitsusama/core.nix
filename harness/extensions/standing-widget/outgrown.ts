@@ -1,0 +1,360 @@
+/**
+ * A session told, in the answer to a `standing` call, the signs that
+ * its work has outgrown one cell (lib/mesh/outgrown.ts), and each cell
+ * it starts kept beside what it was told.
+ *
+ * The signs are counted from what the session already has: the
+ * compactions its own log holds, its quest's record of landings, plan
+ * and quests under it, and the questions the mesh holds put to it.
+ * They ride the tool's answer as a session's own reading does
+ * (reading.ts), so they start no turn, go through no inbox and reach
+ * no person, and no cell stands anywhere to watch for them. A session
+ * says its standing as its work moves, so the call after a compaction
+ * is where a session that has just summarized itself again reads how
+ * often it has.
+ *
+ * A session's log is where what it was told is read from, so a start,
+ * a compaction or a rollover repeats nothing. A rollover leaves every
+ * compaction but the last in the parent log, so each is also kept as a
+ * small entry of its own, which a rollover carries: the count is of
+ * both, each compaction once. The entry holds the compaction's id and
+ * nothing else, its time being its own as pi stamps it, so a hosted
+ * session's log and a plain one's hold the same.
+ *
+ * Each cell the session then starts with `mesh_sprout` is kept as a
+ * line naming the telling it came after. Its answer is read here as it
+ * passes, so the tool that starts a cell knows nothing of this.
+ */
+
+import { dirname, join } from "node:path";
+import type {
+	ExtensionAPI,
+	ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
+import { isRecord } from "../../lib/internal/record.ts";
+import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
+import { onTrunkSince, ownChanges } from "../../lib/mesh/looks/own-landed.ts";
+import { openOnQuest, questsListed } from "../../lib/mesh/open-on-quest.ts";
+import {
+	keepOutgrown,
+	type OutgrownLine,
+	type Outgrowth,
+	outgrownLine,
+	outgrownLineFrom,
+	outgrownSaid,
+	owedTelling,
+	splitLine,
+} from "../../lib/mesh/outgrown.ts";
+import type { ReadingPlaces } from "./reading.ts";
+
+/** The custom entry a session's log keeps each of its compactions as. */
+export const OWN_COMPACTION_ENTRY = "own-compaction";
+
+/** The custom entry a session's log keeps each telling as. */
+export const OUTGROWN_ENTRY = "outgrown-told";
+
+/** The custom entry a session's log keeps each cell it started as. */
+export const OWN_SPLIT_ENTRY = "own-split";
+
+/** The tool whose answer the telling rides. */
+const STANDING_TOOL = "standing";
+
+/** The tool that starts a cell. */
+const SPROUT_TOOL = "mesh_sprout";
+
+/** How far back compactions, landings and starts are counted. */
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * The longest a call's answer waits on its telling: past it the answer
+ * goes without one, as it does without a reading.
+ */
+const MOST_WAIT_MS = 2_000;
+
+/**
+ * The folder of the machine's record of tellings and starts, a file a
+ * UTC day: beside its record of readings, which the same measure reads.
+ */
+export function outgrownRecord(places: ReadingPlaces): string {
+	return join(dirname(places.readings), "outgrown");
+}
+
+/** What a session's log holds that a telling is counted from. */
+interface Logged {
+	/** When each compaction was, by its entry's id. */
+	readonly compactions: Map<string, number>;
+	/** The telling the session was last given. */
+	told: OutgrownLine | undefined;
+	/** When each cell the session started was started. */
+	readonly starts: number[];
+}
+
+/** A time a log's entry holds, in milliseconds, or nothing. */
+function timeOf(value: unknown): number | undefined {
+	const at = typeof value === "string" ? Date.parse(value) : value;
+	return typeof at === "number" && Number.isFinite(at) ? at : undefined;
+}
+
+/**
+ * What `session`'s branch `entries` hold: its log's compactions, each
+ * once, and of the tellings and starts only its own, since a log
+ * forked from another's holds that one's.
+ */
+export function loggedIn(entries: readonly unknown[], session: string): Logged {
+	const logged: Logged = {
+		compactions: new Map(),
+		told: undefined,
+		starts: [],
+	};
+	const compacted = (id: unknown, when: unknown) => {
+		const at = timeOf(when);
+		if (typeof id === "string" && at !== undefined) {
+			logged.compactions.set(id, at);
+		}
+	};
+	for (const entry of entries) {
+		if (!isRecord(entry)) continue;
+		if (entry.type === "compaction") compacted(entry.id, entry.timestamp);
+		if (entry.type !== "custom" || !isRecord(entry.data)) continue;
+		const { data } = entry;
+		if (entry.customType === OWN_COMPACTION_ENTRY) {
+			compacted(data.id, entry.timestamp);
+		}
+		if (data.session !== session) continue;
+		if (entry.customType === OUTGROWN_ENTRY) {
+			logged.told = outgrownLineFrom(data) ?? logged.told;
+		}
+		const started = timeOf(data.at);
+		if (entry.customType === OWN_SPLIT_ENTRY && started !== undefined) {
+			logged.starts.push(started);
+		}
+	}
+	return logged;
+}
+
+/** How many of `times` lie within a day before `now`. */
+const inLastDay = (times: Iterable<number>, now: number): number =>
+	[...times].filter((at) => at > now - DAY_MS && at <= now).length;
+
+/** The part of pi's bus asking needs. */
+interface Bus {
+	emit(channel: string, data: unknown): void;
+}
+
+/** A telling to say, and the line it was kept as. */
+export interface OutgrownTold {
+	readonly line: OutgrownLine;
+	readonly said: string;
+}
+
+/**
+ * What `quest`'s record holds for a telling at `now`: its landings in
+ * the last day, its plan's unchecked items and the live quests under
+ * it. A record of its changes that can't be read counts no landing,
+ * as a reading does.
+ */
+async function questCounted(
+	places: ReadingPlaces,
+	quest: string,
+	now: number,
+): Promise<Pick<Outgrowth, "landings" | "planUnchecked" | "liveUnder">> {
+	const index = questsListed(await places.questsOf(quest));
+	const open = openOnQuest(
+		{
+			questDir: index?.quests.get(quest)?.dir,
+			index,
+			ownChanges: places.ownChanges,
+			waiting: places.waiting,
+		},
+		quest,
+	);
+	let landings = 0;
+	try {
+		landings = onTrunkSince(ownChanges(places.ownChanges, quest), now - DAY_MS);
+	} catch {
+		// There and unreadable: no landing is counted.
+	}
+	return {
+		landings,
+		planUnchecked: open.planUnchecked,
+		liveUnder: open.liveChildren,
+	};
+}
+
+/**
+ * The telling `session` is owed at `now`, kept in the machine's record,
+ * with `logged` what its log holds: nothing where no sign holds, where
+ * it was told and has neither compacted since nor gained a sign, where
+ * the mesh names no address the session signs with, or where the line
+ * couldn't be kept, since nothing is told that the record doesn't
+ * hold. Nothing is kept once `call.open` is false.
+ */
+async function tellingCounted(
+	places: ReadingPlaces,
+	bus: Bus,
+	session: string,
+	logged: Logged,
+	now: number,
+	call: { readonly open: boolean },
+): Promise<OutgrownTold | undefined> {
+	const mesh = askOwnOnMesh(bus, session);
+	if (mesh === undefined) return undefined;
+	const quest = await places.questOf(session);
+	const counted: Outgrowth = {
+		quest: quest !== undefined,
+		compactions: inLastDay(logged.compactions.values(), now),
+		unanswered: mesh.unanswered.length,
+		started: inLastDay(logged.starts, now),
+		...(quest === undefined
+			? { landings: 0, planUnchecked: undefined, liveUnder: undefined }
+			: await questCounted(places, quest, now)),
+	};
+	const line = outgrownLine(counted, { session, cell: mesh.cell, at: now });
+	if (line === undefined) return undefined;
+	const toldAt = logged.told ? Date.parse(logged.told.at) : now;
+	const compactedSince = [...logged.compactions.values()].some(
+		(at) => at > toldAt,
+	);
+	if (!owedTelling(logged.told, line, compactedSince)) return undefined;
+	if (!call.open || !keepOutgrown(outgrownRecord(places), line)) {
+		return undefined;
+	}
+	return { line, said: outgrownSaid(counted) };
+}
+
+/**
+ * The telling `session` is owed at a `standing` call
+ * ({@link tellingCounted}), or nothing where it isn't counted within
+ * `wait` milliseconds: the call's answer goes without it, and what is
+ * counted later is neither said nor kept.
+ */
+export async function outgrownAtStanding(
+	places: ReadingPlaces,
+	bus: Bus,
+	session: string,
+	logged: Logged,
+	now: number,
+	wait: number = MOST_WAIT_MS,
+): Promise<OutgrownTold | undefined> {
+	const call = { open: true };
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const late = new Promise<undefined>((resolve) => {
+		timer = setTimeout(() => resolve(undefined), wait);
+	});
+	const counted = tellingCounted(places, bus, session, logged, now, call);
+	// A count that fails after the call went on is nobody's to hear; one
+	// that fails in time is still thrown by the race below.
+	counted.catch(() => undefined);
+	try {
+		return await Promise.race([counted, late]);
+	} finally {
+		call.open = false;
+		clearTimeout(timer);
+	}
+}
+
+/** Where a start's answer says the cell began, as the tool's details hold it. */
+function startedIn(
+	details: unknown,
+): { readonly machine?: string; readonly held?: string } | undefined {
+	if (!isRecord(details)) return undefined;
+	const began = details.started ?? details.sprouted;
+	if (!isRecord(began)) return undefined;
+	return {
+		...(typeof began.machine === "string" ? { machine: began.machine } : {}),
+		...(typeof began.held === "string" ? { held: began.held } : {}),
+	};
+}
+
+/**
+ * Tell this session the signs that its work has outgrown it, in the
+ * answers to its `standing` calls, and keep each cell it starts.
+ * `places` are the ones its reading counts from.
+ */
+export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
+	/** The telling given since this pi started, which its log may not hold. */
+	let toldHere: OutgrownLine | undefined;
+
+	/** Add `data` to the session's log, where it can be. */
+	const logs = (customType: string, data: unknown): void => {
+		try {
+			pi.appendEntry(customType, data);
+		} catch {
+			// The machine's record holds what a measure reads; only a
+			// session started again would count without this entry.
+		}
+	};
+
+	/** What the session's log holds, with what it was told since it started. */
+	const loggedFor = (ctx: ExtensionContext, session: string): Logged => {
+		const logged = loggedIn(ctx.sessionManager.getBranch(), session);
+		return { ...logged, told: toldHere ?? logged.told };
+	};
+
+	pi.on("session_compact", async (event) => {
+		logs(OWN_COMPACTION_ENTRY, { id: event.compactionEntry.id });
+	});
+
+	/** The telling a `standing` call's answer ends with at `now`, or none. */
+	const tellingFor = async (
+		ctx: ExtensionContext,
+		now: number,
+	): Promise<string | undefined> => {
+		let told: OutgrownTold | undefined;
+		try {
+			const session = ctx.sessionManager.getSessionId();
+			told = await outgrownAtStanding(
+				places,
+				pi.events,
+				session,
+				loggedFor(ctx, session),
+				now,
+			);
+		} catch {
+			// A record that can't be counted tells nothing; the call is
+			// answered all the same.
+			return undefined;
+		}
+		if (told === undefined) return undefined;
+		toldHere = told.line;
+		logs(OUTGROWN_ENTRY, told.line);
+		return told.said;
+	};
+
+	/** Keep the cell a `mesh_sprout` answer says began, at `now`. */
+	const keepStart = (
+		ctx: ExtensionContext,
+		details: unknown,
+		now: number,
+	): void => {
+		const where = startedIn(details);
+		if (where === undefined) return;
+		const session = ctx.sessionManager.getSessionId();
+		const mesh = askOwnOnMesh(pi.events, session);
+		if (mesh === undefined) return;
+		const line = splitLine(
+			{ session, cell: mesh.cell, at: now },
+			loggedFor(ctx, session).told,
+			where,
+		);
+		if (line === undefined) return;
+		keepOutgrown(outgrownRecord(places), line);
+		logs(OWN_SPLIT_ENTRY, line);
+	};
+
+	pi.on("tool_result", async (event, ctx) => {
+		if (event.isError || !pi.events) return undefined;
+		if (event.toolName === SPROUT_TOOL) {
+			keepStart(ctx, event.details, Date.now());
+			return undefined;
+		}
+		// A call a script made answers the script, which is no place to
+		// tell a session anything.
+		if (event.toolName !== STANDING_TOOL || event.parentToolCallId) {
+			return undefined;
+		}
+		const said = await tellingFor(ctx, Date.now());
+		if (said === undefined) return undefined;
+		return { content: [...event.content, { type: "text", text: said }] };
+	});
+}

@@ -890,6 +890,14 @@ while it waits its turn leaves without running.
   and the id always stay.
 - Auto-load on session start when the cwd is inside a
   quest's directory tree.
+- The first quest a session makes on a machine with a worker
+  socket, with no quest loaded, says in its front matter's
+  `split-from` the cell its node counted the session's start
+  toward (`sessions/split-at-birth.ts`), as a quest made from a
+  sprout's seed says the cell the seed names. A lane a cell
+  sprouts there is handed no seed and makes its quest by calling
+  create. It says none where the node names no cell or doesn't
+  answer within three seconds, and in a conversation a host runs.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
