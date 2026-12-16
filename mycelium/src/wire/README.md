@@ -9,7 +9,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `arrange.rs`: what the person arranges with an author, as a
   surface asks the node to keep it.
 - `asked.rs`: who asked a start, as the node that counted it says
-  it, and how those words are read.
+  it, with whether that node kept a carry the start is the arrival
+  of, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
 - `business.rs`: what a node has on the machines it links itself,

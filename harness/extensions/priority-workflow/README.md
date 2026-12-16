@@ -288,9 +288,9 @@ World folder or naming one, are refused by the `world-build-here`
 guard, in block mode. Which machine that is the package config tells,
 as `ownMachine` in its `workplace` section
 (`lib/internal/workplace/workplace.ts`): the package holds no
-machine's name. The guard (`own-machine.ts`, with the one on an
-`elsewhere run` below) reads the config, and this machine's name, for
-a call it would refuse there and for no other, and reads them then,
+machine's name. The guard (`own-machine.ts`) reads the config, and
+this machine's name, for a call it would refuse there and for no
+other, and reads them then,
 so a config set or mended while a session runs counts at the next
 such call. Its name is this machine's whatever the case of either. A
 machine told none refuses nothing, as any machine that isn't the
@@ -317,24 +317,6 @@ The command is read as the queue reads it, past prefixes, `find
 -exec`, substitutions and `bash -c`; a step sent elsewhere, quoted
 words and reads such as `tec query` and `nix eval` go ahead, as does
 any build on another machine.
-
-On that same machine an `elsewhere run` that would run there is refused by the
-`elsewhere-here` guard, in block mode: one told `--here`, one from a
-session on no quest, one elsewhere places there or says nothing of
-when asked, and one whose placing can't be told. That last is a run
-whose kind or options the shell works out first, a command that names
-`PI_QUEST` or `PATH` or changes `HOME` or what `elsewhere` names, and
-a run under what may not hand it its quest, such as `env -i`, `sudo`
-and `systemd-run`. Elsewhere is asked (`elsewhere where KIND`) for
-each call, and only for a run its answer decides; an ask begun within
-five seconds, as the queue's is for the same call, is shared. A word
-that a machine a person works at checks nothing didn't hold: on 5
-December a harness check sent through elsewhere ran on one. One that
-leaves goes ahead, as does one told `--there` and a run with no `--`,
-which elsewhere itself refuses. The refusal names
-`bash scripts/lent-check.sh` for the harness and a cloud room for
-anything else. A placing that moves between the ask and the run still
-runs there: only elsewhere can close that.
 
 Watchers such as `cargo watch` and `bacon` are left out, since they
 would hold a turn for as long as they watch.
@@ -400,13 +382,8 @@ is a build, never a VM check.
   seconds or the last minute, is at 70% or more, or its IO pressure at
   60% or more, though a Nix build still goes while a builder elsewhere
   has a build slot free, a changed-checks sent whole to a builder goes,
-  an `elsewhere run` sent to another machine goes (from a session on a
-  quest, with no `--here`, its kind placed far by `elsewhere where`
-  within the last two minutes, named bare as PATH finds it, nothing in
-  the command changing `PI_QUEST`, `PATH` or what `elsewhere` means,
-  and nothing in the step expanding a command here), and quick work
-  still goes. Both wait on `busy`. The same sent runs start while
-  memory is short. From 40% CPU pressure
+  and quick work still goes. Both wait on `busy`. The same sent runs
+  start while memory is short. From 40% CPU pressure
   a build given its turn is capped, its cargo jobs with it, so one
   build's links can't push the machine past the line. The
   machine's figure alone says little of the person: at 21:27 on 7
@@ -712,14 +689,14 @@ is a build, never a VM check.
   null where nothing wrote one. A sender replaces the file with the one
   name; the file is the job's, so the name says a step of it went
   there, the last to say where two did. Beside it `believedSent` says
-  whether the queue believed ahead, from the command's words and where
-  its kind was placed then, that the whole run would go elsewhere: a
+  whether the queue believed ahead, from the command's words, that the
+  whole run would go elsewhere: a
   belief, so true beside a null `sent` is a run whose sender doesn't
   say, and false beside null is a run nobody said went anywhere and the
   queue believed would run here. No sender in the agent fence, the
   strict sandbox or the fence's exemption for `nix-offload there` can
   say yet (`sent-to.ts`), so their runs read null. A line an older
-  harness wrote has neither, and the queue's rules are at 33 so that a
+  harness wrote has neither, and the queue's rules went to 33 so that a
   keeper on an older one, which would give a job up with its sender's
   word unread, stands aside. The shell writes its exit status as it exits; a
   shell killed outright, or work that sets its own EXIT trap, leaves
