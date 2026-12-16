@@ -104,7 +104,7 @@ const CARRIED = -3;
 const DIPS = -2;
 const LOWERED = [-2, 0];
 // Square on to him as it turns about, the letter is laid over the puppy,
-// not under it: where its drawing begins past the puppy's, and its rows
+// as in its jaws: where its drawing begins past the puppy's, and its rows
 // off the ground. Sat up holding it out, the letter is in its jaws where
 // it was as it stood facing her (STANDS), a row lower: the sit's mouth
 // is drawn where that stand's is.
@@ -218,10 +218,10 @@ function posed(pose, x, set, faces) {
     return { pose, x, faces: faces ?? -1, set: set ?? "afoot" };
 }
 
-// The letter in the jaws of a puppy at `x`, its top edge `y` rows off the
-// ground line, out before it the way it `faces`, toward her unless said.
+// The letter in the jaws of a puppy at `x`, its top edge `y` rows off the ground, out before
+// it the way it `faces`, toward her unless said; over it, so none is hidden (Joel, 16 Dec).
 function jaws(x, y, faces) {
-    return { x: x + (faces ?? -1) * JAWS, y, over: false };
+    return { x: x + (faces ?? -1) * JAWS, y, over: true };
 }
 
 // The letter held square on to him by a puppy at `x`, laid over it.

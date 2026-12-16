@@ -62,8 +62,13 @@ use agent_machines::AgentMachinesAsked;
 #[path = "main/asking.rs"]
 mod asking;
 use asking::Asked;
+#[path = "main/balancing.rs"]
+mod balancing;
+use balancing::{BalanceAsked, balance};
 #[path = "main/began.rs"]
 mod began;
+#[path = "main/sprout_drawn.rs"]
+mod sprout_drawn;
 use began::{began_elsewhere, started_said};
 #[path = "main/sharing.rs"]
 mod sharing;
@@ -567,7 +572,11 @@ enum Action {
     /// what each said, the share of their cores busy, and the reading
     /// with the most busy; it asks no node, and fails where no line of
     /// those hours says it. The lines are this machine's: only one that
-    /// runs `--follow` keeps any.
+    /// runs `--follow` keeps any. With `--provider`, what that
+    /// provider's program rents against the node's book, in a line:
+    /// each machine that runs on no list of the node's, and each the
+    /// node holds as running that doesn't; it is kept, and every read
+    /// above says it last. It stops no machine.
     #[command(after_help = "Example:\n  mycelium balance --follow")]
     Balance(BalanceAsked),
     /// Says how well this node placed work, judged in hindsight.
@@ -2300,22 +2309,6 @@ enum Format {
     Text,
     /// For a program, a JSON line each.
     Json,
-}
-
-/// What is asked of the realm's balance.
-#[derive(clap::Args)]
-struct BalanceAsked {
-    /// Reads each minute until stopped, keeping each line.
-    #[arg(long, conflicts_with = "hours")]
-    follow: bool,
-    /// Says what the machines that cost money carried over this many
-    /// hours, from the lines kept, rather than reading now.
-    #[arg(long, value_parser = clap::value_parser!(u16).range(1..))]
-    hours: Option<u16>,
-    #[command(flatten)]
-    output: Output,
-    #[command(flatten)]
-    here: Here,
 }
 
 /// What is asked of the networks, by the words after `networks`.
@@ -6933,111 +6926,6 @@ fn health(socket: &Path, held: bool, here: Here, realm: String) -> io::Result<()
     ))
 }
 
-/// How often `balance --follow` reads the realm: as often as a link says
-/// another machine's facts.
-const BALANCE_EVERY: std::time::Duration = std::time::Duration::from_secs(60);
-
-/// Prints how evenly the realm's machines carry its work, as
-/// [`mycelium::balance`] reads it, for a person or as a JSON line, once
-/// or, following, each minute.
-fn balance(socket: &Path, realm: &str, asked: BalanceAsked) -> io::Result<()> {
-    let BalanceAsked {
-        follow,
-        hours,
-        output,
-        here,
-    } = asked;
-    if let Some(hours) = hours {
-        return balance_over(realm, hours, here.state, output.json());
-    }
-    let print = |reading: &mycelium::balance::Reading| {
-        if output.json() {
-            return print_line(reading);
-        }
-        let look = look();
-        let shown = mycelium::balance::said(reading, realm, look.width, look.colour);
-        writeln!(io::stdout().lock(), "{shown}")
-    };
-    if !follow {
-        return print(&balance_read(socket)?);
-    }
-    let kept = here.state.unwrap_or_else(place::state).join("balance");
-    std::fs::create_dir_all(&kept)?;
-    let mut watch = mycelium::balance::Watch::default();
-    loop {
-        let began = std::time::Instant::now();
-        // A node restarting or slow to answer misses a minute, not the
-        // watch, so say why and read again at the next.
-        match balance_read(socket) {
-            Ok(mut reading) => {
-                let day = jiff::Zoned::now().date();
-                // The latest whole is for a node to serve; missing it a
-                // minute loses nothing the day's line doesn't keep.
-                let unkept = mycelium::balance::follow(&mut watch, &kept, &mut reading, day)?;
-                if let Some(error) = unkept {
-                    tell!("mycelium balance: couldn't keep the latest reading: {error}");
-                }
-                print(&reading)?;
-            }
-            Err(error) => tell!("mycelium balance: couldn't read the node: {error}"),
-        }
-        // A minute after this reading began, however long it took, so
-        // ten of them fit in the ten minutes a verdict is held over.
-        std::thread::sleep(mycelium::balance::rest(BALANCE_EVERY, began.elapsed()));
-    }
-}
-
-/// Prints what the machines that cost money carried over the last
-/// `hours`, by the readings kept in `state`'s `balance`, as a JSON line
-/// or, for a person, a line for `realm`.
-fn balance_over(realm: &str, hours: u16, state: Option<PathBuf>, json: bool) -> io::Result<()> {
-    let now = jiff::Zoned::now();
-    let since = now
-        .timestamp()
-        .checked_sub(jiff::SignedDuration::from_hours(i64::from(hours)))
-        .map_err(io::Error::other)?;
-    // A follower names a day's file by its own calendar, which may be a
-    // day behind this asker's: the file of the day before is read too,
-    // and each line's own time says whether it is of the stretch.
-    let since_day = since.to_zoned(now.time_zone().clone()).date();
-    let since_day = since_day.yesterday().unwrap_or(since_day);
-    let kept = state.unwrap_or_else(place::state).join("balance");
-    let readings: Vec<mycelium::balance::Reading> = kept_lines(&kept, since_day)?;
-    let Some(stretch) = mycelium::balance::over(&readings, since, hours) else {
-        let last = if hours == 1 {
-            "hour".to_owned()
-        } else {
-            format!("{hours} hours")
-        };
-        // A machine that keeps no line is sent to where one is kept; one
-        // that keeps them is told what they don't say, not to start what
-        // already runs.
-        let silent = mycelium::balance::within(&readings, since, hours).len();
-        let why = match silent {
-            0 => format!(
-                "no reading was kept in the last {last}; \
-                 `mycelium balance --follow` keeps one each minute, in {}, \
-                 on the machine that runs it, and no other keeps any",
-                kept.display()
-            ),
-            _ => format!(
-                "none of the {silent} {} kept in the last {last} says what the machines that \
-                 cost money carry: none cost money then, or an older \
-                 `mycelium balance --follow` kept {}, in {}",
-                if silent == 1 { "reading" } else { "readings" },
-                if silent == 1 { "it" } else { "them" },
-                kept.display()
-            ),
-        };
-        return Err(io::Error::other(why));
-    };
-    if json {
-        return print_line(&stretch);
-    }
-    let shown = mycelium::balance::stretch_said(&stretch, realm);
-    writeln!(io::stdout().lock(), "{shown}")
-}
-
 /// Prints what hindsight says of the placements kept over the last
 /// `hours`, judged by the balance kept beside them, or, given a file of
 /// weights to `replay`, what placing them again under those says, each
@@ -7155,28 +7043,6 @@ fn kept_lines<T: serde::de::DeserializeOwned>(
         );
     }
     Ok(lines)
-}
-
-/// Reads the realm's balance from the node's machines and sessions.
-fn balance_read(socket: &Path) -> io::Result<mycelium::balance::Reading> {
-    let mut client = Client::connect_within(socket, HEALTH_WITHIN)?;
-    let machines = read_reply(client.ask(&Request::Machines)?)?;
-    let Response::Machines(machines) = machines.map_err(io::Error::other)? else {
-        return Err(io::Error::other(
-            "the node answered machines with something else",
-        ));
-    };
-    let Response::Sessions(sessions) = client.ask(&Request::Sessions)?.map_err(io::Error::other)?
-    else {
-        return Err(io::Error::other(
-            "the node answered sessions with something else",
-        ));
-    };
-    Ok(mycelium::balance::read(
-        &machines,
-        &sessions,
-        jiff::Timestamp::now(),
-    ))
 }
 
 /// How long `swarm` waits on each of the node's answers, as `health` does.
@@ -8311,6 +8177,7 @@ fn sprout(
     if asked.once.is_some() {
         return Err(sprouting::once_names_none());
     }
+    let _saying = sprout_drawn::begun(asked.output.json());
     let cwd = std::env::current_dir()?;
     let folder = match asked
         .folder
@@ -8351,7 +8218,7 @@ fn sprout(
     // Said before it asks, since the node answers only once a session
     // of the start is present, or says why none is: minutes, where a
     // machine cuts a tree first.
-    tell!("mycelium sprout: asking the node, which answers once a session of it is present");
+    sprout_drawn::asking();
     let mut answer = sprout_asked(socket, sprouting)?;
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
@@ -8373,7 +8240,7 @@ fn sprout(
         }
         let reply = Client::connect(socket)?.ask(&Request::Start(then))?;
         for said in left_out.told(&reply) {
-            tell!("mycelium sprout: {said}");
+            sprout_drawn::note(&said);
         }
         answer = reply.into();
     }
@@ -8389,18 +8256,15 @@ fn sprout(
         }
     };
     if let Some(elsewhere) = began_elsewhere(&folders, &started) {
-        tell!("mycelium sprout: {elsewhere}");
+        sprout_drawn::note(&elsewhere);
     }
     if let Some(told) = sprout::begins_told(&started.folder, zone) {
-        tell!("mycelium sprout: {told}");
+        sprout_drawn::note(&told);
     }
-    tell!("mycelium sprout: {}", started_said(&started, &here));
+    sprout_drawn::started(&started_said(&started, &here));
     // Last, and before a join takes the terminal: what the portal
     // opens it by.
-    tell!(
-        "mycelium sprout: {}",
-        opened_by(started.address.as_deref(), by)
-    );
+    sprout_drawn::opened(&opened_by(started.address.as_deref(), by));
     if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
         join_started(&started.attach)
             .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
@@ -8549,11 +8413,10 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
         return;
     };
     if let Some(said) = asked.folder.replace(PathBuf::from(took)) {
-        tell!(
-            "mycelium sprout: no place is named {}, so it begins in {took}, the one place that \
-             ends as it does",
+        sprout_drawn::note(&format!(
+            "no place is named {}, so it begins in {took}, the one place that ends as it does",
             said.display()
-        );
+        ));
     }
 }
 
@@ -8591,20 +8454,20 @@ fn with_none(
     }
     if let Some(named) = asked.folder.as_deref() {
         let said = sprout::spelled_unhoused(named, cwd, home, &sprout::ThisDisk)?;
-        tell!(
-            "mycelium sprout: no checkout here fetches from {said}, so it is asked to begin \
-             with none, in a folder of its own, its session told to clone it"
-        );
+        sprout_drawn::note(&format!(
+            "no checkout here fetches from {said}, so it is asked to begin with none, in a \
+             folder of its own, its session told to clone it"
+        ));
         return Some(said);
     }
     match sprout::unhoused(&sprout::Seed::of(&asked.words), home, &sprout::ThisDisk) {
-        Some(led_to) => tell!(
-            "mycelium sprout: no checkout here is of {led_to}, where its link leads, so it \
-             begins with none, in a folder of its own"
-        ),
-        None => tell!(
-            "mycelium sprout: it names no place and was asked from no repository, so it \
-             begins with none, in a folder of its own"
+        Some(led_to) => sprout_drawn::note(&format!(
+            "no checkout here is of {led_to}, where its link leads, so it begins with none, \
+             in a folder of its own"
+        )),
+        None => sprout_drawn::note(
+            "it names no place and was asked from no repository, so it begins with none, in \
+             a folder of its own",
         ),
     }
     let said = Sprout {
@@ -11171,7 +11034,7 @@ fn answered_below(
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     while let Some(without) = sprouting::before_word(&mut asked, &answer) {
-        tell!("mycelium sprout: {without}");
+        sprout_drawn::note(&without);
         answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     }
     Ok(answer)
