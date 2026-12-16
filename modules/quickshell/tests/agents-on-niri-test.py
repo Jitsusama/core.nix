@@ -1525,7 +1525,7 @@ def two_found(shell: Shell) -> tuple[str, str]:
     """
 
     def cells(shown: Json) -> list[str]:
-        return [name for name in cast("list[str]", shown["rows"]) if name != "Quests"]
+        return [name for name in cast("list[str]", shown["rows"]) if name != "Hyphae"]
 
     opened(shell)
     shell.type_in("quest")
@@ -2432,7 +2432,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     """
     found(shell, "orchestrating quest", ORCHESTRATING)
     shell.launcher_until(
-        lambda shown: shown["drawer"]["shown"] and "Quest" in shown["drawer"]["nerd"]
+        lambda shown: shown["drawer"]["shown"] and "Hypha" in shown["drawer"]["nerd"]
     )
     shell.normal()
     shell.send_chars("za")
@@ -2442,7 +2442,7 @@ def test_an_identifier_in_a_fold_is_never_broken_its_name_standing_above_it(shel
     shell.launcher_until(lambda shown: shown["drawer"]["folded"] is True)
     shell.on_find()
     bits = dict(zip(drawer["nerd"], drawer["nerdDrawn"], strict=True))
-    assert bits["Quest"] == {"lines": 1, "under": True}, f"its quest's id breaks: {bits}"
+    assert bits["Hypha"] == {"lines": 1, "under": True}, f"its quest's id breaks: {bits}"
 
 
 def into_ended(shell: Shell) -> None:

@@ -18,6 +18,13 @@ pragma Singleton
 // journal with why, once for a burst as a knock is, and spends no
 // sound's burst. The notices daemon says no chime for one it holds by
 // held notices, so that line is said only of an urgent message.
+//
+// A knock that sounds is told to the notices daemon with the notices it
+// was for, which is how that keeps a conversation to one knock while its
+// letter lies unread (modules/notices' daemon.rs). Sounded is that its
+// player was started with no call heard on this machine (CallHeard.qml):
+// in the two seconds before a call is heard to begin, a knock the calls
+// program swallows is still told.
 import qs
 import Quickshell
 import QtQuick
@@ -110,6 +117,11 @@ Singleton {
         if (became === "knocked")
             Niri.spawn(["sh", "-c", alarms ? played : `"$1" || ${played}`, "chime",
                 Options.sounds.calls, Options.sounds.player, sound]);
+        // His safe word's marks no conversation, and one a hold took
+        // made no sound: told of either, the daemon kept quiet a run
+        // of messages he never heard.
+        if (became === "knocked" && !alarms && !CallHeard.on)
+            Notices.knocked(ids);
         console.info(Knock.said(became, alarms, SessionLines.heldSince(became), ids));
     }
 }

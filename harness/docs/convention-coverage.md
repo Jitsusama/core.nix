@@ -426,6 +426,17 @@ is followed by judgment, not by a regex.
   whose diff or head its host won't give, and lines removed,
   so tests rewritten in place count as added.
 
+  A fourth is gated: 🟢 a merge's line for the person opens with
+  the act they do or the thing they see, in `lineRefusal`
+  (`extensions/review-integration/tools/offer-merge.ts`) by the
+  rule in `lib/internal/session/landing-line.ts`: one that opens
+  with "Merged", "Landed" or "Nothing" said of the change is
+  refused with the line that passes, and the one word `nothing`
+  is kept as no line. Not read: a status said after the line's
+  first two words, or with another word, and whether the line
+  speaks of their machine, which the merge's answer says
+  instead.
+
   `review-guide` is worth a note, because it looks gateable and
   is not. Its rules are about what to say rather than what to
   write: plan before publishing, pass a stack's provenance on,

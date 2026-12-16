@@ -95,10 +95,12 @@ cookie the host hands back for the token is kept as any cookie a
 page sets is, in the jar every read shares. A token is never written
 to the bundle's manifest or said in an answer.
 
-A command that fails, runs past its time, leaves something running
-that holds its output or prints what is no token sends nothing, and
-the read goes on without one: its answer, a manifest or a failure,
-ends on a note that names the host and the program. A rule that
+A command that fails, runs past its time or prints what is no token
+sends nothing, and the read goes on without one. The token is the
+command's once it exits, so one that leaves something running with
+its output held open still gives it. Where none is given, the read's
+answer, a manifest or a failure, ends on a note that names the host
+and the program. A rule that
 can't be taken as written, a key of the section that is not read, or
 a section written beside `sections` sends no token anywhere, so a
 slip sends one nowhere it wasn't meant for: the window is told as a

@@ -28,6 +28,7 @@ import {
 	type Message,
 	senderIdentity,
 	shortId,
+	stillBears,
 } from "../../../lib/mesh/message.ts";
 import {
 	holderNamed,
@@ -131,6 +132,7 @@ export async function needSentOn(
 			intent: first.intent,
 			text: first.text,
 			...senderIdentity(),
+			...stillBears(first),
 			omni: needPutOmni({ ...put, by: [], passed }),
 		});
 		at.sent(sent);
@@ -219,6 +221,7 @@ async function routedOn(
 		intent: first.intent,
 		text: first.text,
 		...senderIdentity(),
+		...stillBears(first),
 		...(read.need ? { omni: needPutOmni(read.need) } : {}),
 	});
 	at.sent(sent);

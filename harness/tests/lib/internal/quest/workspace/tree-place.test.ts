@@ -4,7 +4,9 @@
 
 import { describe, expect, it } from "vitest";
 import {
+	machinesNaming,
 	placedHere,
+	standsHereUnrecorded,
 	treePlace,
 	treesHere,
 	withHostsBackfilled,
@@ -52,6 +54,57 @@ describe("this machine's trees", () => {
 			"/here",
 			"/b",
 		]);
+	});
+});
+
+describe("a tree that stands here under other machines' records only", () => {
+	const cut = (path: string, host?: string): QuestTree => ({
+		...tree(path, host),
+		origin: "scaffolded",
+	});
+
+	it.each([
+		["the quest cut it and its folder is here", cut("/here", "kestrel"), true],
+		["its folder isn't here", cut("/away", "kestrel"), false],
+		[
+			"the quest adopted it",
+			{ ...tree("/here", "kestrel"), origin: "adopted" as const },
+			false,
+		],
+		["its record says nothing of who made it", tree("/here", "kestrel"), false],
+		["its record names this machine", cut("/here", "osprey"), false],
+		["its record names no machine", cut("/here"), false],
+	])("is told where %s", (_where, one, stands) => {
+		expect(standsHereUnrecorded(one, [one], onOsprey)).toBe(stands);
+	});
+
+	it("is no such tree where a record of this machine's names the path, named or not", () => {
+		const theirs = cut("/here", "kestrel");
+		for (const ours of [cut("/here", "osprey"), tree("/here")]) {
+			expect(
+				standsHereUnrecorded(theirs, [theirs, ours], onOsprey),
+				`beside this machine's record ${JSON.stringify(ours)}`,
+			).toBe(false);
+		}
+	});
+
+	it("is one still beside this machine's record of another path", () => {
+		const theirs = cut("/here", "kestrel");
+		expect(
+			standsHereUnrecorded(theirs, [theirs, cut("/b", "osprey")], onOsprey),
+			"this machine's record names /b, not the folder at /here",
+		).toBe(true);
+	});
+
+	it("names each machine whose record names its path, once, as listed", () => {
+		const trees = [
+			cut("/here", "kestrel"),
+			cut("/b", "tern"),
+			cut("/here", "skiff"),
+			cut("/here", "kestrel"),
+			cut("/here"),
+		];
+		expect(machinesNaming("/here", trees)).toEqual(["kestrel", "skiff"]);
 	});
 });
 

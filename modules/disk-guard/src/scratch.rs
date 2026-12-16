@@ -165,16 +165,39 @@ pub fn idle(entry: &Entry, awake: &Awake, now: f64) -> f64 {
 
 /// How long a quest at work's `tmp/` entry must go unwritten, in awake
 /// seconds, before it's offered: the plan's shortest window for one, so
-/// a younger one, which no band would take, is never sized.
+/// a younger one, which no band would take, is never sized. No source
+/// keeps one a shorter while.
 pub const QUEST_UNWRITTEN: f64 = 6.0 * 3_600.0;
 
+/// How long a quest at work keeps what lies unwritten in its `tmp/`, in
+/// awake seconds, as its source says.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TempKeeps {
+    /// On a disk no worse than filling.
+    pub left: f64,
+    /// On any disk, while a live session works on the quest: long
+    /// enough that a session pausing over a weekend's work, or a script
+    /// it wrote that evening, is never taken from under it.
+    pub live: f64,
+}
+
+impl TempKeeps {
+    /// How long an entry must go unwritten before it's offered: what a
+    /// quest a live session works on keeps one, and for any other the
+    /// plan's shortest window.
+    pub fn unwritten(self, live: bool) -> f64 {
+        if live { self.live } else { QUEST_UNWRITTEN }
+    }
+}
+
 /// The candidate an entry of a quest at work's `tmp/` makes, once it's
-/// gone `QUEST_UNWRITTEN` awake with nothing written; none before.
-/// `size` is asked only then, as sizing is a walk of all of it. A link
-/// into the store is a root of a build, and goes by its own windows;
-/// `link` is whether its listing says it's one, so no other is read.
+/// gone `QUEST_UNWRITTEN` awake with nothing written; none before. Its
+/// source keeps one `keeps` on a disk no worse than filling. `size` is
+/// asked only then, as sizing is a walk of all of it. A link into the
+/// store is a root of a build, and goes by its own windows; `link` is
+/// whether its listing says it's one, so no other is read.
 pub fn quest_candidate(
-    (entry, link): (&Entry, bool),
+    (entry, link, keeps): (&Entry, bool, f64),
     size: impl FnOnce() -> u64,
     awake: &Awake,
     now: f64,
@@ -186,17 +209,11 @@ pub fn quest_candidate(
         {
             Class::QuestRoot
         } else {
-            Class::QuestTemp
+            Class::QuestTemp { keeps }
         };
         left(entry, class, size(), idle)
     })
 }
-
-/// How long an entry of a quest a live session works on must go unwritten
-/// in its `tmp/`, in awake seconds, before it's offered: long enough that
-/// a session pausing over a weekend's work, or a script it wrote that
-/// evening, is never taken from under it.
-pub const LIVE_QUEST_UNWRITTEN: f64 = 2.0 * 86_400.0;
 
 /// How many entries a live quest's `tmp/` entry may hold before it's kept
 /// as more than can be read: its walk goes as deep as the tree does, where

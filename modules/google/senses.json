@@ -7,7 +7,7 @@
     "events": "count",
     "guests": "count",
     "moved": "time",
-    "near": ["no", "yes"],
+    "near": ["no", "unknown", "yes"],
     "since": "time",
     "soon": "count",
     "starts": "time",

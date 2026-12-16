@@ -12,7 +12,7 @@
 //!
 //! Nothing is written or taken away here: the marker and the
 //! presence are the session's account's, and the reading is made
-//! again at each telling.
+//! again whenever the parks are read ([`super::parks`]).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -26,39 +26,71 @@ use crate::hold::unheld::Listed;
 /// ([`Listed::lost`]). Every other marker keeps its session: one
 /// that names any other file, as a host's, one not read as this
 /// account's own word ([`crate::wake::parked`]), and one whose
-/// folder of holds can't be read. Each folder is listed once
-/// however many markers name it, and none where no marker lies.
-pub(super) fn marked(parked: &Path, held: &Path) -> HashSet<String> {
+/// folder of holds can't be read. Each folder is listed once in
+/// `listed` however many markers name it, and none where no marker
+/// lies.
+pub(super) fn marked(parked: &Path, held: &Path, listed: &mut Listed) -> HashSet<String> {
     let mut ids = crate::node::standing::parked(parked);
     if ids.is_empty() {
         return ids;
     }
-    let mut listed = Listed::default();
-    for one in &crate::wake::parked(parked, None) {
+    let markers = crate::wake::parked(parked, None);
+    let mut ended = Vec::new();
+    for one in &markers {
         if let Some(id) = listed.lost(&one.wake, held)
             && ids.remove(&one.session)
+            && unsaid(&one.wake)
         {
-            say(&one.session, &one.wake, id);
+            ended.push((one.session.as_str(), id));
         }
     }
+    say(ended);
     ids
 }
 
-/// Says in the log that the park of `session` is read as ended, its
-/// hold `id` having no holder found running, once for each wake file
-/// while this process runs, since how sessions stand is told again
-/// and again and nothing else says which hold lost its holder.
-fn say(session: &str, wake: &Path, id: &str) {
+/// Whether the park `wake` would wake has not been said in the log
+/// as ended: so only of its first asking while this process runs,
+/// since how sessions stand is told again and again.
+fn unsaid(wake: &Path) -> bool {
     static SAID: LazyLock<Mutex<HashSet<PathBuf>>> = LazyLock::new(Mutex::default);
-    let first = SAID
-        .lock()
+    SAID.lock()
         .unwrap_or_else(PoisonError::into_inner)
-        .insert(wake.to_owned());
-    if first {
-        said!(
+        .insert(wake.to_owned())
+}
+
+/// How many parks the log names of those one reading finds ended.
+const NAMED_MOST: usize = 4;
+
+/// Says in the log that each park of `ended`, a session and the hold
+/// it parked in, is read as ended, its hold having no holder found
+/// running, since nothing else says which hold lost its holder. The
+/// parks one reading finds are one line: a node that starts among
+/// many left by holders long gone said a line for each, forty-four
+/// on one machine. More than one are counted, the first
+/// [`NAMED_MOST`] by session named.
+fn say(mut ended: Vec<(&str, &str)>) {
+    ended.sort_unstable();
+    match ended.as_slice() {
+        [] => {}
+        [(session, id)] => said!(
             "{}'s park is read as ended: the hold it parked in, {id}, has no holder this node \
              finds running",
             session.escape_debug()
-        );
+        ),
+        many => {
+            let named: Vec<String> = (many.iter().take(NAMED_MOST))
+                .map(|(session, id)| format!("{}'s in {id}", session.escape_debug()))
+                .collect();
+            let more = match many.len() - named.len() {
+                0 => String::new(),
+                more => format!(" and {more} more"),
+            };
+            said!(
+                "{} parks are read as ended, each parked in a hold with no holder this node \
+                 finds running: {}{more}",
+                many.len(),
+                named.join(", ")
+            );
+        }
     }
 }
