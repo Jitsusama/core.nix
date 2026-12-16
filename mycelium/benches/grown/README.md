@@ -31,8 +31,9 @@ measure inside its bound, and the measure that failed first above it.
 `--out` writes the same as JSON. A measure with no bound is a figure to
 read, never a pass.
 
-It needs room: a realm of 15,000 cells sends each of them every other's
-presence as it opens, so run it on a cloud machine, never a laptop. The
+It needs a large machine: a realm of 15,000 cells sends each of them
+every other's presence as it opens, so run it on a cloud machine,
+never a laptop. The
 home is laid under `--folder`, which must be a folder no other account
 may write, since a node refuses a mesh that one may.
 

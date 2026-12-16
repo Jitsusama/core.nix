@@ -61,6 +61,10 @@ struct Written {
 /// (`PACE`, src/link/paced.rs).
 const PACED: f64 = 10_000.0;
 
+/// How long a message may take to be heard before it is late, in
+/// milliseconds.
+const LATE: f64 = 2000.0;
+
 /// A message heard by a cell it was for: which, and how long it took.
 type Heard = (usize, Duration);
 
@@ -387,6 +391,42 @@ impl Hearing {
         lost
     }
 
+    /// The messages of `played` that every cell they were for heard,
+    /// and one of them more than two seconds after it was written:
+    /// how many, and for the first few when each was written, how
+    /// long its last hearer waited and how many heard it. A percentile
+    /// of a few hundred messages is one or two of them, so this says
+    /// which.
+    pub fn late(&self, played: &Played) -> Measure {
+        let late: Vec<String> = self.took.lock().map_or_else(
+            |_| Vec::new(),
+            |took| {
+                took.iter()
+                    .zip(&played.posts)
+                    .filter(|((heard, longest), post)| *heard >= post.hearers && *longest > LATE)
+                    .map(|((_, longest), post)| {
+                        format!(
+                            "at {:.0} s {longest:.0} ms to {}",
+                            post.at.as_secs_f64(),
+                            post.hearers
+                        )
+                    })
+                    .collect()
+            },
+        );
+        let said = Measure::said(
+            "delivery",
+            "written to heard, messages past two seconds",
+            to_f64(late.len()),
+            "",
+        );
+        if late.is_empty() {
+            said
+        } else {
+            said.noted(late[..late.len().min(12)].join("; "))
+        }
+    }
+
     /// What the watches heard of `played`, as measures.
     pub fn measures(&self, played: &Played, lost: usize, spread: bool) -> Vec<Measure> {
         let (told_within, told_since) = told_within(spread);
@@ -424,7 +464,7 @@ impl Hearing {
                 "ms",
             )
             .within(
-                2000.0,
+                LATE,
                 "a line a cell waits on two seconds is late to it (this bench's bar; \
                      the code sets none)",
             ),
@@ -612,8 +652,8 @@ fn long(count: usize) -> u64 {
 
 /// Adds `more` of a line to what is `kept` of it, up to [`KEPT`].
 fn keep(kept: &mut Vec<u8>, more: &[u8]) {
-    let room = KEPT.saturating_sub(kept.len());
-    kept.extend_from_slice(&more[..more.len().min(room)]);
+    let left = KEPT.saturating_sub(kept.len());
+    kept.extend_from_slice(&more[..more.len().min(left)]);
 }
 
 /// Counts one line an open watch was sent, `bytes` long and `kept` as

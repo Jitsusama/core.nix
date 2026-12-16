@@ -59,6 +59,16 @@ use clap::Parser;
 use bounds::{Measure, Step};
 use day::Day;
 
+/// What a size with a measure past its bound does to the rest.
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Past {
+    /// It is the last measured: the count is known by then.
+    Ends,
+    /// The sizes after it are measured too, to read what else gives
+    /// way above the count.
+    Goes,
+}
+
 /// What to measure.
 #[derive(Parser)]
 struct Asked {
@@ -96,6 +106,10 @@ struct Asked {
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
     readers: usize,
+    /// What a size with a measure past its bound does to the sizes
+    /// asked after it.
+    #[arg(long, value_enum, default_value_t = Past::Ends)]
+    past: Past,
     /// Keep each realm's home once measured, and say where it is.
     #[arg(long)]
     keep: bool,
@@ -150,7 +164,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         if let Some(out) = &asked.out {
             bounds::write(out, &mycelium, &day, asked.hold, asked.a_machine, &steps)?;
         }
-        if failed {
+        if failed && asked.past == Past::Ends {
             break;
         }
     }
@@ -264,6 +278,7 @@ fn held(
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
+    measures.push(hearing.late(&played));
     measures.extend(hearing.feeds());
     measures.extend(
         sampling

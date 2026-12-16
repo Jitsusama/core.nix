@@ -208,6 +208,8 @@ fn below(count: u32) -> usize {
 pub struct Post {
     /// How many cells' watches are to hear it as theirs.
     pub hearers: u32,
+    /// How far into the run it was written.
+    pub at: Duration,
     /// How long writing its file took.
     wrote: Duration,
 }
@@ -308,6 +310,7 @@ pub fn played(
         realm.post(from, &id, &body)?;
         played.posts.push(Post {
             hearers,
+            at: writing.duration_since(start),
             wrote: writing.elapsed(),
         });
         last = answered.map(|(from, to)| (from, to, id));
