@@ -491,5 +491,39 @@ describe("what a fenced command reaches beyond its files", () => {
 			),
 			"the settings beside it still read",
 		).toMatch(/^\(allow /);
+
+		// Strict refuses every read in the home but a file's metadata, so
+		// there the row is what keeps the key's name and size.
+		const { profile: strict } = seatbeltProfile(mounts, {
+			sockets: [],
+			real: same,
+			home,
+			homeReads: [],
+		});
+		expect(deciding(`\nexec ${strict}`, key, "file-read-metadata")).toBe(
+			`(deny file-read-metadata (literal "${key}"))`,
+		);
+	});
+
+	// Each a folder beside the one Chrome's own channel keeps, which a
+	// rule on that one doesn't reach: a rule matches whole names.
+	it.each([
+		"Library/Application Support/Google/Chrome Beta",
+		"Library/Application Support/Google/Chrome Dev",
+		"Library/Application Support/Google/Chrome Canary",
+		"Library/Application Support/Chromium",
+	])("hides the profile a Mac's browser keeps at %s", (kept) => {
+		const home = "/Users/j";
+		const { profile } = seatbeltProfile(["--bind", home, home], {
+			sockets: [],
+			real: same,
+			home,
+		});
+
+		const cookies = `${home}/${kept}/Default/Cookies`;
+
+		expect(deciding(`\nexec ${profile}`, cookies, "file-read*")).toBe(
+			`(deny file-read* file-write* (subpath "${home}/${kept}"))`,
+		);
 	});
 });

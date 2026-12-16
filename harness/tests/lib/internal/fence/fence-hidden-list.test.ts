@@ -5,8 +5,11 @@
  */
 
 import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { CACHED_KEY_PATH } from "../../../../lib/core/web/cookies/setup.ts";
 import { HIDDEN } from "../../../../lib/internal/fence/fence.ts";
 import type { Disk } from "../../../../lib/internal/fence/fence-disk.ts";
 import {
@@ -221,6 +224,11 @@ describe("the key files the fence hides beside the rest", () => {
 		]) {
 			expect(HIDDEN, browsers).toContain(browsers);
 		}
+	});
+
+	// Held to where pi writes it, so a key moved takes its row with it.
+	it("names the key by the path pi caches it at", () => {
+		expect(HIDDEN).toContain(relative(homedir(), CACHED_KEY_PATH));
 	});
 
 	it("names the folder the sites' server keeps its word in, whole", () => {

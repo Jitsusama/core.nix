@@ -128,8 +128,8 @@ export function foldersMadeFirst(
  * fence is laid, a command could make it, or a link in its place for
  * the server to write its word through, and a folder made after a
  * command began isn't emptied in it. Made first it is emptied and
- * sealed in every fence, where no command writes, links, removes or
- * renames it. It rests on what its program does, as a machine's row
+ * sealed in each fence laid after, where no command writes, links,
+ * removes or renames it. It rests on what its program does, as a machine's row
  * does (`fence-hidden.ts`): the server takes a folder found empty as
  * its own, writes every byte inside it and never removes or renames
  * it, and names it from the home folder wherever `XDG_STATE_HOME`
@@ -139,7 +139,12 @@ export function foldersMadeFirst(
  * a link a command laid at its name before any fence made it stands,
  * and the row then hides nothing, or what the link leads to; unlike a
  * machine's row, no reading refuses it, so the server is left to
- * refuse what isn't a folder there. Every other folder of the
+ * refuse what isn't a folder there. Nor is it made in a home whose
+ * state, or the folder above that, is a link: there a command may
+ * make it or lay a link at its name at any time, as it writes the
+ * rest of that state. Only the agent fence on Linux and both kinds
+ * on a Mac make it; a strict command on Linux writes no state, so
+ * lays nothing there. Every other folder of the
  * package's list is left to its program: nothing was read of what
  * each takes an empty folder found there to mean.
  */

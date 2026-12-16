@@ -168,7 +168,7 @@ describe("the folders made before a fence is laid", () => {
 // A machine's own folder row lies where a command may write, unless a
 // read-only entry holds it: made first, the fence empties it, so no
 // command lays a file or a link at its name before its program does.
-describe("a machine's own folder rows, made before a fence is laid", () => {
+describe("the folder rows a command could write at, made before a fence is laid", () => {
 	const TOOL = ".local/state/tideline/";
 
 	it("makes one where the folder above it stands, the person's alone", () => {
@@ -246,6 +246,9 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 		const at = home();
 		mkdirSync(join(at, ".local/share"), { recursive: true });
 		mkdirSync(join(at, ".local/state"), { recursive: true });
+		// Each folder above a row standing, so only the choosing leaves it.
+		mkdirSync(join(at, ".config"));
+		mkdirSync(join(at, ".mozilla"));
 
 		makeFoldersFirst(at);
 
@@ -254,7 +257,7 @@ describe("a machine's own folder rows, made before a fence is laid", () => {
 			".local/share/keyrings",
 			".local/state/zsh",
 			".config/google-chrome",
-			".mozilla",
+			".mozilla/firefox",
 		]) {
 			expect(
 				statSync(join(at, left), { throwIfNoEntry: false }),
