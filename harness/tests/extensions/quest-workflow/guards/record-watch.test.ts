@@ -1,9 +1,11 @@
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	statSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -84,6 +86,17 @@ describe("RecordWatch.after", () => {
 
 		watch.before("call-2", [QUEST]);
 		expect(watch.after("call-2")).toBeUndefined();
+	});
+
+	it("gives the group its read of a file a call laid owner-only in shared attachments, and says nothing of it", () => {
+		const attachments = join(questsRoot, QUEST, "attachments");
+		mkdirSync(attachments);
+		chmodSync(attachments, 0o2770);
+		watch.before("call-1", [QUEST]);
+		put(QUEST, "attachments/shot.png");
+		chmodSync(join(attachments, "shot.png"), 0o600);
+		expect(watch.after("call-1")).toBeUndefined();
+		expect(statSync(join(attachments, "shot.png")).mode & 0o777).toBe(0o640);
 	});
 
 	it("reports breakage again once it was put right and then came back", () => {
