@@ -68,6 +68,8 @@ mod typed;
 pub use typed::Typed;
 mod unattended;
 pub use unattended::Unattended;
+mod unbegun;
+pub use unbegun::Unbegun;
 mod watch;
 pub use watch::Watch;
 
@@ -1409,43 +1411,6 @@ pub struct CarryAsked {
     pub unit: String,
     /// Why it asks.
     pub why: String,
-}
-
-/// An arrival asked after ([`Request::Unbegun`]): whose it was, the
-/// hold its start was answered with where the asker kept that, and
-/// which machine asks. What is answered is the asked node's own
-/// reading of its own holds and sessions, never the arrival's words
-/// nor a session's.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Unbegun {
-    /// The session the arrival would have run.
-    pub session: String,
-    /// The hold the asked machine answered the arrival's start with,
-    /// where the node that asked the start kept it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub held: Option<String>,
-    /// The machine that asks, as the end of its link with this one
-    /// says; absent where a client asks, which is refused.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub from: Option<String>,
-}
-
-impl Unbegun {
-    /// The longest session an ask after an arrival may name, in
-    /// bytes; a session's id is 36. What it gives: what a link's end
-    /// and a node say and keep of an ask is bounded, whoever asks.
-    pub const SESSION_MOST: usize = 128;
-
-    /// The longest hold an ask after an arrival may name, in bytes;
-    /// a hold's id is 8.
-    pub const HELD_MOST: usize = 64;
-
-    /// Whether an ask that names `session` and `held` names no more
-    /// than those bounds.
-    #[must_use]
-    pub fn named_within(session: &str, held: Option<&str>) -> bool {
-        session.len() <= Self::SESSION_MOST && held.is_none_or(|held| held.len() <= Self::HELD_MOST)
-    }
 }
 
 /// A secret's value on its way to the one command the person
