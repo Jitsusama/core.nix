@@ -1,0 +1,114 @@
+/**
+ * A folder of a scratch that a cache's tag marks, and how many bytes
+ * a folder a carry leaves as made again holds.
+ *
+ * A tool that fills a folder with what it can make again writes a
+ * file `CACHEDIR.TAG` there that opens with a fixed signature. Cargo
+ * writes one in every folder it builds into, whatever the folder is
+ * named, and on 16 December 2026 nine of the ten largest scratches
+ * on the cloud machines were such folders, two of them under names
+ * no rule knew (`target-mycelium`, `wt-target`): 68 GB a carry would
+ * have named as needed. So a folder holding the tag stays as made
+ * again (scratch-goes.ts), and the machine a scratch lands on lays
+ * no archive that brings one, since no carry packs it.
+ *
+ * A tag is a session's word: a fenced command can write one into a
+ * folder of real work, and that work then stays on a machine that is
+ * turned down on a count it isn't part of. So each folder left as
+ * made again is named with its bytes, for the session to be told.
+ */
+
+import { constants } from "node:fs";
+import { lstat, open, opendir } from "node:fs/promises";
+import { join } from "node:path";
+
+/** The name of a cache's tag, in the folder it marks. */
+export const TAG_NAME = "CACHEDIR.TAG";
+
+/** What a tag opens with, as the cache tag's page says it. */
+const SIGNATURE = Buffer.from(
+	"Signature: 8a477f597d28d172789f06886806bc55",
+	"latin1",
+);
+
+/** How a tag is opened: no link followed, no pipe waited on. */
+const READ_AS_FILE =
+	constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
+
+/** How many lstats of a folder's files are asked at once. */
+const AT_ONCE = 64;
+
+/**
+ * The most entries weighed over all the folders one packing leaves:
+ * about twelve seconds of a disk's answers, on 16 December 2026.
+ */
+export const WEIGHED_MOST = 500_000;
+
+/** The entries a packing may still weigh. */
+export interface Weighing {
+	left: number;
+}
+
+/** Whether `held`, what a file of the tag's name holds, opens as a tag. */
+export function opensAsTag(held: Buffer): boolean {
+	return held.subarray(0, SIGNATURE.length).equals(SIGNATURE);
+}
+
+/**
+ * Whether the folder at `folder` holds a cache's tag: a plain file
+ * of the tag's name, looked at through no link, that opens with the
+ * signature. One that can't be read marks nothing.
+ */
+export async function isTagged(folder: string): Promise<boolean> {
+	const tag = join(folder, TAG_NAME);
+	try {
+		if (!(await lstat(tag)).isFile()) return false;
+		const handle = await open(tag, READ_AS_FILE);
+		try {
+			if (!(await handle.stat()).isFile()) return false;
+			const held = Buffer.alloc(SIGNATURE.length);
+			const { bytesRead } = await handle.read(held, 0, held.length, 0);
+			return opensAsTag(held.subarray(0, bytesRead));
+		} finally {
+			await handle.close();
+		}
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * The bytes the plain files under `folder` hold, followed through no
+ * link, or nothing where `weighing` has no entries left for it or a
+ * folder in it can't be read: a count cut short would say too few.
+ */
+export async function bytesUnder(
+	folder: string,
+	weighing: Weighing,
+): Promise<number | undefined> {
+	let bytes = 0;
+	const folders = [folder];
+	try {
+		for (let at = folders.pop(); at !== undefined; at = folders.pop()) {
+			const files: string[] = [];
+			for await (const entry of await opendir(at)) {
+				weighing.left -= 1;
+				if (weighing.left < 0) return undefined;
+				if (entry.isDirectory()) folders.push(join(at, entry.name));
+				else if (entry.isFile()) files.push(join(at, entry.name));
+			}
+			for (let from = 0; from < files.length; from += AT_ONCE) {
+				const sizes = await Promise.all(
+					files.slice(from, from + AT_ONCE).map(async (file) => {
+						const stood = await lstat(file);
+						return stood.isFile() ? stood.size : 0;
+					}),
+				);
+				bytes += sizes.reduce((sum, size) => sum + size, 0);
+			}
+		}
+	} catch {
+		return undefined;
+	}
+	return bytes;
+}

@@ -20,6 +20,8 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
+`scratch-tagged.ts` for a folder of it that a cache's tag marks,
+left as made again, and the bytes such a folder holds,
 `above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,

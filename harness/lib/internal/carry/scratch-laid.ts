@@ -65,6 +65,7 @@ import {
 	whyNotLaid,
 } from "./scratch-goes.ts";
 import { scratchArchiveOf } from "./scratch-packed.ts";
+import { opensAsTag, TAG_NAME } from "./scratch-tagged.ts";
 import {
 	BLOCK,
 	paddingAfter,
@@ -292,6 +293,10 @@ function readEntries(
 			return endedAt(entries, "it ends inside a file", entry.path);
 		}
 		at += entry.size + paddingAfter(entry.size);
+		// No carry packs a folder a cache's tag marks, so none brings one.
+		if (basename(entry.path) === TAG_NAME && opensAsTag(held)) {
+			return endedAt(entries, WHY.cache, entry.path);
+		}
 		layFile(entry, held, laying.now, laid);
 	}
 }

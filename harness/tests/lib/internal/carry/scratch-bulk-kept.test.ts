@@ -4,13 +4,18 @@
  * no carry packs it or names it, and no archive lays into it.
  */
 
-import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
-import { archiveOf, heldIn, wrote } from "./support/scratch-archive.ts";
+import {
+	archiveOf,
+	heldIn,
+	type Places,
+	placesIn,
+	wrote,
+} from "./support/scratch-archive.ts";
 
 const SESSION = "0199aaaa-0000-7000-8000-00000000000b";
 const NAME = `${SESSION}.scratch.tar`;
@@ -19,15 +24,8 @@ const KEPT = "a name the harness keeps";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/** A quest's scratch, and the folder its archive is written in. */
-function places(): { readonly scratch: string; readonly into: string } {
-	const at = folder(made, "bulk");
-	const scratch = join(at, "QEST-20261216-BULKED");
-	mkdirSync(scratch);
-	const into = join(at, "staging");
-	mkdirSync(into);
-	return { scratch, into };
-}
+const places = (): Places =>
+	placesIn(folder(made, "bulk"), "QEST-20261216-BULKED");
 
 describe("the folder a carry's parts lie in, right in a scratch", () => {
 	it("is neither packed nor named by a carry", async () => {
@@ -36,9 +34,13 @@ describe("the folder a carry's parts lie in, right in a scratch", () => {
 		wrote(at.scratch, "labs/bulk/notes.md", "deeper, a session's\n");
 		wrote(at.scratch, "notes.md");
 
-		expect(
-			await packScratch({ ...at, name: NAME, taken: [] }),
-		).toEqual({ file: NAME, files: 2, bytes: 22, stayed: [], stayedNeeded: 0 });
+		expect(await packScratch({ ...at, name: NAME, taken: [] })).toEqual({
+			file: NAME,
+			files: 2,
+			bytes: 22,
+			stayed: [],
+			stayedNeeded: 0,
+		});
 		expect(Object.keys(heldIn(join(at.into, NAME)))).toEqual([
 			"labs",
 			"labs/bulk",
@@ -51,9 +53,7 @@ describe("the folder a carry's parts lie in, right in a scratch", () => {
 		const at = places();
 		wrote(at.scratch, "bulk", "a session's own\n");
 
-		expect(
-			await packScratch({ ...at, name: NAME, taken: [] }),
-		).toMatchObject({
+		expect(await packScratch({ ...at, name: NAME, taken: [] })).toMatchObject({
 			files: 0,
 			stayed: [{ path: "bulk", why: KEPT, needed: true }],
 			stayedNeeded: 1,
@@ -76,7 +76,7 @@ describe("the folder a carry's parts lie in, right in a scratch", () => {
 				stayed: [
 					{
 						path: NAME,
-						why: `entry 1 of the archive "${name}/" can't be laid (${KEPT}), so nothing after it was read`,
+						why: `entry 1 of the archive "${name}" can't be laid (${KEPT}), so nothing after it was read`,
 					},
 				],
 			});

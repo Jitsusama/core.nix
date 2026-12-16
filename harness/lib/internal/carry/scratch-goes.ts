@@ -16,6 +16,8 @@
  * - the quest's temporary folder, `tmp`, which is never shared;
  * - build output, which is made again: a `target` or `node_modules`,
  *   and a `result` or `result-NAME`, as nix names its links;
+ * - a folder a cache's tag marks, whatever it is named, which is
+ *   made again too (scratch-tagged.ts);
  * - a hidden name, and a git checkout, by the `.git` it holds: a file
  *   nobody sees and a checkout's hooks are how a laid file is run
  *   later without anyone asking;
@@ -29,8 +31,9 @@
  *
  * What the harness keeps in a scratch (its handover, its records of
  * arrivals and of workers' runs, Go's caches, its note of writes
- * outside the quest's trees) is no session's, so it neither goes nor
- * is named; anything else under one of those names stays, and is.
+ * outside the quest's trees, the parts of a carry under `bulk`) is no
+ * session's, so it neither goes nor is named; anything else under
+ * one of those names stays, and is.
  *
  * The machine it lands on judges every name again by these rules: the
  * archive is the leaving session's word, and a fenced command can
@@ -90,12 +93,15 @@ const NAMES_BYTES = 24 * 1024;
 /**
  * A path of the scratch that stayed, a folder's ending `/`, and why.
  * Its packing says whether it is needed ({@link isMadeAgain}); one
- * of which nothing is said is needed.
+ * of which nothing is said is needed. A folder left as made again
+ * says the bytes it holds where its packing weighed it, so a session
+ * told of it knows what a tag or a name cost it.
  */
 export interface Stayed {
 	readonly path: string;
 	readonly why: string;
 	readonly needed?: boolean;
+	readonly bytes?: number;
 }
 
 /**
@@ -126,6 +132,7 @@ export interface StayedSaid extends StayedNames {
 export const WHY = {
 	tmp: "the quest's temporary folder",
 	built: "build output",
+	cache: "a cache its tag marks",
 	hidden: "a hidden name",
 	checkout: "a git checkout",
 	left: "a tree its carry left",
@@ -152,6 +159,7 @@ function sizeSaid(bytes: number): string {
 
 const TMP = "tmp";
 const CACHE = "cache";
+const BULK = "bulk";
 const OUTSIDE_WRITES = "outside-writes.jsonl";
 const BUILT = ["target", "node_modules"];
 const NIX_LINK = /^result(-.*)?$/;
@@ -162,6 +170,7 @@ function isOwn(name: string): boolean {
 		name === HANDOVER ||
 		name === ARRIVALS ||
 		name === CACHE ||
+		name === BULK ||
 		name === OUTSIDE_WRITES ||
 		name.startsWith(TAKEN_FROM)
 	);
@@ -248,13 +257,15 @@ export function whyNotLaid(path: string): string | undefined {
 
 /**
  * Whether what stays for `why` is made again, so not needed: the
- * quest's temporary folder or build output, where `folderOrLink`
- * says it is what such a name stands for. A plain file under such a
+ * quest's temporary folder, build output or a cache its tag marks,
+ * where `folderOrLink` says it is what such a name stands for. A plain file under such a
  * name is a session's own, and so is what has one of the harness's
  * names: what the harness keeps there is never named.
  */
 export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
-	return folderOrLink && (why === WHY.tmp || why === WHY.built);
+	return (
+		folderOrLink && (why === WHY.tmp || why === WHY.built || why === WHY.cache)
+	);
 }
 
 /** `path` as a record says it: cut, and on one line whatever it holds. */
@@ -296,7 +307,12 @@ function namesOf(all: readonly StayedNamed[], uncounted = 0): StayedNames {
  */
 export function saidOf(stayed: readonly Stayed[]): StayedSaid {
 	const all = stayed
-		.map(({ path, why, needed }) => ({ path, why, needed: needed !== false }))
+		.map(({ path, why, needed, bytes }) => ({
+			path,
+			why,
+			needed: needed !== false,
+			...(bytes === undefined ? {} : { bytes }),
+		}))
 		.sort((a, b) =>
 			a.needed === b.needed ? (a.path < b.path ? -1 : 1) : a.needed ? -1 : 1,
 		);
@@ -333,7 +349,9 @@ export function packedSaidIn(scratch: unknown): StayedSaid | undefined {
 		if (!isRecord(one)) continue;
 		const { path, why, needed } = one;
 		if (typeof path !== "string" || typeof why !== "string") continue;
+		const bytes = countIn(one.bytes);
 		inShape.push({
+			...(bytes === undefined ? {} : { bytes }),
 			path: pathSaidOn(path),
 			// Cut before it is folded: a done file may hold 64 MiB of it.
 			why: codesShown(cutWhole(oneLine(why.slice(0, 4 * WHY_SAID)), WHY_SAID)),

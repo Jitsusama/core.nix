@@ -5,13 +5,21 @@
  * that brings such a tag is laid no further.
  */
 
-import { mkdirSync, symlinkSync } from "node:fs";
+import { symlinkSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { packedSaidIn } from "../../../../lib/internal/carry/scratch-goes.ts";
 import { layScratch } from "../../../../lib/internal/carry/scratch-laid.ts";
 import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
+import { bytesUnder } from "../../../../lib/internal/carry/scratch-tagged.ts";
 import { folder, removeAll } from "./support/machines.ts";
-import { archiveOf, heldIn, wrote } from "./support/scratch-archive.ts";
+import {
+	archiveOf,
+	heldIn,
+	type Places,
+	placesIn,
+	wrote,
+} from "./support/scratch-archive.ts";
 
 const SESSION = "0199aaaa-0000-7000-8000-00000000000c";
 const NAME = `${SESSION}.scratch.tar`;
@@ -25,18 +33,10 @@ const CACHE = "a cache its tag marks";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-/** A quest's scratch, and the folder its archive is written in. */
-function places(): { readonly scratch: string; readonly into: string } {
-	const at = folder(made, "tagged");
-	const scratch = join(at, "QEST-20261216-TAGGED");
-	mkdirSync(scratch);
-	const into = join(at, "staging");
-	mkdirSync(into);
-	return { scratch, into };
-}
+const places = (): Places =>
+	placesIn(folder(made, "tagged"), "QEST-20261216-TAGGED");
 
-const packed = (at: { readonly scratch: string; readonly into: string }) =>
-	packScratch({ ...at, name: NAME, taken: [] });
+const packed = (at: Places) => packScratch({ ...at, name: NAME, taken: [] });
 
 describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 	it("stays whole as made again whatever it is named, with its bytes said", async () => {
@@ -73,24 +73,43 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 		});
 	});
 
-	it("says the bytes of a folder left as build output or as the temporary folder too", async () => {
+	it("says the bytes of a folder left as build output too, and none of the temporary folder's", async () => {
 		const at = places();
 		wrote(at.scratch, "target/debug/app", "b".repeat(300));
 		wrote(at.scratch, "tmp/run/out.log", "l".repeat(70));
 		wrote(at.scratch, "notes.md");
 
-		expect(await packed(at)).toMatchObject({
+		expect((await packed(at))?.stayed).toEqual([
+			{ path: "target/", why: "build output", needed: false, bytes: 300 },
+			{ path: "tmp/", why: "the quest's temporary folder", needed: false },
+		]);
+	});
+
+	it("says no bytes of a folder it has no entries left to weigh", async () => {
+		const weighing = { left: 2 };
+		const at = places();
+		wrote(at.scratch, "small/a", "aa");
+		wrote(at.scratch, "wide/a", "a");
+		wrote(at.scratch, "wide/b", "b");
+
+		expect(await bytesUnder(join(at.scratch, "small"), weighing)).toBe(2);
+		expect(
+			await bytesUnder(join(at.scratch, "wide"), weighing),
+		).toBeUndefined();
+	});
+
+	it("says what a done file says a folder left held, where that is a count", () => {
+		const said = packedSaidIn({
 			stayed: [
-				{ path: "target/", why: "build output", needed: false, bytes: 300 },
-				{
-					path: "tmp/",
-					why: "the quest's temporary folder",
-					needed: false,
-					bytes: 70,
-				},
+				{ path: "wt-target/", why: CACHE, needed: false, bytes: 4096 },
+				{ path: "target/", why: "build output", needed: false, bytes: -1 },
 			],
-			stayedNeeded: 0,
 		});
+
+		expect(said?.stayed).toEqual([
+			{ path: "wt-target/", why: CACHE, needed: false, bytes: 4096 },
+			{ path: "target/", why: "build output", needed: false },
+		]);
 	});
 
 	it("takes for a tag only a plain file that opens with the signature", async () => {

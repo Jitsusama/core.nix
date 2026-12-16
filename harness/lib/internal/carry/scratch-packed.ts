@@ -60,6 +60,12 @@ import {
 	WHY,
 } from "./scratch-goes.ts";
 import {
+	bytesUnder,
+	isTagged,
+	WEIGHED_MOST,
+	type Weighing,
+} from "./scratch-tagged.ts";
+import {
 	BLOCK,
 	endOfArchive,
 	fitsHeader,
@@ -205,7 +211,7 @@ export async function packScratch(
 	packing: Packing,
 ): Promise<ScratchPacked | undefined> {
 	const bounds = packing.bounds ?? BOUNDS;
-	const plan = await planned(packing, bounds);
+	const plan = await planned(packing, bounds, { left: WEIGHED_MOST });
 	if (plan === undefined) return undefined;
 	const { within, stayed } = plan;
 	if (within.length === 0 && stayed.length === 0) return undefined;
@@ -246,11 +252,13 @@ export async function staysOf(
  * Walks the scratch, then the quest's folder apart: what goes within
  * the bounds, and what stays; nothing where the scratch isn't there
  * and that folder holds nothing. A scratch that is there and is no
- * folder stays whole.
+ * folder stays whole. Given `weigh`, each folder left as build output
+ * or as a cache says its bytes, as far as that has entries left.
  */
 async function planned(
 	packing: Packing,
 	bounds: Bounds,
+	weigh?: Weighing,
 ): Promise<
 	{ readonly within: readonly Going[]; readonly stayed: Stayed[] } | undefined
 > {
@@ -261,7 +269,7 @@ async function planned(
 		typeof top === "string" ? [{ path: "./", why: top }] : [];
 	const going: Going[] = [];
 	const own = typeof top === "object" ? top : [];
-	const plan = { going, stayed, bounds };
+	const plan = { going, stayed, bounds, weigh };
 	await gathered(packing, own, plan);
 	const apart = await apartOf(packing);
 	if (Array.isArray(apart)) {
@@ -314,6 +322,7 @@ interface Plan {
 	readonly going: Going[];
 	readonly stayed: Stayed[];
 	readonly bounds: Bounds;
+	readonly weigh: Weighing | undefined;
 }
 
 /**
@@ -331,7 +340,7 @@ async function gathered(
 	plan: Plan,
 	apart?: Apart & { readonly held: ReadonlySet<string> },
 ): Promise<void> {
-	const { going, stayed, bounds } = plan;
+	const { going, stayed, bounds, weigh } = plan;
 	// A tree left is named only where it lies in the scratch itself, so
 	// one under the folder apart is walked as any folder there is.
 	const from = apart ? { ...packing, scratch: apart.root, left: [] } : packing;
@@ -355,7 +364,8 @@ async function gathered(
 		const own: Going[] = [];
 		const inside: Stayed[] = [];
 		const room = bounds.entries - going.length;
-		if (await walked(from, entry, "", { own, stayed: inside, room }, bounds)) {
+		const walk = { own, stayed: inside, room, weigh };
+		if (await walked(from, entry, "", walk, bounds)) {
 			going.push(...own.map((one) => (apart ? { ...one, apart } : one)));
 			stayed.push(...inside.map((one) => ({ ...one, path: said(one.path) })));
 			continue;
@@ -443,6 +453,8 @@ interface Walk {
 	readonly own: Going[];
 	readonly stayed: Stayed[];
 	readonly room: number;
+	/** The entries it may still weigh of what it leaves, where it weighs. */
+	readonly weigh: Weighing | undefined;
 }
 
 /**
@@ -469,7 +481,16 @@ async function walked(
 			why,
 			entry.isDirectory() || entry.isSymbolicLink(),
 		);
-		walk.stayed.push({ path: named(path, entry), why, needed: !made });
+		// The temporary folder is counted for its session by its entries.
+		const weighed = made && entry.isDirectory() && why !== WHY.tmp;
+		const bytes =
+			weighed && walk.weigh ? await bytesUnder(at, walk.weigh) : undefined;
+		walk.stayed.push({
+			path: named(path, entry),
+			why,
+			needed: !made,
+			...(bytes === undefined ? {} : { bytes }),
+		});
 		return true;
 	}
 	if (walk.own.length >= walk.room) return false;
@@ -504,6 +525,7 @@ async function staysAs(
 		if (entry.isDirectory()) {
 			const inside = await lstat(join(at, ".git")).catch(() => undefined);
 			if (inside !== undefined) return WHY.checkout;
+			if (await isTagged(at)) return WHY.cache;
 		}
 		const stood = await lstat(at);
 		if (entry.isFile() && stood.size > bounds.fileBytes)
