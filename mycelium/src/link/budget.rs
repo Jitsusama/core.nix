@@ -708,6 +708,11 @@ impl Flight {
         self.budget.0.turned.notify_waiters();
     }
 
+    /// Notes that what this dial reached answered and is no link.
+    pub fn answered(&mut self) {
+        self.gives_on();
+    }
+
     /// Notes that the link this dial started was seen to stand, for
     /// whoever waits on one ([`Budget::stood`]): it reached its
     /// login, so it counts against its machine no longer
@@ -753,3 +758,6 @@ impl Drop for Way {
         paced.ways = paced.ways.saturating_sub(1);
     }
 }
+
+#[cfg(test)]
+mod answered;
