@@ -284,6 +284,40 @@ async fn no_other_unit_moves_a_session_off_and_none_where_no_unit_is_declared() 
     its_session_refuses(&socket, &places).await;
 }
 
+// The declared unit's word moves a session off its machine and none
+// onto it: a session on a worker machine asked onto the machine the
+// program runs on is refused as an agent's carry always was.
+#[tokio::test]
+async fn the_declared_unit_moves_no_session_onto_its_machine() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nskiff\n").await;
+    declares(&socket, Some(UNIT));
+    tern.client.ask(carry(2, "skiff", WHY)).await;
+    let answered = tern.client.next().await;
+    assert_eq!(
+        message(&answered),
+        "this asks from mover.service, an agent's, so it can't carry a quest: only the \
+         person's own login does",
+        "a session on tern is carried onto skiff by no program: {answered}"
+    );
+}
+
+// Nor does skiff's node carry a session that stands on another
+// machine: the declared unit's ask of one on tern to wren goes to
+// tern's node, as a program's ask of it always did.
+#[tokio::test]
+async fn the_declared_unit_asks_a_session_elsewhere_carried_of_its_own_node() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    declares(&socket, Some(UNIT));
+    tern.client.ask(carry(2, "wren", WHY)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(frame, link::Frame::Carry { .. }),
+        "tern's node is asked to carry its own session: {frame:?}"
+    );
+}
+
 // A session the person wrote in inside a day stays where they work:
 // it says when in its presence (`spoken_at`). One that says a time
 // inside a day, or words that read as no time up to now, is told
