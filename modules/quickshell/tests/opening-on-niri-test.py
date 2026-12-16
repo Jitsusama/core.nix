@@ -1782,7 +1782,13 @@ def test_a_kept_place_opens_afresh_while_niri_hasnt_said_its_casts(shell: Shell)
     opens afresh there too; a second of either would draw what the first kept. Each says its
     first frame's drawing apart as a kept opening does, since its frame is told it as it's
     swapped, and says which reason refused its card: kept with nothing sharing.
+
+    The shell's warming is waited out first, so every place is kept before the share begins:
+    a case before this one may have started the shell anew, and a place its warming kept
+    after the stand-in stood was kept under this very share and rightly drawn as kept, which
+    failed this case once on main (5fa31179e0d2, 16 December 2026).
     """
+    launcher_on_niri.warmed(shell)
     with casts_stood_in(shell, said=False):
         since = shell.mark()
         into_on = opened_by(shell, "collection", "on")
