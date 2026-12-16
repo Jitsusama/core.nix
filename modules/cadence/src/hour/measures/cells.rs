@@ -14,7 +14,7 @@ use serde_json::Value;
 
 use super::{Class, Measure, count, seconds, short};
 use crate::axes::plans::{field, front};
-use crate::idle::{dated, resting, routes, step_due};
+use crate::idle::{dated, resting, routes, step_due, wait_holds};
 use crate::mesh::{ORCHESTRATION, Rosters, led_by};
 
 mod classes;
@@ -138,6 +138,10 @@ struct Cell<'a> {
     at: Option<i64>,
     next: Option<&'a str>,
     wanting: bool,
+    /// When its strip last named what it waits on, where it names it
+    /// (see `mesh::named_wait`): while that wait holds it waits, as
+    /// idle.rs leaves it unwoken (see `wait_holds`).
+    waits: Option<i64>,
     /// Whom it is orchestrated by: the one the node names, else the one
     /// orchestration it hears that isn't its own (see `led_by`), in the
     /// group's letters.
@@ -259,6 +263,7 @@ fn read(session: &Value) -> Option<Cell<'_>> {
             .as_str()
             .filter(|next| !next.trim().is_empty()),
         wanting: !presence["wanting"].is_null(),
+        waits: crate::mesh::named_wait(&presence["strip"]),
         orchestrator: session["orchestrated_by"]
             .as_str()
             .filter(|o| !o.is_empty())
@@ -711,6 +716,7 @@ impl Owners<'_> {
 /// at `now` in its zone, each with whom its line goes to (see
 /// `Owners::of_cell`) and, off `here`, its machine.
 /// A step that names Joel waits on him, which no orchestrator can move; a
+/// cell whose strip names a wait that still holds waits on that; a
 /// quest that routes is idle by design, and one that rests was parked there
 /// by its cell save while its dated step is due; and a step dated ahead counts
 /// its idle time from its start, as idle.rs wakes it. A quest that another
@@ -727,6 +733,7 @@ fn idle(
 ) -> Vec<String> {
     all.iter()
         .filter(|c| c.state == "idle" && !c.parked() && !c.wanting)
+        .filter(|c| !wait_holds(c.waits, now))
         .filter_map(|c| {
             let next = c.next.filter(|next| !next.contains("Joel"))?;
             let at = c.at?;
@@ -1575,6 +1582,48 @@ pub(super) mod tests {
         assert!(
             (idle.now - 1.0).abs() < f64::EPSILON && idle.target == Some(0.0),
             "its count and target: {idle:?}"
+        );
+    }
+
+    /// A cell that says on its strip what it waits on isn't one idle with
+    /// a step nobody holds while that wait holds: under two hours old, in
+    /// words, with a moment that reads. On 16 December HJFE43, resting on
+    /// a merged change until a laptop update carried it, was named idle.
+    #[test]
+    fn an_idle_cell_whose_strip_names_a_wait_counts_only_once_the_wait_no_longer_holds() {
+        let named = |address: &str, strip: Value| {
+            let mut c = cell(address, "idle", address);
+            c["at"] = json!(at(600));
+            c["doing"] = json!({"next": "read it at home"});
+            c["presence"]["strip"] = strip;
+            c["orchestrated_by"] = json!("ORCH");
+            c
+        };
+        let wait =
+            |text: &str, minutes: i64| json!({"waitingOn": {"text": text, "at": at(minutes)}});
+        let answers = [answer(&[
+            named("AAAAAA", wait("a laptop update that holds my merge", 119)),
+            named("BBBBBB", wait("a laptop update that holds my merge", 120)),
+            named("CCCCCC", wait(" ", 5)),
+            named("DDDDDD", json!({"waitingOn": {"text": "a laptop update"}})),
+            named("EEEEEE", json!({"now": {"text": "resting", "at": at(5)}})),
+            named("FFFFFF", wait("a laptop update that holds my merge", -2)),
+            orch(),
+        ])];
+        let all = cells(&answers, Some(&[]), HERE, &zone(), NOW, "FALLBACK");
+        let mut idle = measure(&all, "cells-idle").behind.clone();
+        idle.sort();
+        assert_eq!(
+            idle,
+            [
+                "BBBBBB idle 600 min: read it at home · ORCH",
+                "CCCCCC idle 600 min: read it at home · ORCH",
+                "DDDDDD idle 600 min: read it at home · ORCH",
+                "EEEEEE idle 600 min: read it at home · ORCH",
+                "FFFFFF idle 600 min: read it at home · ORCH",
+            ],
+            "a cell whose wait holds was named idle, or one whose wait is two hours old, \
+             blank, undated, another line's or stamped two minutes ahead wasn't"
         );
     }
 

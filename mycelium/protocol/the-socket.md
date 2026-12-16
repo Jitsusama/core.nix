@@ -115,7 +115,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
 | `{"Tends": {"session"}}` | `"Tends"`, then held open while the tender runs, from a program in the hold that tends the session (A Session's Tender) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -547,7 +547,10 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 `{"Senses": {"source", "units", "after", "fences"?}}` for what a worker
 machine asks that machine to tell it of a source, `fences` left out
 where its node hands none and dropped unread by a link built before the
-word, `{"Run": run}` for a command to run
+word, `{"Chemosense": {"asked": {"words", "most"}, "by", "held"?,
+"below"?, "session"?}}` for a chemosense asked of that machine
+([Chemosense](the-socket/chemosense.md#chemosense)),
+`{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
@@ -586,7 +589,11 @@ machine's way in runs. Where that is the machine's image's build, the
 machine asks what it senses only from an image whose link says `senses`;
 where it is the build the machine's node took, the machine asks from a
 take of one that does. That machine's own end is kept in its node, and
-takes one where it says `senses` in its hello. A link
+takes one where it says `senses` in its hello. A link says
+`chemosense` as it connects too, since one older can't read a
+`Chemosense`, and to one that doesn't the node answers such an ask
+itself as `<machine>'s link here is too old to carry a chemosense`.
+A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A link says `runs` as it connects too,
@@ -2182,6 +2189,22 @@ over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
 share among them; a key in it that a reader doesn't know is passed
 over. Counts made before a clock was set back move no rate.
+Its `takes_hyph` is true where the reader its node's build reads a
+record's id by (`is_quest` in `src/share/ledger.rs`) takes a
+hypha's id under `HYPH` as it takes a quest's under `QEST`. The
+node asks that reader itself, as it gathers what it measures from
+at each measure, and no configuration sets it. It is absent where
+the reader takes none, and from every measure that is not the
+node's own: the end of a link that measures for a node that gives
+it no answer says nothing of it, since the build it would answer
+for is its own, which may be newer than its node's. Whoever would
+write a machine an id under `HYPH`, or rename a record there to
+one, reads it of that machine first, and of a machine in reach: a
+machine that says nothing, or says any word but true, is read as
+no, as a node built before the word is, and one out of reach says
+what it said last, which may be another build's. A machine's record
+put back as ready over a new link says none until its node says the
+machine again.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
@@ -3542,7 +3565,8 @@ its last line, and never a word the machine said. The keys are
 `beside`, `booted`, `built_from`, `declared`, `disk_band`, `health`,
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
-`starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
+`starts_under`, `state`, `stops_and_starts`, `taken`,
+`takes_hyph`, `talked`,
 `unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
 something and
 is in a shape the node doesn't read or is past reading;
