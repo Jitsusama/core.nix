@@ -5,7 +5,9 @@
  * Every session on the machine adds to `pains.jsonl` in the folder, so
  * a program that reads no session can count what the machine's
  * sessions ran into, and a session can tell that what it just met has
- * been met before, by others. A line is added in one short append,
+ * been met before, by others. A machine in two realms keeps a folder
+ * for each, as it keeps their meshes apart: a pain is put to the
+ * network of the realm whose sessions met it. A line is added in one short append,
  * which lands whole among other writers'. Past {@link PAINS_MAX_BYTES}
  * the file moves aside to `pains.jsonl.1`, replacing the one there, so
  * no more than twice the bound stays on disk. Two sessions that pass
@@ -15,7 +17,10 @@
  *
  * A line holds the pain's kind, its tool, its signature and the
  * signature's words (`met.ts`), the session and the time: nothing of
- * what the call was asked or what it answered past those words.
+ * what the call was asked or what it answered past those words. A
+ * line read back is held to the same shape, and to a signature that is
+ * its own words': a session is told in the harness's voice what these
+ * lines say, so a line something else wrote says nothing.
  *
  * Nothing here throws. A line that can't be kept is lost, and its
  * caller told so: no call ever waits on its count.
@@ -23,9 +28,10 @@
 
 import { appendFile, mkdir, readFile, rename, stat } from "node:fs/promises";
 import { join } from "node:path";
+import { realmSegments } from "../machine/realm.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
-import { type Met, type PainKind, SIGN, TOOL_MAX } from "./met.ts";
+import { type Met, type PainKind, SIGN, signOf, TOOL } from "./met.ts";
 
 /** One pain a session met. */
 export interface Pain extends Met {
@@ -40,12 +46,16 @@ export const PAINS_MAX_BYTES = 1024 * 1024;
 /** The longest signature words a line keeps. */
 const WORDS_MAX = 160;
 
-/** The longest session id a line is read with. */
-const SESSION_MAX = 80;
+/** What a session's id reads as, kept or read back. */
+const SESSION = /^[A-Za-z0-9_-]{1,80}$/u;
 
-/** The folder the machine's pains are kept in. */
+/**
+ * The folder the machine's pains are kept in: the session's realm's
+ * own, inside the machine's, where the session is in another realm
+ * than the machine's home one.
+ */
 export function painsFolder(): string {
-	return stateDir("own-pain");
+	return join(stateDir("own-pain"), ...realmSegments());
 }
 
 /** The file in `folder` every pain is added to. */
@@ -70,13 +80,28 @@ function isKind(value: unknown): value is PainKind {
 }
 
 /**
+ * Whether `row` is a line this file keeps: a tool and a session that
+ * read as ones, and the signature of its own kind, tool and words.
+ */
+function isKept(row: Pain): boolean {
+	return (
+		TOOL.test(row.tool) &&
+		SESSION.test(row.session) &&
+		SIGN.test(row.sign) &&
+		row.sign === signOf(row.kind, row.tool, row.words)
+	);
+}
+
+/**
  * Add `row` to the file in `folder`, answering whether it was kept.
  * The folder and the file are the account's alone: a line names a
  * session and what stopped it.
  */
 export async function keepPain(folder: string, row: Pain): Promise<boolean> {
-	// A signature that reads as none is never kept: a file is named by it.
-	if (!SIGN.test(row.sign)) return false;
+	const line = { ...row, words: oneShortLine(row.words) };
+	// A signature that is not the line's own is never kept: a file is
+	// named by it, and a session is told what the line says.
+	if (!isKept(line)) return false;
 	try {
 		await mkdir(folder, { recursive: true, mode: 0o700 });
 		const file = painsFile(folder);
@@ -85,7 +110,6 @@ export async function keepPain(folder: string, row: Pain): Promise<boolean> {
 			() => 0,
 		);
 		if (size > PAINS_MAX_BYTES) await rename(file, movedAside(folder));
-		const line = { ...row, words: oneShortLine(row.words) };
 		await appendFile(file, `${JSON.stringify(line)}\n`, { mode: 0o600 });
 		return true;
 	} catch {
@@ -108,15 +132,12 @@ function rowOf(line: string): Pain | undefined {
 	const { at, kind, tool, sign, words, session } = read;
 	if (typeof at !== "string" || Number.isNaN(Date.parse(at))) return undefined;
 	if (!isKind(kind)) return undefined;
-	if (typeof tool !== "string" || tool === "" || tool.length > TOOL_MAX) {
+	if (typeof tool !== "string" || typeof sign !== "string") return undefined;
+	if (typeof words !== "string" || typeof session !== "string") {
 		return undefined;
 	}
-	if (typeof sign !== "string" || !SIGN.test(sign)) return undefined;
-	if (typeof words !== "string") return undefined;
-	if (typeof session !== "string" || session.length > SESSION_MAX) {
-		return undefined;
-	}
-	return { at, kind, tool, sign, words: oneShortLine(words), session };
+	const row = { at, kind, tool, sign, words: oneShortLine(words), session };
+	return isKept(row) ? row : undefined;
 }
 
 /**

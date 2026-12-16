@@ -11,14 +11,19 @@
  *
  * It hurts nothing: each event is answered at once and with nothing,
  * so no call waits on a file; no model is called and no entry written.
- * Whatever fails is dropped. Only a session's end waits on what is
- * still being kept, so a process that goes just after a call leaves
- * its line.
+ * Whatever fails is dropped, and what is kept after it goes on being
+ * kept. Only a session's end waits on what is still being kept, so a
+ * process that goes just after a call leaves its line, and it waits no
+ * longer than {@link END_WAIT_MS}: a folder that stopped answering
+ * costs lines, never a session its end.
  *
  * A session told of a pain that ends its run with nothing put gives
  * the telling back, so the next session to meet the pain is told. A
- * session killed mid-run gives nothing back, and its telling runs out
- * by itself (`PUT_WITHIN_MS`).
+ * session whose run had ended by the time its call was counted is not
+ * told at all: the words would lie in its transcript until a later
+ * run, by when another session has put the pain. A session killed
+ * mid-run gives nothing back, and its telling runs out by itself
+ * (`PUT_WITHIN_MS`).
  */
 
 import type {
@@ -46,6 +51,9 @@ const SIGNS = /\bpain-[0-9a-f]{10}\b/gu;
 
 /** How much of an answer is read for how it opens. */
 const OPENING_MAX = 2048;
+
+/** The longest a session's end waits on what is still being kept. */
+const END_WAIT_MS = 2000;
 
 /** The reading, as far as anything outside follows it. */
 export interface OwnPain {
@@ -76,6 +84,33 @@ function sessionOf(ctx: ExtensionContext): string | undefined {
 		// A context the session replaced throws on use.
 		return undefined;
 	}
+}
+
+/** Whether the session's run is being stopped, as far as it can say. */
+function stopping(ctx: ExtensionContext): boolean {
+	try {
+		return ctx.signal?.aborted === true;
+	} catch {
+		// A context the session replaced throws on use: no stop is known.
+		return false;
+	}
+}
+
+/** Whether the session is in no run, as far as it can say. */
+function atRest(ctx: ExtensionContext): boolean {
+	try {
+		return ctx.isIdle();
+	} catch {
+		// A context the session replaced is in no run of this session's.
+		return true;
+	}
+}
+
+/** Settles after `ms`, holding no process open meanwhile. */
+function after(ms: number): Promise<void> {
+	return new Promise((done) => {
+		setTimeout(done, ms).unref();
+	});
 }
 
 /** Whether this session could put a need to the network. */
@@ -110,12 +145,20 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	/** The pains this session was told of and has not yet put. */
 	const told = new Set<string>();
 
+	/** Do `next` once all before it is kept; what it throws is dropped. */
+	const then = (next: () => Promise<void>) => {
+		keeping = keeping.then(next).catch(() => {
+			// Dropped, as the module comment says: the chain goes on.
+		});
+	};
+
 	/** Count `row`, and tell this session where it makes its pain sore. */
-	const counted = async (row: Pain, puts: boolean) => {
+	const counted = async (row: Pain, puts: boolean, ctx: ExtensionContext) => {
 		const sore = await countPain(painsFolder(), row, puts);
 		if (!sore) return;
-		if (tellSore(pi, sore)) told.add(sore.sign);
-		else await tellingBack(painsFolder(), sore.sign, row.session);
+		// A run that ended meanwhile reads nothing: the telling is unmade.
+		if (!atRest(ctx) && tellSore(pi, sore)) told.add(sore.sign);
+		else await tellingBack(painsFolder(), sore.sign, row.session, "unread");
 	};
 
 	/** Give back what `session` was told of and did not put. */
@@ -131,6 +174,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			tool: event.toolName,
 			isError: event.isError,
 			ran: event.durationMs !== undefined,
+			stopped: stopping(ctx),
 			text: openingOf(
 				isRecord(event.result) ? event.result.content : undefined,
 			),
@@ -139,7 +183,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 		if (met === undefined || session === undefined) return undefined;
 		const row = { ...met, at: new Date().toISOString(), session };
 		const puts = canPut(pi);
-		keeping = keeping.then(() => counted(row, puts));
+		then(() => counted(row, puts, ctx));
 		return undefined;
 	});
 
@@ -153,6 +197,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			tool: event.toolName,
 			isError: false,
 			ran: true,
+			stopped: false,
 			text: openingOf(event.content),
 		});
 		if (refused) return undefined;
@@ -162,7 +207,7 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 			to: reachedBy(event.details),
 		};
 		for (const sign of new Set(signs)) {
-			keeping = keeping.then(async () => {
+			then(async () => {
 				if (await painPut(painsFolder(), sign, put)) told.delete(sign);
 			});
 		}
@@ -172,19 +217,18 @@ export function registerOwnPain(pi: ExtensionAPI): OwnPain {
 	pi.on("agent_end", async (_event, ctx) => {
 		const session = sessionOf(ctx);
 		// After the run's last calls are kept, so a put among them counts.
-		if (session !== undefined) {
-			keeping = keeping.then(() => givenBack(session));
-		}
+		if (session !== undefined) then(() => givenBack(session));
 		return undefined;
 	});
 	pi.on("session_shutdown", async (event, ctx) => {
 		const session = sessionOf(ctx);
-		if (session !== undefined) {
-			keeping = keeping.then(() => givenBack(session));
+		if (session !== undefined) then(() => givenBack(session));
+		// The process may be going, so this one is waited on, a while. A
+		// reload leaves it running, and what is being kept lands all the
+		// same.
+		if (event.reason !== "reload") {
+			await Promise.race([keeping, after(END_WAIT_MS)]);
 		}
-		// The process may be going, so this one is waited on. A reload
-		// leaves it running, and what is being kept lands all the same.
-		if (event.reason !== "reload") await keeping;
 	});
 
 	return { counted: () => keeping };

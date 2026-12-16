@@ -2,8 +2,9 @@
  * What a session is told when the call it just made is the one that
  * makes a pain sore, and how it is told.
  *
- * The session is in a run, since a call of its own just ended, so the
- * words reach it with that run's next request and wake nothing. They
+ * The session is in a run, since a call of its own just ended and its
+ * caller looked that the run had not, so the words reach it with that
+ * run's next request and wake nothing. They
  * give it the machine's count, the newest of the lines behind it, and
  * the one thing to do: put the pain to the network as a need, once,
  * with the pain's signature in the text so the count can tell it was
@@ -48,7 +49,7 @@ export function soreWords(sore: Sore): string {
 		"The newest of them, by when, session and how each opened:",
 		...sore.lines.map(shown),
 		"",
-		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. This machine says nothing more of this pain for a week.`,
+		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
 	].join("\n");
 }
 

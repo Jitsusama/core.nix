@@ -11,29 +11,37 @@
  * held for another session's 188 times. Nobody was told of either.
  *
  * Every session on the machine counts into one file, so every session
- * would find the same soreness. The one that makes the pain's mark, a
- * file made only where none is there, is the one told. The mark then
- * keeps what became of the finding, which is what the machine's count
- * reads (`day.ts`):
+ * would find the same soreness. The one that writes its telling into
+ * the pain's mark is the one told, and a mark is read and written by
+ * one session at a time (a lock file beside it, `file-lock.ts`), so of
+ * sessions that meet the pain in the same moment one is told, and no
+ * telling or put is written over. The mark then keeps what became of
+ * the finding, which is what the machine's count reads (`day.ts`):
  *
- * - told: which session was told, and when.
- * - put: that session put it to the network, to whom and when
+ * - told: which session was told, and when. A session is told of a
+ *   pain once while its mark lasts, however often it meets it.
+ * - put: a session put it to the network, to whom and when
  *   ({@link painPut}). Nothing more is said of the pain while the mark
  *   lasts.
- * - given back: its run ended with nothing put ({@link tellingBack}),
- *   so the next session to meet the pain is told in its place, until
- *   {@link TOLD_AT_MOST} have been: a pain no session will put is
- *   left, and counted as found and not put.
+ * - given back: the told session's run ended with nothing put
+ *   ({@link tellingBack}), so the next other session to meet the pain
+ *   is told in its place, until {@link TOLD_AT_MOST} have been: a pain
+ *   no session will put is left, and counted as found and not put.
  *
  * A mark lasts {@link SAID_FOR_MS}. A pain still sore after that is
  * found afresh and said again, which is the check on whatever was done
  * about it: a mend that held leaves the signature under the bar.
  *
+ * A mark is written whole, so none is ever half one; a file there that
+ * reads as no mark is nobody's, and the next finding is written over
+ * it.
+ *
  * Nothing here throws, and nothing here is a model's judgement.
  */
 
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { withFileLock } from "../../core/internal/file-lock.ts";
 import { isRecord } from "../record.ts";
 import { writeWholeOff } from "../write-whole.ts";
 import { keepPain, type Pain, painsSince } from "./kept.ts";
@@ -212,18 +220,37 @@ async function keepMark(folder: string, mark: Mark): Promise<void> {
 	);
 }
 
+/** Whether `mark` is still within its life at `now`. */
+function lives(mark: Mark, now: number): boolean {
+	return now - Date.parse(mark.soreAt) < SAID_FOR_MS;
+}
+
 /**
- * Whether `mark` still keeps its pain quiet at `now`: it was put, as
- * many sessions were told as ever are, or the one last told still has
- * its time to put it. A mark past its life keeps nothing quiet.
+ * Whether `mark` keeps its pain from being told to `session` at `now`:
+ * it was put, as many sessions were told as ever are, this session was
+ * told already, or the one last told still has its time to put it. A
+ * mark past its life keeps nothing from anyone.
  */
-function quiet(mark: Mark, now: number): boolean {
-	if (now - Date.parse(mark.soreAt) >= SAID_FOR_MS) return false;
+function quiet(mark: Mark, session: string, now: number): boolean {
+	if (!lives(mark, now)) return false;
 	if (mark.put !== undefined) return true;
 	if (mark.told.length >= TOLD_AT_MOST) return true;
+	if (mark.told.some((telling) => telling.session === session)) return true;
 	const last = mark.told.at(-1);
 	if (last === undefined || last.back === true) return false;
 	return now - Date.parse(last.at) < PUT_WITHIN_MS;
+}
+
+/**
+ * Run `change` on the mark of `sign` with no other session reading or
+ * writing it meanwhile. Rejects where the lock can't be had.
+ */
+function alone<T>(
+	folder: string,
+	sign: string,
+	change: () => Promise<T>,
+): Promise<T> {
+	return withFileLock(soreMark(folder, sign), change);
 }
 
 /**
@@ -243,44 +270,42 @@ export async function countPain(
 		if (!(await keepPain(folder, row))) return undefined;
 		if (!canPut) return undefined;
 		const now = Date.parse(row.at);
-		const mark = await markKept(folder, row.sign);
-		if (mark !== undefined && quiet(mark, now)) return undefined;
+		// Read once with no lock: most calls stop here, at a quiet mark.
+		const seen = await markKept(folder, row.sign);
+		if (seen !== undefined && quiet(seen, row.session, now)) return undefined;
 		const rows = await painsSince(folder, now - SORE_WINDOW_MS);
 		const sore = sorenessOf(rows, row.sign, now);
 		if (sore === undefined) return undefined;
 		const telling: Telling = { at: row.at, session: row.session };
-		const lives =
-			mark !== undefined && now - Date.parse(mark.soreAt) < SAID_FOR_MS;
-		if (mark !== undefined && lives) {
-			// Told before, and given back or left too long: this one is next.
-			await keepMark(folder, { ...mark, told: [...mark.told, telling] });
+		return await alone(folder, row.sign, async () => {
+			// Read again, alone: another session may have been told since.
+			const mark = await markKept(folder, row.sign);
+			if (mark !== undefined && quiet(mark, row.session, now)) {
+				return undefined;
+			}
+			if (mark !== undefined && lives(mark, now)) {
+				// Told before, and given back or left too long: this one is next.
+				await keepMark(folder, { ...mark, told: [...mark.told, telling] });
+				return sore;
+			}
+			// No mark, one that reads as none or one past its life: the pain
+			// is found afresh.
+			await keepMark(folder, {
+				sign: sore.sign,
+				kind: sore.kind,
+				tool: sore.tool,
+				words: sore.words,
+				since: sore.since,
+				soreAt: row.at,
+				met: sore.met,
+				sessions: sore.sessions,
+				told: [telling],
+			});
 			return sore;
-		}
-		const found: Mark = {
-			sign: sore.sign,
-			kind: sore.kind,
-			tool: sore.tool,
-			words: sore.words,
-			since: sore.since,
-			soreAt: row.at,
-			met: sore.met,
-			sessions: sore.sessions,
-			told: [telling],
-		};
-		if (mark !== undefined) {
-			// Past its life: the pain is found afresh, over the old mark.
-			await keepMark(folder, found);
-			return sore;
-		}
-		// Made only where none is there, so one session of many is told.
-		await writeFile(soreMark(folder, row.sign), `${JSON.stringify(found)}\n`, {
-			flag: "wx",
-			mode: 0o600,
 		});
-		return sore;
 	} catch {
-		// The mark is there, so another session was told, or the folder
-		// stopped taking writes: either way this one is told nothing.
+		// The mark was held too long by another, or the folder stopped
+		// taking writes: either way this session is told nothing.
 		return undefined;
 	}
 }
@@ -297,11 +322,14 @@ export async function painPut(
 	put: NonNullable<Mark["put"]>,
 ): Promise<boolean> {
 	try {
-		const mark = await markKept(folder, sign);
-		if (mark === undefined) return false;
-		// The first send stands: a second says nothing new of when it went.
-		if (mark.put === undefined) await keepMark(folder, { ...mark, put });
-		return true;
+		if ((await markKept(folder, sign)) === undefined) return false;
+		return await alone(folder, sign, async () => {
+			const mark = await markKept(folder, sign);
+			if (mark === undefined) return false;
+			// The first send stands: a second says nothing new of when it went.
+			if (mark.put === undefined) await keepMark(folder, { ...mark, put });
+			return true;
+		});
 	} catch {
 		// A folder that stopped taking writes: the put goes uncounted.
 		return false;
@@ -310,24 +338,31 @@ export async function painPut(
 
 /**
  * Keep that `session`, told of the pain `sign`, ended its run with
- * nothing put, so the next session to meet the pain is told. Nothing
- * where the pain was put, or the session was not the one last told.
- * Never throws.
+ * nothing put, so the next session to meet the pain is told. Where
+ * the telling never reached the session (`unread`), it is taken out
+ * of the mark as if never made: it uses none of the pain's tellings,
+ * and the same session may be told at its next meeting. Nothing where
+ * the pain was put, or the session was not the one last told. Never
+ * throws.
  */
 export async function tellingBack(
 	folder: string,
 	sign: string,
 	session: string,
+	unread?: "unread",
 ): Promise<void> {
 	try {
-		const mark = await markKept(folder, sign);
-		const last = mark?.told.at(-1);
-		if (mark === undefined || last === undefined) return;
-		if (mark.put !== undefined || last.session !== session) return;
-		if (last.back === true) return;
-		await keepMark(folder, {
-			...mark,
-			told: [...mark.told.slice(0, -1), { ...last, back: true }],
+		if ((await markKept(folder, sign)) === undefined) return;
+		await alone(folder, sign, async () => {
+			const mark = await markKept(folder, sign);
+			const last = mark?.told.at(-1);
+			if (mark === undefined || last === undefined) return;
+			if (mark.put !== undefined || last.session !== session) return;
+			if (last.back === true) return;
+			const before = mark.told.slice(0, -1);
+			const given: Telling = { ...last, back: true };
+			const told = unread ? before : [...before, given];
+			await keepMark(folder, { ...mark, told });
 		});
 	} catch {
 		// A folder that stopped taking writes: the telling stays as it is,

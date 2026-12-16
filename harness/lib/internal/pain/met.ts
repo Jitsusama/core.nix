@@ -12,30 +12,43 @@
  *
  * Two kinds are read here:
  *
- * - refused: the call never ran, since a guard, an interceptor or
- *   pi's own check of its arguments stopped it, or it ran and its
- *   answer opens with the harness's mark for no, `⊘`, or with the
- *   mesh's and the leases' "Not sent:", "Not changed yet:" and their
- *   like, or with a guard's "Blocked:".
+ * - refused: a guard, an interceptor or a lease stopped the call
+ *   before it ran; or a tool other than bash, codemode and the three
+ *   file tools ran and its answer opens with the harness's mark for
+ *   no, `⊘`, or the mesh's "Not sent:".
  * - failed: a tool ran and answered with an error. bash, codemode and
  *   the three file tools are left out: a failing test, a grep that
  *   found nothing and an edit whose old text was not there are the
  *   work's own answers, and nothing in them says the system is at
  *   fault.
  *
- * A call the person stopped is neither: pi answers it "Operation
- * aborted", and nothing refused it.
+ * Four things that look like one are none:
+ *
+ * - A call the run's stop ended, before or as it ran: nothing refused
+ *   it.
+ * - The person's own no at a gate ("User rejected the commit."): that
+ *   is their answer, and no cell mends it.
+ * - The model's own slip, which pi or the host answers before any
+ *   tool runs: a call cut at the output limit, arguments that fail
+ *   their check, a tool that is not there, a call a restart cut.
+ *   Five of those in a day on one tool are five unlike mistakes.
+ * - What bash, codemode and the file tools print. Their output is the
+ *   work's, and often a stranger's: a file whose first line is "⊘"
+ *   or "Blocked:" is content. On 16 December one machine's logs held
+ *   eight such answers opening "Not held:" and "Not read:".
  *
  * A pain is known again by its signature: its kind, its tool and the
- * first six words of its answer's first line, with whatever differs
- * from one call to the next taken out (quoted text, paths, addresses,
- * ids and numbers). The signature's words are all that is kept of an
- * answer, so a file of pains holds nothing a call said of the work.
+ * first six words of its answer's first line, with what most often
+ * differs from one call to the next taken out: quoted text, paths,
+ * addresses, ids and numbers. Those six words are all that is kept of
+ * an answer. They can still hold a bare name the answer opened with,
+ * as a branch with no slash in it.
  *
  * Known wrong: a guard that words one refusal two ways counts as two
- * pains, and two refusals that open alike count as one. A bash that
- * fails for the machine's reasons, as a gate red for a cause that is
- * not the change's, is not read here at all.
+ * pains, and two refusals that open alike count as one. A tool the
+ * harness does not own that prints `⊘` first is read as refusing. A
+ * bash that fails for the machine's reasons, as a gate red for a cause
+ * that is not the change's, is not read here at all.
  */
 
 import { createHash } from "node:crypto";
@@ -49,6 +62,8 @@ export interface EndedCall {
 	readonly isError: boolean;
 	/** Whether the tool ran: a call stopped before it did has no duration. */
 	readonly ran: boolean;
+	/** Whether its run was being stopped as it ended. */
+	readonly stopped: boolean;
 	/** The text of its answer. */
 	readonly text: string;
 }
@@ -73,10 +88,10 @@ const OWN_ANSWERS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * How a refusal opens: the harness's mark for no, what the mesh and
- * the leases say of a thing not done, or a guard's own word.
+ * How a tool that ran says no: the harness's mark, or the mesh's word
+ * for a message that went to nobody.
  */
-const REFUSAL = /^(?:⊘|Not [a-z]+(?: [a-z]+){0,2}:|Blocked:)/u;
+const REFUSAL = /^(?:⊘|Not sent:)/u;
 
 /**
  * An answer that opens with the mark for no and refuses nothing: a
@@ -84,8 +99,23 @@ const REFUSAL = /^(?:⊘|Not [a-z]+(?: [a-z]+){0,2}:|Blocked:)/u;
  */
 const DONE_AS_ASKED = /^⊘ F\d+ dismissed\b/u;
 
-/** What pi answers a call with that was stopped before or as it ran. */
-const STOPPED = /^Operation aborted\b/u;
+/**
+ * What a call stopped before or as it ran is answered with: pi's own
+ * words, and Node's for a signal that fired under a tool.
+ */
+const STOPPED =
+	/^(?:Operation|The operation|This operation) (?:was )?aborted\b/u;
+
+/**
+ * What pi and the host answer the model's own slip with, before any
+ * tool runs: a call cut at the output limit, arguments that fail their
+ * check, a tool that is not there, a call a restart cut.
+ */
+const OWN_SLIP =
+	/^(?:Tool call \S+ was not executed:|Validation failed for tool |Invalid arguments for tool |Tool \S+ (?:not found|did not run|was interrupted by a restart)\b)/u;
+
+/** How a gate words the person's own no: their answer, not a refusal. */
+const PERSONS_NO = /^User (?:cancelled|rejected|blocked)\b/u;
 
 /** How many words of an answer's first line a signature keeps. */
 const SIGNATURE_WORDS = 6;
@@ -93,8 +123,11 @@ const SIGNATURE_WORDS = 6;
 /** The longest first line read for a signature. */
 const FIRST_LINE_MAX = 400;
 
-/** The longest tool name kept, which is also the longest a row is read with. */
-export const TOOL_MAX = 80;
+/**
+ * What a tool's name reads as, kept or read back: a name of pi's or of
+ * a server's, with no room for anything a model made up to be told on.
+ */
+export const TOOL = /^[A-Za-z0-9_.:-]{1,80}$/u;
 
 /** What a signature reads as: it is also part of a file's name. */
 export const SIGN = /^pain-[0-9a-f]{10}$/u;
@@ -111,8 +144,12 @@ export function signatureWords(text: string): string {
 			?.trim()
 			.slice(0, FIRST_LINE_MAX) ?? "";
 	return first
-		.replace(/«[^»]*»|"[^"]*"|`[^`]*`/gu, "Q")
+		.replace(
+			/«[^»]*»|"[^"]*"|`[^`]*`|(?<![\p{L}\p{N}])'[^']*'(?![\p{L}\p{N}])/gu,
+			"Q",
+		)
 		.replace(/\S*\/\S+/gu, "P")
+		.replace(/\S+@\S+/gu, "A")
 		.replace(/\b(?:[A-Z0-9]{6}|[0-9A-F]{8})\b/gu, "A")
 		.replace(/\b[0-9a-f]{7,}\b/gu, "H")
 		.replace(/\d+/gu, "N")
@@ -138,20 +175,23 @@ export function signOf(kind: PainKind, tool: string, words: string): string {
 /** What kind of pain `call` is, or nothing where it is none. */
 function kindOf(call: EndedCall): PainKind | undefined {
 	const opening = call.text.trimStart();
-	if (STOPPED.test(opening)) return undefined;
+	if (call.stopped || STOPPED.test(opening)) return undefined;
+	if (!call.ran) {
+		const nobodys = OWN_SLIP.test(opening) || PERSONS_NO.test(opening);
+		return call.isError && !nobodys ? "refused" : undefined;
+	}
+	if (OWN_ANSWERS.has(call.tool)) return undefined;
 	if (REFUSAL.test(opening) && !DONE_AS_ASKED.test(opening)) return "refused";
-	if (!call.isError) return undefined;
-	if (!call.ran) return "refused";
-	return OWN_ANSWERS.has(call.tool) ? undefined : "failed";
+	return call.isError ? "failed" : undefined;
 }
 
 /**
  * The pain `call` came to, or nothing where it came to none: a call
  * that went as asked, an error that is the work's own answer, or a
- * tool whose name is too long to be one.
+ * tool whose name does not read as one.
  */
 export function painOf(call: EndedCall): Met | undefined {
-	if (call.tool === "" || call.tool.length > TOOL_MAX) return undefined;
+	if (!TOOL.test(call.tool)) return undefined;
 	const kind = kindOf(call);
 	if (kind === undefined) return undefined;
 	const words = signatureWords(call.text);
