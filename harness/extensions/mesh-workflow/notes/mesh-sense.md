@@ -20,7 +20,12 @@ calendar too, as core's reader says it (its
 (`calendar/WORD/events`, with `events`, `underway`, `soon` and
 `moved`) and one meeting (`calendar/WORD/events/ID`, with `starts`,
 `ends`, `state`, `guests` and `answer`), in times, counts and fixed
-words, never a meeting's title, a person or its place. And they name
+words, never a meeting's title, a person or its place. Beside it
+they name `calendar/WORD-near`, with `near` and `since`: whether a
+meeting is on or starts within ten minutes and nothing else, the one
+unit of the calendar a machine's table lets leave it, so a cell on a
+cloud machine can hold what would interrupt a meeting without being
+told a count, an id or a time of one. And they name
 the calls a machine writes down, as core's reader says them (its
 `modules/call-transcripts/senses.json`): the calls whole
 (`calls/WORD/calls`, with `underway`, `latest`, `ended` and `summed`)

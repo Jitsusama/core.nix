@@ -8153,7 +8153,17 @@ Singleton {
         let standing = [];
         for (const record of Object.values(wants)) {
             for (const thing of WantsLeft.everyAsked(record)) {
-                heard = WantRaisings.wantHeard(heard, record.address, thing);
+                // One the daemon keeps while its session is unheard goes
+                // by the bell for nothing: its session rang for it before
+                // it left, or it stood before the shell. Only heard, the
+                // ask that session said again as it woke, under a new
+                // count, read as raised over one heard, and rang for a
+                // shell begun while the session was parked (a read for
+                // DM2UB0, 2026-12-16); gone by, it is one a start says
+                // again (WantRaisings.js's wantAgain).
+                heard = record.unheard === true
+                    ? WantRaisings.wantBelled(heard, record.address, thing)
+                    : WantRaisings.wantHeard(heard, record.address, thing);
                 standing = standing.concat(WantRaisings.wantNames(record.address, thing));
             }
         }

@@ -98,6 +98,31 @@ QtObject {
         check(failures, "no thing is an empty pile", Letters.pile(null), []);
     }
 
+    // An ask leaves the pile once the node has put his answer to it, and never before.
+    function answered(failures) {
+        const put = { want: "question@1", says: "asks this", stage: "answered" };
+        const by = (list, says) => Letters.answeredBy(list, "question@1", says);
+        check(failures, "an ask is answered by an answer to it that the node has put, and by "
+            + "none that's only sent, failed or unheard, that its session took nothing of, "
+            + "that was to another ask or to what it asked before, nor by no answer at all",
+            [by([put], "asks this"), by([Object.assign({}, put, { stage: "sent" })], "asks this"),
+                by([Object.assign({}, put, { stage: "failed" })], "asks this"),
+                by([Object.assign({}, put, { stage: "unheard" })], "asks this"),
+                by([Object.assign({}, put, { untaken: true })], "asks this"),
+                by([Object.assign({}, put, { want: "question@2" })], "asks this"),
+                by([put], "asks that"), by([], "asks this"), by(undefined, "asks this")],
+            [true, false, false, false, false, false, false, false, false]);
+        check(failures, "where the answer or the ask says nothing of what's asked, the id "
+            + "alone tells; and an ask naming no want is answered by nothing",
+            [by([{ want: "question@1", stage: "answered" }], "asks this"), by([put], undefined),
+                Letters.answeredBy([put], undefined, "asks this"),
+                Letters.answeredBy([Object.assign({}, put, { want: "" })], "", "asks this")],
+            [true, true, false, false]);
+        check(failures, "an ask he has answered is none of the pile, though it's asked still",
+            names(Letters.pile([{ is: "a", asks: true, answered: true }, { is: "b", asks: true },
+                { is: "c", asks: true, answered: false }])), "b c");
+    }
+
     function stillness(failures) {
         const first = Letters.held([], ["a", "b", "c", "d"]);
         check(failures, "the pile is held as it first opened", first, ["a", "b", "c", "d"]);
@@ -392,6 +417,7 @@ QtObject {
         ways(failures);
         kinds(failures);
         order(failures);
+        answered(failures);
         stillness(failures);
         steps(failures);
         parts(failures);

@@ -40,6 +40,9 @@ function bindsPi(file: string): boolean {
  * the gate on 25 November.
  */
 const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
+	"scripts/ask-sensor.ts": () => import("../../../scripts/ask-sensor.ts"),
+	"scripts/ask-session.ts": () => import("../../../scripts/ask-session.ts"),
+	"scripts/ask-words.ts": () => import("../../../scripts/ask-words.ts"),
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
@@ -91,6 +94,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
 	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
+	"scripts/runs-refused-there.ts": () =>
+		import("../../../scripts/runs-refused-there.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
 	"scripts/splits-on-sign.ts": () =>
 		import("../../../scripts/splits-on-sign.ts"),

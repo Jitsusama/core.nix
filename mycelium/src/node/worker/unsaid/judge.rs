@@ -373,13 +373,24 @@ fn began_since(since: &str, began: i64) -> bool {
 /// [`NOT_PRESENTING_AFTER`] by `counted`, this node's own first
 /// sight of it and no asker's clock. Where the book names no asker
 /// the log says so and nobody is told; where the store refuses the
-/// finding the log says that, and it is tried no more.
+/// finding the log says that, and it is tried no more. A carried
+/// session's arrival is told to nobody: it lays its work down
+/// before its program presents, nobody asked for a cell by it, and
+/// its carry reads back how it landed.
 fn tells_asker<S: Store>(shared: &Shared<S>, held: &str, counted: Counted) {
     let of = format!(
         "the hold {held}, started here in a fence, is named by no session {} s after its \
          program was seen running",
         counted.seconds()
     );
+    let start = shared.starts.started(held, &shared.machine);
+    if start.is_some_and(|start| start.moved_here()) {
+        said!(
+            "nobody is told that {of}: it is a carried session's arrival, which its carry \
+             reads back"
+        );
+        return;
+    }
     let starters = shared.starts.starters();
     let Some(asker) = (starters.of(&shared.machine, held)).and_then(super::address) else {
         said!("nobody is told that {of}: the book of starts names no asker of it");

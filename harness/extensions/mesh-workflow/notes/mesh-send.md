@@ -80,7 +80,7 @@ its own refusal
 ([`askedWhole`](../../../lib/mesh/thread.ts)).
 
 One send goes and is said to its sender: an orchestrator's
-pivot or question that limits a verdict in the person's
+question that limits a verdict in the person's
 name (approve, block, request changes, comment-only)
 without its source: his words quoted just after his name, a
 message id, a standing rule on something, a document or a
@@ -91,8 +91,8 @@ left alone
 ([`unasked-limits.ts`](../../../lib/orchestration/unasked-limits.ts)).
 On 16 November one told a review cell to post no approval
 or block, which he had never asked. Until 8 December such a
-send was refused whole; on 7 December that held back a
-pivot carrying a rule of the person's own, a turn lost
+send was refused whole; on 7 December that held back an
+order carrying a rule of the person's own, a turn lost
 while he watched.
 
 A message stating why something happened is never refused

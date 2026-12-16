@@ -19,6 +19,7 @@ import {
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { keepLanding, landingKept } from "../../../lib/mesh/landing-history.ts";
 import { census } from "../../../lib/mesh/liveness.ts";
+import { cameBy } from "../../../lib/mesh/looks/carried.ts";
 import {
 	keepLeftAsked,
 	keptOfLeft,
@@ -145,6 +146,7 @@ async function judgeLeft(
 		{
 			said: await landingKept(turn.history, change.url, refOf(change, label)),
 			byFault: wentByFault(change.file),
+			...cameBy(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
