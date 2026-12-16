@@ -2594,8 +2594,9 @@ PanelWindow {
 
     // Its ball of yarn and the puppy, where a play has them, in the cat's
     // own cells and shades, on the screen's own pixels as the cat is. The
-    // puppy is drawn only within its room, so it comes out from behind the
-    // room's edge and goes back behind it; the yarn and the butterfly over
+    // puppy is drawn only within its room, which ends at the screen's edge
+    // wherever it comes from behind one (MarginCatPuppy.comes), and over
+    // the screen's top it drops in by; the yarn and the butterfly over
     // the whole screen, which only its edge cuts (Joel, 2026-12-16:
     // "disappearing at a window edge instead of a screen edge").
     Companion {
