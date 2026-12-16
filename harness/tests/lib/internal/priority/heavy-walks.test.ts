@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { searchesCheckoutWhole } from "../../../../lib/internal/priority/heavy-walks.ts";
 import {
 	JOINS_FOR_MS,
 	type Job,
@@ -7,9 +8,9 @@ import {
 	needsGibOfCommand,
 	nextTurn,
 	ONE_WALK_FROM_PRESSURE,
-	pushesWorld,
+	pushesHeavy,
 	RAMP_MS,
-	skipsWorldPushHooks,
+	skipsPushHooks,
 	stepsOf,
 	WALK_SETTLES_MS,
 	WALKS_AT_ONCE,
@@ -23,7 +24,7 @@ import {
 	runSteps,
 	shellSteps,
 } from "../../../../lib/internal/priority/steps.ts";
-import { searchesWorldWhole } from "../../../../lib/internal/priority/world-walk.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
 // A session that walks from Delta would read every fetch here as one.
@@ -37,8 +38,8 @@ afterEach(() => {
 describe("a walk of World's objects", () => {
 	const home = "/home/j";
 	const tree = `${home}/world/trees/w-main/src`;
-	const inWorld = { cwd: tree, home };
-	const elsewhere = { cwd: `${home}/src/core.nix`, home };
+	const inWorld = { ...BEFORE_TOLD, cwd: tree, home };
+	const elsewhere = { ...BEFORE_TOLD, cwd: `${home}/src/core.nix`, home };
 
 	it("reads git's object walks run in a World checkout as a walk", () => {
 		// 11-04, 08:04 to 08:22: six OOM kills while 3 to 5 of these ran at
@@ -64,9 +65,9 @@ describe("a walk of World's objects", () => {
 		]) {
 			expect(kindOf(walking, inWorld), walking).toBe("world-walk");
 		}
-		expect(kindOf("git push", { cwd: `${home}/world`, home })).toBe(
-			"world-walk",
-		);
+		expect(
+			kindOf("git push", { ...BEFORE_TOLD, cwd: `${home}/world`, home }),
+		).toBe("world-walk");
 	});
 
 	it("reads a walk against World from wherever the command names it", () => {
@@ -88,9 +89,9 @@ describe("a walk of World's objects", () => {
 			expect(kindOf(walking, elsewhere), walking).toBe("world-walk");
 		}
 		// Named outright, it needs no folder to be read from.
-		expect(kindOf("cd ~/world/trees/a/src && git push", { home })).toBe(
-			"world-walk",
-		);
+		expect(
+			kindOf("cd ~/world/trees/a/src && git push", { ...BEFORE_TOLD, home }),
+		).toBe("world-walk");
 		// The step said is the walk, not the `cd` before it.
 		expect(
 			whatOf("cd ~/world/trees/a/src && timeout 3600 git push origin x"),
@@ -305,7 +306,12 @@ describe("a walk of World's objects", () => {
 
 describe("walks of World's objects among themselves", () => {
 	const home = "/home/j";
-	const inWorld = { cwd: `${home}/world/trees/w-main/src`, home };
+	const inWorld = {
+		...BEFORE_TOLD,
+		cwd: `${home}/world/trees/w-main/src`,
+		home,
+	};
+	const elsewhere = { ...BEFORE_TOLD, cwd: `${home}/src/core.nix`, home };
 	const long = startedAgo(RAMP_MS + 60_000);
 	const plenty = { ...ROOMY, availableGib: 100 };
 	const walk = (id: string, over: Partial<Job> = {}) =>
@@ -326,7 +332,10 @@ describe("walks of World's objects among themselves", () => {
 			expect(walkOf(fetching, inWorld), fetching).toBe("main-fetch");
 		}
 		expect(
-			walkOf("cd ~/world/trees/a/src && git fetch origin main", { home }),
+			walkOf("cd ~/world/trees/a/src && git fetch origin main", {
+				...BEFORE_TOLD,
+				home,
+			}),
 		).toBe("main-fetch");
 	});
 
@@ -377,14 +386,14 @@ describe("walks of World's objects among themselves", () => {
 			"git fetch origin main && git push origin HEAD:x",
 			"git rebase origin/main && git push",
 		]) {
-			expect(pushesWorld(pushing, inWorld), pushing).toBe(true);
+			expect(pushesHeavy(pushing, inWorld), pushing).toBe(true);
 		}
 		expect(
-			pushesWorld("git rebase origin/main", inWorld),
+			pushesHeavy("git rebase origin/main", inWorld),
 			"a rebase is no push",
 		).toBe(false);
 		expect(
-			pushesWorld("git push", { cwd: `${home}/src/core.nix`, home }),
+			pushesHeavy("git push", elsewhere),
 			"a push outside World is no World push",
 		).toBe(false);
 	});
@@ -446,11 +455,11 @@ describe("walks of World's objects among themselves", () => {
 	});
 
 	it("moves no folder for a cd the shell runs in a subshell", () => {
-		const atHome = { cwd: home, home };
+		const atHome = { ...BEFORE_TOLD, cwd: home, home };
 		// A cd sent to the background moves its own subshell, not the shell.
 		expect(walkOf("cd /tmp & git push", inWorld)).toBe("push");
 		expect(
-			pushesWorld("cd /tmp & git push", inWorld),
+			pushesHeavy("cd /tmp & git push", inWorld),
 			"a backgrounded cd leaves the push in World",
 		).toBe(true);
 		for (const command of [
@@ -475,15 +484,15 @@ describe("walks of World's objects among themselves", () => {
 		// A search reads from where the shell is, not where the cd went.
 		const rootSearch = "cd ~/world/trees/x/src & rg x";
 		expect(
-			searchesWorldWhole("cd ~/world/trees/x/src && rg x", atHome),
+			searchesCheckoutWhole("cd ~/world/trees/x/src && rg x", atHome),
 			"a cd the shell runs moves the search to a World checkout's root",
 		).toBe(true);
 		expect(
-			searchesWorldWhole(rootSearch, atHome),
+			searchesCheckoutWhole(rootSearch, atHome),
 			"a backgrounded cd leaves the search at home, outside any checkout",
 		).toBe(false);
 		expect(
-			searchesWorldWhole("cd ~/src & rg x", inWorld),
+			searchesCheckoutWhole("cd ~/src & rg x", inWorld),
 			"a backgrounded cd leaves the search at the World checkout's root",
 		).toBe(true);
 	});
@@ -491,7 +500,7 @@ describe("walks of World's objects among themselves", () => {
 	// F76, F77, F91 of ce03a6df's round on #2506: a body that may never run
 	// moves the walk only into World, and an array's line moves nothing.
 	it("reads a push as World's when a branch may keep it there", () => {
-		const atTmp = { cwd: "/tmp", home };
+		const atTmp = { ...BEFORE_TOLD, cwd: "/tmp", home };
 		for (const command of [
 			"if false; then cd /tmp; fi; git push",
 			"if [ -d x ]; then cd /tmp; else :; fi; git push",
@@ -502,7 +511,7 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d x ] && cd /tmp; git push",
 			"test -d /tmp || cd /tmp; git push",
 		]) {
-			expect(pushesWorld(command, inWorld), command).toBe(true);
+			expect(pushesHeavy(command, inWorld), command).toBe(true);
 		}
 		for (const command of [
 			"if [ -d x ]; then cd ~/world/trees/x/src; fi; git push",
@@ -513,7 +522,7 @@ describe("walks of World's objects among themselves", () => {
 			"test -d ~ && cd ~; cd world/trees/x/src && git push",
 			"[ -d x ] && cd ~; [ -d y ] && cd world; cd trees/x/src; git push",
 		]) {
-			expect(pushesWorld(command, atTmp), command).toBe(true);
+			expect(pushesHeavy(command, atTmp), command).toBe(true);
 		}
 		// F28, F30 of c521532b's round: with only && after it to the end, a
 		// guarded cd is where every later step runs.
@@ -524,7 +533,7 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d ~/src/x ] && cd ~/src/x && (make) && git push",
 			"[ -d a ] && cd ~/src && [ -d x ] && cd x && git push",
 		]) {
-			expect(pushesWorld(command, inWorld), command).toBe(false);
+			expect(pushesHeavy(command, inWorld), command).toBe(false);
 		}
 		// F41-F51, F63, F64 of the rounds after: a cd after ||, a ; or || after
 		// it (behind a dropped step too), a subshell's cd, a negated cd, popd
@@ -545,15 +554,15 @@ describe("walks of World's objects among themselves", () => {
 			"[ -d x ] && cd ~/src/x; pnpm exec vitest run a.test.ts && git push",
 			"([ -d x ] && cd ~/src/x) && git push",
 		]) {
-			expect(pushesWorld(command, inWorld), command).toBe(true);
+			expect(pushesHeavy(command, inWorld), command).toBe(true);
 		}
 		// A block always runs, so its cd moves the shell; an array's never does.
 		expect(
-			pushesWorld("{ cd /tmp; }; git push", inWorld),
+			pushesHeavy("{ cd /tmp; }; git push", inWorld),
 			"a block's cd moves the push out of World",
 		).toBe(false);
 		expect(
-			pushesWorld("kw=(\ncd ~/world/trees/x/src\n); git push", atTmp),
+			pushesHeavy("kw=(\ncd ~/world/trees/x/src\n); git push", atTmp),
 			"an array's cd moves nothing",
 		).toBe(false);
 	});
@@ -561,7 +570,7 @@ describe("walks of World's objects among themselves", () => {
 	// F31, F43 on #2506: a paren the shell doesn't read as one opens no
 	// subshell, so the cd beside it still moves the shell.
 	it("opens no subshell at a paren quoted, escaped or substituted", () => {
-		const atHome = { cwd: home, home };
+		const atHome = { ...BEFORE_TOLD, cwd: home, home };
 		const cd = "cd ~/world/trees/x/src";
 		for (const command of [
 			`echo "(" ; ${cd}; echo ")" ; git push`,
@@ -590,7 +599,7 @@ describe("walks of World's objects among themselves", () => {
 
 	// F49, F64, F69 on #2506: a subshell ends where the shell ends it.
 	it("ends a subshell's cd at a glued closer or past an escaped quote", () => {
-		const atHome = { cwd: home, home };
+		const atHome = { ...BEFORE_TOLD, cwd: home, home };
 		const cd = "cd ~/world/trees/x/src";
 		for (const command of [
 			`${cd} && (cd /tmp; if test -f x; then rm x; fi); git push`,
@@ -613,7 +622,7 @@ describe("walks of World's objects among themselves", () => {
 			"timeout 3000 git -c protocol.version=2 -c push.negotiate=true push --no-verify origin HEAD:refs/heads/x",
 			"git fetch origin main && git push origin x --no-verify",
 		]) {
-			expect(skipsWorldPushHooks(skipping, inWorld), skipping).toBe(true);
+			expect(skipsPushHooks(skipping, inWorld), skipping).toBe(true);
 		}
 		for (const keeping of [
 			"git push origin x",
@@ -623,13 +632,10 @@ describe("walks of World's objects among themselves", () => {
 			"git commit --no-verify -m wip",
 			"echo 'git push --no-verify origin x'",
 		]) {
-			expect(skipsWorldPushHooks(keeping, inWorld), keeping).toBe(false);
+			expect(skipsPushHooks(keeping, inWorld), keeping).toBe(false);
 		}
 		expect(
-			skipsWorldPushHooks("git push --no-verify origin x", {
-				cwd: `${home}/src/core.nix`,
-				home,
-			}),
+			skipsPushHooks("git push --no-verify origin x", elsewhere),
 			"a push that skips hooks outside World is none of this",
 		).toBe(false);
 	});
@@ -666,9 +672,7 @@ describe("walks of World's objects among themselves", () => {
 		]) {
 			expect(walkOf(own, inWorld), own).toBe("branch");
 		}
-		expect(
-			walkOf("git fetch origin main", { cwd: `${home}/src/core.nix`, home }),
-		).toBeUndefined();
+		expect(walkOf("git fetch origin main", elsewhere)).toBeUndefined();
 		expect(walkOf("git log origin/main", inWorld)).toBeUndefined();
 	});
 

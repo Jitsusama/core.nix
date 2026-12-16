@@ -220,7 +220,14 @@ to an area, each a module of `tests.rs` that shares its helpers:
   at its worker socket shows: none the judge counts nothing of, a
   session presents in, parked or inside its bound, and the one run
   not presenting for that bound, its session begun by its line in
-  the line's fence and told what was ended and who asked.
+  the line's fence and told what was ended and who asked. And the
+  regrow the node asks of itself past a judgement: of a program
+  that has used no processor for thirty seconds, never of one that
+  used some within them; of one the kernel says nothing of only
+  once it is shown still, however long that takes; of one that
+  works past its judgement only once it stands still; refused,
+  once, of a session that ended itself and of a hold that holds
+  its session no longer.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

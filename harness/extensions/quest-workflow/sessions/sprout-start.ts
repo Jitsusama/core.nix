@@ -536,7 +536,7 @@ const endedSaid = (id: string): string =>
  * The quest `seed`'s sprout made, else the live one it joined, each
  * found by the mark it left there; only the first is one it made.
  */
-function replayedQuest(
+export function replayedQuest(
 	state: QuestState,
 	seed: SproutSeed,
 ): { made: Found | undefined; replayed: Found | undefined } {
@@ -786,7 +786,7 @@ function questsWith(
  * place work happens in, such as a repository, is no piece of work, so
  * its link reads as no ref either.
  */
-function linkRef(seed: SproutSeed): Ref | undefined {
+export function linkRef(seed: SproutSeed): Ref | undefined {
 	return linkRead(seed)?.ref;
 }
 
