@@ -299,6 +299,47 @@ function ledWith(led, apart, tells) {
         labelled(tells.chooses, apart?.recommended)].filter(part => part !== "").join("\n\n");
 }
 
+// How a letter's card is laid: how `tall` its room stands under the
+// head's hairline, how many `lines` of what led to it are drawn and how
+// many of its `rows` are on the glass, so he decides with the context in
+// front of him (E6N55C, 2026-12-16: "what led to the question is never
+// cut below three lines, and the question and every answer are on the
+// glass without a scroll for up to four answers"). Room is found in its
+// order: the card grows past the height it opened at, `room.home`, by
+// what is missing, up to the most the screen gives, `room.most` ("the
+// card grows to the tallest the launcher allows on that screen before
+// anything is cut"); then the rows that may stand `below` the fold, the
+// last of them first, give their place up, the card standing at whole
+// rows as a card on a small screen does (Steady.js's tallFor); and only
+// then is what led to it cut, to as many lines as the rows that stay
+// leave it and never under `head.least` of them. On a screen too small
+// even for that its lines stay and a row scrolls, the first never.
+// `rows` are each `{ tall, below }` as they stand in the list, and
+// `head` is `{ lines, more, pad, pitch, least }`: the lines its words
+// take whole, the lines under them, the room over and under them all
+// and a line's pitch (Letter.qml's sized).
+function laid(rows, head, room) {
+    const headed = drawn => (drawn + head.more === 0 ? 0
+        : head.pad + (drawn + head.more) * head.pitch);
+    const upTo = first => rows.slice(0, first).reduce((sum, row) => sum + row.tall, 0);
+    const giving = rows.slice().reverse().findIndex(row => row.below !== true);
+    const kept = giving === -1 ? Math.min(1, rows.length) : rows.length - giving;
+    for (let count = rows.length; count >= kept; count -= 1) {
+        const tall = headed(head.lines) + upTo(count);
+        if (tall <= room.most) {
+            return { tall: count === rows.length ? Math.max(room.home, tall) : tall,
+                lines: head.lines, rows: count };
+        }
+    }
+    const lines = Math.max(Math.min(head.least, head.lines),
+        Math.floor((room.most - upTo(kept) - head.pad) / head.pitch) - head.more);
+    let count = kept;
+    while (count > 1 && headed(lines) + upTo(count) > room.most) {
+        count -= 1;
+    }
+    return { tall: headed(lines) + upTo(count), lines, rows: count };
+}
+
 // What a letter says in place of what led to it, where its source left
 // that out: plainly, whose it was to say (Joel, 2026-12-11: "the iteeem
 // tells me nothing about what they are wanting to let me know"). A

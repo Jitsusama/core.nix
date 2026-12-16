@@ -12,8 +12,10 @@
 // It's as tall as its lines and no taller, each a Words pitch, with the
 // room a taller row keeps over its first line and under its last
 // (docs/design.md, Rows tile), and the launcher takes its height from the
-// rows' room (Launcher.qml's letterTall). Its words start on the rows'
-// names' column and end on the card's inset, as a row's do.
+// rows' room (Launcher.qml's letterTall), which it makes taller first
+// where the card's own doesn't hold them (Letters.js's laid). Its words
+// start on the rows' names' column and end on the card's inset, as a
+// row's do.
 import qs
 import QtQuick
 import "../Bands.js" as Bands
@@ -28,11 +30,14 @@ Item {
     // The card's inset, and where the rows' names start past it.
     property real inset: 0
     property real textAt: 0
-    // How tall the letter's rows leave it room to stand (Launcher.qml's
-    // letterRoom): it gives its lines back before a row is hidden, so
-    // what ends the letter is never a scroll away (E6N55C, 2026-12-16:
-    // "the block gives a line back before a row is hidden").
-    property real roomFor: 0
+    // How many lines of what led to it the card has room for, as the
+    // launcher lays the card (Launcher.qml's letterLaid): all of them
+    // where the card, grown as tall as its screen lets it, holds them
+    // over its question and answers, and else no fewer than three
+    // (E6N55C, 2026-12-16: "what led to the question is never cut below
+    // three lines").
+    property int most: least
+    readonly property int least: 3
 
     readonly property string led: String(says?.led ?? "")
     // What stands in what led to it's place where its source left that
@@ -45,13 +50,21 @@ Item {
     readonly property bool standing: stands !== "" || when !== ""
     readonly property real pitch: Theme.level.words.pitch
     readonly property real room: Theme.space.rung.apart
-    // Three lines of what led to it at the most (E6N55C, 2026-12-16:
-    // "three lines, cut at a whole word"), fewer where the rows leave no
-    // room for them, and never fewer than one: under its one line and
-    // the line saying how it stands it gives nothing more back, and a
-    // row scrolls.
-    readonly property int most: Math.max(1, Math.min(3,
-        Math.floor((roomFor - 2 * room) / pitch) - (standing ? 1 : 0)))
+    // How many lines what led to it takes whole, at the width it's drawn
+    // at and whatever room it's given (fit), and with it what the card
+    // is laid by: the lines under those, the room over and under them
+    // all, a line's pitch and the fewest lines it's ever cut to. None of
+    // them follows the height the card then takes, so the card's height
+    // is settled once as a letter opens (Y2YBTS, 2026-12-16: "does not
+    // move while he is on that letter").
+    property int wholeLines: 0
+    readonly property var sized: ({
+            lines: letter.wholeLines,
+            more: letter.standing ? 1 : 0,
+            pad: 2 * letter.room,
+            pitch: letter.pitch,
+            least: letter.least
+        })
     // What led to it as it's drawn: whole where it fits its lines, else
     // cut at the last whole word that does, an ellipsis after it, never
     // mid-word (fit). Its words whole are then a Return away, where they
@@ -65,6 +78,7 @@ Item {
     readonly property var drawn: ({
             led: letter.told ? words.text : "",
             lines: letter.told ? words.lineCount : 0,
+            whole: letter.wholeLines,
             cut: letter.cut,
             stands: letter.standing ? stood.text : "",
             when: letter.standing ? since.text : ""
@@ -83,6 +97,8 @@ Item {
             probe.text = text;
             return probe.lineCount <= letter.most;
         };
+        probe.text = whole;
+        wholeLines = told ? probe.lineCount : 0;
         const parts = whole.split(" ");
         const cutTo = count => Reading.cutAt(parts, count, "\u2026");
         shown = !told || fits(whole) ? whole

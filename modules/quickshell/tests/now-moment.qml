@@ -7605,11 +7605,17 @@ ShellRoot {
             [2, true, "Receipts Filed by Trip", "\u00b7 2 of 5"]);
         same("one saying what led to it says so in its head, and each answer what follows: "
             + "a note that stands on its row off the cursor too, and its drawer, which the "
-            + "launcher shows only where the row couldn't say the note whole",
+            + "launcher shows only where the row couldn't say the note whole; its other "
+            + "acts alone may go below the fold of a card too short for them all, which "
+            + "the launcher lays by its head",
             [second[0].name, place.letter().led, place.letter().left,
                 second.slice(1, 3).map(row => [row.name, row.side, row.note, row.noteStands,
                     row.thing, row.drawer()]),
-                second.slice(3).map(row => [row.name, row.noteStands === true])],
+                second.slice(3).map(row => [row.name, row.noteStands === true]),
+                second.map(row => row.below === true),
+                place.letter().lays([{ tall: 48, below: false }, { tall: 48, below: true }],
+                    { lines: 5, more: 1, pad: 24, pitch: 24, least: 3 },
+                    { home: 96, most: 216 })],
             ["Which trip does one count in?",
                 "Eleven of March's receipts name two trips. I stopped at the first.", "",
                 [["The First Trip", "recommended", "it counts in that trip alone", true, true,
@@ -7618,7 +7624,8 @@ ShellRoot {
                     ["Both Trips", "", bothLead, true, true,
                         { title: "Both Trips", body: bothLead, prose: true }]],
                 [["Deal With It", false], ["In Your Own Words", false],
-                    ["Put It Off", false]]]);
+                    ["Put It Off", false]],
+                [false, false, false, true, true, true], { tall: 216, lines: 5, rows: 1 }]);
         // The head says whether it had to cut what led to it, and only then does the
         // row saying what it is hold a drawer, those words whole in their paragraphs.
         const uncut = second[0].drawer();
@@ -7818,24 +7825,32 @@ ShellRoot {
         const told = [];
         const says = led => ({ led: led, left: "", stands: "holds up March's receipts",
             when: "11:48 \u00b7 12 min ago", cuts: was => told.push(was) });
-        letterHead.roomFor = 8 * pitch;
         letterHead.says = says(long);
         const shown = letterHead.drawn.led;
         const kept = shown.slice(0, -1);
-        expect("what led to a letter stands in three lines at the most, cut at a whole word "
-            + "with an ellipsis after it, over the line saying how it stands",
+        const whole = letterHead.wholeLines;
+        expect("what led to a letter stands in three lines where its card gives it no "
+            + "more, cut at a whole word with an ellipsis after it, over the line saying "
+            + "how it stands, and says how many lines it takes whole",
             letterHead.drawn.lines === 3 && letterHead.drawn.cut && shown.endsWith("\u2026")
                 && long.startsWith(`${kept} `) && letterHead.tall === 2 * apart + 4 * pitch
-                && letterHead.drawn.stands === "holds up March's receipts",
-            JSON.stringify([letterHead.drawn, letterHead.tall]));
-        letterHead.roomFor = 2 * apart + 2 * pitch;
-        const fewer = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut];
-        letterHead.roomFor = 0;
-        same("where its rows leave less room it gives its lines back, down to one over how "
-            + "it stands, and no further",
-            [fewer, letterHead.drawn.lines, letterHead.tall],
-            [[1, 2 * apart + 2 * pitch, true], 1, 2 * apart + 2 * pitch]);
-        letterHead.roomFor = 8 * pitch;
+                && letterHead.drawn.stands === "holds up March's receipts" && whole > 5,
+            JSON.stringify([letterHead.drawn, letterHead.tall, whole]));
+        same("and what its card is laid by: those lines, the one under them, the room over "
+            + "and under them all, a line's pitch and the three it's never cut under",
+            letterHead.sized,
+            { lines: whole, more: 1, pad: 2 * apart, pitch: pitch, least: 3 });
+        letterHead.most = 5;
+        const more = [letterHead.drawn.lines, letterHead.tall, letterHead.drawn.cut,
+            letterHead.wholeLines];
+        letterHead.most = whole;
+        same("given more lines it fills them, and all it takes it says whole, the lines "
+            + "it takes whole the same whatever it's given",
+            [more, letterHead.drawn.led, letterHead.drawn.lines, letterHead.drawn.cut,
+                letterHead.tall, letterHead.wholeLines],
+            [[5, 2 * apart + 6 * pitch, true, whole], long, whole, false,
+                2 * apart + (whole + 1) * pitch, whole]);
+        letterHead.most = 3;
         letterHead.says = says("Eleven name two trips.");
         same("words that fit are said whole, and the pile is told each time whether they "
             + "were cut",

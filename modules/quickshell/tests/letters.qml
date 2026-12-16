@@ -286,8 +286,56 @@ QtObject {
                 "Eleven name two trips.", "Eleven name two trips."]);
     }
 
+    // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's
+    // band 48 with 12 over one set apart, a line of what led to it 24, with 12 over and
+    // under them all and one line under them saying how it stands.
+    function rooms(failures) {
+        const head = lines => ({ lines, more: 1, pad: 24, pitch: 24, least: 3 });
+        const row = (tall, below) => ({ tall, below });
+        // What it is, its answers, then Deal With It set apart, In Your Own Words and
+        // Put It Off.
+        const asks = answers => [row(48, false)]
+            .concat(Array.from({ length: answers }, () => row(48, false)))
+            .concat([row(60, true), row(48, true), row(48, true)]);
+        const laid = (answers, lines, most) =>
+            Letters.laid(asks(answers), head(lines), { home: 444, most });
+        check(failures, "a letter whose words and rows the card holds as it opened stands "
+            + "as tall as it opened, all of both on the glass",
+            [laid(2, 3, 600), laid(1, 1, Infinity)],
+            [{ tall: 444, lines: 3, rows: 6 }, { tall: 444, lines: 1, rows: 5 }]);
+        check(failures, "one they don't fit makes the card taller by what is missing, up to "
+            + "what its screen gives, before anything is cut: three answers, then four, "
+            + "then four under six lines",
+            [laid(3, 3, 600), laid(4, 3, 600), laid(4, 6, 600)],
+            [{ tall: 468, lines: 3, rows: 7 }, { tall: 516, lines: 3, rows: 8 },
+                { tall: 588, lines: 6, rows: 8 }]);
+        check(failures, "where the screen's room ends first its other acts go below the "
+            + "fold, the last first, the card at whole rows and its words still whole",
+            [laid(4, 7, 600), laid(4, 9, 600), laid(4, 11, 600)],
+            [{ tall: 564, lines: 7, rows: 7 }, { tall: 564, lines: 9, rows: 6 },
+                { tall: 552, lines: 11, rows: 5 }]);
+        check(failures, "only then are its words cut, to the lines its question and answers "
+            + "leave them, and never under three",
+            [laid(4, 14, 600), laid(4, 14, 380), laid(0, 30, 600)],
+            [{ tall: 600, lines: 13, rows: 5 }, { tall: 360, lines: 3, rows: 5 },
+                { tall: 600, lines: 21, rows: 1 }]);
+        check(failures, "on a screen too small even for three lines over them the lines "
+            + "stay and an answer scrolls, what it is never; fewer than three are whole",
+            [laid(4, 14, 300), laid(4, 14, 100), laid(4, 2, 300)],
+            [{ tall: 264, lines: 3, rows: 3 }, { tall: 168, lines: 3, rows: 1 },
+                { tall: 288, lines: 2, rows: 4 }]);
+        const piece = [row(48, false), row(48, false)];
+        check(failures, "a letter none of whose rows may go below keeps them all, its words "
+            + "cut first, and one with nothing over its rows takes no room for it",
+            [Letters.laid(piece, head(9), { home: 96, most: 240 }),
+                Letters.laid(piece, { lines: 0, more: 0, pad: 24, pitch: 24, least: 3 },
+                    { home: 444, most: 600 })],
+            [{ tall: 240, lines: 4, rows: 2 }, { tall: 444, lines: 0, rows: 2 }]);
+    }
+
     function run() {
         const failures = [];
+        rooms(failures);
         ways(failures);
         kinds(failures);
         order(failures);

@@ -202,8 +202,9 @@ QtObject {
 
     // What the letter the place holds says of itself above its rows
     // (Letters.headSaid), or null with none or with nothing to say. With
-    // it goes `cuts`, which the head calls with whether it had to cut
-    // what led to it.
+    // it go `cuts`, which the head calls with whether it had to cut
+    // what led to it, and `lays`, by which the launcher lays the card
+    // for it (Letters.laid).
     function head() {
         const thing = current();
         if (thing === null)
@@ -213,8 +214,8 @@ QtObject {
         const ago = at => Ago.ago(at, Date.now());
         const head = Letters.headSaid(says, said, since === null ? ""
             : Letters.sinceSaid(since, now.forYouSaid(Date.now()).clock, ago));
-        return Letters.headSays(head) ? Object.assign(head, { cuts: was => pile.cut = was })
-            : null;
+        return Letters.headSays(head) ? Object.assign(head, { cuts: was => pile.cut = was,
+            lays: Letters.laid }) : null;
     }
 
     // A letter's rows: what it is, first, where the cursor lands, and then
@@ -224,9 +225,14 @@ QtObject {
     // he must compare"; `noteStands`). One too long for its row is cut
     // there at a whole word, and is whole at the row's side once he's on
     // it: its drawer is that note, which the launcher shows only where
-    // the row cut it (Launcher.qml's drawerOf). A piece's are its acts,
-    // however few. Its way in and the door to its cell aren't listed
-    // (Letters.listed).
+    // the row cut it (Launcher.qml's drawerOf). An ask's other acts, to
+    // deal with it or put it off, may stand `below` the fold where its
+    // card, as tall as its screen lets it be, can't hold them with what
+    // led to it, its question and its answers (E6N55C, 2026-12-16: "«Deal
+    // With It» and «Put It Off» are the rows that go below the fold,
+    // never the context, the question or an answer"). A piece's are its
+    // acts, however few, and all stay. Its way in and the door to its
+    // cell aren't listed (Letters.listed).
     function rows() {
         const thing = current();
         const stood = thing === null ? null : own(thing);
@@ -239,6 +245,8 @@ QtObject {
         const acts = inside.filter(row => row !== null).map(row => {
             const answer = follows.find(one => one.label === row.copies);
             const leads = Letters.oneLine(answer?.description);
+            if (thing.from === "session" && answer === undefined)
+                return Object.assign({}, row, { below: true });
             return leads === "" ? row : Object.assign({}, row, {
                 note: leads,
                 noteStands: true,

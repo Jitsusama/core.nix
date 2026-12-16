@@ -11,5 +11,8 @@
   says what follows an answer as a note that stands on its row off the cursor too, with a
   drawer of the same words for where the row can't say them whole; and says the options an
   ask lists and the one its session would choose under what led to it where it serves no
-  answers
+  answers; and lays a letter's card as tall as it opened where that holds its words and rows,
+  taller by what is missing up to its screen's room where it doesn't, then with an ask's
+  other acts below the fold at whole rows, and only then with its words cut, never under
+  three lines
 ''
