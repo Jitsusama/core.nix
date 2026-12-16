@@ -627,7 +627,7 @@ fn return_on_a_quest_goes_in_to_its_cells_and_minus_comes_out_onto_its_row() {
     let titled = opened.starting("Hyphae  ");
     assert!(titled.ends_with("  1 of 2"), "one of two answers: {titled}");
     opened.type_in("-");
-    assert_eq!(opened.starting(">"), "> que", "his find of the list");
+    assert_eq!(opened.starting(">"), "> hyp", "his find of the list");
     let left = opened.rested_on();
     assert!(
         left.starts_with("Hyphae  ") && left.ends_with("  2"),
