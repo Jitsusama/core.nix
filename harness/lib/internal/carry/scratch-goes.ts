@@ -168,6 +168,7 @@ function sizeSaid(bytes: number): string {
 const TMP = "tmp";
 const TMP_CACHE = "jiti";
 const CACHE = "cache";
+/** The harness's folder, right in a scratch, of what the node brings. */
 export const BULK = "bulk";
 const OUTSIDE_WRITES = "outside-writes.jsonl";
 const BUILT = ["target", "node_modules"];

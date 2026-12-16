@@ -56,7 +56,9 @@ describe("the parts a done file says a scratch went in", () => {
 			{ parts: [{ ...part(1), bytes: 1.5 }] },
 			{ parts: [{ ...part(1), sha256: SUM.toUpperCase() }] },
 			{ parts: [part(1), { ...part(2), sha256: "ab" }] },
-			{ parts: Array.from({ length: PARTS_MOST + 1 }, (_, at) => part(at + 1)) },
+			{
+				parts: Array.from({ length: PARTS_MOST + 1 }, (_, at) => part(at + 1)),
+			},
 		];
 
 		expect(out.map((scratch) => partsNamedIn(saying(scratch)))).toEqual([
