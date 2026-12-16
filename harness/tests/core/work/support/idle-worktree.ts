@@ -78,7 +78,10 @@ export async function untouchedFor(tree: string, ago: number): Promise<void> {
 	utimesSync(tree, then, then);
 }
 
-/** Sweep where the open session is live and nothing works in any tree. */
+/**
+ * Sweep where the open session is live and nothing works in any tree,
+ * told what `known` says besides.
+ */
 export function sweepWhileOpen(
 	setup: Setup,
 	known: Partial<
@@ -90,6 +93,7 @@ export function sweepWhileOpen(
 			| "claims"
 			| "exec"
 			| "idleTakes"
+			| "idleWithinMs"
 			| "liveSessions"
 			| "memory"
 		>
