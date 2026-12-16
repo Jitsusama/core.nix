@@ -13,9 +13,8 @@ use super::*;
 use crate::stimuli::Table;
 use words::{arranged_at, beside, claimed, claimed_by, desks_words, grounded, unclaimed};
 
-// Kept apart for this file's length: what is asked through a team, a
-// desk for the rest and each feeding's ground, a desk whose cells all
-// parked, and the words each case wants a cell fed.
+// Kept apart for this file's length, as `desked/README.md` tells each.
+mod afar;
 mod asked;
 mod rested;
 mod woken;
@@ -472,7 +471,7 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
     const UNLISTED: &str = "QEST-20261118-SKIFFS";
     let stood = machine(
         &[
-            (DESK, "work", &[], &["s-desk", "s-ended", "s-lost", "s-far"]),
+            (DESK, "work", &[], &["s-desk", "s-ended", "s-lost"]),
             (PERSONAL, "personal", &[], &["s-personal"]),
             (UNLISTED, "work", &[], &["s-other"]),
             (OSPREY, "work", &[], &["s-gone"]),
@@ -481,7 +480,6 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
             on_quest("s-desk", "DESK01", "skiff", "busy", DESK),
             on_quest("s-ended", "DESK02", "skiff", "ended", DESK),
             on_quest("s-lost", "DESK03", "skiff", "unreachable", DESK),
-            on_quest("s-far", "DESK04", "osprey", "idle", DESK),
             on_quest("s-personal", "TERNSS1", "skiff", "idle", PERSONAL),
             on_quest("s-unlisted", "SKIFFS1", "skiff", "idle", UNLISTED),
             on_quest("s-gone", "OSPREY1", "skiff", "ended", OSPREY),
@@ -521,8 +519,8 @@ async fn a_desk_feeds_only_a_live_cell_here_its_quests_readme_lists_in_this_real
     assert_eq!(
         stood.lines(),
         std::slice::from_ref(&first),
-        "no cell ended, out of reach, elsewhere, of another realm or unlisted is said a \
-         word, and none is started or woken for it"
+        "no cell ended, out of reach, of another realm or unlisted is said a word, and \
+         none is started or woken for it"
     );
 
     // A desk whose cell wasn't live is fed once it has one.
