@@ -338,7 +338,7 @@ mod tests {
     fn answered_with(test: &str, said: &Value) -> Asked {
         let mut said = said.clone();
         said["id"] = json!(1);
-        asked_of(test, Does::Says(vec![said]), &into("//system/scm/modreef")).0
+        asked_of(test, Does::Says(vec![said]), &into("//strait/scm/modreef")).0
     }
 
     fn refused(why: &[&str]) -> Asked {
@@ -388,7 +388,7 @@ mod tests {
         // A place goes as the folder, where it is a whole path, a
         // zone or one plain word; and no realm is said where the
         // window keeps none, which is the daemon's own.
-        for place in ["/home/joel/src/reef", "//system/reef", "reef.nix", "none"] {
+        for place in ["/home/joel/src/reef", "//strait/reef", "reef.nix", "none"] {
             let door = door("placed", Does::HangsUp);
             let brief = Duration::from_secs(20);
             ask(Some(&door.socket), Asks::default(), &into(place), brief);
@@ -408,16 +408,16 @@ mod tests {
             refused(&UNPLACED),
             "work with nowhere to begin, which the window asks again with none"
         );
-        let why = "no checkout or zone here is named //system/scm/modreef: `mycelium places` \
+        let why = "no checkout or zone here is named //strait/scm/modreef: `mycelium places` \
                    lists them";
         let unnamed = json!({"error": {"code": "unsprouted", "message": why,
             "refusal": "no_such_place",
-            "judged": {"code": "no_such_place", "why": why, "nearest": ["//system/reef"]}}});
+            "judged": {"code": "no_such_place", "why": why, "nearest": ["//strait/reef"]}}});
         assert_eq!(
             answered_with("unnamed", &unnamed),
             refused(&[
                 "not sprouted: no place here has that name",
-                "the nearest: //system/reef",
+                "the nearest: //strait/reef",
                 ": and Up has it as typed",
             ]),
             "a zone that names none, with the nearest the node said"

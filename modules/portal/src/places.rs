@@ -17,7 +17,7 @@
 //! and `folder_named` in src/main.rs).
 //!
 //! Only what the node lists completes. A zone of a checkout that
-//! isn't under `~/src` is no place of its list, so `//areas/…` of
+//! isn't under `~/src` is no place of its list, so `//atoll/…` of
 //! such a one finds nothing here but the zones the node does list
 //! that end as it ends (alike.rs), and a folder outside every place
 //! finds nothing: each goes to the node as he typed it.
@@ -446,16 +446,16 @@ mod tests {
                 false,
             ),
             ("~/src/reef-build", build.to_owned(), "checkout", false),
-            ("//system", format!("{build}/system"), "zone", false),
+            ("//strait", format!("{build}/strait"), "zone", false),
             (
-                "//system/reef",
-                format!("{build}/system/reef"),
+                "//strait/reef",
+                format!("{build}/strait/reef"),
                 "zone",
                 false,
             ),
             (
-                "//areas/core/kelp",
-                format!("{build}/areas/core/kelp"),
+                "//atoll/core/kelp",
+                format!("{build}/atoll/core/kelp"),
                 "zone",
                 true,
             ),
@@ -513,9 +513,9 @@ mod tests {
             "~/src/core",
             "~/src/core.nix",
             "~/src/reef-build",
-            "//system",
-            "//system/reef",
-            "//areas/core/kelp",
+            "//strait",
+            "//strait/reef",
+            "//atoll/core/kelp",
             "none",
         ];
         assert_eq!(
@@ -527,22 +527,22 @@ mod tests {
         // it, and one that begins with what he typed comes first.
         assert_eq!(
             found("co"),
-            ["~/src/core", "~/src/core.nix", "//areas/core/kelp"]
+            ["~/src/core", "~/src/core.nix", "//atoll/core/kelp"]
         );
         // One whose last step, or whose name, is what he typed comes
         // before those that only begin with it.
-        assert_eq!(found("  REEF"), ["//system/reef", "~/src/reef-build"]);
-        assert_eq!(found("//system"), ["//system", "//system/reef"]);
+        assert_eq!(found("  REEF"), ["//strait/reef", "~/src/reef-build"]);
+        assert_eq!(found("//strait"), ["//strait", "//strait/reef"]);
         let held = [
             "~/src/reef-build",
-            "//system/reef",
+            "//strait/reef",
             "~/src/core",
             "~/src/core.nix",
-            "//areas/core/kelp",
+            "//atoll/core/kelp",
         ];
         assert_eq!(found("re"), held, "those that begin with it first");
         assert_eq!(found("~/src/core."), ["~/src/core.nix"]);
-        let zones = ["//system", "//system/reef", "//areas/core/kelp"];
+        let zones = ["//strait", "//strait/reef", "//atoll/core/kelp"];
         assert_eq!(found("//"), zones);
         assert_eq!(found("nix"), ["~/src/core.nix"]);
         // A name whole is still a name being typed: another begins
@@ -550,12 +550,12 @@ mod tests {
         assert_eq!(found("~/src/core"), ["~/src/core", "~/src/core.nix"]);
         // A zone of a checkout the node doesn't list, and a folder
         // outside every place, find nothing.
-        assert_eq!(found("//areas/tide/pool"), [""; 0]);
+        assert_eq!(found("//atoll/tide/pool"), [""; 0]);
         // A zone misnamed finds the zone that ends as it ends, and
         // one named right finds no other for it.
-        assert_eq!(found("//areas/reef"), ["//system/reef"]);
-        assert_eq!(found("//tide/core/ke"), ["//areas/core/kelp"]);
-        assert_eq!(found("//system/reef"), ["//system/reef"]);
+        assert_eq!(found("//atoll/reef"), ["//strait/reef"]);
+        assert_eq!(found("//tide/core/ke"), ["//atoll/core/kelp"]);
+        assert_eq!(found("//strait/reef"), ["//strait/reef"]);
         assert_eq!(found("/home/joel/Documents"), [""; 0]);
         // No repository is an answer too, before every place and only
         // where it begins with what he typed, whatever its case, and
@@ -665,10 +665,10 @@ mod tests {
         let (hosted, asked) = places(git);
         // A zone's folders are read from its own folder, where git
         // lists what is below it.
-        let found = hosted.complete("//system/reef/");
-        assert_eq!(found.as_deref(), Ok(&["//system/reef/docs".to_owned()][..]));
+        let found = hosted.complete("//strait/reef/");
+        assert_eq!(found.as_deref(), Ok(&["//strait/reef/docs".to_owned()][..]));
         let asked: Vec<String> = asked.lock().expect("what was asked").clone();
-        let from = "git Some(\"/home/joel/src/reef-build/system/reef\") ";
+        let from = "git Some(\"/home/joel/src/reef-build/strait/reef\") ";
         assert!(
             asked[1..].iter().all(|line| line.starts_with(from)),
             "{asked:?}"
@@ -683,19 +683,19 @@ mod tests {
         let why = "~/src/core has no main or master to read its folders from";
         assert_eq!(bare.complete("~/src/core/"), Err(why.to_owned()));
         // One that isn't checked out has no folder to ask git in.
-        let out = "//areas/core/kelp isn't checked out here, so its folders aren't read";
-        assert_eq!(none.complete("//areas/core/kelp/"), Err(out.to_owned()));
+        let out = "//atoll/core/kelp isn't checked out here, so its folders aren't read";
+        assert_eq!(none.complete("//atoll/core/kelp/"), Err(out.to_owned()));
     }
 
     #[test]
     fn the_node_is_given_a_zone_by_its_name_and_anything_else_by_its_folder() {
         let (places, _) = places(unasked);
         let said = [
-            ("//system/reef", "//system/reef"),
-            ("//system/reef/", "//system/reef"),
+            ("//strait/reef", "//strait/reef"),
+            ("//strait/reef/", "//strait/reef"),
             (
-                "//system/reef/docs",
-                "/home/joel/src/reef-build/system/reef/docs",
+                "//strait/reef/docs",
+                "/home/joel/src/reef-build/strait/reef/docs",
             ),
             (" ~/src/core.nix ", "/home/joel/src/core.nix"),
             ("~/src/core.nix/", "/home/joel/src/core.nix"),
@@ -708,11 +708,11 @@ mod tests {
             ("~/Documents/notes", "/home/joel/Documents/notes"),
             ("~", "/home/joel"),
             ("~kelp/src", "~kelp/src"),
-            ("//areas/tide/pool", "//areas/tide/pool"),
+            ("//atoll/tide/pool", "//atoll/tide/pool"),
             // A zone misnamed goes as the one zone that shares its
             // last two steps, and as typed where only its last does.
-            ("//shore/core/kelp", "//areas/core/kelp"),
-            (" //Tide/System/Reef ", "//system/reef"),
+            ("//shore/core/kelp", "//atoll/core/kelp"),
+            (" //Tide/Strait/Reef ", "//strait/reef"),
             ("//shore/reef", "//shore/reef"),
             ("reef", "reef"),
             ("/srv/work", "/srv/work"),
@@ -728,9 +728,9 @@ mod tests {
         // for a zone that names one or lies below one.
         let meant = |answer| places.meant(answer);
         let taken = meant("//shore/core/kelp");
-        assert_eq!(taken.as_deref(), Some("//areas/core/kelp"));
-        assert_eq!(meant("//system/reef"), None);
-        assert_eq!(meant("//system/reef/docs"), None);
+        assert_eq!(taken.as_deref(), Some("//atoll/core/kelp"));
+        assert_eq!(meant("//strait/reef"), None);
+        assert_eq!(meant("//strait/reef/docs"), None);
         assert_eq!(meant("//shore/reef"), None);
     }
 

@@ -434,9 +434,10 @@ ask() {
       waits "ask ${rc}" "${why}" "${said}"
     fi
     bad=2
-    # The count is of every ask that began no switch, however each
-    # ended, so it is said of them and not of this one's ending.
-    how="ended ${rc} with no switch begun, and its asks that began none have counted ${pace} s,"
+    # The count is of every ask put off, refused or unanswered, and
+    # of no other: one that failed with no switch begun is a failure.
+    # So it is said of those and not of this one's ending.
+    how="ended ${rc} with no switch begun, and its asks put off so far have counted ${pace} s,"
     how+=" the time from one to the next for ${most} s at most, asked for ${input} at ${target}"
   else
     # A switch that fails goes back to the system it left, and each of
@@ -490,7 +491,7 @@ export GIT_NO_LAZY_FETCH=1
 # for first, with nothing built, whatever the green now is: its ask
 # waited for someone to leave the Mac, or for update-to-main, and the
 # ref moved meanwhile. One whose ask failed twice, or was given up, is
-# left. And one the green is behind is never asked for: the ref was
+# left. And one the green is behind is asked for no more: the ref was
 # taken back from under it since it passed, so the pass is given up,
 # kept in the record once, and isn't asked for when the green is past
 # it again; the green is weighed below as any other, inside the pace

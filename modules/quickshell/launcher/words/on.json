@@ -412,6 +412,7 @@
         "toTry": "{count} to try",
         "answer": "needs your answer \u00b7 {count} choices",
         "answerOne": "needs your answer \u00b7 1 choice",
+        "answerOwn": "needs your answer \u00b7 in your own words",
         "anHour": "for an hour",
         "untilAnew": "until it asks something new",
         "recommended": "recommended",
@@ -649,6 +650,33 @@
       "name": "Item"
     },
     {
+      "id": "on:waiting:waiters",
+      "in": "on:waiting",
+      "name": "Waiting on It"
+    },
+    {
+      "id": "on:waiting:node-says",
+      "in": "on:waiting",
+      "name": "Its Node Says"
+    },
+    {
+      "id": "on:waiting:stands",
+      "in": "on:waiting",
+      "name": "Find Out Why It Isn't Answering",
+      "said": {
+        "atHome": "{name} isn't answering",
+        "session": "{count} session",
+        "sessions": "{count} sessions",
+        "andMore": "{names} and {count} more",
+        "untilAnew": "until it stops answering again"
+      },
+      "tells": {
+        "why": "Its program is still running, but the session in it stopped answering. It may be standing at a question only its own terminal shows.",
+        "go": "Press Return to go to its terminal and read what it waits at.",
+        "clears": "Answer it there. This clears by itself once the session answers again."
+      }
+    },
+    {
       "id": "for-you:kind:do",
       "in": "on:waiting",
       "name": "To-Dos",
@@ -792,6 +820,14 @@
         "chooses": "I'd choose: {part}."
       },
       "empty": "Nothing needs you."
+    },
+    {
+      "id": "on:waiting:goWith",
+      "in": "on:waiting",
+      "name": "Go With Its Choice",
+      "tells": {
+        "yes": "Yes, go with your choice: {part}."
+      }
     },
     {
       "id": "for-you:source:passwords",
