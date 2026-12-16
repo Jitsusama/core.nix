@@ -94,7 +94,9 @@ The tests of what a machine says of itself past those in
   line of the machine: one in ten minutes, naming each key since
   its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
-  its sessions start under was built from. A measure says the commit
+  its sessions start under was built from; how long a measure waits
+  for its reading of the link is in the folder beside it
+  (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
   build says that build's. A build that writes no file is read by
