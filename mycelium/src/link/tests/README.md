@@ -287,6 +287,10 @@ module:
   socket, only for an end something proved and only where it names no
   more than a node answers of, and says each refusal once a link in
   its log.
+- `stood_dialled.rs`: how this machine's take went, asked by the
+  machine at the far end of a link this machine's own node dialled.
+  One this node's own `--ssh` reached, which pins no name, is
+  refused.
 - `started_keys.rs`: a start's answer that says keys this end doesn't
   know, an address among them, read off the link whole.
 - `starts_of.rs`: a room's starts asked stopped, resumed or listed

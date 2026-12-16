@@ -8031,6 +8031,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod stood_dialled;
     mod stops_kept;
     mod successor;
     mod successor_stands;
