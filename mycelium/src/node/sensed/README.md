@@ -15,6 +15,10 @@ read a cell's records. Each module beside it keeps one part apart:
 - `asked.rs`: a place that is no cell sensing the cells and machines
   the node lists, told how they stand and then each move, while it
   stays.
+- `kept_said.rs`: what the node reads of itself said to its tray, a
+  line for each cell and machine it lists, as either moves and each
+  minute, reading only what moved: no machine at a session's move,
+  and the one machine a move names.
 - `moved.rs`: what moved of a cell's records after a count, read by the
   node to wake a parked cell.
 - `source.rs`: how each source is read, the node's own `changes` or
