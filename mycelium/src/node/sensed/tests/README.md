@@ -171,6 +171,9 @@ a module of `tests.rs` that shares its helpers:
   many wants of its own hold records it isn't shown, and why, in a
   line with no count, the same wherever it asks after; one proved
   alone is shown each and told nothing of the kind.
+- `older.rs`: a read of a change older than the one kept, by when the
+  change says it was last updated, which moves nothing and is told
+  to nobody; a read naming no such time, or the same, moves as ever.
 - `passed.rs`: what an answer that passes over a record says of
   it, on the helpers of `unread.rs` and `again.rs`. A count given by
   an answer made for an asker only named is no word that the cell's
