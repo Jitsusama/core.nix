@@ -463,6 +463,17 @@ fn groups_that_cant_be_read_stand_as_last_read_and_only_a_refusal_stands_the_hou
 }
 
 #[test]
+fn how_a_channel_is_set_is_journalled_once_and_again_only_as_it_changes() {
+    let mut kept = Kept::default();
+    let mut news = |what: &str, line: &str| kept.news(what, line.to_owned());
+    assert_eq!(news("C1", "loud").as_deref(), Some("loud"), "the first");
+    assert_eq!(news("C1", "loud"), None, "said again unchanged");
+    assert_eq!(news("C2", "loud").as_deref(), Some("loud"), "another's");
+    assert_eq!(news("C1", "hushed").as_deref(), Some("hushed"), "a change");
+    assert_eq!(news("C1", "loud").as_deref(), Some("loud"), "changed back");
+}
+
+#[test]
 fn what_was_kept_of_one_sign_in_is_dropped_for_anothers() {
     let asking = Asking::default();
     let account = |team: &str, user: &str| Account {

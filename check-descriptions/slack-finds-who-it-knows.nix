@@ -40,7 +40,10 @@
   names and by name each channel he set to tell him every message, or where every channel does
   those he set to less, one Slack won't name, a group's and a person's left out, each channel's
   name asked once, groups Slack won't list costing none of it and one channel it faults on
-  naming all of it; keeps a wait Slack asks of one notice's ask through the next notice's, his
+  naming all of it; journals how Slack has them all set, and one channel where it told him of
+  a post that names nobody, by its id and each setting's name with how loud it is, once and
+  again only as that changes, with no word he wrote; keeps a wait Slack asks of one notice's
+  ask through the next notice's, his
   unreads and what he set read all the same, and a wait asked of reading what he set from
   costing a notice its answer; and reads for the cells that sense Slack
   only the units a stand-in mycelium says they want, handing it a channel's newest stamp, a

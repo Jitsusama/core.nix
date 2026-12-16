@@ -10,8 +10,18 @@
 //! under `global`, what a channel tells him of where he set nothing for
 //! it (`global_desktop`), and under `channels`, by a conversation's id,
 //! what he set for that one (`desktop`) and whether he muted it. Only
-//! what a setting is and which conversation it's for is read; nothing of
-//! it is kept past the answer, and no message's words are read at all.
+//! what a setting is and which conversation it's for is read; it's
+//! kept in memory until the next read and no further, and no
+//! message's words are read at all.
+//!
+//! How Slack has them set is said in the journal too, by a
+//! conversation's id and in Slack's own words for a setting: a day of
+//! what this read against the channels a machine had typed as telling
+//! him every message shared none of them, and nothing at hand said
+//! whether Slack holds those under a word or a setting this doesn't
+//! read, or doesn't hold them so at all. Only a setting's name is
+//! said, and what it's set to only where that's how loud it is, since
+//! any other may hold words he wrote, as his keywords are.
 //!
 //! The groups he's in are read too, by their ids alone, from
 //! `usergroups.list`: a post that mentions one names him, and Slack
@@ -33,7 +43,7 @@ const EVERYTHING: &str = "everything";
 const LESS: [&str; 2] = ["mentions_dms", "nothing"];
 
 /// Which conversations tell Joel every message.
-#[derive(Debug, Default, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq)]
 pub struct Every {
     /// Whether a channel he set nothing for tells him every message.
     pub unset: bool,
@@ -44,6 +54,14 @@ pub struct Every {
     /// this doesn't know, which is read as one he set nothing for
     /// rather than guessed to be less.
     set: BTreeMap<String, bool>,
+    /// How Slack has each conversation set, by its id, as the journal
+    /// may hold it.
+    worded: BTreeMap<String, String>,
+    /// How it has a channel he set nothing for set, said the same way.
+    global: String,
+    /// How many conversations are set to each word of `desktop`, or to
+    /// no word of Slack's: those not muted, then those muted.
+    counted: BTreeMap<String, (usize, usize)>,
 }
 
 impl Every {
@@ -54,6 +72,79 @@ impl Every {
             .iter()
             .filter(move |(id, told)| **told == every && !id.starts_with('D'))
             .map(|(id, _)| id.as_str())
+    }
+
+    /// What the journal says where Slack told him of a post in the
+    /// channel `id` that doesn't name him, which it does of a channel
+    /// that tells him every message: how it has that channel set.
+    #[must_use]
+    pub fn told(&self, id: &str) -> String {
+        let set = self.worded.get(id).map_or_else(
+            || "has nothing set for it".to_owned(),
+            |set| format!("has it set as {set}"),
+        );
+        format!(
+            "Slack told Joel of a post that doesn't name him in the channel {id}: it {set}, \
+             and one he set nothing for as {}",
+            self.global
+        )
+    }
+
+    /// What the journal says of them all: how many are set to each
+    /// word, and how many of those he muted.
+    #[must_use]
+    pub fn summed(&self) -> String {
+        let each: Vec<String> = self
+            .counted
+            .iter()
+            .map(|(word, (heard, muted))| format!("{word} {heard} and {muted} muted"))
+            .collect();
+        format!(
+            "Slack holds what Joel set for {} conversations, by what desktop is set to: {}; \
+             one he set nothing for is set as {}",
+            self.worded.len(),
+            if each.is_empty() {
+                "none".to_owned()
+            } else {
+                each.join(", ")
+            },
+            self.global
+        )
+    }
+}
+
+/// Whether `word` is one of Slack's own for a setting, by its shape:
+/// short, in small letters, digits and underscores.
+fn plain(word: &str) -> bool {
+    let letter = |byte: u8| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_';
+    !word.is_empty() && word.len() <= 32 && word.bytes().all(letter)
+}
+
+/// How Slack has one conversation set, or all he set nothing for, as
+/// the journal may hold it: each setting by Slack's name for it, in
+/// their order, with what it's set to only where that's how loud it is
+/// on a desktop or a phone, or whether it's muted.
+fn shape(of: Option<&Value>) -> String {
+    let Some(of) = of.and_then(Value::as_object) else {
+        return "nothing that reads".to_owned();
+    };
+    let mut said: Vec<String> = of
+        .iter()
+        .filter(|(name, _)| plain(name))
+        .map(|(name, set)| {
+            let loud = name == "muted" || name.ends_with("desktop") || name.ends_with("mobile");
+            match set {
+                Value::String(word) if loud && plain(word) => format!("{name}={word}"),
+                Value::Bool(set) if loud => format!("{name}={set}"),
+                _ => name.clone(),
+            }
+        })
+        .collect();
+    said.sort();
+    if said.is_empty() {
+        "nothing".to_owned()
+    } else {
+        said.join(" ")
     }
 }
 
@@ -90,18 +181,31 @@ pub fn every(said: &Value) -> Result<Every, Refused> {
         None => &none,
         Some(_) => return Err(unread()),
     };
+    let muted = |of: &Value| of.get("muted").and_then(Value::as_bool) == Some(true);
     let set = channels
         .iter()
         .filter_map(|(id, of)| {
-            let muted = of.get("muted").and_then(Value::as_bool) == Some(true);
             desktop(of)
-                .filter(|_| !muted)
+                .filter(|_| !muted(of))
                 .map(|every| (id.clone(), every))
         })
         .collect();
+    let mut counted = BTreeMap::<String, (usize, usize)>::new();
+    for of in channels.values() {
+        let word = of.get("desktop").and_then(Value::as_str);
+        let word = word.filter(|word| plain(word)).unwrap_or("no word");
+        let (heard, hushed) = counted.entry(word.to_owned()).or_default();
+        *(if muted(of) { hushed } else { heard }) += 1;
+    }
+    let worded = channels
+        .iter()
+        .map(|(id, of)| (id.clone(), shape(Some(of))));
     Ok(Every {
         unset: unset == EVERYTHING,
         set,
+        worded: worded.collect(),
+        global: shape(kept.get("global")),
+        counted,
     })
 }
 
@@ -238,12 +342,52 @@ mod tests {
             json!({"global": global, "channels": []}),
         ] {
             let every = every(&prefs(&unset)).expect("it reads");
-            assert_eq!(every, Every::default(), "{unset}");
+            let set = every.channels(true).chain(every.channels(false));
+            assert_eq!(set.count(), 0, "{unset}");
+            assert!(!every.unset, "{unset}");
         }
         let faulted = json!({"ok": false, "error": "fatal_error"});
         assert!(refused(&faulted), "a fault of Slack's read as settings");
         let signed_out = json!({"ok": false, "error": "invalid_auth"});
         assert_eq!(every(&signed_out), Err(Refused::SignedOut), "the sign-in");
+    }
+
+    #[test]
+    fn how_slack_has_a_channel_set_is_said_by_each_settings_name_and_how_loud_it_is() {
+        let mut held = kept("mentions_dms");
+        // Words he wrote, a name that's no setting's and a word that's
+        // none of Slack's are never said.
+        held["global"]["global_keywords"] = json!("kelp");
+        held["channels"]["C4"]["Why Not"] = json!(true);
+        held["channels"]["C8"]["desktop"] = json!("Some Words");
+        let every = every(&prefs(&held)).expect("it reads");
+        let unset = "global_desktop=mentions_dms global_keywords global_mpdm_desktop=everything";
+        let told = |id: &str, set: &str| {
+            format!(
+                "Slack told Joel of a post that doesn't name him in the channel {id}: it {set}, \
+                 and one he set nothing for as {unset}"
+            )
+        };
+        let muted = "has it set as desktop=everything muted=true";
+        assert_eq!(every.told("C3"), told("C3", muted));
+        let phone = "has it set as mobile=everything muted=false";
+        assert_eq!(every.told("C4"), told("C4", phone));
+        assert_eq!(every.told("C8"), told("C8", "has it set as desktop"));
+        assert_eq!(every.told("C9"), told("C9", "has nothing set for it"));
+        assert_eq!(
+            every.summed(),
+            format!(
+                "Slack holds what Joel set for 8 conversations, by what desktop is set to: \
+                 everything 3 and 1 muted, mentions_dms 1 and 0 muted, no word 2 and 0 muted, \
+                 nothing 1 and 0 muted; one he set nothing for is set as {unset}"
+            )
+        );
+        let none = json!({"global": {"global_desktop": "nothing"}});
+        assert_eq!(
+            super::every(&prefs(&none)).expect("it reads").summed(),
+            "Slack holds what Joel set for 0 conversations, by what desktop is set to: none; \
+             one he set nothing for is set as global_desktop=nothing"
+        );
     }
 
     #[test]

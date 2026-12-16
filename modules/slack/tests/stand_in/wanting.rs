@@ -5,8 +5,8 @@
 use std::process::Command;
 
 use super::{
-    StandIn, asked, credentials, forget, listed, socket, unreads, unreads_from, until, waiting,
-    wants_joel,
+    Running, StandIn, asked, credentials, forget, listed, socket, unreads, unreads_command,
+    unreads_from, until, waiting, wants_joel,
 };
 
 #[test]
@@ -378,6 +378,54 @@ fn what_joel_set_in_slack_is_said_by_each_channels_name_and_his_own() {
     assert_eq!(times("usergroups.list"), 1, "his groups, within the hour");
     program.stop();
     forget(&path);
+}
+
+#[test]
+fn how_slack_has_a_channel_set_is_journalled_where_it_told_him_of_a_post_naming_nobody() {
+    let stand_in = StandIn::new(setting);
+    let path = credentials("unreads-set-said");
+    let run = path.with_extension("said");
+    // As `unreads` starts it, but for its journal kept in a file.
+    let journal = run.with_extension("journal");
+    let program = Command::new(env!("CARGO_BIN_EXE_slack-unreads"));
+    let mut command = unreads_command(program, &stand_in, &path, &run);
+    command.stderr(std::fs::File::create(&journal).expect("the journal's file is made"));
+    let mut program = Running {
+        child: command.spawn().expect("slack-unreads starts"),
+        run: run.clone(),
+    };
+    until("the socket never came", || socket(&run).exists());
+    let said = |words: &str| {
+        let journal = std::fs::read_to_string(&journal).expect("the journal reads");
+        journal.matches(words).count()
+    };
+    let told = "<5>Slack told Joel of a post that doesn't name him in the channel C3: it has it \
+                set as desktop=everything muted=false, and one he set nothing for as \
+                global_desktop=mentions_dms\n";
+    // Until what he set is read there's nothing to say of the channel.
+    let others = random_posted(&run, "@ops standup moved");
+    assert_eq!(others["named"], false, "{others}");
+    assert_eq!(said("Slack told Joel"), 0, "said with nothing read");
+    let addressed = serde_json::json!({"id": 1, "ask": "addressed"});
+    asked(&run, &addressed);
+    // Said once, however often such a post comes and what he set is
+    // read; a post that names him and a thread's reply say nothing.
+    for _ in 0..2 {
+        random_posted(&run, "@ops standup moved");
+        random_posted(&run, "@devs lunch at noon?");
+        random_posted(&run, "@ops can you look too?");
+        asked(&run, &addressed);
+    }
+    assert_eq!(said(told), 1, "how the channel is set");
+    assert_eq!(said("Slack told Joel"), 1, "said of another, or again");
+    let all = "<5>Slack holds what Joel set for 6 conversations, by what desktop is set to: \
+               everything 5 and 0 muted, mentions_dms 1 and 0 muted; one he set nothing for is \
+               set as global_desktop=mentions_dms\n";
+    assert_eq!(said(all), 1, "how they're all set");
+    assert_eq!(said("Slack holds what Joel set"), 1, "said again unchanged");
+    program.stop();
+    forget(&path);
+    let _ = std::fs::remove_file(&journal);
 }
 
 /// Slack as it asks to be left alone a minute by whoever asks for a

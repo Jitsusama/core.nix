@@ -289,6 +289,23 @@ struct Kept {
     named: BTreeMap<String, Option<String>>,
     /// The groups he's in.
     groups: Groups,
+    /// What he set, as last read: none until then.
+    every: Option<settings::Every>,
+    /// What the journal last said of how each channel is set, by its
+    /// id, and of them all by none.
+    said: BTreeMap<String, String>,
+}
+
+impl Kept {
+    /// `line` where the journal didn't last say it of `what`, so each
+    /// is said once, and again only as what he set changes.
+    fn news(&mut self, what: &str, line: String) -> Option<String> {
+        let news = self.said.get(what) != Some(&line);
+        news.then(|| {
+            self.said.insert(what.to_owned(), line.clone());
+            line
+        })
+    }
 }
 
 /// The groups Joel is in, by which a post that mentions one is told.
@@ -556,15 +573,23 @@ impl Asking {
         let me = [("user", account.user.as_str())];
         let names = settings::names(&slack.ask(account, "users.info", &me)?)?;
         let told = self.named(slack, account, every.channels(true))?;
-        let untold = if every.unset {
+        let unset = every.unset;
+        let untold = if unset {
             self.named(slack, account, every.channels(false))?
         } else {
             Vec::new()
         };
+        {
+            let mut kept = self.kept(account);
+            if let Some(line) = kept.news("", every.summed()) {
+                eprintln!("<5>{line}");
+            }
+            kept.every = Some(every);
+        }
         // Last, so groups that can't be read cost nothing of the rest.
         self.keep_groups(slack, account);
         Ok(json!({
-            "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
+            "names": names, "everyMessage": told, "everyUnset": unset, "notEvery": untold,
             "bots": self.bots.of(&account.team),
         }))
     }
@@ -634,7 +659,11 @@ impl Asking {
                 let words = text("words");
                 let posts: Vec<_> = posted::posts(&history, words, at).collect();
                 if !posts.is_empty() {
-                    return json!({"post": true, "named": self.names(&account, &posts)});
+                    let named = self.names(&account, &posts);
+                    if !named {
+                        self.say_set(&account, &id);
+                    }
+                    return json!({"post": true, "named": named});
                 }
                 let origin = self.origin.as_str();
                 let replies = &self.replies;
@@ -648,6 +677,18 @@ impl Asking {
                 eprintln!("<4>couldn't read the history of the channel {id}: {why:?}");
                 error(&Value::Null, "refused", "Slack couldn't be reached")
             }
+        }
+    }
+
+    /// Says in the journal how Slack has the channel `id` set, where it
+    /// told him of a post there that doesn't name him, as it does of a
+    /// channel that tells him every message: what `addressed` read as
+    /// no such channel is then seen against what Slack holds for it.
+    fn say_set(&self, account: &Account, id: &str) {
+        let mut kept = self.kept(account);
+        let told = kept.every.as_ref().map(|every| every.told(id));
+        if let Some(line) = told.and_then(|told| kept.news(id, told)) {
+            eprintln!("<5>{line}");
         }
     }
 
