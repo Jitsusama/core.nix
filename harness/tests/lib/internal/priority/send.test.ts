@@ -463,80 +463,20 @@ describe("whether a changed-checks run sends itself to the builder", () => {
 		).toBe(true);
 	});
 
-	describe("for an elsewhere run", () => {
-		const asked: string[] = [];
-		beforeEach(() => {
-			asked.length = 0;
-		});
-		const far: Far = {
-			quest: "QEST-X",
-			placedFar: (kind: string) => {
-				asked.push(kind);
-				return kind !== "stays";
-			},
-		};
-		const sent = (run: string, with_: Far = far) =>
-			sendsWholeRun(run, "/tree", undefined, () => false, "/home", with_);
-
-		it("does when a quest session's run is placed on another machine", () => {
-			for (const run of [
-				"elsewhere run harness-check -- pnpm exec vitest run tests/lib/internal/priority",
-				"timeout 900 elsewhere run harness-check -- pnpm typecheck > $TMPDIR/tc.log 2>&1",
-				"cd /tree && env -u SSH_AUTH_SOCK CI=1 elsewhere run delta-spec -- cargo test",
-			]) {
-				expect(sent(run), `${run} is sent whatever nix-offload takes`).toBe(
-					true,
-				);
-			}
-			expect(asked).toEqual(["harness-check", "harness-check", "delta-spec"]);
-		});
-
-		it("doesn't where elsewhere would run it here", () => {
-			const run = "elsewhere run harness-check -- pnpm typecheck";
-			expect(sent(run, { placedFar: far.placedFar }), "with no quest").toBe(
-				false,
-			);
+	// 16 December: core.nix deleted `elsewhere` (f9813c8b), so a run of
+	// it is made here, where the shell finds no such program.
+	it("doesn't for a run of `elsewhere`, whatever says it is placed far", () => {
+		const far: Far = { quest: "QEST-X", placedFar: () => true };
+		for (const run of [
+			"elsewhere run harness-check -- pnpm exec vitest run tests/lib/internal/priority",
+			"timeout 900 elsewhere run harness-check -- pnpm typecheck > $TMPDIR/tc.log 2>&1",
+			"cd /tree && env -u SSH_AUTH_SOCK CI=1 elsewhere run delta-spec -- cargo test",
+		]) {
 			expect(
-				sent("elsewhere run harness-check --here -- pnpm typecheck"),
-				"asked to stay with --here",
+				sendsWholeRun(run, "/tree", TAKES, committed, "/home", far),
+				`${run} runs here`,
 			).toBe(false);
-			expect(
-				sent("elsewhere run stays -- pnpm typecheck"),
-				"placed on no other machine",
-			).toBe(false);
-			expect(
-				sent("PI_QUEST= elsewhere run harness-check -- pnpm typecheck"),
-				"with the quest cleared for the step",
-			).toBe(false);
-			expect(
-				sent("unset PI_QUEST; elsewhere run harness-check -- pnpm typecheck"),
-				"with the quest cleared by an earlier step",
-			).toBe(false);
-			expect(
-				sent(
-					"export PATH=/tmp/x:$PATH; elsewhere run harness-check -- pnpm test",
-				),
-				"with PATH changed by an earlier step",
-			).toBe(false);
-			expect(
-				sent(
-					"elsewhere run harness-check -- pnpm test && nix-offload there --here-when-idle . checks.x86_64-linux.x",
-				),
-				"beside an idle-only build, which may build here",
-			).toBe(false);
-			expect(asked).toEqual(["stays"]);
-		});
-
-		it("doesn't for local heavy work that only mentions it", () => {
-			for (const run of [
-				"elsewhere run harness-check -- pnpm test && pnpm exec vitest run",
-				"pnpm exec vitest run -t 'elsewhere run harness-check'",
-				'cargo test -- "elsewhere run delta-spec"',
-				"elsewhere where harness-check && pnpm exec vitest run",
-			]) {
-				expect(sent(run), `${run} runs heavy work here`).toBe(false);
-			}
-		});
+		}
 	});
 
 	describe("placedFarKnown", () => {
