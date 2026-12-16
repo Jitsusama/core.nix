@@ -2561,6 +2561,7 @@ fn reaches(
 
 #[cfg(test)]
 pub(crate) mod tests {
+    mod disks;
     mod disks_as_before;
     mod emptied;
     mod heard;

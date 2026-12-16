@@ -653,3 +653,22 @@ fn a_return_tolerates_no_full_disk_its_guard_says() {
         "it declares nothing, so its return tolerates nothing"
     );
 }
+
+// A machine whose work disk is 70% used takes no new work, by a key
+// no declaration of its own lays. A return is no new session, and
+// such a disk still takes what a session writes: where the work disk
+// alone lays the key, a return tolerates it, so a boot there costs
+// no session its place.
+#[test]
+fn a_return_tolerates_a_work_disk_that_takes_no_new_work() {
+    let mut skiff = placement::tests::machine("skiff", "linux", 30, &[]);
+    skiff.work_disk = Some(facts::WorkDisk {
+        size: 1000 << 30,
+        free: 300 << 30,
+    });
+    assert_eq!(
+        crate::node::begins_again::marks(&skiff),
+        ["disk-full"],
+        "the one key its work disk lays to refuse"
+    );
+}
