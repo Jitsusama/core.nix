@@ -203,7 +203,9 @@ reader.
   what it is for, its example ahead of its options, what it says at
   length under them with no word gone, and closing on the next help
   to run; the options every command takes listed at the root alone;
-  the same by each way it is asked; and bare `mycelium` and a group
+  the same by each way it is asked; a sprout's short help saying each
+  option in a line, those only a cell's session says left to the long
+  one its closing line names; and bare `mycelium` and a group
   named alone each printing the help its `-h` draws, through a pipe
   and at a terminal
 - `refused.rs`: the refusal a command ends on, said through a pipe

@@ -6,8 +6,10 @@
 //! it, and alone lists the options every command takes. What a
 //! command says at length stands under its options, no word of it
 //! gone. Through a pipe every help keeps within sixty columns, and at
-//! a terminal within eighty. Bare `mycelium`, and a command typed with
-//! none of those under it, print that help on stdout and end done.
+//! a terminal within eighty. A short help says each option in a line
+//! and leaves those only a cell's session says to the long one. Bare
+//! `mycelium`, and a command typed with none of those under it, print
+//! that help on stdout and end done.
 
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -457,6 +459,39 @@ fn a_command_s_help_at_length_lists_every_option_it_takes() {
         help.ends_with("\n\nRun 'mycelium --help' for the options every command takes.\n"),
         "{help}"
     );
+}
+
+// A short help is what a person reads to start one: each option in a
+// line of its own, those only a cell's session says left to the help
+// asked at length, which its closing line names. A sprout's ran 124
+// lines, each option's every word in it.
+#[test]
+fn a_short_help_says_each_option_in_a_line_and_leaves_a_cell_s_own_to_the_long_one() {
+    let brief = at_a_terminal(&["sprout", "-h"], 100);
+    let lines = brief.lines().count();
+    assert!(lines <= 32, "within a screen, in {lines} lines: {brief}");
+    for option in [
+        "--on",
+        "--need",
+        "--tolerate",
+        "--model",
+        "--in",
+        "--quest",
+        "--unattended",
+        "--join",
+        "--output",
+    ] {
+        assert!(lists(&brief, option), "{option} is a person's: {brief}");
+    }
+    for option in ["--from", "--asker", "--once", "--typed", "--behind"] {
+        assert!(!lists(&brief, option), "{option} is a cell's: {brief}");
+    }
+    for brief in [brief, piped(&["sprout", "-h"])] {
+        assert!(
+            brief.ends_with("\n\nRun 'mycelium sprout --help' for every option.\n"),
+            "closes on the help that lists the rest: {brief}"
+        );
+    }
 }
 
 // A command's help reads the same by its word as by its option, and
