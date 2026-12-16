@@ -125,7 +125,6 @@ const PROCESS_TESTS = [
 	"tests/scripts/pi-carry.test.ts",
 	"tests/scripts/pi-carry-begins.test.ts",
 	"tests/scripts/pi-carry-takes.test.ts",
-	"tests/scripts/pi-carry-left.test.ts",
 	"tests/scripts/pi-carry-gave-up.test.ts",
 	"tests/scripts/pi-carry-older.test.ts",
 	"tests/scripts/pi-carry-killed.test.ts",
@@ -207,6 +206,7 @@ const PROCESS_TESTS = [
 	"tests/host/end-to-end/child.test.ts",
 	"tests/host/end-to-end/stop-all.test.ts",
 	"tests/host/fenced/fence-stage.test.ts",
+	"tests/scripts/pi-carry-left.test.ts",
 ];
 
 /**
