@@ -323,8 +323,11 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 
 /// How often the guard looks for an owner that has ended: a tree's last
 /// holder, a quest finished or parked, a boot, or a guard with new rules.
-/// Reading every quest's README and a few processes takes milliseconds, and
-/// a minute keeps what an owner leaves from outliving it by much more.
+/// A look reads every quest's README and a few processes, and asks of
+/// each spent tree which tree holds it: a quarter of a second of a
+/// processor where 2,653 quests list 7,585 trees, growing with both, on
+/// the step's own thread. A minute keeps what an owner leaves from
+/// outliving it by much more.
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
 /// The look at the guard's own scopes for one frozen that nothing

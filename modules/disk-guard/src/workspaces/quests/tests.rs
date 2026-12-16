@@ -1,5 +1,6 @@
 //! The cases of a folder of quests whose entries won't all list,
-//! which no real folder gives on demand.
+//! which no real folder gives on demand, and of a frontmatter's
+//! fields, read as the pattern they were once read by read them.
 
 use super::{Quests, among, fields, stood};
 use std::ffi::OsString;
@@ -57,13 +58,21 @@ fn an_entry_that_wont_list_ends_the_accounts_read_and_is_a_quest_unread_to_the_g
 
 // A frontmatter's fields are read a line at a time, where a pattern
 // read them before: run over every quest's README at each look for an
-// owner that has ended, the pattern took a laptop 5.6 seconds of a
-// processor a minute. Each line here reads as that pattern read it,
-// which the rows hold it to, so no quest stands otherwise for it.
+// owner that has ended, the pattern was most of what that reading
+// cost. Each line here reads as that pattern read it, which the rows
+// hold it to, and with them every string of up to five of the pieces
+// a field is made of, so no quest stands otherwise for it.
 #[test]
 fn a_frontmatters_fields_read_line_by_line_as_the_pattern_they_replaced_read_them() {
     let pattern =
         regex_lite::Regex::new(r"(?m)^(status|updated|priority):[ \t]*(\S+)[ \t]*$").unwrap();
+    let by_pattern = |frontmatter: &'static str| -> Vec<(&str, &str)> {
+        let fields = pattern.captures_iter(frontmatter).map(|field| {
+            let (_, [name, value]) = field.extract();
+            (name, value)
+        });
+        fields.collect()
+    };
     let rows: [(&str, &[(&str, &str)]); 17] = [
         ("status: active", &[("status", "active")]),
         ("status:active", &[("status", "active")]),
@@ -93,17 +102,29 @@ fn a_frontmatters_fields_read_line_by_line_as_the_pattern_they_replaced_read_the
         ("", &[]),
     ];
     for (frontmatter, read) in rows {
-        let by_pattern: Vec<(&str, &str)> = pattern
-            .captures_iter(frontmatter)
-            .map(|field| {
-                let (_, [name, value]) = field.extract();
-                (name, value)
-            })
-            .collect();
         assert_eq!(
-            (fields(frontmatter).collect::<Vec<_>>(), by_pattern),
+            (
+                fields(frontmatter).collect::<Vec<_>>(),
+                by_pattern(frontmatter)
+            ),
             (read.to_vec(), read.to_vec()),
             "the fields of {frontmatter:?}, read by the line and then by the pattern"
         );
+    }
+    let pieces = [
+        "status", ":", " ", "\t", "\r", "\u{b}", "\u{c}", "\n", "a", "\u{a0}",
+    ];
+    let mut made = vec![String::new()];
+    for _ in 0..5 {
+        let longer = |made: &String| pieces.map(|piece| format!("{made}{piece}"));
+        made = made.iter().flat_map(longer).collect();
+        for frontmatter in &made {
+            let frontmatter: &'static str = frontmatter.clone().leak();
+            assert_eq!(
+                fields(frontmatter).collect::<Vec<_>>(),
+                by_pattern(frontmatter),
+                "the fields of {frontmatter:?}, read by the line, against the pattern's"
+            );
+        }
     }
 }

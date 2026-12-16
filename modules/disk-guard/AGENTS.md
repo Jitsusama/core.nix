@@ -3745,7 +3745,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/journal/journaled.rs` | a reclaimer that journals each thing it takes           |
 | `src/journal/passed.rs`    | a pass's row, made from its report and its seconds      |
 | `src/workspaces/quests.rs` | a folder of quests, as the guard and an account each read it |
-| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list             |
+| `src/workspaces/quests/tests.rs` | its cases of an entry that won't list, and of a frontmatter's fields |
 | `src/workspaces/holds.rs` | who holds a broker's trees, as an account reads it       |
 | `src/ledger.rs`           | what held each disk over two days, and what grew         |
 | `src/swap.rs`             | each day's most swap in use and on the disk, kept 30 days |

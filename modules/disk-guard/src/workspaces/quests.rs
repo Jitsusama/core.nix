@@ -255,7 +255,7 @@ impl Quests {
 /// or `priority:` and holds one word after it, with nothing but spaces
 /// and tabs around the word. Read a line at a time and by no pattern:
 /// a guard reads every quest's frontmatter at each look for an owner
-/// that has ended, a minute apart, and a pattern run over 2,654 of
+/// that has ended, a minute apart, and a pattern run over 2,653 of
 /// them was most of what that reading cost.
 pub(super) fn fields(frontmatter: &str) -> impl Iterator<Item = (&str, &str)> {
     const NAMES: [&str; 3] = ["status", "updated", "priority"];

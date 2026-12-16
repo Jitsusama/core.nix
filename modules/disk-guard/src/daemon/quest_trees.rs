@@ -350,7 +350,10 @@ mod tests {
     // one spelled with a slash after it, a dot in it or no parts at
     // all holds what it held, and one that only opens a build's name
     // holds nothing. Each row is held to the plain reading of every
-    // tree in turn, which says what "nearest" means.
+    // tree in turn, which says what "nearest" means, and so is every
+    // spelling crossed with every other as a spent tree, a lived one
+    // and the build's folder: a README's tree and a broker's record
+    // reach here as they are written.
     #[test]
     fn a_tree_found_by_its_path_holds_a_build_as_one_held_against_every_tree_does() {
         let plainly = |trees: &Trees, dir: &Path| {
@@ -385,6 +388,36 @@ mod tests {
                 (spends, spends),
                 "whether {spent:?} spend {dir:?} beside {lived:?}, by path and then plainly"
             );
+        }
+        let spelled = [
+            "",
+            "/",
+            "/t",
+            "/t/",
+            "/t/app",
+            "/t/./app",
+            "/t/app/..",
+            "/t/app/../app",
+            "/t/ap",
+            "t",
+            "t/app",
+            "./t",
+            "/t/app/crate",
+            "/t/app/../app/crate",
+            "/t//app/crate/",
+        ];
+        for spent in spelled {
+            for lived in spelled.map(|tree| vec![tree]).into_iter().chain([vec![]]) {
+                for dir in spelled.map(Path::new) {
+                    let trees = trees(&[spent], &lived);
+                    assert_eq!(
+                        trees.spending().spends(dir),
+                        plainly(&trees, dir),
+                        "whether {spent:?} spends {dir:?} beside {lived:?}, by path, where \
+                         every tree in turn says the other"
+                    );
+                }
+            }
         }
     }
 
