@@ -154,6 +154,18 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
     waiting = waitingLists.counts ./every-timed-step-allows-for-load-waiting;
   };
 
+  # A folder's rules are read by every session that works there before it
+  # does anything else, so each line added to them is paid for by all of
+  # them, and the harness says a tree's rules to a session whole only up to
+  # 16 KB. Rules grow a correction at a time and nothing takes one out.
+  # Those past the limit before the rule wait, each at its size in
+  # kilobytes, in tests/rules/every-rules-file-can-be-said-whole-waiting/,
+  # and a size may only fall.
+  every-rules-file-can-be-said-whole = pkgs.callPackage ./every-rules-file-can-be-said-whole.nix { } {
+    src = ../..;
+    waiting = waitingLists.counts ./every-rules-file-can-be-said-whole-waiting;
+  };
+
   # A failure that says only "assertion failed" makes the reader run the test
   # again to learn anything, so an assertion the language can't show both
   # sides of carries a message. Those before the rule wait, counted by

@@ -6,13 +6,37 @@
 
 use super::*;
 
-/// Whether the node behind `listener` is asked to keep no bidding
-/// for as long as a link takes to give one many times over.
+/// Whether no ask that waits at the socket of the node behind
+/// `listener` brings a bidding: each that waits now is read and
+/// answered that this node answers none such, and none is waited
+/// for. Asked once the log has said why the end let a bidding go,
+/// which it says only of one it gave its node nothing of.
 async fn bidden_nothing(listener: &UnixListener) -> bool {
-    let none = json!({"Err": "no bidding is kept: a node of these cases keeps none"});
-    tokio::time::timeout(Duration::from_millis(300), bidden_next(listener, &none))
-        .await
-        .is_err()
+    loop {
+        let called = tokio::select! {
+            biased;
+            call = listener.accept() => Some(call),
+            () = std::future::ready(()) => None,
+        };
+        let Some(call) = called else {
+            return true;
+        };
+        let (stream, _) = call.expect("the node takes the call");
+        let (reading, mut writing) = stream.into_split();
+        let mut lines = BufReader::new(reading).lines();
+        let line = tokio::time::timeout(PATIENCE, lines.next_line())
+            .await
+            .expect("the ask is read in time")
+            .expect("the ask is read");
+        let asked: Value =
+            serde_json::from_str(&line.expect("an ask is said")).expect("an ask is JSON");
+        if asked.get("Bidden").is_some() {
+            return false;
+        }
+        let other = json!({"Err": "a node of these cases answers a bidding alone"});
+        // Its asker may have hung up by now.
+        let _ = writing.write_all(format!("{other}\n").as_bytes()).await;
+    }
 }
 
 // A machine a key proved, over a link this machine's node dialled and
@@ -38,8 +62,9 @@ async fn a_link_its_node_keeps_asks_the_node_to_keep_a_bidding_a_proven_machine_
 // A worker speaks for its own sessions and never for the person, a
 // machine no key proved is whoever it says it is, and a machine this
 // one made holds what its sessions hold: a bidding any of them tells
-// reaches no node, nor does one past its bound from a machine that
-// is believed, and the log says which it was.
+// reaches no node, and the log says which it was. Nor does one past
+// its bound from a machine that is believed: the next its node is
+// asked to keep is the one that machine told after it.
 #[tokio::test]
 async fn a_bidding_a_worker_or_a_machine_no_key_proved_tells_reaches_no_node() {
     let linked = |tern: Tern| Linked { tern, kept: true };
@@ -63,15 +88,30 @@ async fn a_bidding_a_worker_or_a_machine_no_key_proved_tells_reaches_no_node() {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let listener = UnixListener::bind(dir.path().join("node.sock")).expect("the node listens");
         let before = crate::lines::said_holding("tern told a bidding").len();
-        let _tern = tern_tells_skiff(dir.path(), &linked, told.clone()).await;
+        let mut skiff = tern_tells_skiff(dir.path(), &linked, told.clone()).await;
         let said = said_of("tern told a bidding", before + 1).await;
         assert!(
             said.last().is_some_and(|line| line.contains(why)),
             "the line said of it, which holds {why:?}: {said:?}"
         );
-        assert!(
-            bidden_nothing(&listener).await,
-            "the node was asked to keep it, the log having said {why:?}"
+        if tern != Tern::Proven {
+            assert!(
+                bidden_nothing(&listener).await,
+                "the node was asked to keep it, the log having said {why:?}"
+            );
+            continue;
+        }
+        let after = Frame::Bidding {
+            bidding: a_bidding("o/r#13"),
+        };
+        send(&mut Counted::new(&mut skiff.tern, 0), &after)
+            .await
+            .expect("tern speaks");
+        let kept = json!({"Ok": {"Bidding": a_bidding("o/r#13")}});
+        assert_eq!(
+            bidden_next(&listener, &kept).await,
+            json!({"Bidden": {"from": "tern", "bidding": a_bidding("o/r#13")}}),
+            "the next skiff's node is asked to keep, the log having said {why:?}"
         );
     }
 }

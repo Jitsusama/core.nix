@@ -54,12 +54,21 @@ function askedOf(hash: string): string | undefined {
 /**
  * The device an address's fragment names. The sites' shared form is
  * #device=<name>; a bare name or id, and #host=<name> from mycelium, still
- * land, since an address that was once a home never breaks.
+ * land, since an address that was once a home never breaks. What a page
+ * writes for a device now (`fragment`) is read first, as the house's page
+ * reads its own: net gives some ids no colon (`modem`, `switch`), so one
+ * device's id may be the name another is addressed by, and the name wins,
+ * the first keeping its own name's address.
  */
 function linkedTo(network: Network, hash: string): string | null {
   const asked = saidBy(hash).replace(ASKED, "");
   if (asked === "") {
     return null;
+  }
+  const written = network.devices.filter((device) => fragment(network, device) === asked);
+  const one = written.find((device) => device.id !== asked) ?? written[0];
+  if (one !== undefined) {
+    return one.id;
   }
   if (network.devices.some((device) => device.id === asked)) {
     return asked;

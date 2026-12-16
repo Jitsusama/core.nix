@@ -1174,8 +1174,8 @@ areas sharing one would hide one from a reader:
   there. By the book of starts alone: a hold the book started on
   that machine, or a session a start of the book brought in or
   back wherever it landed; the strictest of the starts found, so
-  one started strict is refused in those words and one the book
-  started nothing as in its own; a start that began nothing names
+  one started strict is refused in those words, and one the book
+  holds no start of reads as here; a start that began nothing names
   no session; and an ask that says a word the node doesn't know
   is refused whole, naming the word.
 - `guards.rs`: which networks a node says it was started to guard, to
@@ -1500,7 +1500,8 @@ areas sharing one would hide one from a reader:
   another machine's, brings none back, and the carry waits before it
   is asked after again. Each ask goes by the link of the machine its
   carry went to, and by no other machine's. The failure kept on
-  that yes says it arose where the carry went.
+  that yes says it arose where the carry went. `unbegun/` holds its
+  tests kept apart, each a module of it, with a README of its own.
 - `keeps_the_word.rs`: a start that says nobody attends its session,
   as this node places it. It passes over a machine that hasn't said
   its node keeps that word; the need it is so placed by goes with it
