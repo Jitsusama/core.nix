@@ -1,0 +1,227 @@
+//! What the cases of `harness_told.rs` judge a real node by, with
+//! the cases that hold it: which lines of a node's journal say a
+//! reading of its link wasn't done in time, a case that judged
+//! nothing run anew until it judges or failed once its runs and its
+//! wait are out, and an asking of a node ended where the node
+//! doesn't answer.
+
+use std::fs;
+use std::os::unix::fs::DirBuilderExt;
+use std::path::Path;
+use std::process::Stdio;
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+use super::PATIENCE;
+use super::process::mycelium;
+
+/// Says `words` aloud, where whoever reads a run's output sees
+/// them, a line's end after them.
+pub fn aloud(words: &str) {
+    use std::io::Write;
+    let said = std::io::stderr().write_all(format!("{words}\n").as_bytes());
+    said.expect("said aloud");
+}
+
+/// What a line of a node's journal opens the name of its link
+/// with, where a measure says how a reading of it went (`LINK` in
+/// `src/facts/built_from.rs`).
+const LINK_READ: &str = "the link of this machine's sessions' harness at ";
+
+/// Whether `line` is one a node's measure says of a reading of its
+/// link that wasn't done within its second, or of that reading's
+/// end (`Reads::within` in `src/facts/work_disk/in_time.rs`): what
+/// a machine too busy to read in a second has it say. The node
+/// opens the link's name so in those two lines and no other, so a
+/// line reworded after that opening is still found here. The
+/// opening is a copy, kept in step by hand with `LINK` in
+/// `src/facts/built_from.rs`: a line more that a node came to
+/// open so would be read as a late reading's too.
+pub fn of_a_late_reading(line: &str) -> bool {
+    line.contains(LINK_READ)
+}
+
+/// What `mycelium machine` prints under `home`, or none where it
+/// hadn't ended `within`: it is then ended here, so an asking no
+/// node answers stands in a case's way no longer than that.
+pub fn printed(home: &Path, within: Duration) -> Option<Vec<u8>> {
+    use std::io::Read;
+    let mut asking = mycelium(home, &["machine"]);
+    // What the asking says of why it fails is let through to
+    // whoever reads the run.
+    asking.stdout(Stdio::piped()).stderr(Stdio::inherit());
+    let mut asking = asking.spawn().expect("mycelium runs");
+    let mut prints = asking.stdout.take().expect("what it prints is read");
+    let (done, ended) = mpsc::channel();
+    std::thread::spawn(move || {
+        let mut all = Vec::new();
+        let read = prints.read_to_end(&mut all);
+        let _ = done.send(read.map(|_| all));
+    });
+    let Ok(all) = ended.recv_timeout(within) else {
+        asking.kill().expect("the asking is ended");
+        asking.wait().expect("and is seen to end");
+        return None;
+    };
+    asking.wait().expect("the asking ends");
+    Some(all.expect("what it printed is read whole"))
+}
+
+// An asking no node answers is ended once its wait is out and said
+// as none, so a case that asks a node gone deaf fails saying so and
+// holds its run no longer: a socket that takes the asking in and
+// never answers it stands where a node's would. The wait decides
+// nothing here, since nothing answers however long it is. The
+// socket's own end reads until the asking hangs up, which it does
+// only as its process ends; an asking still there after as long as
+// a start has is let go, so one whose wait or whose ending was lost
+// fails this case and hangs no run.
+#[test]
+fn an_asking_no_node_answers_is_ended_once_its_wait_is_out() {
+    use std::io::Read;
+    let home = tempfile::tempdir().expect("a home");
+    let folder = home.path().join("r").join("mycelium");
+    let mut private = fs::DirBuilder::new();
+    private.recursive(true).mode(0o700);
+    private.create(&folder).expect("made");
+    let deaf = std::os::unix::net::UnixListener::bind(folder.join("work.sock"));
+    let deaf = deaf.expect("a socket that never answers");
+    let (telling, told) = mpsc::channel();
+    std::thread::spawn(move || {
+        let hung_up = deaf.accept().and_then(|(mut asking, _)| {
+            asking.set_read_timeout(Some(PATIENCE))?;
+            asking.read_to_end(&mut Vec::new())
+        });
+        let _ = telling.send(hung_up.is_ok());
+    });
+    let (wait, began) = (Duration::from_secs(1), Instant::now());
+    let said = printed(home.path(), wait);
+    assert_eq!(said, None, "an asking never answered prints nothing");
+    assert!(
+        began.elapsed() >= wait,
+        "and it was waited for its whole wait first"
+    );
+    let hung_up = told.recv_timeout(PATIENCE * 2);
+    assert_eq!(
+        hung_up,
+        Ok(true),
+        "and its process was ended, so its end of the socket hung up"
+    );
+}
+
+/// How many runs a case has at the least before it fails as one
+/// that judged nothing ([`judged`]).
+const RUNS: u32 = 3;
+
+/// Runs a case, `once`, until it judges: one that ends with none,
+/// its node having said a reading of its link wasn't done in time
+/// (`ask`), judged nothing, so it is run anew, its nodes started
+/// again and that said aloud. No case is passed unjudged: it fails,
+/// and says so, where no run judged in [`RUNS`] of them nor for as
+/// long as a start has, so the last run may end later than that.
+/// A case is named with the line it is judged from, which tells
+/// one part of a case from the next.
+#[track_caller]
+pub fn judged<Once: Fn() -> Option<()>>(once: Once) {
+    let case = std::any::type_name::<Once>();
+    let case = format!(
+        "{case}, judged from line {}",
+        std::panic::Location::caller().line()
+    );
+    judged_within(&case, PATIENCE, aloud, once);
+}
+
+/// [`judged`] of the case named `case`, with `patience` for as long
+/// as a start has and each run anew said by `says`.
+fn judged_within<Once: Fn() -> Option<()>>(
+    case: &str,
+    patience: Duration,
+    says: impl Fn(&str),
+    once: Once,
+) {
+    let until = Instant::now() + patience;
+    let mut runs = 1;
+    while once().is_none() {
+        assert!(
+            runs < RUNS || Instant::now() < until,
+            "{case} judged nothing in {runs} runs: at each a reading of its node's link wasn't \
+             done within its second"
+        );
+        says(&format!(
+            "{case} is run anew: a reading of its node's link wasn't done within its second"
+        ));
+        runs += 1;
+    }
+}
+
+// What decides that a case judged nothing is how a node opens the
+// name of its link where it says how a reading of it went: the two
+// lines a measure says of a reading not done in time are such
+// lines, and so is one that says other words after that opening;
+// the work disk's line of the same shape, the line a node says as
+// it takes the link it is told and the line that says a build's
+// file can't be read are not. The lines are copies, kept in step
+// by hand with the library's own cases of them.
+#[test]
+fn a_line_of_a_links_late_reading_is_told_by_how_the_node_opens_its_links_name() {
+    let late = [
+        "the link of this machine's sessions' harness at /a/current wasn't read within 1 s, so \
+         its measure says none of it and begins no other read until that one ends",
+        "the read of the link of this machine's sessions' harness at /a/current that wasn't \
+         done within 1 s has ended, so it is read anew",
+        "the link of this machine's sessions' harness at /a/current was late, in other words",
+    ];
+    for line in late {
+        assert!(of_a_late_reading(line), "a late reading's line: {line}");
+    }
+    let other = [
+        "this machine's work disk at /a/data wasn't read within 1 s, so its measure says none \
+         of it and begins no other read until that one ends",
+        "mycelium: kestrel's node is told /a/current as the link its sessions' harness stands at",
+        "/a/current/share/agentic-harness/commit can't be read: Not a directory (os error 20), \
+         so this machine says nothing of the commit its harness was built from",
+    ];
+    for line in other {
+        assert!(!of_a_late_reading(line), "no late reading's line: {line}");
+    }
+}
+
+// A case that judged nothing is run anew until it judges, and one
+// that judges is run once: a body that ends with none at its first
+// run and judges at its second is run twice, and no more, and its
+// one run anew is said.
+#[test]
+fn a_case_that_judged_nothing_is_run_anew_until_it_judges() {
+    let (runs, said) = (std::cell::Cell::new(0), std::cell::RefCell::new(Vec::new()));
+    let says = |words: &str| said.borrow_mut().push(words.to_owned());
+    judged_within("a case", PATIENCE, says, || {
+        runs.set(runs.get() + 1);
+        (runs.get() > 1).then_some(())
+    });
+    assert_eq!(runs.get(), 2, "run anew once, and no more once it judged");
+    assert_eq!(
+        said.into_inner(),
+        ["a case is run anew: a reading of its node's link wasn't done within its second"],
+        "and its one run anew is said"
+    );
+}
+
+// A case that never judges is passed by nothing: with no wait left
+// it fails once it has had its three runs, saying how many it had.
+// One run past them fails it in other words, so a case let run for
+// ever fails here and hangs no run.
+#[test]
+#[should_panic(expected = "a case judged nothing in 3 runs: at each a reading of its node's link")]
+fn a_case_that_never_judges_fails_once_its_runs_and_its_wait_are_out() {
+    let runs = std::cell::Cell::new(0);
+    judged_within(
+        "a case",
+        Duration::ZERO,
+        |_| (),
+        || {
+            runs.set(runs.get() + 1);
+            assert!(runs.get() <= RUNS, "it was run past the runs it has");
+            None
+        },
+    );
+}

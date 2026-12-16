@@ -194,6 +194,12 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `harness_judged/`: what the cases of `harness_told.rs` judge a real
+  node by, with the cases that hold it: which lines of a node's
+  journal say a reading of its link wasn't done in time, a case that
+  judged nothing run anew until it judges or failed once its runs
+  and its wait are out, and an asking of a node ended where the node
+  doesn't answer, its end of the socket seen to hang up.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -216,12 +222,16 @@ reader.
   reached said as one taken, a measure saying why. The node of each
   such case waits one second of the real clock for its look and one
   for each measure's reading of the link, and a machine too busy
-  for either reds no case and passes none: a node whose look was
-  given no answer is started anew, within the half minute a start
-  has, and a case whose node says a reading wasn't done in time
-  judged nothing, so it is run anew, failing only where every run
-  in half a minute was so; the node's lines of such a reading are
-  counted by no case
+  for either passes no case unjudged: a node whose look was given
+  no answer is started anew, for as long as a start has, and a
+  case, or each part of one that starts more nodes than one, whose
+  node says a reading wasn't done in time judged nothing, so it is
+  run anew, and fails, saying why and from which line it was
+  judged, only where three runs and half a minute judged nothing,
+  which cases of their own hold; the node's lines of such a reading
+  are counted by no case, and a case holds which lines those are;
+  an asking of a node is ended where the node hasn't answered in
+  half a minute, and its case fails with that node's journal
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
