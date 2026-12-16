@@ -96,3 +96,42 @@ async fn a_link_and_the_share_keep_home_a_quest_of_another_realm_as_its_node_doe
         "and so does what a link asks of each session it tells of"
     );
 }
+
+// What stays as it was: a quest that names its node's own realm, one
+// that names none and one with no front matter are read as before,
+// by the mark alone.
+#[tokio::test]
+async fn a_quest_that_names_its_nodes_realm_or_none_is_read_by_its_mark_alone() {
+    for readme in [
+        "---\nrealm: work\nstatus: active\n---\n# Row\n",
+        "---\nstatus: active\n---\n# Row\n",
+        "# Row\n",
+    ] {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let shared = skiff_keeping(dir.path(), readme);
+        let store = dir.path().join("quests");
+
+        let view = hypha(&shared, "open").await;
+
+        assert_ne!(
+            view["document"]["Open"]["home"],
+            json!(true),
+            "nothing keeps it home: {readme:?}: {view}"
+        );
+        assert!(!kept_home(&store, QUEST), "nor to a link: {readme:?}");
+        assert_eq!(mark_here(&store, QUEST), Mark::Open, "{readme:?}");
+    }
+}
+
+// A store no node of this process keeps is read by its marks alone:
+// nothing says which realm it is of, so nothing in it is another's.
+#[test]
+fn a_store_no_node_keeps_is_read_by_its_marks_alone() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = store_under(dir.path(), ANOTHERS);
+
+    assert!(
+        !kept_home(&store, QUEST),
+        "a README that names a realm keeps nothing home where no node says its own"
+    );
+}
