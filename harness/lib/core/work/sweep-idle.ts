@@ -49,6 +49,7 @@ import {
 } from "./in-use.ts";
 import { type IdleVerdicts, unanswered } from "./sweep-idle-kept.ts";
 import { reflogHeldElsewhere } from "./sweep-reflog.ts";
+import { unclaimedAmong } from "./sweep-unclaimed.ts";
 import { pinnedCommit } from "./tree.ts";
 
 /**
@@ -140,6 +141,16 @@ export interface IdleChoice extends UseSigns {
 	 * refuse some of them, as one holding changes.
 	 */
 	left?(count: number): void;
+	/**
+	 * Told how many aged snapshots a claim kept from being judged, when
+	 * it kept any, so a sweep says what its holders' lists keep.
+	 */
+	claimKept?(count: number): void;
+	/**
+	 * Whether a snapshot read clean stays all the same, asked before it
+	 * is given, so one that stays costs none of `most`. None, by default.
+	 */
+	staysClean?(tree: HeldTree): Promise<boolean>;
 	/**
 	 * Whether to pass `tree` over now, asked of each before it is judged,
 	 * again after any pause, and once more after it is judged, so one
@@ -251,11 +262,9 @@ export async function* eachIdleSnapshot(
 		}))
 		.filter(({ usedAt }) => usedAt <= since)
 		.sort((a, b) => a.usedAt - b.usedAt);
-	const claimed = choice.claims.map(resolved);
-	const unclaimed = aged.filter(({ path }) => {
-		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
-		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
-	});
+	const unclaimed = unclaimedAmong(aged, choice.claims, (count) =>
+		choice.claimKept?.(count),
+	);
 	if (unclaimed.length === 0) return;
 	// Read before the cap too, so trees kept busy for days never fill it
 	// and starve every other.
@@ -288,6 +297,7 @@ export async function* eachIdleSnapshot(
 		const read = await untouched(choice.exec, tree.path, commit);
 		if (typeof read === "object") choice.refused?.(tree, read.refused);
 		if (read !== "clean" && read !== "emptied") continue;
+		if (await choice.staysClean?.(tree)) continue;
 		given += 1;
 		const emptied = read === "emptied" ? { emptied: true as const } : {};
 		yield { tree, commit, usedAt, ...emptied };
