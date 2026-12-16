@@ -23,6 +23,27 @@
 			"why": "How long sysctl may take to name the boot on a Mac, and so the longest one read of the boot's token holds its caller."
 		},
 		{
+			"name": "HELD_MOST_MS",
+			"where": "lib/internal/carry/tree-turns.ts",
+			"number": 75,
+			"unit": "min",
+			"why": "How long an arrival's turn at making a tree is held before it counts as left behind: the hour a tree has to reach origin all told (CATCHING_UP) and a quarter beside it for its checkout, so no tree an arrival still brings loses its turn. A turn whose holder can't be asked after is held this long."
+		},
+		{
+			"name": "LOOK_MS",
+			"where": "lib/internal/carry/tree-turns.ts",
+			"number": 250,
+			"unit": "ms",
+			"why": "How often, at the least, an arrival waiting for a turn at making a tree looks at the turns again; each look waits this and up to as much again, by chance, so arrivals that wait together don't look together."
+		},
+		{
+			"name": "WAITED_MOST_MS",
+			"where": "lib/internal/carry/tree-turns.ts",
+			"number": 5,
+			"unit": "min",
+			"why": "How long an arrival's trees wait for turns, from when the first of them waits. After it each tree still to make takes a turn where one is free and is made without one where none is, so a machine whose turns are all held slows an arrival by no more than this."
+		},
+		{
 			"name": "CLOCK_STEP_MS",
 			"where": "lib/internal/machine/booted.ts",
 			"number": 1,
