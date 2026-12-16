@@ -119,13 +119,19 @@ core-is-read-by-its-outputs = core.lib.coreIsReadByItsOutputs pkgs {
 A line of Nix that follows the input with a path, as
 `"${core}/modules/calls/package.nix"` does, breaks when core moves the file.
 A file holding more such lines than it waits with fails, told to ask core
-for an output, and one holding fewer fails until its count is lowered.
+for an output, and one holding fewer fails until its count is lowered. The
+rule sees a path that follows the input's own name, so `inputs` lists every
+name the repository takes core by, and a path built through another name is
+unseen.
 
 Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it
 reads each day, wherever the folders lie: `modules-for-core`, the modules
 that wait, `module-lines-for-core`, the lines in them, and
-`paths-into-core`, the lines reading inside core.
+`paths-into-core`, the lines reading inside core. Nothing judges a figure
+until the machine gives it a target among code-health's `targets` for that
+repository: set each to the day's count, and lower it in the change that
+takes an entry off its list.
 
 ## The Machine's Own Directory
 

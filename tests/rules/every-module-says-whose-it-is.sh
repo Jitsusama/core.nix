@@ -3,10 +3,12 @@
 # planted machine repository, whose owner is called Acme and whose things
 # are Acme's and the Forge, naming just the folder that isn't there, the
 # point that is none, the module waiting that's gone, the one waiting to say
-# that says, and each that names nothing of Acme's and doesn't wait: one
-# whose opening is a comment, one naming Acme only below its first line of
-# code, one naming it only in its note's second paragraph and one with no
-# opening to read. It must pass over a module that says in its comment, in
+# that says, and each that names nothing of Acme's and doesn't wait to say:
+# one whose opening is a comment, one naming Acme only below its first line
+# of code, one naming it only in its shebang, one naming it only in its
+# note's second paragraph or below front matter that never closes, one
+# waiting only as held and one with no opening to read. Given no name for
+# Acme's things it must fail. It must pass over a module that says in its comment, in
 # its note's front matter or in a block comment, one waiting to say, one
 # waiting as held whatever it names, a file among the modules and a folder
 # that is no module. Given the list it asks for it must pass the same tree,
@@ -20,7 +22,7 @@ scratch=$(mktemp -d)
 trap 'rm -rf "${scratch}"' EXIT
 planted=${scratch}/tree
 modules=${planted}/modules
-mkdir -p "${modules}"/{bare,below,held,note,said,says,silent,skill,waits} \
+mkdir -p "${modules}"/{bare,below,held,lent,note,open,said,says,shebang,silent,skill,waits} \
   "${planted}/extensions/tool" "${planted}/machines/laptop"
 printf '%s\n' "# Acme's build cache, on every shell's path." '{ }' >"${modules}/says/home.nix"
 printf '%s\n' '# A prompt for every shell.' '{ }' >"${modules}/silent/home.nix"
@@ -29,6 +31,10 @@ printf '%s\n' '#!/bin/sh' '' '# The token the Forge asks for.' >"${modules}/said
 printf '%s\n' '# held' '' 'Backs up what Acme keeps.' >"${modules}/held/README.md"
 printf '%s\n' '{ }:' "# Acme's proxy, below the code." '{ }' >"${modules}/below/home.nix"
 printf '%s\n' '{ }' >"${modules}/bare/checks.nix"
+printf '%s\n' '# Lends a builder.' '{ }' >"${modules}/lent/home.nix"
+printf '%s\n' '#!/opt/Acme/bin/sh' '# Trims a log.' >"${modules}/shebang/package.nix"
+printf '%s\n' '---' 'name: open' '# Open' '' 'Sorts mail.' '' "Acme's mail." \
+  >"${modules}/open/SKILL.md"
 printf '%s\n' '---' 'name: skill' 'description: How Acme deploys.' '---' '# Deploys' \
   >"${modules}/skill/SKILL.md"
 printf '%s\n' '# note' '' 'Keeps a clock.' '' "Acme's clock, in truth." >"${modules}/note/README.md"
@@ -55,12 +61,16 @@ modules/waits waits on moved, which is no point: a module waits on holds or says
 modules/gone waits but is gone: take it off the waiting list.
 modules/bare names nothing of Acme's in its opening (none of home.nix, package.nix, index.ts, README.md, SKILL.md, which it lacks): ${way}
 modules/below names nothing of Acme's in its opening (home.nix): ${way}
+modules/lent names nothing of Acme's in its opening (home.nix): ${way}
 modules/note names nothing of Acme's in its opening (README.md): ${way}
+modules/open names nothing of Acme's in its opening (SKILL.md): ${way}
 modules/said waits to say whose it is, but its opening names something of Acme's: take says off its entry on the waiting list.
+modules/shebang names nothing of Acme's in its opening (package.nix): ${way}
 modules/silent names nothing of Acme's in its opening (home.nix): ${way}
 EOF
 given '["modules", "extensions", "nowhere"]' '{"modules/gone": ["says"],
-  "modules/held": ["holds"], "modules/said": ["says"], "modules/waits": ["says", "moved"]}'
+  "modules/held": ["holds"], "modules/lent": ["holds"], "modules/said": ["says"],
+  "modules/waits": ["says", "moved"]}'
 if "${python}" "${rule}" "${planted}" "${scratch}/settings.json" \
   >/dev/null 2>"${scratch}/said"; then
   echo "the rule passed a planted tree holding modules that name nothing of their owner's" >&2
@@ -72,12 +82,21 @@ if ! diff "${scratch}/expected" "${scratch}/said"; then
 fi
 
 given '["modules", "extensions"]' '{"modules/bare": ["says"], "modules/below": ["says"],
-  "modules/held": ["holds"], "modules/note": ["says"], "modules/silent": ["says"],
+  "modules/held": ["holds"], "modules/lent": ["holds", "says"], "modules/note": ["says"],
+  "modules/open": ["says"], "modules/shebang": ["says"], "modules/silent": ["says"],
   "modules/waits": ["says"]}'
 if ! counted=$("${python}" "${rule}" "${planted}" "${scratch}/settings.json" 2>&1) \
-  || [[ ${counted} != "6 of 10 modules wait, 5 of them naming nothing of Acme's." ]]; then
+  || [[ ${counted} != "9 of 13 modules wait, 8 of them naming nothing of Acme's." ]]; then
   echo "the rule didn't pass the planted tree given the list it asked for; it said:" >&2
   printf '%s\n' "${counted}" >&2
+  exit 1
+fi
+
+# With no name for Acme's things every opening would say whose it is.
+printf '%s' '{"under": ["modules"], "names": [], "whose": "Acme", ' \
+  '"openings": ["home.nix"], "waiting": {}}' >"${scratch}/settings.json"
+if "${python}" "${rule}" "${planted}" "${scratch}/settings.json" >/dev/null 2>&1; then
+  echo "the rule passed a planted tree given no name for its owner's things" >&2
   exit 1
 fi
 

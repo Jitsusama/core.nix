@@ -15,8 +15,11 @@ SETTINGS is a JSON file of:
     openings the files of a module whose opening is read, by name
     waiting  the modules that wait, each with the points it waits on
 
-A module's opening is the comment each of its `openings` begins with, or for
-one ending `.md` its front matter, else its title and first paragraph. The
+A module is a folder: a file lying among them is none, and isn't judged. Its
+opening is the comment each of its `openings` begins with, or for one ending
+`.md` its front matter, where that closes, else its title and first
+paragraph. With no name given, or one that matches no words at all, every
+opening would say whose it is, so the rule fails before judging any. The
 points a module may wait on are `says`, for one whose opening names nothing
 of its owner's, and `holds`, for one a reader found to hold what any machine
 could use whatever its opening names, which no check can see: it waits until
@@ -60,6 +63,8 @@ def comment_opening(text: str) -> str:
     closes = ""
     for number, raw in enumerate(text.splitlines()):
         line = raw.strip()
+        if number == 0 and line.startswith("#!"):
+            continue
         if closes:
             before, ended, _ = line.partition(closes)
             words.append(before.lstrip("*"))
@@ -72,18 +77,22 @@ def comment_opening(text: str) -> str:
             closes = "" if ended else block[1]
         elif line.startswith(LINE):
             words.append(line.lstrip("#/-!"))
-        elif line and not line.startswith("pragma ") and not (number == 0 and line[:2] == "#!"):
+        elif line and not line.startswith("pragma "):
             break
     return " ".join(" ".join(words).split())
 
 
 def note_opening(text: str) -> str:
-    """Give the words a note begins with: its front matter, else its title and first paragraph."""
+    """Give the words a note begins with: its front matter, else its title and first paragraph.
+
+    Front matter that never closes is none, or a note opening with a rule
+    would have its every word read as its opening.
+    """
     lines = text.splitlines()
-    if lines and lines[0].strip() == "---":
-        closes = (at for at, line in enumerate(lines[1:], 1) if line.strip() == "---")
-        matter = lines[1 : next(closes, len(lines))]
-        return " ".join(" ".join(matter).split())
+    closes = (at for at, line in enumerate(lines[1:], 1) if line.strip() == "---")
+    closed = next(closes, None) if lines and lines[0].strip() == "---" else None
+    if closed is not None:
+        return " ".join(" ".join(lines[1:closed]).split())
     words: list[str] = []
     in_paragraph = False
     for line in lines:
@@ -128,6 +137,12 @@ def judge(tree: Path, settings: Settings) -> tuple[list[str], str]:
     """Give each failure, and a line counting the modules that wait and that say."""
     whose, waiting = settings.whose, settings.waiting
     named = re.compile("|".join(f"(?:{name})" for name in settings.names))
+    if named.search(""):
+        idle = (
+            f"the names given for {whose}'s things match an opening that says nothing, so "
+            "every module would pass: give at least one, and none that matches no words."
+        )
+        return [idle], "No module was judged."
     modules, missing = modules_of(tree, settings.under)
     said = [f"{folder} is named as a folder of modules, but isn't one." for folder in missing]
     said.extend(

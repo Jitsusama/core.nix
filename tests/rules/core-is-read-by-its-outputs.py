@@ -12,9 +12,13 @@ output for. TREE is the repository's tree. SETTINGS is a JSON file of:
     waiting  how many such lines each file held before the rule
 
 A line counts when it follows an input by a path, as `${core}/`, `core +
-"/` or `core.outPath` do; a comment's line doesn't. A file holding more than
-it waits with fails, and one holding fewer fails until its count is lowered,
-so a count only falls. Every failure is printed before the check exits 1.
+"/` or `core.outPath` do, the `+` on its own line or the next, the input
+bare or through `toString` or its `sourceInfo`; a comment's line doesn't.
+A path built another way is unseen, as one through a name the input was
+bound to, so `inputs` lists every name core goes by. A file holding more
+than it waits with fails, and one holding fewer fails until its count is
+lowered, so a count only falls. Every failure is printed before the check
+exits 1.
 """
 
 import json
@@ -24,22 +28,26 @@ from pathlib import Path
 
 
 def reads(inputs: list[str]) -> re.Pattern[str]:
-    """Give what finds a path into one of `inputs` on a line of Nix."""
+    """Give what finds a path into one of `inputs` in Nix."""
     named = "|".join(re.escape(name) for name in inputs)
-    # An input may be reached through a set, as `inputs.core` is.
-    reached = rf"(?<![\w'-])(?:[\w'-]+\.)*(?:{named})"
+    # An input may be reached through a set, as `inputs.core` is, and its
+    # source through `sourceInfo`.
+    reached = rf"(?<![\w'-])(?:[\w'-]+\.)*(?:{named})(?:\.sourceInfo)?"
+    spliced = rf"\$\{{\s*(?:toString\s+)?{reached}(?:\.outPath)?\s*\}}"
     return re.compile(
-        rf"\$\{{\s*{reached}\s*\}}/|{reached}\s*\+\s*\"/|{reached}\.outPath(?![\w'-])"
+        rf"{spliced}(?:\"\s*\+\s*\")?/"
+        rf"|{reached}(?:\.outPath)?\s*\+\s*\"/"
+        rf"|{reached}\.outPath(?![\w'-])"
     )
 
 
 def lines_reading(text: str, found: re.Pattern[str]) -> list[int]:
-    """Give the number of each line of `text`, comments aside, that reads inside an input."""
-    return [
-        number
-        for number, line in enumerate(text.splitlines(), 1)
-        if not line.lstrip().startswith("#") and found.search(line)
-    ]
+    """Give the number of each line of `text`, comments aside, that reads inside an input.
+
+    A read laid over two lines, its `+` on the second, is the first's.
+    """
+    code = "\n".join("" if line.lstrip().startswith("#") else line for line in text.splitlines())
+    return sorted({code.count("\n", 0, match.start()) + 1 for match in found.finditer(code)})
 
 
 def counted(lines: int) -> str:

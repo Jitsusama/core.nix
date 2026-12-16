@@ -16,7 +16,9 @@
   ...
 }:
 let
-  waitingLists = import ./waiting.nix { inherit (pkgs) lib; };
+  # Read as a machine repository reads its own, so what core gives it for
+  # that is what every list here passes through.
+  waitingLists = self.lib.waitingLists pkgs;
   # Held counts as held-counts.nix might be edited, each with what it
   # should be read as: the day each figure was set on, or refused.
   dated = import ./held-counts-name-their-days.nix;
