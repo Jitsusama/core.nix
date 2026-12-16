@@ -16,12 +16,15 @@ import { readdir, readlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { everyRealmsDir } from "../../internal/paths.ts";
 import { MACHINES_OWN } from "../../internal/process/pid-namespace.ts";
-import { questSealed } from "../../internal/quest/discovery/sealed.ts";
+import { sealedReader } from "../../internal/quest/discovery/sealed.ts";
 import {
 	foldersOfSessionsNobodyClosed,
 	type ParkedFolders,
 } from "../../internal/quest/sessions/loaded.ts";
-import { rosterFolders } from "../../internal/session/host-holds.ts";
+import {
+	rosterFolders,
+	rosterHolds,
+} from "../../internal/session/host-holds.ts";
 import { census } from "../../mesh/liveness.ts";
 import { createPresences, type Presence } from "../../mesh/presence.ts";
 import { resolvedPath } from "./in-use.ts";
@@ -53,25 +56,27 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * The folders live sessions work in, wherever they run: those on the
  * mesh now, those nobody closed or that are parked, and those a host
  * keeps for its resume, whose folder is no process's working folder.
- * A parked session's counts for {@link PARKED_FOLDER_HOLDS_MS} from its
- * park, and not once its quest is concluded or retired; `passed` hears
- * of each left out for either.
+ * A parked session's record counts its folder for
+ * {@link PARKED_FOLDER_HOLDS_MS} from its park, and not once its quest
+ * is concluded or retired. That bounds the record alone: a park the
+ * mesh still shows, by a marker that stands until the next boot, and
+ * for good on a machine that won't say when it booted, as a Mac, or
+ * one a host's roster keeps, counts its folder through those with no
+ * clock. `parked.passed` hears of each the record's rule left out that
+ * neither of those shows, which is each whose folder counted for
+ * nothing here.
  */
 export async function sessionFolders(
 	onTheMesh: () => Promise<readonly Presence[]>,
-	passed?: ParkedFolders["passed"],
+	parked: ParkedAsks = {},
 ): Promise<string[]> {
-	// Asked once a quest however many of its sessions are parked.
-	const sealed = new Map<string, boolean>();
+	const left = new Map<string, "aged" | "sealed">();
 	const parks: ParkedFolders = {
 		since: Date.now() - PARKED_FOLDER_HOLDS_MS,
-		sealed: (quest) => {
-			const known = sealed.get(quest) ?? questSealed(quest);
-			sealed.set(quest, known);
-			return known;
-		},
-		...(passed === undefined ? {} : { passed }),
+		sealed: parked.sealed ?? sealedReader(),
+		passed: (session, why) => left.set(session, why),
 	};
+	const rosters = everyRealmsDir("state", "host-rosters");
 	const [present, recorded] = await Promise.all([
 		onTheMesh(),
 		Promise.all(
@@ -84,13 +89,36 @@ export async function sessionFolders(
 			),
 		),
 	]);
+	if (parked.passed !== undefined && left.size > 0) {
+		const shown = new Set([
+			...present.flatMap((one) => (one.cwd === undefined ? [] : [one.session])),
+			...rosters.flatMap((dir) => [...rosterHolds(dir).keys()]),
+		]);
+		for (const [session, why] of left) {
+			if (!shown.has(session)) parked.passed(session, why);
+		}
+	}
 	return [
 		...present.flatMap((one) => (one.cwd === undefined ? [] : [one.cwd])),
 		...recorded.flat(),
-		...everyRealmsDir("state", "host-rosters").flatMap((dir) =>
-			rosterFolders(dir),
-		),
+		...rosters.flatMap((dir) => rosterFolders(dir)),
 	];
+}
+
+/** What {@link sessionFolders} is asked of the parked sessions' folders. */
+export interface ParkedAsks {
+	/**
+	 * Told of each parked session whose folder counted for nothing, and
+	 * by which rule.
+	 */
+	passed?: (sessionId: string, why: "aged" | "sealed") => void;
+	/**
+	 * Whether a quest, by its id, is concluded or retired. One reader
+	 * made for this ask by default (`sealedReader`), so each realm's
+	 * quests are read once however many parks are asked of; a run that
+	 * asks many times hands in the one it keeps.
+	 */
+	sealed?: (quest: string) => boolean;
 }
 
 /**
@@ -157,15 +185,19 @@ function untrusted(error: unknown): unknown {
  * process sees only a namespace's share of `/proc`, as in a container,
  * when lsof fails, or when a read fails for any reason but its process
  * having nothing to read, so a tree a session still open holds is never
- * taken on a reading that may have missed what holds it.
+ * taken on a reading that may have missed what holds it. `sealed` is
+ * the run's reader of finished quests, where it keeps one: the sweep
+ * asks this of each tree it is about to take.
  */
 export function busyAmong(
 	paths: readonly string[],
+	sealed?: ParkedAsks["sealed"],
 ): Promise<ReadonlySet<string> | undefined> {
 	return busyAmongBy(paths, {
 		readdir: (path) => readdir(path),
 		readlink,
-		sessionFolders: () => sessionFolders(presentNow),
+		sessionFolders: () =>
+			sessionFolders(presentNow, sealed === undefined ? {} : { sealed }),
 		...(process.platform === "darwin"
 			? { openFiles: () => listedOpenFiles() }
 			: {}),

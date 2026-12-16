@@ -4,7 +4,9 @@
  * closed, the folders sessions and processes stand in, the machine's
  * boot and the node's word. The sweep, tidy and a release all read a
  * tree's use through these, so a rule for what counts as use is made
- * here once and holds for each of them.
+ * here once and holds for those three. A quest's sealing reads the
+ * session records itself and keeps its own day for a parked one
+ * (`extensions/quest-workflow/verbs/tree-stood-in.ts`).
  */
 
 import { readdir, readlink } from "node:fs/promises";
@@ -22,21 +24,29 @@ import {
 	machineBooted,
 } from "../../lib/internal/machine/booted.ts";
 import { everyRealmsDir } from "../../lib/internal/paths.ts";
+import { sealedReader } from "../../lib/internal/quest/discovery/sealed.ts";
 import { sessionsNobodyClosed } from "../../lib/internal/quest/sessions/loaded.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
 import { endedHereSign } from "./ended-here.ts";
 import { nodeSigns } from "./node-stands.ts";
 
 /**
- * The parked sessions whose folder a run no longer counted as in use,
- * by session, each with the rule that left it out.
+ * The parked sessions whose folder counted for nothing in a run, by
+ * session, each with the rule that left it out: one the mesh or a
+ * host's roster still shows is not among them, as its folder counts
+ * through that.
  */
 export type ParkedPassed = Map<string, "aged" | "sealed">;
 
+/** How many of the sessions left out a run's line names. */
+const PARKED_NAMED = 5;
+
 /**
  * What a run's line says of the parked sessions whose folders kept
- * nothing: how many days a park keeps one, and how many were past it
- * or on a finished quest. Nothing where there were none.
+ * nothing: how many days a park keeps one, how many were past it or on
+ * a finished quest, and the first few by id, so whoever finds a tree
+ * gone can tell whose folder stopped keeping it. Nothing where there
+ * were none.
  */
 export function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
 	if (passed.size === 0) return {};
@@ -46,6 +56,7 @@ export function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
 			heldDays: SWEEP_NUMBERS.parkedFolderDays,
 			aged: whys.filter((why) => why === "aged").length,
 			sealed: whys.filter((why) => why === "sealed").length,
+			sessions: [...passed.keys()].sort().slice(0, PARKED_NAMED),
 		},
 	};
 }
@@ -68,17 +79,22 @@ export function useSigns(
 		present ??= presentNow();
 		return present;
 	};
+	// One reading of each realm's quests for the run, as of the census:
+	// the sweep asks the folders again for every tree it is about to
+	// take, and each reading signs a realm's whole quest tree.
+	const sealed = sealedReader();
 	return {
 		liveSessions: () => liveSessions(onTheMesh, booted),
 		sessionFolders: () =>
-			sessionFolders(onTheMesh, (session, why) =>
-				parkedPassed?.set(session, why),
-			),
+			sessionFolders(onTheMesh, {
+				sealed,
+				passed: (session, why) => parkedPassed?.set(session, why),
+			}),
 		standingIn: () => {
 			standing ??= standingIn();
 			return standing;
 		},
-		busyAmong,
+		busyAmong: (paths) => busyAmong(paths, sealed),
 		...bootedAt(),
 		...nodeSigns(),
 		...endedHereSign(() => liveSessions(onTheMesh, booted)),

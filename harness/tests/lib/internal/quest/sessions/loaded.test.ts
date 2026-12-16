@@ -181,6 +181,11 @@ describe("the sessions nobody closed", () => {
 			parked: at(closed("parked", "parked"), "/work/parked"),
 			sealed: at(on(closed("sealed", "parked"), "SEALED"), "/work/sealed"),
 			live: at(on(closed("live", "parked"), "LIVE"), "/work/live"),
+			// A date nothing can count from is never past the time given.
+			undated: at(
+				{ ...closed("undated", "parked"), closedAt: "not a date" },
+				"/work/undated",
+			),
 		});
 		const passed: string[] = [];
 		const parks = (since: number) => ({
@@ -192,13 +197,13 @@ describe("the sessions nobody closed", () => {
 		expect(
 			(await foldersOfSessionsNobodyClosed(dir, 0, parks(parkedAt))).sort(),
 			"parked inside the time given",
-		).toEqual(["/work/live", "/work/open", "/work/parked"]);
+		).toEqual(["/work/live", "/work/open", "/work/parked", "/work/undated"]);
 		expect(passed, "what was left out, and why").toEqual(["sealed sealed"]);
 		passed.length = 0;
 		expect(
 			(await foldersOfSessionsNobodyClosed(dir, 0, parks(parkedAt + 1))).sort(),
 			"parked before the time given",
-		).toEqual(["/work/open"]);
+		).toEqual(["/work/open", "/work/undated"]);
 		expect(passed.sort()).toEqual(["live aged", "parked aged", "sealed aged"]);
 	});
 

@@ -86,9 +86,8 @@ export interface ParkedFolders {
  *
  * Given `parks`, a parked session's folder counts only while its park
  * is no older than `parks.since` and its quest isn't sealed. With no
- * clock it counted for ever, and the tree it lies in stood with it: on
- * 16 December a Mac kept 44 trees for sessions parked up to a month,
- * some on quests long concluded. No boot starts this clock again, as
+ * clock its record counted it for ever: on 16 December a Mac's
+ * records still named three sessions parked 17, 21 and 28 November. No boot starts this clock again, as
  * one does a parked session's hold on the trees its record names: a
  * machine booted each week would otherwise free nothing.
  */
@@ -118,10 +117,11 @@ function parkKeepsFolder(
 	parks: ParkedFolders | undefined,
 ): boolean {
 	if (parks === undefined) return true;
-	// A date that won't parse is kept, as nothing can count from it. Its
-	// age is read first, as the cheaper: a quest's status is a walk.
+	// A date that won't parse is not aged, as nothing can count from
+	// it, and its quest still decides. The age is read first, as the
+	// cheaper: a quest's status is a walk.
 	const parked = Date.parse(closedAt);
-	if (!Number.isNaN(parked) && parked < parks.since) {
+	if (Number.isFinite(parked) && parked < parks.since) {
 		parks.passed?.(record.sessionId, "aged");
 		return false;
 	}
