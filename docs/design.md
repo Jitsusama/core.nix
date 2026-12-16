@@ -3991,21 +3991,26 @@ What each studio round settled, newest first, with the reason.
   misses, and nothing at hand could say which: a word for `desktop`
   it doesn't know, a channel muted and set to everything, or a
   setting kept elsewhere. So the daemon says it. At each read of
-  what he set its journal says how many conversations are set to
-  each word, and how many of those are muted, once and again only as
-  that changes. And where a notice it's asked of was a channel's
-  post that doesn't name him, it says how Slack has that channel
-  set, by the channel's id, once for a channel and again only as its
-  settings change. A setting is said by Slack's name for it, and
-  what it's set to only where that's how loud it is on a desktop or
-  a phone or whether it's muted, since any other may hold words he
-  wrote, as his keywords are. What he set is kept in memory between
-  reads for this, where before it went with the answer. It changes
-  no judgement. Known wrong: a post Slack told him of for one of his
-  keywords is said the same way, as the daemon can't tell it from
-  one in a channel that tells him all; nothing is said of a channel
-  until what he set was read once since the daemon started; and the
-  lines are for this one question, to go once it's answered.
+  what he set its journal says what his settings are kept under,
+  how many conversations that aren't one person's are set to each
+  word, how many of those are muted, and how one he set nothing for
+  is set, once and again only as that changes. And where a notice
+  it's asked of was a channel's post that names nobody, neither him
+  nor any group, it says how Slack has that channel set, by the
+  channel's id, once for a channel and again only as its own
+  settings change. A setting is said by Slack's name for it, sixteen
+  to a line with the rest counted, and what it's set to only for the
+  seven the daemon names as how loud a conversation is on a desktop
+  or a phone or whether it's muted, since any other may hold words
+  he wrote, as his keywords are. What he set is kept in memory for
+  this from the moment it's read, whatever else of that read fails,
+  where before it went with the answer; it's written nowhere. It
+  changes no judgement. Known wrong: a post Slack told him of for
+  one of his keywords is said the same way, as the daemon can't tell
+  it from one in a channel that tells him all; one that mentions a
+  group is never said, his group or not; nothing is said of a
+  channel until what he set was read once since the daemon started;
+  and the lines are for this one question, to go once it's answered.
 - **Slack's bots are learned from Slack, and a thread's reply that
   names him knocks** (2026-12-16, Joel having asked why channel
   names were typed into a list at all, under the same word of his
