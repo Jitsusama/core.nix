@@ -71,9 +71,10 @@ says before it takes a pick: every line of the `panel`'s `body`,
 or the text it `asked` in, and `said` only where it says neither.
 Where something was left out it says how much, in lines or
 characters, beside the choices and before the pick: the `cut` its
-session says, and whatever the surface itself cut to fit. A surface
-with no room for the whole, such as a row of a list, offers no
-choice of an approval there and opens one that has room. Each
+session says, and whatever the surface itself cut to fit. Where a
+surface lists a want in less room than the whole takes, it offers
+no choice of an approval there and opens a place that shows it
+whole. Each
 choice is shown by its `label` with its `description`, and is
 picked by choosing it and then confirming, never by one key, since
 an ask that appears beneath a key already pressed would take it.
