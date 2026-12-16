@@ -37,6 +37,14 @@ impl Starters {
             .map(|((machine, held), _)| (machine.as_str(), held.as_str()))
     }
 
+    /// Whether these are the very reading `other` is, and no copy of
+    /// it: so whoever made something of a reading knows, reading no
+    /// start, that it is still what the book says.
+    #[must_use]
+    pub fn is(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+
     /// These starters but for each hold that more than one of `claims`,
     /// each a living session's machine and hold, names, since the book
     /// can't say which of its claimants it started.
