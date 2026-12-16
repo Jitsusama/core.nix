@@ -5928,6 +5928,48 @@ ShellRoot {
             valueless.side === "its session isn't heard just now"
                 && !valueless.drawer().facts.some(one => one.label === "Your Answer"),
             JSON.stringify([valueless.side, valueless.drawer().facts]));
+        // One its session holds for its wake says it is parked and that his answer
+        // wakes it: at its side, in its drawer, on its words' prompt and on the foot
+        // his answer leaves. On its way back it says it is waking. One whose record
+        // says no `parked`, where no wake can happen, is as any unheard one, as every
+        // case above holds. Said as unheard, a parked session's ask read as one to
+        // wait out, though it waits on him alone (DM2UB0's shape, 2026-12-16).
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: true })];
+        const parkedGone = goneRow();
+        const parkedFacts = (parkedGone?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        const parkedOwn = parkedGone?.verbs()[2]?.ask;
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = { kept: "GONEA" };
+        parkedGone?.verbs()[0].run();
+        const parkedFoot = theLauncher.said[0][0];
+        Sessions.unheardAnswered = [];
+        Sessions.unheardReply = null;
+        expect("an ask its parked session holds says it is parked and that his answer wakes "
+            + "it: on its row, in its drawer, on its words' prompt and on his answer's foot",
+            parkedGone !== undefined && parkedGone !== gone
+                && parkedGone.side === "parked \u00b7 your answer wakes it"
+                && JSON.stringify(parkedFacts.slice(-1))
+                    === JSON.stringify([["Session", "parked \u00b7 your answer wakes it"]])
+                && parkedOwn === "your answer \u00b7 wakes its session"
+                && parkedFoot === "North kept \u00b7 its session wakes to take it"
+                && JSON.stringify(actsOf(parkedGone)) === JSON.stringify(actsOf(gone)),
+            JSON.stringify([parkedGone?.side, parkedFacts.slice(-1), parkedOwn, parkedFoot,
+                actsOf(parkedGone ?? { verbs: () => [] })]));
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: false })];
+        const wakingGone = goneRow();
+        expect("one held by a session on its way back says it is waking, and wakes it too",
+            wakingGone !== parkedGone
+                && wakingGone?.side === "its session is waking \u00b7 your answer waits for it"
+                && wakingGone?.verbs()[2]?.ask === "your answer \u00b7 wakes its session",
+            JSON.stringify([wakingGone?.side, wakingGone?.verbs()[2]?.ask]));
+        // A mark that is no word of the daemon's is no word: the row is an unheard one.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { parked: "yes" })];
+        const misparked = goneRow();
+        expect("a parked that is neither true nor false says the session isn't heard",
+            misparked?.side === "its session isn't heard just now"
+                && misparked?.verbs()[2]?.ask
+                    === "your answer \u00b7 kept until its session is heard again",
+            JSON.stringify([misparked?.side, misparked?.verbs()[2]?.ask]));
         // As Super+N's letter it is said from that record too, the only place it
         // stands: named for its session, saying its line and what led to it, each
         // answer below saying what follows it, and held still, with no session
