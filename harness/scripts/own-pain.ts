@@ -12,6 +12,21 @@
  * count as one line of JSON, for a program. Exits 2 on a day that
  * names none, 0 otherwise: a machine that met nothing is a count too.
  *
+ * A program with no session in it says its own pain into the same
+ * count, as it happens, by its kind, its own name and what it would
+ * tell a person:
+ *
+ *   node scripts/own-pain.ts met failed NAME WORDS…
+ *
+ * NAME is the program's, of letters, digits and `. _ : -` alone. The
+ * words are kept as a session's are, their first six with what
+ * differs from one time to the next made alike. Five alike in a day
+ * are sore, and the next session on the machine to end a call is told
+ * to put the pain to the network, since a program can put nothing. It
+ * runs as the account whose sessions are to read it, and exits 0
+ * whatever became of the line, 2 only where it was asked wrongly: a
+ * program's own work never fails on its count.
+ *
  * The daily measure takes the same count as a section, a row for each
  * of the whole UTC days before it is made ({@link painsSection}), so
  * the machine says each morning, with no cell asking, how many of the
@@ -21,7 +36,10 @@
 
 import { pathToFileURL } from "node:url";
 import { type PainDay, painDay } from "../lib/internal/pain/day.ts";
-import { painsFolder } from "../lib/internal/pain/kept.ts";
+import { PROGRAM, painsFolder } from "../lib/internal/pain/kept.ts";
+import { signatureWords, signOf, TOOL } from "../lib/internal/pain/met.ts";
+import { countProgramPain } from "../lib/internal/pain/sore.ts";
+import { keepPainMove, soreWhy } from "../lib/internal/pain/strained.ts";
 import { count } from "../lib/ui/count.ts";
 
 /** A clock time of an ISO time, to the minute, in UTC. */
@@ -33,7 +51,11 @@ export function describeDay(day: PainDay): string[] {
 		return [`${day.day}: no call refused or failed on this machine.`];
 	}
 	const lines = [
-		`${day.day}: ${count(day.met, "call")} in ${count(day.sessions, "session")} met a pain: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.`,
+		`${day.day}: ${count(day.met, "call")} in ${count(day.sessions, "session")} met a pain: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.${
+			day.programs === 0
+				? ""
+				: ` ${day.programs} of them a program said of itself.`
+		}`,
 	];
 	const unput = day.found.length - day.put;
 	lines.push(
@@ -57,7 +79,7 @@ export function describeDay(day: PainDay): string[] {
 	if (day.kinds.length > 0) lines.push("Most met:");
 	for (const kind of day.kinds) {
 		lines.push(
-			`  ${String(kind.met).padStart(4)}  in ${count(kind.sessions, "session")}  ${kind.kind}  ${kind.tool}  «${kind.words}»`,
+			`  ${String(kind.met).padStart(4)}  ${kind.sessions === 0 ? "by a program" : `in ${count(kind.sessions, "session")}`}  ${kind.kind}  ${kind.tool}  «${kind.words}»`,
 		);
 	}
 	return lines;
@@ -112,12 +134,59 @@ export async function painsSection(
 	].join("\n");
 }
 
-/** Read the day `argv` names, print it, and answer the exit code. */
+/** Keep the pain a program says of itself, and answer the exit code. */
+async function said(
+	argv: readonly string[],
+	say: (line: string) => void,
+	now: Date,
+): Promise<number> {
+	const [kind, name, ...rest] = argv;
+	const words = signatureWords(rest.join(" "));
+	if (
+		(kind !== "refused" && kind !== "failed") ||
+		name === undefined ||
+		!TOOL.test(name) ||
+		words === ""
+	) {
+		console.error(
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ : - alone.",
+		);
+		return 2;
+	}
+	const sign = signOf(kind, name, words);
+	const sore = await countProgramPain(painsFolder(), {
+		kind,
+		tool: name,
+		words,
+		sign,
+		at: now.toISOString(),
+		session: PROGRAM,
+	});
+	if (sore === undefined) {
+		say(`${sign} said.`);
+		return 0;
+	}
+	await keepPainMove(
+		sore,
+		{ moved: "stands", why: soreWhy(sore) },
+		now.getTime(),
+	);
+	say(
+		`${sign} said, and sore at ${sore.met} in a day: the next session here to end a call is told to put it to the network.`,
+	);
+	return 0;
+}
+
+/**
+ * Read the day `argv` names, print it, and answer the exit code; or,
+ * after `met`, keep the pain a program says of itself.
+ */
 export async function main(
 	argv: readonly string[],
 	say: (line: string) => void = (line) => console.log(line),
 	now: Date = new Date(),
 ): Promise<number> {
+	if (argv[0] === "met") return said(argv.slice(1), say, now);
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(

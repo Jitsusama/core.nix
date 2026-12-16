@@ -4,7 +4,9 @@ Every session reads its own finished calls for a pain, a call that was
 refused or a tool that failed, and keeps each as a line in one file
 for the machine. The session whose call makes a pain sore is told,
 once, and puts it to the network as a need, so a cell takes up the
-cause. No cell watches for it and no person says so.
+cause. A program with no session in it says its own pain into the
+same file, and the next session on the machine is told of one gone
+sore. No cell watches for it and no person says so.
 
 ## Why It Exists
 
@@ -63,11 +65,36 @@ is kept of an answer; they can still hold a bare name it opened with.
 Known wrong: a guard that words one refusal two ways counts as two
 pains, and two refusals that open alike as one. A tool the harness
 does not own that prints `⊘` first is read as refusing. A bash that
-fails for
-the machine's reasons, as a gate red for a cause that is not the
-change's, is not read. Nor is a wait on another cell, a retry of a
-call that then passed, or work done twice: a refused call and a
-failed tool are the first kinds moved here from the watcher.
+fails for the machine's reasons is not read from the call: the
+program it ran says so itself, where its owner has it do so (below).
+Nor is a wait on another cell, a retry of a call that then passed, or
+work done twice: a refused call and a failed tool are the first kinds
+moved here from the watcher.
+
+## What a Program Says of Itself
+
+A unit that failed, a machine's update whose try did not take and a
+gate red for a reason not its change's have no session in them: the
+watcher read them off one laptop's journals every twenty minutes. The
+program says each as it happens:
+
+```sh
+node scripts/own-pain.ts met failed machine-update "The first copy failed: a path is gone"
+```
+
+The kind is `refused` or `failed`, then the program's own name, of
+letters, digits and `. _ : -` alone, then what it would tell a
+person. The line is kept as a session's is, the first six words with
+what differs made alike, under `program` where a session's id is. It
+runs as the account whose sessions are to read it, exits 0 whatever
+became of the line and 2 only where it was asked wrongly, so no
+program's own work fails on its count.
+
+Known wrong: nothing has a program say its pain until its owner adds
+the line to it, so each such kind still has to be moved by the cell
+that holds the program. Six words are all a need's taker gets of what
+the program said; the rest is in the program's own record on the
+machine the need names.
 
 ## The File
 
@@ -83,8 +110,9 @@ pain:
 Past 1 MiB the file moves aside to `pains.jsonl.1`, replacing the one
 there. Both are the account's alone. A line that can't be written is
 lost and nothing says so: no call waits on its count. A line read
-back counts only as the pain its own words sign, so nothing another
-program wrote there is told to a session.
+back counts only as the pain its own words sign, so a session is told
+nothing of a line that is not whole. What writes there is the
+account's own, a session or a program it runs.
 
 ## When a Pain Is Sore
 
@@ -120,25 +148,50 @@ A session with no `mesh_send` among its tools, a subagent, is never
 the one told: its line is kept, and the pain is left for a session
 that can put it.
 
+A program's pain gone sore is kept as a mark with nobody told, since
+a program can put nothing to the network. A session that could looks
+for one as a call of its own ends that met no pain, no oftener than
+every five minutes, and the first to look is told in words that say
+it met none of it. From there the mark goes as any other: put, given
+back, or run out, three sessions at most. A program's pain that fell
+back under five in a day by the time a session looks is told to
+nobody.
+
 A mark lasts a week. A pain still sore after that is found afresh and
 said again, which is the check on whatever was done about it.
 
 Known wrong: a mark is a machine's, so a pain sore on twenty machines
 is put twenty times, once from each. A need is routed by the words
 its session chose, and may reach a cell that says it is not its own.
+A program's pain waits on a session being at work on the machine: on
+one with none, it stands in the count as found and not put.
+
+## The Record of Strains
+
+Each move of a sore pain is also a line of the mesh's record of
+strains (`lib/mesh/strain.ts`, a file a UTC day in the mesh's folder),
+so the day's count of the mycelium's strains reads a pain beside a
+cell overloaded and a cell at rest. The strain is the pain's kind and
+signature, `strain/refused/pain-3f0c9a1b2d`, and its moves are
+`stands` as it is found sore, `putting` as a session is told,
+`needed` with the cell the need reached, and `unneeded` where the
+told session's run ended with nothing put. Nothing decides by these
+lines: the mark is what the sessions go by.
 
 ## The Count
 
 `node scripts/own-pain.ts [YYYY-MM-DD] [--json]` says one UTC day of
-the machine it runs on: how many calls met a pain, which pains went
-sore, how many of those the session that met them put to the network,
-and the median minutes from a pain's first call to its put.
+the machine it runs on: how many calls met a pain, how many of those
+lines a program said of itself, which pains went sore, how many of
+those a session put to the network, and the median minutes from a
+pain's first call to its put. The daily measure says the same count
+as a section, a row for each of the seven whole days before it.
 
 ## What It Costs
 
 No tool, no command, nothing in any prompt, no session entry and no
 model call. A call that went as asked costs one test of how its answer
-opens. A pain costs one line appended and, for a session that could
+opens and, once in five minutes, one listing of the pains folder. A pain costs one line appended and, for a session that could
 put a need, one read of the day's file. A sore pain costs its session
 one message of about 300 tokens and one send. A day with nothing sore
 costs no token.

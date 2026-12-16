@@ -22,6 +22,10 @@
  * its own words': a session is told in the harness's voice what these
  * lines say, so a line something else wrote says nothing.
  *
+ * A program with no session in it says its own pain into the same
+ * file, a line under {@link PROGRAM} in a session's place and its own
+ * name in a tool's, so one count reads both.
+ *
  * Nothing here throws. A line that can't be kept is lost, and its
  * caller told so: no call ever waits on its count.
  */
@@ -39,6 +43,9 @@ export interface Pain extends Met {
 	readonly at: string;
 	readonly session: string;
 }
+
+/** What a program's own line is kept under, where a session's id is. */
+export const PROGRAM = "program";
 
 /** Past this size the file moves aside to `.1`, replacing the one there. */
 export const PAINS_MAX_BYTES = 1024 * 1024;
