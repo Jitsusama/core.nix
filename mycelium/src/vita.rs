@@ -12,7 +12,8 @@
 //!
 //! The node is asked once: every kind on one connection, each narrowed
 //! to the fields the count reads, so a realm of thousands of cells
-//! answers in kilobytes.
+//! answers in kilobytes. A follower keeps each minute's count for a node
+//! to serve ([`follow`]), and a day of them is counted in turn ([`day`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
@@ -22,9 +23,13 @@ use std::time::Duration;
 use jiff::{SignedDuration, Timestamp};
 use serde_json::{Map, Value, json};
 
+mod day;
 mod drawn;
+mod followed;
 
+pub use day::{BOUND_MS, DAY_SCHEMA, day, drawn_day};
 pub use drawn::drawn;
+pub use followed::{KIND, NOW_FILE, follow, served, unanswered};
 
 /// The count's shape, as its `schema` says it.
 pub const SCHEMA: &str = "mycelium.vita/1";
@@ -83,7 +88,18 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Value> {
         .iter()
         .map(|(kind, fields)| json!({"ask": "list", "kind": kind, "fields": fields}))
         .collect();
-    let mut answers = crate::swarm::asked(socket, within, &asks)?;
+    // A node too busy to answer in time is said so, where the socket's
+    // own words for it tell a person nothing.
+    let mut answers = crate::swarm::asked(socket, within, &asks).map_err(|error| {
+        if matches!(
+            error.kind(),
+            io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut
+        ) {
+            let within = within.as_secs();
+            return io::Error::other(format!("the node didn't answer within {within} s"));
+        }
+        error
+    })?;
     let read = (1_u64..)
         .zip(READ)
         .map(|(id, (kind, _))| (kind, given(answers.remove(&id).unwrap_or_default())))

@@ -16,6 +16,10 @@ const MOST_WEBS: usize = 12;
 /// says.
 #[must_use]
 pub fn drawn(count: &Value, look: &Look) -> String {
+    // A minute the node gave no count has no rows to draw.
+    if count["unread"].is_string() {
+        return format!("{}\n", head(count, look));
+    }
     let mut lines = vec![head(count, look), String::new()];
     let rows = [
         ("cells", cells(&count["cells"])),
@@ -83,6 +87,9 @@ fn wrong_said(wrong: &Value) -> String {
 /// What wasn't read that could be wrong, so whether it is well can't
 /// be said.
 fn unknown(count: &Value) -> String {
+    if let Some(why) = count["unread"].as_str() {
+        return unmarked(why);
+    }
     let mut unread = Vec::new();
     if count["cells"]["alive"].is_null() {
         unread.push("cells not read");
@@ -96,7 +103,7 @@ fn unknown(count: &Value) -> String {
 }
 
 /// `n` with a comma between its thousands.
-fn figure(n: u64) -> String {
+pub(super) fn figure(n: u64) -> String {
     let digits = n.to_string();
     let mut figure = String::with_capacity(digits.len() + digits.len() / 3);
     for (at, digit) in digits.chars().enumerate() {
