@@ -56,6 +56,9 @@ describe("the parts a done file says a scratch went in", () => {
 			{ parts: [{ ...part(1), bytes: 1.5 }] },
 			{ parts: [{ ...part(1), sha256: SUM.toUpperCase() }] },
 			{ parts: [part(1), { ...part(2), sha256: "ab" }] },
+			{ parts: [{ ...part(1), bytes: "1024" }] },
+			{ parts: [null] },
+			{ parts: [part(1), "a part"] },
 			{
 				parts: Array.from({ length: PARTS_MOST + 1 }, (_, at) => part(at + 1)),
 			},
@@ -70,7 +73,16 @@ describe("the parts a done file says a scratch went in", () => {
 			"its done file names part 1 as no carry writes one",
 			"its done file names part 1 as no carry writes one",
 			"its done file names part 2 as no carry writes one",
+			"its done file names part 1 as no carry writes one",
+			"its done file names part 1 as no carry writes one",
+			"its done file names part 2 as no carry writes one",
 			`its done file names ${PARTS_MOST + 1} parts, and a carry writes ${PARTS_MOST} at most`,
 		]);
+	});
+
+	it("are taken at the most a carry writes", () => {
+		const most = Array.from({ length: PARTS_MOST }, (_, at) => part(at + 1));
+
+		expect(partsNamedIn(saying({ parts: most }))).toHaveLength(PARTS_MOST);
 	});
 });

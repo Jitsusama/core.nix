@@ -6,12 +6,14 @@
 
 import { createHash } from "node:crypto";
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	readdirSync,
 	readFileSync,
 	renameSync,
 	symlinkSync,
+	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -49,6 +51,18 @@ function landing(): Landing {
 /** The name of part `n` of the session's scratch. */
 const named = (n: number) => `${SESSION}.scratch.${n}.tar`;
 
+/** Part `n` as a laying names it: a path of the scratch. */
+const part = (n: number) => `bulk/skiff/${named(n)}`;
+
+/** What ends the word of a part the laying ended in. */
+const STAYS = "and it stays here, as does each part after it";
+
+/** Where a laying of one carry's parts is remembered, made for a case. */
+const remembered = (carry = "2026-12-16T19:00:00.000Z") => ({
+	file: join(folder(made, "state"), "laid.json"),
+	carry,
+});
+
 /** Writes each of `parts` in `from`; what a done file says of them. */
 function partsIn(from: string, parts: readonly (readonly RawEntry[])[]) {
 	return parts.map((entries, at): Part => {
@@ -64,7 +78,15 @@ const laid = (
 	at: Landing,
 	parts: readonly Part[],
 	bounds?: { readonly entries: number },
-) => layParts({ ...at, parts, now: NOW, ...(bounds && { bounds }) });
+	record?: ReturnType<typeof remembered>,
+) =>
+	layParts({
+		...at,
+		parts,
+		now: NOW,
+		...(bounds && { bounds }),
+		...(record && { record }),
+	});
 
 /** The first of what `said` says stayed, and whether anything was laid. */
 const firstStayed = (said: ReturnType<typeof layParts>) => ({
@@ -98,21 +120,35 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 		expect(readFileSync(join(at.scratch, "labs", "more.txt"), "utf8")).toBe(
 			"ran again\n",
 		);
-		expect(readdirSync(at.scratch).sort()).toEqual(["labs", "notes.md"]);
+		expect(readdirSync(at.scratch).sort()).toEqual([
+			"bulk",
+			"labs",
+			"notes.md",
+		]);
+		expect(readdirSync(at.from), "the parts, in their folder").toEqual([]);
 	});
 
-	it("lay a file larger than is read at once, whole", () => {
+	// One archive takes no file past 64 MiB, and a file is read a
+	// mebibyte at a time: the bytes here repeat every 251, which
+	// divides neither, so a piece read from the wrong place differs.
+	it("lay a file past what one archive takes and what is read at once, whole", () => {
 		const at = landing();
-		const large = "0123456789abcdef".repeat(170_000);
+		const one = Array.from({ length: 251 }, (_, n) =>
+			String.fromCharCode(33 + ((n * 7) % 90)),
+		).join("");
+		const large = one.repeat(Math.ceil((64 * 1024 * 1024 + 4097) / 251));
 		const parts = partsIn(at.from, [[{ path: "run/large.bin", holds: large }]]);
+		const sumOf = (held: string | Buffer) =>
+			createHash("sha256").update(held).digest("hex");
 
 		expect(laid(at, parts)).toMatchObject({
 			laid: true,
 			files: 1,
 			bytes: large.length,
 		});
-		const came = readFileSync(join(at.scratch, "run", "large.bin"), "utf8");
-		expect(came === large, "the file came as it was packed").toBe(true);
+		expect(sumOf(readFileSync(join(at.scratch, "run", "large.bin")))).toBe(
+			sumOf(large),
+		);
 	});
 
 	it("take the session's list from the first part for every part", () => {
@@ -129,6 +165,31 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 		expect(
 			readFileSync(join(at.scratch, "target", "release", "app"), "utf8"),
 		).toBe("built\n");
+	});
+
+	it("take no list from a later part, whatever its first entry is named", () => {
+		const at = landing();
+		const parts = partsIn(at.from, [
+			[
+				{ path: "KEEP", holds: "target/release/app\n" },
+				{ path: "target/release/app", holds: "built\n" },
+			],
+			[
+				{ path: "KEEP", holds: "node_modules/x\n" },
+				{ path: "node_modules/x/index.js", holds: "made again\n" },
+			],
+		]);
+
+		const said = laid(at, parts);
+
+		expect(firstStayed(said)).toMatchObject({ laid: false, path: part(2) });
+		expect(said.stayed[0]?.why).toContain(
+			`entry 2 of the archive "node_modules/x/index.js" can't be laid (`,
+		);
+		expect(
+			existsSync(join(at.scratch, "target", "release", "app")),
+			"what the first part's list keeps",
+		).toBe(true);
 	});
 
 	it("pass over a folder a tag marked in an earlier part", () => {
@@ -152,7 +213,7 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 				bytes: TAG.length + 11,
 			},
 		]);
-		expect(readdirSync(at.scratch)).toEqual(["notes.md"]);
+		expect(readdirSync(at.scratch).sort()).toEqual(["bulk", "notes.md"]);
 	});
 
 	it("lay nothing where one part's sum or bytes differ, and stay", () => {
@@ -170,13 +231,13 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 			{
 				laid: false,
 				files: 0,
-				path: named(2),
+				path: part(2),
 				why: "its sum isn't the one its done file says, so no part was laid",
 			},
 			{
 				laid: false,
 				files: 0,
-				path: named(2),
+				path: part(2),
 				why: "it holds 2048 bytes where its done file says 4096, so no part was laid",
 			},
 		]);
@@ -197,7 +258,7 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 		expect(firstStayed(said)).toEqual({
 			laid: false,
 			files: 0,
-			path: named(2),
+			path: part(2),
 			why: "it isn't here, so no part was laid",
 		});
 		expect(said.stayedNeeded).toBe(1);
@@ -233,7 +294,7 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 			{
 				laid: false,
 				files: 0,
-				path: named(1),
+				path: part(1),
 				why: "it is a link, so no part was laid",
 			},
 			{ laid: false, files: 0, path: "bulk/skiff/", why: no },
@@ -254,13 +315,18 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 
 		const said = laid(at, parts);
 
-		expect(said).toMatchObject({ laid: false, files: 1, stayedNeeded: 1 });
-		expect(said.stayed[0]?.path).toBe(named(2));
+		expect(said).toMatchObject({
+			laid: false,
+			files: 1,
+			stayedNeeded: 1,
+			partsHere: true,
+		});
+		expect(said.stayed[0]?.path).toBe(part(2));
 		expect(said.stayed[0]?.why).toContain(
 			`entry 1 of the archive ".env" can't be laid (`,
 		);
 		expect(said.stayed[0]?.why).toContain(
-			"so nothing after it was read, and it stays here, as does each part after it",
+			`so nothing after it was read, ${STAYS}`,
 		);
 		expect(readdirSync(at.from).sort()).toEqual([named(2), named(3)]);
 		expect(existsSync(join(at.scratch, "c.md")), "a later part's file").toBe(
@@ -268,22 +334,31 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 		);
 	});
 
-	it("hold each part to a part's entries", () => {
+	it("hold each part to a part's entries, counted anew in each", () => {
 		const at = landing();
 		const parts = partsIn(at.from, [
 			[
 				{ path: "a.md", holds: "first\n" },
 				{ path: "b.md", holds: "second\n" },
+			],
+			[
 				{ path: "c.md", holds: "third\n" },
+				{ path: "d.md", holds: "fourth\n" },
+			],
+			[
+				{ path: "e.md", holds: "fifth\n" },
+				{ path: "f.md", holds: "sixth\n" },
+				{ path: "g.md", holds: "seventh\n" },
 			],
 		]);
 
 		const said = laid(at, parts, { entries: 2 });
 
-		expect(said).toMatchObject({ laid: false, files: 2 });
-		expect(said.stayed[0]?.why).toBe(
-			`entry 3 of the archive "c.md" can't be laid (past 2 entries in all), so nothing after it was read, and it stays here, as does each part after it`,
-		);
+		expect(said).toMatchObject({ laid: false, files: 6 });
+		expect(said.stayed[0]).toMatchObject({
+			path: part(3),
+			why: `entry 3 of the archive "g.md" can't be laid (past 2 entries in all), so nothing after it was read, ${STAYS}`,
+		});
 	});
 
 	it("leave what a session wrote beside them under the folder", () => {
@@ -298,4 +373,175 @@ describe("the parts of a carried scratch, laid where its session lands", () => {
 			"mine.txt",
 		]);
 	});
+});
+
+describe("the parts of a carried scratch, where an arrival is asked again", () => {
+	/** Two parts of a file each. */
+	const two = (from: string) =>
+		partsIn(from, [
+			[{ path: "a.md", holds: "first\n" }],
+			[{ path: "b.md", holds: "second\n" }],
+		]);
+
+	it("are said again as they were laid, and none is laid twice", () => {
+		const at = landing();
+		const parts = two(at.from);
+		const record = remembered();
+		const whole = {
+			laid: true,
+			files: 2,
+			bytes: 13,
+			stayed: [],
+			stayedNeeded: 0,
+		};
+
+		const first = laid(at, parts, undefined, record);
+		writeFileSync(join(at.scratch, "a.md"), "written since\n");
+		const again = laid(at, parts, undefined, record);
+
+		expect([first, again]).toEqual([whole, whole]);
+		expect(readFileSync(join(at.scratch, "a.md"), "utf8")).toBe(
+			"written since\n",
+		);
+	});
+
+	it("are another carry's where its done file names another, and not remembered as laid", () => {
+		const at = landing();
+		const parts = two(at.from);
+		const record = remembered();
+		laid(at, parts, undefined, record);
+
+		const other = laid(at, parts, undefined, {
+			...record,
+			carry: "2026-12-17T08:00:00.000Z",
+		});
+
+		expect(firstStayed(other)).toEqual({
+			laid: false,
+			files: 0,
+			path: part(1),
+			why: "it isn't here, so no part was laid",
+		});
+	});
+
+	it("are taken up from the part an earlier laying ended in", () => {
+		const at = landing();
+		const parts = partsIn(at.from, [
+			[{ path: "a.md", holds: "first\n" }],
+			[
+				{ path: "b.md", holds: "second\n" },
+				{ path: "c.md", holds: "third\n" },
+			],
+			[{ path: "d.md", holds: "fourth\n" }],
+		]);
+		const record = remembered();
+
+		const cut = laid(at, parts, { entries: 1 }, record);
+		const taken = laid(at, parts, undefined, record);
+
+		expect(cut).toMatchObject({ laid: false, files: 2, partsHere: true });
+		expect(cut.stayed[0]?.path).toBe(part(2));
+		expect(taken).toEqual({
+			laid: true,
+			files: 4,
+			bytes: 6 + 7 + 6 + 7,
+			stayed: [],
+			stayedNeeded: 0,
+		});
+		expect(readdirSync(at.from), "the parts").toEqual([]);
+	});
+
+	it("say how many were laid before, where one still to lay doesn't hold up", () => {
+		const at = landing();
+		const parts = partsIn(at.from, [
+			[{ path: "a.md", holds: "first\n" }],
+			[{ path: ".env", holds: "NAME=1\n" }],
+		]);
+		const record = remembered();
+		laid(at, parts, undefined, record);
+		writeFileSync(join(at.from, named(2)), "x".repeat(parts[1]?.bytes ?? 0));
+
+		expect(firstStayed(laid(at, parts, undefined, record))).toEqual({
+			laid: false,
+			files: 1,
+			path: part(2),
+			why: "its sum isn't the one its done file says, so no part past the 1 part laid before was",
+		});
+	});
+
+	it("take away a part an earlier laying wrote down and was stopped before taking", () => {
+		const at = landing();
+		const parts = two(at.from);
+		const second = readFileSync(join(at.from, named(2)));
+		const record = remembered();
+		const first = laid(at, parts, undefined, record);
+		writeFileSync(join(at.from, named(2)), second);
+
+		expect(laid(at, parts, undefined, record)).toEqual(first);
+		expect(readdirSync(at.from), "the parts").toEqual([]);
+	});
+
+	it("keep a part of which something stayed, named, and lay on past it", () => {
+		const at = landing();
+		const parts = partsIn(at.from, [
+			[{ path: "labs/out.txt", holds: "ran\n" }],
+			[{ path: "notes.md", holds: "read\n" }],
+		]);
+		symlinkSync(folder(made, "elsewhere"), join(at.scratch, "labs"));
+		const record = remembered();
+		const kept = {
+			laid: true,
+			files: 1,
+			bytes: 5,
+			stayed: [
+				{
+					path: "labs/",
+					why: "a link stands in its way here",
+					needed: true,
+				},
+				{
+					path: part(1),
+					why: "it was laid but for what stayed of it, which it alone holds, so it stays here",
+					needed: false,
+					bytes: parts[0]?.bytes,
+				},
+			],
+			stayedNeeded: 1,
+		};
+
+		const said = [
+			laid(at, parts, undefined, record),
+			laid(at, parts, undefined, record),
+		];
+
+		expect(said).toEqual([kept, kept]);
+		expect(readdirSync(at.from)).toEqual([named(1)]);
+	});
+
+	it.skipIf(process.getuid?.() === 0)(
+		"say a part laid that couldn't be taken away, and lay each after it",
+		() => {
+			const at = landing();
+			const parts = two(at.from);
+			chmodSync(at.from, 0o555);
+
+			try {
+				const said = laid(at, parts, undefined, remembered());
+
+				expect(said).toMatchObject({ laid: true, files: 2, stayedNeeded: 0 });
+				expect(said.stayed.map(({ path, why }) => [path, why])).toEqual([
+					[
+						part(1),
+						"it was laid and couldn't be taken away (EACCES), so it stays here",
+					],
+					[
+						part(2),
+						"it was laid and couldn't be taken away (EACCES), so it stays here",
+					],
+				]);
+			} finally {
+				chmodSync(at.from, 0o755);
+			}
+		},
+	);
 });

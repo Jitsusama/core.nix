@@ -28,16 +28,6 @@ describe("what a pi-carry says its arrival takes", () => {
 		);
 	});
 
-	// A machine a session leaves packs a scratch in parts only where
-	// the machine it lands on says it lays one that came so.
-	it("says an arrival lays a scratch that came in parts, on any disk", () => {
-		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
-			(line) => JSON.parse(line).scratchParts,
-		);
-
-		expect(said).toEqual([true, true]);
-	});
-
 	it("says an arrival lays again what its session had standing to its person, on any disk", () => {
 		const said = [takesSaid(ROOM), takesSaid(diskOf())].map(
 			(line) => JSON.parse(line).wants,

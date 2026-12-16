@@ -7,7 +7,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
@@ -39,7 +39,7 @@ const IN_PARTS = {
  * Arrives by a done file saying `scratch`, over what the carry of
  * the scratch at `left` said where one is named, once `brought` has
  * put what the node brings under the scratch it lands in; what it
- * was told of it, and that scratch.
+ * was told of it, that scratch, and the same arrival asked again.
  */
 async function toldOf(
 	scratch: (landing: string) => Record<string, unknown>,
@@ -51,12 +51,16 @@ async function toldOf(
 	const done = JSON.parse(readFileSync(file, "utf8"));
 	const said = { ...done, scratch: { ...done.scratch, ...scratch(landing) } };
 	writeFileSync(file, JSON.stringify(said));
-	const told: ScratchLaid[] = [];
 	const home = folder(made, "arriving");
-	const { whole } = await arriveAt(home, from, undefined, [], {
-		scratchLaid: (laid) => told.push(laid),
-	});
-	return { whole, told, landing };
+	/** Arrives, as asked the first time or again; what it was told. */
+	const arrived = async () => {
+		const told: ScratchLaid[] = [];
+		const { whole } = await arriveAt(home, from, undefined, [], {
+			scratchLaid: (laid) => told.push(laid),
+		});
+		return { whole, told };
+	};
+	return { ...(await arrived()), landing, again: arrived };
 }
 
 /**
@@ -102,7 +106,24 @@ describe("a done file that says its scratch went in parts", () => {
 		expect(readFileSync(join(landing, "labs", "out.txt"), "utf8")).toBe(
 			"ran\n",
 		);
-		expect(existsSync(join(landing, "bulk")), "the parts' folder").toBe(false);
+		expect(readdirSync(join(landing, "bulk", "kestrel")), "the parts").toEqual(
+			[],
+		);
+	});
+
+	it("is told again as laid where its arrival is asked again, the parts gone", async () => {
+		const first = await toldOf((at) => ({
+			files: 1,
+			bytes: 4,
+			parts: brought(at, [[{ path: "labs/out.txt", holds: "ran\n" }]]),
+			stayed: [],
+			stayedNeeded: 0,
+		}));
+
+		const again = await first.again();
+
+		expect(first.told[0]).toMatchObject({ laid: true, files: 1 });
+		expect(again.told).toEqual(first.told);
 	});
 
 	it("is told as a scratch that didn't come where none was brought, and stops no arrival", async () => {
@@ -201,9 +222,7 @@ describe("a done file that says its scratch went in parts", () => {
 				packed: { stayed: [] },
 			},
 		]);
-		expect(existsSync(join(landing, "notes.md")), "the part's file").toBe(
-			false,
-		);
+		expect(readdirSync(landing), "the part's file").not.toContain("notes.md");
 	});
 
 	it("is told nothing of where it names no parts", async () => {
