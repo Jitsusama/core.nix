@@ -1224,14 +1224,9 @@ async fn run_paced<S: Store>(
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
-    // ago that link was: it kept what it held within its hour, or its week
-    // if held for a hold, and what it let go within the week ([`End::keep_held_back`]).
-    let held_back = HeldBack::of(
-        store
-            .held_back(&other.machine, now() - millis(REACH))
-            .into_iter()
-            .collect(),
-    );
+    // ago that link was: it kept what it held within its hour, an answer two,
+    // or its week if held for a hold, and what it let go within the week.
+    let held_back = HeldBack::kept_for(&store, &other.machine, worker);
     // As it stood before admission, which marks a machine never linked
     // as of now. Admission comes before `asked_of`: the room gate reads
     // the worker mark it sets as soon as the node can ask anything of
