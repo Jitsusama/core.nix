@@ -1,6 +1,6 @@
 # The checks of mycelium's named acts, which checks.nix gathers with every
 # other folder's; its opening comment says what each kind of check proves.
-# Both read a machine's evaluation and run nothing: that polkit and
+# Each reads a machine's evaluation and runs nothing: that polkit and
 # systemd keep to the rule is vm-a-node-does-only-its-machine-s-named-acts'
 # (tests/vm/admin), and no check runs a Mac's sudo.
 {
@@ -14,11 +14,13 @@
   ...
 }:
 let
-  # Two acts of a machine whose account declares itself, one with a word
-  # a shell would split, end a command at and read a variable in, the
-  # other ended sooner than most and its runs held five minutes apart;
-  # both commands made up and built by nothing. A second account
-  # declares itself too, which the machine lets do no act.
+  # Three acts of a machine whose account declares itself. Two are
+  # root's, one with a word a shell would split, end a command at and
+  # read a variable in, the other ended sooner than most and its runs
+  # held five minutes apart; the third the account does itself, with
+  # such a word too. Their commands are made up and built by nothing.
+  # A second account declares itself too, which the machine lets do
+  # no act.
   tool = "${builtins.storeDir}/00000000000000000000000000000000-a-tool/bin/a-tool";
   naming = {
     jitsusama.mycelium = {
@@ -38,6 +40,16 @@ let
           lasts = 60;
           apart = 300;
         };
+        ${own} = {
+          as = "account";
+          command = [
+            tool
+            "--today"
+            "two words; $HOME"
+          ];
+          says = "counts the day's runs";
+          lasts = 30;
+        };
       };
     };
     home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
@@ -47,6 +59,21 @@ let
     };
   };
   names = lib.attrNames naming.jitsusama.mycelium.acts;
+  # The act the account does itself, and root's two.
+  own = "counts-the-day";
+  rooted = lib.remove own names;
+  # A machine whose one act its account does itself, and only reads.
+  alone = bareNixos [
+    self.nixosModules.workstation
+    {
+      jitsusama.mycelium.account = "someone";
+      jitsusama.mycelium.acts.${own} = act // {
+        as = "account";
+        reads = true;
+      };
+      home-manager.users.someone.jitsusama.mycelium.declares.reach = [ "internet" ];
+    }
+  ];
   unit = name: "mycelium-act-${name}.service";
   # Where a system links its programs, which a declaration names
   # rather than the store, so a new systemd or shell moves no
@@ -129,7 +156,7 @@ let
   times = word: text: builtins.length (lib.splitString word text) - 1;
 in
 onLinux {
-  # On NixOS each act a machine names is a unit that runs the act's one
+  # On NixOS each act a machine names for root is a unit that runs the act's one
   # program, its command and words quoted as they were named, once and as
   # root; the declaration hands the node a start of that unit that waits
   # and never asks, by the systemctl the system links; and the one rule
@@ -148,7 +175,7 @@ onLinux {
       rules = linux.config.security.polkit.extraConfig;
     in
     holds "mycelium-starts-only-the-acts-a-machine-names"
-      "A NixOS machine naming two acts doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
+      "A NixOS machine naming two acts for root doesn't run each as its own unit, once, by one program holding the command's words as they were named, hands its node other words than a start of that unit, by the systemctl its system links, that waits and never asks, says seconds apart the machine didn't name or leaves out those it did, leaves an act with no end or to a switch to start again, tells another account's node of them, takes an act named wrongly, refuses an account named with a dot, or its polkit rule names another account or other units than those two."
       (
         lib.all (
           name:
@@ -168,7 +195,7 @@ onLinux {
               "--no-ask-password"
               (unit name)
             ]
-        ) names
+        ) rooted
         && heldApart linux
         && lines (acts linux).frees-the-builder.program == [ "exec ${tool} --once 'two words; $HOME'" ]
         && (acts linux).frees-the-builder.lasts == 900
@@ -197,15 +224,15 @@ onLinux {
         } "Each command in"
         &&
           lib.filter (lib.hasPrefix "mycelium-act-") (lib.attrNames services)
-          == map (name: "mycelium-act-${name}") names
+          == map (name: "mycelium-act-${name}") rooted
         && lib.hasInfix ''var account = "someone";'' rules
-        && lib.hasInfix "var units = ${builtins.toJSON (map unit names)};" rules
+        && lib.hasInfix "var units = ${builtins.toJSON (map unit rooted)};" rules
         && times "mycelium-act-" rules == 2
         && times "the-nodes-account" rules == 0
         && times "the-acts-units" rules == 0
       );
 
-  # On a Mac the declaration hands the node one program for each act,
+  # On a Mac the declaration hands the node one program for each of root's acts,
   # which the system links and which runs sudo, never asking, on the
   # act's one program, which goes to the root folder and runs the
   # command with no environment and nothing to read; and sudoers gives
@@ -220,7 +247,7 @@ onLinux {
       sudoers = mac.config.security.sudo.extraConfig;
     in
     holds "mycelium-sudoes-only-the-acts-a-mac-names"
-      "A Mac naming two acts hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
+      "A Mac naming two acts for root hands its node other words than one program its system links, running sudo, never asking, on the act's own program, which drops what sudo kept of its caller, says seconds apart the machine didn't name or leaves out those it did, tells another account's node of them, its sudoers lines give more than the account each act's program with no argument, or an account named with a dot is refused or stands in its line as another."
       (
         lib.all (
           name:
@@ -231,7 +258,7 @@ onLinux {
           && lib.elem act.asRoot mac.config.environment.systemPackages
           && act.asRoot.meta.mainProgram == "mycelium-acts-${name}"
           && lines act.asRoot == [ "exec /usr/bin/sudo -n ${act.program}" ]
-        ) names
+        ) rooted
         &&
           lines (acts mac).frees-the-builder.program == [
             "cd /"
@@ -244,7 +271,7 @@ onLinux {
         # it to an account more or with a word more is another line.
         &&
           lib.filter (lib.hasInfix "mycelium-act-") (lib.splitString "\n" sudoers)
-          == map (name: "someone ALL=(root) NOPASSWD: ${(acts mac).${name}.program} \"\"") names
+          == map (name: "someone ALL=(root) NOPASSWD: ${(acts mac).${name}.program} \"\"") rooted
         # An account named with a dot is refused nothing of this module's
         # and stands in its line as it is named.
         &&
@@ -255,5 +282,86 @@ onLinux {
           lib.filter (lib.hasInfix "mycelium-act-") (
             lib.splitString "\n" dottedMac.config.security.sudo.extraConfig
           ) == [ "some.one ALL=(root) NOPASSWD: ${(acts dottedMac).wakes-a-disk.program} \"\"" ]
+      );
+
+  # An act that says the node's own account does it is, on NixOS and
+  # on a Mac alike, one program the system links, which the
+  # declaration hands the node by where it is linked and nothing
+  # beside it: it goes to the root folder and runs the command, its
+  # words quoted as they were named, with no environment and nothing
+  # to read, ended once it outlasts the seconds the act names. No
+  # road to root is made for it: no unit, no word of it in the polkit
+  # rule or in sudoers, and no program of root's linked in its name;
+  # NixOS links none of root's acts' programs, as before; and a
+  # machine whose one act its account does itself has no rule or
+  # unit of an act's at all. Where such an act says it only reads,
+  # its command runs on NixOS under bubblewrap, every file system
+  # read-only but a `/tmp` of its own, with no network, ending with
+  # what started it; one that says so for root, or on a Mac, is
+  # refused in this module's words.
+  mycelium-runs-as-its-account-the-acts-that-say-so =
+    holds "mycelium-runs-as-its-account-the-acts-that-say-so"
+      "A machine naming an act its node's own account does hands its node other words than the one program its system links for it, doesn't link that program, runs the command there with an environment, something to read, no end or words other than those named, or makes a road to root for it: a unit, a word in the polkit rule or in sudoers, or root's program linked in its name; a NixOS machine links a program for one of root's acts; a machine whose one act its account does has a unit or a rule of an act's; such an act that says it only reads runs on NixOS with a file system it may write or a network; or one that says so for root, or on a Mac, is refused nothing or more than its own line."
+      (
+        lib.all
+          (
+            machine:
+            let
+              act = (acts machine).${own};
+              tools = "${machine.pkgs.coreutils}/bin";
+              packages = machine.config.environment.systemPackages;
+            in
+            (said machine).${own} == saidAs act [ "${linked}/mycelium-acts-${own}" ]
+            && lib.elem act.asAccount packages
+            && !lib.elem act.asRoot packages
+            && act.asAccount.meta.mainProgram == "mycelium-acts-${own}"
+            &&
+              lines act.asAccount == [
+                "cd /"
+                "exec ${tools}/env -i ${tools}/timeout 30 ${tool} --today 'two words; $HOME' </dev/null"
+              ]
+          )
+          [
+            linux
+            mac
+          ]
+        && !(linux.config.systemd.services ? "mycelium-act-${own}")
+        && !lib.hasInfix own linux.config.security.polkit.extraConfig
+        && !lib.hasInfix own mac.config.security.sudo.extraConfig
+        && lib.all (
+          name: !lib.elem (acts linux).${name}.asRoot linux.config.environment.systemPackages
+        ) rooted
+        && lib.filter (lib.hasPrefix "mycelium-act-") (lib.attrNames alone.config.systemd.services) == [ ]
+        && !lib.hasInfix "mycelium-act-" alone.config.security.polkit.extraConfig
+        && (said alone).${own}.runs == [ "${linked}/mycelium-acts-${own}" ]
+        &&
+          lines (acts alone).${own}.asAccount == [
+            "cd /"
+            (
+              "exec ${alone.pkgs.coreutils}/bin/env -i ${alone.pkgs.coreutils}/bin/timeout 900 "
+              + "${alone.pkgs.bubblewrap}/bin/bwrap --ro-bind / / --dev /dev --tmpfs /tmp --unshare-net "
+              + "--die-with-parent --new-session ${tool} </dev/null"
+            )
+          ]
+        && refusedOnly {
+          jitsusama.mycelium.account = "someone";
+          jitsusama.mycelium.acts.wakes-a-disk = act // {
+            reads = true;
+          };
+        } "is one the account does itself"
+        &&
+          map (refusal: lib.hasInfix "on a Mac" refusal.message) (
+            lib.filter (refusal: !refusal.assertion && lib.hasInfix "jitsusama.mycelium.acts" refusal.message)
+              (bareDarwin [
+                self.darwinModules.workstation
+                {
+                  jitsusama.mycelium.account = "someone";
+                  jitsusama.mycelium.acts.${own} = act // {
+                    as = "account";
+                    reads = true;
+                  };
+                }
+              ]).config.assertions
+          ) == [ true ]
       );
 }
