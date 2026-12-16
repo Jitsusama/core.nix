@@ -243,6 +243,8 @@ areas sharing one would hide one from a reader:
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
   lane elsewhere held as an id a hold here bears is told by no id.
+  `told_idle/minute.rs` holds the minute's work to ask for the
+  telling and a running node's loop to run it at its next minute.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
