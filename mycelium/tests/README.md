@@ -149,6 +149,12 @@ reader.
   option said as that, with none of the input sent; a seat's of a
   room beside its own refused with nothing asked; and a run a
   machine turned away asked once, ending turned away
+- `run_at_commit.rs`: `mycelium run --commit` naming a repository
+  and no commit, refused by the command with nothing asked; and one
+  at a commit of a repository its machine doesn't declare, refused
+  in the node's words, said whole; and the call each refusal names,
+  run as it is written, asked of the node as a run at a commit and
+  answered as run
 - `run_at_home.rs`: `mycelium run` naming no folder, refused by its
   node as one that would begin at home in the strict fence, ending
   255 with the node's words whole; and the call those words name, run
@@ -807,6 +813,10 @@ reader.
 - `ssh.rs`: what another machine's link key may run, as SSH runs it,
   a host its key asks for that isn't one, or a realm, or a word after
   `ssh`, its pinned line gets wrong, failing rather than asked wrongly
+- `stand_in/`: a stand-in node at a realm's own socket that answers
+  each ask as its case says and keeps what it was asked, and a call
+  asked of it as a session where a node serves it asks, that
+  `run_at_commit.rs` and `run_at_home.rs` share
 - `standing/`: what a machine declares of itself to the node a test
   starts under a home of its own, a worker's, that `entered_as.rs`,
   `siblings.rs` and `ways.rs` share

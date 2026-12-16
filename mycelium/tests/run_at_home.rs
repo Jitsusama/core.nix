@@ -9,16 +9,14 @@
 //! own socket, so the call each names is run letter for letter with
 //! what the refused ask was given.
 
-use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
-use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
-use std::sync::{Arc, Mutex};
+use std::path::Path;
+use std::process::Command;
 
 use mycelium::hold::start::{Needs, begins_strictly};
 use serde_json::Value;
 
 mod called;
+mod stand_in;
 
 /// What the node on tern answers a strictly fenced run that names no
 /// folder and is told no scratch.
@@ -37,77 +35,25 @@ fn start_at_home() -> String {
 /// held on tern.
 const HELD: &str = r#"{"Ok":{"Started":{"machine":"tern","held":"h1","attach":["true"]}}}"#;
 
-/// The asks a stand-in node was given, each as it read it.
-type Asked = Arc<Mutex<Vec<Value>>>;
-
-/// A stand-in node at `socket` that refuses each run naming no folder
-/// as [`AT_HOME`] and each start naming none as [`start_at_home`], says
-/// of any other run that it runs on tern and ended well and of any
-/// other start that it is held there, and keeps each ask.
-fn stood(socket: &Path) -> Asked {
-    let listener = UnixListener::bind(socket).expect("the stand-in's socket");
-    let asked: Asked = Arc::default();
-    let kept = Arc::clone(&asked);
-    std::thread::spawn(move || {
-        for stream in listener.incoming().map_while(Result::ok) {
-            let mut writing = stream.try_clone().expect("the socket clones");
-            let Some(Ok(line)) = BufReader::new(stream).lines().next() else {
-                continue;
-            };
-            let ask: Value = serde_json::from_str(&line).unwrap_or(Value::Null);
-            let run = ask["Run"].is_object();
-            let act = if run { &ask["Run"] } else { &ask["Start"] };
-            let answers = match (run, act["folder"].is_null()) {
-                (true, true) => vec![serde_json::json!({ "Err": AT_HOME }).to_string()],
-                (false, true) => vec![serde_json::json!({ "Err": start_at_home() }).to_string()],
-                (true, false) => vec![
-                    r#"{"Ok":{"Running":{"machine":"tern"}}}"#.to_owned(),
-                    r#"{"Exited":0}"#.to_owned(),
-                ],
-                (false, false) => vec![HELD.to_owned()],
-            };
-            kept.lock().expect("the asks kept").push(ask);
-            for answer in answers {
-                let _ = writeln!(writing, "{answer}");
-            }
-        }
-    });
-    asked
-}
-
-/// A folder for one test, short enough for a socket two folders down,
-/// with the stand-in answering at the realm's own socket in it.
-fn harbour() -> (tempfile::TempDir, PathBuf, Asked) {
-    const SHORT: usize = 40;
-    let within = Some(std::env::temp_dir())
-        .filter(|within| within.as_os_str().len() <= SHORT)
-        .unwrap_or_else(|| "/tmp".into());
-    let dir = tempfile::tempdir_in(&within)
-        .unwrap_or_else(|error| panic!("no folder in {}: {error}", within.display()));
-    let runtime = dir.path().join("mycelium");
-    std::fs::create_dir(&runtime).expect("the node's folder in the runtime folder");
-    let socket = runtime.join("work.sock");
-    let asked = stood(&socket);
-    (dir, socket, asked)
+/// What the stand-in says of `ask`: each run naming no folder refused
+/// as [`AT_HOME`] and each start naming none as [`start_at_home`], any
+/// other run said to run on tern and end well, and any other start
+/// said to be held there.
+fn answers(ask: &Value) -> Vec<String> {
+    let run = ask["Run"].is_object();
+    let act = if run { &ask["Run"] } else { &ask["Start"] };
+    match (run, act["folder"].is_null()) {
+        (true, true) => vec![serde_json::json!({ "Err": AT_HOME }).to_string()],
+        (false, true) => vec![serde_json::json!({ "Err": start_at_home() }).to_string()],
+        (true, false) => stand_in::ran(),
+        (false, false) => vec![HELD.to_owned()],
+    }
 }
 
 /// `mycelium run -- true`, or `mycelium start -- true` where `act` is
-/// `start`, asked in `dir` of the realm the process is held in, at
-/// that realm's own socket, as a session where a node serves it asks,
-/// with nothing of the login this test runs in.
+/// `start`, asked in `dir` as a session where a node serves it asks.
 fn naming_no_folder(act: &str, dir: &Path) -> Command {
-    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
-    command
-        .args([act, "--", "true"])
-        .current_dir(dir)
-        .env("HOME", dir)
-        .env("XDG_RUNTIME_DIR", dir)
-        .env("XDG_STATE_HOME", dir)
-        .env("MYCELIUM_REALM", "work")
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        .stdin(Stdio::null());
-    command
+    stand_in::asking(&[act, "--", "true"], dir)
 }
 
 // A strictly fenced run that named no folder began at home and ended
@@ -117,7 +63,7 @@ fn naming_no_folder(act: &str, dir: &Path) -> Command {
 // as they write it, names a folder and is answered as run.
 #[test]
 fn a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs() {
-    let (dir, _socket, asked) = harbour();
+    let (dir, asked) = stand_in::harbour(answers);
     let mut refused = naming_no_folder("run", dir.path());
     let ran = refused.output().expect("mycelium runs");
     let said = String::from_utf8_lossy(&ran.stderr).into_owned();
@@ -159,7 +105,7 @@ fn a_run_refused_at_home_says_the_call_that_names_a_folder_and_it_runs() {
 // folder and is answered as held.
 #[test]
 fn a_start_refused_at_home_says_the_call_that_names_a_folder_and_it_starts() {
-    let (dir, _socket, asked) = harbour();
+    let (dir, asked) = stand_in::harbour(answers);
     let mut refused = naming_no_folder("start", dir.path());
     let ran = refused.output().expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
