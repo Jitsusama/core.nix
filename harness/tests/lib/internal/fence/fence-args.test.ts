@@ -1166,6 +1166,77 @@ describe("the fence's arguments", () => {
 		).toBe(false);
 	});
 
+	it.each([
+		["the pains' listener's folder", ".local/state/pain-points", "routes.json"],
+		["the readers' marks", ".local/state/sense-reader", "changes/read-at.json"],
+		["the to-do daemon's folder", ".local/state/to-do", "core.git/config"],
+	])(
+		"keeps %s read-only, since a program outside every fence acts on what stands there",
+		(_what, entry, inside) => {
+			const kept = join(place.home, entry);
+
+			expect(pairs("--ro-bind")).toContain(kept);
+			expect(pairs("--bind")).not.toContain(kept);
+			expect(foldersMadeFirst(place.home), "made before the fence").toContain(
+				kept,
+			);
+			expect(
+				fenceRefusesWrite(join(kept, inside), place),
+				"pi's own write tool is let in",
+			).toBe(true);
+		},
+	);
+
+	it("keeps the delivery watch's clone read-only and the ledger beside it writable, since a session's word that a finding is fixed rewrites it", () => {
+		const watch = join(place.home, ".local/state/cadence");
+		const clone = join(watch, "core.git");
+
+		expect(pairs("--ro-bind")).toContain(clone);
+		expect(pairs("--ro-bind"), "the watch's folder whole").not.toContain(watch);
+		expect(foldersMadeFirst(place.home), "made before the fence").toContain(
+			clone,
+		);
+		expect(
+			fenceRefusesWrite(join(clone, "config"), place),
+			"pi's own write tool is let into the clone",
+		).toBe(true);
+		expect(
+			fenceRefusesWrite(join(watch, "findings.jsonl"), place),
+			"the ledger beside the clone is closed too",
+		).toBe(false);
+	});
+
+	// Not a close, and the one loss the entry was shaped to spare: the
+	// ledger goes read-only with the folder, which the list says beside
+	// the entry.
+	it("keeps the watch's whole folder read-only, the ledger with it, where a link stands at its clone's name", () => {
+		const watch = join(place.home, ".local/state/cadence");
+		const clone = join(watch, "core.git");
+		const warned = vi
+			.spyOn(process, "emitWarning")
+			.mockImplementation(() => undefined);
+		try {
+			const linked = fenceArgs(
+				place,
+				diskWith(place.home, ["src", ".cache", ".local"], [clone]),
+			);
+			const readOnly = linked.flatMap((arg, at) =>
+				arg === "--ro-bind" ? [linked[at + 1]] : [],
+			);
+
+			expect(readOnly).toContain(watch);
+			expect(readOnly).not.toContain(clone);
+			expect(
+				warned.mock.calls.map(([words]) => String(words)),
+				"said, naming the link and what is closed",
+			).toContain(
+				`pi-fence: ${clone} is a link, so ${watch}, the folder that holds it, is read-only to commands in its place, and what the link leads to is not kept`,
+			);
+		} finally {
+			warned.mockRestore();
+		}
+	});
+
 	// Not a close: what the link leads to is bound nowhere and stays as
 	// writable as it was, which the list says beside the entry.
 	it("keeps every cache read-only where a link stands at the shell's cache, and binds nothing where it leads", () => {

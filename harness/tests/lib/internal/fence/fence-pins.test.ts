@@ -62,6 +62,14 @@ const TO_DO = ".local/state/to-do";
 /** Where the desktop shell caches the code it compiled, in a home folder. */
 const SHELL_CACHE = ".cache/quickshell";
 
+/**
+ * A command that takes the folder `at` away, by removing it or moving
+ * it aside, and lays a link to `to` at its name. `ln` alone makes its
+ * link inside a folder that stands, which says nothing of the name.
+ */
+const linkedOver = (at: string, to: string) =>
+	`rm -rf ${at}; mv ${at} ${at}.aside; ln -sT ${to} ${at}`;
+
 describe.skipIf(bwrap === undefined)(
 	"what a fenced command can move above what the fence closes",
 	() => {
@@ -172,7 +180,7 @@ describe.skipIf(bwrap === undefined)(
 			// daemon's followed, and the home's whole state bound read-only.
 			expect(fenced(`rm -r ${agents}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${agents}`),
+				fenced(linkedOver(agents, `${home}/.ssh`)),
 				"a link laid in its place",
 			).toBe(false);
 			expect(lstatSync(agents).isDirectory(), "still a folder").toBe(true);
@@ -204,7 +212,7 @@ describe.skipIf(bwrap === undefined)(
 			// Its own name: a link there would have both units write through it.
 			expect(fenced(`rm -r ${pains}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${pains}`),
+				fenced(linkedOver(pains, `${home}/.ssh`)),
 				"a link laid in its place",
 			).toBe(false);
 			expect(lstatSync(pains).isDirectory(), "still a folder").toBe(true);
@@ -243,7 +251,7 @@ describe.skipIf(bwrap === undefined)(
 				false,
 			);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${readers}`),
+				fenced(linkedOver(readers, `${home}/.ssh`)),
 				"a link laid in its place",
 			).toBe(false);
 			expect(lstatSync(readers).isDirectory(), "still a folder").toBe(true);
@@ -281,7 +289,7 @@ describe.skipIf(bwrap === undefined)(
 			);
 			expect(fenced(`rm -r ${clone}`), "the clone removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/src ${clone}`),
+				fenced(linkedOver(clone, `${home}/src`)),
 				"a link laid in the clone's place",
 			).toBe(false);
 			expect(fenced(`mv ${watch} ${state}/moved`), "its holder moved").toBe(
@@ -328,7 +336,7 @@ describe.skipIf(bwrap === undefined)(
 				false,
 			);
 			expect(
-				fenced(`ln -sfn ${home}/src ${folder}`),
+				fenced(linkedOver(folder, `${home}/src`)),
 				"a link laid in the folder's place",
 			).toBe(false);
 			expect(lstatSync(folder).isDirectory(), "still a folder").toBe(true);
@@ -353,7 +361,7 @@ describe.skipIf(bwrap === undefined)(
 			// The folder's own name, which nothing but this entry closes.
 			expect(fenced(`rm -r ${portal}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${portal}`),
+				fenced(linkedOver(portal, `${home}/.ssh`)),
 				"a link laid in the folder's place",
 			).toBe(false);
 			expect(lstatSync(portal).isDirectory(), "still a folder").toBe(true);

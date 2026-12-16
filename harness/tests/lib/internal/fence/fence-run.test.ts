@@ -358,6 +358,41 @@ describe("refusing to run where the fence can't hold", () => {
 		}
 	});
 
+	// The Mac's profile is read from the same mounts, so what Linux
+	// keeps read-only deeper in the home's state it keeps too, by a
+	// path's rule where Linux has a mount: the path itself from writes,
+	// and each folder above it from being moved with it.
+	it("keeps what programs outside every fence act on in the home's state from writes on a Mac too, and the folders above from being moved", () => {
+		const state = join(home, ".local/state");
+		const kept = [
+			"pain-points",
+			"sense-reader",
+			"cadence/core.git",
+			"to-do",
+		].map((entry) => join(state, entry));
+		for (const path of kept) mkdirSync(path, { recursive: true });
+		const made = fenceRunText(asking(join(base, "plain")), {
+			env: {},
+			home,
+			platform: "darwin",
+			sandboxExec: "/usr/bin/sandbox-exec",
+			treesRoot: join(base, "trees"),
+		});
+		if (!("text" in made)) throw new Error(JSON.stringify(made));
+		const lines = made.text.split("\n");
+
+		for (const path of kept) {
+			expect(lines, `${path} is kept from writes`).toContain(
+				`(deny file-write* (subpath "${path}"))`,
+			);
+		}
+		for (const above of [state, join(state, "cadence")]) {
+			expect(lines, `${above} can't be moved away`).toContain(
+				`(deny file-write-unlink (literal "${above}"))`,
+			);
+		}
+	});
+
 	const onEither = (folder: string, platform: "linux" | "darwin") =>
 		fenceRunText(
 			{ kind: "fence", folder, words: ["true"] },
@@ -424,6 +459,22 @@ describe("refusing to run where the fence can't hold", () => {
 			".local/state/portal",
 			["linux", "darwin"],
 		],
+		[
+			"what the pains' listener keeps",
+			".local/state/pain-points",
+			["linux", "darwin"],
+		],
+		[
+			"the marks the readers of outside sources keep",
+			".local/state/sense-reader",
+			["linux", "darwin"],
+		],
+		[
+			"the clone of core the delivery watch keeps",
+			".local/state/cadence/core.git",
+			["linux", "darwin"],
+		],
+		["the to-do daemon's folder", ".local/state/to-do", ["linux", "darwin"]],
 	] as const) {
 		for (const platform of platforms) {
 			it(`refuses a folder inside ${what}, on ${platform}`, () => {
