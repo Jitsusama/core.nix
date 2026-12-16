@@ -1,13 +1,16 @@
 # shellcheck shell=bash
 # Checks the quest backup reads the settings its module writes, and that
-# the file holds what two accounts were told: one on a machine that keeps
-# every sign of Joel at it, and one on a machine that keeps none.
+# the file holds what two accounts were told: one that names a machine and
+# an identity, on a machine that keeps every sign of Joel at it, and one
+# that names only a remote and a recipient, on a machine that keeps none.
 #
-# The program refuses a key it doesn't read with 78 before it does
-# anything (src/settings.rs). So the first account's own command is asked
-# what a restore would bring, in a home that holds nothing, and has to get
-# as far as finding that none of the identities it was told of is there,
-# which it says with 64 and only once the settings read.
+# The program refuses a key it doesn't read, or a value of the wrong kind,
+# with 78 before it does anything (src/settings.rs). So each account's own
+# command is asked what a restore would bring, in a home that holds
+# nothing, and has to get as far as finding that no identity it was told
+# of is there, which it says with 64 and only once the settings read. The
+# first is asked with a shared flag before the command, where the kit
+# takes one, so the command names its settings wherever the word stands.
 #
 # usage: reads-the-settings-it-is-given.sh <watched command> <unwatched command>
 set -euo pipefail
@@ -26,26 +29,36 @@ fail() {
 
 # The settings file a command's wrapper names.
 settings_of() {
-  grep -o '/nix/store/[^ ]*-quest-backup\.json' "$1/bin/quest-backup" | head -n 1
+  grep -o '/nix/store/[^ ]*-quest-backup\.json' "$1/bin/quest-backup" | head -n 1 || true
 }
 
-status=0
-"$watched/bin/quest-backup" restore --from another --dry-run 2> "$work/said" || status=$?
-cat "$work/said"
-[ "$status" -eq 64 ] || fail "a dry run ended $status, not 64 as one with no identity does"
-grep -q 'nothing here can open the chain' "$work/said" \
-  || fail "a dry run didn't get as far as looking for an identity"
+# A dry run of a restore by the command given, typed as the words after it,
+# which must read its settings and find no identity.
+reads_its_settings() {
+  local command=$1 status=0
+  shift
+  "$command/bin/quest-backup" "$@" 2> "$work/said" || status=$?
+  cat "$work/said"
+  [ "$status" -eq 64 ] || fail "a dry run ended $status, not 64 as one with no identity does"
+  grep -q 'nothing here can open the chain' "$work/said" \
+    || fail "a dry run didn't get as far as looking for an identity"
+}
 
-told='.remote == "https://git.example/someone/quests.git" and .machine == "a-machine"
-  and .recipients == ["age1someone"] and .identities == ["/nowhere/age/tpm.txt"]
+reads_its_settings "$watched" --color never restore --from another --dry-run
+reads_its_settings "$unwatched" restore --from another --dry-run
+
+told='.remote == "https://git.example/someone/quests.git"
+  and .recipients == ["age1someone"]
   and (.repository | endswith("/quest-backup/quests.git"))
   and (.here.call | length) == 1'
 file=$(settings_of "$watched")
 [ -n "$file" ] || fail "the watched account's command names no settings"
-jq -e "$told"' and .here.mark == "someone-at-the-machine"
+jq -e "$told"' and .machine == "a-machine" and .identities == ["/nowhere/age/tpm.txt"]
+  and .here.mark == "someone-at-the-machine"
   and (.here.seen | endswith("/rhythm/seen"))' "$file" > /dev/null \
   || fail "an account that keeps every sign isn't told what it named, or a sign"
 file=$(settings_of "$unwatched")
 [ -n "$file" ] || fail "the unwatched account's command names no settings"
-jq -e "$told"' and (.here | has("mark") or has("seen") | not)' "$file" > /dev/null \
-  || fail "an account that keeps no sign is told a mark or minutes nothing writes"
+jq -e "$told"' and .machine == null and .identities == []
+  and (.here | has("mark") or has("seen") | not)' "$file" > /dev/null \
+  || fail "an account that names no machine and keeps no sign is told one, or a mark or minutes nothing writes"

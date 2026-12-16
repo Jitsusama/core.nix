@@ -104,7 +104,16 @@ EOF
   *) ;;
 esac
 
-mode=$1
+# A word that names no way a run ended is refused before anything is
+# read or kept: what was pushed is news once, to the run that finds it.
+mode=${1:-}
+case ${mode} in
+  failed | succeeded | waited | left | stopped) ;;
+  *)
+    echo "notice.sh: say failed, succeeded, waited, left or stopped, not ${mode:-nothing}" >&2
+    exit 64
+    ;;
+esac
 if [[ ${mode} == stopped ]]; then
   if [[ ${SERVICE_RESULT:-} != success || ${EXIT_CODE:-} != exited ]]; then
     exit 0
@@ -362,8 +371,5 @@ case ${mode} in
       passes "The quest backup works again" "Backed up again at ${at}."
     fi
     ;;
-  *)
-    echo "notice.sh: say failed, succeeded, waited, left or stopped, not $1" >&2
-    exit 64
-    ;;
+  *) ;;
 esac

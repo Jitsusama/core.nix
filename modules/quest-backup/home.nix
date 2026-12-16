@@ -9,8 +9,11 @@
 #     identities = [ "${config.xdg.configHome}/age/tpm.txt" ];
 #   };
 #
-# With no remote, nothing runs. Each machine backs itself up; work moving
-# between them is a restore, which merges rather than replacing:
+# With no remote, nothing runs. Only the machine's home realm is backed up:
+# the quests and memory the harness keeps for a further realm the machine
+# joins, under realms/<name>, go nowhere, since a realm's records cross to
+# another's remote by nobody's say here. Each machine backs itself up; work
+# moving between them is a restore, which merges rather than replacing:
 #
 #   quest-backup restore --from <machine> --dry-run
 #   quest-backup restore --from <machine> --quest QEST-... --replace
@@ -119,7 +122,7 @@
 #   restored from it.
 # - "The quest backup failed": nothing has landed for two hours, and the
 #   log says why (journalctl --user -u quest-backup, or
-#   ~/.local/logs/quest-backup on a Mac, which says so at every failed
+#   ~/Library/Logs/quest-backup.log on a Mac, which says so at every failed
 #   run). A run that's refused or can't push leaves everything as it was,
 #   keeps the bundles that did land, and the next one tries again.
 {
@@ -173,11 +176,13 @@ let
   keepsMinutes = config.systemd.user.services ? rhythm;
 
   # The command, told its settings, for the account to back up by hand and
-  # to restore. Any other word reaches the program as it's given, which
-  # says what to try.
+  # to restore. The settings follow the line wherever one of the two words
+  # stands, since the kit takes --json, --format and --color before a
+  # command as after it. Any other line reaches the program as it's given,
+  # which says what to try.
   configured = pkgs.writeShellScriptBin "quest-backup" ''
-    case "''${1:-}" in
-      back-up | restore) exec ${lib.getExe package} "$1" --config ${settings} "''${@:2}" ;;
+    case " $* " in
+      *" back-up "* | *" restore "*) exec ${lib.getExe package} "$@" --config ${settings} ;;
       *) exec ${lib.getExe package} "$@" ;;
     esac
   '';
@@ -216,7 +221,7 @@ let
   # (src/cli/mod.rs), which failed at nothing. A Mac keeps no count of
   # them, so one left at a prompt there holds the hourly runs unsaid.
   backUpOnMac = pkgs.writeShellScript "quest-backup-hourly" ''
-    ${backUp} || [ $? -eq 75 ] || /usr/bin/osascript -e ${lib.escapeShellArg "display notification \"See ~/.local/logs/quest-backup.\" with title \"${failed}\""}
+    ${backUp} || [ $? -eq 75 ] || /usr/bin/osascript -e ${lib.escapeShellArg "display notification \"See ~/Library/Logs/quest-backup.log.\" with title \"${failed}\""}
   '';
 in
 {
@@ -224,9 +229,14 @@ in
     remote = lib.mkOption {
       description = ''
         The address of the git repository every machine pushes its chain
-        to, each on a branch of its own. Null runs nothing.
+        to, each on a branch of its own. Null runs nothing. It carries no
+        credential, since it is written to the store and handed to git on
+        its command line: the hourly run never asks, so the account's git
+        signs in, by a credential helper or a key. Whoever else can push
+        there can't open or forge a bundle, but can hold a machine's
+        branch, which that machine's run then stops at and says.
       '';
-      type = lib.types.nullOr lib.types.str;
+      type = lib.types.nullOr (lib.types.strMatching ".+");
       default = null;
       example = "https://git.example/someone/quests.git";
     };
@@ -252,7 +262,9 @@ in
     machine = lib.mkOption {
       description = ''
         The machine, as its branch is named. Null asks the machine its
-        host name at each run, which on a Mac can change with the network.
+        host name at each run. A Mac's can change with the network, and a
+        run under a new name sends the whole chain again to a branch of
+        that name, so a Mac has to name itself.
       '';
       type = lib.types.nullOr lib.types.str;
       default = null;
@@ -261,24 +273,26 @@ in
       description = ''
         The local repository the backup keeps its history and its chain
         in. A machine that moves it starts a new chain, and sends the
-        remote all of it again.
+        remote all of it again. A path systemd hands on as one word: no
+        space, quote, backslash, `%`, `$` or `;`.
       '';
-      type = lib.types.str;
+      type = lib.types.strMatching "/[^[:space:]%$;'\"\\\\]+";
       default = "${dataHome}/quest-backup/quests.git";
       defaultText = lib.literalExpression ''"''${config.xdg.dataHome}/quest-backup/quests.git"'';
     };
     calendar = lib.mkOption {
       description = ''
-        When a Linux machine's hourly run starts, as a systemd calendar. On
-        the minute, with no delay drawn, since one machine runs it and has
-        nobody to spread out from, and off the hour's turn, when most hourly
-        timers start: on 7 December 2026 a run took 39 s of processor as the
-        hour turned, on top of another hourly job's 68 s, and Joel's apps
-        waited past their bar. A machine repository that knows its other
-        timers names a minute none of them starts on.
+        When a Linux machine's hourly run starts, as a systemd calendar of
+        one minute of every hour. On the minute, with no delay drawn, since
+        one machine runs it and has nobody to spread out from, and off the
+        hour's turn, when most hourly timers start: on 7 December 2026 a run
+        took 39 s of processor as the hour turned, on top of another hourly
+        job's 68 s, and Joel's apps waited past their bar. The default is a
+        minute no timer of core's starts on. A machine repository that
+        knows its other timers names a minute none of them starts on.
       '';
-      type = lib.types.str;
-      default = "*-*-* *:28:00";
+      type = lib.types.strMatching ''\*-\*-\* \*:[0-5][0-9]:00'';
+      default = "*-*-* *:26:00";
     };
   };
 
@@ -287,6 +301,14 @@ in
       {
         assertion = cfg.recipients != [ ];
         message = "jitsusama.quest-backup names a remote but no recipient, so nothing could open a bundle.";
+      }
+      {
+        assertion = isLinux || cfg.machine != null;
+        message = "jitsusama.quest-backup names no machine on a Mac, whose host name can change with the network: a run under a new name would send the whole chain again to another branch.";
+      }
+      {
+        assertion = builtins.match "[a-z+]+://[^/@]*:[^/@]*@.*" cfg.remote == null;
+        message = "jitsusama.quest-backup's remote carries a credential, which the store and git's command line would show to every account: name the address alone and let the account's git sign in.";
       }
     ];
     # Without both signs only a call says Joel is there, so a checkpoint
@@ -299,12 +321,14 @@ in
     home.packages = [ configured ];
 
     # Hourly, since the records change a few files at a time and an hour is
-    # the most work a lost laptop should cost.
+    # the most work a lost laptop should cost. Its log is where a Mac keeps
+    # an account's logs, a folder there before the job is: launchd makes no
+    # folder for a log, and a job whose log it can't open never starts.
     launchd.agents.quest-backup = lib.mkIf isDarwin {
       enable = true;
       config =
         let
-          log = "${config.home.homeDirectory}/.local/logs/quest-backup/quest-backup.log";
+          log = "${config.home.homeDirectory}/Library/Logs/quest-backup.log";
         in
         {
           ProgramArguments = [ "${backUpOnMac}" ];
@@ -320,6 +344,10 @@ in
       Unit = {
         Description = "Back up the quest records";
         OnFailure = [ "quest-backup-failed.service" ];
+        # A switch leaves a run going, and the next hour's starts on the new
+        # program: one restarted part way drops the piece it was sending and
+        # begins its tries again.
+        X-RestartIfChanged = false;
       };
       Service = {
         # Started once it runs, rather than once it ends as a oneshot is: on

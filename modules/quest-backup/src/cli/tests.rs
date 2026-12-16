@@ -1,6 +1,8 @@
 //! The command line's tests, in a file of their own since with the code they
 //! passed 800 lines.
 
+use std::fs::{File, TryLockError};
+
 use serde_json::json;
 
 use super::*;
@@ -346,7 +348,9 @@ fn test_a_back_up_nobody_asked_for_leaves_the_hour_to_another_still_running_afte
 
     // Neither done, which the notice reads as a backup that landed, nor a
     // failure; and a run that gets the lock at the last has its tries'
-    // waits and as long again left of the unit's two hours.
+    // waits and as long again left of the unit's two hours. The four
+    // tries and the two hours are home.nix's, which its check
+    // quest-backup-yields-the-processor holds to these numbers.
     assert_eq!(code, LEFT_TO_ANOTHER.code());
     assert_eq!(fake.backed_up.len(), 0);
     assert_eq!(fake.slept.iter().sum::<u64>(), 600);
@@ -354,7 +358,7 @@ fn test_a_back_up_nobody_asked_for_leaves_the_hour_to_another_still_running_afte
     assert!(
         600 + 2 * tries < 2 * 3600,
         "the waits take {} s",
-        600 + tries
+        600 + 2 * tries
     );
     drop(held);
 }

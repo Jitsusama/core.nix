@@ -2,6 +2,7 @@
 # folder's; its opening comment says what each kind of check proves.
 {
   account,
+  bareDarwin,
   bareNixos,
   compilesForMacos,
   holds,
@@ -13,8 +14,9 @@
   ...
 }:
 let
-  # An account that names a remote, on a machine that keeps every sign of
-  # Joel at it, and the same account on one that keeps none.
+  # An account that names a remote and all beside it, on a machine that
+  # keeps every sign of Joel at it and on a Mac; and one that names only a
+  # remote and a recipient, on a machine that keeps no sign.
   named = {
     imports = [ self.homeModules.quest-backup ];
     jitsusama.quest-backup = {
@@ -31,6 +33,18 @@ let
   ]);
   unwatched = account (bareNixos [
     self.nixosModules.workstation
+    {
+      home-manager.users.someone = {
+        imports = [ self.homeModules.quest-backup ];
+        jitsusama.quest-backup = {
+          remote = "https://git.example/someone/quests.git";
+          recipients = [ "age1someone" ];
+        };
+      };
+    }
+  ]);
+  mac = account (bareDarwin [
+    self.darwinModules.workstation
     { home-manager.users.someone = named; }
   ]);
   unnamed = account (bareNixos [
@@ -92,15 +106,19 @@ onLinux {
   # with no delay drawn to carry it onto another timer's, and catching up
   # on an hour slept through. On 7 December it took 39.0 s of CPU in 54.7 s
   # as the hour turned, uncapped, and his apps waited past their bar
-  # (home.nix). An account that names no remote gets nothing. That the cap
-  # takes hold only a run on a machine shows.
+  # (home.nix). The timer is one the account's timers start, and what it
+  # starts is the program's back-up, told its settings and four tries more,
+  # whose waits the unit's two hours hold (src/cli/tests.rs counts them
+  # against those two numbers); a switch leaves a run going. An account
+  # that names no remote gets nothing. That the cap takes hold only a run
+  # on a machine shows.
   quest-backup-yields-the-processor =
     let
       unit = watched.systemd.user.services.quest-backup.Service;
       timer = watched.systemd.user.timers.quest-backup.Timer;
     in
     holds "quest-backup-yields-the-processor"
-      "The quest backup may take more than one core, weighs as much as a unit that names no weight, runs outside background.slice, is timed for other than one minute of every hour or with a delay drawn at random, misses an hour slept through, or runs for an account that names no remote."
+      "The quest backup may take more than one core, weighs as much as a unit that names no weight, runs outside background.slice, is timed for other than one minute of every hour or with a delay drawn at random, misses an hour slept through, has a timer nothing starts, runs other than a back-up told its settings with four tries more inside two hours, is restarted by a switch, or runs for an account that names no remote."
       (
         unit.CPUQuota or null == "100%"
         && unit.CPUWeight or 100 < 100
@@ -108,6 +126,11 @@ onLinux {
         && builtins.match ''\*-\*-\* \*:[0-5][0-9]:00'' timer.OnCalendar != null
         && !timer ? RandomizedDelaySec
         && timer.Persistent
+        && watched.systemd.user.timers.quest-backup.Install.WantedBy == [ "timers.target" ]
+        && lib.hasInfix "/bin/quest-backup back-up --config /nix/store/" (toString unit.ExecStart)
+        && lib.hasSuffix "-quest-backup.json --retries 4" (toString unit.ExecStart)
+        && toString unit.RuntimeMaxSec == "2h"
+        && !watched.systemd.user.services.quest-backup.Unit.X-RestartIfChanged
         && !(unnamed.systemd.user.services ? quest-backup)
         && !(unnamed.systemd.user.timers ? quest-backup)
       );
@@ -123,7 +146,13 @@ onLinux {
   # too, and the notice reads it as that: read as a failure it rings while a
   # checkpoint sent by hand goes up, and as a success it says the backup
   # works again when nothing has landed. A Mac's hourly script is held to
-  # the same status, since it rings for any other (home.nix).
+  # the same status, since it rings for any other (home.nix), and a Mac's
+  # account is evaluated to see that its job runs that script and logs
+  # where a Mac keeps logs, with no unit of Linux's beside it.
+  #
+  # The unit is tied to its notice: a failure starts the unit that says so,
+  # every stop runs the notice with the state folder and then the
+  # repository, and neither can fail the run.
   #
   # The signs of Joel at the machine are held to what their own modules
   # keep: the mark to the file swayidle-away makes and the minutes to the
@@ -146,11 +175,23 @@ onLinux {
       waits = "77";
       left = "75";
       unit = watched.systemd.user.services.quest-backup.Service;
+      says = watched.systemd.user.services.quest-backup-failed.Service;
+      job = mac.launchd.agents.quest-backup.config;
+      kept = "%S/quest-backup ${watched.jitsusama.quest-backup.repository}";
     in
     holds "nothing-heavy-backs-up-in-joels-day"
-      "swayidle-away or rhythm no longer keep the mark and the minutes where the quest backup is told they are; or an account that keeps both is warned it keeps none, or one that keeps neither isn't; or its unit calls a failure the status a run that waits for Joel to be away exits with, or the one a run that left the hour to another backup does, or its notice reads another status as either, or a Mac's hourly script rings for the second."
+      "swayidle-away or rhythm no longer keep the mark and the minutes where the quest backup is told they are; or an account that keeps both is warned it keeps none, or one that keeps neither isn't; or its unit calls a failure the status a run that waits for Joel to be away exits with, or the one a run that left the hour to another backup does, or its notice reads another status as either, or a Mac's hourly script rings for the second; or a failure or a stop no longer runs the notice with the state folder and the repository; or a Mac's job runs other than its hourly script, logs outside ~/Library/Logs, or has a unit of Linux's."
       (
-        lib.hasInfix "here=\${XDG_RUNTIME_DIR:?}/${mark}\n" swayidleAway
+        watched.systemd.user.services.quest-backup.Unit.OnFailure == [ "quest-backup-failed.service" ]
+        && lib.hasPrefix "-/nix/store/" (toString unit.ExecStopPost)
+        && lib.hasSuffix "/bin/quest-backup-notice stopped ${kept}" (toString unit.ExecStopPost)
+        && lib.hasSuffix "/bin/quest-backup-notice failed ${kept}" (toString says.ExecStart)
+        && lib.length job.ProgramArguments == 1
+        && lib.hasSuffix "-quest-backup-hourly" (lib.head job.ProgramArguments)
+        && lib.hasSuffix "/Library/Logs/quest-backup.log" job.StandardOutPath
+        && job.StandardErrorPath == job.StandardOutPath
+        && !(mac.systemd.user.services ? quest-backup)
+        && lib.hasInfix "here=\${XDG_RUNTIME_DIR:?}/${mark}\n" swayidleAway
         && lib.hasInfix ''.join("rhythm")'' rhythm
         && lib.hasInfix ''seen: state.join("seen")'' rhythm
         && lib.hasInfix ''mark: runtime.join("${mark}")'' rhythm
@@ -171,9 +212,12 @@ onLinux {
 
   # The program reads the settings the module writes, so a setting renamed
   # on one side alone fails here rather than at the next hourly run, and
-  # the file holds what two accounts were told: the remote, the machine,
-  # the recipient and the call program for both, and the mark and the
-  # minutes only for the one whose machine keeps them
+  # the file holds what two accounts were told: the remote, the recipient
+  # and the call program for both; the machine and an identity for the one
+  # that names them and neither for the one that doesn't, whose file is the
+  # one most accounts get; and the mark and the minutes only for the one
+  # whose machine keeps them. Each account's own command reads its file,
+  # the first with a shared flag before the command
   # (reads-the-settings-it-is-given.sh).
   quest-backup-reads-the-settings-it-is-given =
     pkgs.runCommandLocal "quest-backup-reads-the-settings-it-is-given"

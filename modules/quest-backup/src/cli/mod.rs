@@ -12,7 +12,6 @@
 //! something broke; config when its settings can't be used; and usage
 //! when the line can't be run as given.
 
-use std::fs::{File, TryLockError};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -22,7 +21,7 @@ use terminal_kit::{Context, Ending, Environment, Exit, Failure, Help};
 use crate::away;
 use crate::backup::{Outcome, describe};
 use crate::chain::{Limits, Plugins, open_chain};
-use crate::error::{Doing, Error, Result};
+use crate::error::{Error, Result};
 use crate::places::Places;
 use crate::presence::Presence;
 use crate::publish::Remote;
@@ -33,6 +32,9 @@ use crate::run::Tools;
 use crate::scratch::Scratch;
 use crate::settings::Settings;
 use crate::system::{Clocks, local_time, short_hostname, stamp};
+
+mod lock;
+use lock::{locked, locked_once_free};
 
 /// How long a run waits before each try again at a remote out of reach, in
 /// minutes, the last kept for any retry past them. The first is for a
@@ -672,7 +674,17 @@ fn run_restore(
         Path::to_owned,
     );
     let restored = {
-        let _lock = locked(&settings.repository, true).map_err(|error| broke(&error))?;
+        // A backup holds the lock through its tries' waits, most of an hour
+        // at the longest, so a restore that waits says what it waits for.
+        let mut lock = locked(&settings.repository, false).map_err(|error| broke(&error))?;
+        if lock.is_none() {
+            say(
+                context,
+                &format!("{} a backup is running; waiting for it to end", stamp()),
+            );
+            lock = locked(&settings.repository, true).map_err(|error| broke(&error))?;
+        }
+        let _lock = lock;
         let scratch = Scratch::new().map_err(|error| broke(&error))?;
         backend
             .open_chain(
@@ -746,42 +758,6 @@ fn answer(context: &Context, facts: &Value) {
         // As `say`: a pipe that has gone away has nobody left to tell.
         let _ = context.answer(facts);
     }
-}
-
-/// The lock every run of this repository takes, held while the file
-/// returned lives, or None when another run holds it and this one wasn't
-/// to wait. It keeps a restore from landing while a backup is reading the
-/// stores.
-fn locked(repo: &Path, wait: bool) -> Result<Option<File>> {
-    let parent = repo.parent().unwrap_or(Path::new(""));
-    std::fs::create_dir_all(parent).doing(|| format!("making {}", parent.display()))?;
-    let name = repo.file_name().unwrap_or_default().to_string_lossy();
-    let path = repo.with_file_name(format!("{name}.lock"));
-    let locking = || format!("locking {}", path.display());
-    let lock = File::create(&path).doing(locking)?;
-    if wait {
-        lock.lock().doing(locking)?;
-        return Ok(Some(lock));
-    }
-    match lock.try_lock() {
-        Ok(()) => Ok(Some(lock)),
-        Err(TryLockError::WouldBlock) => Ok(None),
-        Err(TryLockError::Error(error)) => Err(error).doing(locking),
-    }
-}
-
-/// The lock, once the backup holding it ends, or None when it still holds
-/// it after `ANOTHER_ENDS_WITHIN`.
-fn locked_once_free(repo: &Path, backend: &mut impl Backend) -> Result<Option<File>> {
-    let mut waited = Duration::ZERO;
-    while waited < ANOTHER_ENDS_WITHIN {
-        backend.sleep(ANOTHER_LOOKED_AT_EVERY);
-        waited += ANOTHER_LOOKED_AT_EVERY;
-        if let Some(lock) = locked(repo, false)? {
-            return Ok(Some(lock));
-        }
-    }
-    Ok(None)
 }
 
 /// The branch a machine's chain is pushed to.
