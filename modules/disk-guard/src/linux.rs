@@ -427,6 +427,13 @@ pub fn pressure(proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
     })
 }
 
+/// Whether `error`, from reading a file of a supply that was listed,
+/// says the supply has left since: its file is gone, or it was open
+/// as its device went, which the kernel answers as no such device.
+pub fn supply_left(error: &io::Error) -> bool {
+    error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ENODEV)
+}
+
 /// Where power comes from, by the supplies in `/sys/class/power_supply`.
 /// Supplies scoped to a device, such as a mouse's battery, say nothing
 /// about the machine. A battery's status can read Discharging while the
@@ -442,9 +449,6 @@ pub fn pressure(proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
 /// any other reason fails the reading, which then says nothing new.
 pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
     let read = |path: PathBuf| fs::read_to_string(path).map(|text| text.trim().to_owned());
-    let left = |error: &io::Error| {
-        error.kind() == io::ErrorKind::NotFound || error.raw_os_error() == Some(libc::ENODEV)
-    };
     let (mut batteries, mut online, mut charges) = (0, false, Vec::new());
     for supply in fs::read_dir(supplies)? {
         let supply = supply?.path();
@@ -453,7 +457,7 @@ pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
         }
         let kind = match read(supply.join("type")) {
             Ok(kind) => kind,
-            Err(error) if left(&error) => continue,
+            Err(error) if supply_left(&error) => continue,
             Err(error) => return Err(error),
         };
         if kind == "Battery" {
