@@ -11,6 +11,8 @@ import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+	keepFaultRoad,
+	LEFT_FOR_MS,
 	sayUntold,
 	type UntoldPass,
 } from "../../../extensions/mesh-workflow/peer/own-landed.ts";
@@ -191,6 +193,44 @@ describe("a change found on trunk that nobody said landed", () => {
 	});
 });
 
+// Where review_offer merge failed of a change and the shell let that
+// one merge through, the untold landing says so, so a tool that
+// fails often is counted as the tool's to mend.
+describe("a change merged in the shell after the tool's merge of it failed", () => {
+	const paths = () => ({ paths: { looks: join(root, "mesh", "looks") } });
+
+	it("is said untold, by the tool's fault", async () => {
+		merged();
+		keepFaultRoad(paths() as never, {
+			owner: "Acme",
+			repo: "widgets",
+			number: 7,
+		});
+		const { pass, landings } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toMatchObject([
+			{ ref: "widgets#7", untold: true, byFault: true },
+		]);
+	});
+
+	it("marks no change but the one that was let through", async () => {
+		merged();
+		keepFaultRoad(paths() as never, {
+			owner: "acme",
+			repo: "widgets",
+			number: 8,
+		});
+		const { pass, landings } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toHaveLength(1);
+		expect(landings[0]).not.toHaveProperty("byFault");
+	});
+});
+
 describe("a queued change whose landing a session kept a line for", () => {
 	it("is said with that line where the session has ended, and the note goes", async () => {
 		merged();
@@ -229,13 +269,19 @@ describe("a queued change whose landing a session kept a line for", () => {
 		expect(queuedIn(queuedFile(QUEUER))).toEqual([NOTE]);
 	});
 
-	it("is said by a later pass once that session has ended", async () => {
+	// Each judging reads the machine's landings and every session's
+	// notes, so a change left to a session that still runs isn't read
+	// again each tick: that session settles its note every five minutes.
+	it("is said by a later pass once that session has ended, five minutes on", async () => {
 		merged();
 		keepQueuedIn(queuedFile(QUEUER), [NOTE]);
 		await sayUntold(passing([READER, QUEUER]).pass);
+		const soon = passing([READER]);
 		const later = passing([READER]);
 
-		await sayUntold(later.pass);
+		await sayUntold({ ...soon.pass, now: NOON + LEFT_FOR_MS - 1 });
+		expect(soon.landings, "not read again so soon").toEqual([]);
+		await sayUntold({ ...later.pass, now: NOON + LEFT_FOR_MS });
 
 		expect(later.landings.map((one) => one.person)).toEqual([
 			"Try the count on the home page.",

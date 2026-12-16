@@ -20,6 +20,9 @@ pub mod forge;
 pub mod lender;
 pub mod serve;
 
+#[cfg(test)]
+mod tests;
+
 use serde::{Deserialize, Serialize};
 
 /// How many [`Lent`]s wait between a lend and its reader at most, at each
@@ -31,7 +34,11 @@ pub const BACKLOG: usize = 4;
 /// with no key command in it, and the key that command printed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Hands {
-    /// What may be lent, as a lend file says it.
+    /// What may be lent, as a lend file says it: read as the object
+    /// its lender wrote ([`crate::heard::word`]), so a map of the name
+    /// the library keeps for a word's text is that map, and never
+    /// whatever lend the text under it would read as.
+    #[serde(deserialize_with = "crate::heard::word")]
     pub lend: serde_json::Value,
     /// The header's value its budget's requests carry.
     pub key: Key,

@@ -43,7 +43,7 @@ mod failures;
 mod help;
 use budgets::budgets;
 use cut::cut_command;
-use failures::{broke, held, running, stopped, unread, wrote};
+use failures::{broke, held, running, stopped, unimported, unread, wrote};
 pub use help::help;
 
 /// The config the home module renders, found the way the module puts it.
@@ -720,7 +720,8 @@ fn show(context: &Context, config: &Config, collection: bool) -> Result<(), Fail
 }
 
 /// `import`: reads everything new into the history while the daemon isn't
-/// running, and says how much it holds.
+/// running, and says how much it holds, with how many logs and folders
+/// the read passed over where it wasn't whole.
 fn import(context: &Context, config: &Config) -> Result<(), Failure> {
     no_own_form(context, "import")?;
     let _lock = held(config)?;
@@ -731,7 +732,7 @@ fn import(context: &Context, config: &Config) -> Result<(), Failure> {
     };
     let began = std::time::Instant::now();
     crate::daemon::harness(&history, config);
-    crate::daemon::catch_up(&history, config).map_err(unread)?;
+    let passed_over = crate::daemon::catch_up(&history, config).map_err(unimported)?;
     let turns: i64 = history
         .db
         .query_row("SELECT COUNT(*) FROM turns", [], |row| row.get(0))
@@ -741,10 +742,22 @@ fn import(context: &Context, config: &Config) -> Result<(), Failure> {
         return answer(
             context,
             "spend-watch.import/1",
-            json!({"turns": turns, "read_seconds": seconds}),
+            json!({"turns": turns, "read_seconds": seconds, "passed_over": passed_over}),
         );
     }
-    wrote(context.say(&format!("{turns} turns held, read in {seconds:.1} s.\n")))
+    wrote(context.say(&imported(turns, seconds, passed_over)))
+}
+
+/// What an import says to a person of its read: the turns the history
+/// holds, how long the read took, and how many logs or folders it
+/// passed over, where it passed over any.
+fn imported(turns: i64, seconds: f64, passed_over: u64) -> String {
+    let short = match passed_over {
+        0 => String::new(),
+        1 => " 1 log or folder couldn't be read and was passed over.".to_owned(),
+        some => format!(" {some} logs or folders couldn't be read and were passed over."),
+    };
+    format!("{turns} turns held, read in {seconds:.1} s.{short}\n")
 }
 
 #[cfg(test)]

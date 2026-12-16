@@ -18,6 +18,7 @@ import {
 	withoutLanding,
 } from "../../../lib/internal/session/landings.ts";
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
+import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
 import {
 	isOwnOnMeshAsk,
@@ -80,7 +81,7 @@ import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
 import { ledBy, type MeshState } from "./mesh.ts";
-import { askAboutThisQuests } from "./own-landed.ts";
+import { askAboutThisQuests, keepFaultRoad } from "./own-landed.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -205,6 +206,9 @@ export function onBus(m: MeshState, f: Handing) {
 				if (m.peer) askAboutThisQuests(m, m.peer.session, true);
 			}
 		});
+		// A merge let through in the shell after the tool's failed is said
+		// untold by the net, and marked so it counts as the tool's fault.
+		onFaultRoadTaken(m.pi.events, (fault) => keepFaultRoad(m, fault));
 		// What it proposes is kept per quest, so show_person keeps it off
 		// the person's look list past a rollover (lib/mesh/looks/own-changes.ts).
 		onProposed(m.pi.events, (urls) => keepOwnChanges(m, urls));

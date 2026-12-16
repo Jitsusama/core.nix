@@ -36,6 +36,12 @@
  * merged by a read that didn't ask what it merged as: the first pass
  * after this is laid would otherwise say every merge of the day
  * before, each with nothing to undo it by.
+ *
+ * One road that tells nothing is no session's choice: a merge typed
+ * in the shell after `review_offer merge` failed of it
+ * (lib/internal/session/merge-faults.ts). It is marked beside the
+ * change as its command ends clean and said untold `byFault`, so a
+ * tool that fails often shows as the tool's to mend.
  */
 
 import { existsSync, writeFileSync } from "node:fs";
@@ -44,6 +50,7 @@ import type { sayLanded } from "../../internal/session/landings.ts";
 import { isSaidNoticeKind } from "../../internal/session/notice-kind.ts";
 import type { Queued } from "../../internal/session/queued-notes.ts";
 import { pullOf } from "./github.ts";
+import { proposedKey } from "./own-changes.ts";
 import type { OwnChange, Stands } from "./own-landed.ts";
 
 /** How long past a merge the net waits before it says anything. */
@@ -118,6 +125,40 @@ export function keepJudged(file: string, how: Judged, now: number): boolean {
 	return true;
 }
 
+/** The file that marks a change as merged by the fault road, beside the change's own. */
+function faultFile(file: string): string {
+	return file.replace(/\.json$/, ".fault");
+}
+
+/**
+ * Keep, at `now`, that the one among `changes` at `url` was
+ * merged in the shell after the tool's merge of it failed. Nothing
+ * where none is at `url` or the mark can't be written: the merge is
+ * then said untold without it.
+ */
+export function keepByFault(
+	changes: readonly OwnChange[],
+	url: string,
+	now: number,
+): void {
+	const key = proposedKey(url);
+	const change = changes.find((one) => proposedKey(one.url) === key);
+	if (!change) return;
+	try {
+		writeFileSync(
+			faultFile(change.file),
+			`${JSON.stringify({ v: JUDGED_VERSION, at: now })}\n`,
+		);
+	} catch {
+		// Unwritable now: said untold all the same, uncounted as a fault.
+	}
+}
+
+/** Whether the change `file` keeps was merged by the fault road. */
+export function wentByFault(file: string): boolean {
+	return existsSync(faultFile(file));
+}
+
 /** A change on trunk, with how it stands there. */
 export type Landed = OwnChange & { readonly stands: Stands };
 
@@ -148,6 +189,8 @@ export interface Known {
 	readonly label?: string;
 	/** Whether a landing of it is kept on this machine. */
 	readonly said: boolean;
+	/** Whether it was merged in the shell after the tool's merge of it failed. */
+	readonly byFault?: boolean;
 	/** The note a session kept of queueing it, and whether that session still runs. */
 	readonly note?: { readonly note: Queued; readonly kept: boolean };
 }
@@ -208,7 +251,12 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.note === undefined) {
 		return {
 			judged: "untold",
-			landing: { ...landing, person: UNTOLD_LINE, untold: true },
+			landing: {
+				...landing,
+				person: UNTOLD_LINE,
+				untold: true,
+				...(known.byFault ? { byFault: true as const } : {}),
+			},
 		};
 	}
 	const { person, noticeKind, undo } = known.note.note;

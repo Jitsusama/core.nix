@@ -72,10 +72,12 @@ UNLISTED = "0b01-unlisted"
 BEGINS_NONE = "this node was started to begin no session again after a boot"
 # What the shell's journal says where the boot before kept no place for any window.
 NO_PLACES = "the boot before this one kept no places, so this start reopens none by itself"
-# Reopen Them All, as the launcher lists it: in Now, where the sessions to reopen wait on
-# him. Agents lists them under Cells' Ended, which its daemon serves and the list leaves out.
+# Reopen Them All, as the launcher lists it: in Now, in For You's Needs You, where the
+# sessions to reopen wait on him. Agents lists them under Cells' Ended, which its daemon
+# serves and the list leaves out.
 REOPEN_ALL = (
-    "collection:on\u203aon:waitingOnYou\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
+    "collection:on\u203aon:waitingOnYou\u203aon:waitingOnYou:menu:needs"
+    "\u203aagents:to-reopen\u203averb:agents:to-reopen:all"
 )
 # What each ostiole that runs says of itself, a line each: the real Ostiole keeps a file
 # under the login's runtime folder for as long as it runs (modules/portal's stands.rs).

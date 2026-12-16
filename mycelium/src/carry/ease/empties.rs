@@ -318,6 +318,29 @@ fn takers(here: &Here, reading: &Reading, any: bool) -> Vec<Machine> {
         .collect()
 }
 
+/// Why no machine was there to take a session from `here`. Where none
+/// it hears of would take one whatever a look reads ([`takes_from`]),
+/// its node may carry to none, and the rule a carry goes by is said,
+/// since no reading is then why. Where one would, none of those has
+/// space by facts fresh enough to place by, and that is said.
+fn takes_none(here: &Here) -> String {
+    let name = here.name;
+    if here
+        .machines
+        .iter()
+        .any(|machine| takes_from(here, machine))
+    {
+        return format!(
+            "no machine {name}'s node may carry to has space by facts fresh enough to place by"
+        );
+    }
+    format!(
+        "{name}'s node may carry to no machine it hears of: a carry goes only to one that \
+         says what it is, and is the person's own or a worker that says it takes carries \
+         and that this node names to ease onto"
+    )
+}
+
 /// Where a carry would take `cell` from `here`, of `takers`, or why it
 /// stays, going as `unpaced` has it. Where machines were set aside
 /// before `takers`, `aside` says why. A carry of it on its way is
@@ -372,10 +395,7 @@ fn goes_to(
         Choice::Carry { to, .. } => Ok(to),
         // It says nothing of the session, and of no machine left out
         // or set aside: none was there to take one.
-        Choice::Nothing { why } if why.is_empty() => Err(format!(
-            "no machine {}'s node may carry to has room by facts fresh enough to place by",
-            here.name
-        )),
+        Choice::Nothing { why } if why.is_empty() => Err(takes_none(here)),
         Choice::Nothing { why } => Err(why),
         // No sleep is chosen for a carry.
         Choice::Sleep { .. } => Err(format!("a sleep was chosen where {who}'s carry was asked")),

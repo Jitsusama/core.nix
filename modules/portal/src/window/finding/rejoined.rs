@@ -37,7 +37,7 @@
 //! and a node that still held the cell of a session that had quit
 //! gave words for one, which read as that session begun again
 //! (2026-12-15). It is neither that nor a join made again: a
-//! session's wait ends at its while as with no join made, and a
+//! session's wait ends at its minute as with no join made, and a
 //! join lost is waited on.
 //!
 //! A cell he said to close from this window is waited for at no
@@ -73,7 +73,7 @@ use terminal_kit::layout::cut;
 
 use super::super::{Ended, Window, hears};
 use super::NAMED;
-use super::buffers::{ESC, Looked};
+use super::buffers::{ESC, Looked, Stood};
 use crate::cell::Joined;
 use crate::cells::{self, Cell};
 use crate::modes::Mode;
@@ -181,6 +181,8 @@ pub(in crate::window) struct Rejoins {
     /// the line counts no more: those above among them, once the
     /// node says they ended.
     pub(super) looked: Looked,
+    /// The ends of buffers behind him that the row is yet to say.
+    pub(in crate::window) ends: Stood,
     waited: Option<Waited>,
     closed: Option<(Vec<String>, Instant)>,
     /// The waits that began lately, each by its cell's address.
@@ -199,6 +201,7 @@ impl Default for Rejoins {
         Self {
             lapsed: Vec::new(),
             looked: Looked::default(),
+            ends: Stood::default(),
             waited: None,
             closed: None,
             begun: Vec::new(),

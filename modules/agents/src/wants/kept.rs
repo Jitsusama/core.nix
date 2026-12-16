@@ -25,6 +25,16 @@
 //! again, half a day at most. Only what a record serves is kept, so
 //! no line the daemon holds back and no secret's ask is in the file.
 //!
+//! The line a reply ends on offers no answers, and is the commonest
+//! ask there is: unheard, it is served taking his own words, so more
+//! can be said to it than Put It Off. His words to one are never
+//! steered as an answer, which the harness refuses for a want that
+//! offered none. Where its session says the line again they go as the
+//! talk they are, his words alone and dated when he gave them: the
+//! harness then ends the want as a line he typed does, and counts
+//! them from when he wrote them. Where it says the line no more they
+//! go under the header, as an answer to a question does.
+//!
 //! His answer is held in this daemon's memory alone, never in the
 //! file: a program he runs may write there, and an answer read from
 //! it would be handed to a session as his with no press of his. So a
@@ -148,13 +158,16 @@ struct Stood {
 }
 
 /// Which way an answer owed is in the node's hands: as an answer to
-/// the ask its session says again, as words to a session that asks
-/// it no more, or not at all, how its last handing went being heard.
+/// the ask its session says again, as his words alone to a session
+/// that says again a line offering no answers, as words under the
+/// header to a session that asks it no more, or not at all, how its
+/// last handing went being heard.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Out {
     #[default]
     No,
     Answer,
+    Said,
     Words,
 }
 
@@ -218,6 +231,23 @@ fn same(kept: &Value, made: &Value) -> bool {
     id(kept) == id(made) && kept["sum"] == made["sum"] && raised(kept) == raised(made)
 }
 
+/// Whether two records of one ask show him the same: its kind, its
+/// line, its whole question, whether any of it is held back, the
+/// answers it offers and whether he may type words of his own. The
+/// daemon's own two records of one presence always do where their
+/// sums meet, one reading making both. An entry laid in the file
+/// states its sum and its words apart, so it can carry a real line's
+/// sum over other words; an answer he gave to those is none to what
+/// the session says (the security desk, 2026-12-16).
+fn shows_alike(kept: &Value, made: &Value) -> bool {
+    ["wants", "said", "whole", "asked", "withheld"]
+        .iter()
+        .all(|part| kept[*part] == made[*part])
+        && ["choices", "own"]
+            .iter()
+            .all(|part| kept["answers"][*part] == made["answers"][*part])
+}
+
 impl Stood {
     /// Whether his answer is still owed its session: given, and not
     /// yet taken for it by the node.
@@ -231,17 +261,25 @@ impl Stood {
     fn flying(&self, now_ms: i64) -> bool {
         let given = match self.out {
             Out::No => return false,
-            Out::Answer => GIVEN_AGAIN_MS,
+            Out::Answer | Out::Said => GIVEN_AGAIN_MS,
             Out::Words => WORDS_AGAIN_MS,
         };
         self.tried_at.is_some_and(|tried| now_ms - tried < given)
     }
 
     /// Whether his answer may go as words: one to a question, which
-    /// tells its session something. One to a gate would be a leave no
-    /// gate checked.
+    /// tells its session something, and his own words to a line that
+    /// says it is blocked and offered no answers. One to a gate would
+    /// be a leave no gate checked.
     fn wordable(&self) -> bool {
-        self.record["wants"] == "question"
+        self.record["wants"] == "question" || own_words(&self.record).is_some()
+    }
+
+    /// His own words, where they are his answer to a line that offers
+    /// no answers: what goes to its session alone, as he wrote them.
+    fn said_alone(&self) -> Option<&str> {
+        let own = self.answer.as_ref()?["other"].as_str()?;
+        own_words(&self.record).map(|_| own)
     }
 
     /// Whether his answer, a yes to an approval, is past the time one
@@ -296,15 +334,16 @@ impl Kept {
             .collect();
         // Each answer the daemon before this one held and gave no
         // session is said once, so a reader of the journal counts it;
-        // written back as lost, it is said by no later start.
+        // written back as lost, it is said by no later start. What it
+        // names is quoted, the file being one another hand may write.
         let lost = read.iter().filter(|(_, anew)| *anew);
         lines.extend(lost.map(|(one, _)| {
             format!(
-                "agents: the person's answer to what {} asked at {} was lost when the \
-                 daemon that held it stopped, before its session got it: it is asked of \
-                 them again, saying so",
-                one.address,
-                one.record["since"].as_str().unwrap_or("")
+                "agents: his answer to what {} asked at {} was lost when the daemon that \
+                 held it stopped, before its session got it: it is asked of him again, \
+                 saying so",
+                quoted(&one.address),
+                quoted(one.record["since"].as_str().unwrap_or(""))
             )
         }));
         let kept = Self {
@@ -480,10 +519,12 @@ impl Kept {
     /// Where his answer is owed it, the answer is marked to hand the
     /// node now (`to_give`), unless it was handed within
     /// `GIVEN_AGAIN_MS` or the node holds something for its address
-    /// that isn't heard of yet. One whose answer was lost with a
+    /// that isn't heard of yet: as an answer, or, to a line that
+    /// offers none, as his words alone. One whose answer was lost with a
     /// daemon is found by what it says as well, and says so on, having
     /// no answer to hand. It is let go instead, with a line, where the
-    /// ask under that id says otherwise now, his words being to the
+    /// ask under that id says otherwise now, or shows him otherwise
+    /// than what was kept did (`shows_alike`), his words being to the
     /// other, and where it is a yes past `YES_STANDS_MS`. Where the
     /// node took his answer and this is another raising, or says
     /// otherwise, it is another ask and the answer is let go unsaid.
@@ -521,7 +562,7 @@ impl Kept {
             });
             return None;
         };
-        let reworded = one.record["sum"] != record["sum"];
+        let reworded = one.record["sum"] != record["sum"] || !shows_alike(&one.record, record);
         if reworded {
             one.lost_at = None;
         }
@@ -551,7 +592,8 @@ impl Kept {
                 .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
             if due && !busy {
                 one.tried_at = Some(now_ms);
-                one.out = Out::Answer;
+                let alone = one.said_alone().is_some();
+                one.out = if alone { Out::Said } else { Out::Answer };
             }
             return None;
         };
@@ -608,7 +650,8 @@ impl Kept {
     /// (`asked` makes what is kept say the raising made); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
     /// for nothing, as what stands beside it does (`also`), the oldest
-    /// ask first as the records come. One of either whose answer went
+    /// ask first as the records come, one that offers no answers taking
+    /// his own words (`own_words`). One of either whose answer went
     /// with a daemon says when he gave it (`answeredAt`, the name the
     /// file gives that moment), so its row tells him he answered and
     /// is asked again.
@@ -642,6 +685,9 @@ impl Kept {
             if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
+                if let Some(own) = own_words(&record) {
+                    record["answers"] = own;
+                }
                 if let Some(at) = one.lost_at {
                     record["answeredAt"] = json!(at);
                 }
@@ -701,7 +747,10 @@ impl Kept {
     /// anew. It names no raising, so it goes with the count the
     /// session's ask says now (wants.rs's `answer_of`). One marked for
     /// a session that asks it no more (`settled`) is a talk of the
-    /// words `worded` makes, which is no answer to anything.
+    /// words `worded` makes, which is no answer to anything. His own
+    /// words to a line that offers no answers, said again, are a talk
+    /// of those words alone that says when he gave them (`at`), which
+    /// the daemon dates the steer by (main.rs's `kept_steer`).
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -720,6 +769,12 @@ impl Kept {
                     let text = worded(&one.record, answer);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
+                if let Some(own) = one.said_alone().filter(|_| one.out == Out::Said) {
+                    // Nothing of the daemon's beside them, so nothing a
+                    // program wrote reads as his, and dated as his.
+                    let at = answer["at"].as_i64().map(clock::text_of);
+                    ask = json!({"ask": "talk", "address": one.address, "text": own, "at": at});
+                }
                 Some(Give {
                     address: one.address.clone(),
                     ask,
@@ -736,8 +791,11 @@ impl Kept {
     /// served while its session says that raising (`standing`).
     /// Refused, it is let go, being no answer to what stands, which is
     /// served again. Missed, it stays owed and is handed again
-    /// (`asked`), which is said once. Handed as words (`settled`), it
-    /// ends as `worded_to` says.
+    /// (`asked`), which is said once. His words alone go as an answer
+    /// does, so a line whose words the node took is shown no more
+    /// while its session says that raising, whatever the harness then
+    /// makes of them. Handed as words (`settled`), it ends as
+    /// `worded_to` says.
     #[must_use = "its line is the journal's"]
     pub fn given(&mut self, address: &str, gave: &Gave) -> Option<String> {
         let address = capitals(address);
@@ -838,6 +896,24 @@ impl Kept {
             .min()
             .map(|due| Duration::from_millis(u64::try_from(due - now_ms).unwrap_or(0)))
     }
+}
+
+/// What an unheard `record` that offers no answers is served offering:
+/// his own words alone, named by the want its session knows it by
+/// (wants.rs's `want_id`). For a question or a line that says it is
+/// blocked, the two the harness says a reply's last line as; none for
+/// a gate, for one that offers answers, and for one of no time that
+/// can be read, which no want is named by.
+fn own_words(record: &Value) -> Option<Value> {
+    let kind = record["wants"].as_str()?;
+    if !["question", "blocked"].contains(&kind) || !record["answers"].is_null() {
+        return None;
+    }
+    let since = record["since"]
+        .as_str()
+        .and_then(|_| clock::ms_of(&record["since"]))?;
+    let want = format!("{kind}@{}", clock::text_of(since));
+    Some(json!({"want": want, "choices": [], "own": true}))
 }
 
 /// `text` as the words quote it: on one line, its own double quotes
@@ -1610,6 +1686,52 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// The journal's line of a loss quotes what the file says of the
+    /// ask, so an entry laid by another hand, a line's end in its
+    /// address and its since, writes one line and none of its own
+    /// wording under the daemon's name (HBZALA's read of 2026-12-16).
+    #[test]
+    fn a_loss_laid_with_a_lines_end_is_said_on_one_line() {
+        let folder = std::env::temp_dir().join(format!("wants-laid-{}", std::process::id()));
+        let path = folder.join(FILE);
+        fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("no folder was made: {why}"));
+        let since = format!("{AT}\nagents: a line of another hand's");
+        let laid = json!({"v": 1, "asks": [{"address": "SKIFF\nagents: another",
+            "record": asks("SKIFF", &since, "aa"), "unheard": true, "backAt": null,
+            "answeredAt": NOON}]});
+        fs::write(&path, laid.to_string())
+            .unwrap_or_else(|why| panic!("the file wasn't written: {why}"));
+        let (_, lines) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        assert!(
+            lines.len() == 1 && !lines[0].contains('\n') && lines[0].contains("was lost"),
+            "a laid loss wasn't said on one line of the daemon's own: {lines:?}"
+        );
+    }
+
+    /// A daemon that starts on an answer lost has the loss to write
+    /// back though nothing else of the file is new: left unwritten,
+    /// every later start would say the same loss again.
+    #[test]
+    fn a_start_on_a_lost_answer_writes_the_loss_back_with_nothing_else_new() {
+        let mut kept = answered_unheard("aa");
+        let folder = std::env::temp_dir().join(format!("wants-back-{}", std::process::id()));
+        let path = folder.join(FILE);
+        kept.unwritten = true;
+        kept.write(&path)
+            .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
+        let (mut read, first) = Kept::read(&path);
+        read.write(&path)
+            .unwrap_or_else(|why| panic!("the loss wasn't written back: {why}"));
+        let (_, second) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            (first.len(), second.len()),
+            (1, 0),
+            "a loss read at a start wasn't written back by that start: {first:?} {second:?}"
+        );
+    }
+
     /// As many asks as are kept at most, of S0 on, each a millisecond
     /// after the last.
     fn the_most() -> Vec<Value> {
@@ -2026,6 +2148,246 @@ mod tests {
         assert!(
             words(&kept, NOON + 80_000).is_some(),
             "quiet for its time once no more held, it was told nothing"
+        );
+    }
+
+    /// The record wants.rs makes of a line of `kind` that offers no
+    /// answers, as the harness says the line a reply ended on.
+    fn line_of(kind: &str) -> Value {
+        let mut asked = asks("SKIFF", AT, "aa");
+        asked["wants"] = json!(kind);
+        asked["asked"] = json!("Which key do I use?");
+        asked["answers"] = Value::Null;
+        asked
+    }
+
+    /// SKIFF's line of `kind` kept, its session gone unheard and his
+    /// own words to it kept two milliseconds past noon.
+    fn worded_unheard(kind: &str) -> Kept {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[line_of(kind)], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("{kind}@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        kept
+    }
+
+    /// The line a reply ends on offers no answers, and is the commonest
+    /// ask there is: with its session unheard nothing could be said to
+    /// it but Put It Off (a gap read on main, 2026-12-16). Unheard, it
+    /// is served taking his own words; heard, it stays as made, its row
+    /// having a session to talk to.
+    #[test]
+    fn an_unheard_line_that_offers_no_answers_takes_his_own_words() {
+        for kind in ["question", "blocked"] {
+            let mut kept = Kept::default();
+            let made = [line_of(kind)];
+            let heard = served(&mut kept, &made, Heard::Unheard, NOON);
+            assert_eq!(
+                heard,
+                made.to_vec(),
+                "a {kind} its session says wasn't served as made"
+            );
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(
+                gone[0]["answers"],
+                json!({"want": format!("{kind}@{AT}"), "choices": [], "own": true}),
+                "an unheard {kind} that offers no answers doesn't take his own words"
+            );
+        }
+        let gate = line_of("approval");
+        let mut undated = line_of("question");
+        undated["since"] = json!("");
+        for (made, why) in [
+            (&gate, "a gate that offers no answers took words"),
+            (&undated, "a line of no time, named by no want, took words"),
+        ] {
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, std::slice::from_ref(made), Heard::Unheard, NOON);
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(gone[0]["answers"], Value::Null, "{why}");
+        }
+    }
+
+    /// His words to a line its session says again go as the talk they
+    /// are: his words alone, dated when he gave them, so the harness
+    /// ends the want as a typed line does and counts them from then.
+    /// An answer steered at a want that offers none is refused by the
+    /// harness, and words under a program's header end no want. Taken,
+    /// the line is shown no more while its session says that raising,
+    /// whatever the harness then does.
+    #[test]
+    fn his_words_to_a_line_said_again_go_alone_dated_when_he_gave_them() {
+        let mut kept = worded_unheard("question");
+        let said = [line_of("question")];
+        let back = served(&mut kept, &said, Heard::Without, NOON + 1_000);
+        assert!(back.is_empty(), "a line he answered was shown: {back:?}");
+        let give = kept.to_give(NOON + 1_000);
+        let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key",
+            "at": crate::clock::text_of(NOON + 2)});
+        assert_eq!(
+            give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
+            vec![&alone],
+            "his words weren't handed alone, as a talk dated when he gave them"
+        );
+        assert_eq!(
+            kept.given("SKIFF", &Gave::Took),
+            None,
+            "words the node took were said in the journal"
+        );
+        for later in [NOON + 2_000, NOON + 86_400_000] {
+            let on = served(&mut kept, &said, Heard::Without, later);
+            assert!(
+                on.is_empty() && kept.to_give(later).is_empty(),
+                "a line whose answer the node took came back, or was handed again: {on:?}"
+            );
+        }
+        let dropped = served(&mut kept, &[], Heard::Without, NOON + 86_401_000);
+        assert_eq!(
+            (dropped.len(), kept.wait(NOON + 86_401_000)),
+            (0, None),
+            "its session asking it no more, something of it was kept"
+        );
+    }
+
+    /// Refused by the node as no talk it takes, his words reached
+    /// nobody: the line stands again and the journal says why.
+    #[test]
+    fn words_refused_for_a_line_said_again_leave_it_standing_and_said() {
+        let mut kept = worded_unheard("blocked");
+        let said = [line_of("blocked")];
+        let _ = served(&mut kept, &said, Heard::Without, NOON + 1_000);
+        assert_eq!(kept.to_give(NOON + 1_000).len(), 1, "nothing was handed");
+        let line = kept
+            .given("SKIFF", &Gave::Refused("no session takes it".to_owned()))
+            .unwrap_or_default();
+        assert!(
+            line.contains("SKIFF") && line.contains("no session takes it"),
+            "the journal doesn't say whose words went nowhere and why: {line}"
+        );
+        let on = served(&mut kept, &said, Heard::Without, NOON + 2_000);
+        assert_eq!(on, said.to_vec(), "the line doesn't stand again");
+    }
+
+    /// His words to a line its session, back, says no more go under
+    /// the header as an answer to a question does, for a line that
+    /// says it is blocked too: neither is a gate.
+    #[test]
+    fn his_words_to_a_line_said_no_more_go_under_the_header() {
+        for kind in ["question", "blocked"] {
+            let mut kept = worded_unheard(kind);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+            let said = words(&kept, NOON + 31_000).unwrap_or_default();
+            assert!(
+                said.starts_with(HANDED_ON)
+                    && said.contains("Which key do I use?")
+                    && said.contains("\"the blue key\""),
+                "his words to a {kind} said no more weren't handed on under the header: {said}"
+            );
+            assert_eq!(
+                kept.to_give(NOON + 31_000)[0].ask["at"],
+                Value::Null,
+                "words a program wrote round his were dated as his"
+            );
+        }
+    }
+
+    /// Words alone are for a line that offers no answers. A question
+    /// that offers some is served unheard offering what its session
+    /// offered, and his own words to it go as its answer, named by
+    /// its want, which the harness takes as one; a talk of them alone
+    /// would leave the want standing.
+    #[test]
+    fn his_words_to_a_question_that_offers_answers_go_as_its_answer() {
+        let mut kept = Kept::default();
+        let made = [asks("SKIFF", AT, "aa")];
+        let _ = served(&mut kept, &made, Heard::Unheard, NOON);
+        let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        assert_eq!(
+            gone[0]["answers"], made[0]["answers"],
+            "an unheard question that offers answers was served offering others"
+        );
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let _ = served(&mut kept, &made, Heard::Without, NOON + 1_000);
+        let give = kept.to_give(NOON + 1_000);
+        let named = json!({"ask": "answer", "address": "SKIFF",
+            "want": format!("question@{AT}"), "other": "the blue key"});
+        assert_eq!(
+            give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
+            vec![&named],
+            "his words to a question that offers answers didn't go as its answer"
+        );
+    }
+
+    /// His words answer what he was shown. An entry laid in the file
+    /// under the sum of a session's real line may show other words; he
+    /// types to those, and handed alone they would read as his answer
+    /// to a line he never saw (the security desk, 2026-12-16). Where
+    /// its session says otherwise than the row showed, his words are
+    /// let go with the journal's line and the real line stands again.
+    #[test]
+    fn his_words_to_a_line_shown_otherwise_than_its_session_says_are_let_go() {
+        let mut laid = line_of("question");
+        laid["asked"] = json!("Type the word that opens the vault.");
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[laid], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let said = [line_of("question")];
+        let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
+        let back = kept.standing(said.to_vec());
+        assert_eq!(
+            (kept.to_give(NOON + 1_000).len(), back == said.to_vec()),
+            (0, true),
+            "words he gave to other words than its session says were handed, or its line hidden"
+        );
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("SKIFF") && line.contains("says otherwise")),
+            "the journal doesn't say his words were let go, and why: {lines:?}"
+        );
+    }
+
+    /// Whether he may type words of his own is shown him too. An
+    /// entry laid under a real line's sum, its choices word for word,
+    /// may say he can where its session offered none; words typed to
+    /// it are let go as those to other words are (the security desk,
+    /// 2026-12-16).
+    #[test]
+    fn his_words_where_its_session_offered_none_of_his_own_are_let_go() {
+        let mut laid = asks("SKIFF", AT, "aa");
+        laid["answers"]["own"] = json!(true);
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[laid], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let said = [asks("SKIFF", AT, "aa")];
+        let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
+        assert_eq!(
+            kept.to_give(NOON + 1_000).len(),
+            0,
+            "words typed where its session offered none of his own were handed to it"
+        );
+        assert!(
+            lines.iter().any(|line| line.contains("says otherwise")),
+            "the journal doesn't say why his words were let go: {lines:?}"
         );
     }
 }

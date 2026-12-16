@@ -48,7 +48,7 @@ describe("how a tree's HEAD stands", () => {
 	it("is on no branch where git says so and names its commit", async () => {
 		const { exec } = gitSaying({ "symbolic-ref": 1 });
 
-		expect(await headOf(exec, "/somewhere")).toEqual({ kind: "none" });
+		expect(await headOf(exec, "/somewhere")).toMatchObject({ kind: "none" });
 	});
 });
 

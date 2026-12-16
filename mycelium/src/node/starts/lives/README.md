@@ -14,8 +14,9 @@ apart from it for its length:
   newest start where no session named that hold: how long after its
   holder held it, and the code its program left with or the signal
   that ended it; the line of its own the book's file says each end
-  by; and the ends held for starts still landing, sixty-four at the
-  most.
+  by; the ends held for starts still landing, sixty-four at the
+  most; and the one look a node started again takes at the holds on
+  its machine that ended untold, read of what each holder kept.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.

@@ -23,6 +23,16 @@ pub(super) fn unread(why: String) -> Failure {
     Failure::new(Exit::Failed, "the history couldn't be read").because(why)
 }
 
+/// pi's logs couldn't be read into the history: this machine's own
+/// sessions couldn't be listed, which is no trouble of the history's,
+/// or the history couldn't take the read.
+pub(super) fn unimported(why: String) -> Failure {
+    if why.starts_with(crate::ingest::OWN_SESSIONS) {
+        return Failure::new(Exit::Failed, "pi's logs couldn't all be read").because(why);
+    }
+    unread(why)
+}
+
 /// Something the daemon does couldn't be done.
 pub(super) fn broke(why: String) -> Failure {
     Failure::new(Exit::Failed, "spend-watch couldn't carry on").because(why)

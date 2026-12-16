@@ -110,16 +110,17 @@
 # read from their keys, then an address a line. A file read over six
 # hours ago, or that doesn't read so, is asked wrongly.
 #
-# Neither machine is taken on trust. The one left and the landing one
-# must both be ready and say `arrives_fenced`, and the landing one must
-# carry no taint whose effect is `never`, say that a carry onto it
-# lays a session's trees, lack nothing a session needs and be neither
-# over nor saturated, read again before each session; where it stops
-# taking arrivals the run stops asking. At work on over half its cores
-# (`cpu.busy`) it is landed on no more for now: the run waits for a
-# carry of its own to come in and reads it again, or, with none out,
-# passes the session over as one a minute may free, and ends 75 where
-# the last time round leaves one so.
+# Neither machine is taken on trust. Both must be ready. The landing
+# one must say `arrives_fenced`, and the one left that or the unit its
+# sessions leave by (`leaves_by`), as the machine a person works at
+# does. The landing one must carry no taint whose effect is `never`,
+# say that a carry onto it lays a session's trees, lack nothing a
+# session needs and be neither over nor saturated, read again before
+# each session; where it stops taking arrivals the run stops asking.
+# At work on over half its cores (`cpu.busy`) it is landed on no more
+# for now: the run waits for a carry of its own to come in and reads
+# it again, or, with none out, passes the session over as one a minute
+# may free, and ends 75 where the last time round leaves one so.
 #
 # Asked with a word it doesn't take, or without two machines and which
 # sessions, it ends 64 and asks nothing. Where a machine is not fit it

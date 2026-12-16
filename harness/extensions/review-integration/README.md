@@ -990,9 +990,27 @@ sent here (the
 A merge made by any other road, as a push, a comment a queue
 reads or the host's own page, is heard by the read of what the
 quest proposed, and said landed as one that told the person
-nothing (the mesh workflow's `peer/own-landed.ts`). Where `review_offer` itself is broken, that leaves a session no
-way to merge there: the person lets the shell's merge through for
-that session with `/guards github-cli off`.
+nothing (the mesh workflow's `peer/own-landed.ts`).
+
+Where the merge fails as its host is asked for it, a fault and not
+a refusal, the session is not left with a finished change and no
+way to land it, nor the person with a guard to type off. By then
+the head, the line for the person, the repository's gate and the
+person's own say have all passed, so the merge says the fault on
+the bus (`lib/internal/session/merge-faults.ts`) and its answer
+gives one command: `gh pr merge` of the change by its page, held
+to that head with `--match-head-commit`. The shell lets that
+command through for that session, once and within five minutes of
+the fault, since the shell holds a merge to its head and not to the
+base the gate read, and the tool refuses a merge whose base has
+moved. Where that command ends clean the landing is then said
+untold with `byFault`, so a tool that fails often is counted as
+the tool's to mend. A refusal opens nothing: not the tool's, and
+not the host's own no, which a merge in the shell would be given
+too. A no is any answer `gh` got from the host but its breaking
+(an `HTTP 5xx`), so a merge queue's refusal, which carries no
+status, is one; a fault is the host giving no answer at all. Nor does a merge held to no whole head,
+or one on a host the shell's rule doesn't hold.
 
 ### Who a Round Asks
 
