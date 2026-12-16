@@ -113,6 +113,7 @@ import {
 import { sharedOnceMade } from "./verbs/shared-where-made.ts";
 import { stageTransition } from "./verbs/stage.ts";
 import { reparent, undo } from "./verbs/structural.ts";
+import { tie, untie } from "./verbs/tie.ts";
 import {
 	treeAdd,
 	treeAdopt,
@@ -532,6 +533,10 @@ async function dispatch(
 			return queueOrder(state, params, false);
 		case "need-add":
 			return needAdd(state, params);
+		case "tie":
+			return tie(state, params);
+		case "untie":
+			return untie(state, params);
 		case "need-remove":
 			return needRemove(state, params);
 		case "budget":

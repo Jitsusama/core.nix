@@ -127,6 +127,7 @@ import {
 	refuse,
 	sessionLogOf,
 } from "./shared.ts";
+import { tiesSaid } from "./tie.ts";
 
 /**
  * Look up the quest that owns the given cwd. Walks the
@@ -587,6 +588,8 @@ function renderShow(
 	const lines: string[] = [];
 	lines.push(`${fm.id}: ${projection.title ?? "(untitled)"}`);
 	lines.push(`  ${saidStanding(fm)}  updated: ${fm.updated}`);
+	const ties = tiesSaid(fm);
+	if (ties) lines.push(`  ties: ${ties}`);
 	if (projection.summary) lines.push(`  summary: ${projection.summary}`);
 	if (projection.purpose) lines.push(`  purpose: ${projection.purpose}`);
 	if (projection.cast.length > 0) {

@@ -6,7 +6,7 @@
 
 import { StringEnum } from "@earendil-works/pi-ai";
 import { Type } from "@sinclair/typebox";
-import { HYPHA_ACTIONS } from "../actions.ts";
+import { HYPHA_ACTIONS, RANK_ACTIONS } from "../actions.ts";
 
 /** The hypha tool's arguments, which pi checks each call against. */
 export const QUEST_PARAMETERS = Type.Object({
@@ -72,15 +72,10 @@ export const QUEST_PARAMETERS = Type.Object({
 			description: "find: active, paused, blocked, concluded or retired.",
 		}),
 	),
-	target: Type.Optional(
-		Type.String({
-			description: "before/after: the hypha to position against.",
-		}),
-	),
 	ref: Type.Optional(
 		Type.String({
 			description:
-				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as inoculate's needs. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
+				"alias-add/remove: comma-separated `type:value` (`github-pr:o/r#1`). need-add/remove: comma-separated, as inoculate's needs. tie/untie: comma-separated `cause:ID`, the cause fuses, nourishes or draws (`nourishes:F0BKO3`); tie with none reads the hypha's web. budget: a provider, `none` or `inherit`; left out, it says which. tree-expand: the zone.",
 		}),
 	),
 	query: Type.Optional(
@@ -219,6 +214,21 @@ export const QUEST_PARAMETERS = Type.Object({
 		Type.Integer({
 			description: "list/find/who: rows to skip, to page with limit.",
 			minimum: 0,
+		}),
+	),
+});
+
+/**
+ * What the name the tool had takes, which no session is shown: the
+ * same arguments, and the acts that ranked one hypha above another
+ * with the hypha they place it against.
+ */
+export const KEPT_PARAMETERS = Type.Object({
+	...QUEST_PARAMETERS.properties,
+	action: StringEnum([...HYPHA_ACTIONS, ...RANK_ACTIONS]),
+	target: Type.Optional(
+		Type.String({
+			description: "before/after: the hypha to position against.",
 		}),
 	),
 });
