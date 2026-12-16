@@ -36,7 +36,8 @@ What a session does with the hold it runs in:
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
 - `unheld.rs`: the parks a harness marked whose holder runs no
-  more, which the node says closed and names once in its log.
+  more, which the node says closed and names once in its log, those
+  one reading finds in one line.
 - `parks.rs`: which sessions are parked here, read once and kept
   until the markers' watch or the node's own mark says they may have
   moved, or a judgement finds that a folder of holds they were read
