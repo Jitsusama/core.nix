@@ -15,6 +15,7 @@
  * a different host supplies its own equivalent.
  */
 
+import type { ThinkingLevel } from "../thinking/index.ts";
 import { type GoneModels, isModelGone, REMEMBERED_GONE } from "./gone.ts";
 import { isModelUnreachable, type ModelRef, rankModels } from "./resolve.ts";
 import { isTold, toldGone, toldMissing } from "./told.ts";
@@ -43,6 +44,13 @@ export interface SideCompletionRequest {
 	/** Told, in words for the person, when the named model can't be asked. */
 	readonly onNotice?: (text: string) => void;
 	readonly signal?: AbortSignal;
+	/**
+	 * How hard the model may think. Left out, pi asks for no thinking,
+	 * which is right for distilling and wrong for a judgement: the light
+	 * model sent 13 of 115 lines wrongly with none and 2 with `low`
+	 * (lib/mesh/line-judge.ts).
+	 */
+	readonly reasoning?: ThinkingLevel;
 }
 
 /** The outcome of a side completion. */
@@ -185,6 +193,9 @@ async function attemptOn(
 				headers: auth.headers,
 				env: auth.env,
 				signal: request.signal,
+				...(request.reasoning === undefined
+					? {}
+					: { reasoning: request.reasoning }),
 			},
 		);
 		const failed = result.stopReason === "error";

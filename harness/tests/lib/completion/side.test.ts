@@ -209,6 +209,38 @@ describe("runSideCompletion against a fake completion backend", () => {
 		expect(result.usage?.totalTokens).toBe(2);
 	});
 
+	it("asks for thinking only where its caller names how hard", async () => {
+		const asked: unknown[] = [];
+		const complete: CompleteSimple = async (_model, _context, options) => {
+			asked.push("reasoning" in options ? options.reasoning : "left out");
+			return {
+				content: [{ type: "text", text: "ok" }],
+				usage: {
+					input: 0,
+					output: 0,
+					cacheRead: 0,
+					cacheWrite: 0,
+					totalTokens: 0,
+					cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+				},
+				stopReason: "end",
+			};
+		};
+
+		await runSideCompletion(
+			registry,
+			{ systemPrompt: "s", prompt: "hi", reasoning: "low" },
+			complete,
+		);
+		await runSideCompletion(
+			registry,
+			{ systemPrompt: "s", prompt: "hi" },
+			complete,
+		);
+
+		expect(asked).toEqual(["low", "left out"]);
+	});
+
 	it("passes a null header through, since pi reads it as suppressing a default", async () => {
 		const suppressing: CompletionRegistry = {
 			getAvailable: () => [glm],
