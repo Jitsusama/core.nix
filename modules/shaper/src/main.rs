@@ -274,7 +274,7 @@ fn sh(words: &[String]) -> Result<String, String> {
 }
 
 /// A device's queues, as `tc -j qdisc show` gives them, read from the
-/// kernel (src/kernel.rs), or nothing when
+/// kernel (src/kernel/), or nothing when
 /// the read says nothing of them, which is said, since a read failing
 /// every time would otherwise leave a queue unrepaired without a word.
 fn queues_of(device: &str) -> Option<String> {

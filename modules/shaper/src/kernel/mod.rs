@@ -436,5 +436,4 @@ fn take(mut read: &[u8], sequence: u32, bodies: &mut Vec<Vec<u8>>) -> io::Result
 }
 
 #[cfg(test)]
-#[path = "kernel_tests.rs"]
 mod tests;
