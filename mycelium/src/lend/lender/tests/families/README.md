@@ -5,5 +5,6 @@ those in `../families.rs`, one file to an area, each a module of
 `families.rs` that shares its helpers:
 
 - `as_written.rs`: a model's request read as it was written. A word
-  of it that can't be read at all costs the request its whole
-  reading.
+  of it that is a map of the one name the JSON library keeps to
+  itself is that map, refused as any other word its lend can't
+  bound.
