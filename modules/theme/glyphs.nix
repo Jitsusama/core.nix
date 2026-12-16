@@ -1860,26 +1860,28 @@ in
     pixels = animals.puppySettling;
   };
   # The puppy's mailbag (Joel, 2026-12-15 19:39Z: "i also think he should have like a
-  # mailbag and follow after the kitty when I move windows"): a satchel, its flap
-  # across its top down to a dark clasp, its side seen at its far end and a loop to
-  # carry it by standing over it, set down on the ledge facing as he does. It's
-  # bigger than a letter both ways (Joel, 2026-12-16 06:19Z: "the mailbag is smaller
-  # than the letters"): its body is 22 pixels by 13, columns 5 to 26 of its square,
-  # under 3 rows of loop, so a letter's 18 by 11 stood behind it is hidden, and its
-  # lip is its near edge at column 5. The icon font's glyph for it is the bag.
+  # mailbag and follow after the kitty when I move windows"): a canvas pack set down on
+  # the ledge facing as he does, its flap dipping to a cream clasp and two letters stood
+  # in its open mouth at its near end. It's bigger than a letter both ways (Joel,
+  # 2026-12-16 06:19Z: "the mailbag is smaller than the letters"; 19:24Z: "the bag on
+  # his back doesn't look great"): 22 pixels across at columns 5 to 26 of its square and
+  # 16 tall with its letters, its body 10 of them, so a letter's 18 by 11 stood behind it
+  # is hidden, and its lip is its near edge at column 5. It's canvas (the shades `c` and
+  # `k`) and not his coat's colour. The icon font's glyph for it is the bag.
   mailbag = {
     glyph = nerd "f0e10";
     console = "b";
     means = "the margin's puppy's mailbag, set down on the ledge";
     pixels = animals.mailbag;
   };
-  # His trot with the bag on: the trot's eight drawings, each with the bag on his
-  # back, the mailbag's own drawing less its loop at columns 10 to 31 and rows 5 to
-  # 17 of his square, behind his head with his tail before it and a girth down his
-  # barrel, so every leg is seen under it; it rides his trunk's dip a row lower in
-  # AOn and COn, as a letter in his mouth does, and nothing else. He comes and goes
-  # in these, so the bag is never seen to appear (Joel, 2026-12-14: "things don't ever just pop into view, I want them to be
-  # brought in").
+  # His trot with his pack on: the trot's eight drawings, each with the pack hung across
+  # his trunk, 19 pixels by 8 at columns 13 to 31 of his square, its top two rows under
+  # his back's line, so his back, his tail and a row of his coat over it stay his own,
+  # his head and ear are before it and his legs are seen under it (Joel, 2026-12-16
+  # 19:24Z: "the bag on his back doesn't look great"). It lags his stride: where his
+  # trunk dips a row (AOn, COn) it stays up, and it comes down a row the drawing after
+  # (BOn, DOn). He comes and goes in these, so the pack is never seen to appear (Joel,
+  # 2026-12-14: "things don't ever just pop into view, I want them to be brought in").
   puppyPostingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1928,20 +1930,21 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingDOn;
   };
-  # Turning about with the bag on: his seat down as he settles, the bag behind his
-  # shoulders, three quarters round, shown as drawn and then mirrored between a stride one way
-  # and a stride the other.
+  # Turning about with his pack on: his seat down as he settles, three quarters round,
+  # the pack's end seen past him on the side his trunk is still on, shown as drawn and
+  # then mirrored between a stride one way and a stride the other.
   puppyPostingAbout = {
     glyph = nerd "f0a43";
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingAbout;
   };
-  # Taking the bag up and setting it down, between the bag stood on the ledge and
-  # the stride he stands in with it on (puppyPostingB). He stands over where it
-  # lies, his column 10 on its near edge, and it comes up his far side, all of him
-  # before it: in A his head is low and the bag 3 rows off the ledge; in B his head
-  # comes up and the bag is 5 rows short of his back. Setting it down is B, then A.
+  # Taking his pack up and setting it down, between the pack laid on the ledge and the
+  # stride he stands in with it on (puppyPostingB). He stands over where it lies, his
+  # column 10 on its near edge, all of him before it: in A his head is low and the pack
+  # lies as it's laid, its letters behind his neck; in B his head comes up and the pack,
+  # shut, is 3 rows short of where he wears it, his legs before it. Setting it down is
+  # B, then A.
   puppyShoulderingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1954,11 +1957,11 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyShoulderingB;
   };
-  # Coming in with the letter somebody waits on already in his jaws and his bag on:
+  # Coming in with the letter somebody waits on already in his jaws and his pack on:
   # puppyCarrying's eight strides, head, jaws and the letter's place as there (column
-  # 10, row 18, and row 19 in AOn and COn), with the bag on his back and its girth
-  # down his barrel as in the puppyPosting stride of the same name. No letter is drawn
-  # in them: it's the ledge's, laid under him.
+  # 10, row 18, and row 19 in AOn and COn), with his pack on as in the puppyPosting
+  # stride of the same name. No letter is drawn in them: it's the ledge's, laid under
+  # him.
   puppyBearingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2007,12 +2010,12 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingDOn;
   };
-  # Getting the bag off with his mouth full: stood as he carries (puppyCarryingB's
-  # head and jaws, the letter at column 10, row 18), the bag slides down his far
-  # side, all of him before it: in A it's 5 rows down his back, in B 10, and the bag
-  # set down on the ledge is 4 rows lower again at the same columns, 10 to 31 of his
-  # square, so it takes its place behind him as he stands and is seen whole as he
-  # steps off. Taking it up with a letter held is B, then A.
+  # Getting his pack off with his mouth full: stood as he carries (puppyCarryingB's
+  # head and jaws, the letter at column 10, row 18), the pack slides down his far side:
+  # in A it's shut and 3 rows down, his legs before it; in B it lies as it's laid, at
+  # columns 10 to 31 of his square with all of him before it, so it takes its place
+  # behind him as he stands and is seen whole as he steps off. Taking it up with a
+  # letter held is B, then A.
   puppyUnslingingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2028,16 +2031,16 @@ in
   # Turning about with both: square to him between a stride one way and a stride the
   # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
   # laid OVER him where that one has it (the middle of its top edge at column 16, row
-  # 19). The bag's end is seen over his head, columns 11 to 20 and rows 2 to 8, clear
-  # of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
+  # 19). The pack's end is seen behind his tail, on the side his trunk is still on and
+  # clear of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
   puppyBearingAbout = {
     glyph = nerd "f0a43";
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingAbout;
   };
-  # His gallop with a letter held and the bag on, for a far way in with somebody
-  # waiting: puppyBolting's legs under puppyBearingA's head, trunk and bag, so the
+  # His gallop with a letter held and his pack on, for a far way in with somebody
+  # waiting: puppyBolting's legs under puppyBearingA's head, trunk and pack, so the
   # letter's place is the carry's (column 10, row 18), and a row lower in B (row 19),
   # where the whole of him is stretched out a row lower as puppyBoltingB is.
   puppyRushingA = {
@@ -2108,8 +2111,8 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyScratchingB;
   };
-  # His gallop with the bag on, for a long way after her (Joel, 2026-12-15 19:39Z:
-  # "follow after the kitty when I move windows"): his head, trunk and bag are
+  # His gallop with his pack on, for a long way after her (Joel, 2026-12-15 19:39Z:
+  # "follow after the kitty when I move windows"): his head, trunk and pack are
   # puppyPostingA's own and only his legs change. A pushes off his hind legs, B is
   # stretched out a row lower, C lands on his forelegs, D gathers all four under him.
   puppyBoltingA = {
@@ -2162,7 +2165,8 @@ in
   # Three quarters round, between a stride and the drawing he turns about in: his
   # head come round to him, his trunk still side on. Plain; with a letter in his
   # jaws, its top edge ending at column 10, row 18, as a stride has it; with his
-  # bag on; and with both.
+  # pack on, its far end on the flank still turned to him, behind his head and tail;
+  # and with both.
   puppyVeering = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2280,10 +2284,10 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppySpringing;
   };
-  # The same four with his bag on, its top a row behind him as he falls, and with
-  # his bag and a letter, its top edge ending at column 10 and at row 21, 17, 21
-  # and 15 in turn; and after each four his gather before the spring, his rump
-  # down under his bag as puppySquatting's is, the letter where he stands with it.
+  # The same four with his pack on, and with his pack and a letter, its top edge ending
+  # at column 10 and at row 21, 17, 21 and 15 in turn; and after each four his gather
+  # before the spring, his rump down under his pack as puppySquatting's is, the letter
+  # where he stands with it.
   puppyPostingDroppingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2353,21 +2357,17 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBounding;
   };
-  # His jump over the gap between two tops with his bag on, as hers is drawn: stretched
+  # His jump over the gap between two tops with his pack on, as hers is drawn: stretched
   # rising, tucked over the top, reaching as he comes down (Joel, 2026-12-16 16:33Z: "the
   # puppy, when moving across windows, needs to jump like the kitty instead of
   # disappearing and reappearing"), with his body in it and not his legs alone (Joel,
   # 2026-12-14, of her: "i don't want any part of her to look stiff when she is moving").
-  # Each is drawn low in its square, ten rows clear over his bag, so what plays it can
-  # lift it as high as her leap goes where a window's top is his own height under the
-  # screen's: his legs are folded or stretched along the last three rows and not hung
-  # under him, the bag is pressed two rows down his back, and his head is dropped a row
-  # or two into his shoulders so it hides no more of the bag than it must. Rising, his
-  # rump and the bag's far end are a row down, his hind legs drive out behind and his
-  # tail streams level. Tucked, he's level, all four legs folded and his chin on his
-  # paws. Reaching, his head, chest and the bag's near end are a row down, his fore legs
-  # out for the far top, his hind legs trailing and his tail up. His ear is flown up in
-  # all three.
+  # Each is his jump as he's drawn with nothing on, under his pack: low in its square, 14
+  # rows clear over him, so what plays it can lift it as high as her leap goes where a
+  # window's top is his own height under the screen's. His legs are folded or stretched
+  # along the last three rows and not hung under him, and the pack rides 2 rows up his
+  # back as he stretches and as he reaches and 3 as he tucks, so its foot stays in his
+  # square, his head and legs before it and his tail over it.
   puppyPostingLeaping = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2386,8 +2386,8 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingReaching;
   };
-  # The same three with a letter in his jaws too, its top edge at row 22, 23 and 24 in
-  # turn, riding his head, which is up under the bag here.
+  # The same three with a letter in his jaws too, its top edge at row 21, 21 and 22 in
+  # turn, riding his head, which is up as he carries here, 11 rows clear over him.
   puppyBearingLeaping = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2406,11 +2406,11 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingReaching;
   };
-  # Him sat side on with his bag on, waiting in sight while she climbs where he can't
+  # Him sat side on with his pack on, waiting in sight while she climbs where he can't
   # follow yet (a dog that waits sits): his head, chest and fore legs as he stands, his
-  # hind end down on its haunch with a paw out under it, his back sloping and his bag
-  # tipped back with it, a row in three, its own ink and no smaller. Sitting down is
-  # half way there; the wag lifts his tail off the ground.
+  # hind end down on its haunch with a paw out under it, his back sloping and his pack
+  # slid down it to rest level on the ground behind his fore legs. Sitting down is half
+  # way there; the wag lifts his tail off the ground.
   puppyPostingSittingDown = {
     glyph = nerd "f0a43";
     console = "d";
@@ -2448,6 +2448,23 @@ in
     console = "d";
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBearingSatWag;
+  };
+  # Sat so and looking up at her as she goes over him (Joel, 2026-12-16 06:19Z: "the
+  # puppy needs more attention on the quality of its animations and natural flow of what
+  # it does"): puppyLookingUp's head on that sit, his nose over his eyes; and with a
+  # letter, that head a row higher, the letter's top edge ending at column 10, row 18, as
+  # it does where he's sat with one.
+  puppyPostingSatLooking = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingSatLooking;
+  };
+  puppyBearingSatLooking = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingSatLooking;
   };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
