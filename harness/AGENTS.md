@@ -34,7 +34,7 @@ a rule covers.
 - `scripts/`: programs run by hand, by `pnpm`, by a user
   service or by the machine: the load check, the sensors, the
   launcher's restore file, `pi-carry`, which mycelium runs to
-  carry a quest to another machine, `pi-room-ask`, which it
+  carry a quest to another machine, `pi-machine-ask`, which it
   runs to file a secret ask a session on another machine sent,
   `pi-recall`, which it runs to answer what sessions on its
   machine wrote,

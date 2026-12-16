@@ -323,7 +323,7 @@ export const NEVER_THROUGH = [
 	"secret-asks",
 	// Joel's refusals of another machine's asks, kept beside the asks: a
 	// fenced command that could write there could lift his no, or hold a
-	// machine to one he never gave (../secrets/room-ask-bounds.ts).
+	// machine to one he never gave (../secrets/machine-ask-bounds.ts).
 	"secret-asks-from",
 	// The compile caches a host and pi's node run outside the fence
 	// (compile-cache-place.ts): emptied with the runtime folder, or a
