@@ -312,7 +312,18 @@ to a pick is not listed as answering you):
     but ...") or ends on a question asks after all, and so does a
     put-off that names you ("nothing until you say go"), waits on
     a yes or says please ("nothing pending approval of the plan")
-    or goes on to another sentence. A reason no mark sets off
+    or goes on to another sentence. The words for a yes are a
+    list: approval, a sign-off, a go-ahead, a green light, an
+    authorisation, a yes and an OK. Known wrong: a put-off on a
+    word it lacks lists no ask. "A decision", "permission" and
+    "allowed" are left off it, being a gate's and a fence's words
+    far more often than a wait on you, and a yes that is somebody's
+    by name is theirs ("the judge's approval"), your own name's
+    included ("until Joel's approval"), since the reader can't tell
+    it from a reviewer's. Each fails quiet: it rings nothing, and
+    takes back no question that stands. A character nobody sees,
+    as a zero-width space in the mark or in "you", changes nothing
+    it reads. A reason no mark sets off
     ("nothing because a peer answered it") takes nothing back, and
     asks only as a put-off does or where it goes on.
   - Only the reply's last line counts, unquoted: a mark with a
@@ -524,6 +535,18 @@ are away. Anything you type withdraws a send-back not yet said. Each
 send-back leaves an `away-settle-first` entry in the session's log,
 which the ask sensor counts apart from the asks that reached you
 (`scripts/ask-sensor.ts`). `PI_SETTLE_FIRST=off` turns it off.
+
+A session its node says was started with no person has nobody for a
+`Needs you:` line to reach, and what it wants is said to no one. Its
+run is sent back once all the same, and never with the words above,
+which promise the line a reader: it is told its line, that no person
+is here, and to decide from what it has, end, or send what it can't
+decide to the cell that asked for the work or to the network. The
+run that answers is never sent back, whatever it ends on, and no
+`away-settle-first` entry is left, since no ask was kept from
+anyone. `PI_SETTLE_FIRST=off` leaves it on. It is not said while the
+person's own machine says they are away, when a run is sent back as
+any other is.
 
 ## When an Approval Panel Goes Unanswered
 

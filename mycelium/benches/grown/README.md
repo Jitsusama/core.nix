@@ -121,7 +121,10 @@ may write, since a node refuses a mesh that one may.
   each minute kept for the person's node to serve, and both the count
   afresh and the one kept are held to two seconds.
 - `bounds.rs`: a measure, its bound and where the bound is from, the
-  table, the count and the result file.
+  table, the count and the result file. Every node of a run is on
+  one machine, so a row is also held to that machine having
+  processors to spare: where it had none the count says so, since
+  what is past its bound there may be the machine's.
 
 ## What It Leaves Out
 

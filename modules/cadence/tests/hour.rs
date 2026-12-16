@@ -1117,9 +1117,9 @@ fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
         .join("data/pi/agentic-harness.pi/quest-workflow/quests");
     fs::create_dir_all(store.join("QEST-1-BARRED/README.md")).expect("a README that is a folder");
     fs::create_dir_all(store.join("QEST-2-BARE")).expect("a folder with no README");
-    fs::write(store.join("notes.txt"), "no quest").expect("a file in the store");
+    fs::write(store.join("notes.txt"), "no hypha").expect("a file in the store");
     let room = store.join("QEST-3-ROOM/attachments");
-    fs::create_dir_all(&room).expect("a quest a room keeps a file of");
+    fs::create_dir_all(&room).expect("a hypha a room keeps a file of");
     fs::write(
         store.join("QEST-3-ROOM/README.md"),
         "---\nid: QEST-3-ROOM\nstatus: active\n---\n# Room\n",
@@ -1133,15 +1133,15 @@ fn a_quest_whose_readme_can_t_be_read_is_said_and_what_is_no_quest_is_not() {
             && said.contains("QEST-1-BARRED/README.md couldn't be read, so what it holds")
             && !said.contains("QEST-2-BARE")
             && !said.contains("notes.txt"),
-        "a README that couldn't be read went unsaid, or a folder or file that is no quest \
+        "a README that couldn't be read went unsaid, or a folder or file that is no hypha \
          was said as one: {said}"
     );
     assert!(
         said.contains(
             "QEST-3-ROOM/attachments/sessions-from-torn.json couldn't be read, so what it \
-             holds of its quest is left out: it holds no record of sessions"
+             holds of its hypha is left out: it holds no record of sessions"
         ),
-        "a machine's file left out of a quest went unsaid: {said}"
+        "a machine's file left out of a hypha went unsaid: {said}"
     );
 }
 

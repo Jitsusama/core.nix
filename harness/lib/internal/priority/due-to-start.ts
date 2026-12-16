@@ -8,12 +8,12 @@
 
 import { homedir } from "node:os";
 import { QUICK_OUTRUN_MS, VM_SETTLE_MS } from "./bounds.ts";
+import type { Where } from "./heavy-walks.ts";
 import { isQuick, type Job } from "./job.ts";
 import type { Kind } from "./needs.ts";
 import { JOINS_FOR_MS, PASS_AFTER_MS } from "./next-turn.ts";
 import { heavyStepAt } from "./queue.ts";
 import { markedStepsOf, valuesAtSteps } from "./step-variable.ts";
-import type { Where } from "./world-walk.ts";
 
 /**
  * The variable a command sets to say when its work is due to start by,

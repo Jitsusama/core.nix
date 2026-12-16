@@ -9,7 +9,10 @@ What `../arrangements.rs` keeps apart from itself:
   replaces; one that stands never lapses; 1024 at the most, or the
   more its file listed at a start, standing and ended together, a
   new one past that taking the place of the
-  one ended longest ago and refused where none is ended; one the file
+  one ended longest ago and refused where none is ended, and ended
+  ones going until 1024 are kept where a start held more; a copy of
+  the file kept aside before the first write after a start that left
+  entries of it out; one the file
   can't take is refused, what stood standing; and each kept, ended
   ones among them, as a record of the kind `arrangement`; one a
   link brought kept with the machine that told it, only where it

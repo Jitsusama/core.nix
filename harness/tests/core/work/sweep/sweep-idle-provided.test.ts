@@ -89,6 +89,23 @@ const sweep = (
 		...more,
 	});
 
+/**
+ * A provider whose release of the tree at `stuck` fails saying the tree
+ * stands and of any other removes it, with the paths it was asked to
+ * release, in order.
+ */
+function standing(stuck: string): { provider: TreeProvider; asked: string[] } {
+	const asked: string[] = [];
+	const provider = elsewhere(undefined, async (held) => {
+		asked.push(held.path);
+		if (held.path === stuck) {
+			throw Object.assign(new Error("it stands"), { treeStands: true });
+		}
+		rmSync(held.path, { recursive: true, force: true });
+	});
+	return { provider, asked };
+}
+
 describe("a provider's snapshot a live session holds", () => {
 	it("goes through its provider once nobody has asked for it in a day, saying whose it was", async () => {
 		const setup = await setUp();
@@ -235,6 +252,55 @@ describe("a provider's snapshot a live session holds", () => {
 		});
 		expect(asked, "asked each run").toBe(2);
 		expect(existsSync(path), "it stands").toBe(true);
+	});
+
+	it("stays when its provider says its keep only waits its turn, is asked again next run, and goes once judged spent", async () => {
+		const setup = await setUp();
+		const path = heldSnapshot(setup, "waiting");
+		const waits = "it waits its turn to be read";
+		const said: (string | undefined)[] = [waits, waits, undefined];
+		let asked = 0;
+		const pacing: TreeProvider = {
+			...elsewhere(undefined),
+			whyKept: async () => {
+				asked += 1;
+				return said[asked - 1];
+			},
+			waitsItsTurn: (why) => why === waits,
+		};
+
+		const first = await sweep(setup, pacing);
+		const second = await sweep(setup, pacing);
+		const third = await sweep(setup, pacing);
+
+		expect(first.kept).toContainEqual({ path, why: waits });
+		expect(second.kept, "said again, not passed over").toContainEqual({
+			path,
+			why: waits,
+		});
+		expect(second.idleProvidedStood, "none passed over").toBe(undefined);
+		expect(asked, "asked each run").toBe(3);
+		expect(third.taken.map((one) => one.path)).toEqual([path]);
+	});
+
+	it("is passed over unasked for a keep its provider says is no wait for a turn", async () => {
+		const setup = await setUp();
+		heldSnapshot(setup, "kept");
+		let asked = 0;
+		const keeping: TreeProvider = {
+			...elsewhere(undefined),
+			whyKept: async () => {
+				asked += 1;
+				return "it holds uncommitted changes";
+			},
+			waitsItsTurn: () => false,
+		};
+
+		await sweep(setup, keeping);
+		const second = await sweep(setup, keeping);
+
+		expect(second.idleProvidedStood, "passed over the second time").toBe(1);
+		expect(asked, "its provider was asked once").toBe(1);
 	});
 
 	it("stays when its provider can't say what it keeps, or isn't loaded", async () => {
@@ -402,33 +468,57 @@ describe("a provider's snapshot a live session holds", () => {
 		expect(records.get(newer)?.going, "the one behind it").toBeUndefined();
 	});
 
-	it("is kept, its record naming its session again, when its provider fails saying the tree stands, and the run takes no more", async () => {
+	it("is kept, its record naming its session again, when its provider fails saying the tree stands, and the run goes on to the one behind it", async () => {
+		// Until this the run took no more: the one left standing is the
+		// oldest, so it was tried first at every run and ended each run's
+		// takes again, for good.
 		const setup = await setUp();
 		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
-		heldSnapshot(setup, "behind");
-		const byPath = (records: ReturnType<typeof setup.memory.recall>) =>
-			[...records].sort((one, two) => (one.path < two.path ? -1 : 1));
-		const before = byPath(setup.memory.recall());
-		let asked = 0;
+		const newer = heldSnapshot(setup, "behind");
+		const before = setup.memory.recall().filter((one) => one.path === older);
+		const { provider, asked } = standing(older);
 
-		const outcome = await sweep(
-			setup,
-			elsewhere(undefined, async () => {
-				asked += 1;
-				throw Object.assign(new Error("it stands"), { treeStands: true });
-			}),
-		);
+		const outcome = await sweep(setup, provider);
 
 		expect(outcome.refused).toEqual([]);
 		expect(outcome.kept).toContainEqual({
 			path: older,
 			why: "its release left it standing: it stands",
 		});
-		expect(asked, "the releases asked").toBe(1);
+		expect(asked, "the releases asked, oldest first").toEqual([older, newer]);
+		expect(outcome.taken.map((one) => one.path)).toEqual([newer]);
 		expect(
-			byPath(setup.memory.recall()),
-			"the records, as before the mark",
+			setup.memory.recall(),
+			"its record, as before the mark, and the other's gone",
 		).toEqual(before);
+	});
+
+	it("rests once its release left it standing, later runs saying so and asking no release of it", async () => {
+		const setup = await setUp();
+		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
+		const { provider, asked } = standing(older);
+
+		await sweep(setup, provider);
+		const second = await sweep(setup, provider);
+
+		expect(asked, "one release across both runs").toEqual([older]);
+		expect(second.kept).toContainEqual({
+			path: older,
+			why: "it rests a day at most, since at an earlier run its release left it standing: it stands",
+		});
+		expect(second.idleProvidedStood, "passed over the second time").toBe(1);
+	});
+
+	it("is tried again, its rest over, once a session has asked for it since and left it a day", async () => {
+		const setup = await setUp();
+		const older = heldSnapshot(setup, "stuck", 3 * DAY_MS);
+		const { provider, asked } = standing(older);
+		await sweep(setup, provider);
+		askedAgo(setup, keyOf("stuck"), 2 * DAY_MS);
+
+		await sweep(setup, provider);
+
+		expect(asked, "a release at each run").toEqual([older, older]);
 	});
 
 	it("refuses its own session while it is being removed, as any other", async () => {

@@ -235,10 +235,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the node's feed names no stop for a page until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'stop: "Stop"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -258,10 +257,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the node's feed names no close for a page until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'close: "Close"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -281,10 +279,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the map wakes a parked cell and parks none until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = ['park: "Park"', 'wake: "Wake"']
 
 # Park is a row of a cell's page in Agents, beside Wake's place for one
 # parked, as the agents daemon serves it for a cell in reach that listens.

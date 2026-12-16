@@ -1088,6 +1088,20 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.notices.waitOutCalls = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = ''
+      Whether a notice that comes while a call is on on this machine waits
+      for the call's end before it's shown, so no card draws over the
+      people Joel is talking with (2026-12-15: "silence the bell in calls
+      for sure"). It stays open where Super+N reaches it, and takes the
+      arrival line once the call is over. A critical one, his safe word
+      and a meeting of his with others that has begun show through the
+      call. Off, every notice shows as it comes, call or none.
+    '';
+  };
+
   options.jitsusama.quickshell.notices.opens = lib.mkOption {
     type = lib.types.enum [
       "next"
@@ -2429,7 +2443,7 @@ in
               // own file (modules/notices), not from here.
               readonly property var notices: ${
                 object {
-                  inherit (config.jitsusama.quickshell.notices) away opens;
+                  inherit (config.jitsusama.quickshell.notices) away opens waitOutCalls;
                   # Whether the arrival line shows anything: the notices
                   # daemon holds each notice back by the reach itself.
                   cards = lib.elem config.jitsusama.quickshell.notices.reach [

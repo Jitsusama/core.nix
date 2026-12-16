@@ -52,6 +52,15 @@ helpers:
   judged inside a minute of the start and told once, one that
   comes back before that draws nothing, and a park the node before
   kept is judged once woken.
+- `not_presenting.rs`: a session whose hold runs a program in
+  which nothing presents, judged inside a minute by a look the
+  node times for it, said in its record with what hangs on it,
+  and told once to its own web in a notice read whole.
+- `works.rs`: that judgement told apart by what the hold's
+  program uses of the processor. One that uses none is judged at
+  45 s and said to stand still; one that works, itself or by what
+  it started, is judged once it has stood still 30 s, and at
+  three minutes whatever it uses, said as still working.
 - `left_unsaid.rs`: what the telling of a session nothing said again
   said untruly or to the session itself: the reason the log gives
   where a session this node can not read is told to nobody, and a
@@ -77,11 +86,15 @@ helpers:
   can't be looked for.
 - `unheld.rs`: a park its harness marked where the node's account
   reads it, whose holder died: its session stands closed, and the
-  log names the hold once; one no hold here wakes, or whose holds
-  can't be listed, stands parked.
+  log names the hold once, the parks one reading finds ended in one
+  line; one no hold here wakes, or whose holds can't be listed,
+  stands parked.
 - `read_once.rs`: which sessions are parked here is read once a
   change: the kinds built after a judgement share one reading, and a
   marker's move has it made again and wakes the sessions' watches.
+  A judgement that finds the holds as they were listed leaves the
+  parks as read; one after a park's holder ended, or over a hold
+  that says no count of its joins, has them read again.
   The node's own mark of a presence it keeps, and the marks it looks
   through as it starts, have it made again too, and nothing is kept
   where no folder is watched or one can't be.

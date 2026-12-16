@@ -5,7 +5,7 @@
  * World's pre-push runs each hook in `pre-push.d`, and the first, its
  * LFS hook, asks `git lfs ls-files OLD NEW` whether the push holds an
  * LFS pointer. That walks every tree `OLD` reaches to leave them out, a
- * whole World tree, and under the machine's load it took over 90
+ * whole heavy tree, and under the machine's load it took over 90
  * minutes for a push of 4 commits touching 5 paths (5 November 2026,
  * 80ECO2), while `git log` over the same range took 1.6 s.
  *
