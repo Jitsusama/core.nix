@@ -243,16 +243,14 @@ describe.skipIf(bwrap === undefined)(
 					`the hook ${hook} laid`,
 				).toBe(false);
 			}
+			// What git would reach the remote by, at the run's next push.
+			const remote = `printf '[core]\\n\\tsshCommand = /x\\n'`;
+			expect(fenced(`${remote} > ${config}`), "a setting written").toBe(false);
+			// From the data folder beside it, where a fenced command may write.
+			const beside = `${share}/other/new`;
 			expect(
-				fenced(`printf '[core]\\n\\thooksPath = /x\\n' > ${config}`),
-				"its settings written",
-			).toBe(false);
-			// Written beside the folder, where a fenced command may write.
-			expect(
-				fenced(
-					`echo x > ${share}/other/new && mv ${share}/other/new ${config}`,
-				),
-				"its settings replaced whole",
+				fenced(`${remote} > ${beside} && mv ${beside} ${config}`),
+				"the settings replaced whole",
 			).toBe(false);
 			expect(fenced(`rm -r ${repository}/hooks`), "its hooks removed").toBe(
 				false,
@@ -282,11 +280,9 @@ describe.skipIf(bwrap === undefined)(
 			expect(fenced(`mv ${folder} ${share}/moved`), "the folder moved").toBe(
 				false,
 			);
-			expect(
-				fenced(linkedOver(folder, `${home}/src`)),
-				"a link laid in the folder's place",
-			).toBe(false);
-			expect(lstatSync(folder).isDirectory(), "still a folder").toBe(true);
+			const linked = linkedOver(folder, `${home}/src`);
+			expect(fenced(linked), "a link laid at the folder's name").toBe(false);
+			expect(lstatSync(folder).isDirectory(), "a folder still").toBe(true);
 			expect(fenced(`cat ${config} ${cleared}`), "what it holds read").toBe(
 				true,
 			);

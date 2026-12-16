@@ -362,13 +362,17 @@ describe("refusing to run where the fence can't hold", () => {
 	// keeps read-only deeper in the home's state it keeps too, by a
 	// path's rule where Linux has a mount: the path itself from writes,
 	// and each folder above it from being moved with it.
-	it("keeps what programs outside every fence act on in the home's state from writes on a Mac too, and the folders above from being moved", () => {
+	it("keeps what programs outside every fence act on in the home's state and data from writes on a Mac too, and the folders above from being moved", () => {
 		const state = join(home, ".local/state");
+		// The quest backup's hourly run asks git of a repository in the
+		// home's data, on a Mac as on Linux.
+		const share = join(home, ".local/share");
 		const kept = [
 			"pain-points",
 			"sense-reader",
 			"cadence/core.git",
 			"to-do",
+			"../share/quest-backup",
 		].map((entry) => join(state, entry));
 		for (const path of kept) mkdirSync(path, { recursive: true });
 		const made = fenceRunText(asking(join(base, "plain")), {
@@ -386,35 +390,11 @@ describe("refusing to run where the fence can't hold", () => {
 				`(deny file-write* (subpath "${path}"))`,
 			);
 		}
-		for (const above of [state, join(state, "cadence")]) {
+		for (const above of [state, join(state, "cadence"), share]) {
 			expect(lines, `${above} can't be moved away`).toContain(
 				`(deny file-write-unlink (literal "${above}"))`,
 			);
 		}
-	});
-
-	// The quest backup's hourly run asks git of a repository in the
-	// home's data, outside every fence, on a Mac as on Linux.
-	it("keeps the folder of the quest backup's repository from writes on a Mac too, and the folder above from being moved", () => {
-		const share = join(home, ".local/share");
-		const kept = join(share, "quest-backup");
-		mkdirSync(kept, { recursive: true });
-		const made = fenceRunText(asking(join(base, "plain")), {
-			env: {},
-			home,
-			platform: "darwin",
-			sandboxExec: "/usr/bin/sandbox-exec",
-			treesRoot: join(base, "trees"),
-		});
-		if (!("text" in made)) throw new Error(JSON.stringify(made));
-		const lines = made.text.split("\n");
-
-		expect(lines, `${kept} is kept from writes`).toContain(
-			`(deny file-write* (subpath "${kept}"))`,
-		);
-		expect(lines, `${share} can't be moved away`).toContain(
-			`(deny file-write-unlink (literal "${share}"))`,
-		);
 	});
 
 	const onEither = (folder: string, platform: "linux" | "darwin") =>
