@@ -248,8 +248,11 @@ fn a_machine_still_on_no_list_two_hours_on_is_printed_as_a_finding() {
     );
     let said = found["findings"][0]["said"].as_str().expect("a finding");
     assert!(
-        said.starts_with("osprey runs at its provider and is on no list of the home realm's node"),
-        "the finding says which machine and whose list: {said}"
+        said.starts_with(
+            "osprey runs at its provider, which names no asker for it, and is on no list of \
+             the home realm's node"
+        ),
+        "the finding says which machine, that no asker is named and whose list: {said}"
     );
 }
 

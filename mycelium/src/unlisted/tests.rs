@@ -239,6 +239,52 @@ fn the_sentence_says_the_counts_and_each_kind_with_its_machines() {
     assert!(!agreed.differs(), "and that is worth no line of its own");
 }
 
+// A machine its provider names no asker for is nobody's the node can
+// name: said so in the hour's line and in its finding, never passed
+// over as though the asker were only left out.
+#[test]
+fn a_machine_its_provider_names_no_asker_for_is_said_so() {
+    let found = Unlisted {
+        at: now().to_string(),
+        provider_running: 2,
+        running_on_no_list: vec![
+            Stray {
+                machine: "osprey".to_owned(),
+                since: ago(3),
+                asker: None,
+            },
+            Stray {
+                machine: "skiff".to_owned(),
+                since: ago(3),
+                asker: Some("pur3w9".to_owned()),
+            },
+        ],
+        ..Unlisted::default()
+    };
+    assert_eq!(
+        said(&found, now()),
+        "the provider reads 2 running, the book names 0; running on no list: \
+         osprey (no asker said, since 09:00Z), skiff (asked by pur3w9, since 09:00Z)",
+        "the one of no asker says so beside the one of an asker"
+    );
+    let due = findings(&found, "home", now());
+    assert!(
+        due[0].said.starts_with(
+            "osprey runs at its provider, which names no asker for it, and is on no list \
+             of the home realm's node, read so each hour since 09:00Z:"
+        ),
+        "the finding says no asker is named: {}",
+        due[0].said
+    );
+    assert!(
+        due[1]
+            .said
+            .starts_with("skiff runs at its provider, asked for by pur3w9, and is on no"),
+        "and the one of an asker reads as it did: {}",
+        due[1].said
+    );
+}
+
 // A read missed, as a unit resting on battery misses them, leaves what
 // was found standing: said then as of when it was read, never as now.
 #[test]
@@ -485,7 +531,7 @@ fn a_read_prints_what_was_found_beside_its_own_words() {
     assert_eq!(
         line["unlisted"]["said"],
         "the provider reads 1 running, the book names 0; \
-         running on no list: osprey (since 10:00Z)",
+         running on no list: osprey (no asker said, since 10:00Z)",
         "and the sentence: {line}"
     );
     let alone = serde_json::to_value(With {
