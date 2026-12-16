@@ -386,21 +386,23 @@ mod tests {
 
     #[test]
     fn o_takes_the_cursor_to_the_selection_s_other_end_and_only_while_selecting() {
-        for begins in ['v', 'V'] {
+        // His editor's O is its o where no block is selected, and
+        // the window selects none.
+        for (begins, o) in [('v', 'o'), ('V', 'o'), ('v', 'O'), ('V', 'O')] {
             let mut modes = normal();
             pressed(&mut modes, &[letter(begins), letter('K')]);
             assert_eq!(
-                pressed(&mut modes, &[letter('o')]),
+                pressed(&mut modes, &[letter(o)]),
                 [Does::OtherEnd],
-                "{begins}"
+                "{begins} {o}"
             );
-            assert_eq!(noted(&modes), [] as [&str; 0], "a note stayed over o");
-            assert!(modes.selects().is_some(), "o ended what {begins} began");
+            assert_eq!(noted(&modes), [] as [&str; 0], "a note stayed over {o}");
+            assert!(modes.selects().is_some(), "{o} ended what {begins} began");
             // A count before it is spent with it, as Vim's takes none.
             assert_eq!(
-                pressed(&mut modes, &[letter('3'), letter('o'), letter('j')]),
+                pressed(&mut modes, &[letter('3'), letter(o), letter('j')]),
                 [Does::OtherEnd, Does::Go(Motion::Down, 1)],
-                "{begins} counted"
+                "{begins} {o} counted"
             );
         }
         // With nothing selected the key is normal's own, as it was.
@@ -570,7 +572,7 @@ mod tests {
             let sent = pressed(&mut modes, &[letter('x')]);
             assert_eq!(sent, [Does::Send(b"x".to_vec())], "after {opens}");
         }
-        // Over a selection neither types: `O` says what it said.
+        // Over a selection neither types: each goes to its other end.
         let mut modes = normal();
         pressed(&mut modes, &[letter('v'), letter('O')]);
         assert_eq!(modes.mode, Mode::Normal, "O typed over a selection");
