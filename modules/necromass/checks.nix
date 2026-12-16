@@ -131,7 +131,11 @@ onLinux {
   # tolerating what it minds, by which such a machine is asked again. A
   # machine's
   # necromass is its image's, so this holds the two only as this
-  # repository has them together.
+  # repository has them together. And where the harness writes what it
+  # summed of a closed day's idle cells, the word such a file names itself
+  # by and the bytes it may be, by which a machine's sum is found, taken
+  # and kept: a harness that moved any of the three would write sums the
+  # gatherer passes over, saying nothing.
   necromass-gathers-by-words-still-said =
     let
       saying = file: words: lib.all (some: lib.hasInfix some (builtins.readFile file)) words;
@@ -146,7 +150,7 @@ onLinux {
       ];
     in
     holds "necromass-gathers-by-words-still-said"
-      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line."
+      "Core's locked mycelium no longer names the machine that made one `made_by` in what it answers of a machine, no longer says of a run a machine's node refused what the gatherer's watch ends itself on, or of a machine that takes only tolerating work the flags the gatherer asks it again with, necromass no longer says of a log it couldn't read what the gatherer tells that by, or no longer takes the words a machine is asked to write a line with or answers the line as the gatherer reads it, so the gatherer finds no machine it made, watches on past a refusal, reads no machine being emptied, tries for good a log no necromass reads, or takes no line; or the harness no longer writes what it summed of a day's idle cells where the gatherer looks for it, under the word and within the bytes the gatherer takes one by, so no machine's sum comes home."
       (
         saying "${self.lib.mycelium}/src/facts.rs" [ "    pub made_by: Option<String>," ]
         && saying "${self.lib.mycelium}/src/link/runs.rs" [ "{here} refused the run: {why}" ]
@@ -167,6 +171,23 @@ onLinux {
           "--state \"$state\" --humus \"$humus\" --format json"
         ]
         && saying ./gather.py [ "asked += [\"--ended-by\", by] if by else []" ]
+        && saying ../../harness/scripts/idle-cells-day.ts [
+          "export const DAY_SCHEMA = \"idle-day.v1\";"
+          "export const DAY_MOST_BYTES = 2048;"
+        ]
+        && saying ../../harness/extensions/observability-workflow/idle-day.ts [
+          "folder: string = stateDir(\"idle-day\"),"
+          "return join(folder, `\${day}.json`);"
+        ]
+        && saying ./gather.py [
+          "SUM_SCHEMA = \"idle-day.v1\""
+          "SUM_AT_MOST = 2048"
+        ]
+        && saying ./far.sh [
+          "idle=\"$state/idle-day\""
+          "summed=2049"
+          "\"$idle\"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json"
+        ]
       );
 
   # A machine whose node may make others, by a provider of its realm,

@@ -463,6 +463,17 @@ fn groups_that_cant_be_read_stand_as_last_read_and_only_a_refusal_stands_the_hou
 }
 
 #[test]
+fn how_a_channel_is_set_is_journalled_once_and_again_only_as_it_changes() {
+    let mut kept = Kept::default();
+    let mut news = |what: &str, line: &str| kept.news(what, line.to_owned());
+    assert_eq!(news("C1", "loud").as_deref(), Some("loud"), "the first");
+    assert_eq!(news("C1", "loud"), None, "said again unchanged");
+    assert_eq!(news("C2", "loud").as_deref(), Some("loud"), "another's");
+    assert_eq!(news("C1", "hushed").as_deref(), Some("hushed"), "a change");
+    assert_eq!(news("C1", "loud").as_deref(), Some("loud"), "changed back");
+}
+
+#[test]
 fn what_was_kept_of_one_sign_in_is_dropped_for_anothers() {
     let asking = Asking::default();
     let account = |team: &str, user: &str| Account {
@@ -477,14 +488,20 @@ fn what_was_kept_of_one_sign_in_is_dropped_for_anothers() {
         kept.named
             .insert("C1".to_owned(), Some("deploys".to_owned()));
         kept.groups.ids = vec!["S1".to_owned()];
+        let global = json!({"global": {"global_desktop": "nothing"}}).to_string();
+        let prefs = json!({"ok": true, "prefs": {"all_notifications_prefs": global}});
+        kept.every = settings::every(&prefs).ok();
+        kept.news("C1", "loud".to_owned());
     }
     let held = |account: &Account| {
         let kept = asking.kept(account);
-        (kept.named.len(), kept.groups.ids.len())
+        let set = (kept.every.is_some(), kept.said.len());
+        (kept.named.len(), kept.groups.ids.len(), set)
     };
-    assert_eq!(held(&ada), (1, 1), "his own, asked again");
+    assert_eq!(held(&ada), (1, 1, (true, 1)), "his own, asked again");
     // Another person in the workspace, or him in another workspace, is
-    // told nothing of those channels and groups.
-    assert_eq!(held(&account("T1", "U2")), (0, 0), "another person's");
-    assert_eq!(held(&account("T2", "U1")), (0, 0), "another workspace's");
+    // told nothing of those channels and groups, nor of what he set.
+    let none = (0, 0, (false, 0));
+    assert_eq!(held(&account("T1", "U2")), none, "another person's");
+    assert_eq!(held(&account("T2", "U1")), none, "another workspace's");
 }

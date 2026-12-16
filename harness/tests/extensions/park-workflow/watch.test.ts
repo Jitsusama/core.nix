@@ -574,8 +574,8 @@ describe("parking a session", () => {
 		expect(() => watching()).not.toThrow();
 		expect(readParked(SESSION, folder)).toBeUndefined();
 		// Left for the next sweep: a folder is no marker to remove (F5 on
-		// #2528). Where the boot can't be told, as on macOS, the sweep reads
-		// nothing, so this holds there too.
+		// #2528). Where the machine tells no boot the sweep reads nothing,
+		// so this holds there too.
 		expect(existsSync(stuck), "the stuck folder is left in place").toBe(true);
 	});
 

@@ -26,7 +26,7 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -80,12 +80,18 @@ session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
 presents, or one the node before this one left in such a hold that
 has not come back to this one, said 45 seconds after the node that
-says it first saw that program running so,
+says it first saw that program running so, where the program and
+what it started have used no processor for the 30 seconds before;
+one that works is said the first time it is read to have stood
+still for 30 seconds, and at three minutes whatever it uses, as
+still working. It is said
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
-turn. `since` is when the count began, `of` names the hold and how
-long it had run so, and this word alone says `weight`, what hangs
+turn. `since` is when the count began, `of` names the hold, how
+long it had run so and, where the kernel says, that its program
+had used no processor or was working still, and this word alone
+says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
 guesses nothing: `started`, how many living sessions the node's book
 of starts says it started; `orchestrates`, how many living sessions
@@ -94,8 +100,19 @@ as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
 The judgement says and ends nothing: the session's presence stands
-as it did. What a look finds of the session stands over it. The key
-is in `told`, and `hello` names it among a
+as it did. Apart from it, the node asks the regrow of a session it
+judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
+where the hold's program and every process below it used no more
+than 5 clock ticks of processor over 30 seconds counted from the
+judgement, by each `stat` the kernel keeps, so the program is
+starting nothing. One that keeps using the processor is regrown by
+no node, however long it runs and whichever bound judged it, nor
+is one on a machine whose kernel says no such time. It names the
+hold it judged, so one that holds the session no longer is ended
+for nothing, and it is refused as any asker is: a session that
+ended itself is begun again by no node. One refused is said in the
+node's log and asked no more. What a look finds of the session
+stands over it. The key is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
@@ -358,13 +375,15 @@ is lost under another. One that can't be opened, or moved, is left
 as it is and never written, so what forms is kept only while the
 node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
-person as one JSON list's text: the bidding's six fields, heard at
-its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. The `arrangement` kind holds each
+person as one JSON list's text: the bidding's six fields and its
+`showing` where it names one, heard at its `at`. A reader finds a
+change's by its `change` and `person` fields and parses no key. The
+`arrangement` kind holds each
 arrangement kept, ended ones among them
 ([Arrangements](arrangements.md#arrangements)), keyed by its person
 and its host, author and repository in small ASCII letters as one
-JSON list's text: the arrangement's ten fields, heard at its `at`. A
+JSON list's text: the arrangement's ten fields, and `from` where a
+link brought it, heard at its `at`. A
 reader finds an author's by its `host`, `author` and `person` fields
 and parses no key. A tree
 whose every cell is parked counts them `dormant`, so it draws after
@@ -2082,36 +2101,55 @@ it is read the entries of a session this node keeps, whoever
 started it and whichever machine made which, by this machine's
 reader, and an id the node keeps no session of is refused as
 `session ASKER reads none of session SESSION's entries: MACHINE's
-node keeps no session of that id; ask its quest for them`. What a
-session wrote leaves its machine so only where the session is
-shown to be the realm's work: the node's record lists it on a
-quest, that quest's README names this node's own realm as its
-realm, and the quest is one whose documents this node sends by
-name (`documents: home`, One Document of a Quest). The realm is
-read to the letter: what follows `realm:` on the one line that
-begins so, in a front matter that opens on the README's first
-line and closes, and a README that says it on no line, on more
-than one, quoted or with a note after it names none. A node keeps
-sessions that are no work of its realm, since a session presents
-to its machine's first realm unless it is told another, and a
-store holds quests that name no realm, few of them marked to keep
-their documents home. So a session on no quest, one the record
-doesn't list, one on a quest that names no realm or another's,
-one on a quest that keeps its documents home and one whose
-quest's README can't be read are each refused, read as staying,
-as `session ASKER reads none of session SESSION's entries:
-MACHINE's node finds it on no quest of its realm that sends its
-documents; ask its quest for them`, one line for each so that an
-asker learns nothing of which, 239 characters where both ids are
-the 36 a harness makes and the machine's name is 34, and such a
-session is read on its own machine alone. Which it was is kept
+node keeps no session of that id; ask its quest for them`. The
+realm is the bound of such a read: a session a node keeps is of
+that node's realm, on a quest or on none, and is read by any
+session of that realm on any machine. Only a session whose quest
+says it is none of this realm's stays: the quest's README says a
+realm that is not this node's, or the quest is one whose
+documents this node keeps home (`documents: home`, One Document
+of a Quest). The realm is read to the letter: what follows
+`realm:` on any line that begins so, in a front matter that
+opens on the README's first line, closed or not, and a line that
+says this node's realm quoted, with a note after it or with
+nothing after the key is read as another's. A README that says
+the key on no such line, one that can't be read, a quest the
+store holds none of, a session on no quest, one the record
+doesn't list and a node that keeps no store of quests each say
+nothing against, and the session is read. So a session begun
+with no realm named, which presents to its machine's first
+realm, is read across that realm though it be a person's own,
+until it is on a quest that names another realm or keeps its
+documents home. One that stays is refused as `MACHINE's node
+gives ASKER none of SESSION's entries: its quest names another
+realm or keeps its documents home; ask a session of that quest`,
+one line for both so that an asker learns nothing of which, 227
+characters where both ids are the 36 a harness makes and the
+machine's name is 34, and such a session is read on its own
+machine alone. A node from before this refuses it so still,
+and with it every session its quest doesn't show to be its
+realm's work, in that node's own words. Which it was is kept
 on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
 `road` (`entries` for this one, `carry` for a session carried off
-the machine: Carrying a Quest), the `session` by its id and the
-`answer`, `may-leave` or why its words stayed: `no-quest`,
-`no-store`, `not-shown` or `kept-home`. A line is kept, and said
+the machine: Carrying a Quest; `typed-line` for a message that
+bears a line the person typed: The Socket), the `session` by its
+id and the `answer`, `may-leave` or why its words stayed:
+`no-quest`, `no-store`, `not-shown` or `kept-home`, and of the
+road `entries` `another-realm` or `kept-home` alone. A line of the
+road `typed-line` says the `message` too, by its id, is kept for
+every message and not once a day, and names an empty `session`
+where no session of the machine holds the message's sender's
+name. What the judge answered of each such message this run of
+the node is a record of the kind `leaves` too, keyed by the
+message's id, saying `message`, that id, and `leaves`, true where
+it may leave and false where it stays, and no word of the
+message: the end of a link that runs apart from its node watches
+the kind to keep those answers (The Socket). The node keeps 4,096
+at most, the oldest let go first, and a record let go is one no
+longer answered. A day's file is made its account's alone to
+read. A line is kept, and said
 in the node's log, once a day for each road, session and answer
 by what this run of the node has said, so the sessions kept back
 are counted by their ids, not by the lines; a day's file takes no
@@ -2299,8 +2337,8 @@ still served. A kind the node holds itself, `session`, `machine`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `gone` or `start`, can't be served, and a node
-told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
+a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

@@ -2567,7 +2567,7 @@ pub(crate) mod tests {
     mod judged;
     mod kits_with_space;
     mod lends;
-    mod taken;
+    pub(crate) mod taken;
     use super::*;
     use std::collections::BTreeMap;
 

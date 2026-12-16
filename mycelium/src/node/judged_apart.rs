@@ -10,28 +10,32 @@
 //! does while nothing it judges by moves.
 //!
 //! So a telling that moves nothing a judgement reads begins none.
-//! The words a session says for a viewer alone ([`FOR_A_VIEWER`])
-//! reach whoever watches through the sessions the state holds, and a
-//! pass asked by nothing but tellings first looks at whether every
-//! presence stands as the last judgement kept it or differs from
-//! that in those words alone. Where so it sets those words in what
-//! was kept and sends them on ([`Shared::passes_words`]): it lists
-//! no hold, reads no book, row or queue, and makes no session again
-//! from a hold. Such a pass is no judgement. It takes no number, so
-//! an ask that waits for a judgement begun after it
-//! ([`Shared::judged_anew`]) is answered by none.
+//! A judgement names the words it reads ([`judged_by`]): those a
+//! session is made of and its hold found by, asked where they are
+//! read ([`mesh::words::read`]). Every other word a session says,
+//! one no harness says yet among them, is for whoever watches, and
+//! reaches them through the sessions the state holds. A pass asked
+//! by nothing but tellings first looks at whether every presence
+//! stands as the last judgement kept it or says each word a
+//! judgement reads as it did. Where so it sets what the presences
+//! say in what was kept and sends that on
+//! ([`Shared::passes_words`]): it lists no hold, reads no book, row
+//! or queue, and makes no session again from a hold. Such a pass is
+//! no judgement. It takes no number, so an ask that waits for a
+//! judgement begun after it ([`Shared::judged_anew`]) is answered by
+//! none.
 //!
-//! Anything else judges whole: a presence come or gone, any other
-//! word moved, whether it lives or where it runs, and every ask that
-//! is no telling (the minute, a hold's watch, a join, an ask that
-//! waits), since those may move what no presence says. A judgement
-//! lists what is held once, and says whether the machine is at work
-//! from that listing ([`Shared::holds_work`]).
+//! Anything else judges whole: a presence come or gone, a word a
+//! judgement reads moved, whether it lives or where it runs, and
+//! every ask that is no telling (the minute, a hold's watch, a join,
+//! an ask that waits), since those may move what no presence says.
+//! A judgement lists what is held once, and says whether the machine
+//! is at work from that listing ([`Shared::holds_work`]).
 
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use serde_json::{Map, Value};
+use serde_json::Value;
 use tokio::task::JoinHandle;
 
 use super::{KeptSession, KeptSessions, Reading, Shared};
@@ -39,34 +43,42 @@ use crate::mesh;
 use crate::record::Session;
 use crate::store::{self, Store};
 
-/// The words of a presence its session says for a viewer alone: when
-/// it was written, its footer, its step and what that step is, the
-/// lines it pins and what it has used. A judgement makes nothing of
-/// them but the session's own `step`, `at` and presence, which a
-/// pass that passes them on sets as said.
-const FOR_A_VIEWER: [&str; 6] = ["at", "footer", "step", "stepDetail", "strip", "usage"];
+/// The words a session is made of that a pass sets as said: its
+/// step and when its presence was written, of which a judgement
+/// makes nothing but the session's own `step` and `at`.
+const SET_AS_SAID: [&str; 2] = ["at", "step"];
 
-/// The words `said` holds that a judgement may judge by: all but
-/// [`FOR_A_VIEWER`].
-fn judged_by(said: &Map<String, Value>) -> impl Iterator<Item = (&String, &Value)> {
-    let for_a_viewer = |word: &str| FOR_A_VIEWER.contains(&word);
-    said.iter().filter(move |(word, _)| !for_a_viewer(word))
+/// The word a judgement reads of a presence beside those a session
+/// is made of: the fence its session says it runs in, which the
+/// line kept of its hold says after it.
+const FENCE: &str = "fence";
+
+/// The words of a presence a judgement reads: those a session is
+/// made of and its hold found by ([`mesh::words::read`]), all but
+/// [`SET_AS_SAID`], and [`FENCE`]. No other word moves what a
+/// judgement makes, so a presence that says these as it did is
+/// passed on.
+fn judged_by() -> impl Iterator<Item = &'static str> {
+    let read = mesh::words::read().iter().copied();
+    read.filter(|word| !SET_AS_SAID.contains(word))
+        .chain([FENCE])
 }
 
-/// Whether the presence that said `was` says in `says` what it said,
-/// [`FOR_A_VIEWER`] aside. One that is no list of words says nothing
-/// a pass could pass on.
+/// Whether the presence that said `was` says in `says` each word a
+/// judgement reads ([`judged_by`]) as it said it. One that is no
+/// list of words says nothing a pass could pass on.
 fn says_as_judged(was: &Value, says: &Value) -> bool {
     let (Some(was), Some(says)) = (was.as_object(), says.as_object()) else {
         return false;
     };
-    judged_by(was).eq(judged_by(says))
+    judged_by().all(|word| was.get(word) == says.get(word))
 }
 
 /// What the last judgement `kept` of `presence`, with the words it
 /// says for a viewer now and whether those moved: none where it is
 /// to be judged, as one that lives or runs otherwise than it did,
-/// says another word otherwise, or is a session now and was none.
+/// says a word a judgement reads otherwise, or is a session now and
+/// was none.
 fn passed(
     kept: &Arc<KeptSession>,
     presence: &store::Presence,

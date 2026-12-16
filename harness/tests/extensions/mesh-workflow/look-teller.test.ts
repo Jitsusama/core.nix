@@ -52,7 +52,7 @@ function aLoad() {
 }
 
 /** A look raised as a want told to `stale`, and its pick from away. */
-function raised(stale: string[]): () => boolean | undefined {
+function raised(stale: string[]): () => boolean | "line" | undefined {
 	const bus = createEventBus();
 	const heard: WantEvent[] = [];
 	onWants(bus, (want) => heard.push(want));

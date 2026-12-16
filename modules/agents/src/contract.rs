@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use crate::delivered::Kept;
 use crate::desk::Desk;
 use crate::heads::{Headline, Stands};
 use crate::inputs::Inputs;
@@ -39,9 +40,22 @@ pub fn now_ms() -> i64 {
 }
 
 /// Lays beside the collection `inputs` hold a status whose heartbeat
-/// is of the contract's moment, so that spend-watch vouches for it.
+/// is of the contract's moment, so that spend-watch vouches for it. The
+/// status says the watch last read every log when the realm's `spend`
+/// says so (`logsReadAt`), which is taken out of the collection: the
+/// realm's record says there what the watch's status does, and the
+/// watch's own collection holds no such key.
 pub fn vouching(inputs: &mut Inputs) {
-    vouching_read(inputs, Value::Null);
+    let spend = inputs.spend.as_mut().and_then(Value::as_object_mut);
+    let read = spend.and_then(|spend| spend.remove("logsReadAt"));
+    vouching_read(inputs, read.unwrap_or(Value::Null));
+}
+
+/// Says in `realm` when the watch's status says it last read every
+/// log, as `vouching` then lays it: a case's word for the status, not
+/// for the collection, which holds no such key.
+pub fn status_read(realm: &mut Value, stamp: Value) {
+    realm["spend"]["logsReadAt"] = stamp;
 }
 
 /// The same, the status saying `read` as when its watch last read
@@ -129,6 +143,11 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        missions: realm
+            .get("missions")
+            .cloned()
+            .map(Kept::saying)
+            .unwrap_or_default(),
         // Heard at the moment the contract's rows are made at.
         heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()

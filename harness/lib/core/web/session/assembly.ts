@@ -19,6 +19,7 @@ import { SessionContrast } from "./contrast.ts";
 import { EmulationController } from "./emulation.ts";
 import { SessionFocus } from "./focus.ts";
 import { SessionInspector } from "./inspecting.ts";
+import { SessionLending } from "./lending.ts";
 import { SessionNavigation } from "./navigation.ts";
 import { SessionNodes } from "./nodes.ts";
 import { SessionPainting } from "./painting.ts";
@@ -129,6 +130,7 @@ export function assembleSession(
 	const navigation = new SessionNavigation(wires, {
 		cookies: options.cookies === true,
 		emulation,
+		lending: new SessionLending(wires),
 		settler,
 		tab,
 		targeting,

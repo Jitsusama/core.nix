@@ -44,6 +44,7 @@ import {
 	sayHeldOnce,
 } from "../../lib/internal/install/held.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
+import { askHeldIn } from "../../lib/internal/reload/laid.ts";
 import {
 	describeLoaded,
 	type Loaded,
@@ -60,6 +61,7 @@ import {
 	STILL_MOMENT,
 	STILL_RETURNED,
 } from "../../lib/internal/session/still.ts";
+import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { meansPresence } from "../../lib/ui/terminal-reports.ts";
 import { asText, drawInto, renderToolCall } from "../../lib/ui/tool-call.ts";
 import { firstText } from "../../lib/ui/tool-result.ts";
@@ -250,6 +252,10 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		if (id !== undefined && sessionLeft(id)) return;
 		starts += 1;
 		const mine = starts;
+		// A room's seat asks its node where its hold was begun while git
+		// says what runs, so its follower knows from its first look.
+		const socket = hosted() ? undefined : workerSocket();
+		const asksHeldIn = socket === undefined ? undefined : askHeldIn(socket);
 		await startRuntime(pi, ctx, event.reason, settings, (loaded) => {
 			running = loaded;
 		});
@@ -258,6 +264,7 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 		// the live runtime's and take its place.
 		if (mine !== starts) return;
 		const following = await follow(pi, ctx, settings, () => running);
+		const heldIn = await asksHeldIn;
 		if (mine !== starts) return;
 		follower = following;
 		unhearPresent?.();
@@ -266,6 +273,7 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 			return undefined;
 		});
 		laid = followLaid(pi, ctx, () => running, {
+			heldIn,
 			underWay: () => underWay,
 			prompting: () => prompts > 0,
 			presentAt: () => reloadSlot().presentAt,

@@ -8,6 +8,8 @@ use super::*;
 use crate::record::bidding::Mode;
 
 mod brought;
+mod counted;
+mod shown;
 
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 const OARS: &str = "https://harbour.example/oars/pull/7";
@@ -25,6 +27,7 @@ fn bid(change: &str, mode: Mode, at: Timestamp) -> Bidding {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        showing: None,
     }
 }
 

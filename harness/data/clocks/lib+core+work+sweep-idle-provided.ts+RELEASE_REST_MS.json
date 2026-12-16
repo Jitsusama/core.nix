@@ -1,0 +1,7 @@
+{
+	"name": "RELEASE_REST_MS",
+	"where": "lib/core/work/sweep-idle-provided.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "How long a snapshot another provider cut rests, once that provider's release of it failed leaving it standing whole, before the sweep asks its release again. It is the oldest of its provider's idle snapshots, so tried at every run it would be tried first each time. A day rather than the week a judged keep stands, since a failed release says nothing of the tree and the provider's tools may answer the next day; a use of the tree ends the rest sooner."
+}

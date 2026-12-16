@@ -38,6 +38,7 @@ import {
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { fileToolRefusal } from "../../../../lib/internal/sandbox/sandbox-files.ts";
 import { strictRules } from "../../../../lib/internal/sandbox/strict-rules.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
 
 const RUNTIME = "/run/user/1000";
@@ -610,7 +611,9 @@ describe("the disk a worker socket is judged on, as it is", () => {
 		chmodSync(join(base, "open"), 0o777);
 		writeFileSync(join(base, "kept", "file"), "");
 		server = createServer();
-		await new Promise<void>((done) => server.listen(socket(), done));
+		await new Promise<void>((done) =>
+			server.listen(socketName(socket()), done),
+		);
 		symlinkSync(socket(), join(base, "kept", "link.sock"));
 		symlinkSync(join(base, "kept"), join(base, "kept-link"));
 	});
