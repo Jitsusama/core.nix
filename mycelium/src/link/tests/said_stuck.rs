@@ -457,10 +457,8 @@ fn watched_node(socket: &std::path::Path, first: Value) -> (Node, mpsc::Unbounde
                     }
                     return;
                 }
-                let carries = matches!(
-                    serde_json::from_str(&line),
-                    Ok(crate::wire::Request::Carry { .. })
-                );
+                let carry = serde_json::from_str::<crate::wire::Request>(&line);
+                let carries = matches!(carry, Ok(crate::wire::Request::Carry { .. }));
                 let reply: Reply = if carries {
                     Ok(Response::Carrying)
                 } else {
@@ -488,6 +486,16 @@ fn record(session: &str, here: bool, stuck: Option<&Value>) -> Value {
         record["stuck"] = stuck.clone();
     }
     record
+}
+
+/// Skiff's store and kestrel's, kestrel running two sessions that
+/// wait, and the two words a node may say of them.
+fn two_that_wait() -> ((Memory, Memory), (Value, Value)) {
+    let (skiff, kestrel) = (Memory::default(), Memory::default());
+    kestrel.start_here("kest01", lane("kest01", "waits"), true);
+    kestrel.start_here("kest02", lane("kest02", "waits"), true);
+    let words = (word("hold a0 has run 45 s"), word("hold b1 has run 45 s"));
+    ((skiff, kestrel), words)
 }
 
 /// Kestrel's end of a link skiff dialled, run over `kestrel` apart
@@ -518,10 +526,7 @@ fn dialled_by_skiff(
 async fn an_end_apart_from_its_node_tells_what_the_nodes_records_say_its_sessions_are_stuck_on() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("node.sock");
-    let (skiff, kestrel) = (Memory::default(), Memory::default());
-    kestrel.start_here("kest01", lane("kest01", "waits"), true);
-    kestrel.start_here("kest02", lane("kest02", "waits"), true);
-    let (first, other) = (word("hold a0 has run 45 s"), word("hold b1 has run 45 s"));
+    let ((skiff, kestrel), (first, other)) = two_that_wait();
     let records = json!({"id": 1, "records": [
         record("kest01", true, Some(&first)),
         record("kest02", true, None),
@@ -565,10 +570,7 @@ async fn an_end_apart_from_its_node_tells_what_the_nodes_records_say_its_session
 async fn an_end_apart_keeps_no_word_past_its_node_and_takes_the_next_nodes_first_answer_whole() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("node.sock");
-    let (skiff, kestrel) = (Memory::default(), Memory::default());
-    kestrel.start_here("kest01", lane("kest01", "waits"), true);
-    kestrel.start_here("kest02", lane("kest02", "waits"), true);
-    let (first, other) = (word("hold a0 has run 45 s"), word("hold b1 has run 45 s"));
+    let ((skiff, kestrel), (first, other)) = two_that_wait();
     let records = json!({"id": 1, "records": [
         record("kest01", true, Some(&first)),
         record("kest02", true, None),
@@ -613,10 +615,7 @@ async fn an_end_apart_keeps_no_word_past_its_node_and_takes_the_next_nodes_first
 async fn an_end_apart_says_no_word_its_nodes_record_holds_of_a_session_that_runs_elsewhere() {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let socket = dir.path().join("node.sock");
-    let (skiff, kestrel) = (Memory::default(), Memory::default());
-    kestrel.start_here("kest01", lane("kest01", "waits"), true);
-    kestrel.start_here("kest02", lane("kest02", "waits"), true);
-    let (first, other) = (word("hold a0 has run 45 s"), word("hold b1 has run 45 s"));
+    let ((skiff, kestrel), (first, other)) = two_that_wait();
     let records = json!({"id": 1, "records": [
         record("kest01", false, Some(&first)),
         record("kest02", true, Some(&other)),

@@ -21,7 +21,8 @@
  * (the ask to end it among them, `EndOwn`), the command, and whether
  * that command would find the seat's conversation (`startMisses`). The
  * ask of who started the hold (`StartedOwn`) goes the same way, and is
- * read by lib/mesh/started-own.ts.
+ * read by lib/mesh/started-own.ts; so does the ask of where the hold
+ * was begun (`HeldOwn`), which begins-held.ts judges a start by.
  */
 
 import { existsSync, realpathSync, statSync } from "node:fs";
@@ -419,6 +420,53 @@ export function askStarted(
 	});
 }
 
+/** How long the node gets to say where a hold was begun. */
+const HELD_IN_WITHIN_MS = 3_000;
+
+/**
+ * The most of a hold's own telling read: it says the words the hold
+ * was started with, which for a sprout are a whole brief.
+ */
+const MOST_HELD = 256 * 1024;
+
+/**
+ * Ask the node at `socket` for the folder the hold this process runs
+ * in was begun in (`HeldOwn`), which it answers from the hold's own
+ * record and writes nothing for. A seat sits inside its fence and
+ * can't see its holder, so this is the one word it has of where a
+ * launcher that begins a start where its hold was begun would begin
+ * it (begins-held.ts). Answers nothing where the node says none: one
+ * from before the ask, one that didn't answer in time, a hold with no
+ * whole path for a folder.
+ */
+export async function askHeldIn(
+	socket: string,
+	withinMs: number = HELD_IN_WITHIN_MS,
+): Promise<string | undefined> {
+	const answer = await said<{ ok: true; folder: string }>(
+		socket,
+		{ HeldOwn: {} },
+		withinMs,
+		(line) => {
+			let folder: unknown;
+			try {
+				folder = field(
+					field(field(JSON.parse(line), "Ok"), "HeldOwn"),
+					"folder",
+				);
+			} catch {
+				// Not a line that reads: no folder is told.
+				folder = undefined;
+			}
+			return typeof folder === "string" && isAbsolute(folder)
+				? { ok: true, folder }
+				: { ok: false, why: "its node named no folder its hold was begun in" };
+		},
+		MOST_HELD,
+	);
+	return answer.ok ? answer.folder : undefined;
+}
+
 /**
  * Ask the node at `socket` the mark the person's own machine keeps of
  * whether they are there (`HereMark`), which it answers from what its
@@ -463,6 +511,7 @@ function said<T>(
 	ask: Record<string, unknown> | string,
 	withinMs: number,
 	read: (line: string) => T | { ok: false; why: string },
+	most: number = MOST_ANSWER,
 ): Promise<T | { ok: false; why: string }> {
 	return new Promise((resolve) => {
 		const connection = createConnection(socketName(socket));
@@ -488,7 +537,7 @@ function said<T>(
 			heard += chunk;
 			const end = heard.indexOf("\n");
 			if (end >= 0) settle(read(heard.slice(0, end)));
-			else if (heard.length > MOST_ANSWER) {
+			else if (heard.length > most) {
 				settle({ ok: false, why: "its node answered what doesn't read" });
 			}
 		});

@@ -237,6 +237,55 @@ describe("a provider's snapshot a live session holds", () => {
 		expect(existsSync(path), "it stands").toBe(true);
 	});
 
+	it("stays when its provider says its keep only waits its turn, is asked again next run, and goes once judged spent", async () => {
+		const setup = await setUp();
+		const path = heldSnapshot(setup, "waiting");
+		const waits = "it waits its turn to be read";
+		const said: (string | undefined)[] = [waits, waits, undefined];
+		let asked = 0;
+		const pacing: TreeProvider = {
+			...elsewhere(undefined),
+			whyKept: async () => {
+				asked += 1;
+				return said[asked - 1];
+			},
+			waitsItsTurn: (why) => why === waits,
+		};
+
+		const first = await sweep(setup, pacing);
+		const second = await sweep(setup, pacing);
+		const third = await sweep(setup, pacing);
+
+		expect(first.kept).toContainEqual({ path, why: waits });
+		expect(second.kept, "said again, not passed over").toContainEqual({
+			path,
+			why: waits,
+		});
+		expect(second.idleProvidedStood, "none passed over").toBe(undefined);
+		expect(asked, "asked each run").toBe(3);
+		expect(third.taken.map((one) => one.path)).toEqual([path]);
+	});
+
+	it("is passed over unasked for a keep its provider says is no wait for a turn", async () => {
+		const setup = await setUp();
+		heldSnapshot(setup, "kept");
+		let asked = 0;
+		const keeping: TreeProvider = {
+			...elsewhere(undefined),
+			whyKept: async () => {
+				asked += 1;
+				return "it holds uncommitted changes";
+			},
+			waitsItsTurn: () => false,
+		};
+
+		await sweep(setup, keeping);
+		const second = await sweep(setup, keeping);
+
+		expect(second.idleProvidedStood, "passed over the second time").toBe(1);
+		expect(asked, "its provider was asked once").toBe(1);
+	});
+
 	it("stays when its provider can't say what it keeps, or isn't loaded", async () => {
 		const { whyKept: _, ...silent } = elsewhere(undefined);
 		for (const [how, provider] of Object.entries({

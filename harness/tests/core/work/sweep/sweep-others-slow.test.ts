@@ -60,18 +60,20 @@ function withGit(tree: string): string {
 /**
  * Sweeps of `setup` whose every judgement through `judge` spends
  * `spends` of a clock the case may move, with the trees asked and what
- * the walk was told.
+ * the walk was told. Its provider says of itself whatever `says` does.
  */
 function runsOf(
 	setup: Setup,
 	judge: (held: HeldTree) => Promise<string | undefined>,
 	spends = MINUTE,
+	says: Partial<TreeProvider> = {},
 ) {
 	const clock = { at: 0 };
 	const asked: string[] = [];
 	const walked: { path: string; passed?: string; stoodFor?: string }[] = [];
 	const judging: TreeProvider = {
 		...elsewhere(undefined),
+		...says,
 		whyKept: async (held) => {
 			asked.push(held.path);
 			clock.at += spends;
@@ -156,6 +158,20 @@ describe("another provider's tree kept after a slow judging", () => {
 		const setup = await setUp();
 		const tree = settledTree(setup, "quick");
 		const { run, asked } = runsOf(setup, async () => KEPT, 5_000);
+
+		await run();
+		const second = await run();
+
+		expect(asked, "its provider was asked by each run").toEqual([tree, tree]);
+		expect(second.othersStood, "none was passed over").toBe(undefined);
+	});
+
+	it("is asked again by each run where its provider says the slow keep only waits its turn", async () => {
+		const setup = await setUp();
+		const tree = settledTree(setup, "waiting");
+		const { run, asked } = runsOf(setup, async () => KEPT, MINUTE, {
+			waitsItsTurn: (why) => why === KEPT,
+		});
 
 		await run();
 		const second = await run();

@@ -17,10 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
-use crate::group::{Group, Pattern};
+use crate::group::Pattern;
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
+use crate::record::{Begins, Cause, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -29,13 +29,15 @@ pub use arrange::{Arrange, Arranged};
 mod agent_machines;
 pub use agent_machines::{AgentMachines, AgentMachinesAct, AgentMachinesNamed};
 mod asked;
-pub use asked::{Asked, Asker, Behind};
+pub use asked::{ArrivalKept, Asked, Asker, Behind};
 mod bid;
 pub use bid::{Bid, Bidden};
 mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod draft;
+pub use draft::Draft;
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -56,6 +58,8 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+mod regrow;
+pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
 mod saying;
 pub use saying::Saying;
@@ -311,6 +315,13 @@ pub enum Request {
     /// Answered once the new session is present, with
     /// [`Response::Forked`].
     Fork(Fork),
+    /// Begin a session of this machine again on its own conversation
+    /// under a new hold, as `mycelium regrow` says: in the folder,
+    /// tree and fence this node kept of its last hold, a hold of it
+    /// whose program is not presenting ended first. The person, a
+    /// session of this machine not strictly fenced or the node asks
+    /// it. Answered once it is present, with [`Response::Regrew`].
+    Regrow(Regrow),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -1122,25 +1133,25 @@ pub struct Start {
     /// The cell the book of the machine it left names the starter of
     /// the session this start carries in, where it is a carry's
     /// arrival: `{"cell": ADDRESS}`, as the node that carries the
-    /// session read its own book of starts of the hold the session
-    /// left, which of a session a carry brought to it is the word it
-    /// kept of the node before. Never the asker's word: a node drops
-    /// whatever a client or a worker's session hands it here and
-    /// says its own, or none, and a node it is relayed to keeps it
-    /// only of a carry's arrival from the machine that relayed it,
-    /// asked by the end holding its claim on that machine over a
-    /// link whose key proved that one, or where its own carry of
-    /// that session there kept the same cell. One left out says
-    /// nothing, as
-    /// a node from before it says nothing, and anything but a cell
-    /// that could be an address is read as none, costing the start
-    /// this word alone.
+    /// session read its own book of the hold the session left, which
+    /// of a session carried to it is the word it kept of the node
+    /// before. Never the asker's word: a node drops whatever a client
+    /// or a worker's session hands it here and says its own, or none,
+    /// and a node it is relayed to keeps it only of a carry's arrival
+    /// from the machine that relayed it, asked by the end holding its
+    /// claim on that machine over a link whose key proved that one, or
+    /// where its own carry of that session there kept the same cell.
+    /// One left out says nothing, and anything but a cell that could
+    /// be an address is read as none, costing the start this word alone.
     #[serde(
         default,
         skip_serializing_if = "Option::is_none",
         deserialize_with = "Maker::a_cell_or_none"
     )]
     pub starter: Option<Maker>,
+    /// Whether the node relaying it kept a carry it is the arrival of, held as `starter` is.
+    #[serde(default, skip_serializing_if = "ArrivalKept::unsaid")]
+    pub arrival_kept: ArrivalKept,
     /// Asked of the node that keeps the session, not of the machine
     /// it starts on: that nobody attends the session this starts, so
     /// whatever it would put to the person it holds back. The node
@@ -1945,32 +1956,6 @@ pub struct Shares {
     pub home: PathBuf,
 }
 
-/// A message as a client writes it; the node gives it its id and time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Draft {
-    /// Who sends it: an address, or a person's name.
-    pub from: String,
-    /// The groups it goes to.
-    pub groups: Vec<Group>,
-    /// What it asks of those who hear it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<Intent>,
-    /// What is said.
-    pub text: String,
-    /// The message it answers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub re: Option<String>,
-    /// The realm it is for, by a flow, if not this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub realm: Option<String>,
-    /// That it only proposes an answer to what `re` names, for the
-    /// person behind those asked to confirm, so it answers no question
-    /// itself, as the unanswered index reads it. A crossing doesn't carry
-    /// it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proposes: bool,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -2124,6 +2109,8 @@ pub enum Response {
     Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<Regrew>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
     Running {
         /// The machine it runs on.
@@ -2647,6 +2634,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod regrow;
     mod relayed_ended;
     mod senses;
     mod steer;
