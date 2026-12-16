@@ -5,11 +5,12 @@
 
 use std::io::{self, BufRead, BufReader};
 use std::os::fd::OwnedFd;
-use std::os::unix::net::{UnixListener, UnixStream};
+use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
+use rustix::io::Errno;
 use rustix::net::{AddressFamily, SocketAddrUnix, SocketType};
 
 use crate::client::{Bounds, Client};
@@ -33,19 +34,45 @@ fn bounded(socket: &Path, within: Duration) -> io::Result<Client> {
     Client::connect_bounded(socket, within, MOST)
 }
 
+/// The most connections a listener's queue is filled with here: one
+/// that holds more is not the short queue a case asked for, and is
+/// said so well before a process runs out of files to open.
+const FILLED_BY: usize = 64;
+
 /// A socket under `dir` whose listener takes no connection and has
-/// place for none waiting: its queue holds one, which is made here.
-/// The listener and that one are given too, to be kept while a case
-/// runs.
-fn taking_none(dir: &Path) -> (PathBuf, OwnedFd, UnixStream) {
+/// place for none waiting. How many a queue holds is each system's
+/// own, so none is counted on: the queue is filled here, by one
+/// connect that does not block after another, until one is not
+/// taken, which a full queue says as «try again» on Linux and as
+/// refused elsewhere. The listener and every connection it holds are
+/// given too, to be kept while a case runs.
+fn taking_none(dir: &Path) -> (PathBuf, OwnedFd, Vec<OwnedFd>) {
     let socket = dir.join("node.sock");
     let listener =
         rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None).expect("a socket");
     let named = SocketAddrUnix::new(&socket).expect("a path a socket can be named by");
     rustix::net::bind(&listener, &named).expect("the socket is named");
-    rustix::net::listen(&listener, 0).expect("it listens");
-    let waits = UnixStream::connect(&socket).expect("the one connection its queue holds");
-    (socket, listener, waits)
+    rustix::net::listen(&listener, 1).expect("it listens");
+    let mut waiting = Vec::new();
+    loop {
+        let end =
+            rustix::net::socket(AddressFamily::UNIX, SocketType::STREAM, None).expect("a socket");
+        rustix::io::ioctl_fionbio(&end, true).expect("its connect does not block");
+        match rustix::net::connect(&end, &named) {
+            Ok(()) => waiting.push(end),
+            Err(Errno::AGAIN | Errno::CONNREFUSED) => break,
+            Err(other) => panic!("a connect is taken, or not taken as a queue is full: {other}"),
+        }
+        assert!(
+            waiting.len() <= FILLED_BY,
+            "a queue asked to hold one is full before it holds {FILLED_BY}"
+        );
+    }
+    assert!(
+        !waiting.is_empty(),
+        "the queue held a connection before it took none, so it is full and not gone"
+    );
+    (socket, listener, waiting)
 }
 
 // On Linux a connect to a listener whose queue is full waits for as
@@ -114,7 +141,7 @@ fn a_connect_long_in_being_taken_leaves_the_ask_what_it_didnt_spend() {
     let taking = std::thread::spawn(move || {
         begun.recv().expect("the connect is about to begin");
         std::thread::sleep(TAKEN_AFTER);
-        let first = rustix::net::accept(&listener).expect("the one that waited is taken");
+        let first = rustix::net::accept(&listener).expect("one that waited is taken");
         (listener, first)
     });
     let within = Duration::from_secs(60);

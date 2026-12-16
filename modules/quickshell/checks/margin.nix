@@ -377,6 +377,7 @@
         ../../margin-cat/MarginCatLetters.js
         ../../margin-cat/MarginCatMail.js
         ../../margin-cat/MarginCatPosts.js
+        ../../margin-cat/MarginCatRounds.js
         ../../margin-cat/MarginCatTrots.js
       ];
     in
