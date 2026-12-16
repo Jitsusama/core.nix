@@ -1667,6 +1667,29 @@ mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// The journal's line of a loss quotes what the file says of the
+    /// ask, so an entry laid by another hand, a line's end in its
+    /// address and its since, writes one line and none of its own
+    /// wording under the daemon's name (HBZALA's read of 2026-12-16).
+    #[test]
+    fn a_loss_laid_with_a_lines_end_is_said_on_one_line() {
+        let folder = std::env::temp_dir().join(format!("wants-laid-{}", std::process::id()));
+        let path = folder.join(FILE);
+        fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("no folder was made: {why}"));
+        let since = format!("{AT}\nagents: a line of another hand's");
+        let laid = json!({"v": 1, "asks": [{"address": "SKIFF\nagents: another",
+            "record": asks("SKIFF", &since, "aa"), "unheard": true, "backAt": null,
+            "answeredAt": NOON}]});
+        fs::write(&path, laid.to_string())
+            .unwrap_or_else(|why| panic!("the file wasn't written: {why}"));
+        let (_, lines) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        assert!(
+            lines.len() == 1 && !lines[0].contains('\n') && lines[0].contains("was lost"),
+            "a laid loss wasn't said on one line of the daemon's own: {lines:?}"
+        );
+    }
+
     /// As many asks as are kept at most, of S0 on, each a millisecond
     /// after the last.
     fn the_most() -> Vec<Value> {
