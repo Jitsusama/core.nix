@@ -477,24 +477,8 @@ describe("a file run with words no list of doubts told as unsure", () => {
 		["a shell in the file sources with its own", "bash inner.sh get pods"],
 		["a shell fed the file's lines sources", "bash inner-here.sh get pods"],
 		[
-			"the command hands a second run its words by xargs",
-			"./top.sh get pods -o name | xargs ./top.sh delete",
-		],
-		[
-			"the command hands it so to a shell",
-			"bash ops/kc.sh get pods | xargs bash ops/kc.sh delete",
-		],
-		[
-			"the command hands a second run a word by find",
-			"bash ops/kc.sh get pods; find . -name x -exec bash ops/kc.sh delete ns {} \\;",
-		],
-		[
 			"the command runs it again under another name",
 			"bash ops/kc.sh get pods; exec -a n bash ops/kc.sh delete ns x",
-		],
-		[
-			"the file hands a second run its words by xargs",
-			"bash pipes.sh get pods",
 		],
 		["a function is written with a space", "bash fn-spaced.sh get pods"],
 		["a function is written with a space within", "bash fn-half.sh get pods"],
@@ -524,6 +508,44 @@ describe("a file run with words no list of doubts told as unsure", () => {
 
 		expect(found?.writes).toEqual([STANDS]);
 		expect(found?.grave).toEqual([]);
+		expect(found?.unread).toEqual([]);
+	});
+});
+
+// These four stood in the table above until 16 December: each hands a
+// second run of the file the word `delete`, and only main's record of
+// the file as it stands was kept, since no reading knew `xargs` or
+// `find` for a program that runs its words. The second run is read
+// with its words now, and its delete is found beside main's record.
+describe("a file run a second time by xargs or find, with words that delete", () => {
+	const DELETES = "kubectl --context acme-prod delete";
+
+	it.each([
+		[
+			"the command hands a second run its words by xargs",
+			"./top.sh get pods -o name | xargs ./top.sh delete",
+			DELETES,
+		],
+		[
+			"the command hands it so to a shell",
+			"bash ops/kc.sh get pods | xargs bash ops/kc.sh delete",
+			DELETES,
+		],
+		[
+			"the command hands a second run a word by find",
+			"bash ops/kc.sh get pods; find . -name x -exec bash ops/kc.sh delete ns {} \\;",
+			`${DELETES} ns {}`,
+		],
+		[
+			"the file hands a second run its words by xargs",
+			"bash pipes.sh get pods",
+			DELETES,
+		],
+	])("finds the delete beside main's record where %s", (_, command, call) => {
+		const found = judged(command);
+
+		expect(found?.writes).toEqual([call, STANDS]);
+		expect(found?.grave).toEqual([call]);
 		expect(found?.unread).toEqual([]);
 	});
 });

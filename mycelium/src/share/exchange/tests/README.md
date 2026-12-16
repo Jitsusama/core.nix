@@ -115,6 +115,10 @@ an area, each a module of that `tests` that shares its helpers:
   comes back. What an end keeps names every other file of the record
   at its state, and outlasts the end of a ledger that names its
   README alone.
+- `rests.rs`: a look that rests: a link whose last whole look said
+  nothing looks whole again only once something it minds moved,
+  something waits on it, or a minute passed; what a rest would
+  have kept back is told the log once a link.
 - `reopened_here.rs`: a quest that ended on a machine, which stopped
   sharing it, and is live there again while another machine names it
   live with a README that holds no change the ended one lacks. Taken

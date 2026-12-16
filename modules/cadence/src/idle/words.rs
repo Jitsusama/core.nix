@@ -7,12 +7,30 @@ use crate::ANSWERS_GO;
 
 /// What a wake asks of a session no orchestrator leads, in place of
 /// telling it to take its work up: its person may drive it by hand, and
-/// no one else would hear what it then did.
+/// no one else would hear what it then did. These are its words to one a
+/// person drives by hand, asked a day idle; one no person drives is
+/// asked the same less the day (`unled_asks`).
 pub(super) const UNLED_ASKS: &str = "No orchestrator is named for this session, so cadence \
                                      asks it itself, a day idle: what does its work wait on? \
                                      If on nothing, take it up; if on the person who drives \
                                      this session, say so and leave it to them: cadence asks \
                                      again a week on.";
+
+/// What `UNLED_ASKS` says of how long its session sat, true only of one
+/// a person drives by hand: one no person drives is asked at
+/// `WAKE_AFTER`, and the wake's opening says how long it sat.
+const UNLED_SAT: &str = ", a day idle";
+
+/// What a wake asks of a session no orchestrator leads: `UNLED_ASKS` to
+/// one a person drives `by_hand`, and the same without `UNLED_SAT` to
+/// one no person drives, nothing put in its place.
+fn unled_asks(by_hand: bool) -> String {
+    if by_hand {
+        UNLED_ASKS.to_owned()
+    } else {
+        UNLED_ASKS.replacen(UNLED_SAT, "", 1)
+    }
+}
 
 /// What that wake says in place of who hears at two hours.
 pub(super) const UNLED_HEARS: &str = "No one else hears of this session idle: what it does \
@@ -52,16 +70,20 @@ pub(super) fn read_by(led: bool) -> String {
 /// What a wake says to `s`, idle so many `minutes` in the way `how`
 /// says, of its step `next`, or of its quest where it names none, ending
 /// with who `hears` of it next. One no orchestrator leads, with none to
-/// hear, is asked what its work waits on (`UNLED_ASKS`).
+/// hear, is asked what its work waits on, in the words for one a person
+/// drives `by_hand` or for one no person does (`unled_asks`); to one an
+/// orchestrator leads, `by_hand` changes nothing.
 pub(super) fn wake_words(
     s: &Quiet,
     next: &str,
     minutes: i64,
     how: &str,
     hears: Option<&str>,
+    by_hand: bool,
 ) -> String {
     let (h, m) = (minutes / 60, minutes % 60);
     let led = hears.is_some();
+    let unled_asks = unled_asks(by_hand);
     let read_by = read_by(led);
     let hears = hears.unwrap_or(UNLED_HEARS);
     // Its person is someone it waits on too, and was just spoken of.
@@ -70,7 +92,7 @@ pub(super) fn wake_words(
         let open = if led {
             "Take up its next piece now, and focus".to_owned()
         } else {
-            format!("{UNLED_ASKS} Where it has a next piece, focus")
+            format!("{unled_asks} Where it has a next piece, focus")
         };
         format!(
             "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no next \
@@ -84,7 +106,7 @@ pub(super) fn wake_words(
             quest = quoted(s.quest.as_deref().unwrap_or("its hypha")),
         )
     } else {
-        let open = if led { "Take it up now." } else { UNLED_ASKS };
+        let open = if led { "Take it up now." } else { &unled_asks };
         format!(
             "{address}: this session has sat idle {h} h {m:02} min with a next step of its own, \
              \"{next}\": {how}. {open} If it waits on {whom}, ask them with a question, or run \

@@ -224,16 +224,17 @@ Pieces, so a change to one piece touches that piece's note.
   with it.
 - `mesh_stop`: stop a peer reaching this one, or with `lift`,
   lift that stop. The stopped peer is told, with why.
-- `mesh_end`: for an orchestrator, end a session of its
-  orchestration on this machine by address (`lib/mesh/end.ts`), as
-  Joel asked on 4 November: "make sure we are closing any pi
-  processes and/or kitty windows that are no longer needed". Its pi
-  gets SIGTERM, which pi takes as a closed window, and the window
-  closes with it; the pid is signalled only while its start still
-  matches the presence's. Anyone else is refused, as is a session
-  on another machine. Loaded on demand.
-  - On its own address any session ends itself, orchestrator or
-    not, with its work unfinished (`selfEndTarget`,
+- `mesh_end`: a session ends itself, by its own address
+  (`lib/mesh/end.ts`), as Joel asked on 4 November: "make sure we
+  are closing any pi processes and/or kitty windows that are no
+  longer needed". On any other address it ends nothing and says
+  so: until 16 December a session marked an orchestrator ended
+  those under its mark on its machine, each sent a pivot first
+  asking for its necromass line, and no session orders another's
+  end now. One that should end is asked, by its address, to end
+  itself. Loaded on demand.
+  - On its own address any session ends itself
+    with its work unfinished (`selfEndTarget`,
     `tools/end-self.ts`): the cell that read from its own flow
     that nothing comes to it (`lib/mesh/own-flow.ts`) is the one
     that ends it, and no other session may. A conversation a pi
@@ -253,7 +254,8 @@ Pieces, so a change to one piece touches that piece's note.
     (`wait.ts`): a row gone by any other hand is no say and is
     laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
-    kind, and its own words of what it learnt and leaves undone)
+    kind, its own words of what it learnt and leaves undone, and
+    what it asks the person, which leaves their list as it ends)
     go as one question to the cells live on its mission, three at
     most: those on its quest, above it, under it, and the cell
     its record or its node names as having started it
@@ -281,6 +283,24 @@ Pieces, so a change to one piece touches that piece's note.
     say), a file a UTC day under the state folder's `fallow/`,
     beside the readings that told it. A session on no quest holds
     nothing a record names and closes at once.
+  - A session that ends for good by a choice, by this, by a
+    Close, by its hypha's end or by a quit asked at its window,
+    takes back the acts it holds for its person's word
+    (`peer/asks-end.ts`, `lib/mesh/asks-ended.ts`): each is
+    settled while its peer still stands, so the presence before
+    its end and the one that says it ended both say no such want,
+    and its hypha's Journey keeps one line of what was held. From
+    that presence on it says `endChosen`, at every such end and at
+    no other, since every end that is no reload says `ended`. A
+    question, an answer left to read and a blocked line stand as
+    they did, for the next session of its hypha. A park, a restart
+    in place, a reload and a rollover keep every ask, and so does
+    a quit a signal made, a host's stop, a quit nobody asked, a
+    carry's close and one whose record can't be read: that session
+    may be started again and take the answer. A reader lets an ask
+    go once it hears the session without it; one that only sees
+    the session vanish, as when its process is killed, still keeps
+    the ask.
 - `mesh_sprout`: start new work as a cell of its own, in one
   step, from words or a link (`lib/mesh/sprout.ts`). Its words,
   and its rule in the index of tools every session reads, tell a
@@ -334,7 +354,8 @@ Pieces, so a change to one piece touches that piece's note.
   that it no longer waits ([`mesh_wait`](notes/mesh-wait.md)).
 - `show_person`: point the person at something to look at (a
   pull request, a page, a file, a diff, a terminal) rather than
-  open it ([`show_person`](notes/show-person.md)).
+  open it ([`show_person`](notes/show-person.md)). It loads on
+  demand.
 - `person_needs`: read what waits on the person across the
   machine ([`person_needs`](notes/person-needs.md)).
 
@@ -444,7 +465,7 @@ the person is shown before ending it carries its words bare.
   the mesh sends to its repository's network.
 - [Shared Hosts](notes/shared-hosts.md): each conversation in a
   shared host publishes its own presence; with how `mesh_end`
-  closes one, the move between plain pi and a host, and the
+  closes its own, the move between plain pi and a host, and the
   `/host` command.
 
 ## Where the Mesh Lives

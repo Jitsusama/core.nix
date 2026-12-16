@@ -237,6 +237,10 @@ pub fn unthreaded(server: &Server, mut stream: TcpStream) {
 
 fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     let door = &server.door;
+    // A server that keeps no word to prove a browser by takes no act
+    // that speaks as the person.
+    let unspoken = matches!(server.proving, Proving::Unasked).then(|| feed.unspoken());
+    let feed = unspoken.as_ref().unwrap_or(feed);
     // Why the page may not act, kept from the origin its handshake says,
     // which is all the gate is told of who asks.
     let mut barred = None;
