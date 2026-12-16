@@ -21,6 +21,8 @@ import {
 import {
 	EXIT_UNKEPT,
 	type Fenced,
+} from "../../../../lib/internal/carry/fenced-ran.ts";
+import {
 	fencedFor,
 	fenceLaid,
 } from "../../../../lib/internal/carry/fenced-run.ts";

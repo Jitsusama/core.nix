@@ -19,7 +19,7 @@ import type { Exec } from "../../../../lib/core/exec/index.ts";
 import type {
 	Fenced,
 	FencedLimits,
-} from "../../../../lib/internal/carry/fenced-run.ts";
+} from "../../../../lib/internal/carry/fenced-ran.ts";
 import {
 	fencedRead,
 	packedAway,

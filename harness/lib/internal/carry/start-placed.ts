@@ -37,7 +37,7 @@
  */
 
 import { isAbsolute, join, relative, sep } from "node:path";
-import type { Fenced } from "./fenced-run.ts";
+import type { Fenced } from "./fenced-ran.ts";
 import { type HandedTree, underHome, withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
 
