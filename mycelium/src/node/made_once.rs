@@ -105,10 +105,8 @@ impl MadeFrom {
     fn says_own_anew(&self, other: &Self) -> Option<Vec<usize>> {
         let teams =
             || Arc::ptr_eq(&self.teams, &other.teams) || same_but_heard(&self.teams, &other.teams);
-        if self.standing != other.standing
-            || self.sessions.len() != other.sessions.len()
-            || !teams()
-        {
+        // One entry a session, so one come or gone stands otherwise.
+        if self.standing != other.standing || !teams() {
             return None;
         }
         let mut anew = Vec::new();
