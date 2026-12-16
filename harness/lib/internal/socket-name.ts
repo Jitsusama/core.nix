@@ -18,12 +18,20 @@
  * folder is tried in turn, and one whose name for this socket wouldn't
  * fit, or that isn't this account's alone, is passed over.
  *
+ * A link is kept only where a login's sockets are: in the runtime
+ * folder, which the fence hides from a fenced command as it hides the
+ * sockets there, or in a folder the environment names. Never in a temp
+ * folder every account or every fenced command writes, where a link
+ * could be swapped under a bind or a connect and lead it to another's
+ * socket. Where no short folder gives a name, `socketName` gives the
+ * path back, which node then refuses by the socket's own error as it
+ * always has, and `noSocketName` says why none could be made.
+ *
  * The name is worked out at each bind and each connect and never kept:
- * whatever clears a temp folder may take a link, and the next call
+ * whatever clears a runtime folder may take a link, and the next call
  * makes it again. Nothing here removes a link whose folder has gone,
- * since a process that can't see a folder would take a live one: its
- * name is taken over when another folder's hash asks for it, and the
- * machine clears the rest with its temp and runtime folders.
+ * since a process that can't see a folder would take a live one: the
+ * machine clears them with its runtime folder.
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -35,21 +43,28 @@ import {
 	renameSync,
 	symlinkSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { runtimeDir } from "./paths.ts";
 
 /** The longest socket path every Unix this runs on binds whole. */
 export const MAX_SOCKET_PATH_BYTES = 103;
 
-/** What a short folder of links is called, wherever it is kept. */
-const LINKS = "pi-sock";
+/**
+ * What names a folder to keep links in, tried before the runtime
+ * folder's: for a run whose own runtime folders are long, as the
+ * harness's tests', which name their run's short folder.
+ */
+export const SOCKET_NAMES_ENV = "PI_SOCKET_NAMES";
 
-/** The temp folder every account shares, where a folder is named for its account. */
-const SHARED_TEMP = "/tmp";
+/**
+ * What the runtime folder's folder of links is called. With
+ * `LINK_DIGITS` it is short enough that a Mac's host's child, a
+ * 41-byte name under a 48-byte runtime folder, is named in 102 bytes.
+ */
+const LINKS = "pi-s";
 
 /** How many hex digits of a folder's hash name its link, and how many more a clash adds. */
-const LINK_DIGITS = 10;
+const LINK_DIGITS = 6;
 const CLASH_DIGITS = 2;
 
 /** How many random bytes name a link made aside before it takes another's place. */
@@ -58,6 +73,9 @@ const ASIDE_BYTES = 4;
 /** The bits of a folder's mode that let its group or anyone else write it. */
 const OTHERS_WRITE = 0o022;
 
+/** A socket's name, or why none could be made. */
+type Named = { name: string } | { why: string };
+
 /** Whether `path` fits a Unix address whole. */
 export function socketFits(path: string): boolean {
 	return Buffer.byteLength(path) <= MAX_SOCKET_PATH_BYTES;
@@ -65,54 +83,67 @@ export function socketFits(path: string): boolean {
 
 /**
  * The short folders links are kept in, in the order they are tried: the
- * runtime folder's, where a login's sockets belong; the account's own
- * in the temp folder every account shares; and the run's own temp
- * folder's, the one place a sandboxed run may write.
+ * one the environment names, then the runtime folder's, where a login's
+ * sockets belong.
  */
 export function shortFolders(env: NodeJS.ProcessEnv = process.env): string[] {
+	const named = env[SOCKET_NAMES_ENV];
 	const runtime = runtimeDir(env);
-	// The effective account: a folder made here is that one's.
-	const uid = process.geteuid?.();
 	return [
+		...(named ? [named] : []),
 		...(runtime ? [join(runtime, LINKS)] : []),
-		...(uid === undefined ? [] : [join(SHARED_TEMP, `${LINKS}-${uid}`)]),
-		join(tmpdir(), LINKS),
 	];
 }
 
 /**
  * The name the socket at `path` is bound and reached by: `path` where
  * it fits a Unix address, else the same file through a link to its
- * folder in the first of `folders` that takes one. Throws only where no
- * shorter name can be made, saying what was tried.
+ * folder in the first of `folders` that takes one, `shortFolders()`
+ * unless said. Where none does it is `path` again, for node to refuse
+ * as it refuses any path it can't take.
  */
-export function socketName(
+export function socketName(path: string, folders?: readonly string[]): string {
+	const named = shortName(path, folders);
+	return "name" in named ? named.name : path;
+}
+
+/**
+ * Why the socket at `path` can be neither bound nor reached, for a
+ * caller to refuse it ahead of the bind: its path passes a Unix
+ * address's length and no short folder gives it a name, each said with
+ * what it lacked. Nothing where `socketName` gives one that fits.
+ */
+export function noSocketName(
 	path: string,
-	folders: readonly string[] = shortFolders(),
-): string {
-	if (socketFits(path)) return path;
+	folders?: readonly string[],
+): string | undefined {
+	const named = shortName(path, folders);
+	if ("name" in named) return undefined;
+	return `its path is ${Buffer.byteLength(path)} bytes, and no name of ${MAX_SOCKET_PATH_BYTES} or fewer could be made for it: ${named.why}`;
+}
+
+/** The name of the socket at `path`, made in the first of `folders` that takes one. */
+function shortName(path: string, folders?: readonly string[]): Named {
+	if (socketFits(path)) return { name: path };
 	const whole = resolve(path);
 	const folder = dirname(whole);
 	const tried: string[] = [];
-	for (const short of folders) {
+	// Read only now, so a path that fits owes the short folders nothing.
+	for (const short of folders ?? shortFolders()) {
 		const named = linkedName(short, folder, basename(whole));
-		if ("name" in named) return named.name;
+		if ("name" in named) return named;
 		tried.push(`${short} ${named.why}`);
 	}
-	throw new Error(
-		`No name of ${MAX_SOCKET_PATH_BYTES} bytes or fewer could be made for the socket ${path}: ${tried.join("; ") || "there is no short folder to link it from"}`,
-	);
+	return {
+		why: tried.join("; ") || "there is no short folder to link it from",
+	};
 }
 
 /**
  * The name of `socket` in `folder` through a link kept in `short`, or
  * why `short` gives none.
  */
-function linkedName(
-	short: string,
-	folder: string,
-	socket: string,
-): { name: string } | { why: string } {
+function linkedName(short: string, folder: string, socket: string): Named {
 	const hash = createHash("sha256").update(folder).digest("hex");
 	let checked = false;
 	for (
@@ -145,6 +176,7 @@ function whyUnusable(short: string): string | undefined {
 		mkdirSync(short, { recursive: true, mode: 0o700 });
 		const info = lstatSync(short);
 		if (!info.isDirectory()) return "isn't a folder";
+		// The effective account: a folder made here is that one's.
 		const uid = process.geteuid?.();
 		if (uid !== undefined && info.uid !== uid) return "is another account's";
 		// A link another account could swap would lead a bind or a connect astray.

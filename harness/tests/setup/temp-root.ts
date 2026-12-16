@@ -36,7 +36,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, sep } from "node:path";
+import { join } from "node:path";
 
 /** Where a Mac's own TMPDIR sits, as set and as resolved. */
 const MAC_DEFAULT_TMPDIR = /^(\/private)?\/var\/folders\//;
@@ -52,6 +52,23 @@ export function runRootBase(platform: NodeJS.Platform, base: string): string {
  * this run's own folder makes 18 bytes longer still.
  */
 export const SOCKET_ROOT = "PI_TEST_SOCKET_ROOT";
+
+/**
+ * What names, to the harness, the folder it keeps the short names of
+ * long sockets in (lib/internal/socket-name.ts's `SOCKET_NAMES_ENV`),
+ * and what that folder is called in the run's short one. A socket whose
+ * path passes what a Unix address holds is bound and reached through a
+ * link to its folder, and under a session's temp folder nearly every
+ * folder a test serves a socket in is that long, while a worker's own
+ * runtime folder, where the harness would keep the links, lies as deep.
+ * So the run names its short folder for them, and they go with it at
+ * the run's end, or at a later run's sweep after a kill. Written here
+ * rather than read from the harness, since what this setup loads the
+ * host's gate counts as a host's own code; temp-root.test.ts holds it
+ * to the harness's.
+ */
+export const SOCKET_NAMES = "PI_SOCKET_NAMES";
+const NAMES_FOLDER = "names";
 
 /**
  * What names the run's folder of what jiti transpiled, which the sealed
@@ -125,16 +142,16 @@ const REFUSED = new Set(["EACCES", "EPERM", "EROFS"]);
 const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 
 /**
- * Point TMPDIR at the run's own directory, name a short one for sockets,
- * and remove both at the end, with the links the run's sockets were
- * named by (`clearSocketLinks`), so what a killed worker left in either
- * goes too. A run killed outright leaves its short folder in /tmp, out
- * of any session's scratch, so each run first sweeps those whose run is
- * gone.
+ * Point TMPDIR at the run's own directory, name a short one for sockets
+ * and for the short names of long ones, and remove both at the end, so
+ * what a killed worker left in either goes too. A run killed outright
+ * leaves its short folder in /tmp, out of any session's scratch, so
+ * each run first sweeps those whose run is gone.
  */
 export default function setup(): () => void {
 	const previous = process.env.TMPDIR;
 	const previousSockets = process.env[SOCKET_ROOT];
+	const previousNames = process.env[SOCKET_NAMES];
 	const previousTranspiled = process.env[TRANSPILED_ROOT];
 	sweepShortFolders(SHORT_PARENT);
 	// Resolved, since a Mac's /tmp is a link to /private/tmp and the host
@@ -158,8 +175,13 @@ export default function setup(): () => void {
 		throw error;
 	}
 	// One inherited from an outer run names a folder this run doesn't own.
-	if (sockets === undefined) delete process.env[SOCKET_ROOT];
-	else process.env[SOCKET_ROOT] = sockets;
+	if (sockets === undefined) {
+		delete process.env[SOCKET_ROOT];
+		delete process.env[SOCKET_NAMES];
+	} else {
+		process.env[SOCKET_ROOT] = sockets;
+		process.env[SOCKET_NAMES] = join(sockets, NAMES_FOLDER);
+	}
 	const fresh = sockets === undefined ? undefined : keptFresh(sockets);
 	return () => {
 		clearInterval(fresh);
@@ -167,6 +189,7 @@ export default function setup(): () => void {
 		else process.env.TMPDIR = previous;
 		if (previousSockets === undefined) delete process.env[SOCKET_ROOT];
 		else process.env[SOCKET_ROOT] = previousSockets;
+		restore(SOCKET_NAMES, previousNames);
 		restore(TRANSPILED_ROOT, previousTranspiled);
 		// The short folder first and apart, since it sits in the shared
 		// /tmp: a root a test left unremovable mustn't keep it there.
@@ -174,69 +197,9 @@ export default function setup(): () => void {
 			if (sockets !== undefined)
 				rmSync(sockets, { recursive: true, force: true });
 		} finally {
-			// The links its sockets were named by lead nowhere once the root
-			// is gone, so they go with it.
-			clearSocketLinks(root);
 			rmSync(root, { recursive: true, force: true });
 		}
 	};
-}
-
-/**
- * The folders outside a run's root that keep the links its sockets are
- * named by: the account's own in /tmp. A socket whose path passes what a
- * Unix address holds is bound and reached through a link to its folder,
- * kept in a short folder of the harness's own
- * (lib/internal/socket-name.ts's `shortFolders`), and the others a
- * worker tries lie under the run's root and go with it. Written here
- * rather than read from the harness, since what this setup loads the
- * host's gate counts as a host's own code; temp-root-links.test.ts holds
- * it to what the harness gives a worker.
- */
-export function socketLinkFolders(): string[] {
-	const uid = process.geteuid?.();
-	return uid === undefined ? [] : [join(SHORT_PARENT, `pi-sock-${uid}`)];
-}
-
-/**
- * Remove from each of `folders` the links that lead to `root` or into
- * it, and say how many went. The harness makes a link for each long
- * folder that holds a socket and leaves it to whatever clears the
- * machine's temp folder; a run under a session's temp folder makes one
- * for nearly every folder a test serves a socket in, some thousands, and
- * each would lead nowhere once its root is gone. Only the run's own go:
- * a link into another run's root, or one the person's own pi made, is
- * some other process's, live for all this one can tell. A run killed
- * outright leaves its links, as it leaves its root.
- */
-export function clearSocketLinks(
-	root: string,
-	folders: readonly string[] = socketLinkFolders(),
-): number {
-	let cleared = 0;
-	for (const folder of folders) {
-		let names: string[];
-		try {
-			names = readdirSync(folder);
-		} catch {
-			// Never made, as where no socket's path was long: nothing to clear.
-			continue;
-		}
-		for (const name of names) {
-			const link = join(folder, name);
-			try {
-				if (!lstatSync(link).isSymbolicLink()) continue;
-				const target = readlinkSync(link);
-				if (target !== root && !target.startsWith(root + sep)) continue;
-				unlinkSync(link);
-				cleared += 1;
-			} catch {
-				// Gone since it was listed, taken by another run's end or by
-				// the harness giving its name to a folder still there.
-			}
-		}
-	}
-	return cleared;
 }
 
 /** Give `name` back the value it had before the run, or none. */

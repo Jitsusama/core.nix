@@ -20,7 +20,6 @@ import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { socketName } from "../../../../internal/socket-name.ts";
 import {
 	AGENTS_SLICE,
 	SPAWNED_CLASS,
@@ -281,9 +280,10 @@ export function kittyWindowIdFromLaunch(stdout: string): string | undefined {
  * Linux, so nothing is left on disk; a path under the temporary
  * directory on macOS, which has no abstract sockets. Its name there is
  * short enough to fit a Mac's own temporary folder, 48 bytes, within
- * the 104 a Unix address holds there, so the address kept for the
- * window's life is the file itself; under a longer folder it is the
- * socket's short name.
+ * the 104 a Unix address holds there. It is the file's own path and
+ * never a short name for it (lib/internal/socket-name.ts): kitty binds
+ * it and the address is kept for the window's life, which a link that
+ * may be cleared would not last.
  */
 export function kittyLaunchSocket(
 	platform: TerminalPlatform,
@@ -291,7 +291,7 @@ export function kittyLaunchSocket(
 ): string {
 	return platform === "linux"
 		? `unix:@agentic-harness-kitty-${id}`
-		: `unix:${socketName(join(tmpdir(), `pi-kitty-${id}.sock`))}`;
+		: `unix:${join(tmpdir(), `pi-kitty-${id}.sock`)}`;
 }
 
 /** What a kitty driver can be built with. */

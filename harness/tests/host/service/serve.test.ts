@@ -24,9 +24,11 @@ import { serveHost } from "../../../host/service/serve.ts";
 import { heldSessionStatus } from "../../../lib/core/session/roster.ts";
 import {
 	MAX_SOCKET_PATH_BYTES,
+	SOCKET_NAMES_ENV,
 	socketFits,
 	socketName,
 } from "../../../lib/internal/socket-name.ts";
+import { SOCKET_ROOT } from "../../setup/temp-root.ts";
 import { until } from "../../support/until.ts";
 import {
 	conversationIn,
@@ -700,6 +702,9 @@ describe("serveHost", () => {
 	});
 });
 
+/** A runtime folder whose host's socket fits and a child's doesn't. */
+const LONG_RUN_BYTES = 60;
+
 describe("serveHost with children", () => {
 	it("resumes a moved conversation in a child, leaves it running through a stop, and takes it up again", async () => {
 		const first = await serveHost({
@@ -1111,4 +1116,80 @@ describe("serveHost with children", () => {
 		}
 		expect(report, "nothing went wrong on the way").not.toHaveBeenCalled();
 	});
+
+	// The host's own socket must fit while a child's doesn't, so its
+	// runtime folder lies in the run's short one.
+	it.skipIf(process.env[SOCKET_ROOT] === undefined)(
+		"runs every conversation itself when no name can be made for a child's socket, saying so",
+		async () => {
+			const short = await mkdtemp(
+				join(process.env[SOCKET_ROOT] ?? tmpdir(), "rt-"),
+			);
+			// Long enough that a child's socket, 39 bytes further down than
+			// the host's, passes the limit while the host's still fits.
+			const long = join(short, "x".repeat(LONG_RUN_BYTES - short.length - 1));
+			await mkdir(long, { mode: 0o700 });
+			const at = { ...places(), runtimeDir: long };
+			const first = await serveHost({ ...at, engine: async (h) => engine(h) });
+			const reply = await opened(first.path, "a");
+			if (!reply.ok) throw new Error(reply.error.message);
+			const { sessionId } = parseOpenResult(reply.result);
+			await first.stop();
+
+			const units = fakeUnits(
+				slotFolder(long, "work-attended"),
+				"work-attended",
+				report,
+			);
+			const said: string[] = [];
+			const closed = vi.fn();
+			const inHost = vi.fn();
+			// The one short folder the host then has is past the limit itself.
+			vi.stubEnv(SOCKET_NAMES_ENV, undefined);
+			vi.stubEnv(
+				"AGENTS_RUNTIME_DIR",
+				join(dir, "x".repeat(MAX_SOCKET_PATH_BYTES)),
+			);
+			try {
+				const second = await serveHost({
+					...at,
+					say: (words: string) => said.push(words),
+					children: {
+						units,
+						policy: async () => ({
+							moves: (id: string) => id === sessionId,
+							opens: () => true,
+							close: closed,
+						}),
+					},
+					engine: async (h) => ({ ...engine(h), resume: inHost }),
+				});
+				try {
+					expect(second.unresumed, "every one resumed").toEqual([]);
+					expect(inHost, "the host resumed it itself").toHaveBeenCalledTimes(1);
+					expect(units.started, "no child started").toEqual([]);
+					expect(second.inChildren?.() ?? 0, "none counted as a child's").toBe(
+						0,
+					);
+					expect(closed, "the policy let go").toHaveBeenCalled();
+					expect(said).toContain(
+						"runs every conversation itself, since no child could be set up",
+					);
+					expect(
+						report.mock.calls.map(([error]) => String(error)),
+						"the reason is reported, once",
+					).toEqual([
+						expect.stringMatching(
+							/A child's socket could be neither bound nor reached at .*: its path is \d+ bytes, and no name of 103 or fewer could be made for it/,
+						),
+					]);
+				} finally {
+					await second.stop();
+				}
+			} finally {
+				vi.unstubAllEnvs();
+				await rm(short, { recursive: true, force: true });
+			}
+		},
+	);
 });

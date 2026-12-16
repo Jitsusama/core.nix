@@ -22,7 +22,10 @@ import { KEPT_SEED } from "../../../../lib/internal/quest/sessions/kept-seed.ts"
 import { seedAskHash } from "../../../../lib/internal/quest/sessions/sprout-seed.ts";
 import { runStarted } from "../../../../lib/internal/session/first-prompt.ts";
 import { takeStartedAsk } from "../../../../lib/internal/session/started-ask.ts";
-import { socketName } from "../../../../lib/internal/socket-name.ts";
+import {
+	SOCKET_NAMES_ENV,
+	socketName,
+} from "../../../../lib/internal/socket-name.ts";
 import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
@@ -53,7 +56,11 @@ beforeEach(() => {
 	registerBuiltinRefTypes();
 	envGuard.enter();
 	savedTies = Object.entries(process.env).flatMap(([name, value]) =>
-		TIES.test(name) && value !== undefined && value !== "off"
+		TIES.test(name) &&
+		// Where the run keeps its sockets' short names ties it to nothing.
+		name !== SOCKET_NAMES_ENV &&
+		value !== undefined &&
+		value !== "off"
 			? [[name, value] as [string, string]]
 			: [],
 	);

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { controlRequest } from "../../../host/service/client.ts";
 import { jsonLines } from "../../../host/service/framing.ts";
 import { socketName } from "../../../lib/internal/socket-name.ts";
+import { socketNamesEnv } from "../../support/socket-names-env.ts";
 
 const service = resolve(import.meta.dirname, "../../../host/service");
 const busy = "a0000000-0000-4000-8000-000000000001";
@@ -99,6 +100,7 @@ async function run(name: string, env: Record<string, string>) {
 				HELD_MS: String(HELD_MS),
 				BUSY: busy,
 				IDENTITY: JSON.stringify(identity),
+				...socketNamesEnv(),
 				...env,
 			},
 			stdio: ["ignore", "pipe", "pipe"],

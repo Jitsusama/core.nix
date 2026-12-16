@@ -3,10 +3,15 @@
  *
  * A path named here says where a socket lies, however long its folder
  * makes it: whoever binds or connects takes its name from `socketName`
- * (lib/internal/socket-name.ts), so no length refuses a host or a child.
+ * (lib/internal/socket-name.ts). A host's own socket is refused only
+ * where its path passes a Unix address's length and no shorter name
+ * can be made for it, which is every such host outside a run that
+ * names a folder for its sockets' names: a link in the runtime folder
+ * is no shorter than the socket there.
  */
 import { isAbsolute, join } from "node:path";
 import { runtimeDir as loginRuntimeDir } from "../../lib/internal/paths.ts";
+import { noSocketName } from "../../lib/internal/socket-name.ts";
 
 /** What a host says when it has no runtime folder to listen in. */
 const NO_RUNTIME_FOLDER =
@@ -76,7 +81,10 @@ export function childFolder(
 	return join(runtimeDir, "pi-host", `${key}.d`);
 }
 
-/** Select a local socket without accepting path separators. */
+/**
+ * Select a local socket without accepting path separators, refusing one
+ * that could be neither bound nor reached.
+ */
 export function hostSocketPath(
 	realm: string,
 	kind: HostKind,
@@ -85,5 +93,11 @@ export function hostSocketPath(
 	const key = hostKey(realm, kind);
 	if (!runtimeDir || !isAbsolute(runtimeDir))
 		throw new Error(NO_RUNTIME_FOLDER);
-	return join(runtimeDir, "pi-host", `${key}.sock`);
+	const path = join(runtimeDir, "pi-host", `${key}.sock`);
+	const unnamed = noSocketName(path);
+	if (unnamed !== undefined)
+		throw new Error(
+			`Host socket path exceeds the portable Unix socket limit: ${unnamed}`,
+		);
+	return path;
 }

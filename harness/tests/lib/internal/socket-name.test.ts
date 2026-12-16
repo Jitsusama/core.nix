@@ -15,40 +15,32 @@ import { basename, dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	MAX_SOCKET_PATH_BYTES,
+	noSocketName,
+	SOCKET_NAMES_ENV,
 	shortFolders,
 	socketFits,
 	socketName,
 } from "../../../lib/internal/socket-name.ts";
+import { SOCKET_ROOT } from "../../setup/temp-root.ts";
 
 /** A conversation's id, the longest name a host's child gives its socket. */
 const SLOT = "00000000-0000-4000-8000-000000000000.sock";
 
-/**
- * Where a Mac's host keeps its children: its cache folder, 48 bytes,
- * then the host's folder and its key's.
- */
-const MAC_CHILDREN =
-	"/var/folders/xb/0123456789abcdefghijklmnopqrst/C/pi-host/work-attended.d";
+/** How long a Mac's cache folder is, where its host keeps its sockets. */
+const MAC_RUNTIME_BYTES = 48;
+
+/** How long the path of a Mac's host's child's socket is. */
+const MAC_CHILD_BYTES = 114;
 
 /**
- * Whether this run may write /tmp, where the cases keep their links:
- * the run's own temp folder is as long as its session made it, so a link
- * under it may name nothing shorter. Only a refusal counts; any other
- * error fails the file.
+ * The run's short folder, where the cases keep their links: the run's
+ * own temp folder is as long as its session made it, so a link under it
+ * may name nothing shorter. None where /tmp may not be written.
  */
-function mayWriteTmp(): boolean {
-	let probe: string;
-	try {
-		// In /tmp itself, since the question is whether it may be written.
-		probe = mkdtempSync("/tmp/sn-");
-	} catch (error) {
-		const code = (error as NodeJS.ErrnoException).code ?? "";
-		if (["EACCES", "EPERM", "EROFS"].includes(code)) return false;
-		throw error;
-	}
-	rmSync(probe, { recursive: true, force: true });
-	return true;
-}
+const shortRoot = process.env[SOCKET_ROOT];
+
+/** Whether this run is root's, whom no folder's mode keeps from writing. */
+const root0 = process.geteuid?.() === 0;
 
 let root: string;
 let short: string;
@@ -84,11 +76,32 @@ function heard(name: string): Promise<string> {
 	});
 }
 
-describe.skipIf(!mayWriteTmp())("a socket's name", () => {
+describe("a socket's name where its path fits", () => {
+	it("is its path, and owes the short folders nothing", () => {
+		const path = `/${"x".repeat(MAX_SOCKET_PATH_BYTES - 1)}`;
+		const never = join(tmpdir(), "never-made");
+
+		expect(socketFits(path), "103 bytes fit").toBe(true);
+		expect(socketFits(`${path}x`), "104 bytes don't").toBe(false);
+		expect(socketName(path, [never])).toBe(path);
+		expect(noSocketName(path, [never]), "nothing refuses it").toBeUndefined();
+		expect(existsSync(never), "no short folder is made for it").toBe(false);
+	});
+
+	it("is its path again where there is no short folder, for node to refuse", () => {
+		const path = `/${"x".repeat(MAX_SOCKET_PATH_BYTES)}`;
+
+		expect(socketName(path, [])).toBe(path);
+		expect(noSocketName(path, [])).toBe(
+			`its path is ${MAX_SOCKET_PATH_BYTES + 1} bytes, and no name of ${MAX_SOCKET_PATH_BYTES} or fewer could be made for it: there is no short folder to link it from`,
+		);
+	});
+});
+
+describe.skipIf(shortRoot === undefined)("a socket's name", () => {
 	beforeEach(() => {
 		root = mkdtempSync(join(tmpdir(), "socket-name-"));
-		// In /tmp, since a short folder under a session's temp folder is none.
-		short = mkdtempSync("/tmp/sn-");
+		short = mkdtempSync(join(shortRoot ?? tmpdir(), "sn-"));
 	});
 
 	afterEach(async () => {
@@ -102,15 +115,6 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		);
 		rmSync(root, { recursive: true, force: true });
 		rmSync(short, { recursive: true, force: true });
-	});
-
-	it("is its path where the path fits a Unix address", () => {
-		const path = `/${"x".repeat(MAX_SOCKET_PATH_BYTES - 1)}`;
-
-		expect(socketFits(path), "103 bytes fit").toBe(true);
-		expect(socketFits(`${path}x`), "104 bytes don't").toBe(false);
-		expect(socketName(path, [short])).toBe(path);
-		expect(readdirSync(short), "no link is made for it").toEqual([]);
 	});
 
 	it("binds and reaches a socket whose path passes the limit, where the path says it lies", async () => {
@@ -128,17 +132,37 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		expect(await heard(socketName(path, [short]))).toBe("reached");
 	});
 
-	it("fits a Mac's host's child, whose path is 114 bytes", () => {
-		const path = join(MAC_CHILDREN, SLOT);
-		expect(Buffer.byteLength(path)).toBe(114);
-
-		const name = socketName(path, [short]);
-
-		expect(socketFits(name), name).toBe(true);
-		expect(basename(name)).toBe(SLOT);
-		expect(readlinkSync(dirname(name)), "its link leads to its folder").toBe(
-			MAC_CHILDREN,
+	it("binds and reaches a Mac's host's child from the runtime folder's own links, in 102 bytes", async () => {
+		// A runtime folder as long as a Mac's cache folder, and the host's
+		// folder and its key's in it, as a Mac lays them.
+		const runtime = join(
+			short,
+			"r".repeat(MAC_RUNTIME_BYTES - Buffer.byteLength(short) - 1),
 		);
+		const children = join(runtime, "pi-host", "work-attended.d");
+		mkdirSync(children, { recursive: true });
+		const path = join(children, SLOT);
+		expect(Buffer.byteLength(runtime), "a Mac's cache folder").toBe(
+			MAC_RUNTIME_BYTES,
+		);
+		expect(Buffer.byteLength(path), "a Mac's child").toBe(MAC_CHILD_BYTES);
+		// The runtime folder's alone, as a Mac's host has no other.
+		const folders = shortFolders({ AGENTS_RUNTIME_DIR: runtime });
+
+		const name = socketName(path, folders);
+
+		expect(dirname(dirname(name)), "kept in the runtime folder").toBe(
+			join(runtime, "pi-s"),
+		);
+		expect(Buffer.byteLength(name)).toBe(102);
+		expect(readlinkSync(dirname(name)), "its link leads to its folder").toBe(
+			children,
+		);
+		await listening(name, "reached");
+		expect(lstatSync(path).isSocket(), "the socket lies at its path").toBe(
+			true,
+		);
+		expect(await heard(socketName(path, folders))).toBe("reached");
 	});
 
 	it("is the same for every socket of a folder, at every asking", () => {
@@ -155,8 +179,7 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 
 	it("is reached by a process that keeps its links elsewhere", async () => {
 		const path = join(longFolder(), SLOT);
-		// In /tmp as `short` is, so the other process's names fit too.
-		const others = mkdtempSync("/tmp/sn-");
+		const others = mkdtempSync(join(shortRoot ?? tmpdir(), "sn-"));
 		try {
 			await listening(socketName(path, [short]), "reached");
 
@@ -209,17 +232,21 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		const shared = join(short, "shared");
 		mkdirSync(shared);
 		chmodSync(shared, 0o777);
+		const grouped = join(short, "grouped");
+		mkdirSync(grouped);
+		chmodSync(grouped, 0o770);
 		const linked = join(short, "linked");
 		symlinkSync(root, linked);
 		const own = join(short, "own");
 
-		const name = socketName(path, [shared, linked, own]);
+		const name = socketName(path, [shared, grouped, linked, own]);
 
 		expect(dirname(dirname(name))).toBe(own);
 		expect(lstatSync(own).mode & 0o777, "made the account's alone").toBe(0o700);
 		expect(readdirSync(shared), "nothing is linked where others write").toEqual(
 			[],
 		);
+		expect(readdirSync(grouped), "nor where its group writes").toEqual([]);
 	});
 
 	it("passes over a short folder too long to name the socket from, making nothing there", () => {
@@ -232,35 +259,62 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		expect(existsSync(long), "a folder too long is never made").toBe(false);
 	});
 
-	it("refuses only where no short folder gives a name, saying what it tried", () => {
+	// Root writes a folder whatever its mode, so nothing here would refuse.
+	it.skipIf(root0)(
+		"uses a link already in a short folder it may not write, and passes one over that lacks it",
+		() => {
+			const path = join(longFolder(), SLOT);
+			const other = join(longFolder("o"), SLOT);
+			const kept = join(short, "kept");
+			const made = socketName(path, [kept]);
+			chmodSync(kept, 0o500);
+			try {
+				expect(socketName(path, [kept, short]), "its link is there").toBe(made);
+				expect(
+					dirname(dirname(socketName(other, [kept, short]))),
+					"no link can be made there",
+				).toBe(short);
+				expect(noSocketName(other, [kept])).toMatch(
+					new RegExp(`: ${kept} takes no link: EACCES`),
+				);
+			} finally {
+				chmodSync(kept, 0o700);
+			}
+		},
+	);
+
+	it("is the path again where no short folder gives a name, and says what each lacked", () => {
 		const path = join(longFolder(), SLOT);
 		const long = join(root, "y".repeat(MAX_SOCKET_PATH_BYTES));
 		const shared = join(short, "shared");
 		mkdirSync(shared);
 		chmodSync(shared, 0o777);
 
-		expect(() => socketName(path, [long, shared])).toThrow(
+		expect(socketName(path, [long, shared])).toBe(path);
+		expect(noSocketName(path, [long, shared])).toMatch(
 			new RegExp(
-				`^No name of ${MAX_SOCKET_PATH_BYTES} bytes or fewer could be made for the socket ${path}: ${long} would name it in \\d+ bytes; ${shared} may be written by other accounts$`,
+				`^its path is ${Buffer.byteLength(path)} bytes, and no name of ${MAX_SOCKET_PATH_BYTES} or fewer could be made for it: ${long} would name it in \\d+ bytes; ${shared} may be written by other accounts$`,
 			),
 		);
-		expect(() => socketName(path, [])).toThrow("no short folder");
+		expect(
+			noSocketName(path, [long, shared, short]),
+			"nothing refuses it once a folder gives a name",
+		).toBeUndefined();
 	});
 });
 
 describe("the short folders links are kept in", () => {
-	it("are the runtime folder's, the account's in the shared temp folder, then the temp folder's", () => {
+	it("are the one the environment names, then the runtime folder's, and no temp folder's", () => {
 		expect(shortFolders({ XDG_RUNTIME_DIR: "/run/user/1000" })).toEqual([
-			"/run/user/1000/pi-sock",
-			`/tmp/pi-sock-${process.geteuid?.()}`,
-			join(tmpdir(), "pi-sock"),
+			"/run/user/1000/pi-s",
 		]);
 		expect(
 			shortFolders({
+				[SOCKET_NAMES_ENV]: "/somewhere/short",
 				AGENTS_RUNTIME_DIR: "/var/folders/xb/cache/C/",
 				XDG_RUNTIME_DIR: "/run/user/1000",
-			})[0],
+			}),
 			"a Mac's host names its cache folder",
-		).toBe("/var/folders/xb/cache/C/pi-sock");
+		).toEqual(["/somewhere/short", "/var/folders/xb/cache/C/pi-s"]);
 	});
 });

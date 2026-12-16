@@ -276,36 +276,46 @@ export async function serveHost(options: {
 		});
 		if (options.children) {
 			const policy = await options.children.policy(key);
-			children = hostChildren({
-				key,
-				// Beside the socket, in the same runtime folder, however long.
-				folder: slotFolder(dirname(dirname(path)), key),
-				units: options.children.units,
-				policy,
-				roster,
-				restsParked: (entry) => engine.restsParked?.(entry) ?? false,
-				// An engine with none is refused by the hosting's own words.
-				...(engine.restGivenUp
-					? { restGivenUp: (entry) => engine.restGivenUp?.(entry) }
-					: {}),
-				...(engine.leaveToStart
-					? { leaveToStart: (entry) => engine.leaveToStart?.(entry) }
-					: {}),
-				// A child's conversation that became another is told the backend
-				// as one the host runs is, so a repeat names the one now.
-				became: (previousId, nextId) => succeeded?.(previousId, nextId),
-				// One whose child failed mid-turn is woken as a message wakes it.
-				wake,
-				hostRuns: (sessionId) => host?.holds(sessionId) !== undefined,
-				stopping: () =>
-					startFailed
-						? "the host's start failed"
-						: stopping !== undefined
-							? "the host is stopping"
-							: undefined,
-				report: options.report,
-				...(options.say ? { say: options.say } : {}),
-			});
+			try {
+				children = hostChildren({
+					key,
+					// Beside the socket, in the same runtime folder, however long.
+					folder: slotFolder(dirname(dirname(path)), key),
+					units: options.children.units,
+					policy,
+					roster,
+					restsParked: (entry) => engine.restsParked?.(entry) ?? false,
+					// An engine with none is refused by the hosting's own words.
+					...(engine.restGivenUp
+						? { restGivenUp: (entry) => engine.restGivenUp?.(entry) }
+						: {}),
+					...(engine.leaveToStart
+						? { leaveToStart: (entry) => engine.leaveToStart?.(entry) }
+						: {}),
+					// A child's conversation that became another is told the backend
+					// as one the host runs is, so a repeat names the one now.
+					became: (previousId, nextId) => succeeded?.(previousId, nextId),
+					// One whose child failed mid-turn is woken as a message wakes it.
+					wake,
+					hostRuns: (sessionId) => host?.holds(sessionId) !== undefined,
+					stopping: () =>
+						startFailed
+							? "the host's start failed"
+							: stopping !== undefined
+								? "the host is stopping"
+								: undefined,
+					report: options.report,
+					...(options.say ? { say: options.say } : {}),
+				});
+			} catch (error) {
+				// A child's socket no name can be made for moves nothing: the
+				// host runs every conversation itself, as with no policy.
+				policy.close();
+				options.report(error);
+				options.say?.(
+					"runs every conversation itself, since no child could be set up",
+				);
+			}
 		}
 		// A host of one conversation's own has no other holder to hand to.
 		const handOff =

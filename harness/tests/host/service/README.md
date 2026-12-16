@@ -43,7 +43,9 @@ session made it: the host, its children and the cases bind and reach
 each socket by its short name (lib/internal/socket-name.ts), and one
 case moves a conversation to a child in a folder that puts every
 socket past what a Unix address holds, as a Mac's cache folder puts a
-child's.
+child's. Another, its runtime folder in the run's short one, has the
+host run a conversation itself where no name can be made for a
+child's socket.
 children.test.ts checks a host passing what names a conversation a
 child runs to the child's socket over real sockets with fake backends:
 an attach and the window's keys and frames both ways, a frame split

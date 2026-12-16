@@ -31,6 +31,7 @@ import { ROOM_NIX_DOOR } from "../../lib/internal/fence/fence-nix-door.ts";
 import { fenceRunText } from "../../lib/internal/fence/fence-run.ts";
 import { sandboxFor } from "../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../lib/internal/sandbox/sandbox-shell.ts";
+import { SOCKET_ROOT } from "../setup/temp-root.ts";
 
 const SCRIPT = join(import.meta.dirname, "..", "..", "scripts", "pi-fence.ts");
 
@@ -437,13 +438,18 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 	let store: string;
 	let journal: string;
 	let runtimeDir: string;
+	let shortBase: string;
 	let home: string;
 
 	beforeAll(() => {
 		base = mkdtempSync(join(tmpdir(), "pf-"));
 		home = join(base, "h");
 		folder = join(base, "w");
-		runtimeDir = join(base, "r");
+		// In the run's short folder, as a login's runtime folder is short:
+		// the nest listens in it from inside the fence, which is shown
+		// nowhere to keep a longer path's short name.
+		shortBase = mkdtempSync(join(process.env[SOCKET_ROOT] ?? base, "pf-"));
+		runtimeDir = join(shortBase, "r");
 		journal = join(base, "runs.jsonl");
 		// In the folder, the one place strict reads that a test can write.
 		store = join(folder, "store");
@@ -467,6 +473,7 @@ describe.skipIf(!fenceLaid())("pi-fence's nest in a strict fence", () => {
 	});
 
 	afterAll(() => {
+		rmSync(shortBase, { recursive: true, force: true });
 		rmSync(base, { recursive: true, force: true });
 	});
 
