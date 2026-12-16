@@ -80,8 +80,12 @@ left Landed naming the change before.
     turn, goes through no inbox and reaches no person: the strip and
     the call's row show none of it.
   - It is said again only where a count moved since the one before,
-    and not at all where the mesh names no address for the session,
-    where its record can't be counted, where its line couldn't be
+    or where fewer of its landings are not known than that one said,
+    since a landing known as not reached asks something else of a
+    cell than one not known and moves no other count (the line keeps
+    how many are not known as `not_known`; a rise moves nothing).
+    It is said not at all where the mesh names no address for the
+    session, where its record can't be counted, where its line couldn't be
     written, or where it isn't counted within two seconds: the call
     is answered all the same, and what is counted after that is
     neither said nor kept.

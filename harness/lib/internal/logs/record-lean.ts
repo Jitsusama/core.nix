@@ -46,6 +46,19 @@
  * session's own screen does; on one log of 20,726 entries they
  * made a lean record a quarter larger, by another's count.
  *
+ * A message, a note or a compaction that the pass below left nothing
+ * out of and cut nothing of, of what a page's reader holds, says so:
+ * `leanWhole: true`, the one key here that is no log's own, named so
+ * that pi never writes it. Whoever opens an entry in place asks for
+ * it whole only where that gains something, and an entry that says
+ * no such key, as every one from a reader before the word, is taken
+ * as short, as is a message of a role or with a part of a kind not
+ * known here. It is set by
+ * the steps that drop and cut, as they do, and never by a second
+ * look at the entry. What no reader of a page
+ * holds is no part of it: what a command printed, what a turn cost,
+ * a picture's bytes, a thought its provider withheld.
+ *
  * This is a cut for size and no redaction: the start of a command, of
  * a file's path, of a failed answer and of a note not shown still
  * cross, as the whole record says them, and so does what a model
@@ -61,6 +74,16 @@ const START_BYTES = 1024;
 /** The record a log that rolled over keeps of the one before it. */
 const ROLLOVER = "session-rollover";
 
+/** Whether one pass over an entry left out or cut what a page holds. */
+interface Pass {
+	short: boolean;
+}
+
+/** The word an entry says where `pass` left it whole, and else nothing. */
+function wholeness(pass: Pass): Record<string, unknown> {
+	return pass.short ? {} : { leanWhole: true };
+}
+
 /** `entry` as a lean record says it. */
 export function leanEntry(
 	entry: Record<string, unknown>,
@@ -73,19 +96,28 @@ export function leanEntry(
 
 /** What is kept of `entry` beyond what every entry keeps. */
 function ofItsKind(entry: Record<string, unknown>): Record<string, unknown> {
+	const pass: Pass = { short: false };
 	if (entry.type === "message") {
-		return isRecord(entry.message)
-			? { message: leanMessage(entry.message) }
-			: {};
+		if (!isRecord(entry.message)) return {};
+		const message = leanMessage(entry.message, pass);
+		return { message, ...wholeness(pass) };
 	}
 	if (entry.type === "custom_message") {
 		const text = textOf(entry.content);
+		// A note's pictures are not said, where a message's are.
+		if (Array.isArray(entry.content) && entry.content.some(isPicture))
+			pass.short = true;
 		return {
 			...kept(entry, ["display"]),
-			...(text === undefined ? {} : { content: startOf(text) }),
+			...(text === undefined ? {} : { content: startOf(text, pass) }),
+			...wholeness(pass),
 		};
 	}
-	if (entry.type === "compaction") return kept(entry, ["tokensBefore"]);
+	if (entry.type === "compaction") {
+		if (typeof entry.summary === "string" && entry.summary !== "")
+			pass.short = true;
+		return { ...kept(entry, ["tokensBefore"]), ...wholeness(pass) };
+	}
 	if (entry.type === "custom" && entry.customType === ROLLOVER) {
 		return {
 			customType: ROLLOVER,
@@ -100,18 +132,30 @@ function ofItsKind(entry: Record<string, unknown>): Record<string, unknown> {
 /** A message as a lean record says it. */
 function leanMessage(
 	message: Record<string, unknown>,
+	pass: Pass,
 ): Record<string, unknown> {
-	return { ...ofItsRole(message), ...kept(message, ["timestamp"]) };
+	return { ...ofItsRole(message, pass), ...kept(message, ["timestamp"]) };
 }
 
 /** What is kept of `message` beyond when it was sent. */
-function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
+function ofItsRole(
+	message: Record<string, unknown>,
+	pass: Pass,
+): Record<string, unknown> {
 	const { role, content } = message;
 	if (role === "toolResult") {
-		const text = message.isError === true ? textOf(content) : undefined;
+		const printed = textOf(content);
+		const text = message.isError === true ? printed : undefined;
+		// What a call that passed printed is left out whole.
+		if (text === undefined && printed !== undefined && printed !== "")
+			pass.short = true;
 		const shown = [
-			...(text === undefined ? [] : [{ type: "text", text: startOf(text) }]),
-			...(Array.isArray(content) ? content.flatMap(pictured) : []),
+			...(text === undefined
+				? []
+				: [{ type: "text", text: startOf(text, pass) }]),
+			...(Array.isArray(content)
+				? content.flatMap((part: unknown) => pictured(part, pass))
+				: []),
 		];
 		return {
 			...kept(message, ["role", "toolCallId", "toolName", "isError"]),
@@ -121,24 +165,28 @@ function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
 	if (role === "bashExecution") {
 		return {
 			...kept(message, ["role", "exitCode"]),
-			...startsOf(message, ["command"]),
+			...startsOf(message, ["command"], pass),
 		};
 	}
-	if (role !== "user" && role !== "assistant") return kept(message, ["role"]);
+	if (role !== "user" && role !== "assistant") {
+		// Of a role not known here, nothing says what was left out.
+		pass.short = true;
+		return kept(message, ["role"]);
+	}
 	// Why a model's turn ended, and what failed where one did.
 	const ended =
 		role === "assistant"
 			? {
 					...kept(message, ["stopReason"]),
-					...startsOf(message, ["errorMessage"]),
+					...startsOf(message, ["errorMessage"], pass),
 				}
 			: {};
 	if (typeof content === "string") return { role, content, ...ended };
 	if (!Array.isArray(content)) return { role, ...ended };
 	const parts = content.flatMap((part: unknown) =>
 		role === "assistant"
-			? [...thought(part), ...leanPart(part)]
-			: leanPart(part),
+			? [...thought(part), ...leanPart(part, pass)]
+			: leanPart(part, pass),
 	);
 	return { role, content: parts, ...ended };
 }
@@ -147,11 +195,12 @@ function ofItsRole(message: Record<string, unknown>): Record<string, unknown> {
 function startsOf(
 	from: Record<string, unknown>,
 	names: readonly string[],
+	pass: Pass,
 ): Record<string, unknown> {
 	return Object.fromEntries(
 		names.flatMap((name) => {
 			const value = from[name];
-			return typeof value === "string" ? [[name, startOf(value)]] : [];
+			return typeof value === "string" ? [[name, startOf(value, pass)]] : [];
 		}),
 	);
 }
@@ -163,18 +212,19 @@ function startsOf(
  */
 const KIND = /^[a-z]{1,16}\/[a-z0-9.+-]{1,48}$/u;
 
+/** Whether `part` is a picture, as a log keeps one. */
+function isPicture(part: unknown): boolean {
+	return isRecord(part) && part.type === "image";
+}
+
 /** Where a picture stood, and of what kind: never the picture. */
-function pictured(part: unknown): Record<string, unknown>[] {
+function pictured(part: unknown, pass: Pass): Record<string, unknown>[] {
 	if (!isRecord(part) || part.type !== "image") return [];
 	const kind = part.mimeType;
-	return [
-		{
-			type: "image",
-			...(typeof kind === "string" && KIND.test(kind)
-				? { mimeType: kind }
-				: {}),
-		},
-	];
+	if (typeof kind !== "string") return [{ type: "image" }];
+	if (KIND.test(kind)) return [{ type: "image", mimeType: kind }];
+	pass.short = true;
+	return [{ type: "image" }];
 }
 
 /**
@@ -191,19 +241,32 @@ function thought(part: unknown): Record<string, unknown>[] {
 }
 
 /** A part of what a person or a model wrote, where a page shows it. */
-function leanPart(part: unknown): Record<string, unknown>[] {
+function leanPart(part: unknown, pass: Pass): Record<string, unknown>[] {
 	if (!isRecord(part)) return [];
 	if (part.type === "text") {
 		return typeof part.text === "string"
 			? [{ type: "text", text: part.text }]
 			: [];
 	}
-	if (part.type === "image") return pictured(part);
-	if (part.type !== "toolCall") return [];
-	const said = isRecord(part.arguments) ? part.arguments : {};
-	const starts = Object.entries(said).flatMap(([name, value]) =>
-		typeof value === "string" ? [[name, startOf(value)] as const] : [],
-	);
+	if (part.type === "image") return pictured(part, pass);
+	// What a model thought is said beside this, where it is said.
+	if (part.type === "thinking") return [];
+	if (part.type !== "toolCall") {
+		// Of a kind not known here, nothing says what was left out.
+		pass.short = true;
+		return [];
+	}
+	const given = part.arguments;
+	const said = isRecord(given) ? given : {};
+	// Words given as no list of names are left out, where any were.
+	if (!isRecord(given) && given !== undefined && given !== null)
+		pass.short = true;
+	const starts = Object.entries(said).flatMap(([name, value]) => {
+		if (typeof value === "string")
+			return [[name, startOf(value, pass)] as const];
+		pass.short = true;
+		return [];
+	});
 	return [
 		{
 			type: "toolCall",
@@ -239,14 +302,21 @@ function textOf(content: unknown): string | undefined {
 		.join("\n");
 }
 
-/** The start of `text`: no more than {@link START_BYTES}, and no part of a character. */
-function startOf(text: string): string {
+/**
+ * The start of `text`: no more than {@link START_BYTES}, and no part
+ * of a character. `pass` is told where that is less than the text.
+ */
+function startOf(text: string, pass: Pass): string {
 	// A character is a byte at least, so the start lies in as many
 	// characters as it has bytes: only those are encoded, never a huge
 	// text whole.
 	const head = text.length > START_BYTES ? text.slice(0, START_BYTES) : text;
 	const whole = Buffer.from(head, "utf8");
-	if (whole.length <= START_BYTES) return head;
+	if (whole.length <= START_BYTES) {
+		if (head.length < text.length) pass.short = true;
+		return head;
+	}
+	pass.short = true;
 	let end = START_BYTES;
 	// A byte that continues a character is never where one begins.
 	while (end > 0 && ((whole[end] ?? 0) & 0xc0) === 0x80) end--;

@@ -253,7 +253,8 @@ Pieces, so a change to one piece touches that piece's note.
     (`wait.ts`): a row gone by any other hand is no say and is
     laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
-    kind, and its own words of what it learnt and leaves undone)
+    kind, its own words of what it learnt and leaves undone, and
+    what it asks the person, which leaves their list as it ends)
     go as one question to the cells live on its mission, three at
     most: those on its quest, above it, under it, and the cell
     its record or its node names as having started it
@@ -281,6 +282,24 @@ Pieces, so a change to one piece touches that piece's note.
     say), a file a UTC day under the state folder's `fallow/`,
     beside the readings that told it. A session on no quest holds
     nothing a record names and closes at once.
+  - A session that ends for good by a choice, by this, by a
+    Close, by its hypha's end or by a quit asked at its window,
+    takes back the acts it holds for its person's word
+    (`peer/asks-end.ts`, `lib/mesh/asks-ended.ts`): each is
+    settled while its peer still stands, so the presence before
+    its end and the one that says it ended both say no such want,
+    and its hypha's Journey keeps one line of what was held. From
+    that presence on it says `endChosen`, at every such end and at
+    no other, since every end that is no reload says `ended`. A
+    question, an answer left to read and a blocked line stand as
+    they did, for the next session of its hypha. A park, a restart
+    in place, a reload and a rollover keep every ask, and so does
+    a quit a signal made, a host's stop, a quit nobody asked, a
+    carry's close and one whose record can't be read: that session
+    may be started again and take the answer. A reader lets an ask
+    go once it hears the session without it; one that only sees
+    the session vanish, as when its process is killed, still keeps
+    the ask.
 - `mesh_sprout`: start new work as a cell of its own, in one
   step, from words or a link (`lib/mesh/sprout.ts`). Its words,
   and its rule in the index of tools every session reads, tell a

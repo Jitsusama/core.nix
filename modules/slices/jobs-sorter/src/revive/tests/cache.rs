@@ -80,17 +80,17 @@ pub(super) fn telling(name: &str, answers: Vec<io::Result<()>>) -> (OwnDir, Revi
 #[test]
 fn idle_cache_is_the_inactive_less_all_that_is_mapped_dirty_or_being_written_back() {
     assert_eq!(
-        idle(&stat(1000, 300, 200, 100)),
+        idle(&stat(1000, 300, 200, 100), Lists::Generations),
         Ok(400),
         "each of the three comes off the inactive"
     );
     assert_eq!(
-        idle(&stat(1000, 0, 0, 0)),
+        idle(&stat(1000, 0, 0, 0), Lists::Generations),
         Ok(1000),
         "with none of them, all the inactive is idle"
     );
     assert_eq!(
-        idle(&stat(500, 300, 200, 100)),
+        idle(&stat(500, 300, 200, 100), Lists::Generations),
         Ok(0),
         "more mapped, dirty and written back than is inactive leaves none, not a wrapped count"
     );
@@ -102,7 +102,7 @@ fn idle_cache_is_the_inactive_less_all_that_is_mapped_dirty_or_being_written_bac
     ] {
         let without = stat(1000, 300, 200, 100).replace(key, "other");
         assert_eq!(
-            idle(&without),
+            idle(&without, Lists::Generations),
             Err(format!("its memory.stat names no {key}")),
             "a memory.stat with no {key} was read as if it had one"
         );
