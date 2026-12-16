@@ -55,9 +55,10 @@ describe("handing sessions to the launcher", () => {
 		});
 	});
 
-	it("says the orchestrator and the title its window is placed by", async () => {
-		// 8 November: a session spawned for 91DWO8 by WCJQSG opened on
-		// WCJQSG's workspace, since the launcher knew only who asked.
+	it("says the title its window reads, and names no lead or workspace for it", async () => {
+		// The launcher places a window by what it is handed: who asked, its
+		// hypha and its title. Until 16 December it was handed the address
+		// of a session above it and a workspace named for one too.
 		const sent: string[] = [];
 		await handOver(
 			[
@@ -65,9 +66,10 @@ describe("handing sessions to the launcher", () => {
 					id: "01a1-one",
 					cwd: "/w",
 					quest: "QEST-1",
-					orchestratedBy: "91DWO8",
-					workspace: "WCJQSG",
+					from: "01a1-me",
 					title: "Edge Checks",
+					// What a caller built before then may still hold.
+					...{ orchestratedBy: "91DWO8", workspace: "WCJQSG" },
 				},
 			],
 			async (argument) => {
@@ -81,8 +83,7 @@ describe("handing sessions to the launcher", () => {
 					id: "01a1-one",
 					cwd: "/w",
 					quest: "QEST-1",
-					orchestratedBy: "91DWO8",
-					workspace: "WCJQSG",
+					from: "01a1-me",
 					title: "Edge Checks",
 					focus: false,
 				},

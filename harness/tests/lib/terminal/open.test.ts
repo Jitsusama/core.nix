@@ -232,7 +232,8 @@ describe("the printed line", () => {
 
 describe("a window opened without focus, under niri", () => {
 	const title = "π - Harness - agentic-harness.pi";
-	const orchestrator = "π - Orchestrator - core.nix";
+	/** The window the session itself last had, which a restart names. */
+	const last = "π - Lima - core.nix";
 	interface Seen {
 		title: string;
 		workspace_id: number;
@@ -302,23 +303,19 @@ describe("a window opened without focus, under niri", () => {
 		);
 	});
 
-	it("opens beside its orchestrator's window before the asker's, after the columns that sort before it", async () => {
+	it("opens beside the window it names before the asker's, after the columns that sort before it", async () => {
 		const kitty = fakeDriver("kitty", { titles: { "7": title } });
 		const at = (column: number) => ({
 			pos_in_scrolling_layout: [column, 1] as [number, number],
 		});
 		const desk = niri(kitty, [
 			{ title, workspace_id: 3 },
-			{ title: orchestrator, workspace_id: 5, layout: at(1) },
-			{ title: "π - Alpha - core.nix", workspace_id: 5, layout: at(2) },
+			{ title: "π - Alpha - core.nix", workspace_id: 5, layout: at(1) },
+			{ title: last, workspace_id: 5, layout: at(2) },
 			{ title: "π - Zulu - core.nix", workspace_id: 5, layout: at(3) },
 		]);
 		const opened = await open(kitty, desk.call, {
-			window: {
-				beside: [orchestrator],
-				first: orchestrator,
-				title: "π - Mike - core.nix",
-			},
+			window: { beside: [last], title: "π - Mike - core.nix" },
 		});
 
 		expect(desk.asked[2]).toMatchObject({

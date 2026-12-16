@@ -135,7 +135,6 @@ async function started(title: string) {
 	const made = await quest(title);
 	resolveStartup(made.state, fakePi(), fakeCtx(), {
 		questId: made.id,
-		orchestrate: false,
 		firstWordsToken: undefined,
 	});
 	return made;

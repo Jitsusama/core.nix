@@ -34,7 +34,6 @@ import {
 	firstWordsDir,
 } from "../../../../lib/internal/quest/sessions/first-words.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
-import { questAddress } from "../../../../lib/mesh/address.ts";
 import {
 	clearTerminalDrivers,
 	registerTerminalDriver,
@@ -586,7 +585,7 @@ describe("spawn through the desktop's launcher", () => {
 		expect(given.sessions[0]).not.toHaveProperty("model");
 	});
 
-	it("says the orchestrator and the title the new session's window is placed by", async () => {
+	it("says who asked and the title the new session's window is placed by, and no lead", async () => {
 		const quests = join(tmpRoot, "quests");
 		const readme = (id: string, fields: string) => {
 			mkdirSync(join(quests, id), { recursive: true });
@@ -612,9 +611,11 @@ describe("spawn through the desktop's launcher", () => {
 		expect(given.sessions[0]).toMatchObject({
 			quest: "QEST-20260101-WORKER",
 			from: "spawner",
-			orchestratedBy: "LEADER",
 			title: "Edge Checks",
 		});
+		// A mark above its hypha names no window for it to open beside.
+		expect(given.sessions[0]).not.toHaveProperty("orchestratedBy");
+		expect(given.sessions[0]).not.toHaveProperty("workspace");
 	});
 
 	it("tells the session it hands over to carry on with its quest, and what for", async () => {
@@ -784,10 +785,9 @@ describe("spawn through the desktop's launcher", () => {
 				cwd: tmpRoot,
 				quest: id,
 				from: "spawner",
-				// Nothing orchestrates Alpha, so it says its title, and its
-				// window opens on its own quest's workspace.
+				// It says its title and names no workspace: the launcher puts
+				// it where the window it replaces was.
 				title: "Alpha",
-				workspace: questAddress(id),
 				replaces: back,
 				model: "anthropic/claude-opus-5-5:high",
 				focus: false,

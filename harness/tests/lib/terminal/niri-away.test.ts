@@ -1,7 +1,7 @@
 /**
  * A window opened for a session never lands on the workspace Joel is
- * looking at: beside its orchestrator when that is elsewhere, else on
- * an empty workspace, his screen's first.
+ * looking at: beside the window it names when that is elsewhere, else
+ * on an empty workspace, his screen's first.
  */
 
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,8 @@ import {
 	workspacesIn,
 } from "../../../lib/terminal/niri.ts";
 
-const lead = "π - Lead - core.nix";
+/** A window the place names: the session's own last, or its asker's. */
+const lead = "π - Asker - core.nix";
 
 /** One workspace as niri lists it. */
 function space(
@@ -66,14 +67,14 @@ describe("an empty workspace away from focus", () => {
 });
 
 describe("placing a window away from Joel's eyes", () => {
-	it("goes to an empty workspace when its orchestrator's is the one he is at", async () => {
+	it("goes to an empty workspace when the one it names is the one he is at", async () => {
 		const niri = desk(
 			[{ title: lead, workspace_id: 1 }],
 			[space(1, 1, "eDP-1", true, 4), space(8, 2, "eDP-1", false, null)],
 		);
 		const placed = await placeWindow(
 			niri.call,
-			{ beside: [lead], first: lead, title: "π - Mine - core.nix" },
+			{ beside: [lead], title: "π - Mine - core.nix" },
 			"pi-spawned.2",
 		);
 
@@ -100,7 +101,7 @@ describe("placing a window away from Joel's eyes", () => {
 		expect(placed).toMatchObject({ workspace: 8, away: true });
 	});
 
-	it("stays beside its orchestrator when that workspace isn't focused", async () => {
+	it("stays beside the window it names when that workspace isn't focused", async () => {
 		const niri = desk(
 			[{ title: lead, workspace_id: 5 }],
 			[space(1, 1, "eDP-1", true, 4), space(5, 2, "eDP-1", false, 9)],

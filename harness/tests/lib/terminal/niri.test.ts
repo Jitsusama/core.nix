@@ -1,6 +1,6 @@
 /**
- * Asking niri to open a window on its orchestrator's workspace, in its
- * order: its IPC, one JSON line each way, the workspace told only when
+ * Asking niri to open a window on the workspace of a window it names,
+ * in title order: its IPC, one JSON line each way, the workspace told only when
  * one window carries a title it names, the column, and the move after
  * open for a niri that can't be asked beforehand.
  */
@@ -127,13 +127,12 @@ describe("the asker's workspace", () => {
 });
 
 describe("a window's column", () => {
-	const lead = "π - Lead - core.nix";
 	const windows = windowsIn({
 		Ok: {
 			Windows: [
-				{ title: lead, workspace_id: 5, layout: at(1) },
-				{ title: "π - Bravo - core.nix", workspace_id: 5, layout: at(2) },
-				{ title: "π - Delta - core.nix", workspace_id: 5, layout: at(3) },
+				{ title: "π - Bravo - core.nix", workspace_id: 5, layout: at(1) },
+				{ title: "π - Delta - core.nix", workspace_id: 5, layout: at(2) },
+				{ title: "π - Zulu - core.nix", workspace_id: 5, layout: at(3) },
 				{ title: "π - Alpha - elsewhere", workspace_id: 6, layout: at(1) },
 			],
 		},
@@ -142,21 +141,22 @@ describe("a window's column", () => {
 		return { pos_in_scrolling_layout: [column, 1] };
 	}
 
-	it("is first for its orchestrator's own window", () => {
-		expect(columnFor(windows, 5, lead, lead)).toBe(1);
+	it("follows the titles that sort before its own", () => {
+		expect(columnFor(windows, 5, "π - Charlie - core.nix")).toBe(2);
+		expect(columnFor(windows, 5, "π - Echo - core.nix")).toBe(3);
+		expect(columnFor(windows, 5, "π - Zzz - core.nix")).toBe(4);
 	});
 
-	it("follows its orchestrator and the titles that sort before its own", () => {
-		expect(columnFor(windows, 5, "π - Charlie - core.nix", lead)).toBe(3);
-		expect(columnFor(windows, 5, "π - Echo - core.nix", lead)).toBe(4);
+	it("is first before every title there: no window is kept ahead of it", () => {
+		expect(columnFor(windows, 5, "π - Alpha - core.nix")).toBe(1);
 	});
 
 	it("takes the place of a window of its own title rather than following it", () => {
-		expect(columnFor(windows, 5, "π - Bravo - core.nix", lead)).toBe(2);
+		expect(columnFor(windows, 5, "π - Delta - core.nix")).toBe(2);
 	});
 
 	it("is first on a workspace holding nothing before it", () => {
-		expect(columnFor(windows, 7, "π - Alpha - core.nix", lead)).toBe(1);
+		expect(columnFor(windows, 7, "π - Alpha - core.nix")).toBe(1);
 	});
 });
 
@@ -200,25 +200,27 @@ function desk(
 }
 
 describe("placing a window", () => {
-	const lead = "π - Lead - core.nix";
+	// Two windows a place may name: the session's own last one, and one
+	// its caller adds after it, as the asker's is.
+	const asker = "π - Asker - core.nix";
 	const own = "π - Mine - core.nix";
 
 	it("is not asked of a niri that knows no window of a title it names", async () => {
 		const niri = desk([]);
-		const placed = await placeWindow(niri.call, { beside: [lead, own] });
+		const placed = await placeWindow(niri.call, { beside: [own, asker] });
 
 		expect(placed).toBeUndefined();
 		expect(niri.asked).toEqual(["Windows", "Workspaces"]);
 	});
 
-	it("goes to the first title found alone, its orchestrator's before its own", async () => {
+	it("goes to the first title found alone, in the order it names them", async () => {
 		const niri = desk([
-			{ title: own, workspace_id: 2 },
-			{ title: lead, workspace_id: 5 },
+			{ title: asker, workspace_id: 2 },
+			{ title: own, workspace_id: 5 },
 		]);
 		const placed = await placeWindow(
 			niri.call,
-			{ beside: [lead, own], first: lead, title: own },
+			{ beside: [own, asker], title: own },
 			"pi-spawned.1",
 		);
 
@@ -240,14 +242,13 @@ describe("placing a window", () => {
 	});
 
 	it("asks again without a column when niri refuses one", async () => {
-		const niri = desk([{ title: lead, workspace_id: 5 }], (request) =>
+		const niri = desk([{ title: asker, workspace_id: 5 }], (request) =>
 			JSON.stringify(request).includes("column")
 				? { Err: "error parsing request" }
 				: { Ok: "Handled" },
 		);
 		const placed = await placeWindow(niri.call, {
-			beside: [lead],
-			first: lead,
+			beside: [asker],
 			title: own,
 		});
 
@@ -256,10 +257,10 @@ describe("placing a window", () => {
 	});
 
 	it("is answered as not asked by a niri that refuses the ask", async () => {
-		const niri = desk([{ title: lead, workspace_id: 5 }], () => ({
+		const niri = desk([{ title: asker, workspace_id: 5 }], () => ({
 			Err: "error parsing request",
 		}));
-		const placed = await placeWindow(niri.call, { beside: [lead] });
+		const placed = await placeWindow(niri.call, { beside: [asker] });
 
 		expect(placed).toMatchObject({ workspace: 5, asked: false });
 	});

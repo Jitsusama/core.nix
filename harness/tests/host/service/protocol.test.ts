@@ -205,7 +205,8 @@ describe("wire validation", () => {
 				sprout: '{"v":1,"words":"mend the harbour"}',
 				env: { PI_SCREEN: "none" },
 			},
-			// The launcher's Orchestrate, started in a host, told nothing.
+			// The launcher's Orchestrate as an install older than 16 December
+			// sends it: the key is still taken, and read nowhere.
 			{
 				v: 1,
 				id: "o",

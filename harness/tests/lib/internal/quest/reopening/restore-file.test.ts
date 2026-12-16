@@ -651,21 +651,22 @@ describe("the restore file's placing and lines", () => {
 		heartbeatAt: "2026-10-29T05:00:00Z",
 	});
 
-	it("names the workspace each session's window opens on, by name", () => {
+	// Until 16 December each entry on a hypha named a workspace for its
+	// window: the address of a marked hypha above it, else its own, so
+	// with no mark standing every session came back on a workspace made
+	// for it alone.
+	it("names no workspace for a session's window, on a hypha or not", () => {
 		const file = restoredWith(
 			[lost("01a1aaaa-bbbb", "QEST-20261025-85PKB2"), lost("01a1cccc-dddd")],
-			{
-				workspaceOf: (questId) =>
-					questId === "QEST-20261025-85PKB2" ? "WCJQSG" : undefined,
-			},
+			{},
 		);
-		const byId = new Map(file.sessions.map((entry) => [entry.id, entry]));
 
-		expect(byId.get("01a1aaaa-bbbb")?.workspace).toBe("WCJQSG");
-		expect(
-			byId.get("01a1cccc-dddd"),
-			"no quest, so no workspace",
-		).not.toHaveProperty("workspace");
+		expect(file.sessions.map((entry) => entry.id).sort()).toEqual([
+			"01a1aaaa-bbbb",
+			"01a1cccc-dddd",
+		]);
+		for (const entry of file.sessions)
+			expect(entry, entry.id).not.toHaveProperty("workspace");
 	});
 
 	it("leaves out a session whose conversation another one coming back carries on", () => {

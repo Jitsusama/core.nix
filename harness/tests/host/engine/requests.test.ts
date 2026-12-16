@@ -19,10 +19,15 @@ describe("a conversation's launch hints", () => {
 		});
 	});
 
-	it("say it orchestrates when the open asks, as the launcher's Orchestrate does", () => {
+	// A spawn-decide from an install older than 16 December still sends
+	// the key for the launcher's Orchestrate entry, and a host restarts
+	// onto a laid harness before every client does (XL4N3E [a034fcc1]).
+	it("start an open that carries `orchestrate` as one without it", () => {
+		expect(hintsFor({ ...open, quest: QUEST, orchestrate: true })).toEqual(
+			hintsFor({ ...open, quest: QUEST }),
+		);
 		expect(hintsFor({ ...open, quest: QUEST, orchestrate: true })).toEqual({
 			questId: QUEST,
-			orchestrate: true,
 		});
 	});
 
@@ -36,7 +41,7 @@ describe("a conversation's launch hints", () => {
 		).toEqual({ firstWords: "mend the harbour", sprout: seed });
 	});
 
-	it("say nothing of orchestrating otherwise, nor of words it wasn't told", () => {
+	it("say nothing of words it wasn't told", () => {
 		expect(hintsFor({ ...open, quest: QUEST })).toEqual({ questId: QUEST });
 		expect(hintsFor(undefined)).toEqual({});
 	});
