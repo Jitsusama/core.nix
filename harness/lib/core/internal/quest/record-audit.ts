@@ -97,6 +97,7 @@ export function auditQuestRecord(questDir: string): RecordAudit {
 					break;
 				// Record, but it cites nothing, so it is not read for links.
 				case "log":
+				case "lines":
 					if (!stats.isFile()) strays.push(place.rel);
 					break;
 				case "folder":

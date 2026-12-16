@@ -1,69 +1,69 @@
 /**
- * Harness code finds the mesh's door for a need over the session's
+ * Harness code finds the mesh's road for a need over the session's
  * bus: a session on the mesh answers with one, and a session off it
  * answers with none, so its asker says so rather than sending nowhere.
  */
 
 import { describe, expect, it } from "vitest";
 import {
-	announceNeedDoor,
-	findNeedDoor,
-	type NeedDoor,
-} from "../../../lib/mesh/need-door.ts";
+	announceNeedRoad,
+	findNeedRoad,
+	type NeedRoad,
+} from "../../../lib/mesh/need-road.ts";
 import { fakePi } from "../../support/fake-pi.ts";
 
 const WENT = { sent: true, reached: ["K3STRL"], said: "sent" };
 
-describe("the mesh's door for a need", () => {
+describe("the mesh's road for a need", () => {
 	it("is found where a session on the mesh announces one", async () => {
 		const bus = fakePi().events;
-		const door: NeedDoor = async () => WENT;
-		announceNeedDoor(bus, () => door);
+		const road: NeedRoad = async () => WENT;
+		announceNeedRoad(bus, () => road);
 
-		const found = findNeedDoor(bus);
+		const found = findNeedRoad(bus);
 
 		expect(await found?.({ about: "rudder pin", text: "fit it" })).toBe(WENT);
 	});
 
 	it("is not found where nothing announces one", () => {
-		expect(findNeedDoor(fakePi().events)).toBeUndefined();
+		expect(findNeedRoad(fakePi().events)).toBeUndefined();
 	});
 
 	it("is not found while the session is off the mesh", () => {
 		const bus = fakePi().events;
-		announceNeedDoor(bus, () => undefined);
+		announceNeedRoad(bus, () => undefined);
 
-		expect(findNeedDoor(bus)).toBeUndefined();
+		expect(findNeedRoad(bus)).toBeUndefined();
 	});
 
-	it("is the door open at the moment it is asked for", () => {
+	it("is the road open at the moment it is asked for", () => {
 		const bus = fakePi().events;
-		let open: NeedDoor | undefined;
-		announceNeedDoor(bus, () => open);
-		const door: NeedDoor = async () => WENT;
+		let open: NeedRoad | undefined;
+		announceNeedRoad(bus, () => open);
+		const road: NeedRoad = async () => WENT;
 
-		const before = findNeedDoor(bus);
-		open = door;
+		const before = findNeedRoad(bus);
+		open = road;
 
 		expect(before).toBeUndefined();
-		expect(findNeedDoor(bus)).toBe(door);
+		expect(findNeedRoad(bus)).toBe(road);
 	});
 
 	it("is gone once its announcer stops", () => {
 		const bus = fakePi().events;
-		const stop = announceNeedDoor(bus, () => async () => WENT);
+		const stop = announceNeedRoad(bus, () => async () => WENT);
 
 		stop();
 
-		expect(findNeedDoor(bus)).toBeUndefined();
+		expect(findNeedRoad(bus)).toBeUndefined();
 	});
 
 	it("leaves another's question on the channel unanswered", () => {
 		const bus = fakePi().events;
-		announceNeedDoor(bus, () => async () => WENT);
+		announceNeedRoad(bus, () => async () => WENT);
 
 		expect(() =>
-			bus.emit("agentic-harness.pi/mesh/need-door", "not a question"),
+			bus.emit("agentic-harness.pi/mesh/need-road", "not a question"),
 		).not.toThrow();
 	});
 });
