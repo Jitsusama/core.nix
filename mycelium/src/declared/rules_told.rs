@@ -47,3 +47,22 @@ pub(super) fn unread(key: &str, at: usize, rule: &Value, error: &serde_json::Err
         crate::facts::misshapen(&what, rule, "is left out");
     }
 }
+
+/// Tells the log that the share of its cores a machine lends while
+/// it holds sessions is `word`, which is no number from none to one
+/// and reads as none said: by its shape alone, a few lines an hour
+/// ([`crate::facts::misshapen`]), whoever said it, since a machine's
+/// own file is read at each measure of it and a line in its words
+/// each time would fill the log. Where another machine's node said
+/// it `declared` is noted too ([`crate::heard::misread`]).
+pub(super) fn no_share(word: &Value) {
+    if !own() {
+        crate::heard::misread::note("declared");
+    }
+    crate::facts::misshapen(
+        "the share of its cores a machine lends while it holds sessions",
+        word,
+        "reads as none said: a share is a number from 0 to 1, and a machine that says none \
+         lends all",
+    );
+}
