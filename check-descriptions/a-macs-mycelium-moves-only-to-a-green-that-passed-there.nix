@@ -12,9 +12,10 @@
   told where the green is behind it; an ask refused or unanswered is asked again at each look,
   each saying how far its count has come, and given up, kept and told with the why
   update-to-main gave once its refusals have counted a pace, the time from one to the next for
-  a sixth of it at the most, rounded up, so the green after it is built; one that fails, or
-  whose daemon stops answering after a switch began, is asked once more, then kept and told,
-  with whether its last ask's switch began; a file
+  a sixth of it at the most, rounded up, so the green after it is built, and asked for again
+  once a person removes what was kept of the giving up; one that fails, or whose daemon stops
+  answering after a switch began, is asked once more, then kept and told with the why it
+  gave, with whether its last ask's switch began; a file
   named held holds every look and the ask of one it is laid under, as one line of the record;
   the build's cache is made anew once it is as old as words are kept, by a time kept beside
   it that a removal stopped part-way leaves; a remote naming no commit, wrong words, a record

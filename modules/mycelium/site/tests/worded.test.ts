@@ -40,6 +40,7 @@ const bare: Opened = {
   asides: [],
   facts: [],
   ways: [],
+  acts: [],
 };
 
 const cell = (more: Partial<Row>): Row => ({

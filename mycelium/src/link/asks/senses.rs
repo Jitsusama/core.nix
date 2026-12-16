@@ -129,7 +129,7 @@ pub(in crate::link) enum Fences {
 /// by it. `name_booked` itself, which a lend follows, is left as it
 /// is: a place or a way's names book nothing.
 ///
-/// [`dialled_over`]: crate::link::dialled_over
+/// [`dialled_over`]: crate::link::dialled::dialled_over
 pub(in crate::link) fn fences_of(
     releases: bool,
     name_booked: bool,

@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, statfsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { questWorkspace } from "../../lib/core/internal/quest/workspace.ts";
-import { isId, prefixOf } from "../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 
 /** Where quests' workspaces live, honouring `XDG_CACHE_HOME`. */
@@ -21,7 +21,7 @@ export function workspaceDirOf(
 	root: string,
 	questId: string | null,
 ): string | undefined {
-	if (!questId || !isId(questId) || prefixOf(questId) !== "QEST") return;
+	if (!questId || !isHyphaId(questId)) return;
 	return questWorkspace(root, questId).dir;
 }
 
