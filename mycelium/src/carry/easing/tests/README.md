@@ -22,6 +22,12 @@ second says. The second is read where the first is `null`, in a
 shape nobody reads too, where it keeps its session; and `null`
 under both says nothing.
 
+`unkept.rs` holds how often the log is told that a look's line
+wasn't kept: a line that isn't kept sooner than ten minutes after
+one told is untold; at ten minutes the next is told for its own
+reason with how many went untold between, and both are counted
+anew from that line; and a line that is kept tells the log nothing.
+
 `unread.rs` holds what is said where the node's record of carries
 can't be read: that the day's count can't be told, of the machine
 whose record it is by name, held from osprey.

@@ -30,6 +30,8 @@ use crate::record::{Session, State};
 use crate::room::Room;
 
 mod refused;
+mod unkept;
+pub use unkept::Unkept;
 
 /// How often a node looks, as a reading of the balance is taken.
 pub const EVERY: Duration = Duration::from_secs(60);
@@ -1345,6 +1347,7 @@ mod tests {
 
     mod empties;
     mod refused;
+    mod unkept;
     mod unread;
 
     /// A room its node felt, at processor pressure `cpu`.
