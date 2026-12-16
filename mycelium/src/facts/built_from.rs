@@ -7,8 +7,7 @@
 //! was told of, or its harness's profile where it was told none.
 //! That link and its build are read on a thread of their own and
 //! waited for a second, so a place that doesn't answer holds a
-//! measure that long and no longer, but for its turn at the list
-//! of such readings where measures are made at once.
+//! measure that long and no longer.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -163,10 +162,13 @@ impl BuiltFrom {
     /// that doesn't answer holds a measure that long once, and no
     /// measure after it while that reading is out. A reading done
     /// late is let go and the link read anew, so a place that
-    /// answers past the wait each time says nothing while it does.
-    /// A reading no thread can be begun for says nothing, and the
-    /// log is not told. Measures made at once in one process wait
-    /// in turn for the list, each up to that wait.
+    /// answers past the wait each time says nothing while it does,
+    /// and holds each measure that begins a reading that wait. A
+    /// reading no thread can be begun for says nothing, and the
+    /// measure tells the log nothing of it. Measures made at once
+    /// each wait for a reading of their own, side by side, and
+    /// where more than one is late none is begun until each of
+    /// them has ended.
     pub(super) fn starts_under(files: &SystemFiles) -> Option<Self> {
         Self::starts_under_by(&files.harness, files.harness_within, Looked::at)
     }
