@@ -626,7 +626,14 @@ The harness mesh's messages and presence, carried between machines:
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the
   ends and landings of its own machine's sessions alone, so those
-  rows name the machine and how many others hold cells. Counting
+  rows name the machine and how many others hold cells. How the
+  realm's sessions ended is read from no node: the `necromass` row
+  counts, from the humus beside this machine's state (or the folder
+  `--humus` names), each session that ended in the last day once, by
+  the last line its machine's necromass left of it: a septum,
+  landed, autolysis, ended by tending, lost, dieback or not said,
+  on however many machines' lines this one holds. A machine that
+  keeps no humus says so. Counting
   afresh costs the node a list of every cell, so a surface never does
   it: `mycelium vita --follow`, which each machine runs as a service,
   counts each minute and keeps the latest whole where the home
