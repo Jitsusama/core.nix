@@ -37,7 +37,6 @@ import {
 	BACKGROUND_PARK_AFTER_MS,
 	clearEase,
 	clearOutlivedAwake,
-	clearOutlivedParks,
 	clearParked,
 	EASED_PARK_AFTER_MS,
 	flagsLost,
@@ -119,6 +118,7 @@ import {
 import { ownJoined } from "../../lib/mesh/own-joined.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import { awakeNote } from "./awake.ts";
+import { type OutlivedAsks, sweepOutlived } from "./outlived.ts";
 import { answerParkNow } from "./park-now.ts";
 import { niriFocused, restartNamed, restartWith, shownIn } from "./restart.ts";
 import { spokeAtIn, wroteLately } from "./spoke.ts";
@@ -547,7 +547,7 @@ export interface WatchOptions {
 	 * or a dead process did, from `folder`; {@link sweepOutlived} unless
 	 * given, which tests replace to see a failed sweep never stops a start.
 	 */
-	readonly sweep?: (folder: string | undefined) => void;
+	readonly sweep?: (folder: string | undefined, asks?: OutlivedAsks) => void;
 }
 
 /**
@@ -587,16 +587,6 @@ function lastMessageAt(ctx: Parkable): number | undefined {
 		return Number.isNaN(when) ? undefined : when;
 	}
 	return undefined;
-}
-
-/**
- * Clear the awake notes and park markers that outlived what wrote them.
- * The notes go first: their sweep never throws, so a marker sweep that
- * fails still leaves them true.
- */
-function sweepOutlived(folder: string | undefined): void {
-	clearOutlivedAwake(folder);
-	clearOutlivedParks(folder);
 }
 
 /**
@@ -646,7 +636,7 @@ export function watch(
 	// a failed sweep never keeps it parked (F39); a clear that fails on
 	// its own still fails the start, as it always has (F7 on #2535).
 	try {
-		(options.sweep ?? sweepOutlived)(folder);
+		(options.sweep ?? sweepOutlived)(folder, { screen: options.tell });
 	} catch {
 		// What it couldn't sweep stays for the next start's sweep.
 	}

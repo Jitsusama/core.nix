@@ -127,6 +127,9 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/hyphae_asked.rs"]
+mod hyphae_asked;
+use hyphae_asked::{HyphaeAsked, hyphae};
 #[path = "main/made_said.rs"]
 mod made_said;
 #[path = "main/starts_asked.rs"]
@@ -162,6 +165,9 @@ mod tabled;
 use tabled::{print_line, write_line};
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/reader.rs"]
+mod reader;
+use reader::{left, reader_left};
 #[path = "main/refused.rs"]
 mod refused;
 
@@ -2313,41 +2319,6 @@ struct CellsAsked {
     output: Output,
 }
 
-/// What is asked of the quests, by the words after `hyphae`.
-#[derive(clap::Args)]
-struct HyphaeAsked {
-    #[command(subcommand)]
-    act: HyphaeAct,
-}
-
-/// What is read of the quests a node holds.
-#[derive(Subcommand)]
-enum HyphaeAct {
-    /// Lists the quests the node holds, a page at a time.
-    #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
-    List {
-        /// The quest's id the page begins after
-        #[arg(long)]
-        after: Option<String>,
-        #[command(flatten)]
-        output: Output,
-    },
-    /// Shows a quest, one document of it, or what it leaves open.
-    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
-    Show {
-        /// The quest's id, as `list` says it
-        id: String,
-        /// The document, by the name the quest's record lists
-        document: Option<String>,
-        /// Say what the quest leaves open: each document's stage and
-        /// unticked items, its Summary and who works on it
-        #[arg(long, conflicts_with = "document")]
-        open: bool,
-        #[command(flatten)]
-        output: Output,
-    },
-}
-
 /// What is asked of the forages, by the words after `forage`.
 #[derive(clap::Args)]
 struct ForageAsked {
@@ -3847,35 +3818,6 @@ fn kept_path(homes: [&std::ffi::OsStr; 2], path: &std::ffi::OsStr) -> ExitCode {
     }
 }
 
-/// Whether `error` is `out`'s reader having gone, as when `| head` has
-/// read all it wanted. The answer was taken as far as it was wanted, so
-/// nothing is said and the command succeeds. A broken pipe while `out`
-/// is still read is the node hanging up, and is said. A platform whose
-/// gone reader polls as neither an error nor a hang-up, as macOS may,
-/// has the error said too, which errs on the safe side.
-fn reader_left(error: &io::Error, out: impl AsFd) -> bool {
-    // A pipe's writing end polls as an error once nothing reads it, so
-    // the look is at `out` itself rather than at whatever broke.
-    error.kind() == io::ErrorKind::BrokenPipe && left(out)
-}
-
-/// Whether what read `out` has gone, as a pipe's writing end says
-/// once nothing reads it: looked at now, waiting for nothing. Not
-/// so of a file or a terminal, nor on a platform whose gone reader
-/// polls as neither an error nor a hang-up, as macOS may.
-fn left(out: impl AsFd) -> bool {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    let mut looked = [PollFd::new(&out, PollFlags::OUT)];
-    let now = Timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    poll(&mut looked, Some(&now)).is_ok()
-        && looked[0]
-            .revents()
-            .intersects(PollFlags::ERR | PollFlags::HUP)
-}
-
 /// What `mycelium orchestrates` asks: to free a quest, to read what the
 /// session claims where it names nothing, or else to claim what it names,
 /// nothing where it forgets.
@@ -3931,6 +3873,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
         })?;
     let named = socket;
+    // A login that names no folder leaves the one every account shares,
+    // so nothing is served there and nothing looked for.
+    let node = matches!(action, Action::Node(_));
+    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(Exit::Refused.code()));
+    }
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a worker machine has no node socket, so what it reads of the
     // realm, and what it reads and says of what cells sense, is asked
@@ -11372,64 +11321,6 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
         forage::draw_for_a_pipe(&chosen, asked.cell.as_deref())
     };
     write!(io::stdout().lock(), "{drawn}")
-}
-
-/// Lists the quests a node holds, or shows one quest or prints one
-/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
-/// node at `socket`, or of the worker socket `worker`, which a session
-/// on a worker machine was told and held in this realm asks instead. Asked for
-/// JSON, the node's answer is printed as it gave it. A document goes
-/// whole into a pipe, and to a terminal with what would steer it
-/// escaped; one a worker machine's node read from another machine is said on
-/// stderr to be that machine's copy, where no pipe of it takes the
-/// line.
-fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
-    use mycelium::hyphae::{self, Through};
-    use std::io::IsTerminal as _;
-    let through = worker.map_or(Through::Node(socket), Through::Worker);
-    match act {
-        HyphaeAct::List { after, output } => {
-            let page = hyphae::list(through, after.as_deref())?;
-            if output.json() {
-                return print_line(&page);
-            }
-            let listed = hyphae::listed(&page, after.as_deref());
-            write!(io::stdout().lock(), "{listed}")
-        }
-        HyphaeAct::Show {
-            id,
-            open: true,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, Some(mycelium::wire::OPEN))?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let view = Some(mycelium::wire::OPEN);
-            let opened = hyphae::shown(&answer, view).map_err(io::Error::other)?;
-            write!(io::stdout().lock(), "{opened}")
-        }
-        HyphaeAct::Show {
-            id,
-            document,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, document.as_deref())?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
-            if let (Some(name), Some(from)) = (&document, hyphae::read_from(&answer)) {
-                tell!("{name} of {id} was read from {from}");
-            }
-            if document.is_some() && io::stdout().is_terminal() {
-                return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
-            }
-            write!(io::stdout().lock(), "{shown}")
-        }
-    }
 }
 
 /// Prints each record of `kind` the node holds, a JSON line each, oldest

@@ -556,6 +556,7 @@
         "busy": true,
         "state": "busy",
         "since": "2026-12-14T11:54:00.000Z",
+        "spoken_at": "2026-12-14T11:40:00Z",
         "changed": "2026-12-14T11:54:00.000Z",
         "step": "thinking",
         "stepDetail": {

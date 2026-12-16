@@ -342,12 +342,20 @@ export async function pinnedWhereNoRefHolds(
 	return commit;
 }
 
+/** Put each of `paths` back by `ms`, as ones nothing has touched that long. */
+export function untouchedFor(ms: number, ...paths: string[]): void {
+	const then = new Date(Date.now() - ms);
+	for (const one of paths) utimesSync(one, then, then);
+}
+
 /** Put a folder with no git, and its `src`, two days back, as one left alone. */
 export function settleFolder(tree: string): void {
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [join(tree, "src", "file"), join(tree, "src"), tree]) {
-		utimesSync(one, then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(tree, "src", "file"),
+		join(tree, "src"),
+		tree,
+	);
 }
 
 /**
@@ -361,13 +369,11 @@ export async function settleWork(
 ): Promise<void> {
 	await settle(tree);
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of [
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
 		join(gitDir, "index"),
 		...names.map((name) => join(tree, name)),
-	]) {
-		utimesSync(one, then, then);
-	}
+	);
 }
 
 /**
@@ -389,8 +395,9 @@ export async function leftWithWork(
 /** Put a tree's HEAD and its reflog two days back, as one left alone. */
 export async function settle(tree: string): Promise<void> {
 	const gitDir = (await git(tree, "rev-parse", "--absolute-git-dir")).trim();
-	const then = new Date(Date.now() - 2 * PUSHED_SETTLE_MS);
-	for (const one of ["HEAD", join("logs", "HEAD")]) {
-		utimesSync(join(gitDir, one), then, then);
-	}
+	untouchedFor(
+		2 * PUSHED_SETTLE_MS,
+		join(gitDir, "HEAD"),
+		join(gitDir, "logs", "HEAD"),
+	);
 }

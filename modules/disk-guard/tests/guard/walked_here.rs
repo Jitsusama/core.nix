@@ -47,7 +47,7 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted = disk_guard::walked::disk(&dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let took = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;
     let (whole, own) = (took(&first.join("inner/file")), took(&second.join("own")));
@@ -82,7 +82,7 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
         ("never".to_owned(), class(&elsewhere.join("never/made"))),
         ("proc".to_owned(), class(elsewhere)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted = disk_guard::walked::disk(&dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let named: Vec<_> = counted
         .classes
@@ -107,7 +107,7 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
         counted.notes
     );
     let other = BTreeMap::from([("here".to_owned(), class(&dir))]);
-    let counted = disk_guard::walked::disk(elsewhere, &other, "this case", &|| false);
+    let counted = disk_guard::walked::disk(elsewhere, &other, &[], "this case", &|| false);
     assert!(
         counted.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {counted:?}"
@@ -135,7 +135,7 @@ fn this_machine_s_walk_goes_through_no_link() {
         ("past".to_owned(), class(&dir.join("link/inner"))),
         ("real".to_owned(), class(&real)),
     ]);
-    let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
+    let counted = disk_guard::walked::disk(&dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
     let whole = fs::metadata(real.join("file")).unwrap().blocks() * 512;
     let held: Vec<_> = counted
@@ -160,7 +160,7 @@ fn this_machine_s_walk_goes_through_no_link() {
          or said as something unread: {:?}",
         counted.notes
     );
-    let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), "this case", &|| false);
+    let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), &[], "this case", &|| false);
     assert!(
         classless.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {classless:?}"

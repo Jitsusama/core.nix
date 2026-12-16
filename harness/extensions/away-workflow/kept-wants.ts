@@ -42,14 +42,7 @@
  * the session leaves and writes it where the session lands.
  */
 
-import {
-	readdirSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
+import { sweepUnwritten } from "../../lib/internal/files/swept-daily.ts";
 import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
 import {
 	isKept,
@@ -78,7 +71,6 @@ import {
 	type WantMore,
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
-import { clearWriting } from "../../lib/internal/write-whole.ts";
 import { askedOnlyByClosing } from "./asking.ts";
 
 /** How long a write may take before what it staged is taken for left behind. */
@@ -87,22 +79,8 @@ const STAGED_FOR_MS = 60 * 1000;
 /** How often the folder is swept, whichever session starts. */
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** The file in the folder whose time says when it was last swept. */
-const SWEPT = ".swept";
-
 /** The name a roll's record carries a session's kept wants under. */
 export const WANTS_CARRY = "away-wants";
-
-/** Whether the folder was swept within the day before `now`. */
-function sweptLately(dir: string, now: number): boolean {
-	try {
-		const at = statSync(join(dir, SWEPT)).mtimeMs;
-		return at <= now && now - at < SWEEP_EVERY_MS;
-	} catch {
-		// Never swept, as far as can be told: sweep.
-		return false;
-	}
-}
 
 /**
  * Remove the files nothing wrote to in {@link KEPT_FOR_MS}, and what a
@@ -111,26 +89,11 @@ function sweptLately(dir: string, now: number): boolean {
  * list the folder again.
  */
 export function sweepKept(now: number, dir = keptWantsDir()): void {
-	if (sweptLately(dir, now)) return;
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-		writeFileSync(join(dir, SWEPT), "");
-		utimesSync(join(dir, SWEPT), now / 1000, now / 1000);
-	} catch {
-		// No folder yet: nothing was ever kept.
-		return;
-	}
-	clearWriting(dir, now - STAGED_FOR_MS);
-	for (const name of names) {
-		if (!name.endsWith(".json")) continue;
-		const file = join(dir, name);
-		try {
-			if (now - statSync(file).mtimeMs >= KEPT_FOR_MS) rmSync(file);
-		} catch {
-			// Gone as it was looked at, which is what the sweep is for.
-		}
-	}
+	sweepUnwritten(dir, now, {
+		every: SWEEP_EVERY_MS,
+		staged: STAGED_FOR_MS,
+		unwritten: KEPT_FOR_MS,
+	});
 }
 
 /**

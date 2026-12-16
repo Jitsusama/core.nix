@@ -1,8 +1,9 @@
 /** Children a supervisor under test starts, watches and adopts: fake units, a fake roster, and children run in this process. */
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
 import {
@@ -26,7 +27,7 @@ import {
 	spareUntilTaken,
 } from "../../../../host/service/spare.ts";
 import type { RosterEntry } from "../../../../lib/core/session/roster.ts";
-import { shortRuntime } from "./short-runtime.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 
 export const key = "work-background";
 export const a = "a0000000-0000-4000-8000-000000000001";
@@ -370,7 +371,9 @@ async function runChild(
 			}
 		});
 	});
-	await new Promise<void>((resolve) => server.listen(slot.socket, resolve));
+	await new Promise<void>((resolve) =>
+		server.listen(socketName(slot.socket), resolve),
+	);
 	return child;
 }
 
@@ -630,9 +633,9 @@ export function pause(ms: number): Promise<void> {
  */
 export function superviseEachTest(): void {
 	beforeEach(async () => {
-		// A child's socket goes in it, and a quest session's TMPDIR is
-		// long enough to take one past a Unix address's limit.
-		folder = await shortRuntime(key);
+		// Under the run's temp folder, however long a session made it: a
+		// child's socket is bound and reached by its short name.
+		folder = await mkdtemp(join(tmpdir(), "rt-"));
 		routes = heldChildren();
 		// As a host holds what it resumes before it resumes it.
 		roster = fakeRoster([entry(a)]);
