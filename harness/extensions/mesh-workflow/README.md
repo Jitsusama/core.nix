@@ -654,10 +654,12 @@ its allowance.
   the sum each session is told say that one was laid, not whose
   hand laid it.
 - An overlap is sensed between sessions on one quest, and
-  between cells whose pushed heads git can't join. Two quests
-  after one outcome, and work not yet pushed, are still found by
-  the cells in talk or at a merge; `mesh_settle` records what
-  they then settle. A
+  between cells whose pushed heads git can't join; a new hypha
+  is told once of the cells whose titles read nearest, a guess
+  right about half the time. Two hyphae after one outcome under
+  unlike titles, and work not yet pushed, are still found by the
+  cells in talk or at a merge; `mesh_settle` records what they
+  then settle. A
   session at rest that holds a quest is not named to a newcomer,
   nor is one past a link that is down. A session hears of a
   joiner at its next prompt, never mid-run, and a saying reaches
