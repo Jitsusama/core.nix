@@ -380,7 +380,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(keptProposed(record, [QUEST])).toEqual([change(8)]);
 		expect(keptProposed(record, [SESSION])).toEqual([]);
 		expect(left).toEqual([
-			`Of the 2 changes its done file says its quest put up and the 1 it says session ${SESSION} did, 1 and 0 are kept here; 2 are not: 2 read as no pull request's address. ${STAYS}`,
+			`Of the 2 changes its done file says its hypha put up and the 1 it says session ${SESSION} did, 1 and 0 are kept here; 2 are not: 2 read as no pull request's address. ${STAYS}`,
 		]);
 	});
 
@@ -410,7 +410,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(existsSync(join(record, OTHER)), "the quest it names").toBe(false);
 		expect(keptProposed(record, [SESSION])).toEqual([change(2)]);
 		expect(left).toEqual([
-			`Of the 1 change its done file says its quest put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here; 1 is not: 1 is its quest's, where its done file names another quest than the one it arrived for. ${STAYS}`,
+			`Of the 1 change its done file says its hypha put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here; 1 is not: 1 is its hypha's, where its done file names another hypha than the one it arrived for. ${STAYS}`,
 		]);
 	});
 
@@ -426,7 +426,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(keptProposed(record, [QUEST])).toEqual([change(2)]);
 		expect(keptProposed(record, [OTHER])).toEqual([change(1)]);
 		expect(left).toEqual([
-			`Of the 2 changes its done file says its quest put up and the 0 it says session ${SESSION} did, 1 and 0 are kept here; 1 is not: 1 is kept here by another quest. ${STAYS}`,
+			`Of the 2 changes its done file says its hypha put up and the 0 it says session ${SESSION} did, 1 and 0 are kept here; 1 is not: 1 is kept here by another hypha. ${STAYS}`,
 		]);
 	});
 
@@ -440,7 +440,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 
 		expect(existsSync(join(record, OTHER)), "that quest's record").toBe(false);
 		expect(left).toEqual([
-			`Of the 0 changes its done file says its quest put up and the 1 it says session ${OTHER} did, 0 and 0 are kept here; 1 is not: 1 is its session's, where its done file names a quest as the session. ${STAYS}`,
+			`Of the 0 changes its done file says its hypha put up and the 1 it says session ${OTHER} did, 0 and 0 are kept here; 1 is not: 1 is its session's, where its done file names a hypha as the session. ${STAYS}`,
 		]);
 	});
 
@@ -457,7 +457,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(keptProposed(record, [QUEST])).toHaveLength(2);
 		expect(keptProposed(record, [SESSION])).toHaveLength(2);
 		expect(left).toEqual([
-			`Of the 3 changes its done file says its quest put up and the 3 it says session ${SESSION} did, 2 and 2 are kept here; 2 are not: 2 came after the first 2, the most read. ${STAYS}`,
+			`Of the 3 changes its done file says its hypha put up and the 3 it says session ${SESSION} did, 2 and 2 are kept here; 2 are not: 2 came after the first 2, the most read. ${STAYS}`,
 		]);
 	});
 
@@ -471,7 +471,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 
 		expect(keptProposed(record, [SESSION])).toEqual([change(1)]);
 		expect(left).toEqual([
-			`Of the 0 changes its done file says its quest put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here. It says 3 more are kept on the machine it left that it doesn't name. It says its quest's record couldn't be listed on the machine it left, so it names none of it. ${STAYS}`,
+			`Of the 0 changes its done file says its hypha put up and the 1 it says session ${SESSION} did, 0 and 1 are kept here. It says 3 more are kept on the machine it left that it doesn't name. It says its hypha's record couldn't be listed on the machine it left, so it names none of it. ${STAYS}`,
 		]);
 	});
 
@@ -514,7 +514,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		expect(keptProposed(record, [SESSION])).toEqual([change(2)]);
 		expect(left).toHaveLength(1);
 		expect(left[0]).toMatch(
-			/^Of the 1 change its done file says its quest put up and the 1 it says session .+ did, 0 and 1 are kept here; 1 is not: 1 couldn't be written \(.+\)\. Each is still kept /,
+			/^Of the 1 change its done file says its hypha put up and the 1 it says session .+ did, 0 and 1 are kept here; 1 is not: 1 couldn't be written \(.+\)\. Each is still kept /,
 		);
 	});
 

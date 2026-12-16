@@ -299,12 +299,12 @@ function whysOf(fared: readonly Fared[], past: number, most: number): string[] {
 		...reason(count("unread"), "read as no pull request's address"),
 		...of(
 			"anothers",
-			"its quest's, where its done file names another quest than the one it arrived for",
+			"its hypha's, where its done file names another hypha than the one it arrived for",
 		),
-		...of("elsewhere", "kept here by another quest"),
+		...of("elsewhere", "kept here by another hypha"),
 		...of(
 			"quests",
-			"its session's, where its done file names a quest as the session",
+			"its session's, where its done file names a hypha as the session",
 		),
 		...reason(unwritten.length, `couldn't be written (${unwritten[0]})`),
 		...reason(past, `came after the first ${most}, the most read`),
@@ -370,7 +370,7 @@ export function keepArrivedProposed(
 	const whys = whysOf([...questFared, ...ownFared], past, most);
 	arriving.wantsLeft?.(
 		[
-			`Of the ${counted(ofQuest.length, "change", "changes")} its done file says its quest put up and the ${own.length} it says session ${handover.session} did, ${keptOf(questFared)} and ${keptOf(ownFared)} are kept here${unkept > 0 ? `; ${counted(unkept, "is", "are")} not: ${whys.join("; ")}` : ""}.`,
+			`Of the ${counted(ofQuest.length, "change", "changes")} its done file says its hypha put up and the ${own.length} it says session ${handover.session} did, ${keptOf(questFared)} and ${keptOf(ownFared)} are kept here${unkept > 0 ? `; ${counted(unkept, "is", "are")} not: ${whys.join("; ")}` : ""}.`,
 			...(more > 0
 				? [
 						`It says ${counted(more, "more is", "more are")} kept on the machine it left that it doesn't name.`,
@@ -378,7 +378,7 @@ export function keepArrivedProposed(
 				: []),
 			...(unlisted
 				? [
-						"It says its quest's record couldn't be listed on the machine it left, so it names none of it.",
+						"It says its hypha's record couldn't be listed on the machine it left, so it names none of it.",
 					]
 				: []),
 			STAYS,
