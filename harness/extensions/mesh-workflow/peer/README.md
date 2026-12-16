@@ -47,7 +47,6 @@ another in a circle.
 - `local.ts`: what the mesh tools see of the peer.
 - `need-cell.ts`: the spend bound of a session a need started,
   held at its own tool calls and the start of its runs.
-
 - `overlaps.ts`: what a session is told, at each prompt, of the
   other live sessions on its quest, and the line its quest's
   record keeps of the telling.
