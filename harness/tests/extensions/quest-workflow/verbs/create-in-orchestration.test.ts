@@ -58,8 +58,7 @@ function markByHand(path: string): void {
 		),
 	);
 	expect(
-		parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter
-			.orchestrator,
+		parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter.orchestrator,
 		"the mark written by hand reads",
 	).toBe(true);
 }
