@@ -79,6 +79,9 @@ function sessionHolding(looks: string) {
 			},
 		},
 		paths: { looks },
+		// What its bus last said it wants, as the mesh holds it: nothing
+		// here takes words alone.
+		wanting: new Map(),
 		pausing: {
 			act: () => undefined,
 			talked: () => undefined,

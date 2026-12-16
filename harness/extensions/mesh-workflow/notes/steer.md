@@ -87,6 +87,18 @@ An inbox keeps its talks for 90 days or its newest 500,
 whichever keeps more, pruned as each opens
 ([`lib/mesh/talk.ts`](../../../lib/mesh/talk.ts)).
 
+An answer in the person's own words to a want that offers no
+choices and takes words
+([What a Peer Waits On](what-a-peer-waits-on.md)) is handed to
+the session as their talk is: under the same frame, into a run
+under way or as a turn of its own, and said on the bus as their
+talk, so what the session asked of them ends. Only their own
+words are: a pick, a peer's answer, the machine's or a program's
+under their name reaches nothing and is said lost on their list,
+as is an answer naming a want the session no longer says. The
+want is found by its `id` alone, since a session that parked with
+its ask standing numbers its raisings anew as it starts.
+
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
 

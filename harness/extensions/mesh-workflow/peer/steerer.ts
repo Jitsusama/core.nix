@@ -49,6 +49,7 @@ import {
 	orderedAsWritten,
 	takenFrom,
 } from "../../../lib/mesh/steer-who.ts";
+import { ownWordsTo } from "../../../lib/mesh/words-want.ts";
 import { lowerLook } from "../look-want.ts";
 import { sayEndedLooks, stands } from "../looks-clock.ts";
 import { leavesPaused } from "../pausing.ts";
@@ -246,9 +247,34 @@ export function createSteerer(m: MeshState) {
 	};
 
 	/**
+	 * Hand the session the `words` its person answered an ask of no
+	 * choices with, as their talk from the launcher is handed over: said
+	 * on the bus as their talk, with when they answered, so what the
+	 * session asked of them ends and the turn is one they wait on, and
+	 * read under the frame their talk comes under, so whatever asks
+	 * whose line it is knows it for theirs.
+	 */
+	const talkedInAnswer = (one: Steer, words: string, idle: boolean) => {
+		const talk = { text: words, from: one.from, now: one.now };
+		m.pausing.talked(one.at, one.from);
+		const at = steerWrittenAt(one);
+		m.pi.events?.emit(PERSON_TALKED, {
+			intoRun: !idle,
+			...(at === undefined ? {} : { at }),
+		});
+		const busy = steerDelivery(talk, idle) === "steer";
+		steered(
+			steerText({ ...one, ...talk, act: undefined }, { busy }),
+			idle,
+			talk,
+		);
+	};
+
+	/**
 	 * An answer the person gave from the launcher: an open ask takes it
-	 * as typed, a look resolves and its answer goes to the agent, or,
-	 * when either has moved on, the window says so.
+	 * as typed, a look resolves and its answer goes to the agent, their
+	 * own words to an ask of no choices reach the session as their line,
+	 * or, when what it answers has moved on, the window says so.
 	 */
 	const answerFromAway = (one: Steer, inbox: string) => {
 		// What his list says of an answer nothing took, where what it
@@ -341,7 +367,14 @@ export function createSteerer(m: MeshState) {
 			return askWithdrawn(m.pi.events, said) || untaken(APPROVAL_UNHEARD);
 		}
 		if (one.look === undefined) {
-			return answerSteered(one, sessionKeyOf(at), tell);
+			// Their own words to an ask that offers no answer are a line of
+			// theirs to the session, which no open ask is there to take.
+			const words = ownWordsTo(one, m.wanting);
+			if (words === undefined) {
+				return answerSteered(one, sessionKeyOf(at), tell);
+			}
+			talkedInAnswer(one, words, at.isIdle?.() ?? true);
+			return true;
 		}
 		if (!(m.paths.looks && m.peer)) {
 			tell(LOOK_GONE);

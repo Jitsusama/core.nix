@@ -63,7 +63,11 @@ describe("groups", () => {
 		emit(SESSION_WANTS, asked);
 		expect(kept()).toEqual(withId(held));
 		emit(SESSION_WANTS, { kind: "approval", said: null });
-		expect(kept()).toEqual(withId(asked));
+		// A question that offers no answer says it takes his own words.
+		expect(kept()).toEqual({
+			...withId(asked),
+			ask: { choices: [], allowOther: true },
+		});
 		emit(SESSION_WANTS, { kind: "question", said: null });
 		expect(kept()).toBeUndefined();
 		emit(SESSION_WANTS, { kind: "lunch", since: held.since, said: "hi" });
