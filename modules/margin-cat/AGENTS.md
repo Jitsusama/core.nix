@@ -1470,7 +1470,8 @@ it, and her yarn lying where it comes to lie fades.
   many more are in his bag"
 - Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
-  the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
+  the ledge while it packs, goes out, comes in and lays out again: twelve or thirteen
+  seconds, nine with a letter held out.
 - Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
   out of the bag under a head that holds one drawing, no tug on them; the spill and the
   whisk-in have no paw or tug on them; it hides its bag as it packs.
@@ -1615,8 +1616,7 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   window's, and off over it"
 - Held by `margin-cat-pets.qml`: "hailed by her puppy she glances its way where she sits, and
   only sat at rest"
-- Owed since 2026-12-16: the puppy on his mail round cut off at her top's end (at play
-  he's whole, A Little Puppy Too); the butterfly never a beetle; and the puppy's flow,
-  which The Puppy Brings the Letters holds with these words.
+- Owed since 2026-12-16: the butterfly never a beetle; and the puppy's flow, which The
+  Puppy Brings the Letters holds with these words.
 
 [design]: ../../docs/design.md
