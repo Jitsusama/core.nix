@@ -36,8 +36,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { clearSocketLinks } from "./socket-links.ts";
+import { join, sep } from "node:path";
 
 /** Where a Mac's own TMPDIR sits, as set and as resolved. */
 const MAC_DEFAULT_TMPDIR = /^(\/private)?\/var\/folders\//;
@@ -128,7 +127,7 @@ const MISSING = new Set(["ENOENT", "ENOTDIR"]);
 /**
  * Point TMPDIR at the run's own directory, name a short one for sockets,
  * and remove both at the end, with the links the run's sockets were
- * named by (socket-links.ts), so what a killed worker left in either
+ * named by (`clearSocketLinks`), so what a killed worker left in either
  * goes too. A run killed outright leaves its short folder in /tmp, out
  * of any session's scratch, so each run first sweeps those whose run is
  * gone.
@@ -181,6 +180,63 @@ export default function setup(): () => void {
 			rmSync(root, { recursive: true, force: true });
 		}
 	};
+}
+
+/**
+ * The folders outside a run's root that keep the links its sockets are
+ * named by: the account's own in /tmp. A socket whose path passes what a
+ * Unix address holds is bound and reached through a link to its folder,
+ * kept in a short folder of the harness's own
+ * (lib/internal/socket-name.ts's `shortFolders`), and the others a
+ * worker tries lie under the run's root and go with it. Written here
+ * rather than read from the harness, since what this setup loads the
+ * host's gate counts as a host's own code; temp-root-links.test.ts holds
+ * it to what the harness gives a worker.
+ */
+export function socketLinkFolders(): string[] {
+	const uid = process.geteuid?.();
+	return uid === undefined ? [] : [join(SHORT_PARENT, `pi-sock-${uid}`)];
+}
+
+/**
+ * Remove from each of `folders` the links that lead to `root` or into
+ * it, and say how many went. The harness makes a link for each long
+ * folder that holds a socket and leaves it to whatever clears the
+ * machine's temp folder; a run under a session's temp folder makes one
+ * for nearly every folder a test serves a socket in, some thousands, and
+ * each would lead nowhere once its root is gone. Only the run's own go:
+ * a link into another run's root, or one the person's own pi made, is
+ * some other process's, live for all this one can tell. A run killed
+ * outright leaves its links, as it leaves its root.
+ */
+export function clearSocketLinks(
+	root: string,
+	folders: readonly string[] = socketLinkFolders(),
+): number {
+	let cleared = 0;
+	for (const folder of folders) {
+		let names: string[];
+		try {
+			names = readdirSync(folder);
+		} catch {
+			// Never made, as where no socket's path was long: nothing to clear.
+			continue;
+		}
+		for (const name of names) {
+			const link = join(folder, name);
+			try {
+				if (!lstatSync(link).isSymbolicLink()) continue;
+				const target = readlinkSync(link);
+				if (target !== root && !target.startsWith(root + sep)) continue;
+				unlinkSync(link);
+				cleared += 1;
+			} catch {
+				// Gone since it was listed, taken by another run's end or by
+				// the harness giving its name to a folder still there.
+			}
+		}
+	}
+	return cleared;
 }
 
 /** Give `name` back the value it had before the run, or none. */

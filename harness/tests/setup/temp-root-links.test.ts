@@ -13,13 +13,14 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, sep } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	MAX_SOCKET_PATH_BYTES,
+	shortFolders,
 	socketName,
 } from "../../lib/internal/socket-name.ts";
-import { clearSocketLinks } from "./socket-links.ts";
+import { clearSocketLinks, socketLinkFolders } from "./temp-root.ts";
 
 describe("the links a test run's sockets were named by", () => {
 	let base: string;
@@ -59,6 +60,17 @@ describe("the links a test run's sockets were named by", () => {
 			"another-runs",
 			"the-persons",
 		]);
+	});
+
+	it("lie only where the run's end looks, or under its root", () => {
+		// The setup can't ask the harness where a worker's links go, so this
+		// holds its own list to the harness's: a short folder it doesn't
+		// name is one whose links a run would leave behind.
+		const runRoot = tmpdir() + sep;
+		expect(
+			shortFolders().filter((folder) => !folder.startsWith(runRoot)),
+			"the short folders outside the run's root",
+		).toEqual(socketLinkFolders());
 	});
 
 	it("are the ones the harness makes for a socket past what an address holds", () => {

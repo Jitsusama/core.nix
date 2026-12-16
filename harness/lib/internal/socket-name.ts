@@ -71,7 +71,8 @@ export function socketFits(path: string): boolean {
  */
 export function shortFolders(env: NodeJS.ProcessEnv = process.env): string[] {
 	const runtime = runtimeDir(env);
-	const uid = process.getuid?.();
+	// The effective account: a folder made here is that one's.
+	const uid = process.geteuid?.();
 	return [
 		...(runtime ? [join(runtime, LINKS)] : []),
 		...(uid === undefined ? [] : [join(SHARED_TEMP, `${LINKS}-${uid}`)]),
@@ -144,7 +145,7 @@ function whyUnusable(short: string): string | undefined {
 		mkdirSync(short, { recursive: true, mode: 0o700 });
 		const info = lstatSync(short);
 		if (!info.isDirectory()) return "isn't a folder";
-		const uid = process.getuid?.();
+		const uid = process.geteuid?.();
 		if (uid !== undefined && info.uid !== uid) return "is another account's";
 		// A link another account could swap would lead a bind or a connect astray.
 		if (info.mode & OTHERS_WRITE) return "may be written by other accounts";

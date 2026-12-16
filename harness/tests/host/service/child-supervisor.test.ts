@@ -16,6 +16,7 @@ import {
 } from "../../../host/service/child-supervisor.ts";
 import { slotOf } from "../../../host/service/child-units.ts";
 import type * as StartGate from "../../../host/service/start-gate.ts";
+import { MAX_SOCKET_PATH_BYTES } from "../../../lib/internal/socket-name.ts";
 import {
 	a,
 	atRest,
@@ -193,18 +194,20 @@ describe("a resumed conversation", () => {
 		);
 	});
 
-	it("refuses a folder whose children's sockets would be too long a path", () => {
+	it("takes a folder whose children's sockets pass what a Unix address holds", () => {
+		// As a Mac's cache folder puts them: each is bound and reached by
+		// its short name, so the folder's length refuses nothing.
 		expect(() =>
 			childSupervisor({
 				key,
-				folder: join(folder, "x".repeat(80)),
+				folder: join(folder, "x".repeat(MAX_SOCKET_PATH_BYTES)),
 				units,
 				routes,
 				roster,
 				report: (error) => reported.push(error),
 			}),
-		).toThrow("too long a path");
-		expect(units.started, "refused before any start").toEqual([]);
+		).not.toThrow();
+		expect(reported, "nothing said of its length").toEqual([]);
 	});
 
 	it("fails, starting nothing, for an id no slot can be named by", async () => {

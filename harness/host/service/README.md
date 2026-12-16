@@ -535,7 +535,9 @@ input pipeline or screen. No unit or running host is installed yet.
   and a window attaching to one is handed to the child as bytes. A
   window whose attach names the `direct` feature (protocol.ts
   `DIRECT_ATTACH`) is instead answered with the child's `socket`, once
-  the host has reached it, and attaches there itself; its keys and
+  the host has reached it, and attaches there itself (or asks again
+  to be passed on, where the socket's path passes what a Unix address
+  holds and it can't connect); its keys and
   frames then never cross the host's thread, and a host restart leaves
   it attached. A child the host can't reach is said as
   `child_unreachable`, as for any window.

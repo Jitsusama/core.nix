@@ -5,7 +5,8 @@ keeps a module a reason to change, so a test sits beside the one it
 checks rather than in a folder grouping several.
 
 Protocol validation, byte framing and session-scoped engine dispatch.
-socket.test.ts checks real private sockets, strict replies and bounded
+address.test.ts checks the realm a host serves and where its socket
+lies, in a runtime folder of any length. socket.test.ts checks real private sockets, strict replies and bounded
 transport with H1 ownership and V Terminals, including reconnect. These
 tests use an injected engine with two sessions in one process.
 framing.test.ts cuts what a screen drew into the frames it is sent

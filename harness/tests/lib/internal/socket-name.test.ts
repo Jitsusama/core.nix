@@ -39,6 +39,7 @@ const MAC_CHILDREN =
 function mayWriteTmp(): boolean {
 	let probe: string;
 	try {
+		// In /tmp itself, since the question is whether it may be written.
 		probe = mkdtempSync("/tmp/sn-");
 	} catch (error) {
 		const code = (error as NodeJS.ErrnoException).code ?? "";
@@ -86,6 +87,7 @@ function heard(name: string): Promise<string> {
 describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 	beforeEach(() => {
 		root = mkdtempSync(join(tmpdir(), "socket-name-"));
+		// In /tmp, since a short folder under a session's temp folder is none.
 		short = mkdtempSync("/tmp/sn-");
 	});
 
@@ -105,8 +107,8 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 	it("is its path where the path fits a Unix address", () => {
 		const path = `/${"x".repeat(MAX_SOCKET_PATH_BYTES - 1)}`;
 
-		expect(socketFits(path)).toBe(true);
-		expect(socketFits(`${path}x`)).toBe(false);
+		expect(socketFits(path), "103 bytes fit").toBe(true);
+		expect(socketFits(`${path}x`), "104 bytes don't").toBe(false);
 		expect(socketName(path, [short])).toBe(path);
 		expect(readdirSync(short), "no link is made for it").toEqual([]);
 	});
@@ -153,6 +155,7 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 
 	it("is reached by a process that keeps its links elsewhere", async () => {
 		const path = join(longFolder(), SLOT);
+		// In /tmp as `short` is, so the other process's names fit too.
 		const others = mkdtempSync("/tmp/sn-");
 		try {
 			await listening(socketName(path, [short]), "reached");
@@ -194,7 +197,9 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		const name = socketName(path, [short]);
 
 		expect(dirname(name)).not.toBe(taken);
-		expect(basename(dirname(name)).startsWith(basename(taken))).toBe(true);
+		expect(basename(dirname(name)), "the taken name, grown").toMatch(
+			new RegExp(`^${basename(taken)}[0-9a-f]+$`),
+		);
 		expect(readlinkSync(dirname(name))).toBe(dirname(path));
 		expect(readlinkSync(taken), "the other folder keeps its link").toBe(other);
 	});
@@ -224,7 +229,7 @@ describe.skipIf(!mayWriteTmp())("a socket's name", () => {
 		const name = socketName(path, [long, short]);
 
 		expect(dirname(dirname(name))).toBe(short);
-		expect(existsSync(long)).toBe(false);
+		expect(existsSync(long), "a folder too long is never made").toBe(false);
 	});
 
 	it("refuses only where no short folder gives a name, saying what it tried", () => {
@@ -247,7 +252,7 @@ describe("the short folders links are kept in", () => {
 	it("are the runtime folder's, the account's in the shared temp folder, then the temp folder's", () => {
 		expect(shortFolders({ XDG_RUNTIME_DIR: "/run/user/1000" })).toEqual([
 			"/run/user/1000/pi-sock",
-			`/tmp/pi-sock-${process.getuid?.()}`,
+			`/tmp/pi-sock-${process.geteuid?.()}`,
 			join(tmpdir(), "pi-sock"),
 		]);
 		expect(

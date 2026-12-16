@@ -432,10 +432,7 @@ export async function listenControl(options: {
 				return;
 			}
 			// One that joins children itself is told the socket that just took
-			// a connection, and its connection is done with. It is told the
-			// socket's own path, which it checks is this host's child's; where
-			// that passes what a Unix address holds it can't connect, and asks
-			// again to be passed on.
+			// a connection, and its connection is done with.
 			if (
 				request.op === "attach" &&
 				request.features?.includes(DIRECT_ATTACH)

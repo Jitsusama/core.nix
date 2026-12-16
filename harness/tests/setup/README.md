@@ -16,11 +16,12 @@ chose for the run, such as `MYCELIUM_BIN`, which `held-session.test.ts`
 proves on an environment it plants.
 
 The run's end removes its temp root and short folder, and the links
-its sockets were named by (`socket-links.ts`): a socket whose path
+its sockets were named by: a socket whose path
 passes what a Unix address holds, as nearly every one does under a
 session's temp folder, is bound and reached through a link to its
 folder (lib/internal/socket-name.ts), and only those that lead into
-the run's own root are taken, as `socket-links.test.ts` proves. Where /tmp may not
+the run's own root are taken, as `temp-root-links.test.ts` proves,
+with the setup's own list of where those links lie. Where /tmp may not
 be written, or isn't there, there is no short folder; a /tmp that isn't
 there, or isn't a folder, is said. A run killed
 outright leaves its short folder in /tmp, so each run first sweeps this
