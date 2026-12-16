@@ -40,6 +40,7 @@ function bindsPi(file: string): boolean {
  * the gate on 25 November.
  */
 const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
+	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
@@ -68,6 +69,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/lint.ts": () => import("../../../scripts/lint.ts"),
 	"scripts/load-check.ts": () => import("../../../scripts/load-check.ts"),
 	"scripts/measure.ts": () => import("../../../scripts/measure.ts"),
+	"scripts/missions.ts": () => import("../../../scripts/missions.ts"),
 	"scripts/one-call.ts": () => import("../../../scripts/one-call.ts"),
 	"scripts/park-windows.ts": () => import("../../../scripts/park-windows.ts"),
 	"scripts/pi-carry.ts": () => import("../../../scripts/pi-carry.ts"),

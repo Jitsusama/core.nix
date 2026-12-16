@@ -30,6 +30,7 @@ use crate::homekit;
 use crate::homekit::heard::Reading;
 use crate::model::{Device, Network, ScreenApp, Television};
 use crate::serve::{Mend, Served, Vouched};
+use crate::television::apps::open::{self as app_acts, Patience};
 use crate::television::apps::plain_id;
 use crate::television::power::{self, Set};
 
@@ -212,11 +213,10 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             let heard = powered(to, || (acting.power)(&network, television, to))?;
-            // A wake nobody heard leaves the TV as the round read it, so
-            // it mends nothing and serves nothing afresh, decided here
-            // where the write is rather than inside it.
-            if let Some(answered) = heard.answered() {
-                mended(served, &television.id, |said| set_to(said, to, answered));
+            // A wake nobody heard asks for no mend: the TV stays as the
+            // round read it, since a claim nobody heard isn't served.
+            if let Some(answer) = heard.answer() {
+                mended(served, &television.id, |said| set_to(said, to, answer));
             }
             Ok(())
         }
@@ -282,34 +282,45 @@ impl Heard {
         }
     }
 
-    /// Whether the TV answered as asked, or none where it was sent
-    /// something nothing could hear, which says nothing of it.
-    fn answered(self) -> Option<bool> {
+    /// What the TV answered, or none where it was sent something nothing
+    /// could hear, which says nothing of it.
+    fn answer(self) -> Option<Answer> {
         match self {
-            Self::As => Some(true),
-            Self::Silent => Some(false),
+            Self::As => Some(Answer::As),
+            Self::Silent => Some(Answer::Silent),
             Self::Unheard => None,
         }
     }
 }
 
-/// A TV's figures once its power was set to `to`, where it `answered` as
-/// asked or answered nothing (`Heard::answered`). One heard as asked is
-/// said to answer, as the launcher drew its row: one woken from a standby
-/// it doesn't answer in, left not answering, would serve no power. One
-/// silent when asked is said not to answer, its power and app unknown, so
+/// What a TV heard of answered a power set: that it stands as asked, or
+/// nothing. Apart from `Heard`, so a write can't be asked of a wake
+/// nobody heard.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Answer {
+    As,
+    Silent,
+}
+
+/// A TV's figures once its power was set to `to`, by its `answer`. One
+/// heard as asked is said to answer, as the launcher drew its row: one
+/// woken from a standby it doesn't answer in, left not answering, would
+/// serve no power. One silent when asked is said not to answer, its
+/// power and app unknown, so
 /// its row doesn't go back to the on the round read once the launcher
 /// stops holding what it drew. One put in standby shows no app and owns
 /// to none, as no round of a TV in standby says either, so it offers no
 /// app to open that the command would refuse as in standby. It vouches
-/// for each figure it sets, the app but after a wake, which doesn't say
-/// what the TV shows.
-fn set_to(said: &mut Television, to: &str, answered: bool) -> Vouched {
-    let on = to == "on";
+/// for each figure it sets: power and answering always, the app but
+/// after a wake, which doesn't say what the TV shows, and the apps it
+/// owns to only for a standby, the one set that clears them.
+fn set_to(said: &mut Television, to: &str, answer: Answer) -> Vouched {
+    let (on, answered) = (to == "on", answer == Answer::As);
     let vouched = Vouched {
         power: true,
         answering: true,
         app: !(answered && on),
+        apps: answered && !on,
     };
     if !answered {
         said.power = None;
@@ -340,7 +351,14 @@ fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television) -> Vou
 /// TV on and answering, since the command heard it say so on its own
 /// page before it acted, a close as an open. It vouches for those, and
 /// for the app where it's the one opened or the one closed off the
-/// screen: a close of another says nothing of what the TV shows.
+/// screen. Which app was on the screen is the house's word as served,
+/// not the TV's: a close of an app the house didn't show vouches for no
+/// app, though the TV said that one isn't running, and one of the app the
+/// house showed vouches for none on screen, though the TV's own remote
+/// may have moved on and the close found nothing to end. Carrying how
+/// the command's close ended this far would settle both, for a figure
+/// held one round at most. It owns to the same apps it did, so it
+/// vouches for none of them.
 fn shown(said: &mut Television, took: &ScreenApp, open: bool) -> Vouched {
     said.power = Some("on".to_owned());
     said.answering = true;
@@ -352,6 +370,7 @@ fn shown(said: &mut Television, took: &ScreenApp, open: bool) -> Vouched {
         power: true,
         answering: true,
         app,
+        apps: false,
     }
 }
 
@@ -420,9 +439,10 @@ fn ran_app(
     let act = if open { "open" } else { "close" };
     let words = ["devices", &television.id, "apps", act, app];
     ran_with(&television.id, &words, |context| {
-        took = Some(crate::television::apps::open::act(
-            context, network, television, act, app,
-        )?);
+        // Under the TV's turn, so a TV just woken is listed once, not
+        // waited on for a caller that stopped waiting at five seconds.
+        let acted = app_acts::act(context, network, television, (act, app), Patience::Turn);
+        took = Some(acted?);
         Ok(())
     })?;
     took.ok_or_else(|| {

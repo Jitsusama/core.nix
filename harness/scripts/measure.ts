@@ -8,8 +8,10 @@
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
  * each tool declared against whether it was called that day, what
- * each line said into the void cost to route, and what this machine's
- * idle cells and their wakes cost on the UTC day before. Its
+ * each line said into the void cost to route, what each quest spent
+ * in seven days against what it landed that is live (missions.ts),
+ * and what this machine's idle cells and their wakes cost on the UTC
+ * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
@@ -32,6 +34,11 @@
  * pass has written so far. The one
  * thing a session would add, which tools load on demand, is left
  * out, since only a running pi knows.
+ *
+ * Where this machine's node lists machines, the report also holds
+ * those whose node is more than an hour behind the newest build a
+ * machine runs, as they stand when the measure is made, after the
+ * one-call turns (`behind-green.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -63,9 +70,11 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
+import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { runsSection } from "./runs-by-pair.ts";
@@ -92,6 +101,12 @@ export async function measure(opts: {
 	span: Span;
 	out?: string;
 	top?: number;
+	/**
+	 * What asks this machine's node and git for the nodes behind; the
+	 * section is left out unless given, so a measure made for its other
+	 * figures waits on no machine.
+	 */
+	nodes?: Ask;
 	/** How long to wait for a pass holding the lease; ten minutes unless given. */
 	leaseWaitMs?: number;
 	/** How often to look whether the lease is free; fifteen seconds unless given. */
@@ -141,11 +156,19 @@ export async function measure(opts: {
 		}
 	}
 	const indexed = passed ? undefined : unindexedSaid(readStamp(ledgerDir));
+	const behind =
+		opts.nodes === undefined
+			? undefined
+			: (await behindGreen({ now: opts.now, ask: opts.nodes })).replace(
+					/^#/gm,
+					"##",
+				);
 	const reader = await openLedgerReader(ledger);
 	let audit: string;
 	let oneCall: string;
 	let declared: string;
 	let theVoid: string;
+	let missions: string;
 	let start: number;
 	let from: string;
 	let to: string;
@@ -160,6 +183,7 @@ export async function measure(opts: {
 		oneCall = formatOneCall(await oneCallTurns(query, opts.now));
 		declared = formatDeclaredCalled(await declaredCalled(query, opts.now));
 		theVoid = formatVoidCost(await voidCost(voidDay, query, opts.now));
+		missions = await missionsSection(query, opts.now, opts.top ?? 12);
 		start = Date.parse(input.period.from);
 		from = input.period.from.slice(0, 10);
 		to = input.period.to.slice(0, 10);
@@ -195,9 +219,12 @@ export async function measure(opts: {
 		"",
 		oneCall.trimEnd(),
 		"",
+		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
 		"",
 		theVoid.trimEnd(),
+		"",
+		missions.trimEnd(),
 		"",
 		idle.trimEnd(),
 		"",
@@ -383,6 +410,7 @@ async function main(): Promise<void> {
 		measure({
 			now: Date.now(),
 			span,
+			nodes: ask,
 			...(option("--out") ? { out: option("--out") } : {}),
 			...(top ? { top: Number(top) } : {}),
 		}),

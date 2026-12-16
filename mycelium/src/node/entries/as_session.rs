@@ -11,6 +11,22 @@
 //! A session this node carried to the machine that asks is the one
 //! that asked at this node's own sockets, by this node's own record
 //! of carries and no word of the asker's ([`Shared::carried_to`]).
+//!
+//! That is of a session the asking machine's node didn't say runs
+//! looser than strictly fenced. One it did say so of (`looser`) is
+//! read the entries of a session this node keeps, as such a
+//! session of this machine is ([`Shared::kept_here`]): the person's
+//! sessions of a realm are one network's on whichever of his
+//! machines they run, and a cell that reads no other's talk can
+//! judge none of its work. The word is another node's, so it is
+//! weighed only where the link's key proved that machine and the
+//! process that says so here is a link's end
+//! ([`Shared::links_end_alone`]): a session that opens this socket
+//! can't say it of itself. And what a session wrote leaves this
+//! machine only where the session is shown to be the realm's work
+//! by its quest ([`Shared::words_may_leave`]): a node keeps
+//! sessions that are none, and a session of another machine is
+//! read those on their own machine alone.
 
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
@@ -19,6 +35,7 @@ use super::turns::{as_sessions_busy, follows_as_sessions_busy};
 use super::{Asking, Begun, Shared, say_on, unasked};
 use crate::carry::kept;
 use crate::node::starts::Began;
+use crate::node::{asker, link_end};
 use crate::record::State;
 use crate::store::Store;
 use crate::wire::{Entered, EntriesAs};
@@ -37,7 +54,12 @@ impl<S: Store> Shared<S> {
     /// ([`super::turns::AS_SESSIONS_AT_ONCE`], and
     /// [`super::turns::FOLLOWS_AS_SESSIONS_AT_ONCE`] of those that
     /// follow), so agents' asks take none from the person's, and
-    /// a follow asked so never stands.
+    /// a follow asked so never stands. A session its own node said
+    /// runs looser than strictly fenced is judged by neither: it
+    /// is read a session this node keeps ([`Self::kept_here`])
+    /// whose words may leave this machine
+    /// ([`Self::words_may_leave`]), over a link whose key proved
+    /// its machine ([`Self::links_end_alone`]).
     ///
     /// # Errors
     ///
@@ -45,7 +67,11 @@ impl<S: Store> Shared<S> {
     /// in that shape's words; what [`Self::asked_the_start_of`]
     /// refuses with; [`super::recall::ONLY_ITS_MAKER`] of an asker
     /// that named a pair the book keeps and isn't read as its maker's;
-    /// that the session runs on another machine, naming it; where
+    /// of a session said looser, what [`Self::links_end_alone`] and
+    /// [`Self::kept_here`] refuse with;
+    /// that the session runs on another machine, naming it; of a
+    /// session said looser, that what the one asked for wrote
+    /// stays on this machine ([`STAYS_HERE`]); where
     /// this node was given no reader; and in
     /// [`as_sessions_busy`]'s words while as many are being
     /// answered as it says, or [`follows_as_sessions_busy`]'s of
@@ -57,15 +83,28 @@ impl<S: Store> Shared<S> {
             asked,
             proven,
             made,
+            looser,
         } = asked;
         unasked(asked, &self.realm)?;
-        self.asked_the_start_of((Some(from), asker), &asked.session)?;
-        self.makers_alone("entries", (from, *proven && *made))
-            .await?;
+        if *looser {
+            self.links_end_alone(from, *proven).await?;
+            self.kept_here(asker, &asked.session)?;
+        } else {
+            self.asked_the_start_of((Some(from), asker), &asked.session)?;
+            self.makers_alone("entries", (from, *proven && *made))
+                .await?;
+        }
         if let Some(machine) = self.runs_elsewhere(&asked.session) {
             return Err(format!(
                 "that session runs on {machine}: a node asked over a link says the entries \
                  of its own machine's sessions alone"
+            ));
+        }
+        if *looser && !self.words_may_leave(&asked.session) {
+            let (session, here) = (asked.session.as_str(), self.machine.as_str());
+            return Err(format!(
+                "session {asker} reads none of session {session}'s entries: {here}'s \
+                 {STAYS_HERE}; ask its quest for them"
             ));
         }
         let (turns, busy): (_, fn() -> String) = if asked.follow {
@@ -74,8 +113,63 @@ impl<S: Store> Shared<S> {
             (&self.entering.as_sessions, as_sessions_busy)
         };
         let heard = self.read_by(asked.clone(), turns, busy, false)?;
-        self.makers_answered("entries", from);
+        if *looser {
+            // Quoted, since its asker names it.
+            let answered = format!(
+                "entries: a session of {from:?} that its node says runs looser than \
+                 strictly fenced is answered what this machine's sessions wrote; said once"
+            );
+            if self.untold.first(&answered) {
+                said!("{answered}");
+            }
+        } else {
+            self.makers_answered("entries", from);
+        }
         Ok(heard)
+    }
+
+    /// Whether what says a session of `from` runs looser than
+    /// strictly fenced is a link's word to weigh: `proven`, the
+    /// link's end saying its key proved `from`, said by a process
+    /// that may speak as a link's end and is still the one that
+    /// connected ([`Shared::held_to_its_asker`]). Where a person
+    /// works that is the node's own process or one judged the
+    /// person's, as a link's end is ([`asker::relays`]); where none
+    /// does every asker is judged an agent's, so it is one that
+    /// speaks for a link ([`link_end::speaks_for_a_link`]), which
+    /// no session or fenced process is, and only where sessions
+    /// run as an account of their own, so none of them opens this
+    /// socket to say the word. It asks nothing of which machine
+    /// made which: any machine a link's key proved is one of the
+    /// person's in this realm.
+    ///
+    /// # Errors
+    ///
+    /// [`ONLY_A_LINK`] from any other asker, and of a link no key
+    /// proved, the log saying once that one was refused; what
+    /// [`Shared::held_to_its_asker`] refuses with; or that who
+    /// asks couldn't be told.
+    async fn links_end_alone(&self, from: &str, proven: bool) -> Result<(), String> {
+        let ((by, claims, _), _) = self.judged_noting().await?;
+        let speaks = if self.processes.is_unattended() {
+            let (client, began) = (self.client, self.client_started);
+            self.starts_apart
+                && link_end::speaks_for_a_link(client, began, &claims, &self.processes)
+        } else {
+            asker::relays(self.client, by)
+        };
+        let Some(asker) = self.client.filter(|_| proven && speaks) else {
+            // Quoted, since its asker names it.
+            let refused = format!(
+                "entries: refused an asker that said a session of {from:?} runs looser \
+                 than strictly fenced: {ONLY_A_LINK}; said once"
+            );
+            if self.untold.first(&refused) {
+                said!("{refused}");
+            }
+            return Err(ONLY_A_LINK.to_owned());
+        };
+        self.held_to_its_asker(asker).await
     }
 
     /// Whether the session `asker` started `session` here, asking
@@ -179,6 +273,19 @@ impl<S: Store> Shared<S> {
         went && !self.lock().state.each_session().any(here)
     }
 }
+
+/// What an ask that says its session runs looser than strictly
+/// fenced is refused with where no link's key proved the machine
+/// it names, or what says so is no link's end.
+pub(in crate::node) const ONLY_A_LINK: &str = "a session of another machine is read what this \
+                                              machine's sessions wrote only as a link whose \
+                                              key proved that machine says it asks: ask \
+                                              through your own machine's node";
+
+/// Why a session of another machine is read none of a session this
+/// node keeps and can't show to be the realm's work: said after
+/// this machine's name, as each refusal of a session's ask is.
+const STAYS_HERE: &str = "node finds it on no quest of its realm that sends its documents";
 
 /// Answers `asked` on the connection it came by, as an ask for
 /// entries made for the person is answered ([`say_on`]): its
