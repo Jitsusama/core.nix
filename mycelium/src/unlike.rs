@@ -7,9 +7,9 @@
 //! [`Kind`] is the list of those differences, each with what the other
 //! session gets, and nothing is counted that isn't on it. Whatever
 //! refuses so counts it as it refuses ([`count_in`]): the node at its
-//! worker socket and each end of a link, a process of its own where
-//! another machine dialled it, all into one file of the machine's, in
-//! mycelium's own folder. A refusal is rare beside all a node does, so
+//! worker socket, its lend, and each end of a link, a process of its
+//! own where another machine dialled it, all into one file of the
+//! machine's, in mycelium's own folder. A refusal is rare beside all a node does, so
 //! each is written as it is made, under a lock, and no clock runs for
 //! it. The file holds the UTC day's count and the day before's, so a
 //! day that ended is still read whole after it ([`read`]), and it
@@ -390,7 +390,7 @@ mod tests {
             );
             let (place, what) = name.split_once(':').expect("where, then what");
             assert!(
-                ["socket", "link"].contains(&place) && !what.is_empty(),
+                ["socket", "link", "lend"].contains(&place) && !what.is_empty(),
                 "{name} says where it is refused, then what"
             );
             let about = kind.about();

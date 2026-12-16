@@ -129,6 +129,13 @@ impl Lender {
             .chain(&self.cut_beside)
             .find_map(|folder| cut_off_in(folder, machine))
     }
+
+    /// Mycelium's own folder on this machine, where what it refuses a
+    /// machine it lends to is counted ([`crate::unlike`]): the folder
+    /// this machine's own cuts lie in is kept right in it.
+    pub(super) fn own_folder(&self) -> Option<&Path> {
+        self.cut_beside.as_deref().unwrap_or(&self.folder).parent()
+    }
 }
 
 #[cfg(test)]

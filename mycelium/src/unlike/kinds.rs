@@ -76,11 +76,51 @@ pub enum Kind {
     /// A command run on the machine asked for a session waiting on it.
     /// A machine made for the person runs one on any machine.
     LinkRun,
+    /// A model call or a push of a machine cut off from the lend
+    /// (`mycelium lend cut`). A machine made for the person holds its
+    /// own keys, so nothing cuts it off. It guards against a made
+    /// machine that spends or pushes what it shouldn't.
+    LendCutOff,
+    /// A call of a machine no lend names, one more than one lend
+    /// names, or one its link named by word alone. A machine made for
+    /// the person asks with its own key and is named by nothing.
+    LendNotNamed,
+    /// A call through a budget that isn't the machine's own, or of a
+    /// model where its lend caps no spend of the machine's or names
+    /// no budget in spend-watch. A machine made for the person spends
+    /// whatever its key reaches.
+    LendBudget,
+    /// A call by a method or to a path its budget doesn't list. A
+    /// machine made for the person asks its upstream anything.
+    LendPath,
+    /// A call of a model the lend holds no price for. A session on a
+    /// machine made for the person chooses any model its key reaches.
+    /// It is there so a made machine's spend can be bounded.
+    LendModel,
+    /// A call whose cost the lend can't bound from its body: no most
+    /// tokens named or more than the model's, a service tier with no
+    /// price, a conversation or prompt its upstream keeps, more than
+    /// one answer, or a body past the lend's most. A session on a
+    /// machine made for the person makes each of those calls.
+    LendCost,
+    /// A call past the machine's requests or dollars of the day, its
+    /// own or what is kept from the workers beside it. A machine made
+    /// for the person has no day's cap of the lend's.
+    LendDay,
+    /// A model call while spend-watch is silent, declares no such
+    /// budget, or says the budget is past an allowance. A session on
+    /// a machine made for the person is held to no word of
+    /// spend-watch's by a lend.
+    LendSpendWatch,
+    /// A call of a worker beside the machine asked that is no model
+    /// call, or that the machine has nothing handed it to lend. A
+    /// machine made for the person is beside nothing.
+    LendBeside,
 }
 
 impl Kind {
     /// Every kind, in the order the list above gives them.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 26] = [
         Self::SayIntent,
         Self::EndHold,
         Self::SayToMachine,
@@ -98,10 +138,19 @@ impl Kind {
         Self::LinkCarry,
         Self::LinkEnd,
         Self::LinkRun,
+        Self::LendCutOff,
+        Self::LendNotNamed,
+        Self::LendBudget,
+        Self::LendPath,
+        Self::LendModel,
+        Self::LendCost,
+        Self::LendDay,
+        Self::LendSpendWatch,
+        Self::LendBeside,
     ];
 
     /// The name the kind is counted by: where it is refused, the
-    /// worker socket or a link's end, then what, in lower case letters,
+    /// worker socket, a link's end or the lend, then what, in lower case letters,
     /// digits and `:._-` alone and 64 bytes at the most, since a need
     /// is keyed by it.
     pub const fn name(self) -> &'static str {
@@ -123,6 +172,15 @@ impl Kind {
             Self::LinkCarry => "link:carry",
             Self::LinkEnd => "link:end",
             Self::LinkRun => "link:run",
+            Self::LendCutOff => "lend:cut-off",
+            Self::LendNotNamed => "lend:not-named",
+            Self::LendBudget => "lend:budget",
+            Self::LendPath => "lend:path",
+            Self::LendModel => "lend:model",
+            Self::LendCost => "lend:cost",
+            Self::LendDay => "lend:day",
+            Self::LendSpendWatch => "lend:spend-watch",
+            Self::LendBeside => "lend:beside",
         }
     }
 
@@ -147,6 +205,15 @@ impl Kind {
             Self::LinkCarry => &["link", "carry", "quest", "session"],
             Self::LinkEnd => &["link", "end", "session"],
             Self::LinkRun => &["link", "run", "command", "machine"],
+            Self::LendCutOff => &["lend", "cut", "machine", "model"],
+            Self::LendNotNamed => &["lend", "machine", "named", "budget"],
+            Self::LendBudget => &["lend", "budget", "model", "cap"],
+            Self::LendPath => &["lend", "path", "method", "upstream"],
+            Self::LendModel => &["lend", "model", "choice", "price"],
+            Self::LendCost => &["lend", "request", "cost", "tokens"],
+            Self::LendDay => &["lend", "day", "cap", "spend"],
+            Self::LendSpendWatch => &["lend", "spend", "watch", "budget"],
+            Self::LendBeside => &["lend", "worker", "beside", "handed"],
         }
     }
 }
