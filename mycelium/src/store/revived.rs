@@ -2,7 +2,7 @@
 //! it, and what is said where its node then stays silent.
 
 use super::Store;
-use crate::facts::{ArrivalFence, Attended, Readiness};
+use crate::facts::{ArrivalFence, Attended, Readiness, TakesHyph};
 
 /// Puts `machine`'s record back as ready, where it reads out of reach, as
 /// a link is let in with it: the link carries it whether or not its node
@@ -66,6 +66,10 @@ fn put_back(store: &impl Store, machine: &str, standing: bool) -> Revived {
     // before the drop: its link's end says them anew with its
     // machine, and until it does none is known to stand.
     said.stands.clear();
+    // And whether its build reads a hypha's id: a yes kept from
+    // before the drop would have a record renamed there to an id
+    // the node that runs now, on an older build, passes over.
+    said.takes_hyph = TakesHyph::Unread;
     match store.put_machine(&said) {
         Ok(()) if told => Revived::Unsaid,
         Ok(()) => Revived::Whole,
