@@ -277,11 +277,11 @@ const isName = (value: unknown): value is string =>
 	typeof value === "string" && value !== "";
 
 /** A time as a line keeps one. */
-const isKeptTime = (value: unknown): value is string =>
+export const isKeptTime = (value: unknown): value is string =>
 	isName(value) && KEPT_TIME.test(value) && !Number.isNaN(Date.parse(value));
 
 /** Whether `value` is a list of signs and nothing else. */
-const isSigns = (value: unknown): value is Sign[] =>
+export const isSigns = (value: unknown): value is Sign[] =>
 	Array.isArray(value) &&
 	value.every((sign) => (SIGNS as readonly unknown[]).includes(sign));
 

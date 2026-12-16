@@ -20,6 +20,7 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
+import { onOutgrownTold } from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
@@ -94,7 +95,11 @@ import { offerFooter } from "./footer-tones.ts";
 import type { Handing } from "./handing.ts";
 import { endLooksOfQuests, resolveLooksAt } from "./looks.ts";
 import { ledBy, type MeshState } from "./mesh.ts";
-import { askAboutThisQuests, keepFaultRoad } from "./own-landed.ts";
+import {
+	askAboutThisQuests,
+	keepFaultRoad,
+	shareThisQuests,
+} from "./own-landed.ts";
 
 /** The message a session is told its own changes went unkept with. */
 const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
@@ -109,7 +114,9 @@ const OWN_CHANGES_UNKEPT = "mesh-own-changes-unkept";
  * rollover slips past it. Each record is tried on its own, so a quest's
  * that fails still leaves the session's, the one a rollover carries.
  * The peer is refreshed first, so a quest loaded since it last looked
- * is the one the change is filed under.
+ * is the one the change is filed under. A quest's record kept, it is
+ * written beside the quest's own record at once for its other machines
+ * (own-landed.ts), since the session may end before the clock's pass.
  */
 export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 	if (!m.paths.looks) return;
@@ -135,6 +142,7 @@ export function keepOwnChanges(m: MeshState, urls: readonly string[]): void {
 			});
 		}
 	}
+	if (quest) shareThisQuests(m, quest, true);
 }
 
 /**
@@ -280,6 +288,18 @@ export function onBus(m: MeshState, f: Handing) {
 			m.footers.set(said.session, said.footer);
 			if (said.session === m.peer?.session) {
 				offerFooter(m, m.peer, said.footer);
+			}
+		});
+	}
+
+	// Its last telling that its work has outgrown one cell, held in its
+	// presence for the harness of a cell it starts to read. A session is
+	// told in the answer to a tool call, so its peer is made by then, and
+	// a peer made again carries what its presence held.
+	if (m.pi.events) {
+		onOutgrownTold(m.pi.events, (told) => {
+			if (told.session === m.peer?.session) {
+				m.peer.setOutgrown(told.toldAt, told.signs);
 			}
 		});
 	}

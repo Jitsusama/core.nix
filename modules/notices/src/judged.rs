@@ -24,7 +24,7 @@ use std::path::Path;
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::addressed::{Addressed, Asked, To};
+use crate::addressed::{self, Addressed, Asked, To};
 use crate::notice::{Kind, Notice, Urgency};
 
 /// From the least reach to the most: kept in the history alone, counted
@@ -294,6 +294,14 @@ impl Judge {
             notice.urgent = reach.urgent;
             notice.held = notice.held || !reach.shown;
         }
+    }
+
+    /// Whether a notice is of a conversation, which knocks once while
+    /// it lies unread (daemon.rs's `one_knock`): a chat program's, in a
+    /// shape the machine knows.
+    pub fn of_a_conversation(&self, notice: &Notice) -> bool {
+        let chat = self.addressed.contains_key(&notice.app.to_lowercase());
+        chat && addressed::conversation(&notice.summary)
     }
 
     /// Whether a notice is a direct message from a bot, which its

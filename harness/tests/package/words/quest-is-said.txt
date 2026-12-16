@@ -199,7 +199,7 @@ lib/internal/session/own-lines-count-text.ts 1
 lib/internal/shell/shell-habits.ts 2
 lib/internal/void-owner.ts 8
 lib/mesh/attention.ts 1
-lib/mesh/end.ts 4
+lib/mesh/end.ts 2
 lib/mesh/hyphae.ts 1
 lib/mesh/led-areas.ts 1
 lib/mesh/line-need.ts 1

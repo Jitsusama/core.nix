@@ -18,6 +18,7 @@
  */
 
 import { connect, type Socket } from "node:net";
+import { socketName } from "../internal/socket-name.ts";
 import { nodeSocket } from "./node.ts";
 
 /** How soon a dropped or failed connection is tried again. */
@@ -109,7 +110,7 @@ export function keepPresent(
 			again(retryMs);
 			return;
 		}
-		const socket = connect(path);
+		const socket = connect(socketName(path));
 		keeping.socket = socket;
 		keeping.present = false;
 		socket.unref();

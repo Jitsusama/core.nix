@@ -10,6 +10,7 @@ import { connect, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import {
 	SECRET_REFUSED,
 	type VerbServer,
@@ -63,7 +64,7 @@ interface Client {
 
 function client(path: string): Promise<Client> {
 	return new Promise((resolve, reject) => {
-		const socket: Socket = connect(path);
+		const socket: Socket = connect(socketName(path));
 		const lines: Record<string, unknown>[] = [];
 		const waiting: ((line: Record<string, unknown>) => void)[] = [];
 		let held = "";
@@ -127,7 +128,9 @@ describe("the verbs server", () => {
 			log: () => undefined,
 		});
 		const socket = join(root, "v.sock");
-		await new Promise<void>((done) => server?.server.listen(socket, done));
+		await new Promise<void>((done) =>
+			server?.server.listen(socketName(socket), done),
+		);
 		asker = await client(socket);
 	});
 
@@ -375,7 +378,9 @@ describe("the verbs server", () => {
 			onRest: () => rests.push(Date.now()),
 		});
 		const socket = join(root, "resting.sock");
-		await new Promise<void>((done) => resting.server.listen(socket, done));
+		await new Promise<void>((done) =>
+			resting.server.listen(socketName(socket), done),
+		);
 		try {
 			const held = await client(socket);
 			await quietFor(40);

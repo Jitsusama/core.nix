@@ -43,6 +43,10 @@ pub struct Stretch {
     pub used: Option<f64>,
     /// The reading with the most cores busy.
     pub busiest: Busiest,
+    /// The reading that needed the most cores, where one says what
+    /// its machines weighed carry.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needed: Option<Needed>,
 }
 
 /// The mean over a stretch of what each reading's [`Paid`] said, each to
@@ -78,6 +82,33 @@ pub struct Busiest {
     pub cores: u32,
     /// How many of them were busy.
     pub cores_busy: f64,
+}
+
+/// The reading of a stretch that needed the most cores: those its
+/// machines weighed had taken and those of the runs machines held
+/// unplaced, as its verdict counted them together.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Needed {
+    /// When it was read.
+    pub at: String,
+    /// The cores needed then.
+    pub cores: f64,
+    /// How many of them were of runs held unplaced.
+    pub unplaced: u32,
+}
+
+impl Needed {
+    /// What `reading` needed, or none where its pack says no cores
+    /// taken.
+    fn of(reading: &Reading) -> Option<Self> {
+        let pack = reading.pack.as_deref()?;
+        let unplaced = pack.unplaced.as_ref().map_or(0, |held| held.cores);
+        Some(Self {
+            at: reading.at.clone(),
+            cores: pack.cores_taken? + f64::from(unplaced),
+            unplaced,
+        })
+    }
 }
 
 /// Which of `readings` were read in the `hours` from `since` on, under
@@ -123,6 +154,7 @@ pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<
     };
     let cores: f64 = said.iter().map(|(_, paid)| f64::from(paid.cores)).sum();
     let busy: f64 = said.iter().map(|(_, paid)| paid.cores_busy).sum();
+    let needed = said.iter().filter_map(|(reading, _)| Needed::of(reading));
     Some(Stretch {
         measures: MEASURES.to_owned(),
         hours,
@@ -149,6 +181,7 @@ pub fn over(readings: &[Reading], since: jiff::Timestamp, hours: u16) -> Option<
             cores: most.cores,
             cores_busy: most.cores_busy,
         },
+        needed: needed.max_by(|one, other| one.cores.total_cmp(&other.cores)),
     })
 }
 
@@ -162,6 +195,7 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
         short,
         used,
         busiest,
+        needed,
         ..
     } = stretch;
     let last = if *hours == 1 {
@@ -189,17 +223,20 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
     if stopped != "0" {
         let _ = write!(said, ", {stopped} stopped");
     }
-    if let Some(used) = used {
-        // Past a day a time alone names two readings, so its day is said.
-        let clock = if *hours > 24 {
-            "%-d %b %H:%MZ"
-        } else {
-            "%H:%MZ"
-        };
-        let at = busiest.at.parse().map_or_else(
-            |_| busiest.at.clone(),
+    // Past a day a time alone names two readings, so its day is said.
+    let clock = if *hours > 24 {
+        "%-d %b %H:%MZ"
+    } else {
+        "%H:%MZ"
+    };
+    let when = |at: &String| {
+        at.parse().map_or_else(
+            |_| at.clone(),
             |at: jiff::Timestamp| at.strftime(clock).to_string(),
-        );
+        )
+    };
+    if let Some(used) = used {
+        let at = when(&busiest.at);
         let _ = write!(
             said,
             "; {:.0} of {:.0} cores busy ({:.0}%)",
@@ -219,6 +256,13 @@ pub fn stretch_said(stretch: &Stretch, realm: &str) -> String {
             ", at most {:.0} of {} at {at}",
             busiest.cores_busy, busiest.cores
         );
+    }
+    if let Some(needed) = needed {
+        let at = when(&needed.at);
+        let _ = write!(said, "; at most {:.0} cores needed at {at}", needed.cores);
+        if needed.unplaced > 0 {
+            let _ = write!(said, ", {} of them held unplaced", needed.unplaced);
+        }
     }
     // One that took work didn't say how many it held, so it added only
     // those the mesh knew: a least, said as one.

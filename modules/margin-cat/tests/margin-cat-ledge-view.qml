@@ -1,0 +1,353 @@
+// The ledge's own view, MarginCatLedge.qml, driven as her screen drives
+// it: what she's doing, her seat and her window's tile handed to it, and
+// what it then plans and draws read back. Five changes of 16 December
+// rest on this wiring (the row riding its workspace, his way in from off
+// the screen, his paw on the letters, his following her by the air, and
+// his run after her in sight along level tops), and
+// every other case holds the rule those plan with, never the view that
+// asks it: were the wiring wrong, none of them would show on his screen
+// (Joel, 2026-12-15: "follow after the kitty when I move windows";
+// 2026-12-16: "same with the dog & mail &etc"). It runs on the clock, so
+// it holds what was planned and how things stand at each rest, and of
+// the frames between only what lasts a second or more; no count of
+// frames, which a busy builder stretches. Her screen's own side of the
+// wiring (MarginCatScreen.qml) needs niri, and is the desktop's tests'.
+// the-ledge-plays-what-her-screen-hands-it runs this through Quickshell
+// itself, over the account's own theme and the margin's own word. It
+// exits 0 once every case holds, and otherwise 1, saying which didn't.
+import Quickshell
+import QtQuick
+import qs
+import qs.surfaces
+
+ShellRoot {
+    id: root
+
+    // The screen, in logical pixels.
+    readonly property int across: 760
+
+    // Her window across the screen, its top's ends 20 short of the
+    // screen's edges, and a lone one in the screen's middle.
+    readonly property var wide: ({ left: 20, top: 400, width: 720 })
+    readonly property var lone: ({ left: 200, top: 400, width: 360 })
+    // Two side by side, a gap of 32 between their tops.
+    readonly property var west: ({ left: 20, top: 400, width: 344 })
+    readonly property var east: ({ left: 396, top: 400, width: 344 })
+    property var column: wide
+    property var home: ({ x: 300, y: 336 })
+    property var doing: does({})
+    // Where the puppy was drawn, each time it changed, and what failed.
+    property var seen: []
+    property int blank: 0
+    property var failures: []
+    // What's waited for next, and what's done once it's so.
+    property var waits: null
+
+    function does(more: var): var {
+        return Object.assign({ place: root.home, sitting: true, departing: false, moving: false,
+            held: false, landed: false, riding: false, sliding: false, back: false }, more);
+    }
+
+    function expect(name: string, got: var, want: var): void {
+        if (JSON.stringify(got) !== JSON.stringify(want))
+            failures.push(`${name}: ${JSON.stringify(got)}, not ${JSON.stringify(want)}`);
+    }
+
+    // A showing's gestures in turn, each named once as it begins.
+    function beats(showing: var): string {
+        return showing.steps.map(step => step.beat)
+            .filter((beat, at, all) => at === 0 || beat !== all[at - 1]).join(" ");
+    }
+
+    // Where a step of a showing takes him, frame by frame: nowhere, where
+    // it's a step he stands through, or there's no such step.
+    function went(step: var): var {
+        return step?.way ?? [];
+    }
+
+    function until(name: string, so: var, then: var): void {
+        waits = { name, so, then };
+        checks();
+    }
+
+    function checks(): void {
+        if (waits === null || !waits.so())
+            return;
+        const { then } = waits;
+        waits = null;
+        then();
+    }
+
+    function after(ms: int, then: var): void {
+        pause.then = then;
+        pause.interval = ms;
+        pause.restart();
+    }
+
+    function ends(): void {
+        for (const failure of failures)
+            console.warn(`FAIL ${failure}`);
+        Qt.callLater(() => Qt.exit(root.failures.length === 0 ? 0 : 1));
+    }
+
+    // At rest: nothing showing, the pile laid and the puppy sat by it.
+    function rests(letters: int): bool {
+        return ledge.showing === null && ledge.lie.length === letters && ledge.about
+            && ledge.lifted === 0;
+    }
+
+    FloatingWindow {
+        visible: true
+        implicitWidth: root.across
+        implicitHeight: 600
+        color: "black"
+
+        MarginCatLedge {
+            id: ledge
+
+            anchors.fill: parent
+            pixel: 2
+            ratio: 1
+            wide: 64
+            across: root.across
+            home: root.home
+            column: root.column
+            doing: root.doing
+            carded: false
+            visited: false
+            unwatched: false
+            onStandsChanged: {
+                if (ledge.pose !== "")
+                    root.seen.push({ beat: ledge.beat, past: ledge.past, from: ledge.reach.from,
+                        to: ledge.reach.to, x: ledge.puppyAt, up: ledge.lifted });
+                else
+                    root.blank += 1;
+                root.checks();
+            }
+            onShowingChanged: root.checks()
+        }
+    }
+
+    Timer {
+        id: pause
+
+        property var then: null
+
+        onTriggered: then()
+    }
+
+    // A case that never comes to what it waits for says which, and ends.
+    Timer {
+        interval: 150000
+        running: true
+        onTriggered: {
+            root.failures.push(`never came: ${root.waits?.name ?? "the end"}`);
+            root.ends();
+        }
+    }
+
+    Component.onCompleted: {
+        MarginSays.letters = 2;
+        until("his coming planned", () => ledge.showing !== null, comes);
+    }
+
+    // New mail, her top ending near the screen's edge: he bounds in over
+    // the gap, drawn past her top's end to the screen's edge, and only then.
+    function comes(): void {
+        const way = ledge.showing.steps[0];
+        expect("with new mail the view plans his way in from off the screen, past her top's end",
+            [way.beat, way.past, went(way).some(on => on.y > 0)], ["comes", 1, true]);
+        // Any drawing past his way in will do, so a builder that stalls
+        // through one gesture still finds him about the next.
+        until("landed and about his round",
+            () => ledge.showing !== null && seen.some(on => on.beat !== "comes"), slides);
+    }
+
+    // The ground slides under the row and comes back (a swipe let go
+    // where it began): it's held in the drawing it was on, and goes on.
+    function slides(): void {
+        const held = () => JSON.stringify([ledge.pose, ledge.puppyAt, ledge.lie, ledge.played()]);
+        doing = does({ sliding: true });
+        const was = held();
+        const drew = seen.length;
+        after(400, () => {
+            expect("the ground sliding under it, the row is held in the drawing it was on",
+                [held() === was, seen.length, ledge.showing !== null], [true, drew, true]);
+            doing = does({});
+            until("laid and sat", () => rests(2), leaves);
+        });
+    }
+
+    function leaves(): void {
+        const way = seen.filter(on => on.beat === "comes");
+        const rest = seen.filter(on => on.beat !== "comes");
+        // The pile lies on her left here, so his way in is by the screen's
+        // left edge, 20 pixels past her top's end.
+        expect("he's drawn past her top's end only on his way in, to the screen's edge",
+            [ledge.side, way.length > 0,
+                way.every(on => on.past === 1 && on.from === 0 && on.to === 740),
+                rest.every(on => on.past === 0 && on.from === 20 && on.to === 740), ledge.within],
+            [-1, true, true, true, { from: 20, to: 740 }]);
+        // She sets off for another window.
+        doing = does({ sitting: false, departing: true });
+        until("his packing planned", () => ledge.showing !== null, packs);
+    }
+
+    function packs(): void {
+        const last = ledge.showing.steps[ledge.showing.steps.length - 1];
+        expect("she sets off for another window: the view has him pack and spring at once",
+            [beats(ledge.showing), went(last).some(on => on.y > 0), ledge.showing.done.puppy],
+            ["packs sweeps loads goes", true, null]);
+        until("gone", () => !ledge.up && ledge.showing === null, () => {
+            after(400, () => {
+                expect("he's gone while she walks yet, and nothing is drawn until she sits",
+                    [root.doing.departing, ledge.up, ledge.pose, ledge.lie.length,
+                        ledge.showing === null],
+                    [true, false, "", 0, true]);
+                sits();
+            });
+        });
+    }
+
+    // She sits on the lone window: only then does he come, from over the
+    // screen's top to his bag's place, never by an end of her top.
+    function sits(): void {
+        column = lone;
+        home = { x: 348, y: 336 };
+        doing = does({});
+        until("his landing planned", () => ledge.showing !== null, () => {
+            const [falls, lands] = ledge.showing.steps;
+            const fall = went(falls);
+            const land = went(lands);
+            expect("her sitting starts his drop beside her, from over the screen's top",
+                [beats(ledge.showing).split(" ").slice(0, 3), falls?.past ?? null,
+                    fall[0]?.y ?? null, fall.every(on => on.x === land[0]?.x), land[0]?.y ?? null],
+                [["comes", "hails", "unloads"], 0, 200, true, 0]);
+            seen = [];
+            until("laid out again", () => rests(2), returns);
+        });
+    }
+
+    // Her workspace moves from under the row: held as it slides, gone in
+    // the turn the slide ends, and counted, so he comes after her again.
+    // Moved to another workspace and back before the slide was done: the
+    // row rides home with the workspace she left and goes on as it lay,
+    // though her screen says the slide over a call before it says she's
+    // no longer moving (MarginCatScreen.qml's rodeHome(), then arrive()).
+    function returns(): void {
+        expect("the pile lies on her new window, and he was drawn within its top all the way",
+            [ledge.within, seen.every(on => on.past === 0 && on.from === 200 && on.to === 560)],
+            [{ from: 200, to: 560 }, true]);
+        doing = does({ departing: true, moving: true, sliding: true });
+        const drew = seen.length;
+        after(200, () => {
+            doing = does({ departing: true, moving: true, back: true });
+            doing = does({ back: true });
+            after(400, () => {
+                expect("moved away and back mid-slide, the view keeps the row that rode home",
+                    [seen.length, ledge.lie.length, ledge.about, ledge.showing === null],
+                    [drew, 2, true, true]);
+                moves();
+            });
+        });
+    }
+
+    function moves(): void {
+        const drew = seen.length;
+        doing = does({ sitting: false, departing: true, moving: true, sliding: true });
+        after(400, () => {
+            expect("her workspace sliding off, the row is held as it lay",
+                [seen.length, ledge.lie.length, ledge.showing === null], [drew, 2, true]);
+            doing = does({ sitting: false, departing: true });
+            expect("the slide done, it's gone in that turn and he keeps count of it",
+                [ledge.up, ledge.stands.seen], [false, 2]);
+            column = east;
+            home = { x: 474, y: 336 };
+            doing = does({});
+            until("his coming after her planned", () => ledge.showing !== null, () => {
+                expect("on her next workspace he comes after her by the air with what he's seen",
+                    [went(ledge.showing.steps[0])[0]?.y ?? null, ledge.showing.done.lie.length],
+                    [200, 2]);
+                until("laid out on her next workspace", () => rests(2), sets);
+            });
+        });
+    }
+
+    // She sets off for the window beside hers, her way all along level
+    // tops and over the gap between (Joel, 2026-12-16: "the puppy, when
+    // moving across windows, needs to jump like the kitty instead of
+    // disappearing and reappearing"): he packs and stands; then the ledge
+    // is drawn at her seat to be and he runs after her in sight.
+    readonly property var bound: ({ x: 98, y: 336, left: 2500, column: west,
+        tops: [east, west] })
+    function sets(): void {
+        doing = does({ sitting: false, departing: true, bound });
+        until("his packing for the run planned", () => ledge.showing !== null, () => {
+            expect("she sets off along level tops: the view has him pack and stand, never spring",
+                [beats(ledge.showing), ledge.showing.done.puppy?.set ?? null, ledge.drawnAt],
+                ["packs sweeps loads", "laden", { x: 474, y: 336 }]);
+            until("his run planned", () => (ledge.showing?.steps ?? [])
+                .some(step => step.beat === "follows" && step.way), chases);
+        });
+    }
+
+    // She tarries where she set off from, whatever her plan said: he's
+    // held behind her. Then she sits, and he comes on over the gap.
+    function chases(): void {
+        const way = ledge.showing.steps.find(step => step.way);
+        expect("packed, the ledge is drawn at her seat to be and he's to run to her over the gap",
+            [ledge.drawnAt, ledge.side, way.past, went(way)[0].x <= 234, went(way)[0].x > 226,
+                went(way).some(on => on.y > 0), went(way)[went(way).length - 1].x],
+            [{ x: 98, y: 336 }, 1, 1, true, true, true, 46]);
+        seen = [];
+        blank = 0;
+        after(1500, () => {
+            // Her middle is 188 of his pixels out from her seat to be.
+            expect("she tarries: he's held where he'd come nearer her than his bag's place",
+                [ledge.puppyAt >= 188 + 46, ledge.showing !== null, ledge.beat],
+                [true, true, "follows"]);
+            column = west;
+            home = { x: 98, y: 336 };
+            doing = does({});
+            until("laid out beside her", () => rests(2) && ledge.within.to === 364, () => {
+                const air = seen.filter(on => on.up > 0);
+                expect("she sits, he comes on: in the air only over the gap, in sight all the way",
+                    [air.length > 0, air.every(on => on.x > 117 - 32 - 4 && on.x < 133), blank,
+                        seen.every(on => on.past === 1 ? on.to === 760
+                            : on.from === 20 && on.to === 364)],
+                    [true, true, 0, true]);
+                expect("the pile lies beside her on the window she went to",
+                    [ledge.within, ledge.side, ledge.lie.length, ledge.stands.seen],
+                    [{ from: 20, to: 364 }, 1, 2, 0]);
+                strays();
+            });
+        });
+    }
+
+    // She sets off back for the east window, to a seat with room on his
+    // side of it, he's to run after her, and she changes her mind for a
+    // way he can't run: his run is cut short where he is, through a
+    // drawn halt, and he goes after her from there.
+    function strays(): void {
+        const back = { x: 600, y: 336, left: 2500, column: east, tops: [west, east] };
+        const runs = () => (ledge.showing?.steps ?? [])
+            .some(step => step.beat === "follows" && step.way);
+        doing = does({ sitting: false, departing: true, bound: back });
+        until("his run back planned", runs, () => {
+            const from = ledge.puppyAt;
+            doing = does({ sitting: false, departing: true });
+            until("his run cut short", () => ledge.showing !== null && !runs(), () => {
+                expect("her mind changes as he runs: he halts where he is, never run on",
+                    [beats(ledge.showing), ledge.puppyAt > 46, from - ledge.puppyAt < 8,
+                        ledge.showing.done.puppy.set, ledge.past],
+                    ["hails", true, true, "laden", 1]);
+                until("his going after her planned", () => ledge.showing !== null
+                    && beats(ledge.showing) !== "hails", () => {
+                    expect("halted, he goes after her from where he stands",
+                        [beats(ledge.showing), ledge.drawnAt], ["goes", { x: 600, y: 336 }]);
+                    ends();
+                });
+            });
+        });
+    }
+}
