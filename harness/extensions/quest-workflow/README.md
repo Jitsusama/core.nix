@@ -977,12 +977,36 @@ while it waits its turn leaves without running.
   moved before then, and a started session that makes no quest
   of its own leave no `split-told`; and a lead's word is told
   from no record, so a start a lead asked for counts.
+- The hypha a sprout's start made from its seed is retired when
+  its session quits with nothing written under it
+  (`sessions/seeded-hypha-end.ts`): no tree, no other session, no
+  alias but the sprout's marks and its seed's link, a Journey that
+  holds only its making, and no file in its folder or its scratch
+  folder beyond its README, harness log, Journey and sessions. Its
+  Journey says which session quit and that nothing was written.
+  Only where the session's node, asked at the quit, names the
+  cell that asked its start and nobody behind it, and its log
+  holds no line of the person's: a start they asked, one whose
+  asking cell said they were behind it, and one no node vouches
+  for all leave it standing. A reload, a park, a swap and a
+  signal that takes the session away close nothing, nor does a
+  session with no record of how it ended; a pi that is killed
+  runs none of this, and no sweep takes what it leaves.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
-  else the address of the quest that session is on, else
-  nothing. A quest is theirs where it says `person`, or says
+  else the address of the quest that session is on, else the
+  cell its node says asked the session's start
+  (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
+  named also where it said the person was behind it, which says
+  whose voice a post may carry and not who asked for the work,
+  and never where the node may say the person asked the start.
+  It is named by its hypha's address, or by its session's own
+  where it has no hypha: that one ends with its session, and
+  reads as an asker that ended once the session's presence names
+  its end (`lib/mesh/own-flow.ts`).
+  A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
