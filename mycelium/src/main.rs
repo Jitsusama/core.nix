@@ -469,11 +469,11 @@ enum Action {
     Forage(ForageAsked),
     /// Reads the quests this machine's node holds: its hyphae.
     ///
-    /// `list` says each quest the node holds, a row each: its id, status,
-    /// priority and title, on a worker machine a page at a time, with how
-    /// many more there are and how to ask on. `show` says one quest's
-    /// record and each document it names with its size, and, named a
-    /// document as the record names it, prints that document whole. A
+    /// `list`, and `mycelium hyphae` alone, says each quest the node holds, a
+    /// row each: its id, status, priority and title, on a worker machine a
+    /// page at a time, with how many more there are and how to ask on. `show`
+    /// says one quest's record and each document it names with its size, and,
+    /// named a document as the record names it, prints that document whole. A
     /// document its node keeps isn't read, and why is said: its quest
     /// is marked to keep its documents home, it holds something shaped
     /// like a token, or it is longer than an answer may be. Each reads
@@ -3972,7 +3972,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Networks(asked) => networks(&socket, worker.as_deref(), &realm, &asked),
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
-        Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
+        Action::Hyphae(asked) => hyphae(&socket, via_worker, asked),
         Action::Receptors(ReceptorsAsked { act, output }) => match act {
             None => receptors_listed::listed(&socket, worker.as_deref(), &realm, &output),
             Some(ReceptorAct::List { output }) => {

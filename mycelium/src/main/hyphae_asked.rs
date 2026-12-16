@@ -1,5 +1,9 @@
 //! What is asked of the quests a node holds, by the words after
-//! `hyphae`, and how each is read and printed. `mycelium hyphae list`
+//! `hyphae`, and how each is read and printed. `mycelium hyphae` alone
+//! was a usage error, though a person types it to read their quests,
+//! as `mycelium cells` alone lists the cells: so the group alone lists
+//! them, and `mycelium hyphae list` is the same said in full, taking
+//! what it takes. `mycelium hyphae list`
 //! printed every quest a node ever held, a row each in the order of
 //! their ids, with no head and at any width: on 16 December 2026 that
 //! was 2,784 rows on the machine a person types it at, 2,199 of them
@@ -25,11 +29,29 @@ use terminal_kit::layout::joined;
 use super::tabled::{self, Person};
 use super::{Output, print_line};
 
-/// What is asked of the quests, by the words after `hyphae`.
+/// What is asked of the quests, by the words after `hyphae`: the list
+/// of them where no command follows.
 #[derive(clap::Args)]
+#[command(args_conflicts_with_subcommands = true)]
 pub(super) struct HyphaeAsked {
     #[command(subcommand)]
-    pub(super) act: HyphaeAct,
+    act: Option<HyphaeAct>,
+    #[command(flatten)]
+    listed: Listed,
+}
+
+/// Which of the quests are listed, and how they are printed.
+#[derive(clap::Args)]
+pub(super) struct Listed {
+    /// The quest's id the page begins after
+    #[arg(long)]
+    after: Option<String>,
+    /// At a terminal, list the autolysed and the regressed too; a
+    /// pipe gets every row
+    #[arg(long)]
+    all: bool,
+    #[command(flatten)]
+    output: Output,
 }
 
 /// What is read of the quests a node holds.
@@ -37,23 +59,13 @@ pub(super) struct HyphaeAsked {
 pub(super) enum HyphaeAct {
     /// Lists the quests the node holds, a page at a time.
     ///
-    /// At a terminal, a table of those neither autolysed nor regressed,
-    /// the one changed last at its end, and the rest counted under it,
-    /// each status and priority in the hypha tool's words; a pipe gets
-    /// every row, in the order of their ids, in the record's own words
-    /// (concluded, retired).
+    /// As `mycelium hyphae` alone does. At a terminal, a table of those
+    /// neither autolysed nor regressed, the one changed last at its
+    /// end, and the rest counted under it, each status and priority in
+    /// the hypha tool's words; a pipe gets every row, in the order of
+    /// their ids, in the record's own words (concluded, retired).
     #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
-    List {
-        /// The quest's id the page begins after
-        #[arg(long)]
-        after: Option<String>,
-        /// At a terminal, list the autolysed and the regressed too; a
-        /// pipe gets every row
-        #[arg(long)]
-        all: bool,
-        #[command(flatten)]
-        output: Output,
-    },
+    List(Listed),
     /// Shows a quest, one document of it, or what it leaves open.
     #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
     Show {
@@ -71,7 +83,8 @@ pub(super) enum HyphaeAct {
 }
 
 /// Lists the quests a node holds, or shows one quest or prints one
-/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
+/// document of it, as `asked` says, the list where it names no
+/// command ([`mycelium::hyphae`]): asked of the
 /// node at `socket`, or of the worker socket `worker`, which a session
 /// on a worker machine was told and held in this realm asks instead. Asked for
 /// JSON, the node's answer is printed as it gave it. The list is a
@@ -80,10 +93,10 @@ pub(super) enum HyphaeAct {
 /// would steer it escaped; one a worker machine's node read from
 /// another machine is said on stderr to be that machine's copy, where
 /// no pipe of it takes the line.
-pub(super) fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
+pub(super) fn hyphae(socket: &Path, worker: Option<&Path>, asked: HyphaeAsked) -> io::Result<()> {
     let through = worker.map_or(Through::Node(socket), Through::Worker);
-    match act {
-        HyphaeAct::List { after, all, output } => {
+    match asked.act.unwrap_or(HyphaeAct::List(asked.listed)) {
+        HyphaeAct::List(Listed { after, all, output }) => {
             let page = hyphae::list(through, after.as_deref())?;
             if output.json() {
                 return print_line(&page);
