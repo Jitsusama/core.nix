@@ -117,32 +117,27 @@ impl Hold {
     /// journal says of it.
     pub fn set(&mut self, now: Instant) -> String {
         self.last = Some(now);
-        match self.asking.take() {
-            Some(true) => {
-                let again = self.holding;
-                self.holding = true;
-                match (again, self.stood) {
-                    (true, _) => {
-                        "Found agents' work let go on battery, and held it again".to_owned()
-                    }
-                    (false, Some(stood)) => format!(
-                        "Held agents' work to one processor, the machine on its battery, over \
-                         the {stood} microseconds a second another laid on it"
-                    ),
-                    (false, None) => {
-                        "Held agents' work to one processor, the machine on its battery".to_owned()
-                    }
+        if self.asking.take() == Some(true) {
+            let again = self.holding;
+            self.holding = true;
+            match (again, self.stood) {
+                (true, _) => "Found agents' work let go on battery, and held it again".to_owned(),
+                (false, Some(stood)) => format!(
+                    "Held agents' work to one processor, the machine on its battery, over the \
+                     {stood} microseconds a second another laid on it"
+                ),
+                (false, None) => {
+                    "Held agents' work to one processor, the machine on its battery".to_owned()
                 }
             }
-            _ => {
-                self.holding = false;
-                match self.stood.take() {
-                    Some(stood) => format!(
-                        "Put agents' work back to the {stood} microseconds a second another \
-                         laid on it, the machine on its charger"
-                    ),
-                    None => "Let go of agents' work, the machine on its charger".to_owned(),
-                }
+        } else {
+            self.holding = false;
+            match self.stood.take() {
+                Some(stood) => format!(
+                    "Put agents' work back to the {stood} microseconds a second another laid \
+                     on it, the machine on its charger"
+                ),
+                None => "Let go of agents' work, the machine on its charger".to_owned(),
             }
         }
     }
@@ -288,8 +283,11 @@ mod tests {
     #[test]
     fn a_hold_cleared_or_raised_on_battery_is_laid_again_once_it_has_waited() {
         let (mut hold, later) = standing();
+        let sooner = later
+            .checked_sub(Duration::from_secs(1))
+            .expect("an instant the wait past now has no second before it");
         assert_eq!(
-            hold.step(true, FREE, later - Duration::from_secs(1)),
+            hold.step(true, FREE, sooner),
             None,
             "a hold cleared within the wait was fought at once"
         );

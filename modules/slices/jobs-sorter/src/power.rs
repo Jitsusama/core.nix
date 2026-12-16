@@ -85,8 +85,8 @@ fn follow(supplies: &Path, on_battery: &AtomicBool) {
     loop {
         match supplied(supplies) {
             Some(Supplied::NoBattery) => return,
-            Some(supplied) => {
-                on_battery.store(supplied == Supplied::Battery, Ordering::Relaxed);
+            Some(fed) => {
+                on_battery.store(fed == Supplied::Battery, Ordering::Relaxed);
                 unread = false;
             }
             None => {
