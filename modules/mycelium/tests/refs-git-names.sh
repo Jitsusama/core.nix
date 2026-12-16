@@ -16,12 +16,12 @@
 set -euo pipefail
 
 refs=$1
+url=https://git.example/someone/library.git
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export STATE_DIRECTORY=$work/state
 mkdir -p "$STATE_DIRECTORY" "$work/bin"
 export PATH="$work/bin:$PATH"
-url=https://git.example/someone/library.git
 one=0123456789abcdef0123456789abcdef01234567
 two=89abcdef0123456789abcdef0123456789abcdef
 none=0000000000000000000000000000000000000000
