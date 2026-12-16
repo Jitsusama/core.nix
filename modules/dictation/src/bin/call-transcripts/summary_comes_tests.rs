@@ -167,7 +167,11 @@ fn a_quote_is_asked_whether_its_still_to_come_only_once_its_borne_out() {
     };
     let summary = summarize(&mut ask, "Review", None, CALL).unwrap();
     assert_eq!(under_each(&summary), [1], "{summary}");
-    assert_eq!(asked.len(), 1, "asked of a quote no verdict bore out, or never");
+    assert_eq!(
+        asked.len(),
+        1,
+        "asked of a quote no verdict bore out, or never"
+    );
     assert!(
         asked[0].contains("tell the team") && !asked[0].contains("Okay"),
         "not asked of the quote by itself, without its line: {asked:?}"
@@ -198,7 +202,10 @@ fn a_quote_that_names_nothing_it_is_about_isnt_asked_about_as_what_comes() {
         summary.ends_with(NONE_KEPT),
         "an agreement that names nothing stands as what was decided: {summary}"
     );
-    assert_eq!(verdicts, 0, "a verdict was asked on words code can tell name nothing");
+    assert_eq!(
+        verdicts, 0,
+        "a verdict was asked on words code can tell name nothing"
+    );
 }
 
 #[test]
