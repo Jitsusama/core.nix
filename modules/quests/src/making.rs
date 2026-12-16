@@ -158,7 +158,7 @@ impl Making {
 
     /// He looked, or a date What Moved shows came due: its record may
     /// read otherwise, and no row does.
-    pub fn moved(&mut self) {
+    pub fn owes_what_moved(&mut self) {
         self.moved_owed = true;
     }
 
@@ -290,10 +290,14 @@ mod tests {
                 "usage": {"turns": turns}, "load": {"now": turns}}})
     }
 
-    /// Two open quests, A held by S, and one ended, all told.
+    /// Two open quests, A held by S and B a subquest of it, and one
+    /// ended, all told.
     fn told() -> Making {
         let mut making = making();
-        making.open(&json!({"records": [quest("A", "active"), quest("B", "active")]}));
+        let mut sub = quest("B", "active");
+        sub["parent"] = json!("A");
+        sub["quest.kind"] = json!("subquest");
+        making.open(&json!({"records": [quest("A", "active"), sub]}));
         let ended = json!({"key": "ended-quest:E", "kind": "ended-quest", "id": "E",
             "title": "Title E", "status": "concluded"});
         making.ended(&json!({"records": [ended]}));
@@ -350,15 +354,54 @@ mod tests {
         let mut making = told();
         making.sessions(&json!({"changed": [session("S", "B", 2)]}));
         assert!(!making.rests(), "B is held and A no longer");
+        assert!(!making.rows_owed, "which owes those two rows and no other");
         let told = making.made(&Looked::new(), NOW);
         assert_eq!(keys(&told), ["row:quests:A", "row:quests:B"], "{told:?}");
         assert_eq!(told.changed[0]["row"]["held"]["session"], Value::Null);
-        assert_eq!(told.changed[1]["row"]["held"]["session"]["address"], "S");
+        let held = &told.changed[1]["row"]["held"];
+        assert_eq!(held["session"]["address"], "S");
+        assert_eq!(held["parent"]["name"], "Title A", "a subquest's parent");
         let [now, afresh] = against_afresh(&making);
         assert_eq!(now, afresh, "as a making of every row reads");
+    }
+
+    #[test]
+    fn a_holder_closed_or_gone_leaves_its_quest_to_the_next_or_to_none() {
+        let mut making = told();
+        // Another session on A, which S holds, having changed last.
+        let mut other = session("R", "A", 1);
+        other["changed"] = json!(-1);
+        making.sessions(&json!({"changed": [other]}));
+        assert!(making.rests(), "A's holder is who it was");
+        // S closes, its record kept, as the node keeps an ended session's.
+        making.sessions(&json!({"changed": [{"key": "session:S", "standing": "closed"}]}));
+        assert!(!making.rows_owed, "which owes A's row and no other");
+        let told = making.made(&Looked::new(), NOW);
+        assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
+        assert_eq!(told.changed[0]["row"]["held"]["session"]["address"], "R");
+        let [now, afresh] = against_afresh(&making);
+        assert_eq!(now, afresh, "as a making of every row reads");
+        making.sessions(&json!({"gone": ["session:R"]}));
+        let told = making.made(&Looked::new(), NOW);
+        assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
+        assert_eq!(told.changed[0]["row"]["held"]["session"], Value::Null);
+        let [now, afresh] = against_afresh(&making);
+        assert_eq!(now, afresh, "as a making of every row reads");
+    }
+
+    #[test]
+    fn a_quest_in_both_lists_held_anew_is_made_from_its_open_record() {
+        let mut making = told();
+        let ended = json!({"key": "ended-quest:A", "kind": "ended-quest", "id": "A",
+            "title": "Title A", "status": "concluded"});
+        making.ended(&json!({"changed": [ended]}));
+        making.made(&Looked::new(), NOW);
         making.sessions(&json!({"gone": ["session:S"]}));
         let told = making.made(&Looked::new(), NOW);
-        assert_eq!(keys(&told), ["row:quests:B"], "{told:?}");
+        assert_eq!(keys(&told), ["row:quests:A"], "{told:?}");
+        assert_eq!(told.changed[0]["row"]["held"]["status"], "active");
+        let [now, afresh] = against_afresh(&making);
+        assert_eq!(now, afresh, "as a making of every row reads");
     }
 
     #[test]
@@ -390,21 +433,35 @@ mod tests {
     #[test]
     fn an_ask_moved_or_a_date_come_due_makes_what_moved_and_no_row() {
         let mut making = told();
-        let asks = moved::asks(
-            &json!({"at": "2026-11-20T10:00:00-05:00", "owner": "A", "words": "fix"}).to_string(),
-        );
+        // Owed a day after the rows were made.
+        let due = "2026-12-17T05:46:40+00:00";
+        let line = json!({"at": "2026-11-20T10:00:00-05:00", "owner": "A", "words": "fix",
+            "expected": due});
+        let asks = moved::asks(&line.to_string());
         making.asked(asks.clone());
         assert!(!making.rows_owed, "an ask owes no row");
         let told = making.made(&Looked::new(), NOW);
         assert_eq!(keys(&told), ["moved:quests"], "what moved alone: {told:?}");
+        let side = |told: &Moved| told.changed[0]["moved"][0]["side"].clone();
+        let due = crate::quest::moment(due).expect("a moment");
+        assert_eq!(side(&told)[0]["at"], due, "the date A still owes");
         making.asked(asks);
         assert!(making.rests(), "the same asks read again owe nothing");
-        making.moved();
-        assert!(!making.rests(), "a date come due owes what moved");
+        making.owes_what_moved();
+        assert!(
+            !making.rests(),
+            "a date that may have come due owes what moved"
+        );
         assert!(
             making.made(&Looked::new(), NOW).is_empty(),
-            "which reads as it did, so no watch is told"
+            "which reads as it did before the date, so no watch is told"
         );
+        assert_eq!(making.next_due(NOW), Some(due));
+        making.owes_what_moved();
+        assert!(!making.rows_owed, "a date come due owes no row");
+        let told = making.made(&Looked::new(), due + 1);
+        assert_eq!(keys(&told), ["moved:quests"], "what moved alone: {told:?}");
+        assert_eq!(side(&told), json!([]), "a date passed is no longer owed");
     }
 
     #[test]
@@ -412,10 +469,19 @@ mod tests {
         let mut making = making();
         assert!(making.rests(), "nothing heard owes nothing");
         making.sessions(&json!({"records": [session("S", "", 1)]}));
-        let told = making.made(&Looked::new(), NOW);
-        assert_eq!(
-            keys(&told),
-            ["folders:quests", "moved:quests", "summary:quests"]
+        assert!(
+            !making.rests(),
+            "the first session said owes the first making"
         );
+        let told = making.made(&Looked::new(), NOW);
+        let first = ["folders:quests", "moved:quests", "summary:quests"];
+        assert_eq!(keys(&told), first);
+        // The asks file read before the node says anything.
+        let mut making = self::making();
+        making.asked(moved::asks(
+            &json!({"at": "2026-11-20T10:00:00-05:00", "owner": "A", "words": "fix"}).to_string(),
+        ));
+        assert!(!making.rests(), "the first asks read owe the first making");
+        assert_eq!(keys(&making.made(&Looked::new(), NOW)), first);
     }
 }

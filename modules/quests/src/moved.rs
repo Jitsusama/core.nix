@@ -449,12 +449,19 @@ mod tests {
             line("Y2YBTS, J7XHQN", AT, "two", &json!({})),
             line("XUBK2E/H2VYOB", AT, "three", &json!({})),
             line("QEST-20261115-4S6QRI (JCWNFD)", AT, "four", &json!({})),
+            line("4S6QRI", AT, "first", &json!({})),
         ]
         .join("\n");
         let owners: Vec<String> = asks(&text).into_iter().map(|ask| ask.owner).collect();
         assert_eq!(
             owners,
-            ["QEST-20261115-4S6QRI", "PN2VZC", "XUBK2E", "Y2YBTS"],
+            [
+                "4S6QRI",
+                "QEST-20261115-4S6QRI",
+                "PN2VZC",
+                "XUBK2E",
+                "Y2YBTS"
+            ],
             "each owner as the quest it names, in the asks' order by key"
         );
         let quests = [quest("QEST-20261115-4S6QRI", "active")];
@@ -462,6 +469,10 @@ mod tests {
         let asks = asks(&text);
         let made = entries(&asks, &Looked::new(), &quests, &words(), now());
         assert_eq!(made.len(), 1, "a quest named by its id is its own");
+        assert_eq!(
+            made[0].1["note"], "taken on: first, and 1 more",
+            "and by its id's last part, the two written at once in the asks' order"
+        );
     }
 
     #[test]

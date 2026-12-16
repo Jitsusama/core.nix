@@ -458,9 +458,11 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
         .is_none();
     let mut due = None;
     while let Ok(first) = next_heard(&heard, due) {
-        // A date What Moved shows came due, or may have while asleep.
-        if first.is_none() {
-            making.moved();
+        // A date What Moved shows came due, or may have while asleep. One
+        // that passed while something was being said is owed all the
+        // same, however much is said after it.
+        if first.is_none() || due.is_some_and(|at| at <= now_ms()) {
+            making.owes_what_moved();
         }
         // Everything said meanwhile is taken before anything is made, so
         // the node writing both lists at once makes the rows once.
@@ -475,7 +477,7 @@ fn serve_quests(args: &Args) -> Result<(), Failure> {
                 }
                 Heard::Looked => {
                     let_go(&seen, making.asks(), looked_at);
-                    making.moved();
+                    making.owes_what_moved();
                 }
             }
         }
