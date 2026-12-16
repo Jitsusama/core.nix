@@ -51,14 +51,23 @@ asked() {
   [[ $2 == - ]] || printf '%s' "$2" >"${answers}/attributes/mycelium-from"
   printf '%s' "${5-none}" >"${answers}/attributes/mycelium-carries"
   [[ -z ${roomKept+said} ]] || printf '%s' "${roomKept}" >"${answers}/attributes/room-kept"
+  : >"${work}/restarted"
   set +e
-  says=$(answers=${answers} said=${work}/$1 "${keeps}" 2>&1)
+  says=$(answers=${answers} said=${work}/$1 restarted=${work}/restarted "${keeps}" 2>&1)
   ended=$?
   set -e
+}
+# again TIMES WHEN: the run before started the node again TIMES times,
+# by the lines its stand-in wrote.
+again() {
+  local times
+  times=$(wc -l <"${work}/restarted")
+  ((times == $1)) || fail "node-said $2 started the node again ${times} times, not $1: ${says}"
 }
 
 asked told home
 ((ended == 0)) || fail "node-said refused the maker home: ${says}"
+again 0 "keeping what it was first told"
 # The six asks are exactly these words, in this order, so each reads no
 # .curlrc and has a limit on each try and on all of them, no flag of any
 # spelling added undoes either, and no word is split or joined; a change
@@ -161,6 +170,7 @@ asksAgain=("${asksMeant[@]}" "${asksMeant[3]}")
 asked later home
 asked later else other 2026-11-24T04:00:00Z
 ((ended == 0)) || fail "node-said over an end put off refused: ${says}"
+again 1 "over an end put off"
 [[ $(<"${work}/later/leaves-at") == 2026-11-24T04:00:00Z ]] ||
   fail "node-said over what it kept didn't take an end put off"
 declaredEnd=$(jq -r .leaves_at "${work}/later/declared.json")
@@ -212,6 +222,7 @@ keeps=${following} asked follows else other 2026-11-23T04:00:00Z none
 ((ended == 0)) || fail "node-said over a system that declares otherwise refused: ${says}"
 [[ ${says} == *'node-said: the declaration follows the system, laid anew from'* ]] ||
   fail "node-said over a system that declares otherwise didn't say it laid it: ${says}"
+again 1 "over a system that declares otherwise"
 laidAnew=$(jq -c . "${work}/follows/declared.json")
 newer='{"agents":[],"fence":{"strict":{},"fence":{},"none":{}},"system":"later","leaves_at":"2026-11-23T04:00:00Z","takes_carries":true,"starts_carried":true}'
 [[ ${laidAnew} == "${newer}" ]] ||
@@ -237,6 +248,19 @@ asked follows home
 ((ended == 0)) || fail "node-said over a folder kept with no takes refused: ${says}"
 [[ ${says} == *"follows/takes laid, since the boot that kept"* && ${says} != *'follows the system'* && ${says} != *'started again'* ]] ||
   fail "node-said over a folder kept with no takes didn't say it laid takes alone: ${says}"
+again 0 "laying takes alone"
+# A folder an older image kept with no end, or with no carries, is left
+# as kept, said so, and the run ends well rather than keeping the node
+# down: neither the end's ask nor the declaration's laying reads the
+# file that isn't there.
+for lacks in leaves-at carries; do
+  asked "older-${lacks}" home
+  rm -f "${work}/older-${lacks}/${lacks}"
+  asked "older-${lacks}" home work 2026-11-25T04:00:00Z
+  ((ended == 0)) || fail "node-said over a folder kept with no ${lacks} refused: ${says}"
+  [[ ${says} == *'keeps no end or carries, so its declaration stays as kept'* ]] ||
+    fail "node-said over a folder kept with no ${lacks} didn't say it stays as kept: ${says}"
+done
 takesMode=$(stat -c %a "${work}/follows/takes")
 [[ $(<"${work}/follows/takes") == '{"takes":1,"roomTrees":true}' && ${takesMode} == 444 ]] ||
   fail "node-said laid takes other than its one line, for reading alone (${takesMode})"

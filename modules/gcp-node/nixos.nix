@@ -91,6 +91,18 @@ in
         the boot disk as the keys are, for a unit of the node's to read.
       '';
     };
+    nodeUnit = lib.mkOption {
+      type = lib.types.str;
+      default = import ./node-unit.nix;
+      readOnly = true;
+      description = ''
+        The unit of mycelium's own manager the machine runs its node as,
+        which the repository that builds the machine names its node's
+        unit by: the one started again when its end is put off or its
+        declaration is laid anew, and the one whose running the machine
+        says to its maker.
+      '';
+    };
     nodeSaid = lib.mkOption {
       type = lib.types.package;
       default = nodeSaid;
@@ -354,7 +366,7 @@ in
         systemctl=${config.systemd.package}/bin/systemctl
         manager=user@${toString cfg.myceliumUid}
         node=$($systemctl --user --machine=mycelium@ \
-          is-active mycelium-node.service 2>/dev/null) || true
+          is-active ${cfg.nodeUnit} 2>/dev/null) || true
         managed=$($systemctl is-active "$manager.service" 2>/dev/null) || true
         word=up
         [[ "$node" == active ]] ||

@@ -64,7 +64,11 @@ takes='{"takes":1,"roomTrees":true}'
 # time; KP0L6A 58f5a854), and one kept with none is never given a time.
 # An end put off to none is the person keeping the machine until its
 # release (keep.sh), so root's room-kept mark is laid too, and the
-# declaration says kept from the run's follows on (declares).
+# declaration says kept from the run's follows on (declares). That is
+# more than a time moved, and it rests on the metadata's word alone:
+# whoever may set a VM's metadata can have a machine made to end say it
+# is the person's kept one, which then hands no session over before
+# Compute Engine takes it.
 later_end() {
   # later, the new folder, isn't local: the EXIT trap that removes it
   # runs after this function has returned.
@@ -72,7 +76,10 @@ later_end() {
   asked=$(curl -q --noproxy '*' -fsS --max-time 30 --retry 20 --retry-max-time 120 --retry-all-errors \
     --retry-delay 3 -H 'Metadata-Flavor: Google' "${metadata:?}/instance/attributes/mycelium-leaves-at") ||
     return 0
-  kept=$(<"${said:?}/leaves-at")
+  # A folder kept by an older image may hold no end, and then there is
+  # none to put off: follows says so and leaves it as kept.
+  [[ -f ${said:?}/leaves-at ]] || return 0
+  kept=$(<"${said}/leaves-at")
   [[ ${kept} != none ]] || return 0
   if [[ ${asked} != none ]]; then
     [[ ${asked} =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || return 0

@@ -41,6 +41,10 @@ let
     import ./node-said.nix {
       inherit pkgs;
       curl = pkgs.writeShellScriptBin "curl" (builtins.readFile ./metadata-stands-in.sh);
+      # Each start of the node again is a line in the file the test
+      # names, so the test counts them, and no manager of the builder's
+      # is asked.
+      restartsNode = ''printf 'again\n' >>"''${restarted:?}"'';
       declared = pkgs.writeText "declared.json" ''
         {"agents":[],"fence":{"strict":{},"fence":{},"none":{}}${also}}
       '';
@@ -161,7 +165,15 @@ onLinux {
         && config.users.users.mycelium.uid == 1000
         && config.users.users.mycelium.linger
         && config.users.users.worker.uid == 1001
+        && config.users.users.worker.linger
+        && config.users.users.worker.group == "worker"
+        && config.users.groups.worker.gid == 1001
+        && config.users.users.mycelium.group != "worker"
+        && lib.elem "mesh" config.users.users.mycelium.extraGroups
+        && lib.elem "mesh" config.users.users.worker.extraGroups
         && config.users.groups.mesh.gid == 1500
+        && config.jitsusama.gcp-node.nodeUnit == "mycelium-node.service"
+        && lib.hasInfix "is-active mycelium-node.service " (script config.systemd.services.node-down-said)
       );
 
   # A machine given the module takes no account from its metadata: its

@@ -12,7 +12,7 @@
   declared ? "/etc/mycelium/declared.json",
   # How a later end reaches a node already started on the earlier one:
   # started again in mycelium's own manager, only if it runs.
-  restartsNode ? "${pkgs.systemd}/bin/systemctl --user --machine=mycelium@ try-restart mycelium-node.service",
+  restartsNode ? "${pkgs.systemd}/bin/systemctl --user --machine=mycelium@ try-restart ${import ./node-unit.nix}",
 }:
 pkgs.writeShellApplication {
   name = "node-said";
