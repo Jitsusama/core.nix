@@ -11,6 +11,20 @@ let
   windowedPi = import ./. { inherit pkgs; };
 in
 {
+  # A windowed pi begun where its launcher says nobody watches asks its
+  # terminal nothing as it opens a session: one made in another folder opens
+  # there as the same session, one whose folder can't be entered ends the
+  # start with 65 and a line, neither forks, and without the word pi asks
+  # as before. The test starts pi itself, its terminal a pipe held open.
+  pi-windowed-forks-nothing-unattended =
+    pkgs.runCommandLocal "pi-windowed-forks-nothing-unattended" { }
+      ''
+        HOME=$TMPDIR ${lib.getExe pkgs.nodejs} --no-warnings \
+          ${../tests/pi-windowed-forks-nothing-unattended.mjs} \
+          ${windowedPi}/lib/node_modules/pi-monorepo
+        touch $out
+      '';
+
   # A windowed pi reads light what its log's kept view leaves out, every
   # reader seeing what a whole read sees: a move to a left-out entry holds
   # its context whole, a later compaction lets go of what it leaves out
