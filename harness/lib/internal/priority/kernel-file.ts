@@ -116,11 +116,7 @@ function textNow(path: string, size: number): string {
 		let buffer = Buffer.allocUnsafe(size);
 		let filled = 0;
 		for (;;) {
-			if (filled === buffer.length) {
-				const bigger = Buffer.allocUnsafe(buffer.length * 2);
-				buffer.copy(bigger, 0, 0, filled);
-				buffer = bigger;
-			}
+			buffer = withRoom(buffer, filled);
 			const read = readSync(file, buffer, filled, buffer.length - filled, null);
 			if (read === 0) return buffer.toString("utf8", 0, filled);
 			filled += read;
@@ -133,6 +129,17 @@ function textNow(path: string, size: number): string {
 	}
 }
 
+/** `buffer` while it has room past `filled` bytes, else one twice as long. */
+function withRoom(
+	buffer: Buffer<ArrayBuffer>,
+	filled: number,
+): Buffer<ArrayBuffer> {
+	if (filled < buffer.length) return buffer;
+	const bigger = Buffer.allocUnsafe(buffer.length * 2);
+	buffer.copy(bigger, 0, 0, filled);
+	return bigger;
+}
+
 /** What `kernelText` reads, once it has its turn. */
 async function textOf(path: string, size: number): Promise<string> {
 	const handle = await open(path, "r");
@@ -140,11 +147,7 @@ async function textOf(path: string, size: number): Promise<string> {
 		let buffer = Buffer.allocUnsafe(size);
 		let filled = 0;
 		for (;;) {
-			if (filled === buffer.length) {
-				const bigger = Buffer.allocUnsafe(buffer.length * 2);
-				buffer.copy(bigger, 0, 0, filled);
-				buffer = bigger;
-			}
+			buffer = withRoom(buffer, filled);
 			const { bytesRead } = await handle.read(
 				buffer,
 				filled,
