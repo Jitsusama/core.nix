@@ -34,6 +34,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   doesn't know. And the bidding the node answers: what the bid said
   by the same names, its person and its instant with it, written as
   read.
+- `chemosense.rs`: a chemosense as the socket reads it and writes
+  it back. The ask is one of its own, no request with a key not
+  known here or with no `most`; the answer says each machine with
+  what it said or why it was silent, `more` left out where none and
+  a title unsaid as null; and a key a later node says of its records
+  is read past.
 - `entries_as.jsonl`: the line a link's end writes its node for a
   session's entries asked as a session and, after it, the line a
   node that saw the session asked for begin in no hold answers,

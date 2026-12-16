@@ -2631,6 +2631,7 @@ mod tests {
     mod asker;
     mod behind;
     mod bid;
+    mod chemosense;
     mod entries_as;
     mod event;
     mod folders;
