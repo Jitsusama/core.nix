@@ -38,7 +38,7 @@ function due({ chimes, alarms, sound }) {
 function heard(was, now, came) {
     const raised = Boolean(was && now.raisedAt && now.raisedAt !== was.raisedAt);
     return {
-        raised: raised,
+        raised,
         chimes: (came || raised) && Boolean(now.chimes),
         alarms: came && Boolean(now.alarms)
     };
