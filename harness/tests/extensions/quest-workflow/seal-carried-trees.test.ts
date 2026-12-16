@@ -195,6 +195,20 @@ describe("a tree a carry brought, as its hypha is sealed", () => {
 		expect(sealed.details).toMatchObject({ carriedBack: [], carriedLeft: [] });
 	});
 
+	// A hypha keeps a session's record only so long, and its list of
+	// trees for good.
+	it("is the hypha's by its list of trees, where its record names a session the hypha keeps no more", async () => {
+		const path = await carriedClone();
+		filed(path, ["kept-no-more"]);
+		const { act, seal } = await hypha();
+		succeeded(await act({ action: "tree-adopt", cwd: path, force: true }));
+
+		const sealed = succeeded(await seal());
+
+		expect(sealed.details).toMatchObject({ carriedBack: [path] });
+		expect(existsSync(path), "its folder stands").toBe(false);
+	});
+
 	it("stands where its record doesn't say an arrival made the folder standing there", async () => {
 		const path = await carriedClone();
 		filed(path, [SESSION], "another-folder");
