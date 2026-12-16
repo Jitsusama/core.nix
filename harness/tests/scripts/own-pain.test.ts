@@ -251,6 +251,7 @@ describe("own-pain", () => {
 				},
 			],
 			put: 1,
+			own: 0,
 			medianMinutes: 63,
 		};
 

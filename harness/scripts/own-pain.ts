@@ -35,6 +35,16 @@
  * on its count. A node that can't load it exits otherwise, so a unit
  * calls it where its failure is ignored.
  *
+ * A session told of a sore pain that was its own doing, as where a
+ * clock of its own cut its calls short, says so in place of a need:
+ *
+ *   node scripts/own-pain.ts mine pain-0123456789 WHY…
+ *
+ * The signature is the one it was told, and WHY a few words, kept as
+ * a pain's own are. The word is kept in the pain's mark, nothing more
+ * is said of the pain while the mark lasts, and the day counts it
+ * apart from a pain put and a pain left. It exits as `met` does.
+ *
  * The daily measure takes the same count as a section, a row for each
  * of the whole UTC days before it is made ({@link painsSection}), so
  * the machine says each morning, with no cell asking, how many of the
@@ -49,17 +59,31 @@ import {
 	PROGRAM_NAMED,
 	painsFolder,
 } from "../lib/internal/pain/kept.ts";
-import { signatureWords, signOf } from "../lib/internal/pain/met.ts";
+import { SIGN, signatureWords, signOf } from "../lib/internal/pain/met.ts";
 import {
 	countProgramPain,
+	markKept,
+	type Owned,
 	PROGRAM_LINES_AN_HOUR,
 	PROGRAM_SORE_A_DAY,
+	painOwn,
 } from "../lib/internal/pain/sore.ts";
 import { keepPainMove, soreWhy } from "../lib/internal/pain/strained.ts";
 import { count } from "../lib/ui/count.ts";
 
 /** A clock time of an ISO time, to the minute, in UTC. */
 const clock = (at: string) => `${at.slice(11, 16)}Z`;
+
+/** What became of one pain found sore, as its line says it. */
+function becameOf(one: PainDay["found"][number]): string {
+	if (one.putAt !== undefined) {
+		return `put ${clock(one.putAt)} to ${one.to?.join(", ") || "a cell"}, ${one.minutes} min after its first call`;
+	}
+	if (one.ownAt !== undefined) {
+		return `its own doing, said ${clock(one.ownAt)} by the session told: «${one.why}»`;
+	}
+	return `not put, ${count(one.told, "session")} told`;
+}
 
 /** What a day comes to, as lines a person reads. */
 export function describeDay(day: PainDay): string[] {
@@ -73,7 +97,7 @@ export function describeDay(day: PainDay): string[] {
 				: ` and programs said ${day.programs} of their own`
 		}: ${day.refused} refused, ${day.failed} failed, in ${count(day.signatures, "way")}.`,
 	];
-	const unput = day.found.length - day.put;
+	const unput = day.found.length - day.put - day.own;
 	lines.push(
 		day.found.length === 0
 			? "None went sore."
@@ -81,15 +105,15 @@ export function describeDay(day: PainDay): string[] {
 					day.medianMinutes === undefined
 						? ""
 						: `, a median ${Math.round(day.medianMinutes)} min after the first call`
+				}${
+					day.own === 0
+						? ""
+						: `; ${day.own} said its own doing by the session told`
 				}; ${unput} not put.`,
 	);
 	for (const one of day.found) {
-		const became =
-			one.putAt === undefined
-				? `not put, ${count(one.told, "session")} told`
-				: `put ${clock(one.putAt)} to ${one.to?.join(", ") || "a cell"}, ${one.minutes} min after its first call`;
 		lines.push(
-			`  sore ${clock(one.soreAt)}  ${one.tool}  «${one.words}»  ${became}  ${one.sign}`,
+			`  sore ${clock(one.soreAt)}  ${one.tool}  «${one.words}»  ${becameOf(one)}  ${one.sign}`,
 		);
 	}
 	if (day.kinds.length > 0) lines.push("Most met:");
@@ -109,7 +133,7 @@ function row(day: PainDay): string {
 		day.medianMinutes === undefined
 			? "none"
 			: String(Math.round(day.medianMinutes));
-	return `| ${day.day} | ${day.met - day.programs} | ${day.sessions} | ${day.programs} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put} | ${median} |`;
+	return `| ${day.day} | ${day.met - day.programs} | ${day.sessions} | ${day.programs} | ${day.signatures} | ${day.found.length} | ${day.put} | ${day.found.length - day.put - day.own} | ${median} | ${day.own} |`;
 }
 
 /**
@@ -131,20 +155,25 @@ export async function painsSection(
 	}
 	const sore = counted.reduce((sum, day) => sum + day.found.length, 0);
 	const put = counted.reduce((sum, day) => sum + day.put, 0);
+	const own = counted.reduce((sum, day) => sum + day.own, 0);
 	const met = counted.reduce((sum, day) => sum + day.met, 0);
+	const owned =
+		own === 0
+			? ""
+			: `, and ${own} the session told said ${own === 1 ? "was" : "were"} its own doing`;
 	const summed =
 		met === 0 && sore === 0
 			? "Nothing was kept as refused or failed in these days: no session or program here met a pain, or none ran a harness that reads them."
-			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session, with nobody watching; the aim is each of them, in minutes.`;
+			: `Of ${count(sore, "pain")} that went sore, ${put} ${put === 1 ? "was" : "were"} put to the network by a session, with nobody watching${owned}; the aim is each of them, in minutes.`;
 	return [
 		"## Pains This Machine Read on Itself",
 		"",
-		"The calls this machine's sessions had refused or failed and the pains its programs said of themselves, by UTC day, each kept as it happened. A pain is sore at five alike in a day. The session whose call made it so, or for a program's pain the next session to end a call, is told to put it to the network as a need.",
+		"The calls this machine's sessions had refused or failed and the pains its programs said of themselves, by UTC day, each kept as it happened. A pain is sore at five alike in a day. The session whose call made it so, or for a program's pain the next session to end a call, is told to put it to the network as a need, or to say it was its own doing where no cell has a cause to mend.",
 		"",
 		summed,
 		"",
-		"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put |",
-		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+		"| Day | Calls | Sessions | Said by programs | Ways | Went sore | Put | Not put | Median minutes to put | Its own doing |",
+		"| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
 		...counted.map(row),
 		"",
 	].join("\n");
@@ -162,10 +191,11 @@ const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;
 const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
 
 /**
- * The six words a program's pain is kept by, of what it said: made
- * alike again once the marks are out, as a line read back is held to.
+ * The six words kept of what a program said of its pain, or a session
+ * of why a pain was its own: made alike again once the marks are out,
+ * as a line read back is held to.
  */
-function programWords(said: string): string {
+function plainWords(said: string): string {
 	return signatureWords(signatureWords(said).replace(NO_WORD, ""));
 }
 
@@ -199,7 +229,7 @@ async function said(
 	uid: number | undefined,
 ): Promise<number> {
 	const [kind, name, ...rest] = argv;
-	const words = programWords(rest.join(" "));
+	const words = plainWords(rest.join(" "));
 	if (
 		(kind !== "refused" && kind !== "failed") ||
 		name === undefined ||
@@ -258,9 +288,57 @@ async function said(
 	return 0;
 }
 
+/** Why a word that a pain was a session's own doing was not kept. */
+const NOT_OWN: Record<Exclude<Owned, "own">, string> = {
+	unmarked: "no pain of that signature is marked sore here",
+	untold: "no session here was told of it",
+	put: "a session put it to the network already",
+};
+
+/** Keep a told session's word that a pain was its own doing. */
+async function owned(
+	argv: readonly string[],
+	say: (line: string) => void,
+	now: Date,
+): Promise<number> {
+	const [sign, ...rest] = argv;
+	const why = plainWords(rest.join(" "));
+	if (sign === undefined || !SIGN.test(sign) || why === "") {
+		console.error(
+			"own-pain: say a pain you were told of was your own doing as `mine pain-0123456789 WHY…`, the signature as you were told it and why in a few words.",
+		);
+		return 2;
+	}
+	const folder = painsFolder();
+	const before = await markKept(folder, sign);
+	const became = await painOwn(folder, sign, { at: now.toISOString(), why });
+	if (became !== "own") {
+		console.error(
+			`own-pain: ${sign} not kept as a session's own doing: ${NOT_OWN[became]}.`,
+		);
+		return 0;
+	}
+	// The first word is the one kept; one after it says nothing new.
+	if (before !== undefined && before.own === undefined) {
+		await keepPainMove(
+			before,
+			{
+				moved: "unneeded",
+				why: "the session told of it said it was its own doing",
+			},
+			now.getTime(),
+		);
+	}
+	say(
+		`${sign} kept as the told session's own doing: nothing more is said of it while its mark lasts.`,
+	);
+	return 0;
+}
+
 /**
  * Read the day `argv` names, print it, and answer the exit code; or,
- * after `met`, keep the pain a program says of itself.
+ * after `met`, keep the pain a program says of itself, and after
+ * `mine`, a told session's word that a pain was its own doing.
  */
 export async function main(
 	argv: readonly string[],
@@ -269,6 +347,7 @@ export async function main(
 	uid: number | undefined = process.getuid?.(),
 ): Promise<number> {
 	if (argv[0] === "met") return said(argv.slice(1), say, now, uid);
+	if (argv[0] === "mine") return owned(argv.slice(1), say, now);
 	const json = argv.includes("--json");
 	const named = argv.find((arg) => !arg.startsWith("--"));
 	const day = await painDay(

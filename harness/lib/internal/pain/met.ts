@@ -4,11 +4,12 @@
  *
  * Until 16 December 2026 what slowed or blocked the sessions was found
  * by one watcher cell reading the laptop's logs every twenty minutes,
- * and by Joel. He ruled that out (16 December, 04:25Z): "I really
- * don't want to have to rely on dedicated cells that the system
- * maintains keeping the system in check either. those won't scale. the
- * system has to somehow know when it is lacking a need". So the
- * session that meets a pain reads it itself, as the call ends.
+ * and by Joel. He said (16 December, 04:25Z): "I really don't want
+ * to have to rely on dedicated cells that the system maintains
+ * keeping the system in check either. those won't scale. the system
+ * has to somehow know when it is lacking a need". Read as ruling
+ * such a watcher out, so the session that meets a pain reads it
+ * itself, as the call ends.
  *
  * Two kinds are read here:
  *

@@ -436,7 +436,9 @@ describe("what a told session does with it", () => {
 			to: ["PPXNM0"],
 		});
 
-		expect(await painOwn(folder(), BODY_SIGN, own), "of a pain put").toBe("put");
+		expect(await painOwn(folder(), BODY_SIGN, own), "of a pain put").toBe(
+			"put",
+		);
 
 		expect((await markKept(folder(), BODY_SIGN))?.own).toBeUndefined();
 		expect((await markKept(folder(), COPY_SIGN))?.own).toBeUndefined();

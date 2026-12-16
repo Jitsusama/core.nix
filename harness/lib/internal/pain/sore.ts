@@ -23,6 +23,11 @@
  * - put: a session put it to the network, to whom and when
  *   ({@link painPut}). Nothing more is said of the pain while the mark
  *   lasts.
+ * - its own: the told session said the pain was its own doing and no
+ *   cell's to mend ({@link painOwn}), as where a clock of its own cut
+ *   its calls short. Only the session holds enough to tell that, so
+ *   its word is kept, and nothing more is said of the pain while the
+ *   mark lasts.
  * - given back: the told session's run ended with nothing put
  *   ({@link tellingBack}), so the next other session to meet the pain
  *   is told in its place, until {@link TOLD_AT_MOST} have been: a pain
@@ -146,7 +151,24 @@ export interface Mark {
 		readonly session: string;
 		readonly to: readonly string[];
 	};
+	/** The told session's word that it was its own doing, and why. */
+	readonly own?: {
+		readonly at: string;
+		readonly session: string;
+		readonly why: string;
+	};
 }
+
+/** What became of a told session's word that a pain was its own doing. */
+export type Owned =
+	/** The mark says so, by this word or one before it. */
+	| "own"
+	/** No mark of the pain lives: it was never found sore, or long ago. */
+	| "unmarked"
+	/** No session was told of it, so none can have weighed it. */
+	| "untold"
+	/** A session put it to the network already. */
+	| "put";
 
 /** The file in `folder` that keeps what became of the pain `sign`. */
 export function soreMark(folder: string, sign: string): string {
@@ -203,6 +225,14 @@ function putOf(value: unknown): Mark["put"] {
 	return { at, session, to: reached };
 }
 
+/** The word a mark says called its pain a session's own, or nothing. */
+function ownOf(value: unknown): Mark["own"] {
+	if (!isRecord(value)) return undefined;
+	const { at, session, why } = value;
+	if (typeof at !== "string" || typeof session !== "string") return undefined;
+	return typeof why === "string" ? { at, session, why } : undefined;
+}
+
 /** The mark `text` holds, or nothing where it holds none. */
 export function markOf(text: string): Mark | undefined {
 	let read: unknown;
@@ -221,6 +251,7 @@ export function markOf(text: string): Mark | undefined {
 	if (Number.isNaN(Date.parse(soreAt))) return undefined;
 	if (typeof met !== "number" || typeof sessions !== "number") return undefined;
 	const put = putOf(read.put);
+	const own = ownOf(read.own);
 	const program = read.program === true;
 	const stillAt = typeof read.stillAt === "string" ? read.stillAt : undefined;
 	return {
@@ -238,6 +269,7 @@ export function markOf(text: string): Mark | undefined {
 		...(program && { program }),
 		...(stillAt !== undefined && { stillAt }),
 		...(put !== undefined && { put }),
+		...(own !== undefined && { own }),
 	};
 }
 
@@ -294,13 +326,14 @@ function lives(mark: Mark, now: number): boolean {
 
 /**
  * Whether `mark` keeps its pain from being told to `session` at `now`:
- * it was put, as many sessions were told as ever are, this session was
- * told already, or the one last told still has its time to put it. A
- * mark past its life keeps nothing from anyone.
+ * it was put or said a session's own doing, as many sessions were told
+ * as ever are, this session was told already, or the one last told
+ * still has its time to put it. A mark past its life keeps nothing
+ * from anyone.
  */
 function quiet(mark: Mark, session: string, now: number): boolean {
 	if (!lives(mark, now)) return false;
-	if (mark.put !== undefined) return true;
+	if (mark.put !== undefined || mark.own !== undefined) return true;
 	if (mark.told.length >= TOLD_AT_MOST) return true;
 	if (mark.told.some((telling) => telling.session === session)) return true;
 	const last = mark.told.at(-1);
@@ -419,7 +452,7 @@ export async function countProgramPain(
 			// Read alone: the program may be saying it twice at once.
 			const mark = await markKept(folder, row.sign);
 			if (mark !== undefined && lives(mark, now)) {
-				if (mark.put === undefined) {
+				if (mark.put === undefined && mark.own === undefined) {
 					await keepMark(folder, { ...mark, met: sore.met, stillAt: row.at });
 				}
 				return { kept };
@@ -551,12 +584,53 @@ export async function painPut(
 }
 
 /**
+ * Keep the word of the session told of the pain `sign` that it was
+ * its own doing, said at `own.at` with why, and answer what became of
+ * the word. It is kept under the session last told, since only a told
+ * session is given the way to say it; the first such word stands, and
+ * none is kept of a pain put already, one nobody was told of, or one
+ * with no living mark. Never throws.
+ */
+export async function painOwn(
+	folder: string,
+	sign: string,
+	own: { readonly at: string; readonly why: string },
+): Promise<Owned> {
+	try {
+		const now = Date.parse(own.at);
+		const weighed = (mark: Mark | undefined): Owned | undefined => {
+			if (mark === undefined || !lives(mark, now)) return "unmarked";
+			if (mark.put !== undefined) return "put";
+			if (mark.own !== undefined) return "own";
+			return mark.told.length === 0 ? "untold" : undefined;
+		};
+		const seen = weighed(await markKept(folder, sign));
+		if (seen !== undefined) return seen;
+		return await alone(folder, sign, async () => {
+			// Read again, alone: a put may have landed since.
+			const mark = await markKept(folder, sign);
+			const session = mark?.told.at(-1)?.session;
+			const settled = weighed(mark);
+			if (mark === undefined || session === undefined) return "unmarked";
+			if (settled !== undefined) return settled;
+			await keepMark(folder, { ...mark, own: { ...own, session } });
+			return "own";
+		});
+	} catch {
+		// A folder that stopped taking writes: the word goes unkept, and
+		// the pain is told on as one not put.
+		return "unmarked";
+	}
+}
+
+/**
  * Keep that `session`, told of the pain `sign`, ended its run with
  * nothing put, so the next session to meet the pain is told. Where
  * the telling never reached the session (`unread`), it is taken out
  * of the mark as if never made: it uses none of the pain's tellings,
  * and the same session may be told at its next meeting. Nothing where
- * the pain was put, or the session was not the one last told. Answers
+ * the pain was put or said the session's own doing, or the session
+ * was not the one last told. Answers
  * whether the telling was given back or unmade. Never throws.
  */
 export async function tellingBack(
@@ -572,7 +646,7 @@ export async function tellingBack(
 			const last = mark?.told.at(-1);
 			if (mark === undefined || last === undefined) return false;
 			if (mark.put !== undefined || last.session !== session) return false;
-			if (last.back === true) return false;
+			if (mark.own !== undefined || last.back === true) return false;
 			const before = mark.told.slice(0, -1);
 			const given: Telling = { ...last, back: true };
 			const told = unread ? before : [...before, given];

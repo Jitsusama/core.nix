@@ -13,6 +13,14 @@
  * words of the work, which is what a need is routed by, is the one
  * part of this a rule can't do.
  *
+ * Whether there is a cause for a cell at all is the other part. The
+ * first pain to go sore on a machine, on 16 December 2026, was five
+ * calls a session's own clock had cut short: no rule can tell that
+ * from a tool that failed, and the session could. So it is told how
+ * to say the pain was its own doing, by the count's own command
+ * (`scripts/own-pain.ts mine`), and the count then says no more of it
+ * and reads it apart from a pain nobody put.
+ *
  * A program's pain is told to a session that never met it, the next
  * on the machine to end a call, since a program can put nothing to
  * the network. That session holds none of it, so the words say so,
@@ -29,6 +37,7 @@
  * first call to a cell working on it.
  */
 
+import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { type Pain, PROGRAM_NAMED } from "../../lib/internal/pain/kept.ts";
 import type { Sore } from "../../lib/internal/pain/sore.ts";
@@ -36,6 +45,11 @@ import { count } from "../../lib/ui/count.ts";
 
 /** The custom message a session is told of a sore pain with. */
 export const SORE_MESSAGE = "own-pain-sore";
+
+/** The count's own command, where this harness keeps it. */
+const COUNT = fileURLToPath(
+	new URL("../../scripts/own-pain.ts", import.meta.url),
+);
 
 /** How much of a session's id a line shows. */
 const SESSION_SHOWN = 8;
@@ -74,6 +88,8 @@ export function soreWords(sore: Sore): string {
 		...sore.lines.map(shown),
 		"",
 		`So that a cell mends the cause rather than each session paying for it again, put it to the network now, once, and then carry on with your own work: mesh_send with \`to\` need, \`intent\` question and \`about\` saying in a few words of the work what ${sore.kind === "refused" ? "refused" : "failed"} and what it holds to. In the text say what was asked for, what it answered and how often, as above; ask whether the cell takes it; and keep the line \`${sore.sign}\` in it, by which this count knows the pain was put. If it comes back «Not sent», say it once more with other words in \`about\`. Mend it yourself only where it is your own quest's work. You are told of this pain once.`,
+		"",
+		`Where it was your own doing and no cell's to mend, as a clock of your own that cut the calls short or a slip you have since put right, say that in place of a need, with bash: \`node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON ${COUNT} mine ${sore.sign} WHY\`, WHY being why in a few words. Nothing more is then said of this pain here for a week.`,
 	].join("\n");
 }
 
