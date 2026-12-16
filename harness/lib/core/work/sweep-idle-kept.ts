@@ -280,7 +280,18 @@ export function idleVerdictsAt(
  * milliseconds since the epoch; none where the file can't be read.
  */
 export function verdictDates(file: string): ReadonlyMap<string, number> {
-	return new Map(
-		[...readVerdicts(file)].map(([path, verdict]) => [path, verdict.at]),
-	);
+	return new Map([...verdictsIn(file)].map(([path, { at }]) => [path, at]));
+}
+
+/**
+ * Each tree a memory in `file` holds as kept, by its folder: when it
+ * was judged, in milliseconds since the epoch, and why where the
+ * memory keeps one; none where the file can't be read. A reading for
+ * whoever lists them: whether a verdict still stands is the sweep's
+ * to say, at what the tree reads as then.
+ */
+export function verdictsIn(
+	file: string,
+): ReadonlyMap<string, { readonly at: number; readonly why?: string }> {
+	return readVerdicts(file);
 }

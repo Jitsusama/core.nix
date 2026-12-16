@@ -107,9 +107,9 @@
  *
  * Given `--folders` it sweeps nothing and lists instead, on stdout,
  * every folder where the broker cuts its trees, a line each: its
- * path, who holds it by kind, spent or why it stays in the last
- * sweep's words, and its bytes, walked for a minute or the seconds
- * `--within=` gives (lib/core/work/folders-listed.ts). It takes no
+ * path, who holds it by kind, spent or why it stays in a sweep's
+ * words, its bytes, walked for a minute or the seconds `--within=`
+ * gives, and its times (lib/core/work/folders-listed.ts). It takes no
  * turn at the lock, says nothing of starting here, loads no provider
  * and changes no tree or record, so it runs beside a sweep and where
  * a sweeper can't, a Mac among them.
