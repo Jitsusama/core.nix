@@ -4573,6 +4573,40 @@ onLinux {
         })
       );
 
+  # A machine names, with what it declares, the one unit whose asking
+  # carries a session off it. The node compares it letter for letter
+  # with the unit of whoever asks and reads no other shape as a unit
+  # named, so a path, a space or a line break in it, an empty name and
+  # one past 128 characters are refused here, where its writer reads
+  # why, rather than written and passed over there.
+  mycelium-declares-the-unit-its-sessions-leave-by =
+    let
+      left =
+        bare: unit:
+        saidBy (bare {
+          declares = declaring // {
+            leavesBy = unit;
+          };
+        });
+      taken = bare: unit: (builtins.tryEval (builtins.deepSeq (left bare unit) true)).success;
+    in
+    holds "mycelium-declares-the-unit-its-sessions-leave-by"
+      "The unit a machine says its sessions leave by isn't written with what it declares as mycelium reads it, on Linux or on a Mac, is written where the machine names none, or is taken as a path, with a space or a line break in it, empty or past 128 characters, on Linux or on a Mac."
+      (
+        (left linux "mover.service").leaves_by or null == "mover.service"
+        && (left mac "mover.service").leaves_by or null == "mover.service"
+        && !((declared linux) ? leaves_by)
+        && !((declared mac) ? leaves_by)
+        && taken linux (lib.concatStrings (lib.genList (_: "a") 128))
+        && lib.all (unit: !taken linux unit && !taken mac unit) [
+          "jobs.slice/mover.service"
+          "mover .service"
+          "mover\n.service"
+          ""
+          (lib.concatStrings (lib.genList (_: "a") 129))
+        ]
+      );
+
   # A machine names the program its node takes for a surface of the
   # person's apart from what it declares, so a module may name its own
   # program and make no machine declare by it. The node holds both words

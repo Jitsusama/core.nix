@@ -36,8 +36,11 @@ listed() {
 }
 
 # Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One whose system doesn't declare
-# `arrives_fenced` runs a build older than the carry asked here.
+# and read back, or nothing. One whose system declares neither
+# `arrives_fenced` nor the unit its sessions leave by (`leaves_by`)
+# runs a build older than the carry asked here: a worker machine says
+# the first, and a machine a person works at, whose own node carries a
+# session off it at that unit's asking, the second.
 # `unlisted` where the list of machines can't be read.
 unready() {
 	local list
@@ -48,12 +51,14 @@ unready() {
 	fi
 	jq -r --arg from "$from" '
 		[.Ok.Machines[] | select(.name == $from)] as $found
+		| ($found[0].declared.leaves_by
+			| if type == "string" then length > 0 else false end) as $leaves
 		| if ($found | length) == 0
 			then "no machine of that name is listed; `mycelium machines` names each"
 			elif $found[0].state != "ready"
 			then "it is \($found[0].state), not ready; "
 				+ "ask again once `mycelium machines` says it is"
-			elif ($found[0].declared.arrives_fenced // false) != true
+			elif ($found[0].declared.arrives_fenced // false) != true and ($leaves | not)
 			then "its system doesn'"'"'t declare `arrives_fenced`; "
 				+ "switch it to a system that does first"
 			else "" end' <<<"$list"

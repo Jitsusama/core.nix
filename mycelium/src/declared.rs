@@ -29,6 +29,7 @@ mod escapes;
 pub mod for_a_person;
 mod keeper;
 mod kept_sealed;
+mod leaves_by;
 mod lends;
 mod raw;
 mod rules_told;
@@ -43,6 +44,7 @@ use for_a_person::{called_or_none, costs_or_none};
 pub use keeper::{NotKnown, kept, known};
 use kept_sealed::kept_sealed;
 pub(crate) use kept_sealed::{UNANSWERED, text_sealed};
+use leaves_by::unit_or_none;
 pub use lends::Lends;
 pub(crate) use seal::{sealed, trusted};
 pub use surfaces::ProvesSurfaces;
@@ -366,6 +368,17 @@ pub struct Declared {
         deserialize_with = "proves_or_none"
     )]
     pub proves_surfaces: Option<ProvesSurfaces>,
+    /// The one unit whose asking carries a session off this machine
+    /// to a machine made for agents, by its own name, the last part
+    /// of its path below the person's service manager; none where it
+    /// declares none, and where it says so in a shape this build
+    /// doesn't read.
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "unit_or_none"
+    )]
+    pub leaves_by: Option<String>,
 }
 
 /// The name of the file beside a machine's configuration that says

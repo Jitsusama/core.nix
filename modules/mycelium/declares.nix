@@ -174,6 +174,29 @@ rec {
           unasked.
         '';
       };
+      # A program here has a session carried between two machines made
+      # for agents, and off this machine only in the one unit named
+      # here, so a module names it and no node reads it from a path a
+      # program could write.
+      leavesBy = lib.mkOption {
+        type = lib.types.nullOr (lib.types.strMatching "[^/[:space:]]{1,128}");
+        default = null;
+        example = "session-mover.service";
+        description = ''
+          The one unit whose asking carries a session off this machine to
+          a machine made for agents, by its own name: the last part of
+          the path the kernel's control group of its process ends with,
+          128 bytes at most, no path and no space in it. The node holds
+          whoever asks to it letter for letter, takes it only from a
+          unit agents' commands run in, and carries the session itself,
+          judged as a session an orchestrator orders carried is; a
+          session the person wrote in inside a day, and one strictly
+          fenced, stay. Null names none, and then no program's asking
+          carries a session off this machine. Whatever may start a unit
+          of the account's may start one of this name, so name one only
+          where every such program may move this machine's sessions.
+        '';
+      };
       taints = lib.mkOption {
         type = lib.types.listOf taint;
         default = [ ];
