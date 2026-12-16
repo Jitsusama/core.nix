@@ -1,0 +1,375 @@
+//! The home a realm is laid in, and the node run over it as a machine
+//! runs one: the command itself, as its own process, with every folder
+//! it reads beneath that home, so nothing of the machine's own node,
+//! mesh or quests is read or written.
+
+use std::fs;
+use std::io;
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use mycelium::client::Client;
+use mycelium::record::State;
+use mycelium::wire::{Request, Response};
+
+use crate::bounds::Measure;
+
+/// The realm every node here runs in: one no machine's own node is in,
+/// so a folder of another realm's that a run reached by mistake is
+/// refused, and nothing crosses between realms.
+pub const REALM: &str = "grown";
+
+/// The machine the node says it is.
+const MACHINE: &str = "kestrel";
+
+/// How long a node is waited on to answer once started.
+const ANSWERS_WITHIN: Duration = Duration::from_secs(600);
+
+/// How often a wait here looks again.
+const LOOKS_EVERY: Duration = Duration::from_millis(20);
+
+/// How often the node's process is read while a realm is held.
+const SAMPLED_EVERY: Duration = Duration::from_secs(5);
+
+/// The clock ticks Linux counts a process's time in, a second.
+const TICKS_A_SECOND: f64 = 100.0;
+
+/// What a node started here must not inherit: each would point it at
+/// the machine's own folders or start it as a node of another kind, as
+/// the tests of the command hold (`tests/process/mod.rs`).
+const NOT_INHERITED: [&str; 16] = [
+    "AGENTS_RUNTIME_DIR",
+    "INVOCATION_ID",
+    "PI_CODING_AGENT_DIR",
+    "MYCELIUM_REALM",
+    "MYCELIUM_WORKER_SOCKET",
+    "MYCELIUM_FROM_A_WAY",
+    "MYCELIUM_TAKE_KEY",
+    "MYCELIUM_TAKE_KEY_ALSO",
+    "MYCELIUM_START_COUNTED",
+    "MYCELIUM_OWN_BUILD",
+    "MYCELIUM_QUEUE_RECORD",
+    "MYCELIUM_STOPS",
+    "MYCELIUM_HOLDS_KEPT",
+    "MYCELIUM_BOOT_BEGINS_NONE",
+    "MYCELIUM_HARNESS_STATE",
+    "MYCELIUM_HARNESS_LINK",
+];
+
+/// A home of a realm's own, gone with its last holder unless kept.
+#[derive(Clone)]
+pub struct Home(Arc<tempfile::TempDir>);
+
+impl Home {
+    /// A new home beneath `within`, or the system's temporary folder,
+    /// with a runtime folder that is this account's alone, as a node
+    /// asks of the one its socket goes in.
+    pub fn laid(within: Option<&Path>) -> io::Result<Self> {
+        let mut made = tempfile::Builder::new();
+        made.prefix("g");
+        let folder = match within {
+            Some(within) => made.tempdir_in(within)?,
+            None => made.tempdir()?,
+        };
+        let runtime = folder.path().join("r");
+        fs::create_dir(&runtime)?;
+        fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700))?;
+        Ok(Self(Arc::new(folder)))
+    }
+
+    /// Where the home is.
+    pub fn root(&self) -> &Path {
+        self.0.path()
+    }
+
+    /// The node's socket, where the realm's goes.
+    pub fn socket(&self) -> PathBuf {
+        self.root().join("r/mycelium").join(format!("{REALM}.sock"))
+    }
+
+    /// The harness mesh's folders.
+    pub fn mesh(&self) -> PathBuf {
+        self.root().join("s/pi/agentic-harness.pi/mesh-workflow")
+    }
+
+    /// The quests' records.
+    pub fn quests(&self) -> PathBuf {
+        self.root()
+            .join("d/pi/agentic-harness.pi/quest-workflow/quests")
+    }
+
+    /// The quests' scratch folders.
+    pub fn scratch(&self) -> PathBuf {
+        self.root().join("k/pi/agentic-harness.pi/quest-workspace")
+    }
+
+    /// What the node says as it runs.
+    pub fn log(&self) -> PathBuf {
+        self.root().join("node.log")
+    }
+
+    /// `mycelium` as run in this home and realm, with `words` after
+    /// the realm, its input empty.
+    pub fn command(&self, mycelium: &Path, words: &[&str]) -> Command {
+        let root = self.root();
+        let mut command = Command::new(mycelium);
+        for name in NOT_INHERITED {
+            command.env_remove(name);
+        }
+        command
+            .args(["--realm", REALM])
+            .args(words)
+            .env("HOME", root)
+            .env("XDG_RUNTIME_DIR", root.join("r"))
+            .env("XDG_CONFIG_HOME", root.join("c"))
+            .env("XDG_STATE_HOME", root.join("s"))
+            .env("XDG_DATA_HOME", root.join("d"))
+            .env("XDG_CACHE_HOME", root.join("k"))
+            .stdin(Stdio::null());
+        command
+    }
+
+    /// Keeps the home past this run, and says where it is.
+    pub fn kept(&self) -> PathBuf {
+        // A holder never dropped keeps the folder from being removed.
+        std::mem::forget(Arc::clone(&self.0));
+        self.root().to_path_buf()
+    }
+}
+
+/// A node running over a home, stopped as this drops.
+pub struct Node {
+    child: Child,
+    answered_in: Duration,
+    log: PathBuf,
+}
+
+impl Node {
+    /// Starts the node in `home` and waits until it answers an ask of
+    /// its sessions, which it does only once it has read the messages
+    /// its store holds, with each of `cells` cells living. A node that
+    /// reads fewer has not read the home as laid, as one refuses a
+    /// folder another account may write in, and nothing measured of it
+    /// would be of that many cells.
+    pub fn started(home: &Home, mycelium: &Path, cells: usize) -> io::Result<Self> {
+        let log = fs::File::create(home.log())?;
+        let begun = Instant::now();
+        let child = home
+            .command(mycelium, &["node", "--machine", MACHINE])
+            .stdout(Stdio::null())
+            .stderr(log)
+            .spawn()?;
+        let mut node = Self {
+            child,
+            answered_in: Duration::ZERO,
+            log: home.log(),
+        };
+        let socket = home.socket();
+        loop {
+            if let Some(status) = node.child.try_wait()? {
+                return Err(io::Error::other(format!(
+                    "the node ended as it started ({status}): {}",
+                    node.last_said()
+                )));
+            }
+            let living = living(&socket);
+            if living.is_some_and(|living| living >= cells) {
+                break;
+            }
+            if begun.elapsed() > ANSWERS_WITHIN {
+                return Err(io::Error::other(format!(
+                    "the node read {living:?} of {cells} cells as living in {} s: {}",
+                    ANSWERS_WITHIN.as_secs(),
+                    node.last_said()
+                )));
+            }
+            thread::sleep(LOOKS_EVERY);
+        }
+        node.answered_in = begun.elapsed();
+        Ok(node)
+    }
+
+    /// The node's process.
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
+    /// How long the node took from its start to answering with every
+    /// cell living. A
+    /// worker machine's sessions try its node's socket again 1, 3, 7,
+    /// 15 and 31 seconds after it went, and the machine that made it
+    /// holds a session its first word left out for 60 seconds before
+    /// it carries its end out (`protocol/the-store.md`).
+    pub fn took_to_answer(&self) -> Measure {
+        Measure::said(
+            "node",
+            "start to every cell answered as living",
+            self.answered_in.as_secs_f64(),
+            "s",
+        )
+        .within(
+            60.0,
+            "a session a started node's first word leaves out is held 60 s before its end \
+             is carried out",
+        )
+    }
+
+    /// Stops the node as a machine does, and says how long it took.
+    pub fn stopped(mut self) -> io::Result<Measure> {
+        let begun = Instant::now();
+        let pid = rustix::process::Pid::from_child(&self.child);
+        rustix::process::kill_process(pid, rustix::process::Signal::TERM)
+            .map_err(io::Error::from)?;
+        let status = self.child.wait()?;
+        let measure = Measure::said("node", "stop", begun.elapsed().as_secs_f64(), "s");
+        Ok(if status.success() {
+            measure
+        } else {
+            measure.noted(format!("ended {status}: {}", self.last_said()))
+        })
+    }
+
+    /// The last of what the node said, for a failure's words.
+    fn last_said(&self) -> String {
+        let said = fs::read_to_string(&self.log).unwrap_or_default();
+        let lines: Vec<&str> = said.lines().rev().take(5).collect();
+        lines.into_iter().rev().collect::<Vec<_>>().join(" | ")
+    }
+}
+
+impl Drop for Node {
+    fn drop(&mut self) {
+        // It may have been stopped and waited on already.
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+/// How many sessions the node at `socket` says are living, or none
+/// where it doesn't answer.
+fn living(socket: &Path) -> Option<usize> {
+    if !socket.exists() {
+        return None;
+    }
+    let mut client = Client::connect(socket).ok()?;
+    match client.ask(&Request::Sessions).ok()? {
+        Ok(Response::Sessions(sessions)) => Some(
+            sessions
+                .iter()
+                .filter(|session| matches!(session.state, State::Busy | State::Idle))
+                .count(),
+        ),
+        _ => None,
+    }
+}
+
+/// What the node's process held and took while a realm was held.
+#[derive(Default)]
+pub struct Sampled {
+    /// The most memory it held at a reading, in bytes.
+    held: u64,
+    /// The most memory it held at any time, in bytes.
+    high_water: u64,
+    /// The most files it had open at a reading.
+    open_files: usize,
+    /// Its share of one processor between each two readings.
+    shares: Vec<f64>,
+}
+
+impl Sampled {
+    /// These readings as measures. A node runs its asks on one thread,
+    /// so at a whole processor it answers nothing sooner.
+    pub fn measures(&self) -> Vec<Measure> {
+        let mean = if self.shares.is_empty() {
+            0.0
+        } else {
+            self.shares.iter().sum::<f64>() / to_f64(self.shares.len())
+        };
+        let most = self.shares.iter().copied().fold(0.0, f64::max);
+        vec![
+            Measure::said("node", "memory held, most", mb(self.held), "MB"),
+            Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
+            Measure::said("node", "files open, most", to_f64(self.open_files), ""),
+            Measure::said("node", "processor, mean", mean * 100.0, "% of one"),
+            Measure::said("node", "processor, busiest 5 s", most * 100.0, "% of one").within(
+                90.0,
+                "a node answers its asks on one thread, so near a whole processor every \
+                 answer waits",
+            ),
+        ]
+    }
+}
+
+/// Reads process `pid` every few seconds until `done`.
+pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
+    let mut sampled = Sampled::default();
+    let mut last: Option<(Instant, f64)> = None;
+    let mut due = Instant::now();
+    while !done.load(Ordering::Relaxed) {
+        if Instant::now() < due {
+            thread::sleep(Duration::from_millis(100));
+            continue;
+        }
+        due += SAMPLED_EVERY;
+        let now = Instant::now();
+        if let Some(ticks) = ticks(pid) {
+            if let Some((then, before)) = last {
+                let seconds = now.duration_since(then).as_secs_f64();
+                if seconds > 0.0 {
+                    sampled
+                        .shares
+                        .push((ticks - before) / TICKS_A_SECOND / seconds);
+                }
+            }
+            last = Some((now, ticks));
+        }
+        sampled.held = sampled.held.max(status(pid, "VmRSS:").unwrap_or(0));
+        sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
+        let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);
+        sampled.open_files = sampled.open_files.max(open);
+    }
+    sampled
+}
+
+/// The processor time `pid` has taken, in clock ticks, its own and
+/// its system calls', as Linux says.
+fn ticks(pid: u32) -> Option<f64> {
+    let stat = fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
+    // The program's name may hold spaces, and ends at the last bracket.
+    let after = stat.rsplit_once(')')?.1;
+    let mut fields = after.split_whitespace().skip(11);
+    let user: f64 = fields.next()?.parse().ok()?;
+    let system: f64 = fields.next()?.parse().ok()?;
+    Some(user + system)
+}
+
+/// The line `named` of `pid`'s status, in bytes, as Linux says it in
+/// kilobytes.
+pub fn status(pid: u32, named: &str) -> Option<u64> {
+    let status = fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    let line = status.lines().find(|line| line.starts_with(named))?;
+    let kilobytes: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kilobytes * 1024)
+}
+
+/// `bytes` in megabytes of a million bytes, as a figure to print:
+/// whole kilobytes, which a float holds exactly up to four terabytes.
+pub fn mb(bytes: u64) -> f64 {
+    figure(bytes / 1000) / 1000.0
+}
+
+/// `count` as a figure to print.
+pub fn to_f64(count: usize) -> f64 {
+    figure(u64::try_from(count).unwrap_or(u64::MAX))
+}
+
+/// `count` as a figure to print, held to what a float says exactly:
+/// no count here comes near the four thousand million it stops at.
+pub fn figure(count: u64) -> f64 {
+    f64::from(u32::try_from(count).unwrap_or(u32::MAX))
+}

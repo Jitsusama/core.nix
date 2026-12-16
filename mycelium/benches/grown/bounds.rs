@@ -1,0 +1,264 @@
+//! What was measured, each beside the bound a person or a cell would
+//! feel it by, and the table and file a run ends in.
+
+use std::fs;
+use std::io;
+use std::path::Path;
+
+use serde_json::{Value, json};
+
+use crate::day::Day;
+
+/// What a run here does not exercise, said with every result so no
+/// count is read as more than it is.
+pub const LEFT: [&str; 8] = [
+    "links between machines: every cell is on one machine's node, where 15,000 would be \
+     spread over many, each node holding the others' sessions by a link",
+    "the worker socket: cells here are a harness's files and watches on a person's \
+     machine, not a worker machine's sessions, which say their presence to their node",
+    "the harness: no session's own work on each message, presence or minute is run, so \
+     what a pi process pays to hear is not in any figure",
+    "need routing in the harness: the three lists a need is routed by are timed, the \
+     routing itself and its census of presences are not run",
+    "receptors: no cell says a sense and no receptor feeds, so the tray is empty",
+    "shared quests: quests are indexed and listed on one machine and shared with none",
+    "the launcher's daemon, the map and the terminal: the words each asks of the node \
+     are timed, the programs are not run",
+    "parks, wakes, holds, carries and starts: every cell runs for the whole of a run",
+];
+
+/// The bound a measure is held to.
+#[derive(Clone)]
+pub struct Bound {
+    /// The most it may be.
+    most: f64,
+    /// What is felt past it, and where the figure is from.
+    why: &'static str,
+}
+
+/// One thing measured.
+#[derive(Clone)]
+pub struct Measure {
+    /// The part of the mycelium it is of.
+    part: &'static str,
+    /// What was measured.
+    name: String,
+    /// What it came to.
+    value: f64,
+    /// What it is counted in.
+    unit: &'static str,
+    /// The bound it is held to, where it has one.
+    bound: Option<Bound>,
+    /// What else is to be said of it.
+    note: Option<String>,
+}
+
+impl Measure {
+    /// A measure with no bound.
+    pub fn said(
+        part: &'static str,
+        name: impl Into<String>,
+        value: f64,
+        unit: &'static str,
+    ) -> Self {
+        Self {
+            part,
+            name: name.into(),
+            value,
+            unit,
+            bound: None,
+            note: None,
+        }
+    }
+
+    /// This held to `most`, for `why`.
+    pub fn within(mut self, most: f64, why: &'static str) -> Self {
+        self.bound = Some(Bound { most, why });
+        self
+    }
+
+    /// This with `note` said beside it.
+    pub fn noted(mut self, note: impl Into<String>) -> Self {
+        self.note = Some(note.into());
+        self
+    }
+
+    /// How many times its bound it came to, where it is past it.
+    fn past(&self) -> Option<f64> {
+        let bound = self.bound.as_ref()?;
+        (self.value > bound.most).then(|| {
+            if bound.most > 0.0 {
+                self.value / bound.most
+            } else {
+                f64::INFINITY
+            }
+        })
+    }
+
+    /// This as the result file holds it.
+    fn written(&self) -> Value {
+        let mut written = json!({
+            "part": self.part,
+            "name": self.name,
+            "value": self.value,
+            "unit": self.unit,
+        });
+        if let Some(bound) = &self.bound {
+            written["bound"] = json!(bound.most);
+            written["why"] = json!(bound.why);
+            written["past"] = json!(self.past().is_some());
+        }
+        if let Some(note) = &self.note {
+            written["note"] = json!(note);
+        }
+        written
+    }
+}
+
+/// One realm's measures.
+pub struct Step {
+    /// How many cells it held.
+    pub cells: usize,
+    /// What was measured of it.
+    pub measures: Vec<Measure>,
+}
+
+impl Step {
+    /// Whether any measure of it is past its bound.
+    pub fn failed(&self) -> bool {
+        !self.failing().is_empty()
+    }
+
+    /// The measures past their bounds, the furthest past first.
+    fn failing(&self) -> Vec<&Measure> {
+        let mut failing: Vec<(&Measure, f64)> = self
+            .measures
+            .iter()
+            .filter_map(|measure| Some((measure, measure.past()?)))
+            .collect();
+        failing.sort_by(|one, other| other.1.total_cmp(&one.1));
+        failing.into_iter().map(|(measure, _)| measure).collect()
+    }
+
+    /// Prints every measure, raw, and then what is past its bound.
+    pub fn print(&self) {
+        println!(
+            "{:>6}  {:<9} {:<44} {:>12} {:<10} {:>10}",
+            "cells", "part", "measure", "value", "unit", "bound"
+        );
+        for measure in &self.measures {
+            println!(
+                "{:>6}  {:<9} {:<44} {:>12.1} {:<10} {:>10}  {}{}",
+                self.cells,
+                measure.part,
+                measure.name,
+                measure.value,
+                measure.unit,
+                measure
+                    .bound
+                    .as_ref()
+                    .map_or_else(|| "-".to_owned(), |bound| format!("{:.1}", bound.most)),
+                if measure.past().is_some() { "PAST" } else { "" },
+                measure
+                    .note
+                    .as_ref()
+                    .map_or_else(String::new, |note| format!(" ({note})")),
+            );
+        }
+        let failing = self.failing();
+        if failing.is_empty() {
+            println!("{} cells: every measure is inside its bound", self.cells);
+        }
+        for measure in failing {
+            println!(
+                "{} cells, PAST ITS BOUND: {}, {}: {:.1} {} against {:.1}: {}",
+                self.cells,
+                measure.part,
+                measure.name,
+                measure.value,
+                measure.unit,
+                measure.bound.as_ref().map_or(0.0, |bound| bound.most),
+                measure.bound.as_ref().map_or("", |bound| bound.why),
+            );
+        }
+    }
+}
+
+/// The count a run is for: the most cells held with every measure
+/// inside its bound, and the part furthest past its bound above that.
+fn count(steps: &[Step]) -> (usize, Option<(usize, &Measure)>) {
+    let mut held = 0;
+    for step in steps {
+        if let Some(first) = step.failing().first() {
+            return (held, Some((step.cells, first)));
+        }
+        held = step.cells;
+    }
+    (held, None)
+}
+
+/// Prints the count, and what a run here leaves out.
+pub fn print_count(steps: &[Step], seconds: u64) {
+    let (held, failed) = count(steps);
+    println!("THE COUNT: {held} cells held for {seconds} s with every measure inside its bound");
+    if let Some((cells, measure)) = failed {
+        println!(
+            "furthest past its bound at {cells} cells: {}, {}",
+            measure.part, measure.name
+        );
+    }
+    println!("not exercised by this run:");
+    for left in LEFT {
+        println!("  - {left}");
+    }
+}
+
+/// Writes the whole result to `out` as JSON.
+pub fn write(
+    out: &Path,
+    mycelium: &Path,
+    day: &Day,
+    seconds: u64,
+    steps: &[Step],
+) -> io::Result<()> {
+    let (held, failed) = count(steps);
+    let result = json!({
+        "at": jiff::Timestamp::now().to_string(),
+        "load": load(),
+        "mycelium": mycelium,
+        "hold_seconds": seconds,
+        "day": day.written(),
+        "count": {
+            "cells_held": held,
+            "failed_first": failed.map(|(cells, measure)| json!({
+                "cells": cells,
+                "measure": measure.written(),
+            })),
+        },
+        "steps": steps.iter().map(|step| json!({
+            "cells": step.cells,
+            "measures": step.measures.iter().map(Measure::written).collect::<Vec<_>>(),
+            "past_bound": step.failing().iter().map(|measure| measure.written()).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+        "not_exercised": LEFT,
+    });
+    fs::write(out, format!("{result:#}\n"))
+}
+
+/// The machine's load as a step starts, since a figure is only as
+/// quiet as the machine was.
+pub fn load() -> String {
+    fs::read_to_string("/proc/loadavg").map_or_else(
+        |_| "load: unknown".to_owned(),
+        |load| format!("load: {}", load.trim()),
+    )
+}
+
+/// The value `per_mille` of the way along `sorted`, or nothing of
+/// none.
+pub fn at(sorted: &[f64], per_mille: usize) -> f64 {
+    if sorted.is_empty() {
+        return 0.0;
+    }
+    sorted[(sorted.len() - 1) * per_mille / 1000]
+}
