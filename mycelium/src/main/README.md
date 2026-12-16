@@ -36,6 +36,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `own_node.rs`: this machine's own node as `mycelium follow` asks
+  it: which machine this is, how each machine's last take ended,
+  and to take a build.
 - `reader.rs`: whether what read a command's output has gone, as
   `| head` goes once it has read all it wanted, so the command ends
   quietly.

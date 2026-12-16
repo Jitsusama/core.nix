@@ -463,7 +463,18 @@ fn one(
     // Two machines that started on this build and went back to the
     // one before say of it what its checks didn't: this one waits,
     // and weighs them again a gap on.
-    went_back(node, machine, record);
+    if let [first, second, ..] = went_back(node, machine, record).as_slice() {
+        let waited = Followed {
+            asks: kept.map_or(0, |kept| kept.asks).saturating_add(1),
+            ended: WAITED.to_owned(),
+            why: Some(format!("{first} and {second} pointed back from it")),
+            at: now.to_string(),
+            ..fresh(record)
+        };
+        keep(&given.kept, &waited)?;
+        lines.push(Line::of(Did::Nothing, &waited));
+        return Ok(true);
+    }
     // A record asks for no passing: each machine that follows it asks
     // its own node, so the build is taken by the one machine.
     let take = Take {
@@ -515,8 +526,17 @@ fn one(
 /// node doesn't say, since a node that can't be read of others is
 /// still asked for the build.
 fn went_back(node: &mut dyn Node, here: &str, record: &Record) -> Vec<String> {
-    let _ = (node.others(), here, record);
-    todo!("the change after this weighs them")
+    let others = node.others().unwrap_or_default();
+    let back = others.into_iter().filter(|(name, said)| {
+        name != here
+            && said.kind == record.kind
+            && said.path == record.path
+            && said.ended == POINTED_BACK
+    });
+    let mut names: Vec<String> = back.map(|(name, _)| name).collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 /// `record`'s path as nothing has been asked of it yet.
