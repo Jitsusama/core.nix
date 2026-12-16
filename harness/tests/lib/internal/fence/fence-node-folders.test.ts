@@ -213,6 +213,18 @@ describe("the folders a Mac's node serves its sockets in", () => {
 			});
 		});
 
+		// A fenced session reads the refusal and can neither look outside
+		// its fence nor restart a node, so it is told who can.
+		it("say who the refusal is for: a session outside a fence, never the person", () => {
+			const refused = nodeFoldersToKeep({ unnamed: "a name is a link" });
+
+			expect(refused).toEqual({
+				refused: expect.stringContaining(
+					"That is for a session outside a fence on this machine, never the person: reach one by a need about the Mac's node folders,",
+				),
+			});
+		});
+
 		it("refuse the run where the folders couldn't be named, making none", () => {
 			expect(
 				nodeFoldersToKeep({ unnamed: "the system didn't name one" }),

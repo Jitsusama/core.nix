@@ -191,7 +191,9 @@ function makeNodeFoldersFirst(folders: readonly string[]): void {
  * them, or one of them still isn't a folder spelled as its rule spells
  * it. Nothing there is moved aside as a planted code cache is
  * (`fence-temp-caches.ts`): a node may be serving behind it, and what
- * left it there is for whoever reads the refusal to look at.
+ * left it there is to be looked at first. The refusal is read by a
+ * session in a fence, which can do neither, so it names who can: a
+ * session outside one on the machine, and never the person.
  */
 export function nodeFoldersToKeep(
 	named: NodeFolders,
@@ -201,9 +203,10 @@ export function nodeFoldersToKeep(
 		refused:
 			`the fence won't start: ${why}, so the folders a node serves its sockets in ` +
 			"can't be kept from this command. Where something stands there that " +
-			"shouldn't, it may have been left to serve a socket in a node's place: " +
-			"look at what it is before moving it away, and restart the node once it " +
-			"is gone.",
+			"shouldn't, it may have been left to serve a socket in a node's place. " +
+			"That is for a session outside a fence on this machine, never the " +
+			"person: reach one by a need about the Mac's node folders, to look at " +
+			"what it is before moving it away and to restart the node once it is gone.",
 	});
 	if ("unnamed" in named) return refusing(named.unnamed);
 	makeNodeFoldersFirst(named);
