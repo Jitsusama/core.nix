@@ -106,6 +106,7 @@ import {
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
 import { sessionLeft } from "../../lib/internal/session/left.ts";
+import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import { sayPersonWord } from "../../lib/internal/session/person-word.ts";
 import { ROLLOVER_CARRY } from "../../lib/internal/session/rollover.ts";
 import {
@@ -179,7 +180,7 @@ import {
 	VOID_UNTOLD,
 	voidUnread,
 } from "./messages.ts";
-import { learnsNoPerson } from "./no-person.ts";
+import { askedOfNobody, learnsNoPerson } from "./no-person.ts";
 import {
 	EVERY_NOTICE,
 	type NoticeKind,
@@ -673,28 +674,36 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 	 * person yet, to settle what is its own first (settle-first.ts), and
 	 * answer whether it was. Only where somebody reads the session, and
 	 * never while a move waits for it. `PI_SETTLE_FIRST=off` turns it
-	 * off.
+	 * off. A session started with no person is sent back the same way
+	 * and never with those words, which promise its ask a reader: with
+	 * its line and that no person is here (no-person.ts), whatever the
+	 * variable says.
 	 */
 	const settlesFirst = (ctx: ExtensionContext, finished: RunSummary) => {
+		const nobody = noPersonHere();
 		const off =
 			(!ctx.hasUI && !hosted()) ||
-			sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off" ||
+			(!nobody && sessionEnv(ctx).get("PI_SETTLE_FIRST") === "off") ||
 			moveWaits(ctx.sessionManager.getSessionId());
 		if (off) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
 		const asked = here.asksAnew(finished.lastText);
-		const text = beforeAsking(asked, settleFirst);
+		const text = nobody
+			? beforeAsking(asked, settleFirst, askedOfNobody)
+			: beforeAsking(asked, settleFirst);
 		if (text === undefined) return false;
-		const job = startJob("settle-first", "settle what is yours before asking");
+		const job = nobody
+			? startJob("no-person", "decide or end where no person is asked")
+			: startJob("settle-first", "settle what is yours before asking");
 		if (!job) {
 			Object.assign(settleFirst, freshSettleFirst());
 			return false;
 		}
 		// Said in the log, so the count of asks reads it as one that did
-		// not reach them.
-		pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
+		// not reach them; an ask with no person to reach is none of those.
+		if (!nobody) pi.appendEntry(SETTLE_FIRST_ENTRY, { asked });
 		pendingSettleFirst = job;
 		job.onDelivered(() => {
 			if (pendingSettleFirst === job) pendingSettleFirst = undefined;

@@ -79,10 +79,26 @@ describe("the strict profile", () => {
 				"/home/someone/.config/nix/nix.conf",
 				"/home/someone/.gitconfig",
 				"/home/someone/.local/state/nix/profile",
+				"/home/someone/.local/state/pi/agentic-harness.pi/counts",
 				"/home/someone/.nix-profile",
 				"/home/someone/src/thing",
 			].sort(),
 		);
+	});
+
+	it("reads the day's counts in pi's state, and nothing else there", () => {
+		const state = "/home/someone/.local/state/pi";
+		const inState = rules.filter(
+			([, path]) => path === state || path.startsWith(`${state}/`),
+		);
+		expect(inState, "what of pi's state a strict command reaches").toEqual([
+			["--ro", `${state}/agentic-harness.pi/counts`],
+		]);
+		const holds = rules.filter(
+			([flag, path]) =>
+				flag.startsWith("--r") && `${state}/`.startsWith(`${path}/`),
+		);
+		expect(holds, "rules for a folder holding pi's state").toEqual([]);
 	});
 
 	it("runs what it wrote in its work and its temporary folder", () => {

@@ -6,7 +6,8 @@
 // repeat.
 
 import { type Shown, tell } from "../../local-sites/kit/status.ts";
-import { type Foot, footWords, needsWords, troubleWords } from "./foot.ts";
+import { type Foot, footWords, looksWords, needsWords, troubleWords } from "./foot.ts";
+import { cellAddress } from "./opened.ts";
 import { escaped, part } from "./rows.ts";
 import { NUMBER } from "./words.ts";
 
@@ -30,6 +31,10 @@ function markup(foot: Foot): string {
     const words = escaped(needsWords(foot.needs));
     const press = `<button type="button" class="needs" data-act="needs">${words} <kbd>n</kbd></button>`;
     parts.push(part(press, true));
+  }
+  if (foot.looks > 0) {
+    const leads = `href="${escaped(cellAddress(foot.look))}"`;
+    parts.push(part(`<a class="looks" ${leads}>${escaped(looksWords(foot.looks))}</a>`, true));
   }
   if (foot.read !== "") {
     parts.push(part(escaped(foot.read), true, " wide"));

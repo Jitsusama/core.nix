@@ -78,6 +78,7 @@ import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
 import { oneLine as folded } from "../../mesh/one-line.ts";
 import { scrubSecrets } from "../secrets/secrets.ts";
 import { noPersonHere } from "./no-person.ts";
+import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { panelSaid, type SaidPanel } from "./said-panel.ts";
 import { partsOf, sameParts, type WantParts } from "./want-parts.ts";
 
@@ -222,6 +223,17 @@ export interface WantLook {
 	readonly binary?: true;
 	/** Where the whole file lies in a quest's record (copy.ts). */
 	readonly copy?: LookCopy;
+	/**
+	 * Which of the person's kinds of notice its session says the look is
+	 * (notice-kind.ts), as the look's own record carries it: a look from
+	 * a machine no launcher reads reaches the person by its session's
+	 * presence alone, as this want and among the looks said there
+	 * (presence-looks.ts), and neither said its kind. Only on a look that
+	 * asks nothing back, the one a want shows and no more (onlyShows):
+	 * one that offers a choice or takes the person's words needs them by
+	 * what it is.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 }
 
 /**
@@ -312,6 +324,7 @@ export function lookFrom(value: unknown): WantLook | undefined {
 	if (typeof value !== "object" || value === null) return undefined;
 	const { kind, target, title, thread, text, cut, bytes, binary, copy } =
 		value as Record<string, unknown>;
+	const { noticeKind } = value as Record<string, unknown>;
 	const part = (one: unknown): one is string =>
 		typeof one === "string" &&
 		one.length <= LOOK_PART_CHARS &&
@@ -330,6 +343,9 @@ export function lookFrom(value: unknown): WantLook | undefined {
 		...(namesFile(kind, target)
 			? { ...textPart(text, cut), ...filePart(bytes, binary, copy) }
 			: {}),
+		// Any other word is left out and the look is still a look, so a
+		// reader is never handed a kind no session may say.
+		...(isSaidNoticeKind(noticeKind) ? { noticeKind } : {}),
 	};
 }
 
@@ -398,13 +414,25 @@ export function askFrom(value: unknown): WantAsk | undefined {
 			...(typeof description === "string" ? { description } : {}),
 		});
 	}
+	// A kind stands only beside the one answer that it was seen: a
+	// record that says one beside a choice, or beside words of the
+	// person's, is read as the ask it is, whatever it says of itself.
+	const shows =
+		read.length === 1 && read[0]?.value === SEEN && allowOther !== true;
 	return {
 		choices: read,
 		...(typeof recommended === "string" ? { recommended } : {}),
 		...(typeof allowOther === "boolean" ? { allowOther } : {}),
-		...lookPart(lookFrom(look)),
+		...lookPart(lookFrom(shows ? look : unmarked(look))),
 		...(isRaising(raised) ? { raised } : {}),
 	};
+}
+
+/** A look as it was written, less any kind of notice said on it. */
+function unmarked(look: unknown): unknown {
+	return typeof look === "object" && look !== null
+		? { ...look, noticeKind: undefined }
+		: look;
 }
 
 /**

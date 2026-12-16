@@ -468,9 +468,7 @@ impl<S: Store> Present<'_, S> {
         let before = self.holdings.of(self.id);
         let ours = |session: &str| before.as_ref().is_some_and(|its| its.session == session);
         let taken = self
-            .shared
-            .store
-            .presences()
+            .arrived(wake.as_deref(), &holding.session)
             .into_iter()
             .filter(|other| other.elsewhere.is_some() || !ours(&other.session))
             .filter(|other| other.lives || stands::holds_parked(other, &holding.session))

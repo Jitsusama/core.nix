@@ -12,19 +12,40 @@
  * So a quest says who asked for it as it is made ({@link
  * askerAtBirth}), and where a session means to conclude the quest it
  * has loaded, one of theirs, with something open, or to retire it,
- * nothing is sealed: the act is held on a row of the session's own
- * (lib/guardian/wanted.ts), which says what is open. Their yes
- * there, or a yes typed in the session's window while the row
- * stands, closes it by the same call; leaving it keeps it open; and
- * closing what was open needs no word of theirs. The row is for
- * closing with something open and never for blessing a quest that
- * has nothing open, which seals as it did.
+ * nothing is sealed: the act is held for their word
+ * (lib/guardian/wanted.ts). Their yes on its row, or a yes typed in
+ * the session's window while it is held, closes it by the same call;
+ * leaving it keeps it open; and closing what was open needs no word
+ * of theirs. The row is for closing with something open and never
+ * for blessing a quest that has nothing open, which seals as it did.
+ *
+ * A row is raised only where the session asks for their word on
+ * purpose. On 16 December two sessions were refused a conclude,
+ * settled what was open and concluded, once 28 seconds on, and each
+ * time a row had stood and the bell been judged over a thing that
+ * never needed the person. So a conclude that gives no `reason`
+ * raises nothing and is told the two ways; the same call with a
+ * `reason` raises the row, which says what is open and that reason,
+ * a later reason in place of an earlier. A retire always gave one.
+ *
+ * One of those sessions settled what was open by rewriting three
+ * unchecked items of its plan as prose. That is a session's to do,
+ * and it is said: what was unchecked at a refusal is kept by the
+ * session, and the seal counts in its Journey line the items among
+ * them neither ticked nor still open ({@link rewordedAtSeal}).
  *
  * What can't be read is not known, and not known is open: a README,
  * a primary plan, a folder of quests, a record of what it proposed
  * or a record of what waits on them that is there and can't be read
  * each holds the conclude, said as what it is and never as a count
  * (lib/mesh/open-on-quest.ts).
+ *
+ * A change it proposed holds the conclude only as its host says, asked
+ * as the quest concludes ({@link changesAskedAtSeal}): one read open
+ * since, or one nothing was read of since, said as its host giving
+ * no answer, each named. What a session's clock last kept of a change is not
+ * counted, since a row stood an hour on 16 December over a change
+ * merged two minutes before (lib/mesh/looks/own-open.ts).
  *
  * A merge is not a delivery, so what a quest merged that is not on a
  * machine the person works at is open too
@@ -57,6 +78,7 @@ import {
 	auditQuestRecord,
 	isRecordSound,
 } from "../../../lib/core/internal/quest/record-audit.ts";
+import { sessionSlot } from "../../../lib/core/session/index.ts";
 import {
 	dropWanted,
 	leftOnItsRow,
@@ -65,13 +87,20 @@ import {
 } from "../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
+import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
 import { ASKER, askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
 import { FROM_PERSON, questAddress } from "../../../lib/mesh/address.ts";
 import { builtFromAt } from "../../../lib/mesh/built-from.ts";
+import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	askOpenLeft,
+	openLeftHeldOn,
+	openLeftSince,
+} from "../../../lib/mesh/looks/own-open.ts";
 import { trunkHeldDir } from "../../../lib/mesh/looks/trunk-held.ts";
 import {
 	notOnSaid,
@@ -125,25 +154,30 @@ function askedByPerson(questsRoot: string, id: string): boolean {
 /**
  * What stands open on the loaded quest, a phrase each, said to
  * `whom` it waits on: none where nothing does. What it merged that
- * is `undelivered` is said by the machine it is not on.
+ * is `undelivered` is said by the machine it is not on, and the
+ * changes it proposed by what was read of each on its host since
+ * `askedAt`, when their hosts were asked: read here, as the rest is,
+ * so a change proposed since that ask holds too.
  */
 function openOn(
 	state: QuestState,
 	quest: string,
 	whom: string,
 	undelivered: Undelivered | undefined,
+	askedAt: number | undefined,
 ): string[] {
-	const { planUnchecked, planUnread, liveChildren, changes, waiting } =
-		openOnQuest(
-			{
-				questDir: state.questDir ?? undefined,
-				index: questsListed(state.questsRoot),
-				ownChanges: ownChangesBeside(stateDir("looks")),
-				waiting: waitingFolder(),
-			},
-			quest,
-			undelivered,
-		);
+	const proposed = ownChangesBeside(stateDir("looks"));
+	const { planUnchecked, planUnread, liveChildren, waiting } = openOnQuest(
+		{
+			questDir: state.questDir ?? undefined,
+			index: questsListed(state.questsRoot),
+			ownChanges: proposed,
+			waiting: waitingFolder(),
+		},
+		quest,
+		undelivered,
+	);
+	const left = openLeftSince(proposed, quest, askedAt);
 	const open: string[] = [];
 	if (planUnchecked === undefined) {
 		open.push(
@@ -159,10 +193,10 @@ function openOn(
 	} else if (liveChildren > 0) {
 		open.push(`${count(liveChildren, "child quest")} still live`);
 	}
-	if (changes === undefined) {
+	if (left === undefined) {
 		open.push("a record of what it proposed that can't be read");
-	} else if (changes > 0) {
-		open.push(`${count(changes, "change")} it proposed that may be open`);
+	} else {
+		open.push(...openLeftHeldOn(left));
 	}
 	if (waiting === undefined) {
 		open.push(`a record of what waits on ${whom} that can't be read`);
@@ -189,6 +223,89 @@ function concludesLoaded(
 		params.dryRun !== true &&
 		state.questStatus !== "concluded"
 	);
+}
+
+/**
+ * The items of a quest's primary plan that stood unchecked as a
+ * conclude of it was refused in `session`, by their words, for each
+ * quest so refused. Kept by the session alone: one that starts again
+ * between a refusal and the seal counts nothing reworded.
+ */
+const openAtRefusal = (session: ExtensionContext) =>
+	sessionSlot<Map<string, Set<string>>>(
+		"pi:plan-open-at-a-refused-conclude",
+		session,
+		() => new Map(),
+	);
+
+/** Keep what the plan of `quest`, in `questDir`, leaves unchecked as its conclude is refused. */
+function keepOpenItems(
+	session: ExtensionContext,
+	quest: string,
+	questDir: string,
+): void {
+	const kept = openAtRefusal(session);
+	const items = kept.get(quest) ?? new Set<string>();
+	for (const item of primaryPlanItemsIn(questDir)?.open ?? []) items.add(item);
+	kept.set(quest, items);
+}
+
+/**
+ * How many items of the loaded quest's plan left it by an edit and
+ * not a tick since a conclude of it was refused in `session`, as
+ * `params` asks to conclude it: those unchecked at a refusal whose
+ * words the plan now holds neither ticked nor unchecked. None for
+ * any other call, or where no conclude was refused.
+ */
+export function rewordedAtSeal(
+	state: QuestState,
+	session: ExtensionContext,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+): number {
+	if (!state.questId || !state.questDir) return 0;
+	if (!concludesLoaded(state, action, params)) return 0;
+	const kept = openAtRefusal(session).get(state.questId);
+	const now = primaryPlanItemsIn(state.questDir);
+	if (kept === undefined || now === undefined) return 0;
+	const stands = new Set([...now.open, ...now.ticked]);
+	return [...kept].filter((item) => !stands.has(item)).length;
+}
+
+/**
+ * Ask their hosts how the changes the loaded quest proposed stand
+ * that may be open, as `params` asks to conclude it: GitHub through
+ * `pi`, another host through the review provider that claims the
+ * change. What each says is kept, and what is counted after reads
+ * it. Answers when it asked, or nothing for any other call, which
+ * asks nobody. A quest with no change that may be open asks nobody
+ * either.
+ */
+export async function changesAskedAtSeal(
+	state: QuestState,
+	pi: ExtensionAPI,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+	signal?: AbortSignal,
+): Promise<number | undefined> {
+	if (!state.questId || !concludesLoaded(state, action, params)) {
+		return undefined;
+	}
+	const askedAt = Date.now();
+	await askOpenLeft(
+		ownChangesBeside(stateDir("looks")),
+		state.questId,
+		{
+			gh: (args) =>
+				pi.exec("gh", [...args], {
+					timeout: HOST_PATIENCE_MS,
+					...(signal ? { signal } : {}),
+				}),
+			hosted: (url) => hostedChange(url, HOST_PATIENCE_MS),
+		},
+		askedAt,
+	);
+	return askedAt;
 }
 
 /**
@@ -258,7 +375,12 @@ export function saidWithSeal(
  * open, where the quest is a session's, where their yes stands, and
  * where nothing shows the session's rows to them. What the quest
  * merged that is `undelivered` is open with the rest, where the
- * caller asked ({@link undeliveredAtSeal}).
+ * caller asked ({@link undeliveredAtSeal}), and the changes it
+ * proposed are open as their hosts said since `askedAt`, when the
+ * caller asked them ({@link changesAskedAtSeal}); with none, nobody
+ * asked, and each that may be open holds as one not answered for.
+ * A conclude that gives no reason raises no row, and is told how
+ * to ask for one.
  */
 export function sealHeld(
 	state: QuestState,
@@ -266,6 +388,7 @@ export function sealHeld(
 	action: "conclude" | "retire",
 	params: QuestToolParams,
 	undelivered?: Undelivered,
+	askedAt?: number,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -283,7 +406,9 @@ export function sealHeld(
 	const key = `seal:${action}:${quest}`;
 	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
 	const open = (whom: string) =>
-		action === "conclude" ? openOn(state, quest, whom, undelivered) : [];
+		action === "conclude"
+			? openOn(state, quest, whom, undelivered, askedAt)
+			: [];
 	if (action === "conclude" && open("the person").length === 0) {
 		// Nothing is open any more, so a row raised while something was
 		// goes, a retire's with it: the quest concludes on no word of
@@ -309,26 +434,42 @@ export function sealHeld(
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
+	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
+	// Only a call that says why asks for their word: with no reason no
+	// row is raised, and the act is held only where a window stands for
+	// them to type a yes in, which takes it as it took a row's.
+	const asks = reason !== "";
+	const typed = session.hasUI === true;
 	// Asked before their leaving is read: an act they left is asked anew
 	// once it has waited half a day, so a quest is not kept from closing
 	// for the life of the session by one answer.
-	const fresh = noteWanted(
-		session,
-		key,
-		action === "conclude"
-			? `concluding ${named}, with ${with_("you")}`
-			: `retiring ${named}: ${reason}`,
-		Date.now(),
-		{
-			yes: action === "conclude" ? "Conclude It" : "Retire It",
-			leave: KEEP_IT_OPEN,
-			since: "you asked for this quest",
-			typed: session.hasUI === true,
-		},
-	);
+	const fresh =
+		(asks || typed) &&
+		noteWanted(
+			session,
+			key,
+			action === "conclude"
+				? `concluding ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
+				: `retiring ${named}: ${reason}`,
+			Date.now(),
+			asks
+				? {
+						yes: action === "conclude" ? "Conclude It" : "Retire It",
+						leave: KEEP_IT_OPEN,
+						since: "you asked for this quest",
+						typed,
+						replaces: true,
+					}
+				: undefined,
+		);
 	if (!fresh && leftOnItsRow(session, key)) {
 		return refuse(
 			`The person answered "${KEEP_IT_OPEN}" on the row that held this, so ${named} stays open: don't ${action} it or ask them another way, and carry on with its work.${action === "conclude" ? " Once nothing of it is open it concludes on no word of theirs." : ""}`,
+		);
+	}
+	if (!asks) {
+		return refuse(
+			`The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.`,
 		);
 	}
 	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;

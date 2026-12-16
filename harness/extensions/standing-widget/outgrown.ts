@@ -24,6 +24,11 @@
  * Each cell the session then starts with `mesh_sprout` is kept as a
  * line naming the telling it came after. Its answer is read here as it
  * passes, so the tool that starts a cell knows nothing of this.
+ *
+ * Each telling is also said on pi's bus, for the mesh to keep its
+ * time and signs in the session's presence: the one record of it that
+ * reaches the machine a cell it starts runs on
+ * (lib/internal/session/outgrown-told.ts).
  */
 
 import { dirname, join } from "node:path";
@@ -32,6 +37,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../../lib/internal/record.ts";
+import { sayOutgrownTold } from "../../lib/internal/session/outgrown-told.ts";
 import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
 import { onTrunkSince, ownChanges } from "../../lib/mesh/looks/own-landed.ts";
 import { openOnQuest, questsListed } from "../../lib/mesh/open-on-quest.ts";
@@ -318,6 +324,11 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 		if (told === undefined) return undefined;
 		toldHere = told.line;
 		logs(OUTGROWN_ENTRY, told.line);
+		sayOutgrownTold(pi.events, {
+			session: told.line.session,
+			toldAt: told.line.at,
+			signs: told.line.signs,
+		});
 		return told.said;
 	};
 
