@@ -68,6 +68,26 @@ export async function commit(
 }
 
 /**
+ * A clone of an origin of its own, named `name` under a home of its
+ * own, whose one commit has git ignore logs: the tree and that commit.
+ */
+export async function cloneIgnoringLogs(
+	made: string[],
+	name: string,
+): Promise<{ readonly tree: string; readonly at: string }> {
+	const tree = await cloneAt(
+		await bareOrigin(made),
+		join(folder(made, "home"), name),
+	);
+	return { tree, at: await commit(tree, ".gitignore", "*.log\n") };
+}
+
+/** Takes the tree at `path` off its branch, at the commit it is on. */
+export async function detach(path: string): Promise<void> {
+	await git(path, "checkout", "-q", "--detach");
+}
+
+/**
  * A clone of `origin` at `path` on the branch `topic-<name>`, a branch
  * of its own, with a commit no remote has.
  */
