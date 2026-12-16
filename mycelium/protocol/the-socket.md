@@ -71,6 +71,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"EntriesAs": {"from", "asker", "asked", "proven", "made", "looser"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; one said `looser`, that machine's node's word that the session runs looser than strictly fenced, is read a session this node keeps on a quest of its realm whose documents it sends, where a link's end says the link's key proved that machine, and any other is read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
 | `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
+| `{"Regrow": {"session"}}` | `{"Regrew": {"session", "address", "started", "ended"?, "took_ms"}}`, the same session under a new hold, once present: its start as `"Started"` says it, the hold ended for it where one was, and the milliseconds from the ask to its presence |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
@@ -8221,6 +8222,85 @@ itself on a fork only of a copy this node made and still holds, as the
 very file it made. A fork on another machine, `--on`, is to come. A node
 from before `"Fork"` answers `not a request: unknown variant` naming
 it.
+
+`"Regrow"` begins a session of this machine again on its own
+conversation under a new hold, as `mycelium regrow <session>` asks:
+the same session id, no fork and no new one. On 16 December 2026 a
+lead session was begun again by a bare `pi --session <id>` in its
+account's home, stood at a question on a terminal nobody had, and
+took thirty-two minutes and root's hands three times to bring back.
+`session` names it by its id or the address its hold's line keeps,
+and the ask says nothing else: a key beside it is no ask at all.
+Where it begins is what this node kept of its last hold, in that
+hold's line (What Is Kept): pi's bare resume of the session, in the
+folder and the tree the line names, on the model it ran on, in the
+fence it ran in and strictly where the line says none, started by
+the launcher and with the kit the machine declares today. It is the
+start a boot's return asks, booked as the node's own bringing back of
+the session, so it is counted and refused as that start is.
+
+Who may ask: the person; a session of this machine that isn't
+strictly fenced, of any session here, through this socket or its
+node's worker socket (The Worker Socket); and the node itself, of a
+hold its own judge found not presenting. A strictly fenced asker is
+refused `a session that runs strictly fenced regrows none: it may
+read text a stranger wrote, so nothing it asks ends a hold. Tell the
+cell that started you which session is gone, as a finding`. No link
+carries the ask: a session of another machine is refused naming that
+machine, `ask it there`.
+
+It regrows none, saying why, where:
+
+- no line here names the session, or the lines of two holds each
+  keep it. A line stands while its hold lies, and for two minutes
+  past an end nobody asked, so a session whose hold ended longer ago
+  is regrown by nothing here yet;
+- its cell lives or left, as a boot's return reads that: it is
+  present here or on another machine, another session stands by its
+  address, or it was carried away;
+- it ended itself: the newest of its lines among the kinds `end` and
+  `carried-on` in the record its harness keeps of its sessions' own
+  ends (`pi/agentic-harness.pi/fallow/<day>.jsonl` in the state
+  folder of the account its sessions run as) is an `end` whose `by`
+  is `itself`, written since its hold began. Any command of that
+  account may write there, so such a line refuses a regrow and
+  proves nothing;
+- its hold was ended as asked, by anything but a regrow;
+- the person stopped agents' starts and it ran in a fence, or its
+  line's tree or fence isn't believed, each read before any hold is
+  ended;
+- this node set out to regrow it three times within the hour, which
+  the refusal says with the time the next may be asked.
+
+A hold of the session that still lies here is ended only on the word
+of the one judge of a hold whose program is not presenting (The
+Worker Socket): that its program has run with no session presenting
+for that judge's bound, the same for a regrow as for the notice the
+node gives of such a hold. The regrow has no shorter grace of its
+own, so no ask cuts a pi that is still reading its log. Where the
+judge says the bound isn't up, the refusal names the instant it is
+judged at; where a session presents in the hold, the hold is parked,
+or this node saw no session leave it to count from, as after the
+node's own restart, it is refused in those words and nothing is
+ended. A hold so judged is ended as `mycelium holds <id> end` ends
+one, its program with it, and the regrow waits up to 15 seconds for
+the presence the node kept standing in it to go.
+
+The new hold's line is laid of the old one before the old one is
+taken away, so a line names the session at every instant. It answers
+once the session is present in the new hold, waiting up to 180
+seconds: `started` is its start, `address` the address it is present
+as, `ended` the hold ended for it, left out where none was, and
+`took_ms` the milliseconds from the ask to that presence. One not
+present by then is refused naming the new hold, which is left as it
+stands. The session is then told once, as a steer from the machine,
+that it was regrown, when, at whose asking, into which hold, and of
+the hold that was ended; what it had under way in the old hold, its
+commands and what it sensed, went with that hold and is its
+harness's to say and lay again. What was regrown within the hour and
+which holds a regrow ended are kept by the running node alone, so its
+restart forgets both. A node from before `"Regrow"` answers `not a
+request: unknown variant` naming it, and nothing is ended or begun.
 
 Where the judgement stops. It reads the asker's mount view only, so a
 fence made of Landlock or file permissions is judged as though the
