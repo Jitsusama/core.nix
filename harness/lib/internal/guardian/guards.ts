@@ -308,6 +308,16 @@ export const GUARDS = {
 		defaultMode: "block",
 		groups: ["send"],
 	}),
+	// Nobody chose to start a cell a need started, so nobody watches what
+	// it spends: a refusal a retry could talk past would be no bound.
+	needCellSpend: declare({
+		name: "need-cell-spend",
+		class: "safety",
+		description:
+			"Refuses the tool calls of a cell a need started once it has spent what such a cell may",
+		defaultMode: "block",
+		groups: ["send"],
+	}),
 	questRecord: declare({
 		name: "quest-record",
 		class: "form",

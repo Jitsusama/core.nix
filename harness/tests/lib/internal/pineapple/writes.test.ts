@@ -1528,6 +1528,27 @@ describe("writeInTool", () => {
 		).toEqual({ action: "mesh_sprout", kind: "start" });
 	});
 
+	// A need no live cell holds starts a cell with nobody's word, so the
+	// send that could is held while a stop holds starts.
+	it("reads a question or a finding sent to a need as a start of agents, and no other send", () => {
+		const send = (input: object) =>
+			writeInTool("mesh_send", input, HERE, TREES);
+		const text = "Who keeps the fonts?";
+
+		expect(send({ to: "need", intent: "question", text })).toEqual({
+			action: "mesh_send to need",
+			kind: "start",
+		});
+		expect(send({ to: "5HJZ8Z, Need", intent: "finding", text })).toEqual({
+			action: "mesh_send to need",
+			kind: "start",
+		});
+		expect(send({ to: "need", intent: "fyi", text })).toBeUndefined();
+		expect(send({ to: "5HJZ8Z", intent: "question", text })).toBeUndefined();
+		expect(send({ to: "#need", intent: "question", text })).toBeUndefined();
+		expect(send({ intent: "question", text })).toBeUndefined();
+	});
+
 	it("sees no write in reading tools", () => {
 		expect(
 			writeInTool("review_see", { action: "diff" }, HERE, TREES),

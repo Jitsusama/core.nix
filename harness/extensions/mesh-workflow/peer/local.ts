@@ -31,6 +31,7 @@ import { confirmEnd } from "../end-hold.ts";
 import { queueJobs } from "../leases.ts";
 import { asksHeldTrue } from "../tools/asks-true.ts";
 import { loggedIn } from "../tools/logged.ts";
+import { startCellFor } from "../tools/need-start.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
@@ -92,6 +93,18 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						}),
+					// Only a worker's node knows which cell asks and tells the cell
+					// it begins that a cell's words started it (tools/need-start.ts).
+					...(workerSocket(m.env) !== undefined
+						? {
+								startForNeed: (asked) =>
+									startCellFor(asked, {
+										dir: m.paths.mesh,
+										cwd: m.ctx?.cwd,
+										env: m.env,
+									}),
+							}
+						: {}),
 					served: (ids) => servedAt(nodeSocket(m.env), ids),
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;

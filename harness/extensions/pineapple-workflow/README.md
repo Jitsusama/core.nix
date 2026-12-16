@@ -36,7 +36,9 @@ writes it reaches:
   `host-release.ts`, `host-take-up.ts`, `host-join.ts`),
   `pi-packages update`, which restarts every host onto the install it
   moves, the quest tool's spawns and a forced `reopen-sessions`, a
-  `subagent` fleet, a `mesh_sprout` and a `review_ask` round. Each is
+  `subagent` fleet, a `mesh_sprout`, a question or finding sent with
+  `mesh_send` to `need`, which starts a cell where no live one holds
+  it, and a `review_ask` round. Each is
   held in the
   usual ways a command runs another: behind a wrapper, through a
   launcher, a terminal or a runner such as `ssh` or `tmux`, in a loop

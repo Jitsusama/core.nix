@@ -143,6 +143,14 @@ export interface NeedRecord extends Omit<NeedAsked, "fromText" | "selves"> {
 	 */
 	readonly stopped?: readonly string[];
 	/**
+	 * Live cells that work on a need counted lost and would take it, none
+	 * of them found by a hub or within the ties walked, the first
+	 * `MOST_FAR` by address: so its asker can name one, and no cell is
+	 * started for work a live one holds. Left out when none does, or when
+	 * the need was found.
+	 */
+	readonly far?: readonly string[];
+	/**
 	 * Words kept that no cell there works on, only ended ones, so the
 	 * asker hears of them however long ago those cells were heard from;
 	 * said for a need found or owned, left out when none.
@@ -201,6 +209,9 @@ export interface Reach {
 	 */
 	readonly stopped?: (address: string) => boolean;
 }
+
+/** The most live cells beyond reach a lost need names. */
+const MOST_FAR = 5;
 
 /** The most ties a need passes along before it counts as lost. */
 export const MOST_HOPS = 3;
@@ -957,7 +968,14 @@ function routeAs(
 	// working on as much of the need the first found wins, as before.
 	const foundFit = best(finds.map(({ fit }) => fit));
 	const found = finds.find(({ fit }) => fit === foundFit);
-	if (found === undefined) return lost();
+	if (found === undefined) {
+		const far = [
+			...new Set(
+				within.flatMap(({ word }) => holders(word).map((cell) => cell.address)),
+			),
+		].sort();
+		return { ...lost(), far: far.slice(0, MOST_FAR) };
+	}
 	if (back !== undefined) return record(found.path, found.fit, new Set());
 	// Routed again as if each cell heard from lately that works on more of
 	// what the asker lacks than the fit found were back, one at a time,
