@@ -145,7 +145,10 @@ import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import { roomShared } from "../../lib/internal/paths.ts";
 import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
-import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
+import {
+	questTempsRoot,
+	questWorkspacesRoot,
+} from "../../lib/internal/quest/workspace/workspace-root.ts";
 import {
 	turnAway,
 	turnedAway,
@@ -612,7 +615,7 @@ async function carriedOut(
 			here: thisMachine(),
 			folder: ctx.sessionManager.getCwd(),
 			loose: places.loose,
-			scratch: scratchOf(questWorkspacesRoot(), quest),
+			scratch: scratchOf(questWorkspacesRoot(), quest, questTempsRoot()),
 		},
 		places.note,
 		async (didntGo) => ({

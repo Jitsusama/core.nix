@@ -354,6 +354,12 @@ export interface FencePlace extends Worktrees {
 	 */
 	readonly share?: OwnFolders;
 	/**
+	 * Where quests' temporary folders lie apart from their scratches, on
+	 * a machine where they do, and this session's quest's own, kept as
+	 * the scratch folders are; its `TMPDIR` link leads there.
+	 */
+	readonly temp?: OwnFolders;
+	/**
 	 * A copy of the system's SSH settings with the files they include
 	 * written in, bound over them (`fence-ssh.ts`): ssh refuses an
 	 * included file its owner doesn't match, and root's files show inside
@@ -606,7 +612,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 			if (exists(path)) args.push("--ro-bind", path, path);
 		}
 		args.push(...questLockArgs(place.runtimeDir, disk));
-		args.push(...questTempArgs(place.runtimeDir, place.scratch));
+		args.push(...questTempArgs(place.runtimeDir, place.scratch, place.temp));
 		args.push(...githubDoorArgs(place.githubDoor));
 		// Read-only: written from outside, unfenced, so nothing inside may
 		// put a link in its place for that write to follow.
@@ -635,6 +641,7 @@ export function fenceArgs(place: FencePlace, disk: Disk = DISK): string[] {
 		...sshArgs(place.home, disk, place.gcloudSsh),
 		...ownArgs(place.scratch, disk),
 		...ownArgs(place.share, disk),
+		...ownArgs(place.temp, disk),
 		// After the quests' folders, whose own is bound writable whole, so a
 		// clone in it keeps its git folder as any other repository does.
 		...gitArgs(place, disk),
@@ -1210,7 +1217,8 @@ function keptBeneath(place: FencePlace, disk: Disk): string[] {
 					homeGits.includes(git) ||
 					homes.some((top) => git.startsWith(`${top}/`)) ||
 					inOthersFolder(place.scratch, git) ||
-					inOthersFolder(place.share, git)
+					inOthersFolder(place.share, git) ||
+					inOthersFolder(place.temp, git)
 				),
 		);
 }
@@ -1510,7 +1518,7 @@ export function nixDoor(
 /**
  * Whether an absolute path lies where the fence keeps pi's own file
  * tools from writing: a read-only path, the runtime folder, another
- * quest's scratch or shared folder, `src` and `world` but the session's own tree
+ * quest's scratch, shared or temporary folder, `src` and `world` but the session's own tree
  * there (its `.git` file aside), the work broker's trees and records
  * but the trees the session may write (their `.git` files aside), a
  * browsed entry of the home folder but the one the session works in, or
@@ -1525,7 +1533,12 @@ export function fenceRefusesWrite(
 	place: FencePlace,
 	disk: Disk = DISK,
 ): boolean {
-	const path = pastQuestTempLink(named, place.runtimeDir, place.scratch);
+	const path = pastQuestTempLink(
+		named,
+		place.runtimeDir,
+		place.scratch,
+		place.temp,
+	);
 	const kept = [
 		...readOnlyPaths(place.home),
 		...(place.runtimeDir ? [place.runtimeDir] : []),
@@ -1552,7 +1565,7 @@ export function fenceRefusesWrite(
 		return true;
 	}
 	if (inBuildersFolder(path)) return true;
-	for (const folders of [place.scratch, place.share]) {
+	for (const folders of [place.scratch, place.share, place.temp]) {
 		if (folders && inside(folders.root)) {
 			return !(folders.own && inside(folders.own));
 		}

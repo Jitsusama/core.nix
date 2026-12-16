@@ -201,8 +201,9 @@ treats the scratch folder and devices as first-class so ad-hoc
 work is never cornered. Writes to a `/dev` node (the
 discard sink, the standard streams) always flow. While a
 quest is loaded, commands run with `TMPDIR` pointing at its
-scratch folder's `tmp/`, and with Go's caches in the scratch
-folder too. Use `$TMPDIR` or `mktemp`, never a path you name
+scratch folder's `tmp/`, or on a cloud room at a folder of the
+quest's own that no group can write, and with Go's caches in
+the scratch folder too. Use `$TMPDIR` or `mktemp`, never a path you name
 in `/tmp`, which is refused with that remedy. Concluding or
 retiring removes the whole scratch folder, so move what's
 worth keeping into `attachments/` first. A write to any

@@ -8,6 +8,7 @@
  * scratch files alone, and extensions do not import one another.
  */
 
+import { resolve } from "node:path";
 import { cacheDir } from "../../paths.ts";
 
 /**
@@ -27,6 +28,27 @@ export function questWorkspacesRoot(): string {
  */
 export function cacheWorkspacesRoot(): string {
 	return cacheDir("quest-workspace");
+}
+
+/**
+ * Where quests' temporary folders live where they lie apart from their
+ * scratches, a folder of the cache's own beside the workspaces, or
+ * nothing where each is its scratch's own `tmp/`.
+ *
+ * They lie apart wherever `PI_QUEST_WORKSPACES` names another store for
+ * the scratches, as a cloud room names the one its node writes. That
+ * store is its node's group's to write, and passes the group on to all
+ * made in it, so the node can pack a scratch at a carry; a temporary
+ * folder is never shared, and a program that asks who else may write
+ * its temporary folder, or any folder above it, refuses one there. On
+ * 16 December 1,593 of one crate's tests failed so in a room's session
+ * and passed on the desktop, where the scratches are the cache's own
+ * and nothing moves.
+ */
+export function questTempsRoot(): string | undefined {
+	const named = process.env.PI_QUEST_WORKSPACES;
+	if (!named || resolve(named) === resolve(cacheWorkspacesRoot())) return;
+	return cacheDir("quest-temp");
 }
 
 /**

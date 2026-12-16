@@ -45,6 +45,7 @@ import {
 	makeScratches,
 	makeShares,
 	questScratch,
+	questTemp,
 } from "../sandbox/quest-folders.ts";
 import {
 	keptOnlyExec,
@@ -734,6 +735,8 @@ function macFenceText(
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	// And every quest's temporary folder, where those lie apart.
+	const temp = questTemp(scratch);
 	// A broker's tree is laid from its root, whichever folder in it the
 	// run starts in, so its .git stays read-only as the fence keeps it.
 	const fencePlace: FencePlace = {
@@ -744,6 +747,7 @@ function macFenceText(
 		...sessionWorktrees(tree ?? folder, undefined, treesRoot),
 		scratch,
 		share,
+		...(temp ? { temp } : {}),
 		...(npmrc ? { npmrc } : {}),
 		docker: dockerHoldsCredentials(home),
 		tempCaches: caches,
@@ -777,6 +781,7 @@ function macFenceText(
 			home: onDisk(real(home)),
 			scratch: asOnDisk(scratch),
 			share: asOnDisk(share),
+			...(temp ? { temp: asOnDisk(temp) } : {}),
 		},
 		place.disk,
 	);

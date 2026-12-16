@@ -38,7 +38,10 @@ import { Type } from "@sinclair/typebox";
 import { resolveLspBackend } from "../../lib/core/lsp/registry.ts";
 import { findProject } from "../../lib/core/verify/project.ts";
 import { runVerify } from "../../lib/core/verify/run.ts";
-import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
+import {
+	questTempsRoot,
+	questWorkspacesRoot,
+} from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { getLastEntry } from "../../lib/internal/session/state.ts";
 import { onTurnBoundary } from "../../lib/internal/session/turn-end.ts";
 import {
@@ -73,10 +76,16 @@ const SYNCABLE = /\.(ts|tsx|js|jsx|mjs|cjs)$/;
 
 /**
  * Whether a file is the work rather than a quest workspace's scratch:
- * clones, labs and evaluations that were never meant to typecheck.
+ * clones, labs and evaluations that were never meant to typecheck, and
+ * a quest's temporary files where those lie apart from its scratch.
  */
 function isTheWork(path: string): boolean {
-	return SYNCABLE.test(path) && !within(questWorkspacesRoot(), path);
+	const temps = questTempsRoot();
+	return (
+		SYNCABLE.test(path) &&
+		!within(questWorkspacesRoot(), path) &&
+		!(temps !== undefined && within(temps, path))
+	);
 }
 
 export default function verificationWorkflow(pi: ExtensionAPI) {

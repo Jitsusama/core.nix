@@ -50,7 +50,12 @@ import {
 	machineGrants,
 	NO_GRANTS,
 } from "./machine-grants.ts";
-import { makeScratches, makeShares, questScratch } from "./quest-folders.ts";
+import {
+	makeScratches,
+	makeShares,
+	questScratch,
+	questTemp,
+} from "./quest-folders.ts";
 import { SANDBOX_NAMES, SANDBOX_VARIABLE, STRICT } from "./sandbox.ts";
 import { brokerTrees, heldWorktrees, lanesOwn } from "./sandbox-trees.ts";
 import { type FileUse, fileReach } from "./strict-rules.ts";
@@ -269,6 +274,7 @@ function fenceRefusal(
 	const trees = brokerTrees(place.env.PI_SESSION_ID);
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
+	const temp = questTemp(scratch);
 	const runtimeDir = fenceRuntimeDir(place.env);
 	const inboxes = steerInboxes(place.env);
 	const mac = place.mac ?? process.platform === "darwin";
@@ -294,6 +300,7 @@ function fenceRefusal(
 		// Made as a command's wrap makes them, so a first write before any
 		// command finds the session's own share its own.
 		share: makeShares(scratch),
+		...(temp ? { temp } : {}),
 		trees,
 		// The repositories the machine names stay kept, as its commands keep
 		// them (sandbox.ts), a served session's too, since a language server's

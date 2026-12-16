@@ -8,7 +8,10 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outside-writes.ts";
 import { questCommandEnvironment } from "../../../../extensions/quest-workflow/scratch.ts";
-import { scratchIn } from "../../../../lib/internal/carry/stays-scratch.ts";
+import {
+	scratchIn,
+	scratchOf,
+} from "../../../../lib/internal/carry/stays-scratch.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
 const QUEST = "QEST-20261210-SCRTCH";
@@ -146,6 +149,65 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			names: [],
 			more: 0,
 			tmp: 1,
+		});
+	});
+
+	// A room names a store for its scratches, so a quest's temporary
+	// folder lies apart from it: a carry takes none of that folder
+	// either, so what it holds is counted where it lies.
+	it("counts what its temporary folder holds where that lies apart, less the cache linked there", async () => {
+		const at = scratch();
+		const temps = folder(made, "temps");
+		written(at, "notes.md");
+		written(temps, `${QUEST}/findings.md`);
+		written(temps, `${QUEST}/run/log.txt`);
+		mkdirSync(join(temps, QUEST, "jiti"));
+		const of = scratchOf(join(at, ".."), QUEST, temps);
+
+		expect(of).toEqual({ quest: QUEST, folder: at, temp: join(temps, QUEST) });
+		expect(await scratchIn(at, QUEST, [], of.temp)).toEqual({
+			quest: QUEST,
+			folder: at,
+			names: [],
+			more: 0,
+			tmp: 0,
+			apart: { folder: join(temps, QUEST), held: 2 },
+		});
+	});
+
+	// Root reads a folder whatever its mode says.
+	it.skipIf(process.getuid?.() === 0)(
+		"names a temporary folder apart that can't be listed, with no count",
+		async () => {
+			const at = scratch();
+			const temp = join(folder(made, "temps"), QUEST);
+			written(temp, "findings.md");
+			chmodSync(temp, 0o000);
+			try {
+				expect(await scratchIn(at, QUEST, [], temp)).toEqual({
+					quest: QUEST,
+					folder: at,
+					names: [],
+					more: 0,
+					tmp: 0,
+					apart: { folder: temp },
+				});
+			} finally {
+				chmodSync(temp, 0o700);
+			}
+		},
+	);
+
+	it("says nothing of a temporary folder apart that holds nothing a session made", async () => {
+		const at = scratch();
+		const temps = folder(made, "temps");
+		written(at, "notes.md");
+		mkdirSync(join(temps, QUEST, "jiti"), { recursive: true });
+
+		expect(await scratchIn(at, QUEST, [], join(temps, QUEST))).toBeUndefined();
+		expect(scratchOf(join(at, ".."), QUEST)).toEqual({
+			quest: QUEST,
+			folder: at,
 		});
 	});
 

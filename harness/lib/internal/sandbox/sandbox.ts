@@ -166,6 +166,7 @@ import {
 	makeScratches,
 	makeShares,
 	questScratch,
+	questTemp,
 } from "./quest-folders.ts";
 import { makeSandboxFolders } from "./sandbox-folders.ts";
 import { quoted, SANDBOXED_COMMAND } from "./sandbox-shell.ts";
@@ -955,6 +956,7 @@ export function wrapFor(
 	makeScratches();
 	const scratch = questScratch(place.env.TMPDIR);
 	const share = makeShares(scratch);
+	const temp = questTemp(scratch);
 	switch (sandbox.kind) {
 		case "none":
 			return sandbox.asked === "strict" ? heldBackCommand : undefined;
@@ -1058,6 +1060,7 @@ export function wrapFor(
 				...worktrees,
 				scratch,
 				share,
+				...(temp ? { temp } : {}),
 				sshConfig: fenceSshConfig(runtimeDir),
 				npmrc: fenceNpmrc(home, runtimeDir),
 				docker: dockerHoldsCredentials(home),

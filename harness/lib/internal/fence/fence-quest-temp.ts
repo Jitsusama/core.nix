@@ -1,8 +1,9 @@
 /**
  * The session's quest's `TMPDIR` link, laid back into the fence's empty
  * runtime folder, so a fenced command's `TMPDIR` leads where it does
- * outside: into its quest's scratch, and nowhere else in the runtime
- * folder.
+ * outside: into its quest's scratch, or to its quest's temporary folder
+ * where those lie apart from the scratches, and nowhere else in the
+ * runtime folder.
  */
 
 import { basename, join } from "node:path";
@@ -22,16 +23,20 @@ const TEMP_FOLDER = "tmp";
  * Where the session's quest's `TMPDIR` link lies in `runtimeDir`, and
  * the folder it leads to, read from the scratch the sandbox already
  * named by the link's name: never from the link itself, which the fence
- * never follows. Undefined for a session on no quest.
+ * never follows. It leads to the quest's own among `temp`, the
+ * temporary folders that lie apart, where the sandbox found one, as the
+ * quest workflow's link does outside. Undefined for a session on no
+ * quest.
  */
 export function questTempLink(
 	runtimeDir: string,
 	scratch: OwnFolders | undefined,
+	temp?: OwnFolders,
 ): { link: string; target: string } | undefined {
 	if (!scratch?.own) return undefined;
 	return {
 		link: join(runtimeDir, `${TEMP_LINK_PREFIX}${basename(scratch.own)}`),
-		target: join(scratch.own, TEMP_FOLDER),
+		target: temp?.own ?? join(scratch.own, TEMP_FOLDER),
 	};
 }
 
@@ -46,14 +51,16 @@ export function questTempLink(
 export function questTempArgs(
 	runtimeDir: string,
 	scratch: OwnFolders | undefined,
+	temp?: OwnFolders,
 ): string[] {
-	const laid = questTempLink(runtimeDir, scratch);
+	const laid = questTempLink(runtimeDir, scratch, temp);
 	return laid ? ["--symlink", laid.target, laid.link] : [];
 }
 
 /**
  * `path` as pi's file tools judge it: a path through the session's own
- * link as the path in its scratch it leads to, since the runtime folder
+ * link as the path it leads to, in its scratch or its temporary folder
+ * apart, since the runtime folder
  * is otherwise closed to them. The link itself stays in the runtime
  * folder, so replacing it is refused as writing there is. This reads
  * the name alone, never where the link leads, so it is safe only beside
@@ -63,8 +70,11 @@ export function pastQuestTempLink(
 	path: string,
 	runtimeDir: string | undefined,
 	scratch: OwnFolders | undefined,
+	temp?: OwnFolders,
 ): string {
-	const laid = runtimeDir ? questTempLink(runtimeDir, scratch) : undefined;
+	const laid = runtimeDir
+		? questTempLink(runtimeDir, scratch, temp)
+		: undefined;
 	if (!laid || !path.startsWith(`${laid.link}/`)) return path;
 	return join(laid.target, path.slice(laid.link.length + 1));
 }
