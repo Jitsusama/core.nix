@@ -46,7 +46,6 @@ import type { Message } from "./message.ts";
 import type { OpenOnQuest } from "./open-on-quest.ts";
 import { flowFile } from "./own-flow.ts";
 import type { OwnReading } from "./own-reading.ts";
-import { SETTLED_OPENS } from "./waiting.ts";
 
 /** The most cells of its web a cell's remains are put to. */
 export const MOST_PUT_TO = 3;
@@ -327,41 +326,69 @@ export function rowLaid(dir: string, session: string): string | undefined {
 }
 
 /**
- * Forget that `session` put its remains and laid its row, as it ends
- * or carries on.
+ * Forget that `session` put its remains and laid its row, and the say
+ * the person gave on it, as it ends or carries on: one say stands for
+ * one end.
  */
 export function dropRemains(dir: string, session: string): void {
 	const file = remainsFile(dir, session);
 	if (file === undefined) return;
 	rmSync(file, { force: true });
 	rmSync(`${file}.row`, { force: true });
+	rmSync(`${file}.said`, { force: true });
+}
+
+/** How the name of every row laid for the person's say opens. */
+const OWN_END_ROW = "ends-unfinished-";
+
+/**
+ * The name of the one row the person has their say from, within a
+ * quest: the cell's own, so two cells ending on one quest lay a row
+ * each, and neither's taking back reads as the other's say.
+ */
+export const rowName = (cell: string) => `${OWN_END_ROW}${cell.toLowerCase()}`;
+
+/**
+ * Whether `id` names such a row. The name is the end's alone: a
+ * session that could say the row again, with a check of its own that
+ * passes, would give itself the person's say.
+ */
+export function isOwnEndRow(id: string): boolean {
+	return id.trim().startsWith(OWN_END_ROW);
 }
 
 /**
- * When the `entries` of a session's branch last hold its being told,
- * from `since` on, that the row named `row` settled by another hand
- * than its own (extensions/mesh-workflow/wait.ts tells a session only
- * of what it did not settle itself), in milliseconds, or nothing where
- * they hold none. That telling is the one sign the person had their
- * say: a row merely gone may have been taken back by a session.
+ * Keep that the person settled the row `session` laid, `at` a UTC
+ * ISO time: their say, kept where it is given (the road their own
+ * answer to a row comes by, extensions/mesh-workflow/wait.ts) and not
+ * where a session hears of it, since a row goes by other hands too
+ * and a session not running when they answered hears nothing.
+ * Whether it was kept.
  */
-export function settledInLog(
-	entries: readonly unknown[],
-	row: string,
-	since: number,
-): number | undefined {
-	let last: number | undefined;
-	for (const entry of entries) {
-		if (!isRecord(entry) || entry.type !== "custom_message") continue;
-		const at =
-			typeof entry.timestamp === "string"
-				? Date.parse(entry.timestamp)
-				: Number.NaN;
-		const said = typeof entry.content === "string" ? entry.content : "";
-		if (!(at >= since) || !said.startsWith(SETTLED_OPENS)) continue;
-		if (said.includes(`${row} (`)) last = Math.max(last ?? at, at);
+export function keepSaid(dir: string, session: string, at: string): boolean {
+	const file = remainsFile(dir, session);
+	if (file === undefined) return false;
+	try {
+		mkdirSync(join(dir, "remains"), { recursive: true });
+		writeFileSync(`${file}.said`, `${at}\n`);
+		return true;
+	} catch {
+		// Unkept, their answer is not taken and the row still waits.
+		return false;
 	}
-	return last;
+}
+
+/** When the person gave `session` their say, in milliseconds, or nothing. */
+export function saidAt(dir: string, session: string): number | undefined {
+	const file = remainsFile(dir, session);
+	if (file === undefined) return undefined;
+	try {
+		const at = Date.parse(readFileSync(`${file}.said`, "utf8").trim());
+		return Number.isNaN(at) ? undefined : at;
+	} catch {
+		// None given.
+		return undefined;
+	}
 }
 
 /**

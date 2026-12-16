@@ -7,7 +7,7 @@
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { settledText } from "../../../extensions/mesh-workflow/wait.ts";
+import { answerToDo } from "../../../extensions/mesh-workflow/wait.ts";
 import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { isRemainsSaid } from "../../../lib/mesh/remains.ts";
 import { settleWaiting, waitingOf } from "../../../lib/mesh/waiting.ts";
@@ -41,11 +41,13 @@ async function ending(env?: Parameters<typeof startSession>[0]) {
 	fixture.paths = { ...fixture.paths, waiting: join(fixture.root, "waiting") };
 	const quits: number[] = [];
 	const log: unknown[] = [];
-	const words = { pending: false };
+	const words = { pending: false, typed: "" };
 	const started = await startSession(env);
 	const ctx = {
 		shutdown: () => quits.push(Date.now()),
 		hasPendingMessages: () => words.pending,
+		hasUI: true,
+		ui: { getEditorText: () => words.typed, notify: () => undefined },
 		sessionManager: { getSessionId: () => session, getBranch: () => log },
 	};
 	const end = async (params: Record<string, unknown> = {}) =>
@@ -60,7 +62,10 @@ async function ending(env?: Parameters<typeof startSession>[0]) {
 					ctx,
 				)
 		)?.content[0]?.text ?? "";
-	return { ...started, end, quits, log, words };
+	const wait = async (params: Record<string, unknown>) =>
+		(await started.tools.get("mesh_wait")?.execute("wait", params))?.content[0]
+			?.text ?? "";
+	return { ...started, end, wait, quits, log, words };
 }
 
 /** Every line the machine's fallow record holds of today. */
@@ -166,31 +171,56 @@ describe("a session ending itself over the mesh", () => {
 		expect(sentOut().filter((one) => isRemainsSaid(one.text))).toEqual([]);
 	});
 
-	it("takes the row's going as their say only once it is told they settled it", async () => {
+	it("takes only the person's own answer to the row as their say", async () => {
 		onQuest();
 		// A node that knows this cell alone: its need is asked, and lost.
-		const { end, fire, quits, log } = await ending(await node([asker], []));
+		const { end, wait, fire, quits } = await ending(await node([asker], []));
+		const folder = fixture.paths.waiting ?? "";
+		const rowNow = () => waitingOf(folder, QUEST).find((one) => one.id === ROW);
 		const undelivered = "The ferry timetable page you asked for is not live.";
 		await end({ undelivered });
-		const row = waitingOf(fixture.paths.waiting ?? "", QUEST);
 
-		// The row goes by a hand the session hears nothing of: no say.
-		settleWaiting(fixture.paths.waiting ?? "", QUEST, ROW);
+		// The row goes by a hand that is not theirs: no say.
+		settleWaiting(folder, QUEST, ROW);
 		expect(await end()).toMatch(/^Nothing ended: the row .* is gone/u);
 		await end({ undelivered });
 
-		// It goes again, and this time the session is told they cleared it.
-		settleWaiting(fixture.paths.waiting ?? "", QUEST, ROW);
-		log.push({
-			type: "custom_message",
-			customType: "mesh",
-			timestamp: new Date().toISOString(),
-			content: settledText(row),
+		// The session can't say the row again with a check that passes,
+		// nor settle it by the tool: the name is the end's alone.
+		const again = await wait({
+			id: ROW,
+			title: "A check of its own",
+			why: "It would settle by itself",
+			steps: ["Nothing"],
+			doneWhen: { check: "true" },
 		});
-		const last = await end();
+		expect(again).toMatch(/^Nothing was kept: /u);
+		expect(await wait({ id: ROW, done: true })).toMatch(/^Nothing was kept: /u);
+		expect(rowNow()?.doneWhen).toEqual({ by: "person" });
+		expect(await end()).toMatch(/still waits on the person/u);
+
+		// A machine's finding is no word of theirs on it.
+		const theirs = {
+			folder,
+			quest: () => QUEST,
+			window: () => undefined,
+			owner: () => ({ session, address: "7M6JKG" }),
+		};
+		const answer = (from: string) =>
+			answerToDo(theirs, {
+				want: `to-do:${QUEST}:${ROW}`,
+				given: { value: "done" },
+				raised: rowNow()?.said,
+				from,
+			});
+		expect(answer("machine"), "a machine settles no say").toBe(false);
+		expect(answer("joel"), "their own answer is taken").toBe(true);
+		expect(rowNow(), "their answer settled the row").toBeUndefined();
+
+		const last = await end({ undone: ["The east route is unchecked."] });
 
 		// No cell is live and no cell works on its quest's title: its
-		// Journey holds what it left.
+		// Journey holds what it left, in its own words.
 		expect(last).toContain("closes once this turn ends");
 		await fire("agent_end");
 		await expect.poll(() => quits.length).toBe(1);
@@ -201,6 +231,60 @@ describe("a session ending itself over the mesh", () => {
 			his_say: 1,
 		});
 		expect(journey()).toContain("7M6JKG ended itself with the work unfinished");
+		expect(journey()).toContain("The east route is unchecked.");
+	});
+
+	it("takes back an end made earlier in the turn when it is asked again", async () => {
+		onQuest();
+		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+		const { end, fire, quits } = await ending();
+		await end();
+		const put = sentOut().find((one) => isRemainsSaid(one.text));
+		fromElsewhere({
+			from: "5GV2AH",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			text: "Taken.",
+			re: put?.id ?? "",
+		});
+		expect(await end()).toContain("closes once this turn ends");
+
+		// Asked again before its turn is over, it answers anew, and the
+		// close the earlier answer left is gone with it.
+		expect(await end()).toMatch(/^Nothing ended yet: /u);
+		await fire("agent_end");
+
+		await expect
+			.poll(() => fallow().map((line) => line.kind))
+			.toEqual(["end", "carried-on"]);
+		expect(quits, "an end taken back quits nothing").toEqual([]);
+	});
+
+	it("carries on where a line was being typed to it as its turn ended", async () => {
+		onQuest();
+		cellIn("session-a", "5GV2AH", ["#quest/5gv2ah"]);
+		const { end, fire, quits, words } = await ending();
+		await end();
+		const put = sentOut().find((one) => isRemainsSaid(one.text));
+		fromElsewhere({
+			from: "5GV2AH",
+			to: ["@7M6JKG"],
+			intent: "fyi",
+			text: "Taken.",
+			re: put?.id ?? "",
+		});
+		await end();
+
+		words.typed = "wait, before you";
+		await fire("agent_end");
+
+		await expect
+			.poll(() => fallow().at(-1))
+			.toMatchObject({
+				kind: "carried-on",
+				why: "a line was being typed to it",
+			});
+		expect(quits, "a session being typed to never quits").toEqual([]);
 	});
 
 	it("carries on where words reached it before its turn was over, and says so", async () => {

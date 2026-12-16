@@ -329,6 +329,8 @@ describe("a cell with a web ending itself", () => {
 			"put to HARBOR, KESTRL and OSPREY, and none answered in two hours",
 		);
 		expect(said).toContain("as a need");
+		// No cell took them, so its quest's Journey holds its words.
+		expect(seen.journal.at(-1)).toContain("Item 4 stands half written.");
 	});
 
 	it("ends nothing where its remains could not be sent", async () => {

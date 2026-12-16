@@ -56,14 +56,14 @@ import {
 	keepRowLaid,
 	MOST_PUT_TO,
 	ownLines,
-	REMAINS_GOOD_MS,
 	type Remains,
 	type RemainsKept,
 	remainsKept,
 	remainsSaid,
 	remainsStand,
 	rowLaid,
-	settledInLog,
+	rowName,
+	saidAt,
 	takenBy,
 	UNTAKEN_AFTER_MS,
 } from "../../../lib/mesh/remains.ts";
@@ -185,7 +185,7 @@ const UNDELIVERED_ASK =
  * Whether the person had their say, or what the call answers while it
  * is still to come. A row once laid is theirs to settle whatever the
  * web has become since, and one that is gone with no word that they
- * settled it is laid anew: a row a session takes back is no say.
+ * settled it is laid anew: a row gone by another hand is no say.
  */
 async function hisSay(
 	own: OwnEnding,
@@ -205,7 +205,7 @@ async function hisSay(
 				waits: `Nothing ended: the row laid for the person's say at ${clock(Date.parse(laid))} still waits on the person, and it holds this session. Ask them nothing more; end the turn, and call mesh_end again once this session is told they settled it.`,
 			};
 		}
-		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and nothing this session was told in the last day says they settled it: a row a session takes back is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
+		why = `the row laid for the person's say at ${clock(Date.parse(laid))} is gone, and no answer of their own to it is kept: a row that went by another hand is no say of theirs, nor is a say given for an end it did not then make, so it is laid anew.`;
 	}
 	const undelivered = params.undelivered?.trim() ?? "";
 	if (undelivered === "") {
@@ -223,7 +223,7 @@ async function hisSay(
 		};
 	}
 	return {
-		waits: `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more and never settle it yourself, since a row a session takes back is no say of theirs and is laid anew. End the turn, and call mesh_end again once this session is told they settled it.`,
+		waits: `Nothing ended: the person has their say first, and one row for it is laid. ${row.said} It holds this session: ask them nothing more and never settle it yourself, since a row that goes by any hand but theirs is no say of theirs and is laid anew. End the turn, and call mesh_end again, with what it learnt and leaves undone, once this session is told they settled it.`,
 	};
 }
 
@@ -383,15 +383,22 @@ export async function ownEnd(
 	own: OwnEnding,
 	params: OwnEndParams,
 ): Promise<string> {
+	// An end made earlier in this turn is taken back with its close:
+	// this call says anew whether the session ends, and a close left
+	// standing would quit a session just answered that nothing ended.
+	if (endedLately(own.dir, own.session, own.now())) {
+		own.stay();
+		carriedOn(
+			own,
+			params.carryOn
+				? "it said it carries on before its turn was over"
+				: "it was asked to end again before its turn was over",
+		);
+	}
 	if (params.carryOn) {
 		const laid = rowLaid(own.dir, own.session) !== undefined;
 		if (laid) own.row.settle();
 		dropRemains(own.dir, own.session);
-		// An end made earlier in this turn is taken back with its close.
-		if (endedLately(own.dir, own.session, own.now())) {
-			own.stay();
-			carriedOn(own, "it said it carries on before its turn was over");
-		}
 		return `Nothing ended: this session carries on, and what it kept of its remains is forgotten${laid ? "; the row laid for the person's say is taken back" : ""}.`;
 	}
 	const by = `mesh_end from ${own.cell}, of itself`;
@@ -421,8 +428,16 @@ export async function ownEnd(
 	const where = whereSaid(went);
 	if (kept !== undefined) {
 		const undone = ownLines(params.undone);
+		// Remains no cell took are held whole, as they were put: a later
+		// call need not say its words again, and they are nowhere else.
+		const left =
+			taker === undefined
+				? ` Its remains, as it put them: ${kept.said}`
+				: undone.length > 0
+					? ` Left undone, in its words: ${undone.join(" | ")}`
+					: "";
 		const journaled = own.journal(
-			`Its cell ${own.cell} ended itself with the work unfinished. ${where}${undone.length > 0 ? ` Left undone, in its words: ${undone.join(" | ")}` : ""}`,
+			`Its cell ${own.cell} ended itself with the work unfinished. ${where}${left}`,
 		);
 		// Remains no cell took and no Journey holds would be nowhere.
 		if (!journaled && taker === undefined) {
@@ -434,13 +449,6 @@ export async function ownEnd(
 	own.close(by);
 	return `This session closes once this turn ends; nothing is signalled and nobody ended it but itself. ${where} ${ownWordsLine(params)}`;
 }
-
-/**
- * The name of the one row the person has their say from, within a
- * quest: the cell's own, so two cells ending on one quest lay a row
- * each, and neither's taking back reads as the other's say.
- */
-const rowName = (cell: string) => `ends-unfinished-${cell.toLowerCase()}`;
 
 /** What sending `text` from this session came to. */
 async function putFrom(
@@ -470,15 +478,11 @@ async function putFrom(
 }
 
 /**
- * The one row the person has their say from, as this session lays it;
- * `log` gives the entries of its branch, where it was told what
- * settled.
+ * The one row the person has their say from, as this session lays it.
+ * Their say is read from where their own answer keeps it (wait.ts),
+ * never from the row being gone or the session being told it settled.
  */
-function rowOf(
-	at: Local,
-	quest: string | undefined,
-	log: () => readonly unknown[],
-): OwnEnding["row"] {
+function rowOf(at: Local, quest: string | undefined): OwnEnding["row"] {
 	const waiting = at.waiting;
 	const row = rowName(at.peer.signature);
 	const told = async (outcome: ReturnType<typeof waitOnPerson>) => {
@@ -503,9 +507,9 @@ function rowOf(
 			// Rows that can't be read may hold it: it waits.
 			const items = waitingKnown(waiting.folder, quest);
 			if (items?.some((item) => item.id === row) ?? true) return "waits";
-			const settled = settledInLog(log(), row, since);
-			// A say given more than a day ago was for an end it didn't make.
-			return settled !== undefined && now - settled < REMAINS_GOOD_MS
+			// A say from before the row was laid was for another end.
+			const said = saidAt(flowFolder(), at.peer.session);
+			return said !== undefined && said >= since && said <= now
 				? "settled"
 				: "gone";
 		},
@@ -533,6 +537,12 @@ function rowOf(
 				at.onARoom === true,
 			);
 			const word = await told(outcome);
+			// A row written that nobody reads is taken back, so it neither
+			// holds this session nor stands for them to find with no end.
+			if (outcome.written && !word.read) {
+				waitOnPerson(waiting, { id: row, done: true });
+				sayToDos(waiting, at.peer);
+			}
 			return { kept: outcome.written && word.read, said: word.said };
 		},
 		settle: () => {
@@ -548,15 +558,12 @@ function rowOf(
 /**
  * What this session's own end reads and does, from the mesh it is on:
  * its record and its web as they stand now, and `closing` to end it
- * once its turn is over or to take that back, with the entries of its
- * branch. `starter` names the cell its node says started it, which a
+ * once its turn is over or to take that back. `starter` names the cell its node says started it, which a
  * quest another cell started keeps no word of.
  */
 export async function endingOf(
 	at: Local,
-	closing: Pick<OwnEnding, "close" | "stay"> & {
-		log(): readonly unknown[];
-	},
+	closing: Pick<OwnEnding, "close" | "stay">,
 	starter: () => Promise<string | undefined> = () => starterOf(workerSocket()),
 ): Promise<OwnEnding> {
 	const quest = at.waiting?.quest();
@@ -600,7 +607,7 @@ export async function endingOf(
 				.filter((id) => !(Number.parseInt(id, 10) < since))
 				.flatMap((id) => at.transport.read(id) ?? []),
 		put: (to, text) => putFrom(at, to, text, left?.title),
-		row: rowOf(at, quest, closing.log),
+		row: rowOf(at, quest),
 		journal: (line) =>
 			left?.dir !== undefined && appendJourneyByPath(left.dir, line),
 		close: closing.close,

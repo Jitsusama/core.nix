@@ -208,10 +208,10 @@ Pieces, so a change to one piece touches that piece's note.
     to have reached them, or names nobody and no cell is live on
     its mission, one row is laid for their say and the session
     waits on it. The row is the cell's own
-    (`ends-unfinished-<address>`), and their say is the session
-    being told, within a day, that another hand than its own
-    settled it: a row that is only gone is no say and is laid
-    anew. On a cloud machine it counts as laid only where the
+    (`ends-unfinished-<address>`, a name mesh_wait refuses), and
+    their say is their own answer to it, kept as it is taken
+    (`wait.ts`): a row gone by any other hand is no say and is
+    laid anew, and one say stands for one end. On a cloud machine it counts as laid only where the
     steward's relay reached. Then its remains (what its quest holds open by
     kind, and its own words of what it learnt and leaves undone)
     go as one question to the cells live on its mission, three at

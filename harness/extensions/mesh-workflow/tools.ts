@@ -118,7 +118,7 @@ import {
 	sproutTool,
 } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
-import { sayToDos, waitOnPerson } from "./wait.ts";
+import { sayToDos, waitAsked } from "./wait.ts";
 
 export type { Local } from "./tools/local.ts";
 
@@ -454,13 +454,13 @@ export function registerTools(
 				Type.Boolean({ description: "It no longer waits: settles the item" }),
 			),
 		}),
-		execute: using(async (at, params: Parameters<typeof waitOnPerson>[1]) => {
+		execute: using(async (at, params: Parameters<typeof waitAsked>[1]) => {
 			if (!at.waiting) {
 				return answer(
 					"Nothing was kept: this pi keeps no folder for what waits on the person.",
 				);
 			}
-			const outcome = waitOnPerson(at.waiting, params, at.onARoom === true);
+			const outcome = waitAsked(at.waiting, params, at.onARoom === true);
 			if (outcome.written) sayToDos(at.waiting, at.peer);
 			const told = await waitTold(at, outcome);
 			// No launcher reads such a machine: only the steward's line reaches.

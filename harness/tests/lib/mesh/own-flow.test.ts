@@ -354,14 +354,33 @@ describe("what a session's log says of its flow", () => {
 		expect(flowInLog([])).toEqual({ lastAt: undefined, told: 0 });
 	});
 
-	it("takes the newest entry's time, whatever wrote it", () => {
+	it("takes the time of the newest message, never of a note the harness keeps", () => {
 		expect(
 			flowInLog([
 				user("go", "2026-12-15T01:00:00.000Z"),
 				assistant("2026-12-15T01:05:00.000Z"),
+				// A reload's note and the like: nobody's word and no work.
 				{ type: "custom", timestamp: "2026-12-15T01:06:00.000Z" },
+				{
+					type: "custom_message",
+					customType: "loaded",
+					timestamp: "2026-12-15T01:07:00.000Z",
+				},
 			]),
-		).toEqual({ lastAt: Date.parse("2026-12-15T01:06:00.000Z"), told: 0 });
+		).toEqual({ lastAt: Date.parse("2026-12-15T01:05:00.000Z"), told: 0 });
+	});
+
+	it("takes the time of a peer's word that came after its last turn", () => {
+		expect(
+			flowInLog([
+				assistant("2026-12-15T01:05:00.000Z"),
+				{
+					type: "custom_message",
+					customType: "mesh",
+					timestamp: "2026-12-15T01:09:00.000Z",
+				},
+			]),
+		).toEqual({ lastAt: Date.parse("2026-12-15T01:09:00.000Z"), told: 0 });
 	});
 
 	it("counts the flow readings since anything came from outside", () => {

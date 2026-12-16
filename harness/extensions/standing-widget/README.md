@@ -144,8 +144,8 @@ left Landed naming the change before.
   starts; the reading names `mesh_end` on the session's own address
   (mesh-workflow) as how it ends itself, and orders nothing.
   - Flow is read from the session's own log: the time of its newest
-    entry, a person's line, a message that started a turn or a turn
-    of its own. So a session that works is never told, and one
+    message, a person's line, a peer's word or a turn of its own,
+    never a note the harness keeps for itself. So a session that works is never told, and one
     parked has no process and is never woken to be.
   - The stretch is a day, or the whole hours its quest's README
     states as `fallow-after` (1 to 720), and none for a mission that

@@ -60,12 +60,13 @@ export type AfterTurn = (run: () => Promise<unknown>) => void;
 export type EndParams = { readonly peer: string } & OwnEndParams;
 
 /**
- * What a session's own end needs of its pi context: its close, whether
- * words wait to be read, and the entries of its branch.
+ * What a session's own end needs of its pi context: its close, and
+ * whether words wait to be read or a line is being typed to it.
  */
 export type OwnContext = Ending & {
 	hasPendingMessages?(): boolean;
-	readonly sessionManager: { getBranch?(): readonly unknown[] };
+	readonly hasUI?: boolean;
+	readonly ui?: { getEditorText?(): string };
 };
 
 export async function end(
@@ -191,10 +192,16 @@ async function endSelf(
 			if (ctx?.hasPendingMessages?.()) {
 				return stays("words came to it before its turn was over");
 			}
+			if (ctx?.hasUI && ctx.ui?.getEditorText?.().trim()) {
+				return stays("a line was being typed to it");
+			}
 			try {
-				if (at.endProcess) return await at.endProcess(target.owner, by);
-				if (plain && ctx) return endConversation(ctx, by);
-				return await endByOwner(target.owner, by);
+				if (plain && ctx && !at.endProcess) return endConversation(ctx, by);
+				const how = await (at.endProcess ?? endByOwner)(target.owner, by);
+				// A host's close that answers anything but ended throws
+				// nothing, and a record saying it went would be wrong.
+				if (how !== "ended") stays("its close is not known to have landed");
+				return how;
 			} catch (error) {
 				stays("its close failed");
 				throw error;
@@ -204,7 +211,6 @@ async function endSelf(
 		close,
 		// A no-op in the close's place takes it back.
 		stay: () => afterTurn(async () => undefined),
-		log: () => ctx?.sessionManager.getBranch?.() ?? [],
 	});
 	return answer(await ownEnd(ending.own, params));
 }

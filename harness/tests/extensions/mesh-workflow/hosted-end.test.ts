@@ -1,6 +1,12 @@
 /** An orchestrator in one host ends the conversations of its quest, and only those. */
 
-import { appendFileSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	readFileSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { expect, it, vi } from "vitest";
@@ -18,6 +24,7 @@ import {
 	takeBackQuit,
 } from "../../../lib/internal/session/quit-asker.ts";
 import { createBoard } from "../../../lib/mesh/lease.ts";
+import { flowFile, flowFolder } from "../../../lib/mesh/own-flow.ts";
 import { localPeer, type Surroundings } from "../../../lib/mesh/peer.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
@@ -118,6 +125,38 @@ it("lets a hosted session end its own conversation once its turn ends, orchestra
 	expect(whys, "the host's close says it ended itself").toEqual([
 		"alpha-AAAAAAAA: closed, asked by mesh_end from AAAAAAAA, of itself",
 	]);
+	self.dispose();
+});
+
+it("says a hosted session carried on where its host's close is not known to have landed", async () => {
+	const { host } = await inHost();
+	const a = await peer("alpha-AAAAAAAA");
+	const presences = createPresences(join(hosted.paths.mesh, "presence"));
+	const { self, end, turnEnds } = orchestrator(
+		a.ctx.cwd,
+		presences,
+		{ endProcess: async () => "unsure" },
+		undefined,
+		{
+			owner: host.owner,
+			hosted: { host: host.key, conversation: "alpha-AAAAAAAA" },
+		},
+	);
+	const kept = () =>
+		readFileSync(flowFile(flowFolder(), new Date().toISOString()), "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line) as { kind: string; why?: string });
+
+	expect(await end("AAAAAAAA")).toContain("closes once this turn ends");
+	turnEnds();
+
+	await vi.waitFor(() =>
+		expect(kept().at(-1)).toMatchObject({
+			kind: "carried-on",
+			why: "its close is not known to have landed",
+		}),
+	);
 	self.dispose();
 });
 

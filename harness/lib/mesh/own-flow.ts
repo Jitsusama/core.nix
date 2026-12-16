@@ -334,7 +334,7 @@ export function ownFlowSaid(flow: OwnFlow): string {
 		holdsSaid(flow.holds),
 		webSaid(flow.web),
 		`Things its quest's record holds open: ${whole(flow.open)}.`,
-		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address, which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
+		"What it does on reading this is its own. A cell that still has work does it, or names what it waits on. A cell that has none ends itself with mesh_end on its own address (tool_search declares it where it is not yet), which first puts what it holds to the cells live on its mission, or to the network as a need where none is. Answer from what this session holds; run no search.",
 	].join("\n");
 }
 
@@ -468,7 +468,10 @@ const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
 
 /**
  * What the `entries` of a session's branch say of its flow: when the
- * newest was written, and how many flow readings stand after the last
+ * newest message or word that brings work was written (never a note
+ * the harness keeps for itself, as a reload's, which would start a
+ * starving session's stretch again with nothing having reached it),
+ * and how many flow readings stand after the last
  * thing written to it from outside, which is any user's message that
  * is no flow reading (a line of the person's, or a turn the harness
  * started) and any custom message that brings work, as a peer's word
@@ -481,7 +484,11 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 	for (let at = entries.length - 1; at >= 0; at--) {
 		const entry = entries[at];
 		if (!isRecord(entry)) continue;
-		if (lastAt === undefined && typeof entry.timestamp === "string") {
+		const flows =
+			entry.type === "message" ||
+			(entry.type === "custom_message" &&
+				BRINGS_WORK.has(String(entry.customType)));
+		if (flows && lastAt === undefined && typeof entry.timestamp === "string") {
 			const stamped = Date.parse(entry.timestamp);
 			if (Number.isFinite(stamped)) lastAt = stamped;
 		}

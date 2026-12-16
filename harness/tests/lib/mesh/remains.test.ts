@@ -18,21 +18,23 @@ import {
 	endedLately,
 	endLine,
 	hisSayFirst,
+	isOwnEndRow,
 	isRemainsSaid,
 	isUnansweredSaid,
 	keepRemains,
 	keepRowLaid,
+	keepSaid,
 	type Remains,
 	type RemainsKept,
 	remainsKept,
 	remainsSaid,
 	remainsStand,
 	rowLaid,
-	settledInLog,
+	rowName,
+	saidAt,
 	takenBy,
 	unansweredSaid,
 } from "../../../lib/mesh/remains.ts";
-import { SETTLED_OPENS } from "../../../lib/mesh/waiting.ts";
 
 const REMAINS: Remains = {
 	cell: "SKIFF1",
@@ -273,49 +275,41 @@ describe("who took a cell's remains up", () => {
 	});
 });
 
-describe("whether the person settled their row", () => {
-	const ROW = "ends-unfinished-skiff1";
-	const told = (at: string, text: string, type = "custom_message") => ({
-		type,
-		customType: "mesh",
-		timestamp: at,
-		content: text,
-	});
-	const SETTLED = `${SETTLED_OPENS}${ROW} (A session means to stop). The person cleared it.`;
-	const SINCE = Date.parse("2026-12-16T05:00:00Z");
+describe("the person's own say on their row", () => {
+	it("is kept by when they gave it, and goes with the remains", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
 
-	it("is read from the session being told so after the row was laid, by when", () => {
+		expect(saidAt(dir, "the-session")).toBeUndefined();
 		expect(
-			settledInLog(
-				[told("2026-12-16T05:30:00.000Z", SETTLED), { type: "message" }],
-				ROW,
-				SINCE,
-			),
-		).toBe(Date.parse("2026-12-16T05:30:00Z"));
+			keepSaid(dir, "the-session", "2026-12-16T05:30:00.000Z"),
+			"their say is kept",
+		).toBe(true);
+		expect(saidAt(dir, "the-session")).toBe(Date.parse("2026-12-16T05:30:00Z"));
+		expect(saidAt(dir, "another-session")).toBeUndefined();
+
+		// One say stands for one end: it goes as the session ends or
+		// carries on, so a later end asks them anew.
+		dropRemains(dir, "the-session");
+		expect(saidAt(dir, "the-session")).toBeUndefined();
 	});
 
-	it.each<[string, unknown]>([
-		[
-			"a telling from before it was laid",
-			told("2026-12-16T04:59:00.000Z", SETTLED),
-		],
-		[
-			"another row's settling",
-			told(
-				"2026-12-16T05:30:00.000Z",
-				`${SETTLED_OPENS}ends-unfinished-tern22 (x).`,
-			),
-		],
-		[
-			"the words in a message of its own",
-			told("2026-12-16T05:30:00.000Z", SETTLED, "message"),
-		],
-		[
-			"words that only quote the telling",
-			told("2026-12-16T05:30:00.000Z", `He said: ${SETTLED}`),
-		],
-	])("is not read from %s", (_what, entry) => {
-		expect(settledInLog([entry], ROW, SINCE)).toBeUndefined();
+	it("is not kept for a session whose name is no file's", () => {
+		const dir = mkdtempSync(join(tmpdir(), "remains-"));
+		made.push(dir);
+
+		expect(
+			keepSaid(dir, "../elsewhere", "2026-12-16T05:30:00.000Z"),
+			"no say is kept outside the folder",
+		).toBe(false);
+	});
+
+	it("names the row by its cell under the opening no other item may take", () => {
+		expect(rowName("SKIFF1")).toBe("ends-unfinished-skiff1");
+		expect(isOwnEndRow(" ends-unfinished-skiff1"), "a row's own name").toBe(
+			true,
+		);
+		expect(isOwnEndRow("eero-login"), "another item's name").toBe(false);
 	});
 });
 
