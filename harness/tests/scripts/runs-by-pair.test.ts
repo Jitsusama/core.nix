@@ -98,6 +98,7 @@ describe("the runs one machine asked of another", () => {
 			{
 				from: "skiff",
 				on: "tern",
+				through: "",
 				began: 5,
 				acts: 1,
 				ok: 1,
@@ -111,6 +112,7 @@ describe("the runs one machine asked of another", () => {
 			{
 				from: "skiff",
 				on: "a made machine",
+				through: "",
 				began: 3,
 				acts: 0,
 				ok: 2,
@@ -124,6 +126,7 @@ describe("the runs one machine asked of another", () => {
 			{
 				from: "skiff",
 				on: "skiff",
+				through: "",
 				began: 1,
 				acts: 0,
 				ok: 0,
@@ -139,6 +142,46 @@ describe("the runs one machine asked of another", () => {
 			['tern refused the run: tern declares no act named "…"', 1],
 		]);
 		expect(unread).toBe(1);
+	});
+
+	// Joel, 4 December 2026: "mycelium cannot be a hub and spoke". A
+	// worker's run of a machine its node can't reach is asked through
+	// the machine that made it, and how much goes that way is counted.
+	it("counts a run that went through a third machine apart from the pair's direct ones", () => {
+		const direct = began(1, "skiff", "gull");
+		const asked = began(2, "skiff", "gull", { through: "kestrel" });
+		const placed = began(3, MADE, "gull", { run: "kestrel.41" });
+		const byMade = began(4, "skiff", "tern", { run: `${MADE}.42` });
+		const record = [
+			direct.line,
+			asked.line,
+			placed.line,
+			byMade.line,
+			ended("kestrel.41", { Exited: 0 }),
+		];
+
+		const tally = runsByPair(record, DAY, NEXT);
+
+		expect(
+			tally.rows.map((row) => [
+				row.from,
+				row.on,
+				row.through,
+				row.began,
+				row.ok,
+			]),
+		).toEqual([
+			["a made machine", "gull", "kestrel", 1, 1],
+			["skiff", "gull", "", 1, 0],
+			["skiff", "gull", "kestrel", 1, 0],
+			["skiff", "tern", "a made machine", 1, 0],
+		]);
+		const section = formatRuns({ ...tally, refused: new Map() }, "2026-12-15");
+		expect(section).toContain("| From | On | Through | Began |");
+		expect(section).toContain("| skiff | gull | kestrel | 1 | 0 |");
+		expect(section).toContain(
+			"Through a third machine: 3 of the 4 that began; the rest went direct.",
+		);
 	});
 
 	it("says a machine made by number as one, and keeps every other name", () => {
@@ -190,7 +233,10 @@ describe("the runs one machine asked of another", () => {
 		);
 
 		expect(section).toContain("## Runs Across Machines, 2026-12-15");
-		expect(section).toContain("| skiff | a made machine | 1 | 1 | 0 |");
+		expect(section).toContain("| skiff | a made machine |  | 1 | 1 | 0 |");
+		expect(section).toContain(
+			"Through a third machine: 0 of the 1 that began; the rest went direct.",
+		);
 		expect(section).toContain("Began and failed, by reason: none.");
 		expect(section).toContain("- 1: nowhere: no machine takes it");
 		expect(section).toContain("Known wrong: only this machine's record");
