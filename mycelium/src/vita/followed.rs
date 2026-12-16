@@ -86,6 +86,35 @@ pub fn follow(
     Ok(crate::kept::latest(folder, NOW_FILE, count).err())
 }
 
+/// How many days of its lines a follower keeps, the day it is counting
+/// in among them: a line a minute is megabytes a day and nothing else
+/// takes a day's file away, and a fortnight is more than any reader of
+/// a day goes back.
+pub const DAYS_KEPT: i32 = 14;
+
+/// Takes away the days of lines in `folder` older than the
+/// [`DAYS_KEPT`] that end on the day `count` was read, answering how
+/// many files went; and none, without a look, where that day is `last`,
+/// the day it was last asked on, which it then keeps. So a follower
+/// looks as it starts and once as each day begins, never each minute,
+/// and one that can't take a file away says so once a day.
+///
+/// # Errors
+///
+/// When the folder can't be read or a file can't be taken away.
+pub fn forget(
+    folder: &Path,
+    count: &Value,
+    last: &mut Option<jiff::civil::Date>,
+) -> io::Result<usize> {
+    let day = day_of(count);
+    let Some(of) = day.filter(|_| day != *last) else {
+        return Ok(0);
+    };
+    *last = day;
+    crate::kept::forget(folder, of, DAYS_KEPT)
+}
+
 /// The day `count` was read, by the clock every machine shares.
 pub(super) fn day_of(count: &Value) -> Option<jiff::civil::Date> {
     let at: jiff::Timestamp = count["at"].as_str()?.parse().ok()?;

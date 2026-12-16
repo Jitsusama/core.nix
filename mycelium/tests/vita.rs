@@ -12,44 +12,27 @@ use serde_json::{Value, json};
 
 mod one_line;
 mod socket_home;
+mod vita_asked;
 mod vita_node;
 
 use one_line::line;
 use socket_home::home;
+use vita_asked::asked;
 use vita_node::{Held, stand_in};
 
 /// What `mycelium vita` and `words` did, asked of the node at `socket`.
 fn vita(home: &Path, socket: &Path, words: &[&str]) -> (Output, String) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
-        .args(["--realm", "work", "--socket"])
-        .arg(socket)
-        .arg("vita")
-        .args(words)
-        .env("HOME", home)
-        .env("XDG_RUNTIME_DIR", home)
-        .env("XDG_STATE_HOME", home)
-        .env("COLUMNS", "100")
-        .env_remove("AGENTS_RUNTIME_DIR")
-        // No worker socket of the session running the tests, as one on
-        // a worker is told.
-        .env_remove("MYCELIUM_WORKER_SOCKET")
-        .stdin(Stdio::null())
-        .output()
-        .expect("mycelium runs");
+    let ran = asked(home, socket, words).output().expect("mycelium runs");
     let printed = String::from_utf8_lossy(&ran.stdout).into_owned();
     (ran, printed)
 }
 
-/// The instant `hours` hours before now, as a node writes one.
+/// The instant `hours` hours and half an hour more before now, as a
+/// node writes one: the half so an age reads as its whole hours, and a
+/// day's edge falls the same side, however long a busy machine takes to
+/// ask the command.
 fn ago(hours: i64) -> String {
-    minutes_ago(hours * 60)
-}
-
-/// The instant `minutes` minutes and half a minute more before now,
-/// as a node writes one: the half so a wait reads as its whole minutes
-/// however long the command takes to be asked.
-fn minutes_ago(minutes: i64) -> String {
-    let ago = jiff::SignedDuration::from_secs(minutes * 60 + 30);
+    let ago = jiff::SignedDuration::from_secs(hours * 60 * 60 + 30 * 60);
     (jiff::Timestamp::now() - ago).to_string()
 }
 
@@ -120,7 +103,7 @@ fn realm() -> Held {
         ],
         "unanswered": [
             {"key": "unanswered:1", "kind": "unanswered", "intent": "question",
-             "since": minutes_ago(125)},
+             "since": ago(26)},
             {"key": "unanswered:2", "kind": "unanswered", "intent": "question", "since": ago(1)},
             {"key": "unanswered:3", "kind": "unanswered", "intent": "hold", "since": ago(3)},
         ],
@@ -221,8 +204,8 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
         .parse()
         .expect("an instant");
     assert!(
-        (jiff::Timestamp::now() - oldest).get_seconds() >= 2 * 60 * 60,
-        "the oldest question is the one two hours old, not the hold"
+        (jiff::Timestamp::now() - oldest).get_seconds() >= 26 * 60 * 60,
+        "the oldest question is the one a day old, not the hold"
     );
     assert_eq!(
         count["talk"],
@@ -480,7 +463,7 @@ fn a_person_reads_each_number_on_a_line_that_names_it() {
          1 stuck",
         "ended      5 in the last day on kestrel · 1 asked · 1 exited · 1 failed · 1 killed · \
          1 not said · 2 machines not read",
-        "questions  2 waiting · 1 hold · oldest 2 h 5 m",
+        "questions  2 waiting · 1 hold · oldest 1 d 2 h",
         "needs      not read: the node holds no record of a need",
         "overload   not read: no record says what a cell heard",
         "talk       100 messages this hour · busiest five sent 90% · 1,000 today",

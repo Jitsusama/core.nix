@@ -495,6 +495,7 @@ impl Holdings {
                  stands again as this node starts"
             );
         }
+        shared.parks.moved();
     }
 }
 
@@ -635,7 +636,7 @@ impl<S: Store> Present<'_, S> {
             );
             // How it stands moves with the mark, and no session changes
             // as it is made, so those watching are told here.
-            self.shared.said.sessions_moved();
+            self.shared.parks_moved();
             // A seat that parked with a line owed it is woken now.
             self.shared.rouse_parked(&session, marked);
         }
