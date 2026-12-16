@@ -33,7 +33,18 @@
 //! coming for it. A hold begun again under an id the book holds a
 //! start of, and ended before its new line is kept, is read as the
 //! older start's.
+//!
+//! A node tells of a hold as its holder ends, so one that ended
+//! while no node ran is told by nobody. A node started again
+//! therefore looks once, at its first judgement, at each hold on
+//! its own machine whose newest start still takes an end, and
+//! tells the book the end it reads of the outcome that hold's
+//! holder kept, where one is kept ([`Starts::looks_once`],
+//! [`Ended::kept`]). It looks once and by the book's lines alone.
+//! A hold that still runs as the node starts keeps no outcome yet,
+//! and its end later is told by nobody.
 
+use std::collections::BTreeMap;
 use std::io::Write;
 use std::process::ExitStatus;
 use std::time::Duration;
@@ -59,6 +70,9 @@ pub(super) struct Ends {
     /// How many the file couldn't be told since it last took one. The
     /// log was told of the first of them alone.
     unwritten: u64,
+    /// Whether the node looked at the holds that ended untold
+    /// ([`Starts::looks_once`]), which it does once.
+    looked: bool,
 }
 
 /// How the hold a start began ended.
@@ -96,6 +110,19 @@ impl Ended {
             exit,
             signal: signal.filter(|_| exit.is_none()),
         }
+    }
+
+    /// How a hold ended by the outcome its holder `kept` alone, as a
+    /// node reads one it was never told of: its program's code or
+    /// signal, and how long after the hold began it ended, by the
+    /// two times the outcome says. None where either time doesn't
+    /// read, or the end is said before the beginning.
+    #[must_use]
+    pub fn kept(kept: &Outcome) -> Option<Self> {
+        let began = kept.since.parse::<jiff::Timestamp>().ok()?;
+        let ended = kept.at.parse::<jiff::Timestamp>().ok()?;
+        let after = Duration::try_from(ended.duration_since(began)).ok()?;
+        Some(Self::read(Some(kept), None, after))
     }
 }
 
@@ -157,6 +184,37 @@ impl Book {
 }
 
 impl Starts {
+    /// Looks, the first time it is called and never after, at each
+    /// hold on `machine` whose newest start still takes an end, and
+    /// tells the book the end `kept` reads of that hold, where it
+    /// reads one ([`Self::ended`]). A node does so as it first
+    /// judges its sessions, by which time the book was told the
+    /// sessions that name a hold, of the holds on its own machine
+    /// that ended while no node ran to be told. `kept` is asked of
+    /// each such hold once, in the order of their ids, and away from
+    /// the book's lock, since it reads a file.
+    pub(in crate::node) fn looks_once(&self, machine: &str, kept: impl Fn(&str) -> Option<Ended>) {
+        let untold: Vec<String> = {
+            let mut book = self.lock();
+            if std::mem::replace(&mut book.past.ends.looked, true) {
+                return;
+            }
+            let mut newest = BTreeMap::new();
+            for start in book.lines() {
+                if let Some((_, held)) = landed(start).filter(|(on, _)| *on == machine) {
+                    newest.insert(held, takes(start));
+                }
+            }
+            let held = newest.into_iter().filter(|(_, takes_one)| *takes_one);
+            held.map(|(held, _)| held.to_owned()).collect()
+        };
+        for held in untold {
+            if let Some(ended) = kept(&held) {
+                self.ended(machine, &held, ended);
+            }
+        }
+    }
+
     /// Tells the book that the hold `held` on `machine`, which this
     /// node began, ended as `ended` says. The newest start of that
     /// hold says so from now where it keeps no session and says no

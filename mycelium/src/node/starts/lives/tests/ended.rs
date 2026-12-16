@@ -70,6 +70,34 @@ fn outcome(how: &Value) -> Outcome {
     serde_json::from_value(kept).expect("an outcome")
 }
 
+/// Has `starts` look at the holds on `machine` that ended untold, as
+/// a node does at its first judgement, reading of each hold the end
+/// `kept` holds for it, and answers the holds it asked that of, in
+/// the order it asked. The one place these tests ask it.
+fn looks(starts: &Starts, machine: &str, kept: &[(&str, Ended)]) -> Vec<String> {
+    let asked = std::cell::RefCell::new(Vec::new());
+    starts.looks_once(machine, |held| {
+        asked.borrow_mut().push(held.to_owned());
+        let of_it = |(of, _): &&(&str, Ended)| *of == held;
+        kept.iter().find(of_it).map(|(_, ended)| *ended)
+    });
+    asked.into_inner()
+}
+
+/// How a hold ended as the book reads it of the outcome its holder
+/// `kept` alone, as a line says it, or null where it reads none.
+fn kept_alone(kept: &Outcome) -> Value {
+    serde_json::to_value(Ended::kept(kept)).expect("an end, or none")
+}
+
+/// An end four seconds after a hold began, its program leaving
+/// with the code 78.
+const LEFT_EARLY: Ended = Ended {
+    after_ms: 4_000,
+    exit: Some(78),
+    signal: None,
+};
+
 // A start is answered the moment its holder holds, so a program that
 // leaves four seconds later ends a hold nobody is told of: its start
 // says how it ended.
@@ -528,5 +556,188 @@ fn an_end_is_read_of_the_outcome_kept_and_of_the_holder_where_none_was() {
         read(None, None, Duration::from_micros(900)),
         json!({"after_ms": 0}),
         "part of a millisecond is none"
+    );
+}
+
+// A node tells its book of a hold as the hold's holder ends, so a
+// hold that ended while no node ran is told by nobody: a node
+// started again asks what each such hold's holder kept, and its
+// start says the end as if it had been told.
+#[test]
+fn a_look_says_the_end_of_a_hold_that_ended_untold() {
+    let (dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+    started(&starts, asked(By::Person, NOW + 1), BESIDE.0, BESIDE.1);
+
+    let asked_of = looks(&starts, LEFT.0, &[(LEFT.1, LEFT_EARLY)]);
+
+    assert_eq!(
+        asked_of,
+        [BESIDE.1, LEFT.1],
+        "each hold on the machine whose start says no session and no end is asked of once"
+    );
+    assert_eq!(
+        ended(&starts, LEFT),
+        [json!({"after_ms": 4_000, "exit": 78})],
+        "the start of the hold whose outcome was kept says how it ended"
+    );
+    assert_eq!(
+        ended(&starts, BESIDE),
+        [Value::Null],
+        "a hold no outcome is kept of says no end: it may run still"
+    );
+    let said = lines(&dir);
+    assert_eq!(
+        said.last(),
+        Some(&json!({"ended": {
+            "machine": LEFT.0, "held": LEFT.1, "after_ms": 4_000, "exit": 78,
+        }})),
+        "the file says the end on a line of its own, as one told by a holder"
+    );
+}
+
+// What already says how it stands is asked of nothing: a hold a
+// session named, one whose end was told, a start refused, and a
+// hold on another machine, whose holder keeps nothing here.
+#[test]
+fn a_look_asks_nothing_of_a_hold_that_says_how_it_stands_or_is_another_machines() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+    present(&starts, &[("s-1", Some(LEFT))], NOW + 1);
+    started(&starts, asked(By::Person, NOW + 2), BESIDE.0, BESIDE.1);
+    ends(&starts, BESIDE, 9_000, 1);
+    started(&starts, asked(By::Person, NOW + 3), "kestrel", "h-far");
+
+    let kept = [
+        (LEFT.1, LEFT_EARLY),
+        (BESIDE.1, LEFT_EARLY),
+        ("h-far", LEFT_EARLY),
+    ];
+    let asked_of = looks(&starts, LEFT.0, &kept);
+
+    assert_eq!(
+        asked_of,
+        Vec::<String>::new(),
+        "no hold on tern is left to ask of, and kestrel's is not tern's to read"
+    );
+    assert_eq!(
+        ended(&starts, LEFT),
+        [Value::Null],
+        "the hold a session named says no end"
+    );
+    assert_eq!(
+        ended(&starts, BESIDE),
+        [json!({"after_ms": 9_000, "exit": 1})],
+        "the end its holder told stands"
+    );
+    assert_eq!(
+        ended(&starts, ("kestrel", "h-far")),
+        [Value::Null],
+        "a hold on another machine says no end by this look"
+    );
+}
+
+// A hold is judged by its newest start alone, as an end told of it
+// is kept: where that start keeps a session the hold is asked of
+// nothing, though an older start of it keeps none, and where it
+// keeps none the hold is asked of once and the newest says the end.
+#[test]
+fn a_look_judges_a_hold_started_twice_by_its_newest_start() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+    started(&starts, asked(By::Person, NOW + 1), LEFT.0, LEFT.1);
+    started(&starts, asked(By::Person, NOW + 2), BESIDE.0, BESIDE.1);
+    started(&starts, asked(By::Person, NOW + 3), BESIDE.0, BESIDE.1);
+    present(&starts, &[("s-1", Some(BESIDE))], NOW + 4);
+
+    let kept = [(LEFT.1, LEFT_EARLY), (BESIDE.1, LEFT_EARLY)];
+    let asked_of = looks(&starts, LEFT.0, &kept);
+
+    assert_eq!(
+        asked_of,
+        [LEFT.1],
+        "the hold started twice is asked of once, and the one whose newest start keeps \
+         a session not at all"
+    );
+    assert_eq!(
+        ended(&starts, LEFT),
+        [Value::Null, json!({"after_ms": 4_000, "exit": 78})],
+        "the newest start of the hold says the end, and the older one nothing"
+    );
+    assert_eq!(
+        ended(&starts, BESIDE),
+        [Value::Null, Value::Null],
+        "neither start of the hold a session named says an end"
+    );
+}
+
+// The look is a node's first, of what ended while none ran: from
+// then on each hold's holder tells its end, so a second look asks
+// nothing, whatever is kept by then.
+#[test]
+fn a_book_looks_once_and_asks_nothing_the_second_time() {
+    let (_dir, starts) = book();
+    started(&starts, asked(By::Person, NOW), LEFT.0, LEFT.1);
+
+    let first = looks(&starts, LEFT.0, &[]);
+    let second = looks(&starts, LEFT.0, &[(LEFT.1, LEFT_EARLY)]);
+
+    assert_eq!(first, [LEFT.1], "the first look asks of the hold");
+    assert_eq!(
+        second,
+        Vec::<String>::new(),
+        "the second look asks of nothing"
+    );
+    assert_eq!(
+        ended(&starts, LEFT),
+        [Value::Null],
+        "so the start says no end by a second look"
+    );
+}
+
+// An outcome says when its hold began and when it ended, so an end
+// read of it alone counts between the two; one whose times don't
+// read, or that says it ended before it began, says no end.
+#[test]
+fn an_end_read_of_an_outcome_alone_counts_from_when_its_hold_began() {
+    let left = outcome(&json!({"code": 78}));
+    let killed = outcome(&json!({"signal": 9}));
+    let unread = Outcome {
+        at: "soon".to_owned(),
+        ..left.clone()
+    };
+    let before = Outcome {
+        at: "2025-12-31T23:59:59Z".to_owned(),
+        ..left.clone()
+    };
+    let unbegun = Outcome {
+        since: "once".to_owned(),
+        ..left.clone()
+    };
+
+    assert_eq!(
+        kept_alone(&left),
+        json!({"after_ms": 4_000, "exit": 78}),
+        "the code its program left with, four seconds after the hold began"
+    );
+    assert_eq!(
+        kept_alone(&killed),
+        json!({"after_ms": 4_000, "signal": 9}),
+        "the signal that ended its program, four seconds after the hold began"
+    );
+    assert_eq!(
+        kept_alone(&unread),
+        Value::Null,
+        "an outcome whose end is no time says no end"
+    );
+    assert_eq!(
+        kept_alone(&before),
+        Value::Null,
+        "an outcome that says it ended before it began says no end"
+    );
+    assert_eq!(
+        kept_alone(&unbegun),
+        Value::Null,
+        "an outcome whose beginning is no time says no end"
     );
 }
