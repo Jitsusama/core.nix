@@ -6,15 +6,18 @@
 //! 2,830 of the hour's 5,260 ahead of the floor, and nothing said which
 //! source asked for them or which field of a session had moved
 //! (journal, 2026-12-16). A minute under the hundredth is left unsaid,
-//! so a daemon at the cost it is held to says nothing here. The hour's
-//! makings are counted here too, each turn that made the rows being one.
+//! so a daemon at the cost it is held to says nothing here, and one
+//! over it says a line each minute until it is cut: the line is the
+//! count the cuts are chosen by, and its silence is how they are known
+//! to have held. The hour's makings are counted here too, each turn
+//! that made the rows being one.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 use daemon_serve::watch::Held;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::makings::Makings;
 use crate::served::Moved;
@@ -29,6 +32,22 @@ const SAID_FROM_HUNDREDTHS: u32 = 1;
 /// How many of the sessions' fields that moved are said, the most
 /// often moved first.
 const FIELDS_SAID: usize = 12;
+
+/// How many names of fields, and of files, are counted apart in a
+/// minute: each past them is counted among [`OTHERS`], so a presence
+/// that names a field anew at each write can't grow what is held.
+const NAMES_HELD: usize = 64;
+
+/// What a name past [`NAMES_HELD`] is counted under.
+const OTHERS: &str = "others";
+
+/// The most of a field's or a file's name that is said.
+const NAME_MOST: usize = 24;
+
+/// What a making ahead of the floor is said to be lifted by where
+/// nothing heard in its turn lifted it: Joel's last ask, which lifts
+/// the floor for a while after it (floor.rs's `HIS_FOR`).
+const HIS_LAST: &str = "his last ask";
 
 /// How deep a session's record is read for what moved in it: its
 /// presence's fields, and the fields of each of those.
@@ -50,12 +69,18 @@ pub struct Weighing {
     pub fields: Vec<String>,
     /// The files that landed, by name.
     pub files: Vec<String>,
+    /// The source whose word lifted the most of the floor between
+    /// makings (floor.rs), where any did.
+    pub lifted: Option<&'static str>,
 }
 
-/// A part of a turn, timed apart.
+/// A part of a turn, timed apart: the wall's time from the part before
+/// it to its own end, so each holds whatever the loop does between.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Part {
-    /// Taking what was heard into the inputs.
+    /// Taking what was heard into the inputs: the wait to hold them for
+    /// writing, which a search beside the loop can lengthen, and the
+    /// handing of Joel's kept answers to the node after it.
     Weighing,
     /// Making every record from the inputs.
     Making,
@@ -83,87 +108,147 @@ const PARTS: [(Part, &str); 7] = [
     (Part::PlacesAlone, "places alone"),
 ];
 
+/// A name a session or a path gave, as the line says it: its first
+/// [`NAME_MOST`] characters, each that is no ASCII letter, digit, dot,
+/// dash or underscore said as `?`, and `~` after one that was cut. A
+/// presence's fields are named by whoever writes it, so one holding a
+/// line break would otherwise begin a line of the journal in its own
+/// words under the daemon's name, and a long one fill it each minute
+/// (address.rs spells a session's name for the same reason).
+#[must_use]
+pub fn spelt(name: &str) -> String {
+    let plain = |one: char| one.is_ascii_alphanumeric() || matches!(one, '.' | '-' | '_');
+    let kept = name.chars().take(NAME_MOST);
+    let mut spelt: String = kept.map(|one| if plain(one) { one } else { '?' }).collect();
+    if name.chars().nth(NAME_MOST).is_some() {
+        spelt.push('~');
+    }
+    spelt
+}
+
 /// The fields by which the sessions `answer` says read otherwise than
-/// `held` holds them, weighed before the answer is taken: each by its
-/// name, one of its presence's as `presence.<field>`, and one of that
-/// field's own a level further. A session not held yet is `new` and a
-/// key gone is `gone`. When each was heard and said is left out, as
-/// what says a session again and no more (daemon-serve's
-/// `says_again`), so what is named is what called for a making.
+/// `held` holds them, weighed before the answer is taken and read as
+/// daemon-serve's `Held::took` takes it: each by its name
+/// ([`spelt`]), one of its presence's as `presence.<field>`, and one
+/// of that field's own a level further. A session not held yet is
+/// `new` and one gone is `gone`.
+///
+/// A change is a mend: only the fields it says are read, and when each
+/// session was heard and said is left out, as what says a session again
+/// and no more (`says_again`). A whole listing stands for every session
+/// held, as the node says when its watch opens again: a session it
+/// leaves out is gone, a field one of its records leaves out moved, and
+/// when each was heard and said counts, since `took` holds each record
+/// against the one held whole. An answer holding both is read as if
+/// each stood alone, against what was held before either.
+///
+/// So a field named is one that called for a making. The sessions move
+/// the rows by more than their fields, which names nothing here: a
+/// landing seen, a shut session placed, and the list first read
+/// (sources.rs's `hear_sessions`).
 #[must_use]
 pub fn differing(held: &Held, answer: &Value) -> Vec<String> {
+    let said = |listed: &str| answer[listed].as_array().into_iter().flatten();
     let mut fields = Vec::new();
-    let said = ["records", "changed"]
-        .iter()
-        .filter_map(|listed| answer[listed].as_array())
-        .flatten();
-    for one in said {
-        let Some(now) = one.as_object() else {
-            continue;
-        };
-        let Some(was) = one["key"].as_str().and_then(|key| held.get(key)) else {
-            fields.push("new".to_owned());
-            continue;
-        };
-        let said_at = one.pointer("/presence/at");
-        for (field, value) in now {
-            let again = match field.as_str() {
-                "heard" => true,
-                "at" => said_at == Some(value),
-                _ => false,
-            };
-            // A null takes a field away, and moves nothing where there
-            // was none.
-            let none_to_take = value.is_null() && was.get(field).is_none();
-            if !(again || none_to_take) {
-                differs(field, was.get(field), Some(value), &mut fields, 1);
-            }
-        }
+    let mut read = |(key, now), whole| match held.get(key).and_then(Value::as_object) {
+        Some(was) => reads_otherwise(was, now, whole, &mut fields),
+        None => fields.push("new".to_owned()),
+    };
+    said("records")
+        .filter_map(keyed)
+        .for_each(|one| read(one, true));
+    said("changed")
+        .filter_map(keyed)
+        .for_each(|one| read(one, false));
+    let mut gone = 0;
+    if answer["records"].is_array() {
+        let listed: BTreeSet<&str> = said("records").filter_map(keyed).map(|one| one.0).collect();
+        gone += held
+            .records()
+            .filter(|(key, _)| !listed.contains(key))
+            .count();
     }
-    let gone = answer["gone"].as_array().into_iter().flatten();
-    fields.extend(
-        gone.filter_map(Value::as_str)
-            .filter(|key| held.get(key).is_some())
-            .map(|_| "gone".to_owned()),
-    );
+    let named = said("gone").filter_map(Value::as_str);
+    gone += named.filter(|key| held.get(key).is_some()).count();
+    fields.extend(std::iter::repeat_n("gone".to_owned(), gone));
     fields
 }
 
-/// Names `path` among `out` where `was` reads otherwise than `now`, or
-/// the fields under it that do where both hold fields and `depth` is
-/// short of [`DEPTH`]. When a presence was said is no field of these,
-/// so one said again as it read names nothing.
+/// A session an answer says, with its key: daemon-serve's `took` reads
+/// past any without one.
+fn keyed(one: &Value) -> Option<(&str, &Map<String, Value>)> {
+    one["key"].as_str().zip(one.as_object())
+}
+
+/// Names among `out` each field by which a session `now` said reads
+/// otherwise than it `was` held: of every field either holds where it
+/// is said `whole`, and else of those it says, but for when it was
+/// heard and said.
+fn reads_otherwise(
+    was: &Map<String, Value>,
+    now: &Map<String, Value>,
+    whole: bool,
+    out: &mut Vec<String>,
+) {
+    let said_at = now.get("presence").and_then(|presence| presence.get("at"));
+    let held = was.keys().filter(|_| whole);
+    let names: BTreeSet<&String> = held.chain(now.keys()).collect();
+    for name in names {
+        let (held, said) = (was.get(name), now.get(name));
+        let again = match name.as_str() {
+            "heard" => true,
+            "at" => said_at == said,
+            _ => false,
+        };
+        // A null takes a field away, and moves nothing where there was
+        // none.
+        let none_to_take = held.is_none() && said.is_some_and(Value::is_null);
+        if held != said && (whole || !(again || none_to_take)) {
+            differs(&spelt(name), (held, said), out, (1, whole));
+        }
+    }
+}
+
+/// Names `path` among `out`, at which `was` reads otherwise than `now`,
+/// or the fields under it that do where both hold fields and `depth` is
+/// short of [`DEPTH`]. When a presence was said is no field of a mend,
+/// so one said again as it read names nothing; one that gained or lost
+/// when it was said did move (daemon-serve's `same_but_when`), as did
+/// any in a listing said `whole`. A field's name is made only once it
+/// is known to differ: the inputs are held for writing meanwhile, and
+/// a search waits on that.
 fn differs(
     path: &str,
-    was: Option<&Value>,
-    now: Option<&Value>,
+    (was, now): (Option<&Value>, Option<&Value>),
     out: &mut Vec<String>,
-    depth: usize,
+    (depth, whole): (usize, bool),
 ) {
-    if was == now || path == "presence.at" {
-        return;
-    }
-    let (held, said) = (
-        was.and_then(Value::as_object),
-        now.and_then(Value::as_object),
-    );
-    let (Some(held), Some(said)) = (held, said) else {
+    let both = was
+        .and_then(Value::as_object)
+        .zip(now.and_then(Value::as_object));
+    let Some((held, said)) = both.filter(|_| depth < DEPTH) else {
         out.push(path.to_owned());
         return;
     };
-    if depth >= DEPTH {
-        out.push(path.to_owned());
-        return;
-    }
     let names: BTreeSet<&String> = held.keys().chain(said.keys()).collect();
     for name in names {
-        let under = format!("{path}.{name}");
-        differs(&under, held.get(name), said.get(name), out, depth + 1);
+        let (was, now) = (held.get(name), said.get(name));
+        let said_when = path == "presence" && name == "at" && was.is_some() && now.is_some();
+        if was != now && (whole || !said_when) {
+            let under = format!("{path}.{}", spelt(name));
+            differs(&under, (was, now), out, (depth + 1, whole));
+        }
     }
 }
 
 /// How many of something, by its name.
 type Counts<Name> = BTreeMap<Name, u32>;
+
+/// Each count with its name, for the line to put in order.
+fn named(counts: &Counts<String>) -> Vec<(&str, u32)> {
+    let each = counts.iter();
+    each.map(|(name, count)| (name.as_str(), *count)).collect()
+}
 
 /// The turns since they were last said.
 pub struct Turns {
@@ -190,6 +275,10 @@ pub struct Turns {
     /// The makings each source called for, and those of them that ran
     /// ahead of the floor.
     called: BTreeMap<&'static str, (u32, u32)>,
+    /// What lifted the floor in the turn being counted, and for how
+    /// many of the makings ahead of it each source did.
+    lifted: Option<&'static str>,
+    lifts: Counts<&'static str>,
     makings: u32,
     /// Those after which no record served read otherwise.
     idle: u32,
@@ -219,6 +308,8 @@ impl Turns {
             files: Counts::new(),
             owing: BTreeSet::new(),
             called: BTreeMap::new(),
+            lifted: None,
+            lifts: Counts::new(),
             makings: 0,
             idle: 0,
             ahead: 0,
@@ -228,13 +319,27 @@ impl Turns {
         }
     }
 
-    /// Counts a turn begun at `now`, from which its first part is timed
-    /// and which it hands back, first telling the journal the hour's
-    /// line and the minute's where either is due.
+    /// The lines the journal is due at `now`: the hour's of its makings
+    /// (makings.rs) and the minute's of its turns ([`Self::said`]).
+    pub fn lines(&mut self, now: Instant) -> Vec<String> {
+        let due = [self.hour.said(now), self.said(now)];
+        due.into_iter().flatten().collect()
+    }
+
+    /// Counts a turn begun at `now`, first telling the journal the
+    /// lines due then. It hands back when the turn's first part is
+    /// timed from: `now`, or once lines were said the time after them,
+    /// so that saying them is no part of any turn.
     pub fn turned(&mut self, now: Instant) -> Instant {
-        for line in [self.hour.said(now), self.said(now)].into_iter().flatten() {
+        let lines = self.lines(now);
+        for line in &lines {
             eprintln!("{line}");
         }
+        let now = if lines.is_empty() {
+            now
+        } else {
+            Instant::now()
+        };
         self.count += 1;
         (self.began, self.mark) = (now, now);
         now
@@ -243,6 +348,7 @@ impl Turns {
     /// Counts what the turn's weighing found, ended at `now`.
     pub fn weighed(&mut self, found: &Weighing, now: Instant) {
         self.lap(Part::Weighing, now);
+        self.lifted = found.lifted;
         self.waits += u32::from(found.heard.is_empty());
         for (source, moved) in &found.heard {
             let (heard, moving) = self.heard.entry(source).or_default();
@@ -252,12 +358,19 @@ impl Turns {
         let moved = found.heard.iter().filter(|(_, moved)| *moved);
         self.owing.extend(moved.map(|(source, _)| *source));
         self.owing.extend(found.came.iter().copied());
-        for field in &found.fields {
-            *self.fields.entry(field.clone()).or_default() += 1;
-        }
-        for file in &found.files {
-            *self.files.entry(file.clone()).or_default() += 1;
-        }
+        let named = |counts: &mut Counts<String>, name: &String| {
+            let held = counts.len() < NAMES_HELD || counts.contains_key(name);
+            let name = if held { name.as_str() } else { OTHERS };
+            *counts.entry(name.to_owned()).or_default() += 1;
+        };
+        found
+            .fields
+            .iter()
+            .for_each(|field| named(&mut self.fields, field));
+        found
+            .files
+            .iter()
+            .for_each(|file| named(&mut self.files, file));
     }
 
     /// Counts the time since the last part ended as `part`'s, ended at
@@ -277,13 +390,21 @@ impl Turns {
 
     /// Counts a making whose records were held against those served by
     /// `now`, which `moved` so much of them, and whether it ran `ahead`
-    /// of the floor, for each source that moved since the last.
+    /// of the floor, for each source that moved since the last. One
+    /// ahead is counted for what lifted the floor in its turn, or for
+    /// Joel's last ask where nothing heard in it did.
     pub fn made(&mut self, moved: &Moved, ahead: bool, now: Instant) {
         self.lap(Part::Taking, now);
         self.making = (!moved.is_empty(), ahead);
         self.makings += 1;
         self.idle += u32::from(moved.is_empty());
         self.ahead += u32::from(ahead);
+        if ahead {
+            *self
+                .lifts
+                .entry(self.lifted.unwrap_or(HIS_LAST))
+                .or_default() += 1;
+        }
         for source in std::mem::take(&mut self.owing) {
             let (called, ran_ahead) = self.called.entry(source).or_default();
             *called += 1;
@@ -322,8 +443,9 @@ impl Turns {
     /// since the last was weighed and the turns took a hundredth of the
     /// thread or more, counting afresh from then either way: how many
     /// turns and what share of the thread they took; the makings, those
-    /// that moved no record, those ahead of the floor, and which source
-    /// called for how many; what was heard of each source and how often
+    /// that moved no record, those ahead of the floor, which source
+    /// called for how many and what lifted the floor for those ahead of
+    /// it; what was heard of each source and how often
     /// it moved; which fields of the sessions moved and which files
     /// landed; the records that moved by kind; and what each part took.
     pub fn said(&mut self, now: Instant) -> Option<String> {
@@ -359,9 +481,9 @@ impl Turns {
                 .map(|(name, (count, of_them))| format!("{name} {count} ({of_them} {word})"));
             each.collect::<Vec<_>>().join(", ")
         };
-        let singles = |counts: &Counts<String>, at_most: usize| {
-            let mut most: Vec<_> = counts.iter().collect();
-            most.sort_by(|one, other| other.1.cmp(one.1).then_with(|| one.0.cmp(other.0)));
+        let singles = |counts: Vec<(&str, u32)>, at_most: usize| {
+            let mut most = counts;
+            most.sort_by(|one, other| other.1.cmp(&one.1).then_with(|| one.0.cmp(other.0)));
             let each = most.iter().take(at_most);
             let each = each.map(|(name, count)| format!("{name} {count}"));
             each.collect::<Vec<_>>().join(", ")
@@ -372,6 +494,8 @@ impl Turns {
             }
         };
         part("called for by", pairs(&self.called, "ahead"));
+        let lifts = self.lifts.iter().map(|(name, count)| (*name, *count));
+        part("ahead by", singles(lifts.collect(), usize::MAX));
         part("heard", pairs(&self.heard, "moved"));
         let waits = if self.waits > 0 {
             format!("{}", self.waits)
@@ -379,9 +503,12 @@ impl Turns {
             String::new()
         };
         part("waits ended", waits);
-        part("sessions moved by", singles(&self.fields, FIELDS_SAID));
-        part("files", singles(&self.files, usize::MAX));
-        part("records moved", singles(&self.records, usize::MAX));
+        part(
+            "sessions moved by",
+            singles(named(&self.fields), FIELDS_SAID),
+        );
+        part("files", singles(named(&self.files), FIELDS_SAID));
+        part("records moved", singles(named(&self.records), usize::MAX));
         let parts = PARTS.iter().zip(&self.took);
         let parts = parts.map(|((_, word), took)| format!("{word} {}", took.as_millis()));
         part("ms", parts.collect::<Vec<_>>().join(", "));
@@ -412,17 +539,21 @@ mod tests {
         let mut turns = Turns::from(start);
         let sessions = Weighing {
             heard: vec![("sessions", true), ("sessions", false), ("measured", false)],
-            fields: vec!["presence.step".to_owned(), "presence.step".to_owned()],
+            fields: ["presence.step", "at", "presence.step"]
+                .map(str::to_owned)
+                .to_vec(),
             ..Weighing::default()
         };
-        // A turn the floor held: the sessions moved and no rows were made.
+        // A turn the floor held: the sessions moved and no rows were
+        // made, though a place's own were.
         turns.turned(start);
         turns.weighed(&sessions, start + ms(10));
-        turns.places_alone(false, start + ms(10));
+        turns.places_alone(true, start + ms(10));
         // The next made them for the sessions and a window, ahead of it.
         let window = Weighing {
             heard: vec![("windows", true)],
             files: vec!["budgets.json".to_owned()],
+            lifted: Some("windows"),
             ..Weighing::default()
         };
         turns.turned(start + ms(300));
@@ -456,16 +587,77 @@ mod tests {
                 Some(
                     "agents: 3 turns in 60 s took 1.4% of its thread; 2 makings, 1 moved no \
                      record, 1 ahead of the floor; called for by due 1 (0 ahead), sessions 1 \
-                     (1 ahead), windows 1 (1 ahead); heard sessions 2 (1 moved), measured 1 \
-                     (0 moved), windows 1 (1 moved); waits ended 1; sessions moved by \
-                     presence.step 2; files budgets.json 1; records moved drawer 1, gone 1, \
-                     row 1, unkinded 1; ms weighing 30, making 480, taking 100, telling 10, \
-                     routes 20, places 200, places alone 0; places made 2 after a making \
-                     (1 told), 0 alone"
+                     (1 ahead), windows 1 (1 ahead); ahead by windows 1; heard sessions 2 \
+                     (1 moved), measured 1 (0 moved), windows 1 (1 moved); waits ended 1; \
+                     sessions moved by presence.step 2, at 1; files budgets.json 1; records \
+                     moved drawer 1, gone 1, row 1, unkinded 1; ms weighing 30, making 480, \
+                     taking 100, telling 10, routes 20, places 200, places alone 0; places \
+                     made 2 after a making (1 told), 1 alone"
                         .to_owned()
                 )
             ),
-            "nothing before the minute, and at it every count"
+            "nothing before the minute, and at it every count, the most first"
+        );
+    }
+
+    // The hour's makings are counted through the turns, which count
+    // afresh each minute: counted with them, the hourly line would say
+    // its last minute alone, or nothing.
+    #[test]
+    fn the_hours_makings_outlast_each_minute_and_are_said_at_the_hour() {
+        let start = Instant::now();
+        let mut turns = Turns::from(start);
+        let mut before = Vec::new();
+        for minute in 0..60 {
+            let now = start + SAID_EVERY * minute;
+            before.extend(turns.lines(now));
+            turns.turned(now);
+            turns.weighed(&Weighing::default(), now);
+            turns.lap(Part::Making, now + ms(90));
+            turns.made(&Moved::default(), minute == 0, now + ms(90));
+            turns.places(false, now + ms(100));
+        }
+        let hour = turns.lines(start + SAID_EVERY * 60);
+        assert_eq!(
+            (before, hour),
+            (
+                Vec::new(),
+                vec![
+                    "agents: 60 makings of the rows in 60 min took 0.2% of its thread, the \
+                     longest 100 ms; 60 moved no record, 1 ran ahead of the floor"
+                        .to_owned()
+                ]
+            ),
+            "each minute under a hundredth unsaid, and the hour's line counts the making \
+             of each, from its turn's start to its places' end"
+        );
+    }
+
+    // A presence names its own fields, so one naming another at each
+    // write could fill the minute's line and what is held for it.
+    #[test]
+    fn the_names_counted_apart_and_those_said_are_held_to_a_few() {
+        let start = Instant::now();
+        let mut turns = Turns::from(start);
+        let mut fields: Vec<String> = (0..NAMES_HELD + 6).map(|n| format!("f{n:02}")).collect();
+        fields.extend(["f63", "f63", "f69"].map(str::to_owned));
+        let found = Weighing {
+            fields,
+            ..Weighing::default()
+        };
+        turns.turned(start);
+        turns.weighed(&found, start + ms(700));
+        // Ahead of the floor with nothing heard that lifted it.
+        turns.made(&Moved::default(), true, start + ms(700));
+        let line = turns.said(start + SAID_EVERY).unwrap_or_default();
+        let ahead = "; ahead by his last ask 1; ";
+        let moved_by = "; sessions moved by others 7, f63 3, f00 1, f01 1, f02 1, f03 1, f04 1, \
+                        f05 1, f06 1, f07 1, f08 1, f09 1; ms weighing 700, ";
+        assert_eq!(
+            (line.contains(ahead), line.contains(moved_by)),
+            (true, true),
+            "the names past sixty-four counted as others, the twelve most moved said, \
+             and a making ahead with no lift heard laid to his last ask: {line}"
         );
     }
 
@@ -489,7 +681,8 @@ mod tests {
         turns.made(&Moved::default(), false, next + ms(600));
         let said = turns.said(next + SAID_EVERY);
         let begins = "agents: 1 turns in 60 s took 1.0% of its thread; 1 makings, 1 moved no \
-                      record, 0 ahead of the floor; called for by jobs 1 (0 ahead); waits ended 1; ms ";
+                      record, 0 ahead of the floor; called for by jobs 1 (0 ahead); waits \
+                      ended 1; ms ";
         assert_eq!(
             (quiet, said.is_some_and(|line| line.starts_with(begins))),
             (None, true),
@@ -507,6 +700,7 @@ mod tests {
             {"key": "session:a", "standing": "running", "heard": 1, "at": "07:00",
              "presence": {"at": "07:00", "step": "reading", "context": {"used": 10, "of": 200}}},
             {"key": "session:b", "standing": "running"},
+            {"key": "session:d", "presence": {"context": {"used": {"tokens": 1}}}},
         ]}));
         let again = json!({"changed": [{"key": "session:a", "heard": 2, "at": "07:05",
             "presence": {"at": "07:05", "step": "reading", "context": {"used": 10, "of": 200}}}]});
@@ -515,29 +709,55 @@ mod tests {
              "presence": {"at": "07:06", "step": "writing", "context": {"used": 12, "of": 200},
                 "wants": "an answer"}},
             {"key": "session:b", "standing": "running", "presence": {"at": "07:06"}},
+            {"standing": "keyless"},
             {"key": "session:c", "standing": "running"},
+            {"key": "session:d", "presence": {"at": "07:06", "st\nep": 1,
+                "context": {"used": {"tokens": 2}}}},
         ], "gone": ["session:b", "session:z"]});
+        // A watch opened again lists every session whole.
+        let listed = json!({"records": [
+            {"key": "session:a", "heard": 9, "at": "07:00",
+             "presence": {"at": "07:01", "step": "reading", "context": {"used": 10, "of": 200}}},
+            {"key": "session:n"},
+        ]});
+        let named = |answer: &Value| differing(&held, answer).join(" ");
         assert_eq!(
-            (differing(&held, &again), differing(&held, &moved)),
+            (named(&again), named(&moved), named(&listed)),
             (
-                Vec::new(),
-                [
-                    "at",
-                    "presence.context.used",
-                    "presence.step",
-                    "presence.wants",
-                    "standing",
-                    "presence",
-                    "new",
-                    "gone"
-                ]
-                .map(str::to_owned)
-                .to_vec()
+                String::new(),
+                "at presence.context.used presence.step presence.wants standing presence new \
+                 presence.at presence.context.used presence.st?ep gone"
+                    .to_owned(),
+                "heard presence.at standing new gone gone".to_owned()
             ),
-            "said again, no field; then its own time said apart from its presence's, each \
-             field of its presence that moved and one new, how it stands, a null that takes \
-             nothing away unnamed, a presence where there was none, a session not held and \
-             one gone, the key never held unnamed"
+            "said again, no field. A change: its own time said apart from its presence's, \
+             each field of its presence that moved and one new, how it stands, a null that \
+             takes nothing away unnamed; a presence where there was none; one with no key \
+             unnamed; a session not held; a presence that gained when it was said, a field \
+             three deep named whole and a name with a line break spelt; one gone, the key \
+             never held unnamed. A listing: when it was heard and its presence said, a \
+             field it no longer says, one new, and the two held it leaves out gone"
+        );
+    }
+
+    // Health reads every line for `ready … in N ms`, and the journal
+    // takes a line break as the next line's start.
+    #[test]
+    fn a_name_is_said_cut_with_only_plain_characters() {
+        let long = "a".repeat(NAME_MOST + 1);
+        assert_eq!(
+            [
+                spelt("budgets.json"),
+                spelt("ready in 1 ms\n<3>\u{17f}"),
+                spelt(&long)
+            ],
+            [
+                "budgets.json".to_owned(),
+                "ready?in?1?ms??3??".to_owned(),
+                format!("{}~", "a".repeat(NAME_MOST))
+            ],
+            "a file's name as it is, each other character as a question mark, and a long \
+             one cut and said to be"
         );
     }
 }

@@ -742,8 +742,8 @@ fn serve(args: Args) -> Result<(), Failure> {
         // one time a search waits on the loop: it makes none of the rows.
         // All that follows reads them, beside whatever search is asked.
         let (made, inputs) = mycelium.weighed_in(&inputs, said, heard, &paths, (began, ms));
-        turns.weighed(&inputs.weighing, Instant::now());
         give_kept(&inputs, args.node.as_deref(), &to, ms);
+        turns.weighed(&inputs.weighing, Instant::now());
         let Some(ahead) = made else {
             // A place's own rows are owed as its watch begins, all the same.
             turns.places_alone(mycelium.serve_moved(&shared, &inputs), Instant::now());

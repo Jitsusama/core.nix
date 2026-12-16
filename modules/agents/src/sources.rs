@@ -193,7 +193,10 @@ impl Heard {
 
     /// The source it came from, as the minute's line counts it
     /// (turns.rs). Word that no file landed is a watch beginning or
-    /// ending (watching.rs's `follow`), told apart from a file.
+    /// ending (watching.rs's `follow`), told apart from a file. Either
+    /// is said to have moved where spend-watch's heartbeat is found gone
+    /// silent, or back, as it is taken: reading the files weighs that
+    /// too (`read_all`), and the first to weigh it takes the move.
     pub fn name(&self) -> &'static str {
         match self {
             Self::Sessions(_) => "sessions",
@@ -434,7 +437,7 @@ impl Inputs {
                 }
                 Heard::Files(landed) => {
                     let names = landed.iter().filter_map(|path| path.file_name());
-                    let names = names.map(|name| name.to_string_lossy().into_owned());
+                    let names = names.map(|name| turns::spelt(&name.to_string_lossy()));
                     found.files.extend(names);
                 }
                 _ => {}
@@ -445,7 +448,9 @@ impl Inputs {
                 Heard::SessionsStand(stood) => self.sessions_stand(&stood, ms),
                 other => self.hear(other, paths),
             };
-            lift = lift.max(whose.lifts(heard));
+            if whose.lifts(heard) > lift {
+                (lift, found.lifted) = (whose.lifts(heard), Some(name));
+            }
             // Only windows that moved are waited on to be still, or every
             // session said again would make the rows once they were.
             if places && heard {
@@ -1443,6 +1448,7 @@ pub(crate) mod tests {
             session("writing"),
             Heard::Files(Vec::new()),
             Heard::Files(vec![paths.budgets.clone()]),
+            Heard::Asked,
         ];
         let _ = inputs.heard_all(said, &mut still, &paths, (now, ms + 60_000));
         let second = inputs.weighing.clone();
@@ -1460,17 +1466,20 @@ pub(crate) mod tests {
                         ("sessions", true),
                         ("sessions", false),
                         ("watches", false),
-                        ("files", false)
+                        ("files", false),
+                        ("asked", false)
                     ],
                     came: vec!["due"],
                     fields: vec!["presence.step".to_owned()],
                     files: vec!["budgets.json".to_owned()],
+                    lifted: Some("asked"),
                 },
                 Weighing::default()
             ),
             "a session first heard is new; then its step moved and the same said again \
-             didn't, a watch began and a file landed as it was held, a minute on, when a \
-             time came due; and a wait ended with nothing due found nothing"
+             didn't, a watch began and a file landed as it was held, and an ask of Joel's \
+             lifted the floor, a minute on, when a time came due; and a wait ended with \
+             nothing due found nothing"
         );
     }
 
@@ -1560,10 +1569,12 @@ pub(crate) mod tests {
         inputs.spend_watch.beat(Some(&beat), true, (started, noon));
         // Each wake's running time since the heartbeat was heard, in
         // seconds, and how far the wall's clock then says it is on.
-        let wake = |inputs: &mut Inputs, running: u64, wall: i64| {
+        let mut came = Vec::new();
+        let mut wake = |inputs: &mut Inputs, running: u64, wall: i64| {
             let at = (started + Duration::from_secs(running), noon + wall);
             let stamped = inputs.heard_at;
             let (moved, _) = inputs.heard_all(Vec::new(), &mut Still::default(), &paths, at);
+            came.push(inputs.weighing.came.clone());
             (moved, inputs.spend.is_some(), inputs.heard_at != stamped)
         };
         // The rows are made again each minute of the wall's clock
@@ -1590,6 +1601,11 @@ pub(crate) mod tests {
              the wake past two minutes of running time, the rows made again for it and \
              the stamp a standing search is asked again by moved, as it is by nothing \
              but what was heard; and nothing more to do at the next"
+        );
+        assert_eq!(
+            came[3],
+            ["spend-watch"],
+            "and the minute's line told the watch was what moved them (turns.rs)"
         );
     }
 
@@ -1737,6 +1753,18 @@ pub(crate) mod tests {
             (moved, inputs.arrangement != kept),
             (vec![true, false, true], true),
             "at rest first, at rest again where kept, at rest with another's window open"
+        );
+        // Weighed as the loop weighs it, the minute's line is told the
+        // places kept were what moved the rows (turns.rs).
+        inputs.windows.took(&json!({"records": [window(3)]}));
+        still.moved(start);
+        let at = (start + arrangement::STILL, 0);
+        let _ = inputs.heard_all(Vec::new(), &mut still, &paths, at);
+        let came = &inputs.weighing.came;
+        assert_eq!(
+            (came.contains(&"still"), came.contains(&"spend-watch")),
+            (true, false),
+            "the windows at rest elsewhere than kept"
         );
         // A file in the folder's way, so the kept places' write fails, and
         // fails the same when tried again.
