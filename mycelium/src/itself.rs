@@ -1,16 +1,18 @@
 //! What a node itself takes of its machine, counted by the node: the
 //! processor time it has taken, what it has read and written, the
-//! memory it holds, what its links have sent and the disk its state
-//! takes. On 16 December 2026 a node at rest took a fifth of a core
-//! and wrote 15 MB a minute, and only a count made by hand said so.
+//! memory it holds, what its links have sent and received and the
+//! disk its state takes. On 16 December 2026 a node at rest took a
+//! fifth of a core and wrote 15 MB a minute, and only a count made by
+//! hand said so.
 //!
 //! Once a minute the node reads what its kernel counts of its one
 //! process, its threads with it: its clock of processor time, and two
 //! small files of the kernel's folder, `self/io` and `self/status`,
 //! where there is one. It sums what each link's tally in its store
-//! says the link has sent, which the links keep there each minute
-//! already, and counts the sessions on its machine whose presence
-//! says busy, from the reading of presences the store shares. As it
+//! says the link has sent and received, which the links keep there
+//! each minute already, and counts the sessions on its machine whose
+//! presence says busy, from the reading of presences the store
+//! shares. As it
 //! starts and once an hour it sizes its state folder, one look at
 //! each entry, after that minute's count is kept. It keeps the last
 //! hour's counts whole beside its socket, where each measure of the
@@ -23,12 +25,22 @@
 //! was read and written takes in each process the node started, from
 //! when that one ended and the node took its ending. What a link
 //! another machine dialled takes is that link's own process's, and is
-//! not counted here but for the bytes it sent, which its tally says.
-//! The bytes sent are a least: a tally is read once a minute, so what
-//! a link sent in its last minute is lost where another with the same
-//! machine began inside that minute, and a link dialled by a machine
-//! the store keeps no record of is not read. What its links received
-//! is not counted yet.
+//! not counted here but for the bytes it sent and received, which its
+//! tally says. The bytes sent and received are each a least: a tally
+//! is read once a minute, so what a link took in its last minute is
+//! lost where another with the same machine began inside that minute,
+//! and a link dialled by a machine the store keeps no record of is
+//! not read. Two links with one machine write the one tally in turn,
+//! as one that stands and one that began beside it and failed do, so
+//! each is held by when it began and counted by what it rose.
+//!
+//! A link whose end was built before it counted what it received
+//! says none of that, and while one such link is up what the node's
+//! links received is left unsaid, never said short. Such a link is
+//! taken as up where it began or sent anything since it was last
+//! read, and where the store's mark of it says it stood within
+//! [`STOOD_WITHIN`]: a tally left by a link long down holds nothing
+//! out. The log says once which link holds it out.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -50,6 +62,17 @@ const COUNTS_KEPT: usize = 61;
 /// How many counts lie between two sizings of its state: an hour,
 /// since a folder's size moves slowly and sizing looks at each entry.
 const SIZED_EVERY: u32 = 60;
+
+/// How lately a link that counts none of what it receives must have
+/// stood to be taken as up, in milliseconds: its mark moves each
+/// minute it hears its far end, and stays behind through a link's
+/// first minutes and while an act of a share holds its keep, so this
+/// is long beside a minute.
+const STOOD_WITHIN: i64 = 10 * 60 * 1000;
+
+/// How many links with one machine are held as read: the one that
+/// stands and one that began beside it, which write one tally in turn.
+const LINKS_HELD: usize = 2;
 
 /// The most entries a sizing looks at; a state folder that holds more
 /// has no size said, and is sized no more while the node runs.
@@ -156,7 +179,12 @@ impl<S: Store> Keeper<S> {
         let linked = (store.claimed_here().into_iter())
             .chain(store.machines().into_iter().map(|one| one.name))
             .filter(|name| *name != given.machine);
-        let sent = self.links.sent(linked, |machine| store.tally(machine));
+        let links = self.links.taken(
+            jiff::Timestamp::now().as_millisecond(),
+            linked,
+            |machine| store.tally(machine),
+            |machine| store.linked_until(machine),
+        );
         // A reading short of a presence says nothing of how many are
         // busy; of one that is whole, only this machine's own are read
         // for what they say.
@@ -175,8 +203,8 @@ impl<S: Store> Keeper<S> {
             written: io.written,
             read_calls: io.read_calls,
             read_calls_bytes: io.read_calls_bytes,
-            sent: Some(sent),
-            received: None,
+            sent: Some(links.sent),
+            received: links.received,
             busy_sessions: busy.and_then(|busy| u32::try_from(busy).ok()),
         }
     }
@@ -254,17 +282,21 @@ fn memory(procs: &Path) -> Option<u64> {
     kibibytes.checked_mul(1024)
 }
 
-/// What a node's links have sent since it started, summed from the
-/// tally each keeps of itself: a tally counts from its link's
-/// beginning, so each is held against what it said a round before.
+/// What a node's links have sent and received since it started,
+/// summed from the tally each keeps of itself: a tally counts from
+/// its link's beginning, so each is held against what it said a round
+/// before.
 #[derive(Debug)]
 struct Links {
     /// When the node started, in milliseconds since the epoch.
     began: i64,
-    /// Each link's tally as last read, by the machine at its other end.
-    read: BTreeMap<String, Read>,
+    /// Each link's tally as last read, by the machine at its other
+    /// end: the [`LINKS_HELD`] with it that began last.
+    read: BTreeMap<String, Vec<Read>>,
     /// The bytes sent in all.
     sent: u64,
+    /// The bytes received in all, by the links that count them.
+    received: u64,
 }
 
 /// One link's tally as last read.
@@ -273,7 +305,22 @@ struct Read {
     /// When that link began, as its tally says.
     since: i64,
     /// The bytes it had sent.
-    bytes: u64,
+    sent: u64,
+    /// The bytes it had received, where it counts them.
+    received: Option<u64>,
+    /// Whether the log was told it holds out what all received.
+    told: bool,
+}
+
+/// What a node's links have taken in all, as of one reading of their
+/// tallies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Taken {
+    /// The bytes they sent.
+    sent: u64,
+    /// The bytes they received; none while a link that is up counts
+    /// none of what it receives, since the sum would say too little.
+    received: Option<u64>,
 }
 
 impl Links {
@@ -283,33 +330,87 @@ impl Links {
             began,
             read: BTreeMap::new(),
             sent: 0,
+            received: 0,
         }
     }
 
-    /// The bytes sent in all, once the tally of each of `machines` is
-    /// read, each once. A link begun since its machine's tally was
-    /// last read sent all its tally says; one from before the node
-    /// started is counted from where it is first read.
-    fn sent(
+    /// The bytes sent and received in all as of `now`, once the tally
+    /// of each of `machines` is read, each once. A link first read
+    /// that began since the node started took all its tally says; one
+    /// from before the node started is counted from where it is first
+    /// read; one read before, by what it rose. Where a link that is
+    /// up counts nothing received, what all received is unsaid at
+    /// this reading: one that began or sent anything since it was
+    /// last read, or that `stood`, its store's mark of it, says stood
+    /// within [`STOOD_WITHIN`], which is asked of such a link alone.
+    fn taken(
         &mut self,
+        now: i64,
         machines: impl Iterator<Item = String>,
         tally: impl Fn(&str) -> Option<Tally>,
-    ) -> u64 {
+        stood: impl Fn(&str) -> Option<i64>,
+    ) -> Taken {
+        let mut uncounted = false;
         for machine in machines.collect::<BTreeSet<_>>() {
             let Some(tally) = tally(&machine) else {
                 continue;
             };
-            let (since, bytes) = (tally.since, tally.whole().bytes);
-            let rose = match self.read.get(&machine) {
-                Some(before) if before.since == since => bytes.saturating_sub(before.bytes),
-                Some(_) => bytes,
-                None if since >= self.began => bytes,
-                None => 0,
+            let (since, sent, received) = (tally.since, tally.whole().bytes, tally.received);
+            let held = self.read.entry(machine.clone()).or_default();
+            let before = held.iter().position(|read| read.since == since);
+            let began_since = before.is_none() && since >= self.began;
+            let from = match before {
+                Some(before) => held.remove(before),
+                // From nought for a link begun since the node started,
+                // and from where it is first read for one older.
+                None => Read {
+                    since,
+                    sent: if began_since { 0 } else { sent },
+                    received: if began_since { Some(0) } else { received },
+                    told: false,
+                },
             };
+            let rose = sent.saturating_sub(from.sent);
             self.sent = self.sent.saturating_add(rose);
-            self.read.insert(machine, Read { since, bytes });
+            let mut told = from.told;
+            match (received, from.received) {
+                (Some(received), Some(from)) => {
+                    self.received = self.received.saturating_add(received.saturating_sub(from));
+                }
+                (None, _) => {
+                    let stands = || {
+                        let stood = stood(&machine);
+                        stood.is_some_and(|stood| now.saturating_sub(stood) <= STOOD_WITHIN)
+                    };
+                    if began_since || rose > 0 || stands() {
+                        uncounted = true;
+                        if !told {
+                            said!(
+                                "what this node's links received is left unsaid while its link \
+                                 with {machine} is up: that link's end was built before a link \
+                                 counted it, and counts it once the link is made again"
+                            );
+                        }
+                        told = true;
+                    }
+                }
+                (Some(_), None) => {}
+            }
+            held.push(Read {
+                since,
+                sent,
+                received,
+                told,
+            });
+            // The links that began last, kept in the order they began.
+            held.sort_by_key(|read| read.since);
+            let spare = held.len().saturating_sub(LINKS_HELD);
+            held.drain(..spare);
         }
-        self.sent
+        Taken {
+            sent: self.sent,
+            received: (!uncounted).then_some(self.received),
+        }
     }
 }
 
@@ -353,4 +454,192 @@ fn sized(state: &Path) -> Result<u64, Unsized> {
         }
     }
     Ok(bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::{Value, json};
+
+    use super::*;
+    use crate::store::Claim;
+    use crate::store::memory::Memory;
+
+    /// Now, in milliseconds since the epoch, less `ago` seconds.
+    fn ago(ago: i64) -> i64 {
+        jiff::Timestamp::now().as_millisecond() - ago * 1000
+    }
+
+    /// Skiff's node as it counts itself over `store`, started `began`
+    /// seconds ago and linked with kestrel for as long as the claim
+    /// given with it is held. Nothing of a kernel or a folder is there
+    /// for it to read, so it counts its links alone.
+    fn skiff(store: &Memory, began: i64) -> (Keeper<Memory>, Claim) {
+        let nowhere = PathBuf::from("/nowhere/a-node-counts-its-links");
+        let given = Given {
+            store: store.clone(),
+            machine: "skiff".to_owned(),
+            record: nowhere.join("work.node.json"),
+            state: nowhere.join("state"),
+            procs: nowhere,
+        };
+        let keeper = Keeper {
+            given,
+            counted: Counted::default(),
+            links: Links::since(ago(began)),
+            round: 0,
+            unkept: false,
+            past_sizing: false,
+        };
+        let claim = store.claim("kestrel").expect("a memory store claims");
+        (keeper, claim.expect("none holds kestrel's claim"))
+    }
+
+    /// What `keeper` counts its links to have sent and received in
+    /// all, once the link with kestrel has kept `tally`.
+    fn counts(keeper: &mut Keeper<Memory>, tally: Value) -> (Option<u64>, Option<u64>) {
+        let tally = serde_json::from_value::<Tally>(tally).expect("a tally reads");
+        let store = &keeper.given.store;
+        store.put_tally("kestrel", &tally).expect("a tally is kept");
+        let count = keeper.count();
+        (count.sent, count.received)
+    }
+
+    /// A tally of a link begun `since` that has sent `sent` bytes
+    /// and, where its end counts them, received `received`.
+    fn tally(since: i64, sent: u64, received: Option<u64>) -> Value {
+        let mut tally = json!({"since": since, "kinds": {"Have": {"frames": 1, "bytes": sent}}});
+        if let Some(received) = received {
+            tally["received"] = json!(received);
+        }
+        tally
+    }
+
+    // A tally counts from its link's beginning, and the node reads it
+    // each minute: a link begun since the node started took all its
+    // tally says, and from then on what it rose by, nothing twice.
+    #[test]
+    fn a_link_begun_since_the_node_started_is_counted_whole_and_then_by_its_rise() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let began = ago(300);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, Some(40))),
+            (Some(100), Some(40)),
+            "all it took since it began"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 150, Some(90))),
+            (Some(150), Some(90)),
+            "and what it rose by"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 150, Some(90))),
+            (Some(150), Some(90)),
+            "nothing for a minute it took nothing in"
+        );
+    }
+
+    // What a link took before the node started is not the node's of
+    // this run: such a link is counted from where it is first read.
+    #[test]
+    fn a_link_older_than_the_node_is_counted_from_where_it_is_first_read() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 60);
+        let began = ago(3600);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1000, Some(2000))),
+            (Some(0), Some(0)),
+            "nothing of what it took before the node started"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1100, Some(2300))),
+            (Some(100), Some(300)),
+            "what it rose by since"
+        );
+    }
+
+    // Two links with one machine write the one tally in turn: a link
+    // made again is counted whole beside the one before it, and the
+    // one before it, saying its last after, adds only what it rose by,
+    // never its whole a second time.
+    #[test]
+    fn a_link_made_again_is_counted_whole_and_the_one_before_it_only_by_its_rise() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let (first, again) = (ago(300), ago(100));
+        assert_eq!(
+            counts(&mut keeper, tally(first, 100, Some(40))),
+            (Some(100), Some(40)),
+            "the first link"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(again, 30, Some(20))),
+            (Some(130), Some(60)),
+            "the link made again, whole, beside it"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(first, 110, Some(45))),
+            (Some(140), Some(65)),
+            "the first's last word adds what it rose by alone"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(again, 50, Some(25))),
+            (Some(160), Some(70)),
+            "and the one made again goes on from where it was read"
+        );
+    }
+
+    // A link whose end was built before a link counted what it
+    // receives keeps a tally that says none. While it is up the sum
+    // would say too little, so the node says none received: as it
+    // begins, and while its mark says it stands though its tally
+    // doesn't move. Once that link is made again by an end that
+    // counts, what the node's links received is said again.
+    #[test]
+    fn a_link_that_counts_none_received_holds_it_out_until_it_is_made_again() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 600);
+        let began = ago(300);
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, None)),
+            (Some(100), None),
+            "a link just begun that counts none"
+        );
+        store.mark_linked("kestrel", ago(60)).expect("marked");
+        assert_eq!(
+            counts(&mut keeper, tally(began, 100, None)),
+            (Some(100), None),
+            "one that stands, though it sent nothing this minute"
+        );
+        assert_eq!(
+            counts(&mut keeper, tally(ago(50), 10, Some(7))),
+            (Some(110), Some(7)),
+            "made again by an end that counts"
+        );
+    }
+
+    // A tally a link left behind says nothing of a link that is up: one
+    // that counts none received, older than the node and last marked
+    // as standing an hour ago, holds nothing out. The same tally with
+    // a mark of a minute ago is a link that stands, and does.
+    #[test]
+    fn a_tally_left_by_a_link_long_down_holds_nothing_out() {
+        let store = Memory::default();
+        let (mut keeper, _linked) = skiff(&store, 60);
+        let began = ago(7200);
+        store.mark_linked("kestrel", ago(3600)).expect("marked");
+        for reading in ["first", "second"] {
+            assert_eq!(
+                counts(&mut keeper, tally(began, 1000, None)),
+                (Some(0), Some(0)),
+                "the {reading} reading of a tally whose link is long down"
+            );
+        }
+        store.mark_linked("kestrel", ago(60)).expect("marked");
+        assert_eq!(
+            counts(&mut keeper, tally(began, 1000, None)),
+            (Some(0), None),
+            "the same tally, of a link marked as standing a minute ago"
+        );
+    }
 }

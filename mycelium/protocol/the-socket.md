@@ -1980,9 +1980,9 @@ minute those calls gave back, as the kernel counts them, from
 storage, the page cache, a socket or a pipe alike; `memory`, the
 bytes resident for it as last read; `sent`, the bytes its links sent
 in the last hour, or since it started where that is less, by the
-tally each link keeps, and `received`, the bytes they received over
-the same time, which no node counts yet; `disk`, the bytes its state
-folder takes, sized as the node starts and once an hour;
+tally each link keeps, and `received`, the bytes they took off their
+links over the same time, by the same tallies; `disk`, the bytes its
+state folder takes, sized as the node starts and once an hour;
 `busy_sessions`, the most sessions on the machine whose presence
 said busy at once over the seconds, so 0 is a node at rest; and
 `bar`, the most a node at rest may take over ten minutes, its
@@ -1995,14 +1995,21 @@ its ending, since its kernel counts them so. `sent` is a least: a
 tally is read once a minute, so what a link sent in its last minute
 is lost where another with the same machine began inside that
 minute, and a link dialled by a machine the node keeps no record of
-is not read. A count not read is absent, never 0: each rate while
+is not read. `received` is a least the same way. Both run behind: a
+link keeps its tally each minute, later while an act of a share
+holds it, and the node reads it at its own minute's count. A count
+not read is absent, never 0: `received` while a link that was up in
+its time counted none of what it took, as one whose end was built
+before a link counted it does until that link is made again, such a
+link taken as up where it began or sent anything since the count
+before, or last stood within ten minutes; each rate while
 `seconds` is under 60, so a node just started is judged by nobody,
 `read`, `written`, the two of its calls and `memory` on macOS,
 `busy_sessions` of a reading of presences that came up short, and
 `disk` until it is first sized, where the folder can't be read, and
 where it holds more than 2,000,000 entries. What a link another
 machine dialled takes is its own process's and is in none of these
-but `sent`. `node` itself is absent from a measure for no realm,
+but `sent` and `received`. `node` itself is absent from a measure for no realm,
 from a node built before the word, once that node's newest count is
 over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no
@@ -4298,7 +4305,8 @@ home, as `src/reef`, is found under that account's home as
 node's own, which is closed to it; with no home recorded, the node's
 own is used. An agent's `"Run"` there reads the same home: a folder
 it names from home is found under it. One naming no folder, and told
-no scratch of its quest, begins in it where it is taken at the plain
+no scratch, its quest's or one kept for the machine that asked it
+(a run's `TMPDIR`, below), begins in it where it is taken at the plain
 fence, or where its command's first word names the realm's agent or
 `pi` bare. Taken strict with any other command it is refused by the
 machine that would run it, before anything runs, since that fence
@@ -4308,7 +4316,8 @@ name the folder of the work it's for: `mycelium run --folder DIR --
 COMMAND` ``; the log keeps it after `a run is refused:`. The
 person's run sent to a worker machine not booked here for him is run
 there as an agent's, so his plain run naming no folder begins in
-that home too.
+the scratch that machine keeps for his, and in that home only where
+it keeps none.
 A start within that launcher is refused
 too, before anything starts, where that account can't enter its
 folder: each folder from `/` down to it must let the account search
@@ -10690,7 +10699,17 @@ node said, taken only where that quest's ledger here names the
 asking machine among those sharing it, neither aside nor only above
 another, as for a shared quest's tree. That ledger names any
 linked machine that has once asked for a file of the quest, so it
-says which machines take part, not which are allowed. One a client
+says which machines take part, not which are allowed. An agent's run
+asked from another machine that names no `folder`, and no quest or
+one that isn't taken so, is told instead the `tmp` of a scratch this
+node keeps for the asking machine alone,
+`<scratch>/beside.<machine>/tmp`, a name no quest's id is, made as a
+quest's is, and begins there: it runs for no quest, and the one it
+named is its asker's own word, kept in its record as `"names"`. The
+home it began in before is one no fence lets a command take as its
+own, so it ended 126 having run nothing. One that runs the agent's
+own program is told no such scratch, and begins at home as its
+launcher expects. One a client
 here says is cleared, since only a node says it. Each folder below
 the scratch is made and opened without following a link, so the node
 makes nothing through a link; the path is what the run is told, and
@@ -10746,11 +10765,12 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by", "quest", "temporary",
-"untemporary"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "quest", "names",
+"temporary", "untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
-`"quest"` only where it runs for one, `"temporary"` the folder it
+`"quest"` only where it runs for one, `"names"` the quest its asker
+named where it runs for none, `"temporary"` the folder it
 was told as its `TMPDIR`, only on the machine running it, and
 `"untemporary"`, why, where that folder was refused there or no
 quest was proved for the session asking here, and `"asked_by"`
