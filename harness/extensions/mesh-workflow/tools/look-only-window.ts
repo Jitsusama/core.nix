@@ -40,8 +40,12 @@ import { CALL_AGAIN } from "../../../lib/mesh/looks/target.ts";
 import { keepingBy, readableBy } from "../look-want.ts";
 import { type Carried, carriedBy, carriedParts } from "./look-carried.ts";
 
-/** What a session lays in place of a look refused here. */
-const OR_NO_LOOK = "or lay no look.";
+/**
+ * The other road a refusal here names. What the session reports
+ * must still reach the person by a road that says something, so a
+ * session with nothing to point at says it in its reply.
+ */
+const OR_NO_LOOK = "or say it in your reply to them and lay no look.";
 
 /**
  * The fields a refusal here names, written as code so a model reads
@@ -49,8 +53,12 @@ const OR_NO_LOOK = "or lay no look.";
  */
 const KIND_AND_TARGET = "`kind` and `target`";
 
-/** What show_person answers a terminal look that asks nothing back. */
-const TERMINAL_ASKS_NOTHING = `A look that asks nothing back can't open a session's window. ${CALL_AGAIN} ${KIND_AND_TARGET} set to what you report (a page, a change, a file whose words go with it) and \`happened\` to what changed for them, ${OR_NO_LOOK}`;
+/**
+ * What show_person answers a terminal look that asks nothing back.
+ * It names both roads in under 240 characters, so it is said more
+ * briefly than the one below, which carries what a file must hold.
+ */
+const TERMINAL_ASKS_NOTHING = `A look that asks nothing back can't open a session's window. Call show_person with ${KIND_AND_TARGET} set to what you report (a page, a change, a file) and \`happened\` to what changed for them, or say it in your reply and lay no look.`;
 
 /** What it answers one only its own machine opens, for `why`. */
 function onlyHere(why: string): string {
