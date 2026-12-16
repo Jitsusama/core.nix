@@ -5,6 +5,8 @@
 use super::*;
 use crate::balance::{Emptiest, MEASURES, Reading, Verdict, VerdictHeld, Watch};
 
+mod abreast;
+
 /// A pack whose watch holds `verdict` of `machine`, which it says
 /// holds `sessions`.
 fn pack(verdict: Option<Verdict>, machine: Option<&str>, sessions: usize) -> Pack {
