@@ -1,8 +1,9 @@
 /**
  * Stand-ins for bubblewrap and landrun that write down what they were
- * told, so a test of the agent fence's text (`fencedCommand`) reads
- * which variables reach a command and which words reach a command line
- * on a machine that can make no namespace. landrun's is the tests'
+ * told and what they were started with, so a test of the agent fence's
+ * text (`fencedCommand`) reads which variables reach a command, which
+ * words reach a command line and which variables either program itself
+ * holds, on a machine that can make no namespace. landrun's is the tests'
  * shared script under `tests/support`, which a test imports and
  * names here, since only a test may import a script.
  */
@@ -30,6 +31,8 @@ export interface ToldStandIns {
 	readonly landrun: string;
 	/** What the stand-in `name` was told last, a word a line. */
 	told(name: "bwrap" | "landrun"): string[];
+	/** The environment the stand-in `name` was last started with, as `env` prints it. */
+	held(name: "bwrap" | "landrun"): string;
 	/**
 	 * What `script` prints run as a fenced command handed `passed`, in a
 	 * shell exporting `outside`, the fence told to withhold `withheld`.
@@ -46,7 +49,8 @@ export interface ToldStandIns {
 
 /**
  * A stand-in named `name` under `base` that writes its arguments to
- * `<name>.said`, then runs `then` with them.
+ * `<name>.said` and its environment to `<name>.held`, then runs `then`
+ * with them.
  */
 function standIn(
 	base: string,
@@ -59,6 +63,7 @@ function standIn(
 		[
 			"#!/usr/bin/env bash",
 			`printf '%s\\n' "$@" > ${join(base, `${name}.said`)}`,
+			`env > ${join(base, `${name}.held`)}`,
 			then,
 		].join("\n"),
 	);
@@ -92,6 +97,7 @@ export function toldStandIns(
 		landrun,
 		told: (name) =>
 			readFileSync(join(base, `${name}.said`), "utf8").split("\n"),
+		held: (name) => readFileSync(join(base, `${name}.held`), "utf8"),
 		fenced: (script, passed = {}, outside = {}, withheld = []) => {
 			const text = fencedCommand(script, {
 				bwrap,

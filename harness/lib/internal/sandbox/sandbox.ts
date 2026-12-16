@@ -940,16 +940,15 @@ export function makeFoldersFirst(
  * hands its own: a fence or a strict sandbox whose machine's rows
  * can't be read runs nothing, and says which file and how. A fence
  * runs nothing either in a working folder that lies in a folder it
- * empties, and says which. `keys` names the variables the model
- * gateway's key goes under, which no command in the agent fence is
- * handed (`fence-gateway-key.ts`).
+ * empties, and says which. The same reading names the variables the
+ * model gateway's key goes under, which no command in the agent fence
+ * is handed (`fence-gateway-key.ts`).
  */
 export function wrapFor(
 	sandbox: Sandbox,
 	place: { cwd: string; env: NodeJS.ProcessEnv },
 	home: string,
 	hidden: () => MachineHidden = () => machineHidden(home),
-	keys: () => readonly string[] = () => gatewayKeyVariables(home, place.env),
 ): ((command: string) => string) | undefined {
 	const refused = (reason: string) =>
 		`${recordedInShell(
@@ -1128,8 +1127,8 @@ export function wrapFor(
 				...made,
 				passed: { ...CLOUD_COUNTED, ...DELTA_COUNTED },
 			});
-			// Read once for this wrap, as the machine's rows are.
-			const withheld = keys();
+			// Of the one reading that told the machine's rows.
+			const withheld = gatewayKeyVariables(home, machine.keyVariables);
 			const tooMany =
 				counted > BWRAP_MOST_ARGS
 					? `The fence would hand bubblewrap at least ${counted} arguments, past the ${BWRAP_MOST_ARGS} it takes; they grow with the trees this session holds, so release the ones it is done with.`

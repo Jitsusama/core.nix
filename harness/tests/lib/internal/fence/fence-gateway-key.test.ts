@@ -1,25 +1,39 @@
 /**
  * No command in the agent fence is handed the model gateway's key
  * (`fence-gateway-key.ts`): not under the harness's own two variables,
- * not under one a budget laid, and not under one the machine's config
- * tells the host a launcher's provider reads. Run through stand-ins for
- * bubblewrap and landrun, the second handing on only what it is told
- * to, as landrun does.
+ * not under a key a budget laid, and not under one the machine's
+ * config tells the host a launcher's provider reads; nor is bubblewrap
+ * or landrun started holding it. Run through stand-ins for the two,
+ * landrun's handing on only what it is told to, as landrun does.
  */
 
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import {
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+} from "vitest";
 import { fencedCommand } from "../../../../lib/internal/fence/fence-command.ts";
 import {
 	gatewayKeyUnset,
 	gatewayKeyVariables,
 } from "../../../../lib/internal/fence/fence-gateway-key.ts";
+import { machineHidden } from "../../../../lib/internal/fence/fence-hidden.ts";
+import {
+	type FenceRunAsk,
+	fenceRunText,
+} from "../../../../lib/internal/fence/fence-run.ts";
 import {
 	type Sandbox,
 	wrapFor,
 } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { namesACredential } from "../../../../lib/internal/secrets/secrets.ts";
 import { madeHome } from "./support/fenced-home.ts";
 import { configOf } from "./support/hidden-words.ts";
 import { type ToldStandIns, toldStandIns } from "./support/told-stand-ins.ts";
@@ -68,19 +82,30 @@ describe("the model gateway's key in the agent fence", () => {
 		);
 	});
 
-	it("hands a command no variable a budget laid, and still says which budget", () => {
+	it("hands a command no key a budget laid, and hands on what else it laid and which budget", () => {
 		const said = standIns.fenced(
-			printing("LAUNCHER_KEY", "A_TOKEN", "PI_BUDGET", "PI_BUDGET_KEYS"),
+			printing(
+				"LAUNCHER_KEY",
+				"A_TOKEN",
+				"A_REGION",
+				"TOKEN",
+				"PI_BUDGET",
+				"PI_BUDGET_KEYS",
+			),
 			{},
 			{
 				PI_BUDGET: "a-team",
-				PI_BUDGET_KEYS: "A_TOKEN,LAUNCHER_KEY",
+				PI_BUDGET_KEYS: "A_TOKEN,LAUNCHER_KEY,A_REGION",
 				LAUNCHER_KEY: KEY,
 				A_TOKEN: KEY,
+				// Laid, and no credential by its name.
+				A_REGION: "kept",
+				// A credential by its name and part of one laid, but not laid.
+				TOKEN: "kept",
 			},
 		);
 		expect(said.trim(), "a fenced command read a budget's key").toBe(
-			"none none a-team A_TOKEN,LAUNCHER_KEY",
+			"none none kept kept a-team A_TOKEN,LAUNCHER_KEY,A_REGION",
 		);
 	});
 
@@ -89,7 +114,7 @@ describe("the model gateway's key in the agent fence", () => {
 			printing("LAUNCHER_KEY", "A_TOKEN"),
 			{},
 			{
-				PI_BUDGET_KEYS: " A_TOKEN , LAUNCHER_KEY ",
+				PI_BUDGET_KEYS: " A_TOKEN\t, LAUNCHER_KEY ",
 				LAUNCHER_KEY: KEY,
 				A_TOKEN: KEY,
 			},
@@ -98,12 +123,12 @@ describe("the model gateway's key in the agent fence", () => {
 			"none none",
 		);
 		const marks = standIns.fenced(
-			printing("PLAIN", "HOME"),
+			printing("A_TOKEN", "B_KEY"),
 			{},
-			{ PI_BUDGET_KEYS: "*,PLA?N,[A-Z]*", PLAIN: "kept", HOME: "/a/home" },
+			{ PI_BUDGET_KEYS: "*,A_TOKE?,[A-Z]*", A_TOKEN: "kept", B_KEY: "kept" },
 		);
 		expect(marks.trim(), "a mark in the list withheld what it names not").toBe(
-			"kept /a/home",
+			"kept kept",
 		);
 	});
 
@@ -139,65 +164,154 @@ describe("the model gateway's key in the agent fence", () => {
 		);
 	});
 
-	it("puts no key on bubblewrap's or landrun's command line", () => {
-		standIns.fenced("true", {}, { PI_PROXY_API_KEY: KEY, LAUNCHER_KEY: KEY }, [
-			"LAUNCHER_KEY",
-		]);
-		for (const name of ["bwrap", "landrun"] as const) {
+	it("names no key variable to landrun, and starts neither program holding the key", () => {
+		standIns.fenced(
+			"true",
+			{},
+			{
+				PI_PROXY_API_KEY: KEY,
+				LAUNCHER_KEY: KEY,
+				PI_BUDGET_KEYS: "A_TOKEN",
+				A_TOKEN: KEY,
+				PLAIN: "kept",
+			},
+			["LAUNCHER_KEY"],
+		);
+		const named = standIns.told("landrun");
+		expect(named, "a plain variable is named to landrun").toContain("PLAIN");
+		for (const name of ["PI_PROXY_API_KEY", "LAUNCHER_KEY", "A_TOKEN"]) {
+			expect(named, `${name} is named to landrun`).not.toContain(name);
+		}
+		for (const program of ["bwrap", "landrun"] as const) {
 			expect(
-				standIns.told(name).join(" "),
-				`${name}'s arguments hold the key`,
+				standIns.held(program),
+				`${program} was started with the key in its environment`,
+			).not.toContain(KEY);
+			expect(
+				standIns.told(program).join(" "),
+				`${program}'s arguments hold the key`,
 			).not.toContain(KEY);
 		}
+	});
+
+	it("leaves the shell that runs on after the command its own variables", () => {
+		const text = fencedCommand("true", {
+			bwrap: standIns.bwrap,
+			landrun: standIns.landrun,
+			args: [],
+			rules: [],
+		});
+		const ran = spawnSync(
+			"bash",
+			["-c", `${text}\n${printing("PI_PROXY_API_KEY", "A_TOKEN")}`],
+			{
+				encoding: "utf8",
+				env: {
+					PATH: process.env.PATH ?? "",
+					PI_PROXY_API_KEY: "its-own",
+					PI_BUDGET_KEYS: "A_TOKEN",
+					A_TOKEN: "laid",
+				},
+			},
+		);
+		expect(ran.status, ran.stderr).toBe(0);
+		expect(ran.stdout.trim(), "the shell after the command").toBe(
+			"its-own laid",
+		);
 	});
 });
 
 describe("the variables the gateway's key goes under, as a machine tells them", () => {
 	let home: string;
 
-	beforeAll(() => {
+	/** The harness's own two, which end every answer. */
+	const OWN = ["PI_PROXY_API_KEY", "PI_PROXY_AUTH_HEADER"];
+
+	/** The config a config home named `elsewhere` under `home` holds. */
+	const elsewhereOf = (elsewhere: string) =>
+		join(elsewhere, "pi", "agentic-harness.pi", "config.json");
+
+	/**
+	 * The variables, as a fence laid in `home` with `env` takes them:
+	 * of the one reading that tells the machine's hidden rows.
+	 */
+	const keysOf = (env: NodeJS.ProcessEnv) => {
+		const machine = machineHidden(home, { env });
+		if ("refused" in machine) throw new Error(machine.refused);
+		return gatewayKeyVariables(home, machine.keyVariables);
+	};
+
+	// A home for each case, so none reads what another laid or was told.
+	beforeEach(() => {
 		home = madeHome("fence-key-home-");
 	});
 
-	afterAll(() => {
+	afterEach(() => {
 		rmSync(home, { recursive: true, force: true });
 	});
 
 	it("are the harness's own two where the machine's config tells none", () => {
-		expect(gatewayKeyVariables(home, {})).toEqual([
-			"PI_PROXY_API_KEY",
-			"PI_PROXY_AUTH_HEADER",
-		]);
+		expect(keysOf({})).toEqual(OWN);
 	});
 
 	it("are those the home's own config tells the host too, each once", () => {
 		telling(configOf(home), ["LAUNCHER_KEY", "LAUNCHER_KEY", "A_TOKEN"]);
-		expect(gatewayKeyVariables(home, {})).toEqual([
-			"LAUNCHER_KEY",
-			"A_TOKEN",
-			"PI_PROXY_API_KEY",
-			"PI_PROXY_AUTH_HEADER",
-		]);
+		expect(keysOf({})).toEqual(["LAUNCHER_KEY", "A_TOKEN", ...OWN]);
 	});
 
-	it("are those a config home named elsewhere tells as well", () => {
+	it("are those a config home named elsewhere tells as well as the home's own", () => {
 		const elsewhere = join(home, "elsewhere");
-		telling(join(elsewhere, "pi", "agentic-harness.pi", "config.json"), [
+		telling(configOf(home), ["LAUNCHER_KEY"]);
+		telling(elsewhereOf(elsewhere), ["ANOTHER_KEY"]);
+		expect(keysOf({ XDG_CONFIG_HOME: elsewhere })).toEqual([
+			"LAUNCHER_KEY",
 			"ANOTHER_KEY",
+			...OWN,
 		]);
-		expect(
-			gatewayKeyVariables(home, { XDG_CONFIG_HOME: elsewhere }),
-			"the named config's variable is handed on",
-		).toContain("ANOTHER_KEY");
 	});
 
-	it("never name a variable whose name doesn't say it holds a credential", () => {
-		telling(configOf(home), ["PATH", "HOME", "LAUNCHER_KEY", 7, "A;B_KEY"]);
-		expect(gatewayKeyVariables(home, {})).toEqual([
+	it("never name a variable the host wouldn't put the key under", () => {
+		telling(configOf(home), [
+			"PATH",
+			"HOME",
 			"LAUNCHER_KEY",
-			"PI_PROXY_API_KEY",
-			"PI_PROXY_AUTH_HEADER",
+			7,
+			"A;B_KEY",
+			"PI_OWN_TOKEN",
 		]);
+		expect(keysOf({})).toEqual(["LAUNCHER_KEY", ...OWN]);
+	});
+
+	it("are the home's own and the harness's where the config home named elsewhere can't be read", () => {
+		const elsewhere = join(home, "elsewhere");
+		telling(configOf(home), ["LAUNCHER_KEY"]);
+		mkdirSync(dirname(elsewhereOf(elsewhere)), { recursive: true });
+		writeFileSync(elsewhereOf(elsewhere), "{");
+		expect(keysOf({ XDG_CONFIG_HOME: elsewhere })).toEqual([
+			"LAUNCHER_KEY",
+			...OWN,
+		]);
+	});
+
+	it("are told by no reading where the home's own config can't be read, since nothing fenced runs", () => {
+		mkdirSync(dirname(configOf(home)), { recursive: true });
+		writeFileSync(configOf(home), "{");
+		const machine = machineHidden(home, { env: {} });
+		expect("refused" in machine, JSON.stringify(machine)).toBe(true);
+	});
+
+	it("keep a name once told, though the config that told it is emptied or broken since", () => {
+		const elsewhere = join(home, "elsewhere");
+		const env = { XDG_CONFIG_HOME: elsewhere };
+		telling(elsewhereOf(elsewhere), ["ANOTHER_KEY"]);
+		expect(keysOf(env)).toEqual(["ANOTHER_KEY", ...OWN]);
+		for (const written of ["{}", "{"]) {
+			writeFileSync(elsewhereOf(elsewhere), written);
+			expect(
+				keysOf(env),
+				`a config rewritten as ${written} took the name back`,
+			).toEqual(["ANOTHER_KEY", ...OWN]);
+		}
 	});
 });
 
@@ -275,7 +389,35 @@ describe("the text that drops the key from a shell", () => {
 		rmSync(home, { recursive: true, force: true });
 	});
 
-	/** What `script` prints after the text has run, in a shell exporting `outside`. */
+	/** The text of a run through `pi-fence` on a Mac, in a fence of `kind`. */
+	const onMac = (kind: FenceRunAsk["kind"]): string => {
+		const made = fenceRunText(
+			{ kind, folder: join(home, "work"), words: ["true"] },
+			{
+				env: {},
+				home,
+				platform: "darwin",
+				sandboxExec: "/usr/bin/sandbox-exec",
+			},
+		);
+		if (!("text" in made)) throw new Error(JSON.stringify(made));
+		return made.text;
+	};
+
+	it("is run before sandbox-exec is started on a Mac, in the agent fence alone", () => {
+		mkdirSync(join(home, "work"), { recursive: true });
+		const dropped =
+			/^unset SSH_AUTH_SOCK\nunset PI_PROXY_API_KEY PI_PROXY_AUTH_HEADER; [^\n]*\n'\/usr\/bin\/sandbox-exec' -p /;
+
+		expect(onMac("fence"), "the agent fence's text").toMatch(dropped);
+		expect(onMac("strict"), "strict's text").not.toContain("PI_PROXY_API_KEY");
+	});
+
+	/**
+	 * What `script` prints after the text has run, in a shell exporting
+	 * `outside`: nothing may be said on standard error, where a word run
+	 * as a command would say it wasn't found.
+	 */
 	function dropped(
 		names: readonly string[],
 		script: string,
@@ -290,33 +432,72 @@ describe("the text that drops the key from a shell", () => {
 			},
 		);
 		expect(ran.status, ran.stderr).toBe(0);
+		expect(ran.stderr, "the text said something as it ran").toBe("");
 		return ran.stdout.trim();
 	}
 
-	it("drops each name told and each a budget laid, and nothing beside them", () => {
+	it("drops each name told and each key a budget laid, and nothing beside them", () => {
 		expect(
 			dropped(
 				["PI_PROXY_API_KEY", "LAUNCHER_KEY"],
-				printing("PI_PROXY_API_KEY", "LAUNCHER_KEY", "A_TOKEN", "PLAIN"),
+				printing(
+					"PI_PROXY_API_KEY",
+					"LAUNCHER_KEY",
+					"A_TOKEN",
+					"A_REGION",
+					"TOKEN",
+					"PLAIN",
+				),
 				{
 					PI_PROXY_API_KEY: KEY,
 					LAUNCHER_KEY: KEY,
-					PI_BUDGET_KEYS: " A_TOKEN ,NOT_SET",
+					PI_BUDGET_KEYS: " A_TOKEN\t,NOT_SET,A_REGION",
 					A_TOKEN: KEY,
+					A_REGION: "kept",
+					TOKEN: "kept",
 					PLAIN: "kept",
 				},
 			),
-		).toBe("none none none kept");
+		).toBe("none none none kept kept kept");
 	});
 
-	it("passes over a listed name that isn't a variable's, running none of it", () => {
+	it("runs no word of a name told or of a budget's list", () => {
 		const mark = join(home, "ran");
 		expect(
-			dropped(["A;B", "1A"], printing("PLAIN"), {
-				PI_BUDGET_KEYS: `x[$(touch ${mark})],*,1A,PLAIN x`,
-				PLAIN: "kept",
+			dropped([`A;touch ${mark}`, "1A"], printing("A_TOKEN"), {
+				PI_BUDGET_KEYS: `A_TOKEN[$(touch ${mark})],*,1A,A_TOKEN x`,
+				A_TOKEN: "kept",
 			}),
 		).toBe("kept");
-		expect(existsSync(mark), "a listed name was run as a command").toBe(false);
+		expect(existsSync(mark), "a word was run as a command").toBe(false);
+	});
+
+	it("judges a credential by its name as the scrubber does", () => {
+		const names = [
+			"A_TOKEN",
+			"TOKEN",
+			"MY_SECRET",
+			"DB_PASSWORD",
+			"DB_PASSWD",
+			"AN_AUTH_HEADER",
+			"API_KEY",
+			"KEY",
+			"KEYS",
+			"SSH_PUBLIC_KEY",
+			"PUBLIC_KEY",
+			"CLOUDSMITH_USER",
+			"CLOUDSMITH_PUBLIC_KEY",
+			"CLOUDSMITH_",
+			"TOKEN_URL",
+			"A_REGION",
+		];
+		const left = dropped([], "compgen -e", {
+			...Object.fromEntries(names.map((name) => [name, "laid"])),
+			PI_BUDGET_KEYS: names.join(","),
+		}).split("\n");
+		expect(
+			names.filter((name) => !left.includes(name)),
+			"the names dropped as a budget's keys",
+		).toEqual(names.filter(namesACredential));
 	});
 });
