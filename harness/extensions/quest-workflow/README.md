@@ -963,9 +963,9 @@ while it waits its turn leaves without running.
 
 ## What It Doesn't Own
 
-- The on-disk format. That's the `quest-format` skill plus
+- The on-disk format. That's the `hypha-format` skill plus
   the `lib/quest/` library.
-- The methodology. That's the `quest-convention` and
+- The methodology. That's the `hypha-convention` and
   `planning-guide` skills.
 - URL fetching, people resolution and ref parsing. Those
   are the `lib/refs/`, `lib/people/` libraries.
