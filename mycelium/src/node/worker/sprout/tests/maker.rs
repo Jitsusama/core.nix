@@ -200,10 +200,11 @@ async fn a_sprout_on_the_machine_that_made_this_one_is_refused_a_zone_a_folder_o
     let (skiff, given, _book) = skiff_made_by_a_persons(dir.path());
     let unreached = json!({"words": ["hello"], "on": "kestrel"});
     let refused = sprouts(&skiff, unreached).await.expect_err("no link");
-    assert!(
-        refused.starts_with("no link here reaches kestrel")
-            && refused.ends_with("ask again once one does"),
-        "that no link reaches it, and what to do: {refused}"
+    assert_eq!(
+        refused,
+        "no link here reaches kestrel, which made skiff, so 5e551011 sprouts nothing there \
+         now: ask again once one does",
+        "that no link reaches it, and what to do"
     );
     assert!(
         refused.len() <= 240,
@@ -216,10 +217,11 @@ async fn a_sprout_on_the_machine_that_made_this_one_is_refused_a_zone_a_folder_o
         json!({"words": ["hello"], "on": "kestrel", "folder": "none"}),
     ] {
         let refused = sprouts(&skiff, named.clone()).await.expect_err("a tree");
-        assert!(
-            refused.contains("kestrel made skiff")
-                && refused.ends_with("ask it there with no folder and no zone"),
-            "{named}: that it cuts no tree, and what to ask: {refused}"
+        assert_eq!(
+            refused,
+            "kestrel made skiff and cuts no tree for a sprout, nor is 5e551011's tree there, \
+             so a lane there begins with no repository: ask it there with no folder and no zone",
+            "{named}: that it cuts no tree, and what to ask"
         );
         assert!(
             refused.len() <= 240,
