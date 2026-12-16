@@ -411,6 +411,7 @@ describe("a reading's line in the record", () => {
 			mission: "stated",
 			unanswered: 1,
 			spent_7d: null,
+			not_known: 2,
 		});
 	});
 
@@ -459,6 +460,21 @@ describe("a reading's line in the record", () => {
 		);
 
 		expect([line.landings, line.reached, line.merged_only]).toEqual([7, 1, 6]);
+	});
+
+	it("keeps beside them how many of those landings are not known, which merged only can't tell from not reached", () => {
+		const known = { reached: 1, mergedOnly: 6, unknown: 0 };
+		const unknown = { reached: 1, mergedOnly: 2, unknown: 4 };
+
+		expect(
+			[known, unknown].map((landed) => {
+				const line = readingLine({ ...SAMPLE, landed }, said);
+				return [line.merged_only, line.not_known];
+			}),
+		).toEqual([
+			[6, 0],
+			[6, 4],
+		]);
 	});
 
 	it.each([Number.NaN, Number.POSITIVE_INFINITY, 8.64e15 + 1])(
@@ -513,6 +529,21 @@ describe("a reading's line in the record", () => {
 		}
 	});
 
+	it("reads back how many were not known where the line kept a count, and none from a line that kept none or something else", () => {
+		const line = readingLine(SAMPLE, said);
+		const { not_known: _none, ...older } = line;
+		const unsaid = { ...line, not_known: null };
+
+		expect(readingLineFrom({ ...line, not_known: 0 })?.not_known).toBe(0);
+		expect(readingLineFrom(older), "a line of before").toEqual(unsaid);
+		for (const kept of ["2", -1, 1.5, {}]) {
+			expect(
+				readingLineFrom({ ...line, not_known: kept }),
+				JSON.stringify(kept),
+			).toEqual(unsaid);
+		}
+	});
+
 	it("says a mission not stated as unstated, at an idle look as idle", () => {
 		const line = readingLine(BARE, { ...said, when: "idle" });
 
@@ -554,6 +585,30 @@ describe("a reading's line in the record", () => {
 				readingLine({ ...SAMPLE, spent: { here: 9, said: 0 } }, later),
 			),
 			"what it spent, which moves with every turn",
+		).toBe(false);
+	});
+
+	it("has moved where fewer landings are not known than the saying before said, and not where more are or a line doesn't say", () => {
+		const later = { ...said, at: said.at + 60_000 } as const;
+		/** A line of three landings none reached, `unknown` of them not known. */
+		const lineOf = (unknown: number, at = later) =>
+			readingLine(
+				{
+					...SAMPLE,
+					landed: { reached: 0, mergedOnly: 3 - unknown, unknown },
+				},
+				at,
+			);
+		const before = lineOf(2, said);
+		const unsaid = { ...before, not_known: null };
+
+		expect(countsMoved(before, lineOf(1)), "one now known").toBe(true);
+		expect(countsMoved(before, lineOf(2)), "as many").toBe(false);
+		expect(countsMoved(before, lineOf(3)), "one more not known").toBe(false);
+		expect(countsMoved(unsaid, lineOf(0)), "a line of before").toBe(false);
+		expect(
+			countsMoved(before, { ...lineOf(0), not_known: null }),
+			"a line that says none",
 		).toBe(false);
 	});
 });

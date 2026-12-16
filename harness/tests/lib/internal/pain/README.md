@@ -13,8 +13,12 @@ pain, the file a machine keeps of them, and the rules read from it.
   that nothing is thrown where its folder can't be made.
 - **`sore.test.ts`**: when a day's pains of one signature are sore,
   that one session of many is told, and who is told next once that
-  session put the pain, gave it back or ran out of time.
+  session put the pain, gave it back or ran out of time; and a pain a
+  program said of itself, sore with nobody told until a session looks.
+- **`strained.test.ts`**: a sore pain's moves as lines of the mesh's
+  record of strains, in the record's own shape.
 - **`day.test.ts`**: a UTC day's count of what was met, what went
   sore and what was put, with the minutes from first call to put.
-- **`support/`**: the pain these tests seed and the lines of the
-  pains file, which the extension's and the script's tests read too.
+- **`support/`**: the pain these tests seed, the one a program says
+  of itself, and the lines of the pains file, which the extension's
+  and the script's tests read too.

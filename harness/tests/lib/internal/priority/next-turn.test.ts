@@ -29,6 +29,7 @@ import {
 	waitsWithRoom,
 	whatOf,
 } from "../../../../lib/internal/priority/queue.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 import { BUSY, job, NOW, ROOMY, startedAgo } from "./queue-line.ts";
 
 describe("whose turn it is", () => {
@@ -275,18 +276,21 @@ describe("whose turn it is", () => {
 	it("holds a zone's evaluation tests to what nix-unit held when it was killed, at least", () => {
 		const tec =
 			"~/.local/state/tec/toolchain/base_profile/bin/tec run //system/cistern/converge:evalTests";
-		expect(kindOf(tec)).toBe("build");
+		const told = BEFORE_TOLD;
+		expect(kindOf(tec, { ...told, home: "/home/j" })).toBe("build");
 		expect(kindOf("nix-unit --flake .#tests")).toBe("build");
-		expect(needsGibOfCommand("build", tec)).toBe(EVAL_TESTS_GIB);
+		expect(needsGibOfCommand("build", tec, told)).toBe(EVAL_TESTS_GIB);
 		// The chain T9C192 ran: its first step is a cargo build's.
 		const chain = `cd converge && { (set -e; cargo fmt --check; cargo clippy --all-targets -- -D warnings; cargo test; ${tec}); echo done; }`;
-		expect(needsGibOfCommand("build", chain)).toBe(EVAL_TESTS_GIB);
-		expect(leastGibOfCommand(chain)).toBe(EVAL_TESTS_GIB);
-		expect(whatOf(chain).slice(0, tec.length)).toBe(tec);
+		expect(needsGibOfCommand("build", chain, told)).toBe(EVAL_TESTS_GIB);
+		expect(leastGibOfCommand(chain, told)).toBe(EVAL_TESTS_GIB);
+		expect(whatOf(chain, told).slice(0, tec.length)).toBe(tec);
 		// Named, not run, or another target: no floor.
-		expect(leastGibOfCommand(`echo "then ${tec}"`)).toBe(0);
-		expect(leastGibOfCommand("tec run //system/cistern/converge:test")).toBe(0);
-		expect(leastGibOfCommand("ls /nix/store/x-nix-unit-2.0")).toBe(0);
+		expect(leastGibOfCommand(`echo "then ${tec}"`, told)).toBe(0);
+		expect(
+			leastGibOfCommand("tec run //system/cistern/converge:test", told),
+		).toBe(0);
+		expect(leastGibOfCommand("ls /nix/store/x-nix-unit-2.0", told)).toBe(0);
 	});
 
 	it("holds a whole flake's check to what its evaluation keeps", () => {

@@ -1,10 +1,10 @@
 # Mycelium
 
 A nimble core for agent networks. One small node runs on each machine,
-whether it is the one Joel sits at, one on his network or one in a cloud,
-and the nodes of a realm make one network of agents that talk and share in
-groups. A node with no links is the whole network, so nothing here needs a
-cloud.
+whether it is the one a person sits at, one on their network or one in
+a cloud, and the nodes of a realm make one network of agents that talk
+and share in groups. A node with no links is the whole network, so
+nothing here needs a cloud.
 
 ## What It Does Today
 
@@ -251,12 +251,12 @@ The harness mesh's messages and presence, carried between machines:
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
   one that says its cores busy, by those and not by what its runs
-  asked, from 17 December 2026) and
+  asked) and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
   them, which is the cores of the two largest of them (`overhead_by`
-  `two_largest`; it was `largest`, the cores of one, before 16
-  December 2026) until a realm declares the number; and the `emptiest`,
+  `two_largest`; a node from before this says `largest`, the cores of
+  one) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
   over each that declares itself `kept`, which is never the one to
@@ -269,7 +269,7 @@ The harness mesh's messages and presence, carried between machines:
   keeps nothing by it: its host says it. Work
   may fill half of the cores left once the overhead is set aside:
   the share a machine may spend of its own processors and still
-  take more, `ROOM_PROCESSOR`, 0.5 (0.75 before 16 December 2026).
+  take more, `ROOM_PROCESSOR`, 0.5 (0.75 in a node from before this).
   Its `verdict` is `one_more` where more cores than that are taken,
   or where no machine that takes sessions has space for more (none
   at all, where none takes sessions), so fewer than three machines

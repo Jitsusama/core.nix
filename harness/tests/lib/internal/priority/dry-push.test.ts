@@ -6,13 +6,18 @@
 import { describe, expect, it } from "vitest";
 import {
 	kindOf,
-	skipsWorldPushHooks,
+	skipsPushHooks,
 } from "../../../../lib/internal/priority/queue.ts";
-import { onlyPushesDry } from "../../../../lib/internal/priority/world-git-walks.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
+import { onlyPushesDry } from "../../../../lib/internal/priority/walk-steps.ts";
 
 describe("publish's dry push", () => {
 	const home = "/home/j";
-	const inWorld = { cwd: `${home}/world/trees/w-main/src`, home };
+	const inWorld = {
+		...BEFORE_TOLD,
+		cwd: `${home}/world/trees/w-main/src`,
+		home,
+	};
 
 	it("leaves publish's dry push out of the walks, and no other", () => {
 		// publish's check of whether a branch is already there, which sent
@@ -26,7 +31,7 @@ describe("publish's dry push", () => {
 			"git -c core.abbrev=no push -n --no-verify -- origin x",
 		]) {
 			expect(kindOf(dry, inWorld), dry).toBeUndefined();
-			expect(skipsWorldPushHooks(dry, inWorld), dry).toBe(false);
+			expect(skipsPushHooks(dry, inWorld), dry).toBe(false);
 		}
 		for (const sends of [
 			// Its hooks still run, the LFS scan among them.
@@ -35,7 +40,7 @@ describe("publish's dry push", () => {
 		]) {
 			expect(kindOf(sends, inWorld), sends).toBe("world-walk");
 			expect(
-				skipsWorldPushHooks(sends, inWorld),
+				skipsPushHooks(sends, inWorld),
 				`${sends} keeps its hooks, so it is no skip`,
 			).toBe(false);
 		}
@@ -70,7 +75,7 @@ describe("publish's dry push", () => {
 			expect(kindOf(sends, inWorld), sends).toBe("world-walk");
 			// The refusal guards World's hooks apart from the walk's turn.
 			expect(
-				skipsWorldPushHooks(sends, inWorld),
+				skipsPushHooks(sends, inWorld),
 				`${sends} skips World's hooks, so it is refused`,
 			).toBe(true);
 		}

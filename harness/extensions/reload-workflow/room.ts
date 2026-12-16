@@ -86,6 +86,7 @@ import {
 	fromBeforeAgain,
 	KEEPS_SESSIONS_ENV,
 	LAID_HARNESS,
+	LAUNCHER_UNSAID,
 	laidElsewhere,
 	roomStartReads,
 	startMisses,
@@ -645,7 +646,7 @@ export function followLaid(
 		if (env[KEEPS_SESSIONS_ENV] !== "1") {
 			return {
 				check: "room",
-				why: "its room keeps no conversation across a start",
+				why: LAUNCHER_UNSAID,
 				data: {},
 			};
 		}
