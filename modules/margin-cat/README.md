@@ -474,7 +474,12 @@ every tile of her workspace that's whole on the glass (`bound.tiles`,
 from `glass()`), from the left and down each stack, so where her way is
 a climb the puppy can still go by other tops, leap by leap. All are as
 her plan had them, the tiles where niri will bring them to rest. What
-the puppy makes of them is the ledge's.
+the puppy makes of them is the ledge's. The same list is said beside
+`bound` whatever she does (`doing.tiles`), sat too and never null, an
+empty list where no tile is whole on the glass: the puppy's first
+coming goes along those tops from the screen's edge (Joel, 2026-12-16
+19:24Z: "the puppy is not racing across the screen, he jumps up and
+down from the top").
 
 ## Her Yarn
 

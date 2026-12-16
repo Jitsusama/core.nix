@@ -41,7 +41,10 @@ left Landed naming the change before.
   keeps how each change a quest proposed stands on its host
   (`lib/mesh/looks/own-landed.ts`), and the strip reads that record
   each half minute on a clock of its own, so the row moves in a
-  window whose session is doing nothing. A change closed unmerged is
+  window whose session is doing nothing. The changes the quest's
+  sessions proposed on other machines are among them, where those
+  machines wrote them beside the quest's record
+  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -77,8 +80,12 @@ left Landed naming the change before.
     turn, goes through no inbox and reaches no person: the strip and
     the call's row show none of it.
   - It is said again only where a count moved since the one before,
-    and not at all where the mesh names no address for the session,
-    where its record can't be counted, where its line couldn't be
+    or where fewer of its landings are not known than that one said,
+    since a landing known as not reached asks something else of a
+    cell than one not known and moves no other count (the line keeps
+    how many are not known as `not_known`; a rise moves nothing).
+    It is said not at all where the mesh names no address for the
+    session, where its record can't be counted, where its line couldn't be
     written, or where it isn't counted within two seconds: the call
     is answered all the same, and what is counted after that is
     neither said nor kept.

@@ -71,7 +71,7 @@ describe("the fence on a Mac", () => {
 	};
 
 	it("tries the profile first and refuses with 126 when it doesn't apply", () => {
-		const text = onMac("fence");
+		const text = onMac("strict");
 
 		expect(text).toMatch(
 			/^unset SSH_AUTH_SOCK\n'\/usr\/bin\/sandbox-exec' -p '\(version 1\)[^']*' \/usr\/bin\/true \|\| \{ [^\n]* exit 126; \}\nexec '\/usr\/bin\/sandbox-exec' -p '\(version 1\)[^']*' \/bin\/bash -c /,
