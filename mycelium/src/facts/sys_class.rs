@@ -529,6 +529,85 @@ mod tests {
         );
     }
 
+    // The clock is the kernel's of time since boot. A wait between
+    // two readings is counted, as a clock of this process's own work
+    // or one that stood still would not count it, and both readings
+    // lie between what /proc/uptime said before them and after, as
+    // the wall's clock would not.
+    #[test]
+    fn the_clock_counts_a_wait_and_reads_as_the_kernels_time_since_boot() {
+        let uptime = || {
+            let said = fs::read_to_string("/proc/uptime").expect("the kernel's time since boot");
+            let first = said.split_whitespace().next().expect("its first word");
+            let (seconds, hundredths) = first.split_once('.').expect("seconds and hundredths");
+            let seconds = seconds.parse().expect("seconds in digits");
+            let hundredths: u32 = hundredths.parse().expect("hundredths in digits");
+            Duration::new(seconds, hundredths * 10_000_000)
+        };
+        let wait = Duration::from_millis(10);
+        let before = uptime();
+        let first = up();
+        // The wait passes here whole, which a clock that counts it
+        // reads as that much later at the least.
+        std::thread::sleep(wait);
+        let second = up();
+        // /proc/uptime says whole hundredths, so what it says after
+        // may be a hundredth short of the clock.
+        let after = uptime() + Duration::from_millis(10);
+        assert!(
+            second.saturating_sub(first) >= wait,
+            "a wait of {wait:?} is counted: {first:?} then {second:?}"
+        );
+        assert!(
+            before <= first && second < after,
+            "both lie in what /proc/uptime said: {before:?}, {first:?}, {second:?}, {after:?}"
+        );
+    }
+
+    // A class folder that is there and can't be listed, here a plain
+    // file in its place, is no whole listing: the other's cards are
+    // said, this once, and the next measure lists again.
+    #[test]
+    fn a_class_folder_past_listing_keeps_the_others_cards_from_being_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let (drm, accel) = (sys.path().join("drm"), sys.path().join("accel"));
+        card(&drm, "card0", Some("i915"));
+        fs::write(&accel, "").expect("a file where the neural processors' folder would be");
+        let kept = KeptFor::new(KEPT);
+        let said = |at: Duration| driven(&kept, &drm, &accel, at);
+        assert_eq!(said(Duration::ZERO), ["i915"], "the one card is said");
+        card(&drm, "card0", Some("xe"));
+        assert_eq!(
+            said(Duration::ZERO),
+            ["xe"],
+            "a measure at the same instant lists again, since a listing short a folder wasn't kept"
+        );
+    }
+
+    // A neural processor that says no driver tears the listing as a
+    // graphics card does: the cards that say theirs are said, this
+    // once, and the next measure lists again.
+    #[test]
+    fn a_neural_processor_that_says_no_driver_keeps_the_listing_from_being_kept() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let (drm, accel) = (sys.path().join("drm"), sys.path().join("accel"));
+        card(&drm, "card0", Some("i915"));
+        card(&accel, "accel0", None);
+        let kept = KeptFor::new(KEPT);
+        let said = |at: Duration| driven(&kept, &drm, &accel, at);
+        assert_eq!(
+            said(Duration::ZERO),
+            ["i915"],
+            "the card with a driver is said"
+        );
+        card(&drm, "card0", Some("xe"));
+        assert_eq!(
+            said(Duration::ZERO),
+            ["xe"],
+            "a measure at the same instant lists again, since a listing short a driver wasn't kept"
+        );
+    }
+
     // A card is a device named by its class's word and a number
     // alone, so a card's outputs are none; each kind is said in its
     // drivers' order, the graphics processors first.
