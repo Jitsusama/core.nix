@@ -2,8 +2,20 @@
 //! for a password or a passphrase. A remote wanting one fails at once,
 //! saying so, rather than opening a prompt on Joel's desktop, where a
 //! user unit's environment can name a graphical askpass for every program.
+//!
+//! And git that looks for a repository no higher than cadence's own
+//! folder. Most of cadence's reads run git inside the clone it keeps
+//! there; where no clone stands yet, or one git won't take, git looks in
+//! the folders above, and a `.git` a session's command laid beside the
+//! clone is then the repository asked. The units name that ceiling in
+//! their environment; a cadence typed by hand has none but this.
 
+use std::env;
+use std::ffi::OsString;
 use std::process::{Command, Stdio};
+
+/// What tells git the folders it may look no higher than.
+const CEILING: &str = "GIT_CEILING_DIRECTORIES";
 
 /// What tells git and ssh where to ask, each left unset, so nothing is
 /// asked; the config another git passes its children, so none comes in
@@ -30,8 +42,14 @@ const UNSET: [&str; 14] = [
 
 /// Git, ready for its arguments, set never to ask: no terminal prompt, no
 /// askpass from the environment or from any config, ssh never asking
-/// either, and nothing to read from.
+/// either, and nothing to read from; and looking for a repository no
+/// higher than cadence's own folder ([`ceiling`]).
 pub fn git() -> Command {
+    git_by(|name| env::var_os(name))
+}
+
+/// [`git`], reading the environment by `var`.
+fn git_by(var: impl Fn(&str) -> Option<OsString>) -> Command {
     let mut git = Command::new("git");
     git.args(["-c", "core.askPass="])
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -40,14 +58,141 @@ pub fn git() -> Command {
     for name in UNSET {
         git.env_remove(name);
     }
+    if let Some(ceiling) = ceiling(&var) {
+        git.env(CEILING, ceiling);
+    }
     git
+}
+
+/// The folders git may look no higher than: cadence's own, as `var`, the
+/// environment, names it ([`crate::state_home_by`]), ahead of any git was
+/// already held to. None where the environment names no state folder, or
+/// one git can't be told of: a ceiling is an absolute path, and a colon
+/// in one would end it there. Git then keeps whatever ceiling it was
+/// started with.
+fn ceiling(var: &impl Fn(&str) -> Option<OsString>) -> Option<OsString> {
+    let own = crate::state_home_by(var)?.join(crate::OWN);
+    if !own.is_absolute() || own.to_string_lossy().contains(':') {
+        return None;
+    }
+    let mut all = own.into_os_string();
+    if let Some(held) = var(CEILING).filter(|held| !held.is_empty()) {
+        all.push(":");
+        all.push(held);
+    }
+    Some(all)
 }
 
 #[cfg(test)]
 mod tests {
     use std::ffi::OsStr;
+    use std::fs;
+    use std::path::Path;
 
     use super::*;
+
+    /// An environment naming `state` as the account's state folder and
+    /// `held` as the ceiling git was started with.
+    fn naming(state: &Path, held: Option<&str>) -> impl Fn(&str) -> Option<OsString> {
+        let state = state.as_os_str().to_owned();
+        let held = held.map(OsString::from);
+        move |name| match name {
+            "XDG_STATE_HOME" => Some(state.clone()),
+            CEILING => held.clone(),
+            _ => None,
+        }
+    }
+
+    /// Whether `git`, run inside `folder`, finds a repository to answer for.
+    fn finds_a_repository(mut git: Command, folder: &Path) -> bool {
+        git.arg("-C")
+            .arg(folder)
+            .args(["rev-parse", "--git-dir"])
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .output()
+            .expect("git runs")
+            .status
+            .success()
+    }
+
+    #[test]
+    fn git_looks_for_no_repository_above_cadences_own_folder() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let own = root.path().join(crate::OWN);
+        let clone = own.join("core.git");
+        fs::create_dir_all(&clone).expect("an empty folder where the clone would stand");
+        let laid = Command::new("git")
+            .arg("init")
+            .arg("--quiet")
+            .arg(&own)
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .status()
+            .expect("git runs");
+        assert!(laid.success(), "no repository was laid beside the clone");
+        // Named no state folder, git is held to nothing and takes the
+        // repository laid above: the fault this guards, so the case shows
+        // it can catch one.
+        assert!(
+            finds_a_repository(git_by(|_| None), &clone),
+            "the repository laid above the empty clone isn't one git would find"
+        );
+        assert!(
+            !finds_a_repository(git_by(naming(root.path(), None)), &clone),
+            "git answered for a repository laid above cadence's clone"
+        );
+    }
+
+    #[test]
+    fn the_ceiling_is_cadences_own_folder_ahead_of_any_git_was_held_to() {
+        let state = Path::new("/state");
+        assert_eq!(
+            ceiling(&naming(state, None)),
+            Some(OsString::from("/state/cadence")),
+            "cadence's own folder isn't the ceiling"
+        );
+        assert_eq!(
+            ceiling(&naming(state, Some("/a:/b"))),
+            Some(OsString::from("/state/cadence:/a:/b")),
+            "a ceiling git was started with is dropped or put first"
+        );
+        assert_eq!(
+            ceiling(&naming(state, Some(""))),
+            Some(OsString::from("/state/cadence")),
+            "an empty ceiling adds an entry"
+        );
+        let home = |name: &str| (name == "HOME").then(|| OsString::from("/home/someone"));
+        assert_eq!(
+            ceiling(&home),
+            Some(OsString::from("/home/someone/.local/state/cadence")),
+            "with no state folder named, the one in HOME isn't read"
+        );
+    }
+
+    #[test]
+    fn no_ceiling_is_named_where_git_could_not_be_told_of_it() {
+        assert_eq!(
+            ceiling(&|_| None),
+            None,
+            "a ceiling is named though the environment names no state folder"
+        );
+        assert_eq!(
+            ceiling(&naming(Path::new("state"), Some("/a"))),
+            None,
+            "a path git reads as no ceiling is named as one"
+        );
+        assert_eq!(
+            ceiling(&naming(Path::new("/a:b"), None)),
+            None,
+            "a colon in the folder's path names two ceilings, neither cadence's"
+        );
+        let git = git_by(|_| None);
+        assert!(
+            git.get_envs().all(|(key, _)| key != OsStr::new(CEILING)),
+            "with none to name, the ceiling git was started with is written over"
+        );
+    }
 
     #[test]
     fn git_never_asks_and_takes_no_askpass_from_anywhere() {

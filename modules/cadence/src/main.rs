@@ -96,6 +96,7 @@ mod whole;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::env;
+use std::ffi::OsString;
 use std::fmt::Display;
 use std::fs;
 use std::io;
@@ -114,6 +115,8 @@ use mesh::{Mesh, Message};
 use net::Round;
 use watch::{Landing, Snapshot, down};
 
+/// Cadence's own folder in the account's state folder, by name.
+const OWN: &str = "cadence";
 /// The address cadence's questions come from, which the measure of
 /// claims of his rule reads its own asks back by.
 const FROM: &str = "CADENCE";
@@ -292,12 +295,23 @@ fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, Strin
     Ok(told)
 }
 
+/// The account's state folder as `var`, the environment, names it:
+/// `XDG_STATE_HOME`, or else `.local/state` in `HOME`; none where it
+/// names neither. Cadence's own folder is [`OWN`] in it, and git is told
+/// to look no higher than that ([`unasked::git`]), so the two read the
+/// environment the one way.
+fn state_home_by(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    var("XDG_STATE_HOME")
+        .map(PathBuf::from)
+        .or_else(|| var("HOME").map(|home| PathBuf::from(home).join(".local/state")))
+}
+
 /// The account's home, its state folder, and cadence's own in it.
 fn folders() -> io::Result<(PathBuf, PathBuf, PathBuf)> {
-    let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| io::Error::other("no HOME"))?);
-    let state_home =
-        env::var_os("XDG_STATE_HOME").map_or_else(|| home.join(".local/state"), PathBuf::from);
-    let folder = state_home.join("cadence");
+    let var = |name: &str| env::var_os(name);
+    let home = PathBuf::from(var("HOME").ok_or_else(|| io::Error::other("no HOME"))?);
+    let state_home = state_home_by(var).ok_or_else(|| io::Error::other("no HOME"))?;
+    let folder = state_home.join(OWN);
     fs::create_dir_all(&folder)?;
     Ok((home, state_home, folder))
 }
