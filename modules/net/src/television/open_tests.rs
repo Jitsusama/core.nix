@@ -153,7 +153,8 @@ fn an_app_is_named_by_its_id_or_by_its_name_in_any_case() {
 
 // A row's act asks the TV first of the apps a look heard that its word
 // names, with the other ids apps.txt lists under the same name, in
-// apps.txt's order, and none the record holds that isn't plain.
+// apps.txt's order, each once, and none the record holds that isn't
+// plain.
 #[test]
 fn an_act_asks_first_of_the_heard_apps_its_word_names_and_their_other_ids() {
     let mut buggy = crate::television::tests::device("Buggy", &["television"], &["10.0.0.21"]);
@@ -169,6 +170,8 @@ fn an_act_asks_first_of_the_heard_apps_its_word_names_and_their_other_ids() {
             heard(NETFLIX, "Netflix"),
             heard("111299001912", "YouTube"),
             heard("99", "Ninety Nine"),
+            heard("99", "Ninety Nine"),
+            heard(NETFLIX, "Netflix"),
             heard("3201907018784", "Internet"),
             heard("../../ws/api", "Netflix"),
             heard("../../ws/api", "Api"),
