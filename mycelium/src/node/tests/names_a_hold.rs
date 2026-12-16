@@ -11,6 +11,8 @@ use super::*;
 
 // And how a hold the node began ended, as it tells the book.
 mod ended;
+// And the first session to name a hold, told to who asked for it.
+mod first;
 // And what a node's daemon interface lists of the book's starts.
 mod listed;
 
