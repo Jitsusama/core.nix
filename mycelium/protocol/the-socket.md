@@ -201,8 +201,10 @@ once that machine's node has asked of it the one judge of what
 leaves a machine (The Daemon Interface, `EntriesAs`), by the
 road `typed-line`: every session of the machine that answers to the
 message's `from` is on a quest whose README names the node's realm
-and whose documents the node sends. `from` is what the message was
-signed with, and no proof of who laid its file. The harness lays
+and whose documents the node sends, or says in its presence that
+the person chose its realm (Carrying a Quest). `from` is what the
+message was signed with, and no proof of who laid its file. The
+harness lays
 the file where a link reads it, so the node keeps its answer for
 its links, in memory alone, and a link sends the message only once
 it is marked to leave: one not judged yet waits, as does one marked
