@@ -150,9 +150,21 @@ pub(in crate::link) fn without_names(
 }
 
 /// Whether `presence` may answer to one of `its`, by what it says
-/// alone.
-pub(in crate::link) fn may_answer_to(_presence: &store::Presence, _its: &[String]) -> bool {
-    true
+/// alone: its id is one, or its `addresses` list says one, in either
+/// case. The names it answers to are its id and some of what that
+/// list says ([`forage::judged_by`]), so one this says no of holds
+/// none of `its` and its names needn't be built to know it; one it
+/// says yes of may hold none either, which its names settle. A node
+/// hears a presence every few seconds from each working lane and
+/// holds it against every session it knows of, nearly all of which
+/// share no name with it.
+pub(in crate::link) fn may_answer_to(presence: &store::Presence, its: &[String]) -> bool {
+    let among = |name: &str| its.iter().any(|one| one.eq_ignore_ascii_case(name));
+    let listed = presence.body.get("addresses").and_then(Value::as_array);
+    among(&presence.session)
+        || (listed.into_iter().flatten())
+            .filter_map(Value::as_str)
+            .any(among)
 }
 
 impl<S: Store> End<S> {
@@ -201,6 +213,8 @@ impl<S: Store> End<S> {
             if presence.session == session && stub_naming(presence, &self.other) {
                 continue;
             }
+            // Asked of what it says before its names are built: nearly
+            // every session standing shares no name with the one heard.
             if !may_answer_to(presence, &its) {
                 continue;
             }
