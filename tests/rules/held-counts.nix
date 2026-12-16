@@ -472,6 +472,13 @@
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
 # asserts another: repeated lines fell to the 37726 counted with it.
+# On 16 December VM tests' lines are held a block of 500 above the 49914
+# counted, at 50414, by the velocity cell's ruling: nine changes in a day
+# each raised the one figure, any two of them clashed in git, and the
+# later ran every VM test it names again. Until the figure is counted
+# from the tree against a typed ceiling, a change that adds VM tests'
+# lines and stays under it edits neither the figure nor its day, and
+# says in its own words why only a VM shows the thing.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -488,7 +495,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49914;
+    vm-test-lines = 50414;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
