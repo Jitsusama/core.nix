@@ -8019,6 +8019,7 @@ mod tests {
     mod marks_ahead;
     mod nobody_attends;
     mod node_away;
+    mod node_goes;
     mod nodes_own;
     mod other_words;
     mod parks_ended;
