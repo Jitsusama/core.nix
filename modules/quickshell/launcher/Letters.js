@@ -306,6 +306,22 @@ const ENDED_TWICE = /([.!?\u2026])\.$/;
 // them in.
 const PARTED = /;\s+/u;
 
+// The one an ask's session would choose, where he may agree to it at a
+// press: its want lists no answer to choose among, takes his own words
+// and says its `choice` apart (`parts.recommended`). With it the `words`
+// that agree, which go as his own: `yes` with the choice as its session
+// wrote it (E6N55C, 2026-12-16: "it sends «Yes, go with your choice: »
+// and then the session's `recommended` as written"). Null for any other
+// want, one that serves answers among them: its choice is a row there.
+function goesWith(want, yes) {
+    const answers = want?.answers ?? null;
+    const choice = String(want?.parts?.recommended ?? "").trim();
+    const worded = answers !== null && answers.own === true
+        && Array.isArray(answers.choices) && answers.choices.length === 0;
+    return worded && choice !== "" && String(yes ?? "") !== ""
+        ? { choice, words: filled(yes, { part: choice }).replace(ENDED_TWICE, "$1") } : null;
+}
+
 // The one an ask's session would choose and then the options it listed,
 // each under the label its session wrote it by (`tells`) and ended as a
 // sentence, for the letter to say under what led to it: lines, each

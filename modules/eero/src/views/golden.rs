@@ -11,7 +11,7 @@ use terminal_kit::Room;
 use terminal_kit::ink::Pen;
 
 use super::text::Ink;
-use super::{Clock, View, json, text};
+use super::{Clock, Missed, View, json, text};
 use crate::model::{CloudState, HomeNetwork};
 
 const MODEL: &str = include_str!("../../home-network.json");
@@ -368,7 +368,9 @@ fn an_unknown_node_names_the_nodes_there_are() {
     );
     assert_eq!(
         refused.unwrap_err(),
-        "no node is called Attic; the nodes are Hall, Study and Den"
+        Missed::new("no node is called Attic")
+            .because("the nodes are Hall, Study and Den")
+            .try_this("eero nodes")
     );
 }
 
@@ -383,7 +385,9 @@ fn an_unknown_profile_names_the_profiles_there_are() {
     );
     assert_eq!(
         refused.unwrap_err(),
-        "no profile is called kids; the profiles are profile 1, profile 2 and profile 3"
+        Missed::new("no profile is called kids")
+            .because("the profiles are profile 1, profile 2 and profile 3")
+            .try_this("eero profiles")
     );
 }
 
@@ -398,8 +402,12 @@ fn a_name_two_devices_share_is_refused_with_each_ones_address() {
     );
     assert_eq!(
         refused.unwrap_err(),
-        "2 devices are called phone 1: 02:00:00:00:00:03 on Study and 02:00:00:00:00:05 on Hall; \
-         name one by its hardware address"
+        Missed::new("2 devices are called phone 1")
+            .because(
+                "02:00:00:00:00:03 on Study and 02:00:00:00:00:05 on Hall; name one by its \
+                 hardware address"
+            )
+            .try_this("eero devices")
     );
 }
 
@@ -414,7 +422,9 @@ fn a_device_not_on_now_says_where_and_when_it_last_was() {
     );
     assert_eq!(
         refused.unwrap_err(),
-        "phone 2 isn't on now; it was last on Den, 2026-11-06 18:58, 22 h 56 m ago"
+        Missed::new("phone 2 isn't on now")
+            .because("it was last on Den, 2026-11-06 18:58, 22 h 56 m ago")
+            .try_this("eero devices")
     );
 }
 
@@ -423,7 +433,9 @@ fn as_json_a_device_not_on_now_says_eeros_own_time() {
     let refused = json(&View::Device("phone 2".into()), &model());
     assert_eq!(
         refused.unwrap_err(),
-        "phone 2 isn't on now; it was last on Den, 2026-11-06T23:58:58.114Z"
+        Missed::new("phone 2 isn't on now")
+            .because("it was last on Den, 2026-11-06T23:58:58.114Z")
+            .try_this("eero devices")
     );
 }
 
