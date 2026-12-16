@@ -322,9 +322,13 @@ when a reopen replaced that pi a minute later.
   retry; a reload.
 - **Run again on another machine:** a job whose spec's `carry` has
   `anywhere`, which says its work as any machine takes it up: a wait
-  for word of a sense (see [mesh-workflow](../mesh-workflow/)) and a
+  for word of a sense (see [mesh-workflow](../mesh-workflow/)), a
   bash call that is only a timer (see
-  [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)).
+  [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)),
+  and a watch for word of a change or a Slack thread
+  (`lib/mesh/unit-word.ts`). A watch of a change's checks is none
+  yet: it moves within its machine and holds a carry that leaves
+  it.
   An ordered carry to another machine leaves each in the
   `job-carried` entry it writes before the log is copied, unhanded,
   since its close stops the job here; the session's start where it
