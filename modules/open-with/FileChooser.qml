@@ -125,9 +125,10 @@ Provider {
     property var known: ({})
     // Each file's and folder's row as it was last made for the ask shown, by
     // where it's listed, its kind and its path, with what it was made from,
-    // and each row a gap was put on with its copy that has one (rowKept,
-    // gapped). Changed in place, never said to change: nothing draws from it.
-    readonly property var rowsMade: ({ ask: "", by: {}, gapped: new WeakMap() })
+    // and each row a gap was put on, by its key, with its copy that has one
+    // (rowKept, gapped). Changed in place, never said to change: nothing
+    // draws from it.
+    readonly property var rowsMade: ({ ask: "", by: {}, gapped: {} })
     // What the one file-preview kept for the ask said and is asked
     // (FilePreview.qml), which its checks read and set here.
     property alias previews: previewer.previews
@@ -288,12 +289,12 @@ Provider {
     // A row's copy with a gap before it, the one made of it before where
     // there is one, so a group's first row is the same row at each listing.
     function gapped(row) {
-        const before = rowsMade.gapped.get(row);
-        if (before)
-            return before;
-        const made = Object.assign(copied(row), { gap: true });
-        rowsMade.gapped.set(row, made);
-        return made;
+        const before = rowsMade.gapped[row.key];
+        if (before?.of === row)
+            return before.copy;
+        const copy = Object.assign(copied(row), { gap: true });
+        rowsMade.gapped[row.key] = { of: row, copy: copy };
+        return copy;
     }
 
     // A file's or a folder's row for the ask shown, the one made before
@@ -312,7 +313,7 @@ Provider {
         if (rowsMade.ask !== ask) {
             rowsMade.ask = ask;
             rowsMade.by = {};
-            rowsMade.gapped = new WeakMap();
+            rowsMade.gapped = {};
         }
         const entry = known[path];
         const from = [entry?.modified, entry?.size, previewer.counts[path]].join(" ");
