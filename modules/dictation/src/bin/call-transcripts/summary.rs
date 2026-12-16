@@ -424,17 +424,17 @@ impl Call<'_> {
         }
         let most = kind.most_words();
         let answer = ask(&self.quote_prompt(index, kind), kind.tokens())?;
-        if none(&answer) {
-            return Ok(None);
-        }
+        // Read as a copy first: a sentence asked for whole starts where
+        // it starts, and one that opens on None (None of this ships
+        // until...) is the line's words, where a refusal's aren't.
         let mut quote = quoted(&line.text, &answer, most);
         if quote.is_none() {
+            if none(&answer) {
+                return Ok(None);
+            }
             // Asked once more, since the Chad call's review on Thursday
             // was lost to a copy that left words out unmarked.
             let again = ask(&self.again_prompt(index, kind, &answer), kind.tokens())?;
-            if none(&again) {
-                return Ok(None);
-            }
             quote = quoted(&line.text, &again, most);
         }
         let Some(Quote {
@@ -659,20 +659,17 @@ fn seconds(stamp: &str) -> u64 {
         .fold(0, |sum, part| sum * 60 + part.parse::<u64>().unwrap_or(0))
 }
 
-/// Whether a quote question was answered that the line makes no point:
-/// the word alone, in bold or with a full stop as Gemma sometimes
-/// writes it, or in capitals with its reason after. A copy that opens
-/// on the word as the line says it (None of this ships until...) is a
-/// copy, since a sentence asked for whole starts where it starts.
+/// Whether an answer that isn't a copy of its line says the line makes
+/// no point: nothing, or the word none first, in bold or quotes as
+/// Gemma sometimes writes it, with or without its reason after.
 fn none(answer: &str) -> bool {
-    let answer = answer
-        .trim()
-        .trim_matches(['"', '*', '\u{201c}', '\u{201d}']);
-    let alone = answer.trim().trim_end_matches('.');
-    let more = answer.strip_prefix("NONE");
-    alone.is_empty()
-        || alone.eq_ignore_ascii_case("none")
-        || more.is_some_and(|rest| !rest.starts_with(char::is_alphabetic))
+    let marks = ['"', '*', '\u{201c}', '\u{201d}'];
+    let answer = answer.trim().trim_start_matches(marks);
+    let word = answer.get(..4);
+    let more = answer.get(4..).unwrap_or_default();
+    answer.is_empty()
+        || word.is_some_and(|word| word.eq_ignore_ascii_case("none"))
+            && !more.starts_with(char::is_alphabetic)
 }
 
 /// Whether a quote calls its own speaker by name, as in "Joel, you keep

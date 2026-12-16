@@ -556,7 +556,8 @@ fn a_copy_of_too_few_words_isnt_a_quote() {
 
 #[test]
 fn a_long_copy_is_cut_short_and_marked() {
-    let text: Vec<String> = (0..40).map(|n| format!("w{n}")).collect();
+    // One word past those kept, so the mark is held to the very next.
+    let text: Vec<String> = (0..31).map(|n| format!("w{n}")).collect();
     let text = text.join(" ");
     let quote = words(&text, &text).unwrap();
     assert!(
@@ -581,6 +582,25 @@ fn a_quote_picked_as_worth_reading_is_kept_to_thirty_words() {
         summary.ends_with("w29 ...\" [0:05]"),
         "not cut at 30 words and marked: {summary}"
     );
+}
+
+#[test]
+fn a_refusal_with_its_reason_after_isnt_asked_for_again_as_a_failed_copy() {
+    let mut model = Model {
+        picks: "L1",
+        quotes: vec![
+            "None, it's small talk",
+            "we should move the review to Thursday",
+        ],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summed(&mut model);
+    assert!(
+        summary.ends_with(NONE_KEPT),
+        "a line the model found no point in was quoted: {summary}"
+    );
+    assert_eq!(model.asked.len(), 2, "a refusal was asked for again");
 }
 
 #[test]
@@ -609,21 +629,27 @@ fn a_copy_that_runs_past_its_lines_end_isnt_marked_as_cut_short() {
 }
 
 #[test]
-fn only_the_word_none_alone_or_in_capitals_with_its_reason_says_a_line_makes_no_point() {
+fn an_answer_that_opens_on_the_word_none_says_a_line_makes_no_point() {
     for answer in [
         "",
         "NONE",
         "None.",
         "**NONE**",
+        "**None**.",
         "\"NONE\"",
         "NONE, it's small talk",
+        "None, it's small talk",
+        "None. The line makes no clear point",
     ] {
-        assert!(none(answer), "{answer:?} was read as a copy");
+        assert!(
+            none(answer),
+            "{answer:?} was read as a copy to ask for again"
+        );
     }
     for copy in [
-        "None of this ships until Ada signs off",
         "Nonetheless we will move the review",
         "NONETHELESS WE MOVE IT",
+        "No, we will not move it",
     ] {
         assert!(
             !none(copy),
