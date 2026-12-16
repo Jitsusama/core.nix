@@ -19,7 +19,7 @@
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import type { Queued } from "../../lib/internal/session/queued-notes.ts";
 import { reviewEngine } from "./engine.ts";
-import { endBranchOf } from "./tools/offer-merge.ts";
+import { endBranchOf } from "./tools/offer-ends-branch.ts";
 
 /** The message that tells a session what became of a landed branch. */
 export const LANDED_BRANCH = "review-landed-branch";

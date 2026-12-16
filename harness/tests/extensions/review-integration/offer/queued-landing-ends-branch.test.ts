@@ -10,13 +10,9 @@
  * read what the look that finds it landed leaves on each.
  */
 
-import { execFile, execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
-import { promisify } from "node:util";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { runCommandsWith } from "../../../../extensions/review-integration/commands.ts";
 import { rememberSession } from "../../../../extensions/review-integration/engine.ts";
 import { queuedHere } from "../../../../extensions/review-integration/queued.ts";
 import {
@@ -30,45 +26,32 @@ import {
 	clearTargetBindings,
 	registerReviewProvider,
 } from "../../../../lib/core/review/index.ts";
-import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
-	keepProposed,
-	ownChangesBeside,
-} from "../../../../lib/mesh/looks/own-changes.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+	MERGES_ONLY,
+	signedInAs,
+	stubProvider,
+	unused,
+} from "../../../support/stub-provider.ts";
 import {
-	activate,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+	BRANCH,
+	git,
+	offer,
+	PLAIN_FORGE,
+	proposedHere,
+	remoteBesideCheckout,
+	stands,
+	tidyChange,
+	withRealCommands,
+} from "../../support/forge-beside-checkout.ts";
 
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.
 vi.setConfig({ testTimeout: 20_000 });
 
-const BRANCH = "lane/tidy-the-shelf";
-const URL = "https://forge.example/acme/tern/pull/7";
-const KEY = "plain-forge:acme/tern";
-
 const QUEUES: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
-	close: false,
-	reopen: false,
-	merge: true,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
+	...MERGES_ONLY,
 	refusesWhileEnqueued: true,
 	endsMergedBranch: true,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
 };
 
 let root: string;
@@ -76,40 +59,11 @@ let origin: string;
 let checkout: string;
 let head: string;
 
-const git = (...args: string[]): string =>
-	execFileSync("git", args, { encoding: "utf8" }).trim();
-
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "queued-ends-"));
+	({ root, origin, checkout, head } = remoteBesideCheckout("queued-ends-"));
 	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
 	rememberSession("01a1b240-2928-74b2-80e2-553612fecd1a");
-	// Named as a host names a repository, which is how the checkout's
-	// origin is told to be the change's own.
-	mkdirSync(join(root, "acme"));
-	origin = join(root, "acme", "tern");
-	checkout = join(root, "checkout");
-	execFileSync("git", ["init", "-q", "--bare", origin]);
-	const stamp = "committer Test <test@example.com> 1700000000 +0000";
-	execFileSync("git", ["--git-dir", origin, "fast-import", "--quiet"], {
-		input: [
-			"commit refs/heads/main",
-			stamp,
-			"data 5",
-			"main",
-			"",
-			`commit refs/heads/${BRANCH}`,
-			stamp,
-			"data 5",
-			"tidy",
-			"from refs/heads/main",
-			"",
-		].join("\n"),
-	});
-	git("--git-dir", origin, "symbolic-ref", "HEAD", "refs/heads/main");
-	git("clone", "-q", origin, checkout);
-	git("-C", checkout, "branch", "-q", BRANCH, `origin/${BRANCH}`);
-	head = git("-C", checkout, "rev-parse", BRANCH);
-	keepProposed(ownChangesBeside(stateDir("looks")), "0193-session", [URL]);
+	proposedHere();
 });
 
 afterEach(() => {
@@ -128,34 +82,10 @@ afterEach(() => {
  */
 function forge(ends = true) {
 	let state: Change["state"] = "open";
-	const proposal = (): Change => ({
-		ref: {
-			provider: "plain-forge",
-			repo: { key: KEY },
-			id: "7",
-			label: "acme/tern#7",
-		},
-		title: "Tidy the Shelf",
-		body: "It was untidy.\n",
-		state,
-		draft: false,
-		author: { id: "somebody" },
-		base: "main",
-		head: BRANCH,
-		headCommit: head,
-		url: URL,
-	});
+	const proposal = (): Change => tidyChange(head, state);
 	registerReviewProvider(
 		stubProvider({
-			id: "plain-forge",
-			priority: 50,
-			claimRepo: () => ({ key: KEY }),
-			claimReference: (input) => ({
-				provider: "plain-forge",
-				repo: { key: KEY },
-				id: input,
-				label: `acme/tern#${input}`,
-			}),
+			...PLAIN_FORGE,
 			capabilities: {
 				authoring: ends ? QUEUES : { ...QUEUES, endsMergedBranch: false },
 			},
@@ -184,66 +114,26 @@ function forge(ends = true) {
 	};
 }
 
-/** Real commands, in place of the stub's empty answers. */
-const REAL = {
-	exec: async (command: string, args: string[] = []) => {
-		try {
-			const { stdout, stderr } = await promisify(execFile)(command, args);
-			return { code: 0, stdout, stderr, killed: false };
-		} catch (error) {
-			const e = error as { code?: number; stdout?: string; stderr?: string };
-			return {
-				code: typeof e.code === "number" ? e.code : 1,
-				stdout: e.stdout ?? "",
-				stderr: e.stderr ?? "",
-				killed: false,
-			};
-		}
-	},
-};
-
 /**
  * Ask the merge through the tool, from the checkout, with real git,
  * then run `after` and what a look does for each change it finds
  * landed. What the session was told of a landed change's branch.
  */
-async function queuedThen(after: () => void): Promise<unknown[]> {
-	const stub = activate();
-	runCommandsWith(REAL as never);
-	try {
-		await toolNamed(stub, "review_offer").execute(
-			"1",
-			{
-				action: "merge",
-				person: "The bar keeps its branch.",
-				change: "7",
-				expectedHead: head,
-				repo: checkout,
-			},
-			undefined,
-			undefined,
-			HEADLESS,
-		);
+function queuedThen(after: () => void): Promise<unknown[]> {
+	return withRealCommands(async (stub) => {
+		await offer(stub, {
+			action: "merge",
+			person: "The bar keeps its branch.",
+			expectedHead: head,
+			repo: checkout,
+		});
 		after();
 		const ends = endsLandedBranch(stub.pi as never);
 		for (const one of queuedHere()) await ends(one);
 		return stub.sent
 			.filter((message) => message.customType === LANDED_BRANCH)
 			.map((message) => message.content);
-	} finally {
-		runCommandsWith(undefined);
-	}
-}
-
-/** Whether `ref` stands in the repository at `at`. */
-function stands(at: string, ref: string): boolean {
-	try {
-		git("-C", at, "rev-parse", "--verify", "--quiet", ref);
-		return true;
-	} catch {
-		// Git exits non-zero for a ref that is not there.
-		return false;
-	}
+	});
 }
 
 describe("a change a queue landed after its merge was asked through the tool", () => {

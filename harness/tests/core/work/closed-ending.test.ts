@@ -84,6 +84,15 @@ async function pushedWork(): Promise<string> {
 	return (await git(checkout, "rev-parse", BRANCH)).trim();
 }
 
+/** Commit on the branch on the remote, as a push after the close would. */
+async function movedSince(): Promise<string> {
+	await git(origin, "checkout", "-q", BRANCH);
+	writeFileSync(join(origin, "later.md"), "more\n");
+	await git(origin, "add", ".");
+	await git(origin, "commit", "-qm", "pushed after the close");
+	return (await git(origin, "rev-parse", "HEAD")).trim();
+}
+
 /**
  * The change as the act that closed it knows it, nothing holding it,
  * its host keeping its head under a ref of the change's own unless
@@ -203,11 +212,7 @@ describe("the branch of a change that was just closed unmerged", () => {
 
 	it("stays on a remote that has moved it since the close", async () => {
 		const change = await closed();
-		await git(origin, "checkout", "-q", BRANCH);
-		writeFileSync(join(origin, "later.md"), "more\n");
-		await git(origin, "add", ".");
-		await git(origin, "commit", "-qm", "pushed after the close");
-		const moved = (await git(origin, "rev-parse", "HEAD")).trim();
+		const moved = await movedSince();
 
 		const ended = await endClosedBranch(exec, checkout, change);
 
@@ -521,11 +526,7 @@ describe("the branch of a closed change whose host keeps its head itself, under 
 
 	it("stays on a remote that has moved it since the close, which its host never recorded", async () => {
 		const change = await closed(HOST_KEEPS, false);
-		await git(origin, "checkout", "-q", BRANCH);
-		writeFileSync(join(origin, "later.md"), "more\n");
-		await git(origin, "add", ".");
-		await git(origin, "commit", "-qm", "pushed after the close");
-		const moved = (await git(origin, "rev-parse", "HEAD")).trim();
+		const moved = await movedSince();
 
 		const ended = await endClosedBranch(exec, checkout, change);
 
