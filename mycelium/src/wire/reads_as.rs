@@ -24,9 +24,9 @@ pub struct ReadsAsHere {
 /// What a node answers [`ReadsAsHere`], by its own book of starts.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReadsAs {
-    /// A session there reads a quest here as it would here: the book
-    /// started that hold on that machine, or brought that session in
-    /// or back, and no such start was strict.
+    /// A session there reads a quest here as it would here: no start
+    /// the book holds, that began that hold on that machine or
+    /// brought that session in or back, was strict.
     Yes,
     /// It doesn't, and why, in words a refusal says as they stand.
     No(String),
