@@ -31,7 +31,7 @@ import {
 	holdsAWindow,
 	idleSession,
 	windowInSight,
-} from "../../support/park-watched.ts";
+} from "./support/park-watched.ts";
 
 /**
  * The boot the machine says it runs, in the token's place: no machine's

@@ -7,8 +7,8 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Parkable } from "../../extensions/park-workflow/watch.ts";
-import type { Run } from "../../lib/internal/session/park-desktop.ts";
+import type { Parkable } from "../../../../extensions/park-workflow/watch.ts";
+import type { Run } from "../../../../lib/internal/session/park-desktop.ts";
 
 /** A session parking can watch: `session`, idle, its log in `folder`. */
 export function idleSession(session: string, folder: string): Parkable {

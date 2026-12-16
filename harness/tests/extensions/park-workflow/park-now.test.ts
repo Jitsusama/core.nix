@@ -40,7 +40,7 @@ import {
 	readParked,
 } from "../../../lib/internal/session/park.ts";
 import type { Desk } from "../../../lib/internal/session/park-desktop.ts";
-import { holdsAWindow, windowInSight } from "../../support/park-watched.ts";
+import { holdsAWindow, windowInSight } from "./support/park-watched.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /** The process the holder's record says it runs. */
