@@ -1,6 +1,7 @@
 # What the Book Owes a Hold That Lives: Tests Kept Apart
 
-Six modules of `../tests.rs`, kept apart so that file stays short.
+The modules of `../tests.rs`, a file for each thing the book owes
+a hold that lives; that file holds what they share and no case.
 
 `began.rs` holds the tests of whether one session asked the start
 that began another: yes of the session a start's line says asked
@@ -75,6 +76,16 @@ listed as one within it; and the kind's watchers are told as a
 start lands, as its hold ends and as the book lets a hold's newest
 start go, and of nothing else.
 
+`lived.rs` holds the tests of how long a hold's start is kept past
+the bound: for as long as a session names the hold and a day from
+when it was last started or named, through one judgement that
+misses it and the hour a node started again settles in, which
+gives no new day; a start dated far ahead is kept only while its
+hold is named and one dated within the hour ahead as any other; a
+clock set back leaves no hour that never ends; and a naming is
+kept only of a hold the book has a line of, one dated far ahead
+dropped.
+
 `names.rs` holds the tests of the sessions that name a hold: a
 naming read back from the file is kept on the newest start of its
 hold above it, a file written whole says each on its start and on
@@ -93,7 +104,28 @@ session keeps it from another hold, one that carried another
 session doesn't, and a hold started again keeps on its newest start
 a session its older one kept.
 
+`newest.rs` holds the tests of which start stands for a hold: its
+newest, an older one going for room as ever; one held past the
+bound gives way to no older start of its hold and stays while one
+is within the bound, whatever the two are dated; it says where it
+was relayed from and its fence past the bound as within it, the
+relayer read of its own machine's hold alone; and of two machines'
+holds under one id the later dated start is read, the machine whose
+name sorts last on a tie, wherever each is held, a hold's older
+start within the bound never standing for it.
+
 `slept.rs` holds the tests of a node that judged nothing for a day,
 as a machine asleep does: it lets nothing go for an hour again, and a
 file written whole in that hour is written again once the hour has
 let its dead go.
+
+`taken.rs` holds the tests of what the book takes while it holds
+starts past its bound: a book full of living holds takes a new
+start as ever, and an ask is judged by the bound and what is
+landing alone.
+
+`written.rs` holds the tests of the book's file written again and
+read back: what is held past the bound is written with the rest
+and read back as it was held, within the bound and past it; a file
+written while the node settles is written again once the hour has
+let its dead go, and a judgement that lets nothing go writes none.
