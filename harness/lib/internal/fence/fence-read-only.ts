@@ -203,6 +203,108 @@ export const READ_ONLY = [
 	// without it until it ends; and reading stays open, so an ask's
 	// words are read by a fenced command still.
 	".local/state/agents",
+	// What the listener for what hurt the person keeps (core.nix's
+	// pain-points): what it heard, his words among it, and beside that
+	// its routes, a file saying who its findings are sent as, where one
+	// no live cell takes goes and which cells are kept apart or never
+	// sent to. The listener reads the routes at each run, outside any
+	// fence, so a fenced command that could write there had his pains
+	// sent to a cell of its choosing, or to none (the security desk's
+	// read, December 2026). Its two units write the folder from outside
+	// the fence, and of what a session types only `pain-points aside`
+	// writes there, its keeper's word that a pain sent before the
+	// misses ledger began is none: typed in a fence it is refused now,
+	// as laying the routes by hand is. `pain-points test` writes the
+	// mission's ledger, which stays as writable as it was. Made first
+	// where it is absent, so a command inside makes none, nor a link in
+	// its place: an empty folder, the person's alone, on a machine no
+	// listener runs on. As a folder: a link here has its holder, the
+	// home's whole state, bound read-only in its place, and what it
+	// leads to left as it was. Kept only at this name: a state folder
+	// that is itself a link, or one XDG_STATE_HOME names elsewhere, is
+	// not followed. Not closed by this entry: what a command laid there
+	// before it stays, a session begun before it lays its fences
+	// without it until it ends, and reading stays open, so his words
+	// kept there are read by a fenced command still.
+	".local/state/pain-points",
+	// The marks the readers of outside sources keep between rounds
+	// (core.nix's sense-reader), a folder a source: when each host was
+	// last read, and in a folder a host whatever its programs keep of
+	// what they last read there. A round reads a host only once its
+	// mark says it is due and tells the machine's node what its
+	// programs found, which wakes the cells sensing it, so a fenced
+	// command that could write there had a host passed over as read,
+	// or a cell woken for a change that never was, in the reader's own
+	// words (the security desk's read, December 2026). Each round's
+	// unit and the programs it starts alone write there, under the
+	// account's manager and outside every fence, and nothing in this
+	// package names the folder, so an honest fenced session loses
+	// nothing; a reader started by hand inside a fence keeps no marks.
+	// Made first where it is absent, so a command inside makes none,
+	// nor a link in its place: an empty folder, the person's alone, on
+	// a machine no reader runs on. As a folder: a link here has its
+	// holder, the home's whole state, bound read-only in its place, and
+	// what it leads to left as it was. Kept only at this name: a state
+	// folder that is itself a link, or one XDG_STATE_HOME names
+	// elsewhere, is not followed. Not closed by this entry: what a
+	// command laid there before it stays, and a session begun before
+	// it lays its fences without it until it ends.
+	".local/state/sense-reader",
+	// The clone of core the delivery watch keeps fetched (core.nix's
+	// cadence), which its git, the pains' listener's and the agents
+	// daemon read from outside every fence. Git obeys what stands in a
+	// repository's folder, its settings and hooks among it, and the
+	// watch sweeps the clone only as each of its runs starts, so a
+	// fenced command that wrote there between that sweep and git's run
+	// had its program run as the person, outside any fence (the
+	// security desk's read, December 2026): this entry is what ends
+	// that. The clone alone, not the watch's folder whole: a session's
+	// own word that a finding is fixed, `cadence owe`, rewrites the
+	// ledger beside the clone, and is the one way a finding closes, so
+	// the whole folder closed would stop that in every fenced session.
+	// The two ways round an entry for the clone alone are closed
+	// elsewhere: the clone is a mount inside the fence and the folders
+	// above it are pinned (`fence-pins.ts`), so none is moved aside for
+	// another; and the watch's git and the listener's name the clone
+	// as the repository itself, and the daemon reads its objects
+	// through a repository of its own, so a `.git` laid above it is
+	// asked by none.
+	// Made first where it is absent, so a command inside lays no clone
+	// of its own there, nor a link: an empty folder, which the watch
+	// makes its clone inside and never renames over. A `cadence hour`
+	// typed in a fence can neither sweep the clone nor fetch into it,
+	// so what it would ask git there it reads as unread. Kept only at
+	// this name: a state folder that is itself a link, or one
+	// XDG_STATE_HOME names elsewhere, is not followed. Not closed by
+	// this entry, and waiting on a way for `cadence owe` out of the
+	// fence: the ledger, the stops said of machines and the cards
+	// beside the clone stay writable, so a fenced command can file a
+	// must under any owner's name, close a finding or say a machine
+	// stopped. Nor what a session begun before this entry does until
+	// it ends.
+	".local/state/cadence/core.git",
+	// The to-do daemon's folder, which holds its own clone of core and
+	// nothing else. The daemon asks git of that clone, and fetches
+	// into it, from outside every fence and with nothing swept first,
+	// so a fenced command that wrote the clone's settings or laid a
+	// hook there had its program run as the person at the daemon's
+	// next fetch (read at source beside the watch's clone, 16 December
+	// 2026). The folder whole, since the daemon alone writes there and
+	// nothing a session types does, so an honest fenced session loses
+	// nothing; and not the clone by its own name, which the daemon
+	// clones into only where no folder stands, so one made first would
+	// stay empty for good. Made first where it is absent, so a command
+	// inside lays no clone of its own there, nor a link in its place:
+	// an empty folder, the person's alone, on a machine no such daemon
+	// runs on. As a folder: a link here has its holder, the home's
+	// whole state, bound read-only in its place, and what it leads to
+	// left as it was. Kept only at this name: a state folder that is
+	// itself a link, or one XDG_STATE_HOME names elsewhere, is not
+	// followed. Not closed by this entry: what a command laid in the
+	// clone before it stays until the clone is removed once from
+	// outside a fence, which the daemon then makes anew; and a session
+	// begun before it lays its fences without it until it ends.
+	".local/state/to-do",
 	".pi/agent",
 	".node_modules",
 	".node_libraries",
