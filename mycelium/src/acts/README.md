@@ -8,6 +8,12 @@ What `../acts.rs` keeps apart from itself:
   the node started and when each act last ended, and the refusal of
   an ask made sooner, which says what it counts from, when that was
   and the second to ask it again at. Its cases are in the file.
+- `hyphae.rs`: the hyphae an act runs for where its machine names
+  any (`hyphae`). The ids a row may name, whether a session's hypha
+  is one of them, the same under either word an id opens with, and
+  what refuses a session of another, one the node holds no hypha of,
+  and every asker of a row that names none or what is no id. Its
+  cases are in `names_hyphae.rs` and with the node's.
 - `left_out.rs`: the cases of a row left out for a cause its node
   says, its seconds apart in no shape or a key no row holds: the line
   the log keeps of it, once for what the row holds, what whoever
