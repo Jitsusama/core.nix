@@ -157,10 +157,12 @@ mod tests {
     /// told by then.
     fn comes_and_goes(store: &Memory, witness: &mut Asked) {
         store.start_elsewhere("02b2", "tern", presence("02b2", "LANE02"));
-        witness.until(|event| matches!(event, Event::SessionChanged { .. }));
+        witness.until(
+            |event| matches!(event, Event::SessionChanged { session } if session.id == "02b2"),
+        );
         let gone = store.remove_presence("02b2", "tern");
         gone.expect("the presence is let go");
-        witness.until(|event| matches!(event, Event::SessionForgotten { .. }));
+        witness.until(|event| matches!(event, Event::SessionForgotten { id } if id == "02b2"));
     }
 
     /// Waits for what a test read of its node on a thread of its own,
@@ -217,6 +219,35 @@ mod tests {
                 Event::Message { message: said },
                 "no session that came or went is told before the message"
             );
+        });
+        ended(read, stop, node).await;
+    }
+
+    // A watch that leaves the word out, or says it as false, is one
+    // from before the word or one that reads sessions: it is sent
+    // every session first, then its messages, and each session that
+    // comes and each that goes, as every watch was.
+    #[tokio::test]
+    async fn a_watch_that_asks_for_no_messages_alone_is_sent_sessions_as_every_watch_was() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let (store, socket, stop, node) = node(dir.path());
+        let read = tokio::task::spawn_blocking(move || {
+            for frame in [
+                r#"{"Watch":{"groups":">","recent":32}}"#,
+                r#"{"Watch":{"groups":">","recent":32,"messages_only":false}}"#,
+            ] {
+                let mut watch = Asked::of(&socket, frame);
+                let Event::SessionsChanged { sessions } = watch.next() else {
+                    panic!("it starts with every session: {frame}");
+                };
+                let addresses: Vec<&str> =
+                    sessions.iter().map(|one| one.address.as_str()).collect();
+                assert_eq!(addresses, ["4UHC5Q"], "{frame}");
+                let messages = watch.next();
+                let is_messages = matches!(messages, Event::MessagesChanged { .. });
+                assert!(is_messages, "then its messages: {messages:?}");
+                comes_and_goes(&store, &mut watch);
+            }
         });
         ended(read, stop, node).await;
     }
