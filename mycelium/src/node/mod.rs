@@ -26017,6 +26017,7 @@ mod tests {
     mod carries_counted;
     mod stops;
     mod stops_asked;
+    mod told_beside;
     // And what a node told of idle lanes, kept past its own life.
     mod told_idle;
     // And a lane lost, told to the cells that started and own it.
