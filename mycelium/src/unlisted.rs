@@ -388,7 +388,8 @@ fn clock(at: &str, now: jiff::Timestamp) -> String {
 
 /// `found` as the hour's line says it at `now`: how many machines the
 /// providers read as running and how many the book names so, then each
-/// kind that differs with its machines. One read longer ago than
+/// kind that differs with its machines, one on no list with who asked
+/// for it or that its provider names no asker. One read longer ago than
 /// [`OLD_AFTER`] says when it was read, since what it says may no
 /// longer hold.
 #[must_use]
@@ -405,11 +406,12 @@ pub fn said(found: &Unlisted, now: jiff::Timestamp) -> String {
     };
     let mut line = vec![format!("{read}, the book names {}", found.book_running)];
     let stray = |stray: &Stray| {
-        let asker = stray.asker.as_ref().map_or_else(String::new, |asker| {
-            format!("asked by {}, ", controls_escaped(asker))
-        });
+        let asker = stray.asker.as_ref().map_or_else(
+            || "no asker said".to_owned(),
+            |asker| format!("asked by {}", controls_escaped(asker)),
+        );
         format!(
-            "{} ({asker}since {})",
+            "{} ({asker}, since {})",
             controls_escaped(&stray.machine),
             clock(&stray.since, now)
         )
@@ -467,13 +469,14 @@ pub fn findings(found: &Unlisted, realm: &str, now: jiff::Timestamp) -> Vec<Find
         .filter(due)
         .map(|stray| {
             let machine = controls_escaped(&stray.machine);
-            let asker = stray.asker.as_ref().map_or_else(String::new, |asker| {
-                format!(", asked for by {},", controls_escaped(asker))
-            });
+            let asker = stray.asker.as_ref().map_or_else(
+                || "which names no asker for it".to_owned(),
+                |asker| format!("asked for by {}", controls_escaped(asker)),
+            );
             Finding {
                 machine: stray.machine.clone(),
                 said: format!(
-                    "{machine} runs at its provider{asker} and is on no list of the {realm} \
+                    "{machine} runs at its provider, {asker}, and is on no list of the {realm} \
                      realm's node, read so each hour since {}: the node made no machine of \
                      that name that it hasn't released, none of its lists of agents' \
                      machines names it, and it lists no such machine, so it takes no work \

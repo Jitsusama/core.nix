@@ -3585,8 +3585,10 @@ in the state folder's `balance`, and each read of the balance after,
 now or over hours, says it last, as `unlisted` in its JSON line, with
 the sentence that says it (`said`), whether it was read more than an
 hour and a half ago (`old`) and, for each machine two hours on no
-list, a `findings` line for whoever tells it. It stops and releases
-nothing.
+list, a `findings` line for whoever tells it. Beside a machine on no
+list the sentence says who asked for it, or `no asker said` where the
+program names none, and its finding says the same. It stops and
+releases nothing.
 
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
