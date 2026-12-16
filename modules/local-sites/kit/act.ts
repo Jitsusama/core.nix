@@ -26,11 +26,12 @@ interface Offered {
 
 /**
  * An act a page asks: its name, the address of the session it is for,
- * and of an answer what it `picks`.
+ * a talk's words, and of an answer what it `picks`.
  */
 interface Asked {
   readonly act: string;
   readonly address: string;
+  readonly text?: string;
   readonly picks?: Picked;
 }
 
@@ -167,7 +168,14 @@ function act(
 ): void {
   const asks = [
     { id: HELLO, ask: "hello" },
-    { id: ACT, ask: "act", act: asked.act, address: asked.address, ...pickOf(asked.picks) },
+    {
+      id: ACT,
+      ask: "act",
+      act: asked.act,
+      address: asked.address,
+      ...(asked.text === undefined ? {} : { text: asked.text }),
+      ...pickOf(asked.picks),
+    },
   ];
   once(feed, { asks, id: ACT }, (answer) => then(outcomeOf(answer)), reaching);
 }

@@ -7,7 +7,8 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
-import { followed, hearActs } from "./acting.ts";
+import { followed, hearActs, sayTo } from "./acting.ts";
+import { allowed } from "./acts.ts";
 import { Address } from "./address.ts";
 import { turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -28,6 +29,7 @@ import { Seeing } from "./seeing.ts";
 import { Stage } from "./stage.ts";
 import { type Step, walked, wayOf } from "./walk.ts";
 import { needing, type Web, webOf } from "./web.ts";
+import { Talking } from "./talking.ts";
 import { Work } from "./work.ts";
 
 const root = document.documentElement;
@@ -368,6 +370,18 @@ const outlining = new Outlining(tree, [
   () => (finder.query === "" ? dropNetwork() : finder.letGo()),
 ]);
 
+/** What the cell at `address` is called. */
+const nameOf = (address: string): string => web?.marks.get(address)?.cell?.short ?? address;
+
+const talking = new Talking(
+  {
+    line: element("#talking", HTMLFormElement),
+    words: element("#talk", HTMLInputElement),
+    to: element("#talk-to", HTMLSpanElement),
+  },
+  { nameOf, send: (address, words) => sayTo(address, words, say), say, back },
+);
+
 const work = new Work(
   {
     line: element("#sprouting", HTMLFormElement),
@@ -379,7 +393,7 @@ const work = new Work(
   {
     open: () => (outlined() ? outlining.openCell : open),
     stands: (address) => web?.marks.get(address)?.cell !== undefined,
-    nameOf: (address) => web?.marks.get(address)?.cell?.short ?? address,
+    nameOf,
     say,
     back,
   },
@@ -395,6 +409,7 @@ hearKeys(keys, {
   // Being closer than the whole web, and then the network held, are the last layers minus
   // steps out of before it goes up.
   layers: [
+    talking.layer,
     work.layer,
     [() => open !== null, stepOut],
     finder.layer,
@@ -464,11 +479,17 @@ windowChanges({
 footStands(element(".foot", HTMLParagraphElement));
 hearActs({
   root,
-  redraw: () => draw(),
+  redraw: () => {
+    if (allowed("talk")) {
+      watches?.spoken();
+    }
+    draw();
+  },
   say,
   here: () => location.href,
   go: (to) => location.replace(to),
   follow: followed,
+  talk: (address) => talking.show(address),
   now: () => Date.now(),
 });
 globalThis.addEventListener("hashchange", land);
