@@ -195,7 +195,7 @@ describe("a line pi reads now", () => {
 
 	it("is read in a pi host by its words alone, whatever the host's own command line holds", () => {
 		inHost(() => {
-			expect(personSpeaksNow(LAUNCH)).toBe(true);
+			expect(personSpeaksNow(LAUNCH), "a launcher's first words").toBe(true);
 		});
 	});
 });

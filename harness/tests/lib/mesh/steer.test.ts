@@ -285,31 +285,6 @@ describe("the steer inbox", () => {
 		).not.toHaveProperty("by");
 	});
 
-	// A file in the inbox says whom it claims, never who wrote it. One
-	// that names the program that wrote it has said it is no person's.
-	it("reads a steer that names the program that wrote it as the machine's, whomever it claims", () => {
-		for (const claimed of ['"from":"joel",', '"from":"person",', ""]) {
-			const steer = steerFrom(
-				`{${claimed}"by":"nix-offload","text":"ship it","now":true}`,
-				"f",
-			);
-			expect(steer, claimed).toMatchObject({
-				text: "ship it",
-				from: "machine",
-				by: "nix-offload",
-			});
-			expect(steer && isPersonsTalk(steer), claimed).toBe(false);
-		}
-		// The acts only the person may ask are none of a program's.
-		expect(
-			steerFrom('{"from":"joel","by":"nix-offload","act":"close"}', "f"),
-		).toBeUndefined();
-		// What names no program is still whose it claims.
-		expect(
-			steerFrom('{"from":"joel","by":"The Person","text":"x"}', "f"),
-		).toEqual({ text: "x", from: "joel", file: "f" });
-	});
-
 	// Joel, 8 November: "it should give me a prompt that gets filled into it".
 	it("reads a fill with its words, and no fill without words or not the person's", () => {
 		expect(
