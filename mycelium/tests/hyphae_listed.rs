@@ -1,0 +1,277 @@
+//! `mycelium hyphae list` to each of its readers, run as its own
+//! process against a stand-in node: a program, through a pipe or
+//! asking for JSON by name, every quest the node holds, a row or the
+//! page's one line, byte for byte.
+
+use std::io::{BufRead as _, BufReader, Write as _};
+use std::os::unix::net::{UnixListener, UnixStream};
+use std::path::Path;
+use std::process::{Command, Stdio};
+use std::time::Duration;
+
+mod socket_home;
+mod terminal;
+
+use socket_home::home;
+
+/// How long a list at a terminal is given to end.
+const PATIENCE: Duration = Duration::from_secs(30);
+
+/// Five quests as a node's index holds them, in the order of their
+/// ids: the first changed last of all, the second with no priority
+/// and a title a terminal would follow, the third concluded, the
+/// fourth retired, and the fifth blocked, under a title longer than a
+/// terminal of 100 cells has room for.
+const RECORDS: [&str; 5] = [
+    concat!(
+        r#"{"documents":[{"name":"README.md","size":38}],"heard":1796115600000,"#,
+        r#""id":"QEST-20261101-KESTRL","key":"hypha:QEST-20261101-KESTRL","kind":"hypha","#,
+        r#""parent":null,"priority":"driving","status":"active","#,
+        r#""title":"Teach Kestrel to Hover"}"#
+    ),
+    concat!(
+        r#"{"documents":[{"name":"README.md","size":80}],"heard":1795161600000,"#,
+        r#""id":"QEST-20261105-OSPREY","key":"hypha:QEST-20261105-OSPREY","kind":"hypha","#,
+        r#""parent":"QEST-20261101-KESTRL","priority":null,"status":"paused","#,
+        r#""title":"Ospreys \u001b[2JDive"}"#
+    ),
+    concat!(
+        r#"{"documents":[],"heard":1794477600000,"#,
+        r#""id":"QEST-20261110-SKIFFS","key":"hypha:QEST-20261110-SKIFFS","kind":"hypha","#,
+        r#""parent":null,"priority":"someday","status":"concluded","#,
+        r#""title":"Skiffs Mended"}"#
+    ),
+    concat!(
+        r#"{"documents":[],"heard":1794567600000,"#,
+        r#""id":"QEST-20261112-TERNSS","key":"hypha:QEST-20261112-TERNSS","kind":"hypha","#,
+        r#""parent":null,"priority":"queued","status":"retired","#,
+        r#""title":"Count the Terns' Nests"}"#
+    ),
+    concat!(
+        r#"{"documents":[],"heard":1795625100000,"#,
+        r#""id":"QEST-20261114-HARBOR","key":"hypha:QEST-20261114-HARBOR","kind":"hypha","#,
+        r#""parent":null,"priority":"bench","status":"blocked","#,
+        r#""title":"Mend the Harbour Wall Before the Winter Storms Reach It and the Boats "#,
+        r#"Are Hauled Out for the Year"}"#
+    ),
+];
+
+/// The rows a pipe gets of [`RECORDS`]: every quest, in the order of
+/// their ids, each word but the last as wide as the widest in its
+/// column, and nothing above them.
+const ROWS: &str = "\
+QEST-20261101-KESTRL  active     driving  Teach Kestrel to Hover
+QEST-20261105-OSPREY  paused     -        Ospreys \\u{1b}[2JDive
+QEST-20261110-SKIFFS  concluded  someday  Skiffs Mended
+QEST-20261112-TERNSS  retired    queued   Count the Terns' Nests
+QEST-20261114-HARBOR  blocked    bench    Mend the Harbour Wall Before the Winter Storms Reach It \
+and the Boats Are Hauled Out for the Year
+";
+
+/// What is said where the node lists no quest.
+const NONE: &str = "The node lists no quest.\n";
+
+/// The one line `-o json` prints of `records`: the page, its keys in
+/// the order of their letters and each record as the node gave it.
+fn page_of(records: &[&str]) -> String {
+    format!("{{\"more\":0,\"records\":[{}]}}\n", records.join(","))
+}
+
+/// What a machine's node answers `line` by the daemon interface, its
+/// quests being `records`: its hello, then its list of them, the
+/// last first, as no order is promised of a node.
+fn answer(line: &str, records: &[String]) -> String {
+    let asked: serde_json::Value = serde_json::from_str(line).unwrap_or_default();
+    let id = &asked["id"];
+    if asked["ask"] == "hello" {
+        let said = r#""version":1,"domain":"node","state":"answering","kinds":{}"#;
+        return format!(r#"{{"id":{id},{said}}}"#);
+    }
+    let listed: Vec<&str> = records.iter().rev().map(String::as_str).collect();
+    format!(r#"{{"id":{id},"records":[{}],"took":0}}"#, listed.join(","))
+}
+
+/// A home and a socket in it that answers each line asked of it as
+/// `answer` does, for as long as the test runs.
+fn stand_in(
+    answer: impl Fn(&str) -> String + Send + 'static,
+) -> (tempfile::TempDir, std::path::PathBuf) {
+    let (home, socket) = home();
+    let listener = UnixListener::bind(&socket).expect("the stand-in's socket");
+    std::thread::spawn(move || {
+        for stream in listener.incoming().map_while(Result::ok) {
+            // An asker that hangs up before its answer ends the
+            // answering of it, and the next is taken.
+            let _ = answered(&stream, &answer);
+        }
+    });
+    (home, socket)
+}
+
+/// Answers each line asked over `stream` as `answer` does, until its
+/// asker hangs up.
+fn answered(stream: &UnixStream, answer: &impl Fn(&str) -> String) -> std::io::Result<()> {
+    let mut writing = stream.try_clone()?;
+    for line in BufReader::new(stream).lines() {
+        writeln!(writing, "{}", answer(&line?))?;
+    }
+    Ok(())
+}
+
+/// A home and the socket in it of a stand-in for a machine's node
+/// that holds `records`.
+fn node_with(records: &[&str]) -> (tempfile::TempDir, std::path::PathBuf) {
+    let records: Vec<String> = records.iter().map(|record| (*record).to_owned()).collect();
+    stand_in(move |line| answer(line, &records))
+}
+
+/// `mycelium hyphae` and `words` as a person types them, nothing
+/// inked and each moment said in one zone, with no socket named yet.
+fn typed(home: &Path, words: &[&str]) -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command
+        .args(["--realm", "work", "hyphae"])
+        .args(words)
+        .env("HOME", home)
+        .env("XDG_RUNTIME_DIR", home)
+        .env("XDG_STATE_HOME", home)
+        .env("NO_COLOR", "1")
+        .env("TZ", "UTC")
+        .env_remove("AGENTS_RUNTIME_DIR")
+        .env_remove("MYCELIUM_REALM")
+        .env_remove("MYCELIUM_WORKER_SOCKET")
+        .env_remove("COLUMNS")
+        .stdin(Stdio::null());
+    command
+}
+
+/// `mycelium hyphae` and `words`, asked of the node's socket at
+/// `socket` by name as a person at its machine.
+fn asking(home: &Path, socket: &Path, words: &[&str]) -> Command {
+    let mut command = typed(home, words);
+    command.arg("--socket").arg(socket);
+    command
+}
+
+/// `mycelium hyphae` and `words`, asked as a session on a worker
+/// machine told the worker socket at `socket` and held in its realm.
+fn asking_a_worker(home: &Path, socket: &Path, words: &[&str]) -> Command {
+    let mut command = typed(home, words);
+    command
+        .env("MYCELIUM_WORKER_SOCKET", socket)
+        .env("MYCELIUM_REALM", "work");
+    command
+}
+
+/// What `command` printed into a pipe, how it ended, and what it
+/// said beside.
+fn ran(mut command: Command) -> (Option<i32>, String, String) {
+    let ran = command.output().expect("mycelium runs");
+    let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
+    (ran.status.code(), text(&ran.stdout), text(&ran.stderr))
+}
+
+/// What `words` print into a pipe, asked of a node with `records`,
+/// how the command ended, and what it said beside.
+fn piped(records: &[&str], words: &[&str]) -> (Option<i32>, String, String) {
+    let (home, socket) = node_with(records);
+    ran(asking(home.path(), &socket, words))
+}
+
+/// What `words` show at a terminal `columns` wide, asked of a node
+/// with `records`, and how the command ended.
+fn at_a_terminal(records: &[&str], words: &[&str], columns: u16) -> (Option<i32>, String) {
+    let (home, socket) = node_with(records);
+    let command = asking(home.path(), &socket, words);
+    terminal::ran(command, Some(columns), PATIENCE)
+}
+
+/// A home and the worker socket in it of a stand-in for a worker
+/// machine's node: its page holds the first of [`RECORDS`] with three
+/// more to come, and the second and third as it read them from tern.
+fn worker() -> (tempfile::TempDir, std::path::PathBuf) {
+    stand_in(|line| {
+        if line != r#"{"Hyphae":{}}"# {
+            return r#"{"Err":"it answers the first page of its quests alone"}"#.to_owned();
+        }
+        format!(
+            concat!(
+                r#"{{"Ok":{{"Hyphae":{{"records":[{}],"more":3,"elsewhere":["#,
+                r#"{{"from":"tern","record":{}}},{{"from":"tern","record":{}}}]}}}}}}"#
+            ),
+            RECORDS[0], RECORDS[1], RECORDS[2]
+        )
+    })
+}
+
+/// What a pipe gets of [`worker`]'s page: its row, how many more and
+/// how to ask on, and under their sentence the rows read elsewhere.
+const WORKER_ROWS: &str = "\
+QEST-20261101-KESTRL  active  driving  Teach Kestrel to Hover
+3 more: mycelium hyphae list --after QEST-20261101-KESTRL
+Read from other machines, each as it was last read:
+tern  QEST-20261105-OSPREY  paused     -        Ospreys \\u{1b}[2JDive
+tern  QEST-20261110-SKIFFS  concluded  someday  Skiffs Mended
+";
+
+#[test]
+fn through_a_pipe_every_quest_is_a_row_in_the_order_of_its_id() {
+    let (code, listed, said) = piped(&RECORDS, &["list"]);
+
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, ROWS, "every row, and no line more");
+}
+
+#[test]
+fn asked_for_json_the_page_is_one_line_with_every_record_as_the_node_gave_it() {
+    for words in [&["list", "-o", "json"][..], &["list", "--json"]] {
+        let (code, listed, said) = piped(&RECORDS, words);
+
+        assert_eq!(code, Some(0), "{words:?} ends well: {said}");
+        assert_eq!(listed, page_of(&RECORDS), "{words:?}, byte for byte");
+    }
+}
+
+#[test]
+fn from_after_a_quest_a_pipe_gets_the_rows_and_the_line_of_those_after_it() {
+    let after = ["list", "--after", "QEST-20261110-SKIFFS"];
+    let (code, listed, said) = piped(&RECORDS, &after);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(
+        listed,
+        "QEST-20261112-TERNSS  retired  queued  Count the Terns' Nests\n\
+         QEST-20261114-HARBOR  blocked  bench   Mend the Harbour Wall Before the Winter Storms \
+         Reach It and the Boats Are Hauled Out for the Year\n"
+    );
+
+    let after = ["list", "--after", "QEST-20261110-SKIFFS", "-o", "json"];
+    let (code, listed, said) = piped(&RECORDS, &after);
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, page_of(&RECORDS[3..]), "byte for byte");
+}
+
+#[test]
+fn where_the_node_lists_no_quest_it_says_so_in_one_line() {
+    let (code, listed, said) = piped(&[], &["list"]);
+    assert_eq!((code, listed.as_str()), (Some(0), NONE), "{said}");
+
+    let (code, listed, said) = piped(&[], &["list", "-o", "json"]);
+    assert_eq!(
+        (code, listed.as_str()),
+        (Some(0), "{\"more\":0,\"records\":[]}\n"),
+        "and to a program an empty page: {said}"
+    );
+
+    let (code, shown) = at_a_terminal(&[], &["list"], 100);
+    assert_eq!((code, shown.as_str()), (Some(0), NONE), "at a terminal too");
+}
+
+#[test]
+fn through_a_pipe_a_worker_machine_s_page_says_how_many_more_and_what_it_read_elsewhere() {
+    let (home, socket) = worker();
+
+    let (code, listed, said) = ran(asking_a_worker(home.path(), &socket, &["list"]));
+
+    assert_eq!(code, Some(0), "{said}");
+    assert_eq!(listed, WORKER_ROWS, "each line as it always was");
+}
