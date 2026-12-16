@@ -3617,7 +3617,7 @@ fn main() -> ExitCode {
         realm,
         socket,
         action,
-    } = match Command::try_parse() {
+    } = match helped::asked() {
         Ok(command) => command,
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
@@ -3777,7 +3777,7 @@ fn asked_of(words: &[String]) -> String {
 
 /// The names [`asked_of`] walks to, and the command it reaches.
 fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
-    let mut command = Command::command();
+    let mut command = helped::every_help_laid(Command::command());
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
     let mut words = words.iter().skip(1);
