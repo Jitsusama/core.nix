@@ -54,10 +54,22 @@ describe("the reload tool's rules", () => {
 		);
 	});
 
-	it("name the command by the tree's harness folder, with a prompt to give it", () => {
+	it("name the command by the tree's harness folder, loading it alone, with a prompt to give it", () => {
+		// Without --no-extensions a pi whose settings name an install
+		// loads the tree beside it, and every tool is registered twice.
 		expect(treeInItsOwnPi("/w/tree")).toBe(
-			'pi -p --no-session -e /w/tree "<what to try>"',
+			'pi -p --no-session --no-extensions -e /w/tree "<what to try>"',
 		);
+	});
+
+	it("quote a tree whose path a shell would read as more than one word", () => {
+		expect(treeInItsOwnPi("/w/my tree's")).toBe(
+			`pi -p --no-session --no-extensions -e '/w/my tree'\\''s' "<what to try>"`,
+		);
+	});
+
+	it("say nothing, where the settings name none, of a reload the session can't make there", () => {
+		expect(reloadRules(false, "installed")).toHaveLength(1);
 	});
 });
 

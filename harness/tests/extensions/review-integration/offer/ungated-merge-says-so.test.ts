@@ -43,7 +43,13 @@ const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
-const UNGATED = `No merge gate is named for ${KEY}, by this machine's config or by the repository in .pi/merge-gate.json on its base, so none ran.`;
+/**
+ * Where these merges are asked from unless a case names its own: a
+ * path that is no folder, so what the answer says of the repository's
+ * own gate doesn't turn on the folder the suite was started in.
+ */
+const NOWHERE = join(tmpdir(), "ungated-merge-no-folder-here");
+const UNGATED = `No merge gate is named for ${KEY} in this machine's config, and none was read from the repository (${NOWHERE} is no folder), so none ran.`;
 
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
@@ -164,7 +170,7 @@ async function merged(
 	}
 	const answer = (await toolNamed(stub, "review_offer").execute(
 		"1",
-		{ ...MERGE, change: "438", ...params },
+		{ ...MERGE, change: "438", repo: NOWHERE, ...params },
 		undefined,
 		undefined,
 		ctx,

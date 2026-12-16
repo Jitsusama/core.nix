@@ -73,6 +73,11 @@ function beside(branch: string, made: string, from: string): string {
 	return `${branch} is checked out at ${displayPath(checkout())}, and git keeps one checkout per branch, so this tree is on a new branch of its own, ${made}, made from ${from}.`;
 }
 
+/** What every refusal of a tree beside the checkout's main opens with. */
+function besideIt(): string {
+	return `main is checked out at ${displayPath(checkout())}, and git keeps one checkout per branch, so a tree beside it goes on a new branch made from it`;
+}
+
 describe("a tree asked at a branch another checkout holds", () => {
 	it("is cut on a new branch named for its purpose, and says so first", async () => {
 		const answer = await treeAt("main", "fix-410");
@@ -151,8 +156,73 @@ describe("a tree asked at a branch another checkout holds", () => {
 		expect(asked, "nothing was cut").toEqual([]);
 		expect(answer.details.ok).not.toBe(true);
 		expect(answer.text).toBe(
-			`${GLYPH.refused} main is checked out at ${displayPath(checkout())}, and git keeps one checkout per branch, so a tree beside it goes on a new branch made from it; fix-410, as this purpose would name one, is a branch here already. Ask again with \`branch\` a new name of your own and \`from\` main.`,
+			`${GLYPH.refused} ${besideIt()}; fix-410, as this purpose would name one, is a branch here already. Ask again with \`branch\` a new name of your own and \`from\` main.`,
 		);
+	});
+
+	it("is refused where another checkout stands on the purpose's branch, which is not this ask's tree", async () => {
+		const other = join(scratchDir(), "somebody-elses");
+		await git(checkout(), "worktree", "add", "-q", "-b", "fix-410", other);
+
+		const answer = await treeAt("main", "fix-410");
+
+		expect(asked, "nothing was cut or handed over").toEqual([]);
+		expect(answer.text).toContain("is a branch here already");
+	});
+
+	it("is refused where origin alone has a branch of the purpose's name, which a tree would stand on instead", async () => {
+		await git(checkout(), "update-ref", "refs/remotes/origin/fix-410", "HEAD");
+
+		const answer = await treeAt("main", "fix-410");
+
+		expect(asked, "nothing was cut").toEqual([]);
+		expect(answer.text).toBe(
+			`${GLYPH.refused} ${besideIt()}; fix-410, as this purpose would name one, is a branch origin has already. Ask again with \`branch\` a new name of your own and \`from\` main.`,
+		);
+	});
+
+	it("is refused where the purpose makes no name but the held branch's own", async () => {
+		const answer = await treeAt("main", "Main!");
+
+		expect(asked, "nothing was cut").toEqual([]);
+		expect(answer.text).toBe(
+			`${GLYPH.refused} ${besideIt()}, and this purpose makes no name for one. Ask again with \`branch\` a new name of your own and \`from\` main.`,
+		);
+	});
+
+	it("is refused where the purpose would make a name longer than a branch's keeps to", async () => {
+		const answer = await treeAt(
+			"main",
+			"Investigate why the merge gate is skipped on cloud machines",
+		);
+
+		expect(asked, "nothing was cut").toEqual([]);
+		expect(answer.text).toBe(
+			`${GLYPH.refused} ${besideIt()}, and this purpose would make one's name 59 characters, where a branch's keeps under 40. Ask again with \`branch\` a new name of your own and \`from\` main.`,
+		);
+	});
+
+	it("names origin's branch as where to start, in a refusal, when the checkout's is behind", async () => {
+		await git(checkout(), "commit", "-q", "--allow-empty", "-m", "next");
+		await git(checkout(), "update-ref", "refs/remotes/origin/main", "HEAD");
+		await git(checkout(), "reset", "-q", "--hard", "HEAD~1");
+		await git(checkout(), "branch", "fix-410");
+
+		const answer = await treeAt("main", "fix-410");
+
+		expect(answer.text).toMatch(/and `from` origin\/main\.$/u);
+	});
+});
+
+describe("a tree asked again at the branch it stands on", () => {
+	it("is handed over as it stands, and not cut again on a branch beside itself", async () => {
+		const first = await treeAt("topic", "fix-410");
+		const second = await treeAt("topic", "fix-410");
+
+		expect(second.details.ok, second.text).toBe(true);
+		expect(second.details.path).toBe(first.details.path);
+		expect(asked.at(-1)).toMatchObject({ branch: "topic" });
+		expect(second.text).toMatch(new RegExp(`^${GLYPH.tree} `));
 	});
 });
 
@@ -176,5 +246,14 @@ describe("a tree asked at a branch nothing holds", () => {
 			branch: "topic",
 			baseBranch: "origin/main",
 		});
+	});
+
+	it("refuses a `from` git would read as an option", async () => {
+		const answer = await treeAt("topic", "fix-410", { from: "--detach" });
+
+		expect(asked, "nothing was cut").toEqual([]);
+		expect(answer.text).toBe(
+			`${GLYPH.refused} "--detach" is no branch a new one can start from: name a branch, or a remote's, such as origin/main.`,
+		);
 	});
 });
