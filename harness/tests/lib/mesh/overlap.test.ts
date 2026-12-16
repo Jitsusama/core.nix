@@ -73,8 +73,12 @@ describe("a quest's record of overlaps", () => {
 		const late = holds(self, "whole", 30);
 		const early = holds(tern, "part", 10);
 
-		expect(keepOverlap(questDir, late, "kestrel")).toBe(true);
-		expect(keepOverlap(questDir, early, "tern")).toBe(true);
+		expect(keepOverlap(questDir, late, "kestrel"), "the later is kept").toBe(
+			true,
+		);
+		expect(keepOverlap(questDir, early, "tern"), "the earlier is kept").toBe(
+			true,
+		);
 
 		expect(overlapsPath(questDir, "tern")).toBe(
 			join(questDir, "attachments", "overlaps-from-tern.jsonl"),
@@ -102,7 +106,10 @@ describe("a quest's record of overlaps", () => {
 			holds: "x".repeat(MOST_LINE_BYTES),
 		});
 
-		expect(keepOverlap(questDir, long, "kestrel")).toBe(false);
+		expect(
+			keepOverlap(questDir, long, "kestrel"),
+			"a line that long is kept",
+		).toBe(false);
 		expect(overlapsOf(questDir)).toEqual([]);
 	});
 
@@ -110,7 +117,10 @@ describe("a quest's record of overlaps", () => {
 		const file = join(questDir, "a-file");
 		appendFileSync(file, "");
 
-		expect(keepOverlap(file, holds(self, "whole", 30), "kestrel")).toBe(false);
+		expect(
+			keepOverlap(file, holds(self, "whole", 30), "kestrel"),
+			"a line is kept under a file",
+		).toBe(false);
 	});
 
 	it("writes one line a saying, whole", () => {
@@ -161,8 +171,7 @@ describe("how a quest with several live sessions stands", () => {
 			[holds(self, "whole", 1), holds(tern, "part", 2)],
 		);
 
-		expect(standing.settled).toBe(false);
-		expect(standing.unsaid).toEqual([skiff]);
+		expect(standing).toMatchObject({ settled: false, unsaid: [skiff] });
 		expect(standing.clash).toBeUndefined();
 	});
 
@@ -177,7 +186,7 @@ describe("how a quest with several live sessions stands", () => {
 			],
 		);
 
-		expect(standing.settled).toBe(true);
+		expect(standing).toMatchObject({ settled: true });
 		expect(standing.said.map(({ holds: said }) => said.how)).toEqual([
 			"part",
 			"none",
@@ -191,7 +200,7 @@ describe("how a quest with several live sessions stands", () => {
 			[holds(self, "part", 1), holds(tern, "part", 2)],
 		);
 
-		expect(standing.settled).toBe(true);
+		expect(standing).toMatchObject({ settled: true });
 	});
 
 	it("is not settled where two say they hold the whole", () => {
@@ -201,9 +210,11 @@ describe("how a quest with several live sessions stands", () => {
 			[holds(self, "whole", 1), holds(tern, "whole", 2)],
 		);
 
-		expect(standing.settled).toBe(false);
-		expect(standing.clash).toBe("two-whole");
-		expect(standing.whole).toEqual([tern]);
+		expect(standing).toMatchObject({
+			settled: false,
+			clash: "two-whole",
+			whole: [tern],
+		});
 	});
 
 	it("is not settled where every session says it holds none", () => {
@@ -213,8 +224,7 @@ describe("how a quest with several live sessions stands", () => {
 			[holds(self, "none", 1), holds(tern, "none", 2)],
 		);
 
-		expect(standing.settled).toBe(false);
-		expect(standing.clash).toBe("all-none");
+		expect(standing).toMatchObject({ settled: false, clash: "all-none" });
 	});
 
 	it("takes what a session said last", () => {
@@ -228,7 +238,7 @@ describe("how a quest with several live sessions stands", () => {
 			],
 		);
 
-		expect(standing.settled).toBe(true);
+		expect(standing).toMatchObject({ settled: true });
 	});
 
 	it("knows a session by an address it still answers to after its log rolled over", () => {
@@ -243,7 +253,7 @@ describe("how a quest with several live sessions stands", () => {
 			[holds(self, "whole", 1), holds(tern, "part", 2)],
 		);
 
-		expect(standing.settled).toBe(true);
+		expect(standing).toMatchObject({ settled: true });
 	});
 
 	it("reads only what was said of the quest itself", () => {
@@ -257,7 +267,7 @@ describe("how a quest with several live sessions stands", () => {
 		);
 
 		expect(standing.own).toBeUndefined();
-		expect(standing.settled).toBe(false);
+		expect(standing).toMatchObject({ settled: false });
 	});
 });
 
