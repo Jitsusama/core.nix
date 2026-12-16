@@ -114,6 +114,22 @@ it("moves what may move and says what it rewrote", () => {
 	);
 });
 
+it("renames the scratch a moved record still keeps, and no other", () => {
+	const scratch = join(base, "scratch");
+	mkdirSync(join(scratch, ENDED), { recursive: true });
+	mkdirSync(join(scratch, SHARED), { recursive: true });
+	reIdPass({
+		root,
+		shared: [shares],
+		sessionsOn: new Set([SAT_ON]),
+		beside: [scratch, join(base, "no-such-folder")],
+		write: true,
+	});
+	expect(existsSync(join(scratch, ENDED_NEW)), "the new scratch").toBeTruthy();
+	expect(existsSync(join(scratch, ENDED)), "the old scratch").toBeFalsy();
+	expect(existsSync(join(scratch, SHARED)), "a staying one's").toBeTruthy();
+});
+
 it("leaves a record shared again between the plan and its lock", () => {
 	// The plan asks what is shared once for each of the three ended
 	// records, so the fourth ask is the look under the first lock: the

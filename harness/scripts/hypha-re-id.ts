@@ -16,7 +16,8 @@
  * machine sharing it; an ended record is shared no longer. So a record
  * the node still shares is left, as is one a session is still on, one
  * still growing, and one that a record left behind names in its front
- * matter. The share carrying a rename of a growing hypha is the
+ * matter. A scratch folder an ended record still keeps is renamed
+ * after it. The share carrying a rename of a growing hypha is the
  * node's to build (G2E0EI, 16 December 2026).
  *
  * Run it bare for what it would do. It writes only where it is told
@@ -35,6 +36,10 @@ import { join } from "node:path";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
 import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
 import { questsSessionsAreOn } from "../lib/internal/quest/sessions/loaded.ts";
+import {
+	cacheWorkspacesRoot,
+	questWorkspacesRoot,
+} from "../lib/internal/quest/workspace/workspace-root.ts";
 
 const USAGE =
 	"Usage: node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write --node-takes-hyph]";
@@ -90,9 +95,11 @@ async function main(): Promise<void> {
 		join(dir, "sessions"),
 	);
 	const sessionsOn = await questsSessionsAreOn(registries);
+	// A scratch folder an ended record still keeps is renamed after it.
+	const beside = [...new Set([questWorkspacesRoot(), cacheWorkspacesRoot()])];
 	for (const dir of everyRealmsDir("data", "quest-workflow")) {
 		const root = join(dir, "quests");
-		const pass = reIdPass({ root, sessionsOn, ...said });
+		const pass = reIdPass({ root, sessionsOn, beside, ...said });
 		process.stdout.write(formatPass(root, pass));
 	}
 	if (!said.write) console.log("Nothing was renamed; --write does it.");

@@ -9,9 +9,15 @@
  * folder is read as the pass is planned and again under each record's
  * lock. And a session nobody closed that is still on a record holds
  * its folder's path, which a rename would take from under it.
+ *
+ * A record keeps more than its own folder: its scratch lies in a
+ * folder of its id elsewhere. An ended record's is taken away at its
+ * end, so one is seldom there, and where one still stands it is
+ * renamed after the record so it is not left under a name nothing
+ * reads.
  */
 
-import { existsSync } from "node:fs";
+import { existsSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { count } from "../../../ui/count.ts";
 import { newPass } from "../discovery/discovery-reads.ts";
@@ -30,6 +36,11 @@ export interface PassAsked {
 	readonly shared: readonly string[];
 	/** The long ids of the hyphae that sessions nobody closed are on. */
 	readonly sessionsOn: ReadonlySet<string>;
+	/**
+	 * The folders that keep one folder a record under its id, beside
+	 * the record itself, as the scratch folders do.
+	 */
+	readonly beside?: readonly string[];
 	/** Whether to move the records, or only say what would move. */
 	readonly write: boolean;
 }
@@ -51,6 +62,18 @@ function sharedStill(shared: readonly string[], id: string) {
 	return shared.some((folder) => existsSync(join(folder, `${id}.json`)))
 		? "this machine's node shares it"
 		: undefined;
+}
+
+/**
+ * Rename what a moved record keeps under its id in each folder beside
+ * it, leaving one whose new name is taken already.
+ */
+function moveBeside(beside: readonly string[], move: Move): void {
+	for (const folder of beside) {
+		const from = join(folder, move.from);
+		const to = join(folder, move.to);
+		if (existsSync(from) && !existsSync(to)) renameSync(from, to);
+	}
 }
 
 /** Go over the root once. */
@@ -76,6 +99,7 @@ export function reIdPass(asked: PassAsked): PassSaid {
 			stays.push({ id: move.from, why: applied.why });
 			continue;
 		}
+		moveBeside(asked.beside ?? [], move);
 		moves.push(move);
 		said.files += applied.files;
 		said.mentions += applied.mentions;
