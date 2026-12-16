@@ -48,7 +48,12 @@ import {
 } from "../merge-gate.ts";
 import { noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
-import { REPO_GATE_FILE, repoGate, unearnedStatus } from "../repo-gate.ts";
+import {
+	fencedFromRepoGate,
+	type RepoGate,
+	repoGate,
+	unearnedStatus,
+} from "../repo-gate.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import type { OfferParams } from "./offer-request.ts";
 import {
@@ -336,6 +341,11 @@ export interface MergeGating {
 	readonly unread?: string;
 	readonly cwd: string;
 	readonly run: RunGate;
+	/**
+	 * The sandbox this session's commands run in, where they do: a gate
+	 * the repository names is then neither read nor run (repo-gate.ts).
+	 */
+	readonly sandbox?: string;
 }
 
 /**
@@ -389,14 +399,14 @@ async function gated(
 	// Read here whether or not an expectation was given: one the backend
 	// couldn't check is a typed prefix, and a head nothing can read again
 	// after the gate would refuse only once the gate had spent its time.
-	// The base it names is also where the repository says its own gate.
 	const read = await bound.proposal();
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
-	const gate =
-		here.kind === "gate"
-			? here
-			: await repoGate(change.repo.key, base, gating.cwd, gating.run);
+	const fromRepo = async (): Promise<RepoGate> =>
+		gating.sandbox === undefined
+			? repoGate(change.repo.key, base, gating.cwd, gating.run)
+			: { kind: "none", why: fencedFromRepoGate(gating.sandbox) };
+	const gate = here.kind === "gate" ? here : await fromRepo();
 	if (gate.kind === "none") return { unnamed: gate.why };
 	if (gate.kind === "malformed") {
 		return { refused: `${gate.problem} Not merged.` };
@@ -585,7 +595,7 @@ export async function merge(
 	// session with nobody watching reads.
 	const noGate =
 		gating !== undefined && said.unnamed !== undefined
-			? `No merge gate is named for ${change.repo.key}, by this machine's config or by the repository in ${REPO_GATE_FILE} on its base, so none ran.`
+			? `No merge gate is named for ${change.repo.key} in this machine's config, and none was read from the repository (${said.unnamed}), so none ran.`
 			: undefined;
 	const noGateSaid = noGate ? ` ${noGate}` : "";
 	const ungated = noGate ? { mergeGate: "none" } : {};
@@ -628,7 +638,8 @@ export async function merge(
 					? undefined
 					: await unearnedStatus(messageOf(error), {
 							label: change.label,
-							head: expectedHead ?? (await readAgain(bound))?.headCommit,
+							head: async () =>
+								expectedHead ?? (await readAgain(bound))?.headCommit,
 							cwd: gating.cwd,
 							ran: said.ran,
 							why: said.unnamed,

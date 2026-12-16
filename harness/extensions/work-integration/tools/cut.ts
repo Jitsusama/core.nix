@@ -67,11 +67,11 @@ export async function cutTree(
 	const asked = outcome.request;
 	const beside =
 		asked.intent === "worktree"
-			? await besideHeld(exec, asked, [
-					join(treeDir(), treeIdentity(asked).key),
+			? await besideHeld(exec, asked, (one) => [
+					join(treeDir(), treeIdentity(one).key),
 					...broker
 						.held()
-						.filter((tree) => satisfies(tree.identity, asked))
+						.filter((tree) => satisfies(tree.identity, one))
 						.map((tree) => tree.path),
 				])
 			: undefined;

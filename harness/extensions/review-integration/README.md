@@ -686,32 +686,53 @@ form a machine's entry takes:
 ```
 
 It is read where this machine's config names no gate for the repo,
-so a machine may still name another. It is read as origin's base
-branch holds it in the checkout the merge runs in, never from the
-working tree, since the change being merged is often what that tree
-stands on and could otherwise rewrite the gate it is held to; a
-change to the gate so takes hold once it has merged. Only a checkout
-whose origin is the change's repo is read. A file there that names
-no gate that can be read refuses the merge, naming the file and the
-branch to mend it on. It came of 16 December, when a cloud machine's
-config named no gate and eight merges of core.nix went to GitHub
-with none run, each refused for the status only that gate writes.
+so a machine may still name another. Where it is read from decides
+who names a command the merge runs, so it is read narrowly
+(`repo-gate.ts`):
+
+- As origin's own branch holds it in the checkout the merge runs
+  in (`origin/HEAD`, the repo's default branch), from the top
+  whatever folder of the checkout that is. Never from the working
+  tree, which often stands on the change being merged, and never
+  from the change's base, which for a stacked change is its
+  author's own lower branch: either way a change would name the
+  gate it is held to. Only a clone that doesn't say which branch is
+  origin's own is read at the change's base. A change to the gate
+  so takes hold once it has merged.
+- Only in a checkout whose origin is the change's repo.
+- Never in a session whose commands run in a sandbox. The gate
+  runs outside it, and a fenced command can write the refs and
+  objects the file is read from; a reload onto a tree is refused
+  there for the same reason. Such a merge says why no gate ran.
+- As the checkout last fetched it: nothing is fetched. Each
+  sentence that says what was read names the commit, so a checkout
+  behind the commit that names the gate shows as one.
+
+A file there that names no gate that can be read refuses the merge,
+naming the file, the commit and the branch to mend it on. It came of
+16 December, when a cloud machine's config named no gate and eight
+merges of core.nix went to GitHub with none run, each refused for
+the status only that gate writes.
 
 A repo neither names a gate for merges with none run, and says so
 twice: on top of what the person is asked, and in the answer, after
 the commit it merged at or the word that a queue took it: "No merge
-gate is named for `github:Jitsusama/core.nix`, by this machine's
-config or by the repository in .pi/merge-gate.json on its base, so
-none ran." Its details carry `mergeGate: "none"`. Where the host
+gate is named for `github:Jitsusama/core.nix` in this machine's
+config, and none was read from the repository (…), so none ran.",
+the brackets holding why: the branch as last fetched holds no such
+file, the folder is another repo's checkout or none, or the session
+is fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
 "Required status check … is expected"), the refusal says which
-status, on which head, and why no gate ran to earn it (the checkout
-holds no such file, is another repo's, or is no folder), then the
-host's own words. A status named as a program and its verb, as
-`merge-net/ready` is, names the command that earns it where that
-program is on the machine: the program, the verb and the full head.
-Where a gate did pass and the status is still wanted, the refusal
-says the gate left none.
+status, on which head, and why no gate ran that might have earned
+it, then the host's own words. A host says the same of a check
+still running, so the refusal says to wait for one. Where the
+status is named as a program and its verb, as `merge-net/ready`
+is, and a program of that name is a file on the machine's PATH,
+it names what that program would be asked (the program, the verb
+and the full head) as what to run where that is what writes the
+status. Where a gate did pass and the status is still wanted, the
+refusal says the gate left none.
 
 A machine's entry is written under the repo's key as that sentence
 writes it. On `github:`, which reads a repo's name without

@@ -48,10 +48,14 @@ holds the branch, the new branch's name and what it was made from.
 The new branch is named by the purpose (`fix-410` for "Fix 410"),
 and starts from the remote's branch where the checkout's own is only
 behind it, else from the checkout's branch, whose commits the remote
-lacks. `from` names the start outright, with `branch` the new name.
-Only where the purpose names no branch, or one the repository
-already has, is the cut refused, before git is asked, with both
-words to ask again with. On 16 December seven such asks on one cloud
+lacks. `from` names the start outright, with `branch` the new name,
+which is how a session gives the branch the name its convention
+asks, an owner before a slash: the purpose's words carry none.
+The cut is refused, before git is asked, where the purpose makes no
+name or one past 40 characters, or the name is a branch the clone
+or origin already has, unless it is the tree this ask cut before,
+which is handed over. Each refusal gives both words to ask again
+with, `from` naming the remote's branch where that is the start. On 16 December seven such asks on one cloud
 machine went to git and came back «'main' is already used by
 worktree at …», with a remedy naming a parameter `tree` did not
 take (`lib/core/work/beside-held.ts`).

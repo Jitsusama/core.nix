@@ -320,7 +320,7 @@ rules, and where it doesn't yet.
   pi's settings name no package, as on a cloud machine, a reload
   can't swap a tree in: run the tree in a pi of its own, as the
   tool's rules there say,
-  `pi -p --no-session -e <tree>/harness "<what to try>"`.
+  `pi -p --no-session --no-extensions -e <tree>/harness "<what to try>"`.
 - **A reload re-evaluates a `.ts`, not a `.mjs`.**
   `runpi/journal.mjs`, `runpi/assistant.mjs` and
   `runpi/grace.mjs` keep their old values in a reloaded session,

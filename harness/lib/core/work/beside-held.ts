@@ -15,12 +15,18 @@
  * clone's own is behind it or level, as a main checkout nobody pulls
  * is, and where the clone has it when that holds commits origin
  * lacks, which are the work the asker came for.
+ *
+ * The name is the purpose's own words, so it carries no owner before
+ * a slash as the convention for a branch a session names does: who
+ * the owner is is the host's to say, which nothing here asks. A
+ * session that wants the name its convention gives asks with `branch`
+ * that name and `from` the held one.
  */
 
 import { realpathSync } from "node:fs";
 import { displayPath } from "../../ui/path.ts";
 import type { Exec } from "../exec/index.ts";
-import { safeBranchName } from "./author.ts";
+import { BRANCH_NAME_BUDGET, safeBranchName } from "./author.ts";
 import type { TreeRequest } from "./tree.ts";
 
 /** A worktree request, the only kind a held branch gets in the way of. */
@@ -103,61 +109,84 @@ async function startOf(
 	return behind.code === 0 ? `origin/${branch}` : branch;
 }
 
-/**
- * What `request` becomes where another checkout of its clone holds its
- * branch, or nothing where none does, the request names no local
- * checkout, or the tree it asks for is the one that holds it.
- *
- * `standsAt` is every place the tree asked for stands or would: where
- * it would be cut, and where one already written down for the same
- * ask is. A branch held at one of them is the tree itself, already
- * cut, which the broker hands over.
- */
-export async function besideHeld(
+/** Whether the clone at `checkout` has `ref`. */
+async function has(
 	exec: Exec,
-	request: WorktreeRequest,
-	standsAt: readonly string[],
-): Promise<BesideHeld | undefined> {
-	const checkout = request.repo.localPath;
-	if (checkout === undefined) return undefined;
-	const held = await heldAt(exec, checkout, request.branch);
-	if (held === undefined) return undefined;
-	const holder = real(held);
-	if (standsAt.some((own) => real(own) === holder)) return undefined;
-	const where = `${request.branch} is checked out at ${displayPath(held)}, and git keeps one checkout per branch`;
-	const own = branchNamed(request.purpose);
-	const ask = `Ask again with \`branch\` a new name of your own and \`from\` ${request.branch}.`;
-	if (own === undefined || own === request.branch) {
-		return {
-			refusal: `${where}, so a tree beside it goes on a new branch made from it, and this purpose names none. ${ask}`,
-		};
-	}
+	checkout: string,
+	ref: string,
+): Promise<boolean> {
 	const there = await exec("git", [
 		"-C",
 		checkout,
 		"rev-parse",
 		"--verify",
 		"--quiet",
-		`refs/heads/${own}`,
+		ref,
 	]);
-	if (there.code === 0) {
-		// One a tree stands on is the tree this ask cut before, which the
-		// broker hands over; one nothing stands on is somebody's other work.
-		if ((await heldAt(exec, checkout, own)) !== undefined) {
-			return {
-				request: { ...request, branch: own },
-				said: `${where}, so this tree is on the branch of its own it was cut on before, ${own}.`,
-				from: request.branch,
-			};
-		}
+	return there.code === 0;
+}
+
+/**
+ * What `request` becomes where another checkout of its clone holds its
+ * branch, or nothing where none does, the request names no local
+ * checkout, or the tree it asks for is the one that holds it.
+ *
+ * `standsAt` answers every place the tree a request asks for stands or
+ * would: where it would be cut, and where one already written down
+ * for the same ask is. A branch held at one of them is the tree
+ * itself, already cut, which the broker hands over; a branch held
+ * anywhere else is somebody's other work.
+ */
+export async function besideHeld(
+	exec: Exec,
+	request: WorktreeRequest,
+	standsAt: (asked: WorktreeRequest) => readonly string[],
+): Promise<BesideHeld | undefined> {
+	const checkout = request.repo.localPath;
+	if (checkout === undefined) return undefined;
+	const isOwn = (at: string, asked: WorktreeRequest): boolean =>
+		standsAt(asked).some((own) => real(own) === real(at));
+	const held = await heldAt(exec, checkout, request.branch);
+	if (held === undefined || isOwn(held, request)) return undefined;
+	const where = `${request.branch} is checked out at ${displayPath(held)}, and git keeps one checkout per branch`;
+	const beside = `${where}, so a tree beside it goes on a new branch made from it`;
+	// Named in a refusal as well as used: asked again from the held
+	// branch by its bare name, a tree would start where a clone nobody
+	// pulls has it, however far behind.
+	const from = await startOf(exec, checkout, request.branch);
+	const ask = `Ask again with \`branch\` a new name of your own and \`from\` ${from}.`;
+	const made = branchNamed(request.purpose);
+	if (made === undefined || made === request.branch) {
 		return {
-			refusal: `${where}, so a tree beside it goes on a new branch made from it; ${own}, as this purpose would name one, is a branch here already. ${ask}`,
+			refusal: `${beside}, and this purpose makes no name for one. ${ask}`,
 		};
 	}
-	const from = await startOf(exec, checkout, request.branch);
+	if (made.length > BRANCH_NAME_BUDGET) {
+		return {
+			refusal: `${beside}, and this purpose would make one's name ${made.length} characters, where a branch's keeps under ${BRANCH_NAME_BUDGET}. ${ask}`,
+		};
+	}
+	const own: WorktreeRequest = { ...request, branch: made };
+	const holder = await heldAt(exec, checkout, made);
+	if (holder !== undefined && isOwn(holder, own)) {
+		return {
+			request: own,
+			said: `${where}, so this tree is on the branch of its own it was cut on before, ${made}.`,
+			from: request.branch,
+		};
+	}
+	// A branch of that name the clone has, or origin alone, is somebody's
+	// other work: a tree cut at it would stand on that, not on a branch
+	// made from the held one, whatever this said.
+	const here = await has(exec, checkout, `refs/heads/${made}`);
+	if (here || (await has(exec, checkout, `refs/remotes/origin/${made}`))) {
+		return {
+			refusal: `${beside}; ${made}, as this purpose would name one, is a branch ${here ? "here" : "origin has"} already. ${ask}`,
+		};
+	}
 	return {
-		request: { ...request, branch: own, baseBranch: from },
-		said: `${where}, so this tree is on a new branch of its own, ${own}, made from ${from}.`,
+		request: { ...own, baseBranch: from },
+		said: `${where}, so this tree is on a new branch of its own, ${made}, made from ${from}.`,
 		from,
 	};
 }

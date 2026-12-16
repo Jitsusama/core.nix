@@ -18,13 +18,22 @@ import { getAgentDir } from "@earendil-works/pi-coding-agent";
 import { isGone } from "../../lib/internal/files/errno.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 
+/** A path as a shell reads one word: quoted where it holds more than a path's plain letters. */
+function asOneWord(path: string): string {
+	return /^[\w@%+=:,./<>-]+$/.test(path)
+		? path
+		: `'${path.replaceAll("'", "'\\''")}'`;
+}
+
 /**
  * The command that runs `tree`, a harness folder, in a pi of its own:
- * printing its answer, keeping no session, with the tree's extensions
- * loaded beside nothing the settings name.
+ * printing its answer, keeping no session, and loading the tree alone,
+ * as the load check does (lib/internal/reload/load-check.ts). Without
+ * `--no-extensions` a pi whose settings name an install would load the
+ * tree beside it, and register every tool twice.
  */
 export function treeInItsOwnPi(tree: string): string {
-	return `pi -p --no-session -e ${tree} "<what to try>"`;
+	return `pi -p --no-session --no-extensions -e ${asOneWord(tree)} "<what to try>"`;
 }
 
 /**
@@ -33,6 +42,11 @@ export function treeInItsOwnPi(tree: string): string {
  * it can be asked as the extension loads. Settings that are there and
  * can't be read as settings count as listing one: the usual rule then
  * stands, and a reload says for itself what it finds.
+ *
+ * It asks less than the refusal it forestalls, which is of settings
+ * with no entry for this package: whether an entry is this package's
+ * takes pi's package manager to say. Settings that list other packages
+ * and not this one so keep the usual rule, and the refusal's own words.
  */
 export function settingsNameAPackage(agentDir = getAgentDir()): boolean {
 	let parsed: unknown;
@@ -62,7 +76,6 @@ export function reloadRules(
 	if (!namesInstall) {
 		return [
 			`When you change this harness's extensions, try the change in a pi of its own, as a command: \`${treeInItsOwnPi("<tree>")}\`, where <tree> is the worktree's harness folder. This machine's pi settings name no install of the harness for a reload to swap a tree for, so reload with onto set to a worktree is refused here; do not call it to find out.`,
-			`Reload onto "${installed}", or with onto left out, reads this folder's settings again on the code the session runs; end your turn after calling it, with no further calls.`,
 		];
 	}
 	return [

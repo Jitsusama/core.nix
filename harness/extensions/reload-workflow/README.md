@@ -29,13 +29,17 @@ loads the install and the install is `main`.
     only onto `installed`: a reload runs the code it loads outside
     the fence, and a tree is a folder the fenced commands may have
     written. To try a tree there, run it as a fenced command
-    (`pi -p --no-session -e <tree> "<what to try>"`).
+    (`pi -p --no-session --no-extensions -e <tree> "<what to try>"`,
+    which loads the tree alone, as the load check does).
   - Where pi's settings name no package at all, as on a cloud
     machine, whose pi is started with `-e` on a store path, there is
     no install to swap a tree for, and a reload onto a tree is
-    refused. The tool's rules there say so before it is called,
+    refused. The tool's rule there says so before it is called,
     with what does try a tree: the same command, in a pi of its
-    own, `<tree>` being the worktree's harness folder. On
+    own, `<tree>` being the worktree's harness folder. It asks
+    only whether the settings list any package, which needs no
+    package manager to answer as the extension loads, so settings
+    that list others and not this one keep the usual rule. On
     16 December five sessions on one such machine were told to
     reload onto their tree and each was refused (`rules.ts`).
   - The reload waits for the run to end, then runs. When it lands, a
