@@ -76,10 +76,21 @@ function held(talk, went) {
 }
 
 // A line said here that no cell claims, as the program wrote it down: keyed,
-// and starting a cell, until it's known how the start went.
-function unheld(talk, went) {
+// and starting a cell, until it's known how the start went. The program mints
+// the id of that cell's hypha (its `as`, kept here as `under`), which the
+// start names (a sprout's `quest_as`) and whose last part is the address the
+// cell answers to. A node
+// or a harness from before that key mints its own and nothing says so until
+// the cell is up, so the line says the address ahead (`starts`, in `words`'
+// own) only where the void's record shows the last cell begun so came up at
+// its id (`proven`); else it names the cell once it's up, as before.
+function unheld(talk, went, words) {
+    const under = typeof went.as === "string" ? went.as : "";
+    const ahead = went.proven === true && under !== "";
     return Object.assign({}, talk, { asking: false, said: STARTING,
-        key: String(went.line ?? ""), byLine: true });
+        key: String(went.line ?? ""), byLine: true, under,
+        starts: ahead ? String(words?.startingAs ?? "")
+            .replace("{who}", () => under.slice(under.lastIndexOf("-") + 1)) : "" });
 }
 
 // A line said here whose asking ended with nothing done and nowhere else to

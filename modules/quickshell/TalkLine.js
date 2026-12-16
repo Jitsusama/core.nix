@@ -495,6 +495,6 @@ function standing(talk, words) {
     if (talk === null) {
         return "";
     }
-    const own = { answered: talk.reply, told: talk.told };
-    return Object.keys(own).includes(talk.said) ? own[talk.said] : String(words?.[talk.said] ?? "");
+    const own = { answered: talk.reply, told: talk.told, starting: talk.starts || undefined };
+    return own[talk.said] ?? String(words?.[talk.said] ?? "");
 }

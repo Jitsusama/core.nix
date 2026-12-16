@@ -183,6 +183,7 @@
         "startWhereNone": "starts nothing: {place} names no one repository or zone listed",
         "startWhereUnsaid": "starts nothing: no repository or zone was picked",
         "starting": "starting a cell of your own",
+        "startingAs": "{who} is starting for it",
         "startBusy": "one start at a time: the last is still starting",
         "startUnplaced": "say which repository: right after the cell, as in //zone, over a session's window, or after a start from Start New Work",
         "startUnknown": "{place} isn't listed to start in; Start New Work lists what is",

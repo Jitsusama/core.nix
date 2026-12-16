@@ -18,6 +18,7 @@ QtObject {
             second ?? 0).getTime();
         const words = { has: "{who} has it", waiting: "waiting on {who}", void: "the void",
             began: "{who} began from it", taken: "taken back", starting: "starting a cell",
+            startingAs: "{who} is starting for it",
             unheld: "no cell has it yet", unstarted: "no cell started for it: {why}",
             unsaid: "nothing came back", follows: "follows it", picks: "picks a line",
             back: "back to the lines", opens: "opens it" };
@@ -72,6 +73,24 @@ QtObject {
             [unheld.asking, unheld.said, unheld.key, unheld.byLine,
                 Said.exchange(unheld, [], words).stands],
             [false, "starting", key, true, "starting a cell"]);
+        // The id the program minted for its cell's hypha goes with the start; the line
+        // names the address ahead of the cell only where the record proved the last.
+        const minted = { went: "unheld", line: key, tried: [], near: [],
+            as: "QEST-20261216-OSPR01" };
+        const unproven = Void.unheld(line, Object.assign({ proven: false }, minted), words);
+        const proven = Void.unheld(line, Object.assign({ proven: true }, minted), words);
+        Expect.same("its start names the id minted for it, and says no address unproven",
+            [unproven.under, unproven.said, Said.exchange(unproven, [], words).stands],
+            ["QEST-20261216-OSPR01", "starting", "starting a cell"]);
+        Expect.same("once the last cell begun so came up at its id, the line says which is "
+            + "starting",
+            [proven.under, proven.said, Said.exchange(proven, [], words).stands,
+                Said.open(proven, [], {})],
+            ["QEST-20261216-OSPR01", "starting", "OSPR01 is starting for it", true]);
+        Expect.same("a line with no id minted names none, proven or not",
+            [unheld.under, Void.unheld(line, { went: "unheld", line: key, proven: true },
+                words).starts],
+            ["", ""]);
         const failed = Void.failed(line, words.unsaid);
         Expect.same("a line whose asking ended with nothing done says why",
             [failed.asking, failed.said, Said.exchange(failed, [], words).stands],

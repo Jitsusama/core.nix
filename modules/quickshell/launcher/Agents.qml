@@ -2558,8 +2558,10 @@ Provider {
     // "cloud", or a machine by its name (Cloud.ask). `door` is "line" where the talk
     // line asked it, which the daemon says to the node as the start's surface where
     // the shell asks (modules/agents/src/sprout.rs's door), so the cell begun is told
-    // it came of a line said there; left out, it is the launcher's own.
-    function sprout(key, said, folder, on, door) {
+    // it came of a line said there; left out, it is the launcher's own. `under` is
+    // the id the void's program minted for the hypha of a cell that line starts
+    // (TalkVoid.js's unheld), which the daemon says to the node as `quest_as`.
+    function sprout(key, said, folder, on, door, under) {
         const elsewhere = String(on ?? "");
         const words = Words.of("agents:start-new-work").said ?? {};
         // Asked from outside, or with no launcher to say whose Return it
@@ -2692,7 +2694,9 @@ Provider {
         // With no daemon to send it to, nothing is kept, so none is to come.
         if (rowsKind && rowsKind.wire !== null)
             rowsKind.ask(Object.assign({ start: token }, ask,
-                door === "line" ? { surface: door } : {}), heard);
+                door === "line" ? { surface: door } : {},
+                typeof under === "string" && under !== "" ? { quest_as: under } : {}),
+                heard);
         else
             sprouted(Sprouting.ended(null, sproutWords()));
     }

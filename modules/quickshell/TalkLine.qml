@@ -474,9 +474,9 @@ Scope {
             now(Void.passed);
         } else if (became.went.went === "unheld") {
             console.info("talk line: no cell claims a line; one is started for it");
-            now(one => Void.unheld(one, became.went));
-            voidStarts = voidStarts.concat([Object.assign({ line: String(became.went.line) },
-                kept)]);
+            now(one => Void.unheld(one, became.went, said));
+            voidStarts = voidStarts.concat([Object.assign({ line: String(became.went.line),
+                under: String(became.went.as ?? "") }, kept)]);
             beginVoid();
         } else {
             console.info(`talk line: a line is ${became.went.went}, by `
@@ -519,7 +519,7 @@ Scope {
         voidStarts = voidStarts.slice(1);
         start = { to: next.to, since: next.at, text: next.text, sent: next.sent,
             seed: next.seed, over: next.over, worked: next.worked, ahead: null, asked: false,
-            held: "", machine: "", line: next.line };
+            held: "", machine: "", line: next.line, under: next.under };
         agents()?.askOffers(true);
         startPatience.restart();
         askStart();
@@ -853,7 +853,7 @@ Scope {
         }
         const before = door.sprouts;
         door.sprout(Starts.KEY, start.seed, place, Void.beginsOn(start,
-            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)), Starts.DOOR);
+            door.cloudOffersAt > 0 && Cloud.offering(door.cloudOffers)), Starts.DOOR, start.under);
         if (door.sprouts === before)
             started({ started: false, why: door.sproutSaid[Starts.KEY] ?? "" });
     }
