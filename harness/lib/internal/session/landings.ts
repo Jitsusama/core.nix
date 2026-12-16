@@ -142,7 +142,14 @@ export interface Post {
 }
 
 /** Each word a post's landing says for what let it go. */
-const POSTED_ON = ["own", "line", "start", "list", "arrangement"] as const;
+const POSTED_ON = [
+	"own",
+	"line",
+	"start",
+	"list",
+	"bidding",
+	"arrangement",
+] as const;
 
 /** Whether a landing's `posted` is one, as this version says it. */
 function isPost(data: unknown): data is Post {

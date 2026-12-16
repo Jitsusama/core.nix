@@ -37,7 +37,6 @@ import {
 	LOOK_KINDS,
 	type Look,
 	looksToWithdraw,
-	pointAt,
 	refusalOf,
 	withdrawLook,
 } from "../../lib/mesh/looks/looks.ts";
@@ -62,12 +61,11 @@ import {
 	pickTeller,
 	targetSaid,
 	tellLooksThrough,
-	whereSaid,
 } from "./look-want.ts";
-import { sayLookCopy, sayLooks } from "./looks-clock.ts";
+import { sayLooks } from "./looks-clock.ts";
 import { refusedSection } from "./refusals.ts";
 import { sendDrawing } from "./send-drawing.ts";
-import { looksTakenBack, lookTold, waitTold } from "./tools/ask.ts";
+import { looksTakenBack, waitTold } from "./tools/ask.ts";
 import { BEARING_TOOL, bearing } from "./tools/bearing.ts";
 import { end } from "./tools/end.ts";
 import {
@@ -78,6 +76,7 @@ import {
 	peersText,
 	tiesText,
 } from "./tools/groups.ts";
+import { layLook, showHeldReviews } from "./tools/held-review.ts";
 import { type Answer, answer, type Local, peers } from "./tools/local.ts";
 import { NO_LIST, NOT_TAKEN, refusalsMet } from "./tools/look-refused.ts";
 import {
@@ -110,7 +109,6 @@ import {
 	takeUpWait,
 } from "./tools/sense.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
-import { raisedShared } from "./tools/shared-look.ts";
 import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
 import { sayToDos, waitOnPerson } from "./wait.ts";
@@ -477,6 +475,10 @@ export function registerTools(
 		}, "kept"),
 	});
 
+	// A review the posting gate holds for the person's say is shown to
+	// them on a row the mesh words itself (tools/held-review.ts).
+	showHeldReviews(pi.events, local, tellPick);
+
 	pi.registerTool({
 		name: "show_person",
 		label: "Mesh",
@@ -599,26 +601,15 @@ export function registerTools(
 				);
 				if (authored) return refusals.answer(authored, at.quests, quest);
 			}
-			const now = new Date();
-			const pointer = {
-				session: at.peer.session,
-				address: at.peer.signature,
-				...(quest ? { quest } : {}),
-			};
-			// One that stood before this pointing is said again, not opened.
-			const stood = looksToWithdraw(at.looks, pointer, kind, target);
-			const dir = at.looks;
-			const look = pointAt(dir, pointing, pointer, now);
 			if (goByStake(pointing)) refusals.passedByStake(at.quests, quest);
-			sayLooks(at.peer, dir, pointer);
-			const again = stood.some((one) => one.id === look.id);
-			const told = await lookTold(at, look, again, now);
-			// A look to read can wait beneath what the session asks of him.
-			const where = looksCross()
-				? await raisedShared(look, tellPick, ctx, quest, signal, (copy) =>
-						sayLookCopy(at.peer, dir, pointer, look, copy),
-					)
-				: whereSaid(look.title, true);
+			const { look, told, where } = await layLook(
+				at,
+				at.looks,
+				pointing,
+				tellPick,
+				ctx,
+				signal,
+			);
 			return answer(
 				`${where} ${leavingOf(look)}${look.choices ? " What they pick comes back as a message." : ""}${noticeKindLeftOff(params) ? ` ${NOTICE_KIND_LEFT_OFF}` : ""}${told.note ? ` ${told.note}` : ""}`,
 				{ look, ...(told.record ? { ask: told.record } : {}) },

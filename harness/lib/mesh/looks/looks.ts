@@ -71,6 +71,7 @@ import type { SaidNoticeKind } from "../../internal/session/notice-kind.ts";
 import { type GivenAnswer, isRaising } from "../../internal/session/wants.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { sessionAddress } from "../address.ts";
+import type { ChoiceBid } from "../biddings.ts";
 import type { LookCopy } from "./copy.ts";
 import { CALL_AGAIN, targetCall, targetRefusal } from "./target.ts";
 
@@ -172,6 +173,12 @@ export interface LookChoice {
 	readonly label: string;
 	/** What follows once he picks it, in a sentence. */
 	readonly follows?: string;
+	/**
+	 * What his press on it asks his node to keep, on a row the harness
+	 * laid for a review it holds: the launcher asks it before it steers
+	 * the pick back. No session's own look says one.
+	 */
+	readonly bid?: ChoiceBid;
 }
 
 /**
@@ -314,6 +321,11 @@ export interface Pointing {
 	readonly ask: string;
 	/** The labels of the answers it offers, when it asks for a word back. */
 	readonly choices?: readonly string[];
+	/**
+	 * What a press on each choice bids of a change, in the order of
+	 * `choices`, where the harness lays the look itself.
+	 */
+	readonly bids?: readonly (ChoiceBid | undefined)[];
 	/** A thread of the session's, such as a question's id, to fold on. */
 	readonly thread?: string;
 	/**
@@ -860,10 +872,12 @@ export function pointAt(
 			? {
 					choices: pointing.choices.map((one, at) => {
 						const follows = pointing.follows?.[at]?.trim();
+						const bid = pointing.bids?.[at];
 						return {
 							value: one.trim(),
 							label: one.trim(),
 							...(follows ? { follows } : {}),
+							...(bid ? { bid } : {}),
 						};
 					}),
 				}

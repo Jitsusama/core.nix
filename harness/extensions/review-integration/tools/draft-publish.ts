@@ -53,6 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
+import { shownOnRow } from "./draft-shown.ts";
 import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
@@ -90,9 +91,13 @@ export async function planOrPublish(
 	}
 	const posting = await postingFor(bound, ctx, { draft: draft.state });
 	if (!posting.may) {
-		return posts
-			? postRefused(GUARDS.reviewPublish.name, label, posting.why)
-			: refuse(posting.why);
+		if (!posts) return refuse(posting.why);
+		// What waits on their say is shown to them, on a row they press.
+		const shown =
+			posting.row === undefined
+				? undefined
+				: await shownOnRow(pi, posting.row, label, draft, ctx, signal);
+		return postRefused(GUARDS.reviewPublish.name, label, shown ?? posting.why);
 	}
 	// What lands is written down for the person, whatever let it go.
 	// The approval is read now, since what lands leaves the draft.
@@ -379,10 +384,14 @@ export async function publishStack(
 		// gated or sent: a stack's changes can be by different authors.
 		const posting = await postingFor(at, ctx, { draft: one.state });
 		if (!posting.may) {
+			const shown =
+				posting.row === undefined
+					? undefined
+					: await shownOnRow(pi, posting.row, change.label, one, ctx, signal);
 			return postRefused(
 				GUARDS.reviewPublish.name,
 				change.label,
-				`${node.ref}: ${posting.why} Publish the stack's other changes one at a time.`,
+				`${node.ref}: ${shown ?? posting.why} Publish the stack's other changes one at a time.`,
 			);
 		}
 		on.set(node.ref, postedFacts(posting));

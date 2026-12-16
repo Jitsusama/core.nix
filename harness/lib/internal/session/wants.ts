@@ -61,6 +61,7 @@
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { sessionCell } from "../../core/session/index.ts";
+import { type ChoiceBid, choiceBidFrom } from "../../mesh/biddings.ts";
 import { copyFrom, type LookCopy } from "../../mesh/looks/copy.ts";
 import { outsideTargetRefusal } from "../../mesh/looks/target.ts";
 import { headOfText, readsAsLookText } from "../../mesh/looks/text.ts";
@@ -144,6 +145,11 @@ export interface WantChoice {
 	readonly value: string;
 	readonly label: string;
 	readonly description?: string;
+	/**
+	 * What the person's press on it asks their node to keep, on a look
+	 * the harness laid for a review it holds (lib/mesh/looks/looks.ts).
+	 */
+	readonly bid?: ChoiceBid;
 }
 
 /**
@@ -338,14 +344,17 @@ export function askFrom(value: unknown): WantAsk | undefined {
 			value: chosen,
 			label,
 			description,
+			bid: bidden,
 		} = one as Record<string, unknown>;
 		if (typeof chosen !== "string" || typeof label !== "string") {
 			return undefined;
 		}
+		const bid = choiceBidFrom(bidden);
 		read.push({
 			value: chosen,
 			label,
 			...(typeof description === "string" ? { description } : {}),
+			...(bid ? { bid } : {}),
 		});
 	}
 	return {
@@ -675,6 +684,7 @@ function choicesOf(ask: AskedWant, raised: number | undefined): WantAsk {
 			...(one.description === undefined
 				? {}
 				: { description: one.description }),
+			...(one.bid === undefined ? {} : { bid: one.bid }),
 		})),
 		...(ask.recommended === undefined ? {} : { recommended: ask.recommended }),
 		...(ask.allowOther === undefined ? {} : { allowOther: ask.allowOther }),

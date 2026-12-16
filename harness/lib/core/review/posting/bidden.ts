@@ -13,18 +13,24 @@
  * the same" (10 December).
  *
  * A bidding names the change itself, so it is read first: `show` and
- * `decline` hold every post on it. One that says `post` lets nothing
- * go here yet: a press releases the review he was shown and no later
- * one, so it waits for the head that shows him a draft and keeps what
- * it showed, and until then it is read as nothing said. A press made
- * before anything was shown lets nothing go by itself, since a start
- * he asked at a surface already puts him behind that session, which
- * is the road "if i just say review it should auto post" takes today.
- * With no bidding that holds, an arrangement that stands for the
- * change's author and repository, and covers every path the change
- * touches, lets a post go where it says `post` and holds it where it
- * says `show`. Where neither says anything the rule is the one it was
- * (posting.ts).
+ * `decline` hold every post on it. One that says `post` lets go the
+ * review he was shown before he pressed, and no later one: a draft of
+ * which every item was on the row the harness laid for him, with its
+ * verdict and summary as they were (shown.ts), and nothing said
+ * outside a draft. A press made before anything was shown lets
+ * nothing go by itself, since a start he asked at a surface already
+ * puts him behind that session, which is the road "if i just say
+ * review it should auto post" takes today. With no bidding that
+ * decides, an arrangement that stands for the change's author and
+ * repository, and covers every path the change touches, lets a post
+ * go where it says `post` and holds it where it says `show`. Where
+ * neither says anything the rule is the one it was (posting.ts).
+ *
+ * A review held for his say is shown to him on a row, which he
+ * answers by a press (lib/internal/session/held-review.ts): one he
+ * asked to see first, and one nothing he said or arranged lets go
+ * (14 December: "i should be prompted before posting as I was not
+ * expecting it"). A change he declined is shown him no more.
  *
  * What holds a post gives way to what he says after it: the caller
  * asks whether he has said anything to the session since
@@ -37,7 +43,7 @@ import { within } from "./posting.ts";
 
 /** Which say of the person's let a post go, as its record keeps it. */
 export interface BiddenOn {
-	readonly by: "arrangement";
+	readonly by: "bidding" | "arrangement";
 	/** The surface of theirs it was made at, as a node proved. */
 	readonly surface: string;
 	/** When they made it, as an ISO time. */
@@ -51,6 +57,12 @@ export interface Held {
 	readonly why: string;
 	/** When they said it, in milliseconds: a later say of theirs outlives it. */
 	readonly since: number;
+	/**
+	 * Why nothing is posted, in a sentence, where the review is theirs
+	 * to be shown on a row; none where it is shown them no more, as on
+	 * a change they declined.
+	 */
+	readonly waits?: string;
 }
 
 /** What their say means for a post: it goes, or it is held. */
@@ -59,6 +71,20 @@ export type Bidden = { readonly says: "post"; readonly on: BiddenOn } | Held;
 /** What a session may still do with a review that is held. */
 const SHOWN_FIRST =
 	"Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for them. It goes by this same call once they say so to this session themselves; ask them for no word.";
+
+/**
+ * What a session is told of a review shown to the person on a row,
+ * in the place of what it may do with one that is not.
+ */
+export const ON_A_ROW =
+	"The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline. It goes by this same call once they press to post it, or say so to this session themselves. Change the draft and it is shown again. Carry on with what doesn't wait on it, and ask them for no word.";
+
+/**
+ * What a session is told where it first reads a change whose review
+ * waits on the person's say: that publishing it is what shows it.
+ */
+export const PUBLISH_SHOWS =
+	"Finish the review whole and publish it with review_draft: the publish posts nothing, and shows the review to them on a row of their list with a press to post it and a press to decline. It goes by that same call once they press to post it. Lay no look of your own for it, and ask them for no word.";
 
 /** What a session may still do on a change they declined a post on. */
 const DECLINED =
@@ -69,18 +95,38 @@ function made(said: { surface: string; at: number }): string {
 	return `at their ${said.surface} on ${new Date(said.at).toISOString()}`;
 }
 
+/** Which say `said` is, as a post's record keeps it. */
+function on(
+	by: BiddenOn["by"],
+	said: { surface: string; at: number },
+): BiddenOn {
+	return { by, surface: said.surface, at: new Date(said.at).toISOString() };
+}
+
 /**
- * What the person's bidding on a change holds back of a post on it,
- * or nothing where it says `post`, which lets nothing go until a
- * draft is shown to them and kept.
+ * What the person's bidding on a change means for a post on it.
+ * `shown` says whether what would be posted is a draft they were
+ * shown before they bid: one that says `post` lets that go, and is
+ * nothing said of anything else.
  */
-export function biddenBy(bidding: Bidding): Held | undefined {
-	if (bidding.mode === "post") return undefined;
-	const why =
-		bidding.mode === "show"
-			? `The person bid ${made(bidding)} that a review of this change is shown to them before it is posted, and has said nothing to this session since, so nothing is posted here yet. ${SHOWN_FIRST}`
-			: `The person declined a post in their name on this change ${made(bidding)}, and has said nothing to this session since, so nothing is posted here: no verdict, finding, reply or reaction. ${DECLINED}`;
-	return { says: "hold", why, since: bidding.at };
+export function biddenBy(bidding: Bidding, shown: boolean): Bidden | undefined {
+	if (bidding.mode === "post") {
+		return shown ? { says: "post", on: on("bidding", bidding) } : undefined;
+	}
+	if (bidding.mode === "decline") {
+		return {
+			says: "hold",
+			why: `The person declined a post in their name on this change ${made(bidding)}, and has said nothing of it to this session since, so nothing is posted here: no verdict, finding, reply or reaction. ${DECLINED}`,
+			since: bidding.at,
+		};
+	}
+	const held = `The person bid ${made(bidding)} that a review of this change is shown to them before it is posted, and has said nothing of it to this session since, so nothing is posted here yet.`;
+	return {
+		says: "hold",
+		why: `${held} ${SHOWN_FIRST}`,
+		since: bidding.at,
+		waits: held,
+	};
 }
 
 /**
@@ -102,29 +148,26 @@ function covers(paths: readonly string[], touched: readonly string[]): boolean {
  * What the person's arrangement with a change's author means for a
  * post on it, or nothing where the change strays outside the paths the
  * arrangement is narrowed to. `touched` is read only for a narrowed
- * one.
+ * one, and says nothing where the change's paths can't be vouched
+ * for whole: a file left out may lie outside them, so such a change
+ * is covered by no narrowed arrangement.
  */
 export async function arrangedBy(
 	arrangement: Arrangement,
-	touched: () => Promise<readonly string[]>,
+	touched: () => Promise<readonly string[] | undefined>,
 ): Promise<Bidden | undefined> {
 	const narrowed = arrangement.paths.length > 0;
-	if (!covers(arrangement.paths, narrowed ? await touched() : [])) {
+	if (!covers(arrangement.paths, narrowed ? ((await touched()) ?? []) : [])) {
 		return undefined;
 	}
 	if (arrangement.mode === "post") {
-		return {
-			says: "post",
-			on: {
-				by: "arrangement",
-				surface: arrangement.surface,
-				at: new Date(arrangement.at).toISOString(),
-			},
-		};
+		return { says: "post", on: on("arrangement", arrangement) };
 	}
+	const held = `What the person arranged ${made(arrangement)} for ${arrangement.author}'s requests in ${arrangement.repository} is that each review is shown to them before it is posted, and they have said nothing of this change to this session since, so nothing is posted here yet.`;
 	return {
 		says: "hold",
-		why: `What the person arranged ${made(arrangement)} for ${arrangement.author}'s requests in ${arrangement.repository} is that each review is shown to them before it is posted, and they have said nothing to this session since, so nothing is posted here yet. ${SHOWN_FIRST}`,
+		why: `${held} ${SHOWN_FIRST}`,
 		since: arrangement.at,
+		waits: held,
 	};
 }

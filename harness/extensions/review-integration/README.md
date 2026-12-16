@@ -132,49 +132,101 @@ their desk (Joel, 10 December: "cloud machines and non cloud
 machines need to be treated the same").
 
 - A bidding that says `show` holds a review, a remark on a line, a
-  reply and a reaction: the refusal tells the session to finish the
-  review whole, show it as a document and say it is held for them
-  (Joel, 14 December: "if i say it should give me an overview
-  before posting, it should wait on me"). One that says `decline`
-  holds them too, and tells the session to write for the person
-  alone.
-- A bidding that says `post` lets nothing go yet, and is read as
-  nothing said. A press releases the review they were shown and no
-  later one, so it waits for the change that shows them a draft and
-  keeps what it showed. A press made before anything was shown lets
-  nothing go by itself: a start they asked at a surface already
-  puts them behind that session.
-- With no bidding that holds, an arrangement that stands for the
+  reply and a reaction (Joel, 14 December: "if i say it should give
+  me an overview before posting, it should wait on me"). One that
+  says `decline` holds them too, and tells the session to write for
+  the person alone.
+- A bidding that says `post` lets go one thing: a `review_draft`
+  publish of the draft they were shown before they pressed, or what
+  is left of it once part has landed. Every item the draft holds
+  must have been on the row, with its verdict and summary as they
+  were (`lib/core/review/posting/shown.ts`). A draft that changed
+  since is held and shown again; a reply, a remark or a reaction
+  outside a draft never goes by it. A press made before anything
+  was shown lets nothing go by itself: a start they asked at a
+  surface already puts them behind that session.
+- With no bidding that decides, an arrangement that stands for the
   change's host, author and repository, the names read in any case,
   lets them go where it says `post` and holds them where it says
   `show`, where every path the change touches lies in or under one
-  of the arrangement's paths. The host is the one the change's page
-  names, and the repository its key after its provider's prefix.
-- What holds a post gives way to what they say after it: a line of
-  their own in the session's log dated later, or their own ask of
-  its start counted later, and the rule is then the one below. A
-  start a cell asked, saying they were behind it, is the cell's
-  word and lifts nothing.
-- Their own change is never asked about, and neither is anything in
-  a session whose commands run in the strict sandbox: it reads
-  strangers' text, so what it would post is not theirs to have bid
-  on.
+  of the arrangement's paths. A change one of whose files shows no
+  path is covered by no narrowed arrangement. The host is the one
+  the change's page names, and the repository its key after its
+  provider's prefix.
+- What holds a post gives way to a newer say of theirs on that
+  post: a line of their own in the session's log dated later that
+  asks for it, of this change or naming none, read as a comment's
+  line is (`lib/core/review/posting/asked-acts.ts`); or the words
+  of a start they asked themselves, counted later. "Post it" is
+  one. The line that asks for the review is not, nor is one that
+  names the change or speaks of anything else, and a start a cell
+  asked, saying they were behind it, is the cell's word. A bidding
+  they spoke past holds no more, and what they arranged is read
+  after it.
+- Their own change is never asked about. A session whose commands
+  run in the strict sandbox reads neither say: it reads strangers'
+  text, so what it would post is not theirs to have bid on, and a
+  node lists neither to it.
 
-No node, a node that knows no such kind, no record and a record
-that doesn't read whole all say nothing, and the rule is the one
-below. A post an arrangement lets go is written down as going on it
-(`arrangement`, with its surface and its time), and an approval it
+A node that lists no biddings, by not answering in time, by knowing
+no such kind or by a record for the change that doesn't read whole,
+may hide a decline: nothing they arranged lets a post go then, and
+the rule is the one below. So is it with no node, and with no
+record. A session whose commands are fenced asks the worker socket
+alone, whose folder its commands can't write; one that runs
+unfenced asks the machine's node's own socket after it. A post
+their say lets go is written down as going on it (`bidding` or
+`arrangement`, with its surface and its time), and an approval it
 lets go is told as a landing, as one the person behind a session
 lets go is, since no line of theirs was typed for it.
 
+A review held for want of their say is shown to them, and they
+answer it with a press (Joel, 14 December, of a request he did not
+expect: "i will want for us to internally review it but then i
+should be prompted before posting"). A publish refused because they
+bid or arranged to be shown first, or because the list doesn't
+cover the change and nobody is behind the session, writes the
+draft out as a document and asks the mesh to lay its row
+(`tools/draft-shown.ts`, `lib/internal/session/held-review.ts`).
+The row's words and its two choices, Post It and Don't Post It, are
+the harness's own, and each choice carries what a press on it bids
+of the change; the person's surface asks that of their node and
+then tells the session, which publishes again and is let go by the
+gate's own read of the node. Nothing the session is told opens the
+gate. One row stands for a change, the same review is shown once
+while its row is fresh (a day), and none is laid for a change they
+declined, for a plan, in the strict sandbox, in a session started
+with no person, or where no node lists their biddings, since no
+press could come back. Where no row is laid the refusal says what
+it said before.
+
 Known wrong, 16 December. A worker machine's node serves a session
-neither kind yet, so a session there reads nothing said. No link
-carries an arrangement, so a worker machine's node keeps none.
-Nothing asks a node to keep either say yet: the launcher's press
-is not built. What holds a post gives way to any line they type to
-the session after it, whether or not the line is about that
-change. And that line is read from the session's own log, which
-the session's shell can write, as whether they are behind it is.
+neither kind until the node's change of that day reaches it, so a
+session there reads nothing said and lays no row. No link carries
+an arrangement, so a worker machine's node keeps none. Nothing asks
+a node to keep either say yet: the launcher's press is not built,
+and a node drops the bid from a want's choice until its own change
+carries it. A press is read as made after a showing by two
+machines' clocks, the node's that kept the press and the session's
+that dated the showing; where they disagree by more than the time
+they took to press, the review is shown again; a line is read as
+typed after a hold by the same two clocks. The later line, and
+the showing, are read from the session's own log, which the
+session's shell can write, as whether they are behind it is. A
+line typed before the session's log was rolled is not read. And on
+a machine made for agents the node's file of biddings lies where
+sessions hold root, so there a bidding is that machine's own word.
+
+The clocks and bounds these reads hold to:
+
+| What                                      | Held to     | Where                  |
+| ----------------------------------------- | ----------- | ---------------------- |
+| A node's list of what they bid            | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| A node's list of what they arranged       | 2 s         | `BIDDINGS_PATIENCE_MS` |
+| The mesh laying a held review's row       | 20 s        | `SHOWN_WAIT_MS`        |
+| A showing standing for its row            | 1 day       | `SHOWN_STANDS_MS`      |
+| A change's spelling on a choice's bid     | 300 letters | `CHANGE_MOST`          |
+| An author's name in a row's sentence      | 24 letters  | `AUTHOR_MOST`          |
 
 Where the list refuses, one thing is asked before anything else:
 whether the person is behind the session

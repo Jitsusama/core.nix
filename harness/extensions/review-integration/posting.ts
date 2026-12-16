@@ -36,11 +36,18 @@
  * proves, which no session and no peer can make. An arrangement that
  * says post lets it go, whoever is behind the session; a bidding
  * that says show or decline, or an arrangement that says show, holds
- * it, until they say anything to the session after it, which is their
- * newer say. A bidding that says post lets nothing go yet
+ * it, until a line they type to the session after it speaks of the
+ * change ({@link speaksOf}), which is their newer say. A bidding that
+ * says post lets go the draft they were shown before they bid
+ * (lib/core/review/posting/shown.ts) and nothing else
  * (lib/core/review/posting/bidden.ts). A
  * session in the strict sandbox reads strangers' text, so what it
  * would post is not theirs to have bid on, and its node is not asked.
+ *
+ * A refusal that waits on their say names a row ({@link HeldRow}): a
+ * publish shows the review to them on it, with a press to post and a
+ * press to decline (tools/draft-shown.ts), rather than send the
+ * session to find someone they are behind.
  */
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
@@ -50,12 +57,17 @@ import type {
 	ChangeRef,
 } from "../../lib/core/review/index.ts";
 import type { Marked } from "../../lib/core/review/posting/as-shown.ts";
-import type { Act } from "../../lib/core/review/posting/asked-acts.ts";
+import {
+	type Act,
+	actAskedFor,
+} from "../../lib/core/review/posting/asked-acts.ts";
 import {
 	arrangedBy,
 	type Bidden,
 	type BiddenOn,
 	biddenBy,
+	ON_A_ROW,
+	PUBLISH_SHOWS,
 } from "../../lib/core/review/posting/bidden.ts";
 import {
 	takesItsOwnYes,
@@ -67,6 +79,7 @@ import {
 	type Posting,
 	postingOn,
 } from "../../lib/core/review/posting/posting.ts";
+import { covers, shownIn } from "../../lib/core/review/posting/shown.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
 import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
 import { STRICT, sandboxName } from "../../lib/internal/sandbox/sandbox.ts";
@@ -77,17 +90,42 @@ import {
 	type BehindReads,
 	personBehind,
 	personSaidSince,
+	writtenAt,
 } from "../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../lib/internal/session/wants.ts";
 import {
 	arrangementAt,
+	type Bidding,
 	biddingAt,
 	biddingSockets,
+	choiceBidFrom,
 } from "../../lib/mesh/biddings.ts";
-import { touchedPaths } from "./changed-paths.ts";
+import { everyTouchedPath, touchedPaths } from "./changed-paths.ts";
 import { loadReviewConfig } from "./config.ts";
 import { type Answer, messageOf, refuse } from "./tools/shared.ts";
 import { hasPersonsWindow, typedAsk } from "./typed.ts";
+
+/**
+ * The row a review held for the person's say may be shown to them
+ * on, where a refusal names one.
+ */
+export interface HeldRow {
+	/** Why it is held: they asked to see it first, or asked for none. */
+	readonly held: "asked" | "unexpected";
+	/** The change, spelled as a bidding on it is: its page, else its label. */
+	readonly change: string;
+	/** Who wrote the change, as its host names them. */
+	readonly author: string;
+	/** What the refusal says once the review is shown on the row. */
+	readonly why: string;
+	/** What a first read of the change says: that a publish shows it. */
+	readonly read: string;
+	/**
+	 * They pressed to post, and what would be posted is not what they
+	 * were shown before it: the row is said again though it stands.
+	 */
+	readonly pressed?: true;
+}
 
 /** Whether a session may post on a change here, and what let it. */
 export type PostingHere =
@@ -106,7 +144,12 @@ export type PostingHere =
 			/** The change's page, where its host gave one. */
 			readonly page?: string;
 	  }
-	| { readonly may: false; readonly why: string };
+	| {
+			readonly may: false;
+			readonly why: string;
+			/** The row a publish may show the review on, where it waits on their say. */
+			readonly row?: HeldRow;
+	  };
 
 /** What {@link postingFor} let a post go on, as its record keeps it. */
 function postedOn(posting: PostingHere & { may: true }): PostedOn {
@@ -159,6 +202,13 @@ export interface Asking {
  */
 const NOBODY_BEHIND =
 	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
+
+/**
+ * What a refusal says, in the place of {@link NOBODY_BEHIND}, once
+ * the review is shown to the person on a row.
+ */
+const NOBODY_BID =
+	"Nobody is behind this session, by what its log holds and what its node says of its start, and nothing the person bid or arranged lets this post go, so nothing is posted here yet.";
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {
@@ -328,8 +378,26 @@ export async function postingFor(
 	});
 	// What they bid of this change, or arranged with its author, is
 	// read before the list: it is their say of this very post.
-	const bidden = await biddenFor(bound, session, proposal, reads);
-	if (bidden?.says === "hold") return { may: false, why: bidden.why };
+	const change = proposal.url || bound.target.change.label;
+	const node = await biddenFor(bound, session, proposal, reads, asking.draft);
+	const bidden = node?.bidden;
+	const pressed = node?.pressed ? { pressed: true as const } : {};
+	if (bidden?.says === "hold") {
+		return {
+			may: false,
+			why: bidden.why,
+			...(bidden.waits === undefined
+				? {}
+				: rowFor({
+						held: "asked",
+						change,
+						author,
+						why: `${bidden.waits} ${ON_A_ROW}`,
+						read: `${bidden.waits} ${PUBLISH_SHOWS}`,
+						...pressed,
+					})),
+		};
+	}
 	if (bidden !== undefined) {
 		if (back !== undefined) return takenBack(back);
 		return { may: true, bidden: bidden.on, author, ...page, ...untold };
@@ -343,44 +411,129 @@ export async function postingFor(
 		if (back !== undefined) return takenBack(back);
 		return { may: true, behind, author, ...page, ...untold };
 	}
-	return { may: false, why: `${listed.why} ${NOBODY_BEHIND}` };
+	return {
+		may: false,
+		why: `${listed.why} ${NOBODY_BEHIND}`,
+		...(node === undefined
+			? {}
+			: rowFor({
+					held: "unexpected",
+					change,
+					author,
+					why: `${listed.why} ${NOBODY_BID} ${ON_A_ROW}`,
+					read: `${listed.why} ${NOBODY_BID} ${PUBLISH_SHOWS}`,
+					...pressed,
+				})),
+	};
+}
+
+/**
+ * `row` as a refusal names it, or nothing where a press on it could
+ * bid nothing: a change spelled past what a bidding holds.
+ */
+function rowFor(row: HeldRow): { row?: HeldRow } {
+	return choiceBidFrom({ change: row.change, mode: "post" }) === undefined
+		? {}
+		: { row };
+}
+
+/**
+ * Whether what the person typed, oldest first, is a newer say of
+ * theirs on a post on `change`: the newest line that speaks of one
+ * asks for it, read as a comment's line is
+ * (lib/core/review/posting/asked-acts.ts), of this change or, naming
+ * none, of whichever the session is at. So "post it" is, and "don't
+ * post it" is not. Nor is a line that asks for the review, names the
+ * change or speaks of anything else: on 16 December our own council
+ * found that the line asking for a review lifted the hold that said
+ * to show it first, since any line after the hold did.
+ */
+function speaksOf(change: {
+	label: string;
+	url?: string;
+}): (lines: readonly string[]) => boolean {
+	return (lines) => {
+		const ask = actAskedFor(lines, "say", change);
+		return ask !== undefined && "line" in ask;
+	};
+}
+
+/**
+ * Whether `draft` is one the person was shown before they made
+ * `bidding`, or what is left of it, by the showings the log `branch`
+ * keeps of `change`.
+ */
+function shownBefore(
+	branch: readonly unknown[],
+	change: string,
+	bidding: Bidding,
+	draft: Marked | undefined,
+): boolean {
+	if (draft === undefined) return false;
+	const shown = shownIn(branch, change, writtenAt, (at) => at < bidding.at);
+	return shown !== undefined && covers(shown.showing, draft);
 }
 
 /**
  * What the person's own say at their node means for a post on
  * `proposal`, a change they did not write: their bidding on it, read
  * first since it names the change itself, or else their arrangement
- * with its author for its repository. Nothing where the node holds
- * neither, where no node says, in the strict sandbox, and where what
- * holds the post is older than something they said to the session
- * since: the rule is then the one it was.
+ * with its author for its repository. A bidding that says
+ * post lets `draft` go where they were shown it before they bid, and
+ * is `pressed` and nothing more where they were not. No `bidden`
+ * where the node holds neither, and where what holds the post is
+ * older than a line of theirs to the session that speaks of the
+ * change: the rule is then the one it was. Nothing at all where no
+ * node lists their biddings, since an arrangement might then let a
+ * post go over a decline that was not heard, and no press could come
+ * back; nor in the strict sandbox, whose sessions a node refuses to
+ * list either to.
  */
 async function biddenFor(
 	bound: BoundTarget,
 	session: ExtensionContext,
 	proposal: Change,
 	reads: BehindReads,
-): Promise<Bidden | undefined> {
+	draft: Marked | undefined,
+): Promise<{ bidden?: Bidden; pressed?: true } | undefined> {
 	if (bound.target.kind !== "change" || sandboxName() === STRICT) {
 		return undefined;
 	}
-	const sockets = biddingSockets();
+	const sockets = biddingSockets(sandboxName() !== undefined);
 	if (sockets.length === 0) return undefined;
+	const says = speaksOf(spelled(bound.target.change, proposal));
 	// Held unless a say of theirs to this session is the newer one.
 	const standing = async (one: Bidden | undefined) =>
-		one?.says === "hold" && (await personSaidSince(session, reads, one.since))
+		one?.says === "hold" &&
+		(await personSaidSince(session, reads, one.since, says))
 			? undefined
 			: one;
 	// Spelled as the row they pressed spelled it: its page, else its label.
 	const change = proposal.url || bound.target.change.label;
-	const bidding = await biddingAt(sockets, change);
-	const held = bidding === undefined ? undefined : biddenBy(bidding);
-	if (held !== undefined) return standing(held);
+	const heard = await biddingAt(sockets, change);
+	if (!heard.heard) return undefined;
+	const { bidding } = heard;
+	const bid =
+		bidding === undefined
+			? undefined
+			: await standing(
+					biddenBy(bidding, shownBefore(reads.branch, change, bidding, draft)),
+				);
+	if (bid !== undefined) return { bidden: bid };
+	// A post bid of a draft they were not shown lets nothing go, and a
+	// hold they spoke past holds no more: what they arranged is read.
+	const pressed = bidding?.mode === "post" ? { pressed: true as const } : {};
 	const of = arrangedOf(bound, proposal);
 	const arrangement =
 		of === undefined ? undefined : await arrangementAt(sockets, of);
-	if (arrangement === undefined) return undefined;
-	return standing(await arrangedBy(arrangement, () => touchedPaths(bound)));
+	if (arrangement === undefined) return pressed;
+	const arranged = await standing(
+		await arrangedBy(arrangement, () => everyTouchedPath(bound)),
+	);
+	return {
+		...(arranged === undefined ? {} : { bidden: arranged }),
+		...pressed,
+	};
 }
 
 /**
@@ -587,7 +740,9 @@ export async function actingForEach(
 /**
  * The line a first read of a change, or a draft opening on it, says
  * where nothing may be posted there, and nothing where posting is
- * allowed. A read never fails for it: where it can't be judged at all
+ * allowed. Where a review of it waits on the person's say, the line
+ * says to finish and publish it, since the publish is what shows it
+ * to them. A read never fails for it: where it can't be judged at all
  * the read says what it always said, and the tools that post still ask.
  */
 export async function saidOnRead(
@@ -598,7 +753,7 @@ export async function saidOnRead(
 	if (!bound) return undefined;
 	try {
 		const posting = await postingFor(bound, session, read ? { read } : {});
-		return posting.may ? undefined : posting.why;
+		return posting.may ? undefined : (posting.row?.read ?? posting.why);
 	} catch {
 		// Unjudged, the read says what it always said.
 		return undefined;

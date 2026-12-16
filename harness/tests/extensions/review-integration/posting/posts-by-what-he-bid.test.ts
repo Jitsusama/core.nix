@@ -10,159 +10,46 @@
  * review written on a worker machine could not know what he pressed.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { dirname } from "node:path";
+import { rmSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
+import { automatedText } from "../../../../lib/internal/automated.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
-import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
-import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
+import { START_HANDED } from "../../../../lib/internal/session/person-behind.ts";
+import { useStandInNode } from "../../../support/worker-node.ts";
 import {
 	drivenOver,
 	link,
 	REFUSED,
 	windowHolding,
 } from "../../support/asked-review.ts";
-
-/** The instant a say of his was made, `ago` milliseconds before now. */
-const made = (ago: number) => new Date(Date.now() - ago).toISOString();
-
-/** A minute, in milliseconds. */
-const MINUTE = 60_000;
-
-/** His bidding on morgan's change `pull`, as a node lists it. */
-const bid = (pull: number, mode: string, at = made(MINUTE)) => ({
-	key: `bidding:["${link(pull)}","person"]`,
-	kind: "bidding",
-	change: link(pull),
-	person: "person",
-	mode,
-	by: "press",
-	surface: "launcher",
-	at,
-});
-
-/** His arrangement with morgan for the repository, as a node lists it. */
-const arranged = (over: object = {}) => ({
-	kind: "arrangement",
-	person: "person",
-	host: "github.com",
-	author: "Morgan",
-	repository: "harbour/world",
-	paths: [],
-	mode: "post",
-	state: "stands",
-	by: "press",
-	surface: "launcher",
-	at: made(MINUTE),
-	...over,
-});
-
-/** What a node says of the session's start, `asked` laid beside its hold. */
-const started = (asked: object = {}) =>
-	JSON.stringify({
-		Ok: {
-			StartedOwn: {
-				held: "hold-9",
-				by: "unknown",
-				at: Date.now() - MINUTE,
-				...asked,
-			},
-		},
-	});
-
-/** What a node says of a start nobody it can name asked. */
-const NOBODYS_START = started();
-
-/** What a node says of a start the person asked at their desk, `ago` before now. */
-const personsStart = (ago: number) =>
-	started({
-		asked: {
-			by: "person",
-			at: Date.now() - ago,
-			words: "c".repeat(64),
-			from: "kestrel",
-		},
-	});
-
-/** What a node says of a start a cell asked, saying the person was behind it. */
-const cellsStart = (ago: number) =>
-	started({
-		asked_of: {
-			address: "CELL42",
-			at: Date.now() - ago,
-			words: "c".repeat(64),
-			joined: 0,
-		},
-	});
-
-/**
- * Stand a node in for the session's own, which lists `held` by kind
- * over the daemon interface, knows no kind it holds none of, and says
- * `start` of the session's start: that nobody asked it, where a case
- * says no other.
- */
-const nodeHolding = async (
-	held: Record<string, object[]>,
-	start = NOBODYS_START,
-) => {
-	const heard = await node((asked) => {
-		if (!isRecord(asked) || asked.ask === undefined) return [start];
-		if (asked.ask === "hello") return ['{"id":1,"domain":"node"}'];
-		const records = held[String(asked.kind)];
-		return records === undefined
-			? ['{"id":2,"error":{"code":"unknown-kind","message":"none such"}}']
-			: [JSON.stringify({ id: 2, records })];
-	});
-	vi.stubEnv(WORKER_SOCKET_VARIABLE, `${dir}/worker.sock`);
-	return heard;
-};
-
-/** A session over morgan's change `pull`, driven from the window `ctx`. */
-const over = (pull: number, ctx: object = windowHolding()) => {
-	const session = drivenOver(pull, ctx);
-	return {
-		...session,
-		reviews: (verdict = "comment") => session.reviewsAs(verdict),
-	};
-};
-
-/** What each post the record holds went on. */
-const wentOn = () =>
-	existsSync(postedFile())
-		? readFileSync(postedFile(), "utf8")
-				.trimEnd()
-				.split("\n")
-				.map((line) => JSON.parse(line).on)
-		: [];
-
-/** Keep `authors` as the person's list in the package config. */
-const listing = (authors: unknown) => {
-	mkdirSync(dirname(packageConfigPath()), { recursive: true });
-	writeFileSync(
-		packageConfigPath(),
-		JSON.stringify({ sections: { review: { posting: { authors } } } }),
-	);
-};
+import {
+	arranged,
+	bid,
+	cellsStart,
+	listing,
+	MINUTE,
+	made,
+	nodeHolding,
+	over,
+	personsStart,
+	wentOn,
+} from "../../support/bidden-node.ts";
 
 const SHOWN_FIRST =
 	/^⊘ The person bid at their launcher on \S+ that a review of this change is shown to them before it is posted/;
 const DECLINED =
 	/^⊘ The person declined a post in their name on this change at their launcher on /;
+const ARRANGED_SHOWN =
+	/^⊘ What the person arranged at their launcher on \S+ for Morgan's requests in harbour\/world is that each review is shown to them before it is posted/;
 
 useStandInNode();
 beforeEach(() => rmSync(postedFile(), { force: true }));
 afterEach(() => rmSync(packageConfigPath(), { force: true }));
 
 describe("a session nobody is behind, on a change the person bid on", () => {
-	it("posts no review where they bid a post, which lets nothing go until a draft is shown to them", async () => {
+	it("posts no review where they bid a post of a draft they were never shown", async () => {
 		await nodeHolding({ bidding: [bid(4101, "post")] });
 		const { reviews, posts } = over(4101);
 
@@ -178,24 +65,33 @@ describe("a session nobody is behind, on a change the person bid on", () => {
 		expect(wentOn()).toEqual([]);
 	});
 
-	it("posts nothing on a change they bid nothing on, though they bid on another", async () => {
-		await nodeHolding({ bidding: [bid(4199, "post")] });
-		const { reviews, posts } = over(4103);
+	it("lets nothing go by their arrangement where the node lists no biddings, which may hide a decline", async () => {
+		await nodeHolding({ arrangement: [arranged()] });
+		const { reviews, posts, rows } = over(4104);
+
+		expect(await reviews()).toMatch(
+			/^⊘ morgan wrote this change.* tell your orchestrator/,
+		);
+		expect(posts()).toBe(0);
+		expect(rows, "no press could come back, so no row is laid").toEqual([]);
+	});
+
+	it("lets nothing go by their arrangement where the node's record of the change doesn't read whole", async () => {
+		await nodeHolding({
+			bidding: [{ ...bid(4106, "decline"), at: "this morning" }],
+			arrangement: [arranged()],
+		});
+		const { reviews, posts } = over(4106);
 
 		expect(await reviews()).toMatch(REFUSED);
 		expect(posts()).toBe(0);
 	});
 
-	it("posts nothing where the node knows no such kind, as one built before it", async () => {
-		await nodeHolding({});
-		const { reviews, posts } = over(4104);
-
-		expect(await reviews()).toMatch(REFUSED);
-		expect(posts()).toBe(0);
-	});
-
-	it("posts nothing in the strict sandbox, whatever they bid", async () => {
-		const heard = await nodeHolding({ bidding: [bid(4105, "post")] });
+	it("reads nothing in the strict sandbox, whose sessions a node lists neither to", async () => {
+		const heard = await nodeHolding({
+			bidding: [],
+			arrangement: [arranged()],
+		});
 		vi.stubEnv("PI_SANDBOX", "strict");
 		const { reviews, posts } = over(4105);
 
@@ -203,14 +99,14 @@ describe("a session nobody is behind, on a change the person bid on", () => {
 		expect(posts()).toBe(0);
 		expect(
 			heard.connections.flatMap((on) => on.said).filter(isRecord),
-			"the node is asked for no bidding",
+			"the node is asked for neither",
 		).not.toContainEqual(expect.objectContaining({ ask: "list" }));
 	});
 });
 
 describe("a bidding that holds a post back", () => {
-	it("holds a review they bid to be shown first, after their last line to the session", async () => {
-		await nodeHolding({ bidding: [bid(4111, "show", made(-MINUTE))] });
+	it("holds a review they bid to be shown first through the line that asks for the review", async () => {
+		await nodeHolding({ bidding: [bid(4111, "show")] });
 		const { reviews, posts } = over(
 			4111,
 			windowHolding("look at morgan's pool work", `review ${link(4111)}`),
@@ -220,13 +116,14 @@ describe("a bidding that holds a post back", () => {
 		expect(posts()).toBe(0);
 	});
 
-	it("says so where the change is first read, so the review is finished and shown", async () => {
+	it("says so where the change is first read, and that publishing the review is what shows it", async () => {
 		await nodeHolding({ bidding: [bid(4112, "show", made(-MINUTE))] });
-		const { call } = over(4112, windowHolding(`review ${link(4112)}`));
+		const { call, rows } = over(4112, windowHolding(`review ${link(4112)}`));
 
 		expect(await call("review_see", 4112, { action: "change" })).toMatch(
-			/shown to them before it is posted.*Finish the review whole and show it to them/s,
+			/shown to them before it is posted.*Finish the review whole and publish it with review_draft: the publish posts nothing, and shows the review to them on a row/s,
 		);
+		expect(rows, "a read lays no row").toEqual([]);
 	});
 
 	it("holds a review on a change they declined, though its author is on their list", async () => {
@@ -238,13 +135,24 @@ describe("a bidding that holds a post back", () => {
 		expect(posts()).toBe(0);
 	});
 
-	it("gives way to a line they typed to the session after it", async () => {
-		await nodeHolding({ bidding: [bid(4114, "decline", made(MINUTE))] });
+	it("holds nothing on a change they bid nothing on, though they declined another", async () => {
+		await nodeHolding({ bidding: [bid(4199, "decline")] });
+		const { reviews, posts } = over(
+			4103,
+			windowHolding("look at morgan's pool work", `review ${link(4103)}`),
+		);
+
+		expect(await reviews()).not.toMatch(/^⊘/);
+		expect(posts()).toBe(1);
+	});
+
+	it("gives way to a line they typed to the session after it that asks for the post", async () => {
+		await nodeHolding({ bidding: [bid(4114, "decline")] });
 		// Where a node can be asked of the start, a log's first line may be
 		// the start's own words, so the line that counts is a later one.
 		const { reviews, posts } = over(
 			4114,
-			windowHolding("look at morgan's pool work", `review ${link(4114)}`),
+			windowHolding("look at morgan's pool work", "post it"),
 		);
 
 		expect(await reviews()).not.toMatch(/^⊘/);
@@ -252,16 +160,80 @@ describe("a bidding that holds a post back", () => {
 		expect(wentOn()).toEqual([{ by: "line" }]);
 	});
 
-	it("gives way to their own ask of the session's start after it", async () => {
+	it.each([
+		["says not to post", "don't post it"],
+		["speaks of something else", "how is the pool work going?"],
+		["the harness wrote", automatedText("a peer's word", "post it")],
+	])("holds through a later line that %s", async (_what, line) => {
+		await nodeHolding({ bidding: [bid(4119, "decline")] });
+		const { reviews, posts } = over(
+			4119,
+			windowHolding("look at morgan's pool work", line),
+		);
+
+		expect(await reviews()).toMatch(DECLINED);
+		expect(posts()).toBe(0);
+	});
+
+	it("holds through a line that asked for the post before it", async () => {
+		await nodeHolding({ bidding: [bid(4120, "decline", made(-MINUTE))] });
+		const { reviews, posts } = over(
+			4120,
+			windowHolding("look at morgan's pool work", "post it"),
+		);
+
+		expect(await reviews()).toMatch(DECLINED);
+		expect(posts()).toBe(0);
+	});
+
+	it("gives way to their own ask of the session's start after it, whose words ask for the post", async () => {
 		await nodeHolding(
 			{ bidding: [bid(4116, "decline", made(2 * MINUTE))] },
 			personsStart(MINUTE),
 		);
-		const { reviews, posts } = over(4116);
+		const { reviews, posts } = over(
+			4116,
+			windowHolding(`review ${link(4116)} and post it`),
+		);
 
 		expect(await reviews()).not.toMatch(/^⊘/);
 		expect(posts()).toBe(1);
 		expect(wentOn()).toEqual([{ by: "start", from: "kestrel" }]);
+	});
+
+	it("holds through their own later start whose words ask only for the review", async () => {
+		await nodeHolding(
+			{ bidding: [bid(4110, "decline", made(2 * MINUTE))] },
+			personsStart(MINUTE),
+		);
+		const { reviews, posts } = over(
+			4110,
+			windowHolding(`review ${link(4110)}`),
+		);
+
+		expect(await reviews()).toMatch(DECLINED);
+		expect(posts()).toBe(0);
+	});
+
+	it("gives way to a start they asked after it, though the log holds older lines of theirs", async () => {
+		const now = Date.now();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(now - 10 * MINUTE);
+		const ctx = windowHolding("look at morgan's pool work", "and the tides");
+		vi.setSystemTime(now);
+		ctx.sessionManager.appendCustomEntry(START_HANDED, {
+			first: "post your review of it",
+			files: false,
+			later: [],
+		});
+		await nodeHolding(
+			{ bidding: [bid(4109, "decline", made(5 * MINUTE))] },
+			personsStart(MINUTE),
+		);
+		const { reviews, posts } = over(4109, ctx);
+
+		expect(await reviews()).not.toMatch(/^⊘/);
+		expect(posts()).toBe(1);
 	});
 
 	it("holds through a start they asked before it", async () => {
@@ -269,7 +241,7 @@ describe("a bidding that holds a post back", () => {
 			{ bidding: [bid(4117, "decline", made(MINUTE))] },
 			personsStart(2 * MINUTE),
 		);
-		const { reviews, posts } = over(4117);
+		const { reviews, posts } = over(4117, windowHolding("post it"));
 
 		expect(await reviews()).toMatch(DECLINED);
 		expect(posts()).toBe(0);
@@ -280,7 +252,7 @@ describe("a bidding that holds a post back", () => {
 			{ bidding: [bid(4118, "decline", made(2 * MINUTE))] },
 			cellsStart(MINUTE),
 		);
-		const { reviews, posts } = over(4118);
+		const { reviews, posts } = over(4118, windowHolding("post it"));
 
 		expect(await reviews()).toMatch(DECLINED);
 		expect(posts()).toBe(0);
@@ -304,6 +276,21 @@ const drivenOverOwn = (pull: number) => {
 	return { ...session, reviews: () => session.reviewsAs("comment") };
 };
 
+/** A diff of two files, one of which shows no path: git quoted its name. */
+const QUOTED = [
+	"diff --git a/lib/pool.rb b/lib/pool.rb",
+	"index 1111111..2222222 100644",
+	"--- a/lib/pool.rb",
+	"+++ b/lib/pool.rb",
+	"@@ -1 +1 @@",
+	"-sinks",
+	"+floats",
+	'diff --git "a/docs/caf\\303\\251.bin" "b/docs/caf\\303\\251.bin"',
+	"old mode 100644",
+	"new mode 100755",
+	"",
+].join("\n");
+
 describe("a session nobody is behind, on a change whose author the person arranged with", () => {
 	it("posts where the arrangement says post, its names read in any case", async () => {
 		const at = made(MINUTE);
@@ -316,7 +303,7 @@ describe("a session nobody is behind, on a change whose author the person arrang
 	});
 
 	it("says the post as a landing that names their arrangement", async () => {
-		await nodeHolding({ arrangement: [arranged()] });
+		await nodeHolding({ bidding: [], arrangement: [arranged()] });
 		const { reviews, stub } = over(4126);
 
 		expect(await reviews()).not.toMatch(/^⊘/);
@@ -328,7 +315,7 @@ describe("a session nobody is behind, on a change whose author the person arrang
 	});
 
 	it("says an approval their arrangement lets go as a landing, since no line of theirs was typed for it", async () => {
-		await nodeHolding({ arrangement: [arranged()] });
+		await nodeHolding({ bidding: [], arrangement: [arranged()] });
 		const { reviews, stub } = over(4127);
 
 		expect(await reviews("approve")).not.toMatch(/^⊘/);
@@ -345,33 +332,78 @@ describe("a session nobody is behind, on a change whose author the person arrang
 		]);
 	});
 
-	it("goes by their arrangement where their bidding on the change says post, which lets nothing go by itself", async () => {
+	it("goes by their arrangement where their bidding on the change says post of a draft never shown", async () => {
 		await nodeHolding({
 			bidding: [bid(4128, "post")],
 			arrangement: [arranged({ mode: "show" })],
 		});
 		const { reviews, posts } = over(4128);
 
-		expect(await reviews()).toMatch(/^⊘ What the person arranged /);
+		expect(await reviews()).toMatch(ARRANGED_SHOWN);
 		expect(posts()).toBe(0);
 	});
 
 	it("holds a review where the arrangement says each is shown first", async () => {
-		await nodeHolding({ arrangement: [arranged({ mode: "show" })] });
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ mode: "show" })],
+		});
 		const { reviews, posts } = over(4122);
 
-		expect(await reviews()).toMatch(
-			/^⊘ What the person arranged at their launcher on \S+ for Morgan's requests in harbour\/world is that each review is shown to them before it is posted/,
+		expect(await reviews()).toMatch(ARRANGED_SHOWN);
+		expect(posts()).toBe(0);
+	});
+
+	it("holds it in a session they asked for the review in, whose line is no say to post", async () => {
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ mode: "show" })],
+		});
+		const { reviews, posts } = over(
+			4130,
+			windowHolding("look at morgan's pool work", `review ${link(4130)}`),
 		);
+
+		expect(await reviews()).toMatch(ARRANGED_SHOWN);
+		expect(posts()).toBe(0);
+	});
+
+	it("is held by what they arranged since, once they spoke past their bidding on the change", async () => {
+		await nodeHolding({
+			bidding: [bid(4131, "decline", made(2 * MINUTE))],
+			arrangement: [arranged({ mode: "show", at: made(-MINUTE) })],
+		});
+		const { reviews, posts } = over(
+			4131,
+			windowHolding("look at morgan's pool work", "post it"),
+		);
+
+		expect(await reviews()).toMatch(ARRANGED_SHOWN);
 		expect(posts()).toBe(0);
 	});
 
 	it("posts where the change stays inside the paths it is narrowed to", async () => {
-		await nodeHolding({ arrangement: [arranged({ paths: ["lib"] })] });
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ paths: ["lib"] })],
+		});
 		const { reviews, posts } = over(4123);
 
 		expect(await reviews()).not.toMatch(/^⊘/);
 		expect(posts()).toBe(1);
+	});
+
+	it("posts nothing by a narrowed one where a file of the change shows no path to judge it by", async () => {
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ paths: ["lib"] })],
+		});
+		const { reviews, posts } = over(4129, windowHolding(), {
+			"diff 4129": { stdout: QUOTED },
+		});
+
+		expect(await reviews()).toMatch(REFUSED);
+		expect(posts()).toBe(0);
 	});
 
 	it.each([
@@ -381,7 +413,7 @@ describe("a session nobody is behind, on a change whose author the person arrang
 		["for another repository", { repository: "harbour/sails" }],
 		["on another host", { host: "quay.example" }],
 	])("posts nothing where the arrangement is %s", async (_what, other) => {
-		await nodeHolding({ arrangement: [arranged(other)] });
+		await nodeHolding({ bidding: [], arrangement: [arranged(other)] });
 		const { reviews, posts } = over(4124);
 
 		expect(await reviews()).toMatch(REFUSED);

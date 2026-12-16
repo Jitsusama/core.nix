@@ -11,17 +11,25 @@
  * a session on one of those reads at its own node what they pressed at
  * their desk.
  *
- * A reader matches a record by its fields and parses no key, reads past
- * a field it doesn't know, and takes a record that doesn't read whole as
- * none. No node, a node that knows no such kind and no record all read
- * as nothing said, which holds a review for the person wherever only
- * their say would let it go (mycelium's protocol, Biddings and
- * Arrangements).
+ * A reader matches a record by its fields and parses no key, and reads
+ * past a field it doesn't know. No node, a node that knows no such
+ * kind and no record all read as nothing said, which holds a review
+ * for the person wherever only their say would let it go (mycelium's
+ * protocol, Biddings and Arrangements).
+ *
+ * A say that holds a post back is not lost to silence, though. A node
+ * that lists no biddings, by not answering in time or by knowing no
+ * such kind, is not heard ({@link BiddingHeard}), and neither is one
+ * whose record for the change doesn't read whole: either may hide a
+ * decline, so nothing they arranged lets a post go then. A record
+ * for an author and repository that doesn't read whole likewise ends
+ * what an older one arranged.
  */
 
 import { isRecord } from "../internal/record.ts";
 import { listAt, nodeSocket } from "./node.ts";
 import { workerSocket } from "./worker-socket.ts";
+import { zonedTimeOf } from "./zoned-time.ts";
 
 /** How long a node gets to list what the person bid or arranged. */
 export const BIDDINGS_PATIENCE_MS = 2000;
@@ -31,6 +39,37 @@ const PERSON = "person";
 
 /** What the person bids of a post on one change. */
 export type BidMode = "post" | "show" | "decline";
+
+/** The most letters of a change a node keeps a bidding on. */
+const CHANGE_MOST = 300;
+
+/**
+ * What a press on one choice of a row asks the person's node to keep:
+ * a bidding on `change`, saying `mode`. The row's maker writes it and
+ * the person's surface asks it of the node at their press; a session
+ * can ask no bidding itself.
+ */
+export interface ChoiceBid {
+	/** The change, spelled as the posting gate looks a bidding up by. */
+	readonly change: string;
+	readonly mode: "post" | "decline";
+}
+
+/**
+ * The bid a choice read from outside carries, whole or not at all: an
+ * object of exactly a change a node would keep and a mode a press may
+ * bid, as a node carries one across a link.
+ */
+export function choiceBidFrom(value: unknown): ChoiceBid | undefined {
+	if (!isRecord(value) || Object.keys(value).length !== 2) return undefined;
+	const { change, mode } = value;
+	if (typeof change !== "string" || change === "") return undefined;
+	// A node refuses a change past its bound or with a blank at an end.
+	if ([...change].length > CHANGE_MOST || change.trim() !== change) {
+		return undefined;
+	}
+	return mode === "post" || mode === "decline" ? { change, mode } : undefined;
+}
 
 /** How much each mode holds back, the least first, as the node orders them. */
 const HOLDS_BACK: Record<BidMode, number> = { post: 0, show: 1, decline: 2 };
@@ -90,10 +129,14 @@ function word(value: unknown): string | undefined {
 	return typeof value === "string" && value !== "" ? value : undefined;
 }
 
-/** An instant a record holds as RFC 3339, in milliseconds, or nothing. */
+/**
+ * An instant a record holds as RFC 3339, in milliseconds, or nothing:
+ * a time with no zone is none, since two machines would read it as
+ * different instants.
+ */
 function instant(value: unknown): number | undefined {
-	const at = typeof value === "string" ? Date.parse(value) : Number.NaN;
-	return Number.isFinite(at) ? at : undefined;
+	const zoned = zonedTimeOf(value);
+	return zoned === undefined ? undefined : Date.parse(zoned);
 }
 
 /** Whether two names a host gave are one, folding ASCII case as a node does. */
@@ -148,6 +191,17 @@ export function biddingFrom(line: string, change: string): Bidding | undefined {
 		);
 }
 
+/**
+ * Whether a node's list of its `bidding` kind holds a record for
+ * `change` that doesn't read whole: what they bid there can't be
+ * told, and may hold a post back.
+ */
+export function biddingUnread(line: string, change: string): boolean {
+	return (recordsOf(line) ?? []).some(
+		(record) => record.change === change && biddingIn(record) === undefined,
+	);
+}
+
 /** The arrangement a record holds, ended or not, where it reads whole and is the person's. */
 function arrangementIn(
 	record: Record<string, unknown>,
@@ -194,43 +248,53 @@ function arrangementIn(
  * The arrangement a node's list of its `arrangement` kind holds for
  * `of`'s author and repository, its three names matched in any ASCII
  * case, while it stands; nothing where the newest one for them is
- * ended, or none reads whole.
+ * ended, or one for them doesn't read whole, which may be its ending.
  */
 export function arrangementFrom(
 	line: string,
 	of: Arranged,
 ): Arrangement | undefined {
-	const newest = (recordsOf(line) ?? [])
-		.flatMap((record) => arrangementIn(record) ?? [])
-		.filter(
-			(one) =>
-				sameName(one.host, of.host) &&
-				sameName(one.author, of.author) &&
-				sameName(one.repository, of.repository),
-		)
-		.reduce<ReturnType<typeof arrangementIn>>(
-			// Of two made at one instant the ended one stands.
-			(held, one) =>
-				held === undefined ||
-				one.at > held.at ||
-				(one.at === held.at && !one.stands)
-					? one
-					: held,
-			undefined,
-		);
+	const named = (value: unknown, name: string) =>
+		typeof value === "string" && sameName(value, name);
+	const theirs = (recordsOf(line) ?? []).filter(
+		(record) =>
+			named(record.host, of.host) &&
+			named(record.author, of.author) &&
+			named(record.repository, of.repository),
+	);
+	const read = theirs.flatMap((record) => arrangementIn(record) ?? []);
+	if (read.length < theirs.length) return undefined;
+	const newest = read.reduce<ReturnType<typeof arrangementIn>>(
+		// Of two made at one instant the ended one stands.
+		(held, one) =>
+			held === undefined ||
+			one.at > held.at ||
+			(one.at === held.at && !one.stands)
+				? one
+				: held,
+		undefined,
+	);
 	if (newest === undefined || !newest.stands) return undefined;
 	const { stands: _stands, ...arrangement } = newest;
 	return arrangement;
 }
 
 /**
- * The sockets asked for what the person bid, in order: a worker
- * machine's socket for its sessions, then the machine's node's own.
+ * The sockets asked for what the person bid, in order. A session
+ * whose commands run `fenced` asks the worker socket alone, whose
+ * folder its commands can't write, so none of them can listen in the
+ * node's place and say an arrangement. One that runs unfenced is
+ * refused there, and asks the machine's node's own socket after it:
+ * that lies in the account's own folder, which such a session's
+ * commands can write as they can its log.
  */
 export function biddingSockets(
+	fenced: boolean,
 	env: NodeJS.ProcessEnv = process.env,
 ): readonly string[] {
-	return [workerSocket(env), nodeSocket(env)].flatMap((one) => one ?? []);
+	return [workerSocket(env), fenced ? undefined : nodeSocket(env)].flatMap(
+		(one) => one ?? [],
+	);
 }
 
 /** The first of `sockets` whose node lists `kind`, as its answer line. */
@@ -264,17 +328,35 @@ const ARRANGEMENT_FIELDS = [
 	"at",
 ];
 
+/** What a node said when asked what the person bid on a change. */
+export type BiddingHeard =
+	| {
+			/** A node listed its biddings, and each for the change read whole. */
+			readonly heard: true;
+			/** What they bid on the change, where they bid anything. */
+			readonly bidding?: Bidding;
+	  }
+	| {
+			/** No node listed them, or one for the change didn't read whole. */
+			readonly heard: false;
+	  };
+
 /**
  * What the person bid on `change`, as the first of `sockets` whose node
- * lists biddings holds it; nothing where none does or it holds none.
+ * lists biddings holds it; not heard where none lists them, or a
+ * record of that node's for the change doesn't read whole.
  */
 export async function biddingAt(
 	sockets: readonly string[],
 	change: string,
 	patience: number = BIDDINGS_PATIENCE_MS,
-): Promise<Bidding | undefined> {
+): Promise<BiddingHeard> {
 	const line = await listed(sockets, "bidding", BIDDING_FIELDS, patience);
-	return line === undefined ? undefined : biddingFrom(line, change);
+	if (line === undefined || biddingUnread(line, change)) {
+		return { heard: false };
+	}
+	const bidding = biddingFrom(line, change);
+	return { heard: true, ...(bidding === undefined ? {} : { bidding }) };
 }
 
 /**

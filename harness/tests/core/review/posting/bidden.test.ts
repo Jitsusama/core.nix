@@ -39,25 +39,46 @@ const touching =
 		Promise.resolve(paths);
 
 describe("what a bidding means for a post", () => {
-	it("says nothing where they bid a post, which lets nothing go until a draft is shown to them", () => {
-		expect(biddenBy(bidding("post"))).toBeUndefined();
+	it("says nothing where they bid a post of a draft they were not shown before it", () => {
+		expect(biddenBy(bidding("post"), false)).toBeUndefined();
+	});
+
+	it("lets go the draft they were shown before they bid a post, and says which say let it", () => {
+		expect(biddenBy(bidding("post"), true)).toEqual({
+			says: "post",
+			on: {
+				by: "bidding",
+				surface: "launcher",
+				at: "2026-12-15T18:00:00.000Z",
+			},
+		});
 	});
 
 	it("holds it where they bid to be shown first, and tells the session to finish and show the review", () => {
-		const held = biddenBy(bidding("show"));
+		const held = biddenBy(bidding("show"), true);
 
 		expect(held).toMatchObject({ says: "hold", since: AT });
-		expect(held?.why).toBe(
-			"The person bid at their launcher on 2026-12-15T18:00:00.000Z that a review of this change is shown to them before it is posted, and has said nothing to this session since, so nothing is posted here yet. Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for them. It goes by this same call once they say so to this session themselves; ask them for no word.",
+		expect(held).toHaveProperty(
+			"why",
+			"The person bid at their launcher on 2026-12-15T18:00:00.000Z that a review of this change is shown to them before it is posted, and has said nothing of it to this session since, so nothing is posted here yet. Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for them. It goes by this same call once they say so to this session themselves; ask them for no word.",
 		);
 	});
 
-	it("holds it where they declined, and never tells the session to ask them", () => {
-		const held = biddenBy(bidding("decline"));
+	it("says in a sentence why one they asked to see waits, for the row it is shown on", () => {
+		expect(biddenBy(bidding("show"), false)).toHaveProperty(
+			"waits",
+			"The person bid at their launcher on 2026-12-15T18:00:00.000Z that a review of this change is shown to them before it is posted, and has said nothing of it to this session since, so nothing is posted here yet.",
+		);
+	});
+
+	it("holds it where they declined, shows it on no row, and never tells the session to ask them", () => {
+		const held = biddenBy(bidding("decline"), true);
 
 		expect(held).toMatchObject({ says: "hold", since: AT });
-		expect(held?.why).toBe(
-			"The person declined a post in their name on this change at their launcher on 2026-12-15T18:00:00.000Z, and has said nothing to this session since, so nothing is posted here: no verdict, finding, reply or reaction. Read it, and write for the person alone: review_draft's render shows a draft as a document. It is theirs to bid again; ask them for no word.",
+		expect(held).not.toHaveProperty("waits");
+		expect(held).toHaveProperty(
+			"why",
+			"The person declined a post in their name on this change at their launcher on 2026-12-15T18:00:00.000Z, and has said nothing of it to this session since, so nothing is posted here: no verdict, finding, reply or reaction. Read it, and write for the person alone: review_draft's render shows a draft as a document. It is theirs to bid again; ask them for no word.",
 		);
 	});
 });
@@ -81,7 +102,11 @@ describe("what an arrangement means for a post", () => {
 
 		expect(held).toMatchObject({ says: "hold", since: AT });
 		expect(held?.says === "hold" && held.why).toMatch(
-			/^What the person arranged at their launcher on 2026-12-15T18:00:00\.000Z for morgan's requests in wren\/oars is that each review is shown to them before it is posted, and they have said nothing to this session since, so nothing is posted here yet\. Finish the review whole /,
+			/^What the person arranged at their launcher on 2026-12-15T18:00:00\.000Z for morgan's requests in wren\/oars is that each review is shown to them before it is posted, and they have said nothing of this change to this session since, so nothing is posted here yet\. Finish the review whole /,
+		);
+		expect(held).toHaveProperty(
+			"waits",
+			expect.stringMatching(/^What the person arranged .* posted here yet\.$/),
 		);
 	});
 

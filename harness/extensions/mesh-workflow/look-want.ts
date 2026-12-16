@@ -215,6 +215,7 @@ function choicesOf(look: Look): WantChoice[] {
 			value: one.label,
 			label: one.label,
 			...(one.follows ? { description: one.follows } : {}),
+			...(one.bid ? { bid: one.bid } : {}),
 		}));
 	}
 	return [{ value: SEEN, label: look.act?.trim() || "Seen" }];
