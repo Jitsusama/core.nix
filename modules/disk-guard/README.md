@@ -3,6 +3,15 @@
 What explains how the guard works, for a session whose work needs it.
 What a session must hold to is in `AGENTS.md`, beside this.
 
+«How It Decides» is one long list of points, each opening with its name in
+bold and found by searching for it, in this order: Bands, Order, Spacing,
+Sizing, A tree's stamp is its subvolume's, Dating quests' scratch, Windows,
+Use, Measuring, Pacing, Length, Stopping, Removal, Replaced builds, Freezing,
+Nix, Footprint, Account, The page, The count, What keeps the store, Swap's
+most, Status, A measure sizes only what changed, A place costly to walk
+rests, Wear, Written each day, The ledger, Keeps, Clears, Holds, Notices and
+A Mac. The sections after it each explain one thing the guard does.
+
 ## How It Decides
 
 - **Bands.** Each filesystem a source or the store lies on is healthy,
@@ -51,7 +60,7 @@ What a session must hold to is in `AGENTS.md`, beside this.
   boot, a guard with new rules, a builds disk past its budget or a
   snapshot's builds an hour unused, waits for the charger with it.
   Off the charger the status says what routine work waits for, and
-  three days bound the wait (`README.md`).
+  three days bound the wait («What Routine Work Waits For», below).
   Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the

@@ -12,7 +12,7 @@ or launchd, and [`home.nix`][2] the account's.
 
 How the guard decides, band by band and source by source, is in
 [the README][6] beside this, which a session reads when its work needs
-it. What a session must hold to is below.
+it. What a session must hold to is under «Working on It», below.
 
 ## Where Things Live
 
@@ -261,6 +261,13 @@ else.
   says how. A crate only the scenarios link isn't in that lock. A feature
   asked of `serde_json` under `[dependencies]` here is built into the
   daemon too, and shapes the numbers of its records with it.
+- A one-shot run of cargo here, a gate's, a council's build or a clippy or
+  test sweep, sets `CARGO_INCREMENTAL=0`. Nothing sets it for the run, and
+  incremental sessions filled the shared builds folder past its budget.
+- A carry's mark in a quest's handover folder is never removed by hand: the
+  share carries the removal to the machine that may yet read it.
+- Of a store holder's owner, `ended` is a word to read and never leave to
+  clear: an owner is told by a path any account may write.
 
 [1]: nixos.nix
 [2]: home.nix
