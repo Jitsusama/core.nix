@@ -340,6 +340,14 @@ async fn a_session_the_person_wrote_in_inside_a_day_stays_where_they_work() {
         ),
         "one written in an hour short of a day gone stays, in words of its own: {answered}"
     );
+    assert_eq!(
+        crate::lines::said_holding("which isn't made"),
+        [format!(
+            "{UNIT} asks a carry of {QUEST} off skiff to tern, which isn't made: {}",
+            message(&answered).escape_debug()
+        )],
+        "and the log says who asked what, and why it wasn't made"
+    );
     let ahead = now + jiff::SignedDuration::from_hours(1);
     for unread in [json!("lately"), json!(7), json!(ahead.to_string())] {
         harbour_says(&store, &socket, json!({"spoken_at": unread})).await;
@@ -448,6 +456,14 @@ async fn a_carry_off_is_held_to_the_persons_stop_and_holds_its_quests_turn() {
         message(&again).starts_with(&format!("{QUEST} holds the turn of skiff and tern since ")),
         "and its quest holds the turn of the pair while that carry is under way: {again}"
     );
+    let kept = format!(
+        "{UNIT} asks a carry of {QUEST} off skiff to tern, which isn't made: {}",
+        message(&again).escape_debug()
+    );
+    assert!(
+        crate::lines::said_holding("which isn't made").contains(&kept),
+        "and the log says the ask its turn kept unmade: {kept}"
+    );
     machines_for_agents(&socket, "tern\nwren\n");
     let elsewhere = asks_carried(&socket, "wren").await;
     let on_way = message(&elsewhere);
@@ -460,6 +476,40 @@ async fn a_carry_off_is_held_to_the_persons_stop_and_holds_its_quests_turn() {
         "and to another machine it is refused as one on its way: {elsewhere}"
     );
     assert_eq!(told_harbour(&socket).len(), 1, "its session told once");
+    its_session_refuses(&socket, &places).await;
+}
+
+// The session is told who asked and why, and its carry is kept by
+// that reason, so the declared unit's ask for a reason that says
+// nothing, or one no worker machine's node would take, is refused
+// before the session is told, as a program's is between two
+// machines made for agents; and the refusal holds no turn.
+#[tokio::test]
+async fn a_carry_off_asked_for_no_reason_that_holds_tells_no_session() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let (socket, places, _held) = skiff_left_by_its_unit(dir.path(), &store, NONE).await;
+    let long = "x".repeat(1100);
+    for (id, why) in [(2, " "), (3, long.as_str()), (4, "a line\nand another")] {
+        let mut client = Speaking::greeted(&socket).await;
+        client.ask(carry(id, "tern", why)).await;
+        let answered = client.next().await;
+        assert_eq!(
+            message(&answered),
+            "a carry a program asks names the unit that asks, in 128 bytes at most, and says \
+             why, both with the machine that asks in a line of 1024 bytes at most that holds \
+             no control or format character, so nothing was asked",
+            "a reason of {} bytes is no carry's: {answered}",
+            why.len()
+        );
+    }
+    assert!(untold(&socket), "and its session is told nothing");
+    let answered = asks_carried(&socket, "tern").await;
+    assert_eq!(
+        answered["carried"]["handed"],
+        json!(["HARBOR"]),
+        "one asked for a reason is carried, each refusal having held no turn: {answered}"
+    );
     its_session_refuses(&socket, &places).await;
 }
 

@@ -7,8 +7,9 @@ it:
   on, asked of that machine's node by the one unit the machine
   declares for it. The node tells the session an ordered carry under
   its own name, keeps it naming the unit, and carries it on, an
-  unfenced session arriving in the agent fence; the log says the ask
-  and that a session carried said no time the person wrote in it.
+  unfenced session arriving in the agent fence; the log says the ask,
+  why one wasn't made, and that a session carried said no time the
+  person wrote in it. One asked for no reason that holds is refused.
   Another unit's ask, any where the machine declares none, and the
   declared unit's to a machine not made for agents are refused as an
   agent's carry always was, as is a carry onto the machine. A
