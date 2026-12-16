@@ -268,7 +268,18 @@ The harness mesh's messages and presence, carried between machines:
   are two or more and, with the emptiest gone, one of the rest has
   room, the cores taken and the cores of the largest of the rest fit
   in their cores, and the memory in use fits in four fifths of theirs;
-  and `as_is` otherwise. While any of them doesn't say its figures now
+  and `as_is` otherwise. Beside `one_fewer`, and beside no other
+  verdict, `emptiest_first` lists by name each machine that may be
+  drained and whose going alone the rest would carry so, the
+  `emptiest` always its first and the others as the emptiest is
+  chosen; and `fewer` says how many from the front of that list
+  could go together, each weighed with all before it gone, the
+  count ending at the first the rest wouldn't carry. So a reader
+  that may not take the first takes the next, the verdict still
+  deciding, and a pick that passes one over is a set this reading
+  didn't weigh, which the next reading weighs as it stands. Each
+  is left out of a line where it says nothing.
+  While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
   and the emptiest are of those that say, a silent one is never the

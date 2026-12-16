@@ -55,6 +55,8 @@ or launchd, and [`home.nix`][2] the account's.
   its survey walks every source. What makes upkeep due at once, a new
   boot, a guard with new rules, a builds disk past its budget or a
   snapshot's builds an hour unused, waits for the charger with it.
+  Off the charger the status says what routine work waits for, and
+  three days bound the wait (`README.md`).
   Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
@@ -502,7 +504,15 @@ or launchd, and [`home.nix`][2] the account's.
   machine's in it that won't list, and a mark listed that can't be
   looked at.
   `src/carried.rs` holds the reading, and repeats the two endings
-  mycelium's carry gives its marks, which no check ties together.
+  mycelium's carry gives its marks and how its writers name a
+  machine's folder; the check `disk-guard-reads-the-marks-a-carry-writes`
+  holds certain lines of both sides to each other: the endings as
+  mycelium's carry and a session give them, the handover folder's
+  name, and the lines by which each side takes a machine's name to
+  its first label. It reads text and runs nothing, so a writer that
+  keeps those lines and files its marks another way passes it. An
+  ending renamed is read beside the old one for as long as marks of
+  the old may stand, which the check allows.
   Known and left: nothing takes a mark away when its session comes
   home or ends elsewhere,
   so a quest once carried is held until its mark goes, and one is
@@ -3847,6 +3857,7 @@ or launchd, and [`home.nix`][2] the account's.
 | `src/daemon/passes.rs`    | which passes are due, how each runs, and a disk's rest after one |
 | `src/daemon/passes/last_pass.rs` | what the status keeps of a pass, and which ends a failure |
 | `src/daemon/quest_trees.rs` | the trees the workspaces sources say are spent, held or pinned |
+| `src/daemon/routine.rs`   | what routine work waits for, and the three days bounding it |
 | `src/daemon/runaways.rs`  | freezing a runaway writer until there is room, and its owners |
 | `src/daemon/running.rs`   | who runs as a step reads them, and the disks their open files lie on, each look held as out |
 | `src/daemon/short.rs`     | which disks a survey walks as for one short of room, and which are calm |

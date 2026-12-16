@@ -108,7 +108,9 @@ fn starts_refused_a_look_after_a_pause_was_kept_afresh_are_said_again_from_the_s
         (
             later,
             again.len(),
-            again.first().map(|line| line.contains(" again, open")),
+            again
+                .first()
+                .map(|line| line.starts_with("<4>") && line.contains(" again, open")),
             long_after
         ),
         (

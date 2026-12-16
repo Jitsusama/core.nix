@@ -161,7 +161,9 @@ pub(crate) fn word<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D
 
 /// [`word`], and whether the word was written and couldn't be read
 /// at all, which reads as null as a word that says nothing does.
-fn word_or_past<'de, D: serde::Deserializer<'de>>(said: D) -> Result<(Value, bool), D::Error> {
+pub(crate) fn word_or_past<'de, D: serde::Deserializer<'de>>(
+    said: D,
+) -> Result<(Value, bool), D::Error> {
     let past = Cell::new(false);
     let outermost = Some(&past);
     let word = said.deserialize_newtype_struct(WRITTEN, Word { outermost })?;

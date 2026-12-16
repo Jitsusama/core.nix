@@ -100,7 +100,7 @@ QtObject {
         // what holds it is read only for one that is.
         // [what, chimes, alarms, the sound, due]
         const knocking = [
-            ["a message to Joel is due a knock", true, false, "knock.oga", true],
+            ["a notice that needs Joel is due a knock", true, false, "knock.oga", true],
             ["any other notice comes without a sound", false, false, "knock.oga", false],
             ["no sound set knocks nothing", true, false, "", false],
             ["the safe word is due one", false, true, "knock.oga", true],
@@ -108,6 +108,34 @@ QtObject {
         ];
         for (const [what, chimes, alarms, sound, want] of knocking)
             Expect.same(what, Knock.due({ chimes, alarms, sound }), want);
+        // What a notice heard asks of the knock was chosen in Notices.qml's
+        // took, where no check ran it: a meeting said in place as it
+        // starts is raised carrying `chimes`, and only reading said it
+        // knocked (councils, 2026-12-15 and 2026-12-16).
+        // [what, was, now, came, raised, chimes, alarms]
+        const hearing = [
+            ["one that came while the shell was hearing knocks where it chimes", undefined,
+                { chimes: true }, true, false, true, false],
+            ["and for his safe word where it alarms", undefined, { alarms: true }, true,
+                false, false, true],
+            ["and for nothing where it does neither", undefined, {}, true, false, false, false],
+            ["one open as the shell starts knocks for nothing", undefined,
+                { chimes: true, alarms: true, raisedAt: 9 }, false, false, false, false],
+            ["one raised since it was last heard knocks where it chimes", { raisedAt: 5 },
+                { chimes: true, raisedAt: 9 }, false, true, true, false],
+            ["as does one never raised before", {}, { chimes: true, raisedAt: 9 }, false, true,
+                true, false],
+            ["and is raised with no knock where it doesn't", { raisedAt: 5 }, { raisedAt: 9 },
+                false, true, false, false],
+            ["one heard again as it was raised before is raised no second time",
+                { raisedAt: 9 }, { chimes: true, raisedAt: 9 }, false, false, false, false],
+            ["one never raised is not raised", { raisedAt: 9 }, { chimes: true }, false, false,
+                false, false],
+            ["a raise sounds no safe word", { raisedAt: 5 }, { alarms: true, raisedAt: 9 },
+                false, true, false, false]
+        ];
+        for (const [what, was, now, came, raised, chimes, alarms] of hearing)
+            Expect.same(what, Knock.heard(was, now, came), { raised, chimes, alarms });
         // A burst is of one kind: a knock held stamped the time every
         // knock was held to, and his safe word behind it made no sound
         // (a council, 2026-12-12).
@@ -198,11 +226,16 @@ QtObject {
         Expect.same("the safe word knocks whatever holds",
             ["rung", "hushed", "held", "locked", "stilled"].map(held => Knock.knock(true, held)),
             ["knocked", "knocked", "knocked", "knocked", "knocked"]);
-        Expect.same("a knock is said for whom it was, and one held with why",
-            [Knock.said("knocked", false, ""), Knock.said("knocked", true, ""),
-                Knock.said("locked", false, "since his screen is locked")],
-            ["notices: knocked for a message to Joel", "notices: knocked for Joel's safe word",
-                "notices: held the knock for a message to Joel, since his screen is locked"]);
+        Expect.same("a knock is said for whom it was, by each notice's number, and one "
+            + "held with why",
+            [Knock.said("knocked", false, "", [7]), Knock.said("knocked", false, "", [7, 9]),
+                Knock.said("knocked", true, "", [7]), Knock.said("knocked", true, ""),
+                Knock.said("locked", false, "since his screen is locked", [7])],
+            ["notices: knocked for notice 7, which needs Joel",
+                "notices: knocked for notices 7, 9, which need Joel",
+                "notices: knocked for Joel's safe word", "notices: knocked for Joel's safe word",
+                "notices: held the knock for notice 7, which needs Joel, since his screen is "
+                + "locked"]);
         // Only an Error with a message was ever thrown at it, so one
         // that read `error.message` bare passed, and threw in its turn
         // at a thrown nothing, out of the knock (a council, 2026-12-12).

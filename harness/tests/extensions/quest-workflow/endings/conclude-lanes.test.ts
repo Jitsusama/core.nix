@@ -72,6 +72,12 @@ const sprouted = (lanes: readonly unknown[]) => ({
 	Ok: { SproutedOwn: { lanes } },
 });
 
+/**
+ * What the node is asked from a quest's making to its end: which cell
+ * started the session, as the quest is made, then its lanes.
+ */
+const ASKED = [{ StartedOwn: {} }, { SproutedOwn: {} }];
+
 async function loadedQuest() {
 	const state = createQuestState({ questsRoot: join(root, "quests") });
 	const created = await handle(state, fakePi(), fakeCtx(root), {
@@ -98,7 +104,7 @@ describe("concluding a quest on a room", () => {
 		const result = await conclude();
 
 		expect(result).toMatchObject({ ok: true });
-		expect(asked).toEqual([{ SproutedOwn: {} }]);
+		expect(asked).toEqual(ASKED);
 		expect(result.ok ? result.message : "").toContain("LANE02");
 	});
 
@@ -113,7 +119,7 @@ describe("concluding a quest on a room", () => {
 
 		expect(result).toMatchObject({ ok: true });
 		expect(state.questStatus).toBe("concluded");
-		expect(asked).toEqual([{ SproutedOwn: {} }]);
+		expect(asked).toEqual(ASKED);
 		expect(result.ok ? result.message : "").toContain(
 			"so none was ended; nothing is owed for that here",
 		);

@@ -318,6 +318,33 @@ impl Aim {
         bytes + listed * NAME_WEIGHS + AIM_WEIGHS
     }
 
+    /// Whether it answers a message and its sender is kept, so it
+    /// may yet go where that sender comes to live
+    /// ([`Lives::following`]).
+    #[must_use]
+    pub const fn may_follow(&self) -> bool {
+        self.sender.is_some()
+    }
+
+    /// Whether `body`, a line said before a link to a machine never
+    /// linked, may be owed to a session that comes to live there:
+    /// each it is sent to is a peer, by its address or by its own
+    /// group as a worker's link judges that (`Target::peers_own`),
+    /// one at the least, and it may follow its sender
+    /// ([`Self::may_follow`]) or is `young`, sent within the hour a
+    /// line is held. One for any other group, for nobody or for
+    /// what can't be judged is talk from before that machine was
+    /// linked, and never its to hear.
+    #[must_use]
+    pub fn owed_from_before(body: &Value, young: bool) -> bool {
+        let aim = Self::whole(body);
+        let a_peer = |one: &Target| matches!(one, Target::Address(_)) || one.peers_own().is_some();
+        let peers = |to: &Vec<Option<Target>>| {
+            !to.is_empty() && to.iter().all(|one| one.as_ref().is_some_and(a_peer))
+        };
+        aim.to.as_ref().is_some_and(peers) && (young || aim.may_follow())
+    }
+
     /// Has the message this answers looked for again at its next
     /// judging, where it wasn't found: once a minute, as it may have
     /// come since.

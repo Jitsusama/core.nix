@@ -1502,7 +1502,9 @@ the kinds `mycelium cells` lists, `team`, `session`, `machine`,
 `receptor`, `builder`, `formed` and `woven`; for the two that hold
 its node's words of the mesh, `unanswered` and `forage`; for the
 three a need reads to find who works on a thing, `cell`, `tie` and
-`hub`; and for `health`, which
+`hub`; for the two that hold the person's say on a post in their
+name, `bidding` and `arrangement`, which a review reads before it
+posts; and for `health`, which
 says that the node answers and nothing of its sources: any other kind
 is refused as unknown, and `steer`, `update` and `carry` are refused.
 Nothing asked so starts, ends or steers anything. Asked after a
@@ -1575,8 +1577,13 @@ machine has no link with is counted by what the worker machine heard;
 home counts a worker machine's own cells by the messages home holds; and
 a session on a quest kept home holds its subject at home and is no
 holder on a worker machine. A node from before this refuses the three
-kinds as unknown there. The log says which hold read which of the five
-kinds beyond those `mycelium cells` lists, `the worker's session in HOLD
+kinds as unknown there, and one from before 16 December 2026 the two of
+the person's say, which a reader takes as no bidding and no arrangement:
+the review is held for the person. Each of those two is read as the
+node's own socket lists it ([Biddings](biddings.md#biddings),
+[Arrangements](arrangements.md#arrangements)), and none is bid or arranged
+here. The log says which hold read each kind
+beyond those `mycelium cells` lists, `the worker's session in HOLD
 reads its node's KIND records`, and never what they held: once a minute
 for a line, while the node remembers saying it, in a memory of 64 lines
 that these share with other lines this socket says.
@@ -1755,8 +1762,8 @@ quests, so it says to their groups as any session does: a root
 quest's, which every quest under it hears, and a group of one part
 such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
-no hold, invites only to its own quest, the group its `quest`
-field's last part names, and withdraws (`supersedes`) only a message
+no hold, invites only to a group it may say to, never a peer by
+address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
 whose id names its own sender, the name it is from. Beside the
 fields the mesh reads it keeps one, `omni`, where that is an object
 the node writes in 8 KiB or fewer that nests objects and lists no

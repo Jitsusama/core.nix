@@ -64,7 +64,9 @@
 //! window that doesn't answer holds its first answer no longer than
 //! that, and a name laid since the folder was first listed holds it not
 //! at all. An ask sent meanwhile waits on the socket, as one sent while
-//! systemd starts it does.
+//! systemd starts it does. As it first answers it tells the journal it
+//! is ready and how long that took, which health times each restart of
+//! it to (told.rs).
 //!
 //! A socket is a window's only where the process that listens on it is
 //! the one it's named for (socket.rs), and no more than a few hundred are
@@ -386,6 +388,8 @@ fn passing_on(
 
 /// Follows the windows and answers the socket for as long as it runs.
 fn hold(asked: Asked) -> Result<(), Failure> {
+    // Read first, so its ready line leaves out nothing of its start.
+    let started = Instant::now();
     let Asked { socket, windows } = asked;
     let listener = serve::listen(&socket).map_err(|why| {
         Failure::new(
@@ -452,6 +456,9 @@ fn hold(asked: Asked) -> Result<(), Failure> {
         if daemon.settled()
             && let Some(listener) = unanswered.take()
         {
+            // Said before the socket is answered, so no answer of the
+            // daemon's comes before the line that times its start.
+            told::ready(&daemon.journal, started.elapsed());
             serve::accept(Arc::clone(&shared), listener);
         }
     }
