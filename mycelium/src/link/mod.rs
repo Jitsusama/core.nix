@@ -4106,15 +4106,7 @@ impl<S: Store> End<S> {
             Frame::Watched { sessions } => self.hear_watched(sessions, writing).await?,
             Frame::Carries { carries } => self.keep_carries(&carries),
             Frame::Start { ask, start, within } => self.hear_start(ask, *start, within),
-            Frame::Steer {
-                ask,
-                address,
-                steer,
-                checked,
-            } => {
-                let reply = self.steered(&address, &steer, checked);
-                send(writing, &Frame::Started { ask, reply }).await?;
-            }
+            steer @ Frame::Steer { .. } => self.hear_steer(steer, writing).await?,
             renews @ (Frame::Update { .. } | Frame::Take { .. }) => self.renew(renews),
             of_it @ (Frame::Stood { .. } | Frame::Stays { .. }) => self.of_its_build(&of_it),
             its @ (Frame::Stops { .. } | Frame::StartsOf { .. }) => self.of_its_maker(its),

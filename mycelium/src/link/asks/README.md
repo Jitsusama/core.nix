@@ -102,12 +102,14 @@ folder for each thing asked.
   vouches that the other end made this machine, which other asks
   read too, here and in the folder above, and the writing of each
   answer that crosses as a start's does, are here as well.
+- `steered.rs`: a steer the other end carries, as this end hears
+  it. What may cross a link, the writing of it into its session's
+  inbox here, and the answer that it reached this machine.
 - `talks.rs`: the talks one end follows and the other carries on
   with, as the end sees to them. Which talks a link opens telling of,
   the replies kept of one, the talks asked for again once they can
-  be, whether a talk is a worker's own to reply in, a steer delivered
-  to a session here, and the following that waited on what the other
-  end declares. The end's file still holds the taking of the frames
+  be, whether a talk is a worker's own to reply in, and the following
+  that waited on what the other end declares. The end's file still holds the taking of the frames
   that ask a following and bring replies, the refusal of a following,
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
