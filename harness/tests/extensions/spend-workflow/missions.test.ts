@@ -218,6 +218,26 @@ describe("a mission's row", () => {
 			"merged",
 		]);
 	});
+
+	it("asks its host of more changes than one ask holds, in a second ask", async () => {
+		const sixty = Array.from({ length: 60 }, (_, at) => pull(100 + at));
+		keepProposed(join(dir, "own-changes"), SHIPS, sixty);
+		const asked: string[] = [];
+		const silent = async (args: readonly string[]) => {
+			if (!args.includes("graphql")) return gh(args);
+			asked.push(args.at(-1) ?? "");
+			return JSON.stringify({ data: {} });
+		};
+
+		await gatherMissions(
+			ledger({ here: { [SHIPS]: 5 } }),
+			sources({ gh: silent }),
+		);
+
+		expect(asked.map((query) => query.match(/\bp\d+:/g)?.length)).toEqual([
+			50, 10,
+		]);
+	});
 });
 
 describe("the missions report", () => {
