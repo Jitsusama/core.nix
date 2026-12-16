@@ -3,7 +3,8 @@
 # that made it, so the necromass of each that ended there is written there,
 # where its log lies, and only its line goes to where the humus outlives
 # the machine (gather.py says when, and reads every line this prints as a
-# stranger's). No log leaves the machine. It is sent as `sh -c`'s script
+# stranger's). No log leaves the machine. With the lines goes what the
+# harness summed of each closed day's idle cells there, a small file a day. It is sent as `sh -c`'s script
 # over the node's run, so it lives nowhere on the machine it runs on, and
 # asks what any login has (ls, stat, head, tail, date, base64, readlink,
 # nice and timeout) and the one program the machine's image
@@ -12,11 +13,17 @@
 # and only by necromass's own hand, into the machine's own humus. A run
 # carries only so many bytes, so it goes without its comments and blank
 # lines: every line here opening with `#` is one, and no line of a string
-# does. Its first word says which of three it does:
+# does. Its first word says which of four it does:
 #
 #   lists                 which necromass it has, where the logs lie, the
 #                         machine's clock, then each log's size, last
-#                         write and name; or `bare`
+#                         write and name, then the newest days the
+#                         harness summed its idle cells for, by their
+#                         files' names; or `bare`
+#   sums <day>...         each of those days' sums the machine holds,
+#                         as a line of base64 apiece: the file's first
+#                         2,049 bytes, one past what a sum may be, so
+#                         one too long is told from one that fits
 #   about <session>...    the harness's record and presence of each, as a
 #                         line of base64 apiece, and whether a park marked it
 #   reads <log> <size> exact|grown <seconds> <machine> [<word>...]
@@ -38,9 +45,15 @@ set -u
 sessions="$HOME/.pi/agent/sessions"
 state="${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi"
 humus="${XDG_STATE_HOME:-$HOME/.local/state}/humus"
-# How much of a record is read: more is no record the harness wrote. And
-# how much of what necromass complained of last is said.
+# Where the harness writes what it summed of a closed day's idle cells, a
+# file a day named for it, which is all of the machine's own that crosses
+# beside its sessions' lines.
+idle="$state/idle-day"
+# How much of a record is read: more is no record the harness wrote. How
+# much of a day's sum is, one past what one may be. And how much of what
+# necromass complained of last is said.
 record=65536
+summed=2049
 complaint=4096
 
 lists() {
@@ -64,6 +77,29 @@ lists() {
     # One gone since it was named is no log to list.
     found=$(stat -c '%s %Y' "$log" 2> /dev/null) || continue
     printf 'log %s %s\n' "$found" "${log#"$sessions"/}"
+  done
+  # Only files named as a day is, and the last eight of them: a week of
+  # closed days and the one still open.
+  set -- "$idle"/[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].json
+  while [ $# -gt 8 ]; do
+    shift
+  done
+  for day in "$@"; do
+    if [ -f "$day" ]; then
+      printf 'sum %s\n' "${day##*/}"
+    fi
+  done
+}
+
+sums() {
+  for day in "$@"; do
+    case "$day" in
+      [0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]) ;;
+      *) exit 64 ;;
+    esac
+    [ -f "$idle/$day.json" ] || continue
+    held=$(head -c "$summed" "$idle/$day.json" | base64 -w 0) || continue
+    printf 'sum %s %s\n' "$day" "$held"
   done
 }
 
@@ -130,6 +166,7 @@ shift
 case "$asked" in
   lists) lists ;;
   about) about "$@" ;;
+  sums) sums "$@" ;;
   reads) reads "$@" ;;
   *) exit 64 ;;
 esac
