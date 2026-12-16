@@ -17,7 +17,10 @@
  * a bend in the days after it lands rather than a week later. A
  * day's measure ends with the runs this machine's mycelium node began
  * the UTC day before, by the pair of machines each was asked from and
- * ran on, and each reason one failed or was refused. A
+ * ran on, and each reason one failed or was refused, and last how
+ * many cells a cell started that day, by the hyphae the machine
+ * keeps, and how many of them on the telling that a session's work
+ * had outgrown one cell (splits-on-sign.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -65,6 +68,7 @@ import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { runsSection } from "./runs-by-pair.ts";
+import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -200,7 +204,14 @@ export async function measure(opts: {
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? [runsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [
+					runsSection(opts.now).trimEnd(),
+					"",
+					splitsSection(lastWholeDay(opts.now)).trimEnd(),
+					"",
+				]
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);

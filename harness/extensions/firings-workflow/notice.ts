@@ -22,6 +22,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { sessionCell } from "../../lib/core/session/index.ts";
 import { type Notice, notify } from "../../lib/internal/away/notify.ts";
 import { firingsFolder, type Held } from "../../lib/internal/firings/kept.ts";
+import { LINE_JUDGE, LINE_NEED } from "../../lib/internal/firings/line-need.ts";
 import { WARMER } from "../../lib/internal/firings/rest.ts";
 import { CLASSIFIER } from "../../lib/internal/firings/selection.ts";
 import {
@@ -65,6 +66,25 @@ const WORDS: Readonly<
 			"classifier to choose what to quote, so each kept its summary and " +
 			"none of the words it dropped." +
 			whyAs("the selection", silence) +
+			NOTHING_TO_PRESS,
+	},
+	[LINE_JUDGE]: {
+		title: "The lines you type aren't being read for asks beyond their session",
+		body: (silence) =>
+			`${count(silence.held, "line")} you typed in the last day ` +
+			"went unjudged, so one that asked for something beyond the " +
+			"session it was typed to stayed with that session alone." +
+			whyAs("the judge", silence) +
+			NOTHING_TO_PRESS,
+	},
+	[LINE_NEED]: {
+		title: "Lines you typed that ask beyond their session went nowhere",
+		body: (silence) =>
+			`${count(silence.held, "line")} you typed in the last day ` +
+			"asked for something beyond the session it was typed to, and " +
+			"none went to the mesh as a need; each session was told it is " +
+			"its own to pass on." +
+			whyAs("the mesh", silence) +
 			NOTHING_TO_PRESS,
 	},
 };

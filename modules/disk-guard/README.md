@@ -51,3 +51,28 @@ dead or not. So what a path left out of the batches refers to is
 left out with it: one the system refused, one written since the
 listing, or one held alive. Offered alone it would be refused at
 every listing. `src/daemon/revived.rs` holds what is left out.
+
+## An Install Git Tracks a File In
+
+A folder named `node_modules` beside a manifest and a lockfile, or
+a `.venv`, reads as an install a package manager made, which the
+guard empties once idle. A repository can track a file under such
+a name, a test's fixture most often, and emptying that leaves the
+checkout holding work not committed for good. So before an install
+is offered the survey asks whether git tracks a file in it, or
+tracks it as a repository of its own, and passes over one it does.
+Git is asked once for a checkout in a survey, of every folder in
+it named as an install is, staged files included, and nothing is
+believed past that survey: a pull or a switch brings in what the
+last answer never named. Where git reads no repository in the
+folder or above it nothing is tracked; a git that fails, runs out
+its time, says more than a mebibyte or can't reach a cut tree's
+repository gives no answer, and every install of that checkout is
+kept. Kept too are an install holding a `.git` of its own and a
+folder of a name git is not asked of. A folder's spelling is
+compared with git's whatever the case of its letters, for a disk
+that folds case. Git is asked with `core.fsmonitor` off: with it
+on, git runs a command the folder's own configuration names, and
+the guard asks of folders nobody ran git in. A build's `target`
+is not asked of, and an install kept for want of an answer is said
+nowhere yet. `src/finished.rs` holds the ask.

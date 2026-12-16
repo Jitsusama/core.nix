@@ -22,7 +22,7 @@ use terminal_kit::{Context, Exit, Failure};
 
 use super::super::power::{Stands, mine, standing};
 use super::super::{
-    allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
+    allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
 };
 use super::{
     ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
@@ -279,12 +279,12 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     })
 }
 
-/// Whether the box at `address` is the TV by `mac` and says on its own
-/// page that it's on, asked as an act asks it: the one case in which a TV
-/// saying nothing of its apps may be one just woken, worth listing again.
-pub(super) fn says_on(mac: &str, address: IpAddr) -> bool {
+/// What the box at `address` says of the TV by `mac`, its own page asked
+/// as an act asks it, for the list of its apps to wait on and to word its
+/// failure by.
+pub(super) fn stands(mac: &str, address: IpAddr) -> Stands {
     let (paging, at) = (paging(PAGED), samsung::url(&address.to_string()));
-    standing(mac, &mut || page(&paging, &at)) == Stands::On
+    standing(mac, &mut || page(&paging, &at))
 }
 
 /// Whether the box at the TV's address is the TV, on, as `standing`
@@ -693,19 +693,7 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
         Unacted::Away => away(format!("{name} can't be asked")),
         Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
-        Unacted::Stranger(what) => Failure::new(
-            Exit::Unavailable,
-            format!("what answers at {name}'s address isn't it"),
-        )
-        .because(what.map_or_else(
-            || {
-                "it doesn't give the hardware address eero lists the TV by, so it may be another \
-                 box given that address; a TV on a cable gives only its Wi-Fi one"
-                    .to_owned()
-            },
-            |what| format!("{what} where a TV gives its page, so it may be another box"),
-        ))
-        .try_this(format!("home devices {here}")),
+        Unacted::Stranger(what) => stranger(device, what),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(
                 "its page says so, and a TV in standby can't {} an app",

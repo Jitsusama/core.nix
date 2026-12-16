@@ -168,6 +168,11 @@ pub(super) fn trees_under(
             world.kept.push((tree.path.clone(), used));
             continue;
         }
+        // An install git tracks a file in is the checkout's own, whatever
+        // its name: emptied, its checkout read as changed for ever.
+        if kind == Kind::Install && checkout.is_some_and(|dir| (world.tracked)(dir, &tree.path)) {
+            continue;
+        }
         let frees = match kind {
             Kind::Target => target_frees(&tree.path, world),
             Kind::Install => size(&tree.path, world),
