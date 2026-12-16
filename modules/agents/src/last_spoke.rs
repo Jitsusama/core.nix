@@ -164,20 +164,21 @@ mod tests {
     #[test]
     fn a_cell_that_says_no_moment_he_could_have_spoken_at_has_no_such_fact() {
         let now = contract::now_ms();
+        let facts = |inputs: crate::inputs::Inputs| drawn(&inputs, "TIDE01").0;
         let unsaid = [
             // The contract's own cell says a moment, which is taken out.
-            with("s-tide01", |presence| {
+            facts(with("s-tide01", |presence| {
                 let said = presence.as_object_mut().expect("its presence");
                 said.remove("spoken_at");
-            }),
-            spoken("s-tide01", json!("yesterday")),
-            spoken("s-tide01", Value::Null),
-            spoken("s-tide01", json!(now - 60_000)),
-            spoken("s-tide01", json!("1970-01-01T00:00:00Z")),
-            spoken("s-tide01", json!(clock::text_of(now + 61_000))),
+            })),
+            facts(spoken("s-tide01", json!("yesterday"))),
+            facts(spoken("s-tide01", Value::Null)),
+            facts(spoken("s-tide01", json!(now - 60_000))),
+            facts(spoken("s-tide01", json!("1970-01-01T00:00:00Z"))),
+            facts(spoken("s-tide01", json!(clock::text_of(now + 61_000)))),
         ];
         assert_eq!(
-            unsaid.map(|inputs| drawn(&inputs, "TIDE01").0),
+            unsaid,
             [(); 6].map(|()| owned(["Doing", "Spent Today", "Context", "Machine"])),
             "none said, words that are no time, nothing, a bare count, the moment 1970 \
              began, and a moment further ahead than a clock may run fast"
