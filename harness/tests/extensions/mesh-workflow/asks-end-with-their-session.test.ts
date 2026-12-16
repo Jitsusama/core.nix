@@ -173,6 +173,67 @@ describe("a session that asks its person something as it ends", () => {
 		expect(journey()).not.toContain(ASKED.said);
 	});
 
+	it("says its end was chosen, in the emptied presence and the last", async () => {
+		recorded();
+		const { emit, fire } = await startSession();
+		emit(SESSION_WANTS, HELD);
+		emit(SESSION_WANTS, ASKED);
+		expect(ownPresence()?.endChosen, "not while it runs").toBeUndefined();
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		const left = ownPresence();
+		expect(left?.ended, "it says it ended").toBeDefined();
+		expect(left?.endChosen, "and that the end was chosen").toBe(true);
+		expect(left?.wants?.said, "beside what still stands").toBe(ASKED.said);
+	});
+
+	it("says so at a chosen end that held nothing for its person", async () => {
+		recorded();
+		const { fire } = await startSession();
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		expect(ownPresence()?.endChosen).toBe(true);
+	});
+
+	it("says no chosen end where a signal, nobody or no record ended it", async () => {
+		const ends: (() => void)[] = [
+			() =>
+				recorded({
+					closedAt: "2026-12-16T18:00:00.000Z",
+					endReason: "signalled",
+				}),
+			() => {
+				recorded();
+				takeBackQuit(KEY_QUITS.command);
+			},
+			() => undefined,
+		];
+		for (const [at, end] of ends.entries()) {
+			const { emit, fire } = await startSession();
+			emit(SESSION_WANTS, HELD);
+			end();
+
+			await fire("session_shutdown", { reason: "quit" });
+
+			const left = ownPresence();
+			expect(left?.ended, `end ${at} says it ended`).toBeDefined();
+			expect(left?.endChosen, `end ${at} chose nothing`).toBeUndefined();
+			askQuit(KEY_QUITS.command);
+		}
+	});
+
+	it("says no chosen end through a reload, which carries the session on", async () => {
+		recorded();
+		const { emit, fire } = await startSession();
+		emit(SESSION_WANTS, HELD);
+
+		await fire("session_shutdown", { reason: "reload" });
+
+		expect(ownPresence()?.endChosen).toBeUndefined();
+	});
+
 	it("keeps the ask where nobody named the quit, as a held pi's unasked one", async () => {
 		onQuest();
 		recorded();
