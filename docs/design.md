@@ -3043,9 +3043,11 @@ launcher's own.
   the one it would choose first, half a line under what led to it, since
   it's the thing he may just agree to (E6N55C, 2026-12-16: "«I'd choose:
   …» stands FIRST, right under what led to it, then «Options:»"), then
-  each option on a line of its own where its session parts them with a
-  semicolon, a wrapped one hung by a rung so it doesn't blur into the
-  next, with no mark.
+  the options' label half a line under the choice, so the choice stands
+  alone, and each option on a line of its own where its session parts
+  them with a semicolon: begun with a capital, without the semicolon, a
+  wrapped one hung by a rung so it doesn't blur into the next, with no
+  mark.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,

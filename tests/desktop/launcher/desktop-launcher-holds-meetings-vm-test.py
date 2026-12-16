@@ -1465,8 +1465,8 @@ def options_said(shown: Json) -> None:
     """
     head, laid = shown["letter"], shown["letterLaid"]
     assert "so the other 140 wait.\nI'd choose: split it by the days" in head["led"], head
-    assert "stay true.\nOptions:\nfile it under the first trip" in head["led"], head
-    assert "took;\nfile it under both trips" in head["led"], head
+    assert "stay true.\nOptions:\nFile it under the first trip" in head["led"], head
+    assert "took\nFile it under both trips" in head["led"], head
     assert head["lines"] == laid["lines"], (head, laid)
     assert head["lines"] >= min(LEAST, head["whole"]), head
     assert head["cut"] == (head["lines"] < head["whole"]), head

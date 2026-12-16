@@ -7658,7 +7658,7 @@ ShellRoot {
             + "rows alone",
             [served, place.letter().led],
             ["Eleven name two trips.", "Eleven name two trips.\nI'd choose: the first trip.\n"
-                + "Options:\nthe first trip;\nboth trips."]);
+                + "Options:\nThe first trip\nBoth trips"]);
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
@@ -7727,7 +7727,8 @@ ShellRoot {
             + "and what happens otherwise in its head, naming nobody it holds up",
             [place.name, machine.map(row => row.name), machine[0].note, place.letter()],
             ["Battery", ["5% left", "Save Power"], "plug in to keep going",
-                { led: unplugged, left: "", stands: "", when: "", hung: [false], apart: 0 }]);
+                { led: unplugged, left: "", stands: "", when: "", hung: [false],
+                    apart: [false] }]);
         same("Return on it held still, saying what he can do is below",
             [machine[0].still, machine[0].stillWhy],
             [true, "nowhere to go for this \u00b7 what you can do is below"]);
@@ -7862,15 +7863,15 @@ ShellRoot {
             + `${long.slice(0, 150)};`;
         letterHead.most = 12;
         letterHead.says = Object.assign(says(listed),
-            { hung: [false, false, false, true], apart: 1 });
+            { hung: [false, false, false, true], apart: [false, true, true, false] });
         const lines = letterHead.drawn.lines;
         const stood = [letterHead.drawn.led, letterHead.drawn.cut, lines > 4, letterHead.tall,
             letterHead.sized.pad, letterHead.wholeLines];
         letterHead.most = 1;
-        same("lines its source begins each start a line, the one standing apart half a line "
-            + "under the one before; cut above that line, it takes no half line",
+        same("lines its source begins each start a line, those standing apart half a line "
+            + "under the one before; cut above them, it takes no half line",
             [stood, letterHead.drawn.lines, letterHead.drawn.cut, letterHead.tall],
-            [[listed, false, true, 3 * apart + (lines + 1) * pitch, 3 * apart, lines], 1, true,
+            [[listed, false, true, 4 * apart + (lines + 1) * pitch, 4 * apart, lines], 1, true,
                 2 * apart + 2 * pitch]);
         letterHead.most = 3;
         letterHead.says = null;

@@ -40,13 +40,12 @@ Item {
     readonly property int least: 3
 
     readonly property string led: String(says?.led ?? "")
-    // Which of its lines, as its source begins them, are hung: a wrapped
-    // one set in a rung, so an option doesn't blur into the next (E6N55C,
+    // Which of its lines, as its source begins them, stand half a line
+    // under the one before. And how far a hung line's wrapped lines are
+    // set in, a rung, so an option doesn't blur into the next (E6N55C,
     // 2026-12-16: "a wrapped one hung by two cells so it doesn't blur
-    // into the next; no mark"). And which line stands half a line under
-    // the one before, 0 for none.
-    readonly property var hung: says?.hung ?? []
-    readonly property int apart: Number(says?.apart ?? 0)
+    // into the next; no mark"); which are hung, `says.hung` tells (fit).
+    readonly property var apart: says?.apart ?? []
     readonly property real hang: Theme.space.rung.items
     // What stands in what led to it's place where its source left that
     // out, said in the launcher's own voice since the words are its own.
@@ -61,7 +60,7 @@ Item {
     // How many lines what led to it takes whole, at the width it's drawn
     // at and whatever room it's given (fit), and with it what the card
     // is laid by: the lines under those, the room over and under them
-    // all with the half line that parts what its session said apart, a
+    // all with the half lines that part what its session said apart, a
     // line's pitch and the fewest lines it's ever cut to. None of
     // them follows the height the card then takes, so the card's height
     // is settled once as a letter opens (Y2YBTS, 2026-12-16: "does not
@@ -70,7 +69,7 @@ Item {
     readonly property var sized: ({
             lines: letter.wholeLines,
             more: letter.standing ? 1 : 0,
-            pad: 2 * letter.room + (letter.apart > 0 ? letter.room : 0),
+            pad: (2 + letter.apart.filter(stands => stands === true).length) * letter.room,
             pitch: letter.pitch,
             least: letter.least
         })
@@ -81,14 +80,12 @@ Item {
     property string shown: ""
     readonly property bool cut: told && shown !== whole
     // The lines its source begins, as they're drawn: what each says,
-    // whether it's hung, which it is (`at`), the line of the head it
-    // starts on (`from`) and how many it takes (fit).
+    // whether it's hung, the line of the head it starts on (`from`), how
+    // many it takes and how many half lines stand over it (fit).
     property var begun: []
     readonly property int ledLines: begun.reduce((sum, line) => sum + line.lines, 0)
-    // Whether the line that stands apart is among those drawn, and the
-    // half line it then stands under.
-    readonly property bool parted: apart > 0 && begun.length > apart
-    readonly property real gap: parted ? room : 0
+    // The half lines among those drawn.
+    readonly property real gap: begun.length === 0 ? 0 : begun[begun.length - 1].over * room
     readonly property int lines: (told ? Math.max(1, ledLines) : 0) + (standing ? 1 : 0)
     // How tall it stands: nothing, with nothing to say.
     readonly property real tall: lines === 0 ? 0 : 2 * room + lines * pitch + gap
@@ -111,13 +108,19 @@ Item {
     // (Reading.js's mostFitting, which asks few of them). It says
     // whether it cut to the pile that gave it its words (`cuts`).
     function fit() {
+        // Read from what it says and not from the properties above, which
+        // may not have followed a change of it yet when this runs.
+        const hung = says?.hung ?? [];
+        const parted = says?.apart ?? [];
         const laid = text => {
             let from = 0;
+            let over = 0;
             return text.split("\n").map((said, at) => {
-                probe.hung = letter.hung[at] === true;
+                probe.hung = hung[at] === true;
                 probe.text = "";
                 probe.text = said;
-                const line = { said, at, from, hung: probe.hung,
+                over += parted[at] === true ? 1 : 0;
+                const line = { said, from, over, hung: probe.hung,
                     lines: Math.max(1, probe.lineCount) };
                 from += line.lines;
                 return line;
@@ -183,8 +186,8 @@ Item {
     }
 
     // The lines its source begins under the first, each on the line of
-    // the head it starts on, those from the one that stands apart half a
-    // line lower, a hung one's wrapped lines set in.
+    // the head it starts on, lower by the half lines that stand over it,
+    // a hung one's wrapped lines set in.
     Repeater {
         model: letter.told ? letter.begun.slice(1) : []
 
@@ -192,8 +195,7 @@ Item {
             id: line
             required property var modelData
             x: words.x
-            y: letter.room + modelData.from * letter.pitch
-                + (letter.parted && modelData.at >= letter.apart ? letter.room : 0)
+            y: letter.room + modelData.from * letter.pitch + modelData.over * letter.room
                 + letter.base - baselineOffset
             width: words.width
             text: modelData.said
