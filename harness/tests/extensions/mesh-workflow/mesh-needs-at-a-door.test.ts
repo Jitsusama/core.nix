@@ -29,6 +29,14 @@ import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
 
+/** That a need was lost in the words it always was, the node's program asked nothing. */
+function expectLostUnasked(said: string, asked: string): void {
+	expect(said).toMatch(
+		/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
+	);
+	expect(existsSync(asked), "the node's program was asked nothing").toBe(false);
+}
+
 describe("sending to a need on a worker machine", () => {
 	it("goes to the cell found at the door, and its kept line names the door", async () => {
 		peer("session-c", ["5HJZ8Z"], []);
@@ -119,13 +127,7 @@ describe("sending to a need where the node's own socket is the session's", () =>
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expect(said).toMatch(
-			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
-		);
-		expect(
-			existsSync(standIn.asked),
-			"the node's program was asked nothing",
-		).toBe(false);
+		expectLostUnasked(said, standIn.asked);
 	});
 
 	// The node's program asks the node's own socket wherever one stands,
@@ -142,12 +144,6 @@ describe("sending to a need where the node's own socket is the session's", () =>
 
 		const said = await askingNeed(tools, "Who keeps the fonts?", "fonts");
 
-		expect(said).toMatch(
-			/^Not sent: no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place\. Say it in other words/,
-		);
-		expect(
-			existsSync(standIn.asked),
-			"the node's program was asked nothing",
-		).toBe(false);
+		expectLostUnasked(said, standIn.asked);
 	});
 });

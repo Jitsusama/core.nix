@@ -20,6 +20,7 @@ import { needRead } from "../../../extensions/mesh-workflow/tools/need.ts";
 import {
 	type NeedStartAsked,
 	type NeedStarted,
+	type NeedStarting,
 	START_GRANTS_NOTHING,
 	startCellFor,
 	startSaid,
@@ -71,15 +72,15 @@ const keptLines = (): Record<string, unknown>[] =>
 		.split("\n")
 		.map((line) => JSON.parse(line));
 
+/** A start asked for the fonts' need from the reef, of `node`. */
+const startFonts = (node: { run: NeedStarting["run"] }): Promise<NeedStarted> =>
+	startCellFor(fonts(), { dir, cwd: "/work/reef", run: node.run });
+
 describe("starting a cell for a need", () => {
 	it("asks the node to sprout it as a worker's session does, naming no cell, with the need's words as its seed", async () => {
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({
 			went: "started",
@@ -172,11 +173,7 @@ describe("starting a cell for a need", () => {
 		});
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("begun");
 		expect(node.asked).toEqual([]);
@@ -214,11 +211,7 @@ describe("starting a cell for a need", () => {
 		mkdirSync(needStartsFile(dir, AT), { recursive: true });
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({
 			went: "unstarted",
@@ -240,11 +233,7 @@ describe("starting a cell for a need", () => {
 		}
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({ went: "held", by: "asker" });
 		expect(node.asked).toEqual([]);
@@ -256,11 +245,7 @@ describe("starting a cell for a need", () => {
 		});
 		const node = answering({ code: 1, stdout: refused, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("unstarted");
 		const [, last] = keptLines();
@@ -276,11 +261,7 @@ describe("starting a cell for a need", () => {
 			timedOut: true,
 		});
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("may-have");
 		expect(keptLines()[1]).toHaveProperty("mayHave");

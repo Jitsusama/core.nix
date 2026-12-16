@@ -33,12 +33,12 @@
  */
 
 import { createHash } from "node:crypto";
-import { readdirSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startWordsOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { userTextOf } from "../internal/session/driven.ts";
+import { forgetDayFiles } from "./need-route.ts";
 
 /**
  * The most cells one asker's needs may start in an hour. On 16 December
@@ -295,21 +295,7 @@ function lineOf(line: string): NeedStartLine | undefined {
  * before `before`, as the needs' own are let go (need-route.ts).
  */
 export function forgetNeedStarts(dir: string, before: number): void {
-	const folder = join(dir, "needs", "started");
-	let files: string[];
-	try {
-		files = readdirSync(folder);
-	} catch {
-		// No start kept yet: nothing to let go of.
-		return;
-	}
-	for (const file of files) {
-		const day = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(file)?.[1];
-		if (day === undefined) continue;
-		if (Date.parse(`${day}T00:00:00Z`) + DAY_MS <= before) {
-			rmSync(join(folder, file), { force: true });
-		}
-	}
+	forgetDayFiles(join(dir, "needs", "started"), before);
 }
 
 /** A need as the cell it starts is told of it. */

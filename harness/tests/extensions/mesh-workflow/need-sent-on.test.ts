@@ -224,6 +224,16 @@ describe("a cell a need reached that is not its work", () => {
 	});
 });
 
+/** That `word` was handed over as any message is, and nothing sent on for it. */
+async function expectLeftToItsAsker(
+	sent: Parameters<typeof handed>[0],
+	word: Parameters<typeof handed>[1],
+): Promise<void> {
+	await until("the word is handed over", () => handed(sent, word).length === 1);
+	expect(handed(sent, word)[0]?.message.content).not.toContain("The mesh,");
+	expect(ownSent()).toHaveLength(1);
+}
+
 describe("a need its taker says is not its work", () => {
 	/** The fixture's session with its need about a carry sent to a cell. */
 	async function asked(cells: object[], ties: object[]) {
@@ -319,12 +329,7 @@ describe("a need its taker says is not its work", () => {
 
 		const word = turnedAway(need, took);
 
-		await until(
-			"the word is handed over",
-			() => handed(sent, word).length === 1,
-		);
-		expect(handed(sent, word)[0]?.message.content).not.toContain("The mesh,");
-		expect(ownSent()).toHaveLength(1);
+		await expectLeftToItsAsker(sent, word);
 	});
 
 	it("is left as it is where the word comes from a cell it never went to", async () => {
@@ -336,12 +341,7 @@ describe("a need its taker says is not its work", () => {
 
 		const word = turnedAway(need, "J7XHQN");
 
-		await until(
-			"the word is handed over",
-			() => handed(sent, word).length === 1,
-		);
-		expect(handed(sent, word)[0]?.message.content).not.toContain("The mesh,");
-		expect(ownSent()).toHaveLength(1);
+		await expectLeftToItsAsker(sent, word);
 	});
 });
 

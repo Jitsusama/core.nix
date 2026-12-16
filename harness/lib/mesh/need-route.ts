@@ -1346,12 +1346,20 @@ function chainTo(
  * `before`, leaving anything else in the folder.
  */
 export function forgetNeeds(dir: string, before: number): void {
-	const folder = join(dir, "needs");
+	forgetDayFiles(join(dir, "needs"), before);
+}
+
+/**
+ * Lets go of the files in `folder` named for a UTC day that ended
+ * whole before `before`, leaving anything else there: how the needs'
+ * files and the files of the cells they started are both let go.
+ */
+export function forgetDayFiles(folder: string, before: number): void {
 	let files: string[];
 	try {
 		files = readdirSync(folder);
 	} catch {
-		// No needs kept yet: nothing to let go of.
+		// Nothing kept there yet: nothing to let go of.
 		return;
 	}
 	for (const file of files) {
