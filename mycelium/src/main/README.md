@@ -42,6 +42,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `node_awaited.rs`: how long a process a pinned key started waits
+  on this machine's node, and what says no node serves at a socket
+  yet.
 - `own_node.rs`: this machine's own node as `mycelium follow` asks
   it: which machine this is, how each machine's last take ended,
   and to take a build.

@@ -171,6 +171,9 @@ use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
+#[path = "main/node_awaited.rs"]
+mod node_awaited;
+use node_awaited::{REALM_AWAITED, unserved};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
@@ -5204,15 +5207,6 @@ fn kept_by_node(
     }
 }
 
-/// Whether `error` says no node serves at a socket yet: none stands
-/// there, or what stood there has gone.
-fn unserved(error: &io::Error) -> bool {
-    matches!(
-        error.kind(),
-        io::ErrorKind::NotFound | io::ErrorKind::ConnectionRefused
-    )
-}
-
 /// Runs this machine's end of a link over this process's own input and
 /// output, as SSH carries it, handing the starts the other end asks of
 /// this machine to its node at `socket`, which runs in its person's login
@@ -6553,16 +6547,6 @@ fn copies_dialling_in<'told>(
     }
     Some(name)
 }
-
-/// How long a dialled link waits for this machine's node to settle its
-/// realm, and how often it looks: under the thirty seconds its dialler
-/// waits on a hello, which began before SSH connected, so a link that
-/// joins in time is heard.
-const REALM_AWAITED: (std::time::Duration, std::time::Duration) = (
-    std::time::Duration::from_secs(20),
-    std::time::Duration::from_millis(250),
-);
-const _: () = assert!(REALM_AWAITED.0.as_secs() < link::dial::HELLO_WITHIN.as_secs());
 
 /// Opens the realm's store for a dialled link. A link is let in under a
 /// key that pins its realm, so it joins only the realm this machine's node
