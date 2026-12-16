@@ -1794,6 +1794,8 @@ mod tests {
     use crate::store::memory::Memory;
 
     mod left_out;
+    mod looked_anew;
+    mod looked_once;
     mod marked;
     mod parked;
     mod sensed_by;
