@@ -212,7 +212,10 @@ in
           kind = "installs";
           roots = checkouts;
         };
-        workspaces = lib.mkDefault {
+        # Each key is a default of its own, so a machine says one more,
+        # as how long a quest keeps its tmp/ (`temp_keeps`), without
+        # saying the source again.
+        workspaces = lib.mapAttrs (_: lib.mkDefault) {
           kind = "workspaces";
           path = harness.workspaces;
           inherit (harness) quests;

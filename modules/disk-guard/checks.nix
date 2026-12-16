@@ -475,6 +475,29 @@
         && alone == [ (builtins.head shared) ]
       );
 
+  # A machine says how long a quest keeps its tmp/ in one line, and the
+  # account's workspaces source stays whole around it. The source was one
+  # default, which a line said of it replaced: its kind and its folders
+  # were gone, and the guard refused the config it was given.
+  disk-guard-takes-one-term-of-a-quests-source =
+    let
+      said = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.users.someone.jitsusama.disk-guard.settings.sources.workspaces.temp_keeps = "2d";
+        }
+      ]);
+      source = home: home.jitsusama.disk-guard.settings.sources.workspaces;
+      plain = source (account workstation);
+    in
+    holds "disk-guard-takes-one-term-of-a-quests-source"
+      "A machine that says how long a quest keeps its tmp/ loses the rest of its workspaces source, or the term it said."
+      (
+        !(plain ? temp_keeps)
+        && plain.kind == "workspaces"
+        && source said == plain // { temp_keeps = "2d"; }
+      );
+
   # The marks the guard reads as a carry's are the going mark mycelium's
   # carry writes and the done file a session writes, and a machine's
   # folder of handovers goes by the name its writers give it: a session

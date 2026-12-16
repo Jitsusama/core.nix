@@ -519,6 +519,9 @@ parts live; it does not name every file.
   is nearly full and six hours once it's critically full, unless a process
   works in it: a quest at work may come back for what it left, but on one
   laptop those folders held 124 GiB, a quarter of it a week unwritten.
+  The week is its source's `temp_keeps`: a machine held to more free room
+  says a shorter term, never under an hour, and no band then waits longer
+  than it says.
   What such a quest keeps beside its `tmp/`, its labs, clones and runs,
   dated by the later of its writes and what was last heard opened in it,
   goes the same way after a week, two days once the disk is nearly full
@@ -554,7 +557,8 @@ parts live; it does not name every file.
   could hold, and that is left so, since the next build makes again what
   it takes. A quest a live session works on keeps all it left beside
   `tmp/`, and in
-  `tmp/` what it wrote within two days awake: on 16 November a laptop's
+  `tmp/` what it wrote within two days awake, or its source's
+  `live_temp_keeps` where that says another term: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in
   it, however deep, a live quest's `tmp/` entry goes by the same windows,
