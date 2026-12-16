@@ -188,7 +188,7 @@ describe("a World build on the person's machine", () => {
 
 		expect(session.warned).toHaveLength(1);
 		expect(session.warned[0]).toMatch(
-			/^warning: No World build and no elsewhere run is refused on this machine: /u,
+			/^warning: No World build is refused on this machine: /u,
 		);
 		expect(session.warned[0]).toContain("isn't in the shape read");
 	});

@@ -4,6 +4,12 @@ The tests of `../runs_dialled.rs` kept apart from it, each a module
 of it. That file holds a run a worker asks of the machine that
 dialled it; this folder holds what else such a worker asks there.
 
+- `asked_on.rs`: where a run says it was asked. One handed on for
+  a worker says that worker, the machine the link proved, whatever
+  the worker said of itself. The machine a run reaches keeps where
+  the machine that sent it says it was asked beside the machine its
+  link proved, only in a machine's name's shape, and keeps none of a
+  run asked here.
 - `lanes.rs`: the lanes a worker sprouts on the machine that dialled
   it, held to four at once for each worker where a person works.
   With four of its lanes running a fifth is refused whole and handed

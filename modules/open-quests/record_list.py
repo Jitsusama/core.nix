@@ -118,8 +118,10 @@ def plain(value: object) -> str:
 
 
 def counted(count: int, noun: str) -> str:
-    """Say a count with its noun, in the singular for one."""
-    return f"{count} {noun}" if count == 1 else f"{count} {noun}s"
+    """Say a count with its noun, in the singular for one; more than one hypha are hyphae."""
+    if count == 1:
+        return f"{count} {noun}"
+    return f"{count} {noun}e" if noun.endswith("hypha") else f"{count} {noun}s"
 
 
 def raw(path: pathlib.Path, most: int) -> bytes:
@@ -166,7 +168,9 @@ def part(folder: pathlib.Path, named: object, counts: str) -> list[Json]:
         raise UnwrittenError(why)
     lines = parsed(holds, name)
     if not isinstance(lines, list) or len(lines) != named.get(counts):
-        why = f"{name} holds other than the {counts} the list's index counts"
+        # The index counts them under `quests`, a field as it was written; they are said as hyphae.
+        said = "hyphae" if counts == "quests" else counts
+        why = f"{name} holds other than the {said} the list's index counts"
         raise UnwrittenError(why)
     return [line for line in lines if isinstance(line, dict)]
 
@@ -238,7 +242,7 @@ def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
         )
         raise UnwrittenError(why)
     if not isinstance(left, dict):
-        why = f"{INDEX} names no list of the quests that ended"
+        why = f"{INDEX} names no list of the hyphae that ended"
         raise UnwrittenError(why)
     lines, short = None, {}
     if isinstance(said, dict) and said.get("there") is True:
@@ -336,7 +340,7 @@ def words(path: pathlib.Path | None) -> tuple[dict[str, Json], str]:
     kept = parsed(raw(path, MOST_WORDS), path.name)
     quests = kept.get("quests") if isinstance(kept, dict) else None
     if not isinstance(quests, dict):
-        why = f"{path.name} holds what was said of quests in no shape this reads"
+        why = f"{path.name} holds what was said of hyphae in no shape this reads"
         raise UnwrittenError(why)
     said = {
         quest: word
@@ -344,5 +348,5 @@ def words(path: pathlib.Path | None) -> tuple[dict[str, Json], str]:
         if its_quest(quest) and isinstance(word, dict) and isinstance(word.get("as"), str)
     }
     out = len(quests) - len(said)
-    left_out = f"{counted(out, 'word')} said of quests left out, in no shape this reads."
+    left_out = f"{counted(out, 'word')} said of hyphae left out, in no shape this reads."
     return said, left_out if out else ""

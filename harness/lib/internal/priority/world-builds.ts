@@ -284,11 +284,10 @@ export interface OwnMachineWhere {
  * (WCJQSG f5de2af0, e6d4cd5d). Nothing there is exempt: the
  * integration cell's capped evaluation is of the machine's own system,
  * and its builds run inside scripts a unit starts, which this never
- * reads (16V6F4, 4 December). An `elsewhere run` that would stay is
- * refused on the same machine (`elsewhere-here.ts`). The package holds
- * no machine's name, so a machine told none sends nothing away: it
- * can't tell it is the person's own. The two names are compared as
- * the config's reader compares them, a label's case apart.
+ * reads (16V6F4, 4 December). The package holds no machine's name, so
+ * a machine told none sends nothing away: it can't tell it is the
+ * person's own. The two names are compared as the config's reader
+ * compares them, a label's case apart.
  */
 export function sendsBuildsAway(where: OwnMachineWhere): boolean {
 	return isOwnMachine(where.machine, where.ownMachine);
