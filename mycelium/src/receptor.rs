@@ -2121,4 +2121,62 @@ mod tests {
             .collect();
         assert_eq!(left, ["slack.json"], "a staged name was left");
     }
+
+    /// Placing a file whole, as every receptor writes.
+    mod placed_whole {
+        use std::fs;
+        use std::os::unix::fs::MetadataExt as _;
+        use std::path::Path;
+
+        use crate::receptor::placed;
+
+        const STEM: &str = ".refs.items.json";
+        const NAME: &str = "refs.items.json";
+
+        /// The inode and the bytes of [`NAME`] in `folder`, never through
+        /// a link.
+        fn standing(folder: &Path) -> (u64, Vec<u8>) {
+            let path = folder.join(NAME);
+            let inode = fs::symlink_metadata(&path).expect("stands").ino();
+            (inode, fs::read(&path).expect("read"))
+        }
+
+        // A receptor writes its items whole at each round, so one that read
+        // nothing new rewrote the same bytes every half minute, wearing the
+        // disk by megabytes a minute.
+        #[test]
+        fn only_bytes_the_file_does_not_already_hold_are_written() {
+            let state = tempfile::tempdir().expect("a folder");
+            let opened = crate::receptor::owned(state.path()).expect("opened");
+            placed(&opened, STEM, NAME, b"[1]").expect("written");
+            let (was, _) = standing(state.path());
+
+            placed(&opened, STEM, NAME, b"[1]").expect("kept");
+            assert_eq!(
+                standing(state.path()),
+                (was, b"[1]".to_vec()),
+                "the file that held those bytes left as it stood, never staged anew"
+            );
+
+            placed(&opened, STEM, NAME, b"[2]").expect("written");
+            assert_eq!(
+                standing(state.path()).1,
+                b"[2]".to_vec(),
+                "a change its length doesn't show written all the same"
+            );
+
+            let elsewhere = state.path().join("elsewhere");
+            fs::write(&elsewhere, b"[3]").expect("written");
+            fs::remove_file(state.path().join(NAME)).expect("removed");
+            std::os::unix::fs::symlink(&elsewhere, state.path().join(NAME)).expect("linked");
+            placed(&opened, STEM, NAME, b"[3]").expect("written");
+            assert!(
+                fs::symlink_metadata(state.path().join(NAME))
+                    .expect("stands")
+                    .file_type()
+                    .is_file(),
+                "a link to those bytes, read never through, replaced by a file of its own"
+            );
+        }
+    }
 }
