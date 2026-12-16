@@ -187,8 +187,9 @@ pub fn run(words: Option<crate::home::words::Words>) -> Result<(), String> {
         if let Some(said) = &met.said {
             eprintln!("{said}");
         }
-        // Stamped first, so an act ending while the TVs are asked outlasts this round.
-        let (tvs_asked, televisions) = (time::now(), tvs.ask(&heard, &at_home, met.away));
+        // Stamped before the TVs are asked, so an act ending while they are outlasts this round.
+        let tvs_asked = Instant::now();
+        let televisions = tvs.ask(&heard, &at_home, met.away);
         let thermostats = heard::ask(
             &mut accessories,
             heard.as_ref().ok(),

@@ -1845,6 +1845,18 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				: eachIdleSnapshot(live, {
 						...choice,
 						most: share - given,
+						// Said as an ended tree pi's git won't run in is: kept, with
+						// the refusal's kind on the line, never in silence.
+						refused: (tree, said) => {
+							outcome.kept.push({
+								path: tree.path,
+								why: unreadWhy("refused", undefined),
+							});
+							outcome.gitWouldntRun = [
+								...(outcome.gitWouldntRun ?? []),
+								{ path: tree.path, said },
+							];
+						},
 					})) {
 				if (before && !past()) await deps.betweenIdleTakes?.();
 				if (past()) {

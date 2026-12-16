@@ -36,6 +36,9 @@
 //! Known, and the price of asking Google nothing: a meeting made more
 //! than seven days out is no move when it is made, and a round is told
 //! of a change no sooner than the daemon's own look, a minute or so.
+//!
+//! What cells sense of the mail is made beside this, the same way
+//! (sense/mail.rs).
 
 use std::collections::BTreeMap;
 
@@ -43,6 +46,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 use crate::calendar::Answer;
+
+pub mod mail;
 
 /// The source, as its units open.
 pub const SOURCE: &str = "calendar";
