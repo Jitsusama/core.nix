@@ -5,7 +5,8 @@
  *
  * A cell that lacks context (who holds a thing, why it is so, where it
  * stands) can find it by the records cells leave (`mesh_recall`, and a
- * need no live cell holds, lib/mesh/recall-kept.ts), or ask a cell it
+ * need no live cell holds or one word alone found a cell for,
+ * lib/mesh/recall-kept.ts), or ask a cell it
  * already knows: its orchestrator, the person's steward, or whichever
  * cell everyone asks. The first leaves a line in the day's recalls;
  * the second is a question on the mesh. This holds the two against
@@ -269,7 +270,7 @@ export function formatContext(day: string, count: ContextCount): string {
 		"",
 		`Needs put to the network: ${count.needs}; a live cell was found for ${count.needsFound}, ${count.needsByOneWord} of them by one shared word alone; lost ${count.needs - count.needsFound}.`,
 		"",
-		`Recalls: ${count.recalls} askings of ${count.recallsSaid} said, ${count.recallsByNeed} by a need no live cell held; a record held ${count.held}, ${count.heldByEnded} of them only in what ended cells left; the asker then asked a cell it named ${count.thenAsked}${within(count.thenHalf)} of the recall; no record held ${count.recalls - count.held}.`,
+		`Recalls: ${count.recalls} askings of ${count.recallsSaid} said, ${count.recallsByNeed} by a need (lost, or sent by one word alone); a record held ${count.held}, ${count.heldByEnded} of them only in what ended cells left; the asker then asked a cell it named ${count.thenAsked}${within(count.thenHalf)} of the recall; no record held ${count.recalls - count.held}.`,
 		"",
 		`Known wrong: one machine's mesh, which keeps what its own cells sent and heard. Context is told by a few cues in a question's words, so it counts some that ask for no context and misses those asked otherwise. A hub is a cell above the asker by the asker's presence as it stands now, or one that ${HUB_ASKERS} or more cells asked by address that day. A record that held a need's words is counted as found whether or not it answered it.`,
 		"",
