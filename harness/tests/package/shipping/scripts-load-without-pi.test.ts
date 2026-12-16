@@ -41,6 +41,7 @@ function bindsPi(file: string): boolean {
  */
 const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
+	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
 	"scripts/declared-called.ts": () =>
