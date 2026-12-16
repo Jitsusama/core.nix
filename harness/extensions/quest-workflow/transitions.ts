@@ -39,6 +39,7 @@ import { askSigning } from "../../lib/internal/session/signing.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { logOf } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -495,7 +496,10 @@ async function dispatch(
 		case "budget-sweep":
 			return budgetSweep(state, ctx, params, signal);
 		case "mission":
-			return mission(state, params);
+			return mission(state, params, {
+				session: currentSessionId(ctx, undefined),
+				log: logOf(ctx),
+			});
 		case "orchestrate":
 			return orchestrate(state, params, true);
 		case "unorchestrate":

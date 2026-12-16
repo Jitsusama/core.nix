@@ -202,6 +202,25 @@ describe("the records holding a need's words", () => {
 		).not.toContain("elsewhere");
 	});
 
+	it("lists no folder of documents or journey days that is a link", async () => {
+		wrote(`${KESTREL}/README.md`, README);
+		wrote("outside/kept.md", "- **2026-12-01**: The repack, said elsewhere.\n");
+		symlinkSync(join(quests, "outside"), join(quests, KESTREL, "plans"));
+		symlinkSync(join(quests, "outside"), join(quests, KESTREL, "attachments"));
+		mkdirSync(join(quests, "outside", "journey"));
+		wrote(
+			"outside/journey/2026-12-02.md",
+			"- **2026-12-02**: The repack, said elsewhere again.\n",
+		);
+
+		const read = await recordsHolding(quests, ["repack"]);
+
+		expect(read.read).toBe(1);
+		expect(
+			read.records[0]?.lines.map((line) => line.text).join("\n"),
+		).not.toContain("elsewhere");
+	});
+
 	it("reads nothing where the folder is missing", async () => {
 		expect(await recordsHolding(join(quests, "none"), ["repack"])).toEqual({
 			records: [],
