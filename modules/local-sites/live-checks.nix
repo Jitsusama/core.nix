@@ -455,7 +455,7 @@ onLinux {
   # The home page, built on the theme's own web kit as a machine builds it,
   # read in headless Chromium through the server beside a stand-in net
   # (modules/net/home-site/tests/home-reads-live-test.py): live with a row
-  # for each thermostat and TV, a device opened in place to its controls and
+  # for each thermostat, TV and game console, one opened in place to its controls and
   # a control to its values' lines, a line copied on a press, each device's
   # way to the network page, an address opening a device and following the
   # one open, the skill's page checks and probes at two widths in both
