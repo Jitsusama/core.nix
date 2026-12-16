@@ -114,6 +114,9 @@ Singleton {
     }
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)
+    // What its notice says of how it stands, by hint (Calendar.js's
+    // stands): whether he's in it with others, and whether it has begun.
+    readonly property var stands: Said.stands(wanting, now)
 
     // A meeting's row where the google daemon serves none, as between its
     // meetings and its rows arriving, or for a meeting held that Calendar's

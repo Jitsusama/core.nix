@@ -9,7 +9,8 @@ What `../biddings.rs` keeps apart from itself:
   bidding an end takes, how long one may be, how many wait on the
   node and what is said of one let go, the asking of the node for
   each in the order told with the count of those it keeps none of,
-  and a link run whole that hears one from a proven machine, a
-  worker, a machine no key proved, a machine this one made, one past
-  its bound and over a link its node doesn't keep.
-- `tests/`: more of that module, the link run whole that tells one.
+  and how a link is run whole.
+- `tests/`: more of that module: in `heard.rs` a link run whole that
+  hears one from a proven machine, a worker, a machine no key proved,
+  a machine this one made and over a link the other machine dialled;
+  in `told.rs` the link run whole that tells one.

@@ -23,7 +23,10 @@
 // attending), whichever meeting is the one told, since nobody waits on
 // him in one he was only invited to or holds alone. Its letter and
 // the puppy are the margin's, which Do Not Disturb hushes no more than
-// it does For You's.
+// it does For You's. Its notice says whether he's in it with others and
+// whether it has begun (Calendar.js's stands), so the notices daemon can
+// say which of his four kinds it is: what needs him once both hold, and
+// important until then.
 import qs
 import QtQuick
 
@@ -41,6 +44,7 @@ Piece {
     waited: Calendar.awaited(Options.notices.cards)
     arrives: Calendar.telling !== "" && !Calendar.toldElsewhere(meeting, Notices.history)
     telling: Calendar.telling
+    says: Calendar.stands
     withdraws: true
     app: "Calendar"
     hue: "person"

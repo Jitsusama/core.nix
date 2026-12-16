@@ -3805,6 +3805,45 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A meeting's notice says which of his four kinds it is**
+  (2026-12-16, under the same word of Joel's as the entries below:
+  "let's build it and iterate as we go along"). The entry below on
+  his four kinds left the calendar's notice without one, since the
+  notices daemon couldn't tell whether others are in the meeting or
+  whether it had begun. The shell's piece knows both
+  (`Starting.qml`), and now says them on its notice as two hints, a
+  yes or a no each: `x-meeting-others`, that he said he'd come or
+  might, or holds it with somebody else asked, and `x-meeting-begun`,
+  from its start. The daemon judges the calendar's notice by them,
+  and no other sender's (`senders.json`'s `meetings`), so nothing
+  else becomes what needs him by saying the same: one he's in with
+  others that has begun is `needs`, since the people in it are
+  waiting on him; any other told of is `important`, a reminder
+  before its start, an invitation he hasn't answered and one he
+  holds alone,
+  since nobody is stuck, but he asked to be reminded, and his own
+  block must not sink under channels. It's said again as it starts,
+  so a reminder that was important turns to what needs him then. A
+  piece says such things as `says` (`Piece.qml`), each riding on its
+  notice as a hint (`Arrivals.qml`) and counted among its words, so
+  one that changes while its card is open is said again in place.
+  The notice's words now come after `--`, so a meeting named with a
+  dash first is read as its name and can't say a hint over the
+  piece's own. A calendar notice that says neither hint as a yes or
+  a no, and a call's, still say no kind. No sound moves: a meeting
+  starting rings nothing yet. Known wrong: the notice tells of the
+  first meeting to start, so one he said yes to that starts with an
+  invitation left unanswered, or up to five minutes after it, is
+  told as that invitation and is important, or not told at all once
+  he put its card away, though the puppy comes for it; anybody who
+  can invite him can cause that; where another notice told him of
+  the meeting first, as Calendar's own page in the browser does, the
+  shell's is withheld and the browser's, which says nothing of how
+  it stands, is none; an answer he gives once its card is put away
+  changes nothing until it's next said; no check loads the meeting's
+  piece, so that it hands the two hints on is read, not run; and
+  nothing sends a notice for an invitation as it comes or for a
+  changed meeting, so neither has a row.
 - **What Joel set in Slack is read from Slack, so nobody types his
   names or his channels** (2026-12-15, Joel asking why channel names
   were typed into a list at all, under the same word of his as the
@@ -3893,9 +3932,11 @@ What each studio round settled, newest first, with the reason.
   a lighter one than it took from an unread one whose place it took.
   Four sorts say no kind, and the shell goes on
   placing them as it did: its own that For You lists as what they
-  ask, a session's question and a want; the calendar's and a call's
-  (`senders.json`'s `unsaid`), since `none` would file a meeting he
-  is due in, or a call ringing for him, under History; any notice
+  ask, a session's question and a want; a call's (`senders.json`'s
+  `unsaid`), and the calendar's where it doesn't say how its meeting
+  stands, as the entry above has it say, since `none` would file a
+  meeting he is due in, or a call ringing for him, under History; any
+  notice
   kept from before; and one kept with a kind this build doesn't
   know, as a later build may write, which reads as none said where
   failing on it would set the whole history aside. The glossary's
@@ -3906,11 +3947,8 @@ What each studio round settled, newest first, with the reason.
   something of him, as the one to sign in to a network does, is
   `none`; a notice said again in place forgets a heavier kind it
   took from one whose place it took, which none of the senders that
-  say one again do; the calendar's notice
-  can't say whether others are in the meeting or whether it has
-  begun, which the shell's own piece knows (`Starting.qml`) and is
-  to say as hints on it, and nothing sends a notice for an
-  invitation or a changed meeting; and mail's own notice comes
+  say one again do; nothing sends a notice for an invitation or a
+  changed meeting; and mail's own notice comes
   signed by the browser, so here it is one of the rest, and mail's
   kind is the Google daemon's to say of its own rows, whose query
   holds the important mark.

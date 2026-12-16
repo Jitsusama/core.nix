@@ -87,7 +87,7 @@
 //! - `network_page`: one network's page, part by part.
 //! - `machines_place`: the place Machines, this one first, the idle folded.
 //! - `machine_page`: one machine's page, part by part.
-//! - `health`: the place Health, nine checks, each by its source's judgement.
+//! - `health`: the place Health, ten checks, each by its source's judgement.
 //! - `signs`: what Health reads of what other programs already judge.
 //! - `spend_beat`: spend-watch's collection, shown only while its watch runs.
 //! - `rent`: what the machines rented for the work cost, as spend-watch

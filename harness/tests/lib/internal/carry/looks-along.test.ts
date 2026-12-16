@@ -549,6 +549,49 @@ describe("a carried session's standing looks, where it lands", () => {
 		expect(looksIn(here)).toEqual([second]);
 	});
 
+	it("keep the notice kind its session said of one that asks nothing back", async () => {
+		const { there, here } = folders();
+		const shown = pointAt(
+			there,
+			{
+				kind: "pr",
+				target: "https://github.com/owner/repo/pull/8",
+				title: "Change 8",
+				why: "",
+				ask: "",
+				happened: "Every session runs on the new bar from tonight.",
+				matters: "You will meet it at your next line.",
+				act: "Just See",
+				noticeKind: "important",
+			},
+			{ session: SESSION, quest: QUEST, address: sessionAddress(SESSION) },
+			new Date(T0),
+		);
+		const { from } = await carriedLooking([shown]);
+
+		await arriveKeeping(from, here);
+
+		expect(shown.noticeKind, "said where it left").toBe("important");
+		expect(looksIn(here)).toEqual([shown]);
+	});
+
+	it("keep no notice kind beside choices, and pass over one no session may say", async () => {
+		const { there, here } = folders();
+		const asked = pointed(there, 1);
+		const { from } = await carriedLooking([
+			{ ...asked, noticeKind: "important" },
+			{ ...pointed(there, 2), noticeKind: "needs" },
+		]);
+		const left: string[] = [];
+
+		await arriveKeeping(from, here, left);
+
+		expect(looksIn(here)).toEqual([asked]);
+		expect(left).toEqual([
+			`Of the 2 looks its done file says session ${SESSION} has standing on its person's list, 1 is kept here and 1 is not: 1 read as no standing look of its own that a list here could open. ${STAYS}`,
+		]);
+	});
+
 	it("pass over one that says more than a look may", async () => {
 		const { there, here } = folders();
 		const kept = pointed(there, 1);
