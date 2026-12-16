@@ -1,0 +1,184 @@
+/**
+ * A finished call is read for a pain by rule: refused, failed or
+ * neither, and known again by a signature that leaves out whatever
+ * differs from one call to the next. The seeded cases are answers a
+ * cloud machine's sessions were given between 7 and 16 December 2026.
+ */
+
+import { describe, expect, it } from "vitest";
+import {
+	type EndedCall,
+	painOf,
+	SIGN,
+	signatureWords,
+} from "../../../../lib/internal/pain/met.ts";
+
+/** A call that ran and answered `text` with no error. */
+const answered = (tool: string, text: string): EndedCall => ({
+	tool,
+	isError: false,
+	ran: true,
+	text,
+});
+
+/** A call that ran and answered `text` as an error. */
+const errored = (tool: string, text: string): EndedCall => ({
+	...answered(tool, text),
+	isError: true,
+});
+
+/** A call stopped before it ran, answered `text`. */
+const stopped = (tool: string, text: string): EndedCall => ({
+	...errored(tool, text),
+	ran: false,
+});
+
+describe("what a finished call comes to", () => {
+	it("reads an answer that opens with the mark for no as refused", () => {
+		const met = painOf(
+			answered(
+				"review_offer",
+				"⊘ This pull request body is not yet in the shape the github-pr-format skill\nsets for a reader who will not open the diff.",
+			),
+		);
+
+		expect(met).toMatchObject({
+			kind: "refused",
+			tool: "review_offer",
+			words: "⊘ This pull request body is",
+		});
+		expect(met?.sign).toMatch(SIGN);
+	});
+
+	it("reads what the mesh and the leases say of a thing not done as refused", () => {
+		expect(
+			painOf(
+				answered(
+					"mesh_send",
+					"Not sent: no node answered to say which cell works on it.",
+				),
+			)?.kind,
+		).toBe("refused");
+		expect(
+			painOf(
+				errored(
+					"edit",
+					"Not changed yet: ZB7WW3 (since 14:20, working on D23) is changing core:areas/a.txt.",
+				),
+			)?.kind,
+		).toBe("refused");
+	});
+
+	it("reads a call a guard stopped before it ran as refused", () => {
+		expect(
+			painOf(
+				stopped(
+					"bash",
+					"A sleep of 120 s holds this session and hears nothing meanwhile.",
+				),
+			),
+		).toMatchObject({ kind: "refused", words: "A sleep of N s holds" });
+	});
+
+	it("reads a tool that ran and answered with an error as failed", () => {
+		expect(
+			painOf(
+				errored(
+					"grokt_bulk_search",
+					"The Tool Gateway is not reachable: no Tool Gateway token is lent in /run/lent now.",
+				),
+			),
+		).toMatchObject({
+			kind: "failed",
+			words: "The Tool Gateway is not reachable:",
+		});
+	});
+
+	it("leaves an error that is the work's own answer", () => {
+		expect(painOf(errored("bash", "1 test failed"))).toBeUndefined();
+		expect(painOf(errored("codemode", "Script failed"))).toBeUndefined();
+		expect(
+			painOf(errored("edit", "Could not find edits[0] in /a/b.ts.")),
+		).toBeUndefined();
+		expect(
+			painOf(errored("read", "ENOENT: no such file or directory")),
+		).toBeUndefined();
+	});
+
+	it("leaves a call that went as asked", () => {
+		expect(painOf(answered("bash", "ok"))).toBeUndefined();
+		expect(
+			painOf(answered("mesh_send", "Sent as Q7BIQQ: 05:47 [428c19fc]")),
+		).toBeUndefined();
+	});
+
+	it("leaves a call the person stopped", () => {
+		expect(painOf(stopped("bash", "Operation aborted"))).toBeUndefined();
+		expect(painOf(errored("subagent", "Operation aborted"))).toBeUndefined();
+	});
+
+	it("leaves a finding dismissed as asked, though it opens with the mark", () => {
+		expect(
+			painOf(
+				answered("review_draft", "⊘ F40 dismissed, and left out of the draft."),
+			),
+		).toBeUndefined();
+	});
+
+	it("leaves a tool whose name is none", () => {
+		expect(painOf(stopped("", "Tool  not found"))).toBeUndefined();
+		expect(painOf(stopped("x".repeat(81), "Tool not found"))).toBeUndefined();
+	});
+});
+
+describe("a pain's signature", () => {
+	it("is the same for the same refusal of another call", () => {
+		const one = painOf(
+			errored(
+				"edit",
+				"Not changed yet: ZB7WW3 (since 14:20, working on D23 for XP2B6K) is changing core:areas/a.txt.",
+			),
+		);
+		const other = painOf(
+			errored(
+				"edit",
+				"Not changed yet: 6ACV94 (since 09:05, working on the fence's memory) is changing core.nix:harness/lib/b.ts.",
+			),
+		);
+
+		expect(one?.words).toBe("Not changed yet: A (since N:N,");
+		expect(other?.sign).toBe(one?.sign);
+	});
+
+	it("differs by tool and by kind", () => {
+		const text = "The Tool Gateway is not reachable: no token is lent.";
+
+		expect(painOf(errored("grokt_search_code", text))?.sign).not.toBe(
+			painOf(errored("grokt_bulk_search", text))?.sign,
+		);
+		expect(painOf(stopped("grokt_search_code", text))?.sign).not.toBe(
+			painOf(errored("grokt_search_code", text))?.sign,
+		);
+	});
+
+	it("keeps nothing a call quoted, named by path or numbered", () => {
+		expect(
+			signatureWords(
+				'⊘ Tree expand failed: Zone "//libraries/javascript/ui" isn\'t a path inside World',
+			),
+		).toBe("⊘ Tree expand failed: Zone Q");
+		expect(
+			signatureWords("⊘ No tree called /srv/trees/s-a02cdc210995: x"),
+		).toBe("⊘ No tree called P x");
+		expect(signatureWords("⊘ «his words» at 480496613b held 12 times")).toBe(
+			"⊘ Q at H held N",
+		);
+	});
+
+	it("reads the first line that says anything, and no control character", () => {
+		expect(
+			signatureWords("\n\n  Blocked:\t--amend is\u0007 not allowed."),
+		).toBe("Blocked: --amend is not allowed.");
+		expect(signatureWords("")).toBe("");
+	});
+});

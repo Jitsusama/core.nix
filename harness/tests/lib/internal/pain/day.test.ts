@@ -1,0 +1,132 @@
+/**
+ * One UTC day of a machine's pains, counted from its file and its
+ * marks: what was met, what went sore, and how much of that the
+ * session that met it put to the network, in how many minutes.
+ */
+
+import { describe, expect, it } from "vitest";
+import { painDay } from "../../../../lib/internal/pain/day.ts";
+import { keepPain } from "../../../../lib/internal/pain/kept.ts";
+import { signOf } from "../../../../lib/internal/pain/met.ts";
+import {
+	countPain,
+	painPut,
+	tellingBack,
+} from "../../../../lib/internal/pain/sore.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
+import { BODY_SIGN, BODY_WORDS, pain } from "../../../support/pain-scratch.ts";
+
+const folder = scratchFolder("pain-day-");
+
+const GATEWAY_WORDS = "The Tool Gateway is not reachable:";
+const GATEWAY_SIGN = signOf("failed", "search", GATEWAY_WORDS);
+
+/** The second seeded pain, a tool that failed, met `hoursAgo` before noon. */
+const gateway = (hoursAgo: number, session: string) =>
+	pain(hoursAgo, {
+		kind: "failed",
+		tool: "search",
+		words: GATEWAY_WORDS,
+		sign: GATEWAY_SIGN,
+		session,
+	});
+
+describe("a day of a machine's pains", () => {
+	it("counts what was met, what went sore and what was put", async () => {
+		// The day before: read by no count of the 16th.
+		await keepPain(folder(), pain(20));
+		for (const hoursAgo of [5, 4, 3, 2]) {
+			await keepPain(folder(), pain(hoursAgo, { session: "session-b" }));
+		}
+		await countPain(folder(), pain(0), true);
+		await painPut(folder(), BODY_SIGN, {
+			at: "2026-12-16T12:03:00.000Z",
+			session: "session-a",
+			to: ["PPXNM0"],
+		});
+		for (const hoursAgo of [4, 3.5, 3, 2.5]) {
+			await keepPain(folder(), gateway(hoursAgo, "session-c"));
+		}
+		await countPain(folder(), gateway(1, "session-d"), true);
+		await tellingBack(folder(), GATEWAY_SIGN, "session-d");
+
+		expect(await painDay(folder(), "2026-12-16")).toEqual({
+			day: "2026-12-16",
+			met: 10,
+			refused: 5,
+			failed: 5,
+			sessions: 4,
+			signatures: 2,
+			kinds: [
+				{
+					sign: GATEWAY_SIGN,
+					kind: "failed",
+					tool: "search",
+					words: GATEWAY_WORDS,
+					met: 5,
+					sessions: 2,
+				},
+				{
+					sign: BODY_SIGN,
+					kind: "refused",
+					tool: "review_offer",
+					words: BODY_WORDS,
+					met: 5,
+					sessions: 2,
+				},
+			].sort((a, b) => a.sign.localeCompare(b.sign)),
+			found: [
+				{
+					sign: GATEWAY_SIGN,
+					tool: "search",
+					words: GATEWAY_WORDS,
+					since: "2026-12-16T08:00:00.000Z",
+					soreAt: "2026-12-16T11:00:00.000Z",
+					told: 1,
+				},
+				{
+					sign: BODY_SIGN,
+					tool: "review_offer",
+					words: BODY_WORDS,
+					// The window that made it sore opens the day before.
+					since: "2026-12-15T16:00:00.000Z",
+					soreAt: "2026-12-16T12:00:00.000Z",
+					told: 1,
+					putAt: "2026-12-16T12:03:00.000Z",
+					to: ["PPXNM0"],
+					minutes: 20 * 60 + 3,
+				},
+			],
+			put: 1,
+			medianMinutes: 20 * 60 + 3,
+		});
+	});
+
+	it("counts a pain found sore on another day in that day alone", async () => {
+		for (const hoursAgo of [5, 4, 3, 2])
+			await keepPain(folder(), pain(hoursAgo));
+		await countPain(folder(), pain(0), true);
+
+		expect((await painDay(folder(), "2026-12-17"))?.found).toEqual([]);
+		expect((await painDay(folder(), "2026-12-17"))?.met).toBe(0);
+	});
+
+	it("reads a machine that met nothing as a day of nothing", async () => {
+		expect(await painDay(folder(), "2026-12-16")).toEqual({
+			day: "2026-12-16",
+			met: 0,
+			refused: 0,
+			failed: 0,
+			sessions: 0,
+			signatures: 0,
+			kinds: [],
+			found: [],
+			put: 0,
+		});
+	});
+
+	it("answers nothing for a day that names none", async () => {
+		expect(await painDay(folder(), "yesterday")).toBeUndefined();
+		expect(await painDay(folder(), "2026-13-45")).toBeUndefined();
+	});
+});
