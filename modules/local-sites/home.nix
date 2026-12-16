@@ -83,23 +83,25 @@ let
   acting = "live.localhost";
   # Loopback, under the names a browser sends there by itself.
   served = pkgs.writeText "local-sites.json" (
-    builtins.toJSON {
-      listen = "127.0.0.1:${toString port}";
-      names = [
-        host
-        "localhost"
-        "127.0.0.1"
-      ];
-      inherit acting documents;
-      inherit (cfg) mounts feeds;
-    }
-    // lib.optionalAttrs proves {
-      # Under the home folder by name, never by the session's own state
-      # folder, so the server and the harness that hides it from a fenced
-      # command agree on where it is.
-      proof = "${config.home.homeDirectory}/.local/state/local-sites-word";
-      opener = lib.getExe opens;
-    }
+    builtins.toJSON (
+      {
+        listen = "127.0.0.1:${toString port}";
+        names = [
+          host
+          "localhost"
+          "127.0.0.1"
+        ];
+        inherit acting documents;
+        inherit (cfg) mounts feeds;
+      }
+      // lib.optionalAttrs proves {
+        # Under the home folder by name, never by the session's own state
+        # folder, so the server and the harness that hides it from a fenced
+        # command agree on where it is.
+        proof = "${config.home.homeDirectory}/.local/state/local-sites-word";
+        opener = lib.getExe opens;
+      }
+    )
   );
   # A browser is proven where a desktop hands a link on: on Linux.
   proves = pkgs.stdenv.hostPlatform.isLinux;
