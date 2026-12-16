@@ -89,6 +89,42 @@ with its fore legs out and its rump high, and sits square to him as she
 answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
+## Her Yarn
+
+Her yarn rolled in from behind her window's edge on a thread held there,
+and went back behind it; it and her butterfly were drawn only within her
+room, so each was cut off at a window's side with the desktop showing on
+past it (Joel, 16 December: "i see things like balls and butterflies
+disappearing at a window edge instead of a screen edge", and "the ball of
+yarn should drop down from above and then when knocked off the side it
+should unravel and disappear off the edge of the window down to the
+bottom of the screen where it disappears").
+
+Both are drawn over the whole screen now. The butterfly flies in over the
+screen's edge and off over it. The yarn drops in from wholly over the
+screen's top, two cells short of her paws, and bounces twice, lower each
+time, wound and with no thread (`MarginCatYarn.js`'s `dropsIn()`). She
+eyes it, bats it, leaps on it and pins it as before. Then her paw keeps
+the thread's end where the ball's middle lay, and the ball pays its
+thread out behind it (`sentOff()`): it rolls to her window's side,
+slowing till its middle is over the corner, tips over, and falls beside
+the window to under the screen's bottom, through the theme's three
+unwinding drawings, smaller each, its thread lying from her paw along the
+top and hanging down the side to it. Once it's gone she sets her paw
+down, and the thread's end runs after it along the top and down the
+side. The play is three seconds of rolling at the most, however wide her
+window is.
+
+Where her window's side is at the screen's edge or past it, as his
+full-width columns' are, there's no side in view to fall down: the ball
+rolls off the screen's edge and its thread runs off after it along the
+top. What she keeps off (the letters, the corner's things) limits only
+where the ball comes to lie; sent off, it rolls over them. Known wrong:
+it falls through a window lower down that it meets on its way, and one
+floating over the side it falls down; the puppy still goes behind his
+room's edge, since he walks and a walk past a window's end has no
+ground.
+
 ## The Side of a Window Past the Screen's Edge
 
 Joel's columns are the screen's width less a gap each side, and the gaps
