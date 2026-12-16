@@ -196,7 +196,7 @@ describe("what the machine hands an arrival on a room", () => {
 		// World names the folder its checkout's `src` stands in.
 		const named = dirname(tree);
 		listsAs({ quests }, QUEST, [
-			{ path: named, providerId: "room-world-tree", host: "kestrel" },
+			{ path: named, providerId: "room-tree", host: "kestrel" },
 		]);
 
 		const whole = await arrives();
@@ -204,7 +204,7 @@ describe("what the machine hands an arrival on a room", () => {
 		expect(whole, "it arrived whole").toBe(true);
 		expect(listedIn(quests).at(-1)).toEqual({
 			path: named,
-			providerId: "room-world-tree",
+			providerId: "room-tree",
 			branch: "topic",
 			origin: "adopted",
 			host: hostname(),

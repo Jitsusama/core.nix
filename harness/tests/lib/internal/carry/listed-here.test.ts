@@ -58,10 +58,10 @@ describe("the quest's record of a tree an arrival brought here", () => {
 		const path = laidAt("trees", "w-app");
 		const left: QuestTree = {
 			path,
-			providerId: "room-world-tree",
+			providerId: "room-tree",
 			branch: "old-name",
 			origin: "scaffolded",
-			zones: ["//areas/app"],
+			zones: ["//zones/app"],
 			host: "kestrel",
 		};
 		const dir = questListing([left]);
@@ -72,10 +72,10 @@ describe("the quest's record of a tree an arrival brought here", () => {
 			left,
 			{
 				path,
-				providerId: "room-world-tree",
+				providerId: "room-tree",
 				branch: "topic",
 				origin: "adopted",
-				zones: ["//areas/app"],
+				zones: ["//zones/app"],
 				host: hostname(),
 			},
 		]);
@@ -174,12 +174,12 @@ describe("the quest's record of a tree an arrival brought here", () => {
 		// record may spell the tree by the name under home.
 		const home = laidAt("home", "worker");
 		const stands = laidAt("shared", "w-app");
-		mkdirSync(join(home, "world"));
-		symlinkSync(stands, join(home, "world", "w-app"));
+		mkdirSync(join(home, "shared"));
+		symlinkSync(stands, join(home, "shared", "w-app"));
 		const dir = questListing([
-			{ path: "/home/skiff/world/w-app", providerId: "p", host: "skiff" },
+			{ path: "/home/skiff/shared/w-app", providerId: "p", host: "skiff" },
 		]);
-		const named = join(home, "world", "w-app");
+		const named = join(home, "shared", "w-app");
 
 		expect(listArrived(dir, [came(named)], home)).toEqual({ listed: [named] });
 	});
@@ -205,7 +205,7 @@ describe("the quest's record of a tree an arrival brought here", () => {
 		const app = laidAt("trees", "w-app");
 		const other = laidAt("trees", "w-other");
 		const within = laidAt("trees", "w-within");
-		const repoRoot = laidAt("world.git");
+		const repoRoot = laidAt("store.git");
 		mkdirSync(join(home, "src", "repo.git"), { recursive: true });
 		const dir = questListing([
 			{ path: app, providerId: "p", repoRoot, host: "kestrel" },
