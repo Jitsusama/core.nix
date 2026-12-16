@@ -57418,7 +57418,7 @@ mod tests {
     // Joel, 00:34 EST that day: "all of them need to be able to do
     // all the things". So a room says how its take went to whichever
     // machine its link proved, by a key or by its own dial of a line,
-    // a room beside as readily as its maker, to none let in unproved.
+    // a worker beside as readily as its maker, to none let in unproved.
     #[tokio::test]
     async fn how_a_take_went_is_asked_of_the_node_for_any_end_its_link_proved_and_no_other() {
         let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
