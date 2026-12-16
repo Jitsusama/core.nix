@@ -1,6 +1,8 @@
 /**
  * What of a quest's scratch folder stays when a carry packs the rest
- * (lib/internal/carry/stays-scratch.ts), listed from real folders.
+ * (lib/internal/carry/stays-scratch.ts), listed from real folders, and
+ * what a leaving session is told of a temporary folder that lies apart
+ * from it (stays-unsaid.ts).
  */
 
 import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
@@ -12,7 +14,11 @@ import {
 	scratchIn,
 	scratchOf,
 } from "../../../../lib/internal/carry/stays-scratch.ts";
-import { folder, removeAll } from "./support/machines.ts";
+import {
+	saidOfWhatStays,
+	whatStaysUnsaid,
+} from "../../../../lib/internal/carry/stays-unsaid.ts";
+import { exec, folder, removeAll } from "./support/machines.ts";
 
 const QUEST = "QEST-20261210-SCRTCH";
 
@@ -319,5 +325,54 @@ describe("what of a quest's scratch folder stays when a carry packs the rest", (
 			folder: at,
 			unread: "it is a link, which isn't followed",
 		});
+	});
+});
+
+describe("what a leaving session is told of a temporary folder apart", () => {
+	it("counts it where it lies, and says where, though all of the scratch goes", async () => {
+		const at = scratch();
+		const temp = join(folder(made, "temps"), QUEST);
+		written(at, "labs/run/out.txt");
+		written(temp, "findings.md");
+		written(temp, "run/log.txt");
+
+		const said = await whatStaysUnsaid({
+			exec,
+			trees: [],
+			to: "skiff",
+			here: "kestrel",
+			folder: at,
+			loose: async () => 0,
+			scratch: { quest: QUEST, folder: at, temp },
+		});
+
+		expect(said).toContain(
+			`- ${QUEST}'s scratch folder, ${at}, outside its handover: 2 entries in ${temp}, the TMPDIR of its commands\n`,
+		);
+	});
+
+	it("says it by where it is, counted or not", () => {
+		const there = {
+			quest: QUEST,
+			folder: `/store/${QUEST}`,
+			names: ["labs/"],
+			more: 0,
+			tmp: 0,
+		};
+		const temp = `/cache/quest-temp/${QUEST}`;
+		const said = (apart: { folder: string; held?: number }) =>
+			saidOfWhatStays({
+				to: "skiff",
+				here: "kestrel",
+				ignored: [],
+				scratch: { ...there, apart },
+			});
+
+		expect(said({ folder: temp, held: 3 })).toContain(
+			`1 entry a carry takes none of: "labs/"; and 3 entries in ${temp}, the TMPDIR of its commands\n`,
+		);
+		expect(said({ folder: temp })).toContain(
+			`; and what is in ${temp}, the TMPDIR of its commands, which couldn't be listed\n`,
+		);
 	});
 });

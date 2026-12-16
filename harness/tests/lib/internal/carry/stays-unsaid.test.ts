@@ -309,24 +309,6 @@ describe("what a carry about to go leaves here unsaid", () => {
 		);
 	});
 
-	it("counts its quest's temporary folder where that lies apart from the scratch, and says where", async () => {
-		const tree = await treeIgnoring();
-		const at = join(folder(made, "workspaces"), QUEST);
-		const temp = join(folder(made, "temps"), QUEST);
-		written(at, "labs/run/out.txt");
-		written(temp, "findings.md");
-		written(temp, "run/log.txt");
-
-		const said = await whatStaysUnsaid({
-			...leaving([tree], async () => 0),
-			scratch: { quest: QUEST, folder: at, temp },
-		});
-
-		expect(said).toContain(
-			`- ${QUEST}'s scratch folder, ${at}, outside its handover: 2 entries in ${temp}, the TMPDIR of its commands\n`,
-		);
-	});
-
 	it("says nothing of a scratch folder holding nothing a session made, nor of a tree it takes there", async () => {
 		const at = join(folder(made, "workspaces"), QUEST);
 		written(at, "tmp/jiti/compiled.cjs");
@@ -648,31 +630,6 @@ describe("what a session is told its carry leaves here", () => {
 			}),
 		).toContain(
 			`- ${QUEST}'s scratch folder, /cache/${QUEST}, outside its handover: 1 entry in its tmp/, the TMPDIR of its commands\n`,
-		);
-	});
-
-	it("says a temporary folder apart by where it is, counted or not", () => {
-		const scratch = {
-			quest: QUEST,
-			folder: `/store/${QUEST}`,
-			names: ["labs/"],
-			more: 0,
-			tmp: 0,
-		};
-		const folder = `/cache/quest-temp/${QUEST}`;
-		const said = (apart: { folder: string; held?: number }) =>
-			saidOfWhatStays({
-				to: "skiff",
-				here: "kestrel",
-				ignored: [],
-				scratch: { ...scratch, apart },
-			});
-
-		expect(said({ folder, held: 3 })).toContain(
-			`1 entry a carry takes none of: "labs/"; and 3 entries in ${folder}, the TMPDIR of its commands\n`,
-		);
-		expect(said({ folder })).toContain(
-			`; and what is in ${folder}, the TMPDIR of its commands, which couldn't be listed\n`,
 		);
 	});
 

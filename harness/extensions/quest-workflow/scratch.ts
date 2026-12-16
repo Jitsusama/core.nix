@@ -344,7 +344,7 @@ export function questTempDir(
 		const made = linkTo(link, tmp);
 		if (made) {
 			// Made again, so a later failure is a new one, and said.
-			saidUnlinked.delete(link);
+			said.delete(link);
 			return made;
 		}
 		sayUnlinked(link, tmp, "something not our link sits there");
@@ -356,8 +356,13 @@ export function questTempDir(
 	return tmp;
 }
 
-/** The quests whose folder apart was said to be passed over, so each is said once. */
-const saidPassedOver = new Set<string>();
+/**
+ * What was said of a `TMPDIR` that isn't as it should be, since it last
+ * was: a link's path where the link couldn't be made, and a quest's id
+ * where its folder apart was passed over, so each is said once. One set
+ * for both, since a link's path is never a quest's id.
+ */
+const said = new Set<string>();
 
 /**
  * Say once on stderr, a host's journal, that a quest's `TMPDIR` leads
@@ -367,18 +372,15 @@ const saidPassedOver = new Set<string>();
  */
 function sayApart(questId: string, tmp: string, passedOver?: string): void {
 	if (passedOver === undefined) {
-		saidPassedOver.delete(questId);
+		said.delete(questId);
 		return;
 	}
-	if (saidPassedOver.has(questId)) return;
-	saidPassedOver.add(questId);
+	if (said.has(questId)) return;
+	said.add(questId);
 	process.stderr.write(
 		`[quest-workflow] TMPDIR leads to ${tmp}, in the quest's scratch, since its folder apart couldn't be had: ${passedOver}\n`,
 	);
 }
-
-/** The links said to be unmade since each was last made, so each failure is said once. */
-const saidUnlinked = new Set<string>();
 
 /**
  * Say once on stderr, a host's journal, that a quest's `TMPDIR` is its
@@ -386,8 +388,8 @@ const saidUnlinked = new Set<string>();
  * setup is seen: the long path still works, but for sockets.
  */
 function sayUnlinked(link: string, tmp: string, why: unknown): void {
-	if (saidUnlinked.has(link)) return;
-	saidUnlinked.add(link);
+	if (said.has(link)) return;
+	said.add(link);
 	process.stderr.write(
 		`[quest-workflow] TMPDIR is ${tmp} itself, since its link ${link} couldn't be made: ${String(why)}\n`,
 	);

@@ -329,7 +329,10 @@ describe("a quest's TMPDIR where its scratch lies in a store a group writes", ()
 		expect(await removed(workspaces, QUEST, () => [], temps)).toEqual({
 			removed: true,
 		});
-		expect(existsSync(join(temps, QUEST))).toBe(false);
+		expect(
+			existsSync(join(temps, QUEST)),
+			"the folder apart is gone though no scratch stood",
+		).toBe(false);
 	});
 });
 
