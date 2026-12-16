@@ -35,6 +35,7 @@ import { stateDir } from "../../../lib/internal/paths.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { questRecordFor } from "../../../lib/internal/quest/workspace/record-of.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
+import type { PersonAsk } from "../../../lib/mesh/asks-ended.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import type { Message } from "../../../lib/mesh/message.ts";
 import {
@@ -113,6 +114,8 @@ export interface OwnEnding {
 	readonly open: Remains["open"];
 	/** The cells live on its mission, nearest first, by address. */
 	readonly web: readonly string[];
+	/** What it asks the person now, which leaves their list as it ends. */
+	readonly asks?: readonly PersonAsk[];
 	/** The folder of the machine's fallow record. */
 	readonly dir: string;
 	now(): number;
@@ -174,6 +177,7 @@ function remainsOf(own: OwnEnding, params: OwnEndParams): Remains {
 		...(own.open === undefined ? {} : { open: own.open }),
 		learnt: params.learnt ?? [],
 		undone: params.undone ?? [],
+		...(own.asks === undefined ? {} : { asks: own.asks }),
 	};
 }
 
@@ -599,6 +603,7 @@ export async function endingOf(
 		reading,
 		open: left?.open,
 		web,
+		asks: at.peer.asks,
 		dir: flowFolder(),
 		now: () => Date.now(),
 		messagesSince: (since) =>

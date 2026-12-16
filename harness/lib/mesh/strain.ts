@@ -213,6 +213,42 @@ export function isPutToCell(message: Message, own: readonly string[]): boolean {
 	);
 }
 
+/** What asked something of a cell in an hour: how much, and how many cells. */
+export interface Sought {
+	/** The questions and findings put to it by address. */
+	readonly count: number;
+	/** How many cells put them. */
+	readonly by: number;
+}
+
+/**
+ * The questions and findings among `messages` put to the cell
+ * answering to `own` by address in the hour before `now`, by the
+ * reading its load is counted by ({@link isPutToCell}); one stamped
+ * after `now` counts, since a machine's clock may run behind its
+ * neighbour's. News asks
+ * nothing of a cell, so none is counted: this is the part of what a
+ * cell is put that a cell of its own could take, which its signs of
+ * outgrowing one cell are read from (outgrown.ts).
+ */
+export function soughtOf(
+	messages: readonly Message[],
+	own: readonly string[],
+	now: number,
+): Sought {
+	const from = new Set<string>();
+	let count = 0;
+	for (const one of messages) {
+		if (one.intent !== "question" && one.intent !== "finding") continue;
+		const stamp = Date.parse(one.at);
+		if (!(stamp > now - HEARD_WINDOW_MS)) continue;
+		if (!isPutToCell(one, own)) continue;
+		count += 1;
+		from.add(one.from);
+	}
+	return { count, by: from.size };
+}
+
 /**
  * How many words of an overloaded cell's work another must share to
  * be offered its load. On 16 December 2026 a cell's need went by the

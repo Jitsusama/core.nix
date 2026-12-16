@@ -6,7 +6,8 @@ its own machine, a file for each part of it.
 - `built.rs`: counts, in tests alone, the work a link does as
   presence wakes it, so a test holds a wake to what moved.
 - `held_once.rs`: the holds each session has taken, read once for
-  each reading of presence and not once by each link that reads it.
+  each reading of presence and not once by each link that reads it,
+  as the folder's kept listing has them.
 - `interest.rs`: what of this machine's sessions a worker reads, so
   a worker's link sends only that. The fields only the person's
   launcher reads, which go to no worker; which sessions a worker or
@@ -32,7 +33,9 @@ its own machine, a file for each part of it.
   its presence: read from the store's reading for a session of this
   machine and for a stub of one it relays, due at once as it moves,
   and, for an end run apart from its node, read from a watch of the
-  node's records and said into that end's own store.
+  node's records and said into that end's own store. That watch's
+  connection asks too what the node's judge of what leaves a
+  machine answered of each message, for `messages/sent/leaves.rs`.
 - `watched.rs`: the sessions a worker's viewers show, as its end
   names them: the bound a frame of them is held to, and the telling
   of each whose naming moved, with its status line while it is

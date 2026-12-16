@@ -15,16 +15,21 @@ const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
 
 /// The keys the one reader reads that [`KEYS`] leaves out, each with
 /// a word this build knows.
-const MORE: [(&str, &str); 4] = [
+const MORE: [(&str, &str); 6] = [
     ("booted", "{\"at\":\"2026-12-15T15:00:00Z\"}"),
+    (
+        "unplaced",
+        "{\"said_at\":\"2026-12-16T15:40:00Z\",\"runs\":3,\"cores\":40,\"longest_seconds\":950}",
+    ),
     ("unlike", "{\"day\":\"2026-12-16\",\"bar\":3}"),
     ("built_from", COMMIT),
     ("starts_under", COMMIT),
+    ("node", "{\"since\":1,\"seconds\":1}"),
 ];
 
 /// The keys a record of a machine named `tern` is read without,
 /// where it says `word` under `key` and no other word under it.
-fn noted(key: &str, word: &str) -> Vec<&'static str> {
+pub(super) fn noted(key: &str, word: &str) -> Vec<&'static str> {
     let machine: Machine = serde_json::from_str(&said_alone(key, word))
         .unwrap_or_else(|why| panic!("{word} as {key} costs the record: {why}"));
     machine.misread
@@ -63,7 +68,8 @@ fn a_key_said_in_a_way_not_read_is_noted_and_one_this_build_knows_is_not() {
             );
         }
     }
-    for (key, said) in [("attended", "false"), ("keeps_unattended", "false")] {
+    let untrue = ["attended", "keeps_unattended", "takes_hyph"];
+    for (key, said) in untrue.map(|key| (key, "false")) {
         let read = noted(key, said);
         assert!(
             read.is_empty(),
@@ -205,8 +211,8 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
         machine.misread
     );
     let line = "tern said `reached`, `declared` in a way skiff's build doesn't read, so each is \
-                read as none said, or without what isn't read; update whichever of the two holds \
-                the older build";
+                read as none said, or without what isn't read; update whichever holds the older \
+                build";
     let lines = crate::lines::said_holding("build doesn't read");
     assert_eq!(lines, [line], "one line, of the two machines and each key");
 
@@ -223,7 +229,10 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
 
 // The line names each of the two machines once, so with every key
 // the one reader reads and two names as long as a made machine's
-// it stays under 480 bytes.
+// it and its newline are no more than the 512 bytes a pipe keeps
+// whole in one write on every system: the write the end that reads
+// makes of it. What a dialling node says of it again, behind `link
+// to` and a name, is a longer write of its own and is not held here.
 #[test]
 fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
     let (far, near) = ("m".repeat(34), "n".repeat(34));
@@ -242,8 +251,8 @@ fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
         );
     }
     let keys = line.matches('`').count() / 2;
-    assert_eq!(keys, 21, "each key the one reader reads is named: {line}");
-    assert!(line.len() < 480, "{} bytes: {line}", line.len());
+    assert_eq!(keys, 24, "each key the one reader reads is named: {line}");
+    assert!(line.len() < 512, "{} bytes: {line}", line.len());
 }
 
 // One line of a machine in ten minutes: the first key is told at

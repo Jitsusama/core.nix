@@ -40,6 +40,25 @@
  * ends with it, so a call there can't be known to outlive its quit.
  * One begun while its node is asked, under a quit by another hand, is
  * still named in the log, so the start says how it ended.
+ *
+ * So a session that always had a command out never went: each command's
+ * end started a turn at once, and the session was busy again before
+ * its next look (16 December, sessions many lays behind). A third thing
+ * joins the two for that moment:
+ *
+ * - An ask on the bus, the other way. The job workflow asks, as a
+ *   result is free to go and would start a turn, whether a start again
+ *   takes that moment ({@link startsAhead}). Where the session's
+ *   follower says yes the result stays unsent: the quit writes it in
+ *   the log with what it carries, and the start made again says it,
+ *   once, so the turn it starts runs on the harness laid. Counted
+ *   `ahead` of such results, an end not yet said is no loss
+ *   ({@link lostAtStart}). Nobody there to answer reads as no, and the
+ *   result goes as it did.
+ *
+ * Known wrong: a command that never ends has no end to go ahead of, and
+ * two that overlap for good never leave a last one, so a session with
+ * either keeps the harness it runs.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
@@ -54,6 +73,41 @@ import type { Holding } from "./free.ts";
  * a room's seat before it lets its wait go.
  */
 const RESTART_CARRIES = "session:restart-carries:v1";
+
+/**
+ * Asked by the job workflow before it says a result that would start
+ * a turn, of whoever starts its session again.
+ */
+const START_AHEAD = "session:start-ahead:v1";
+
+/**
+ * Whether somebody on `bus` starts `session` again ahead of the
+ * results its job workflow holds unsent, or is asking its node to:
+ * answered before `emit` returns, so nobody there reads as no. A yes
+ * keeps them unsent; the asker asks again at its next look.
+ */
+export function startsAhead(
+	bus: Pick<EventBus, "emit">,
+	session: string,
+): boolean {
+	const ask = { session, ahead: false };
+	bus.emit(START_AHEAD, ask);
+	return ask.ahead === true;
+}
+
+/**
+ * Answer the job workflow's ask for each session `ahead` says yes to.
+ * Returns a disposer.
+ */
+export function answerStartsAhead(
+	bus: Pick<EventBus, "on">,
+	ahead: (session: string) => boolean,
+): () => void {
+	return bus.on(START_AHEAD, (data) => {
+		if (!isRecord(data) || typeof data.session !== "string") return;
+		if (data.ahead !== true && ahead(data.session)) data.ahead = true;
+	});
+}
 
 /**
  * Whether somebody on `bus` carries what `session` has out at a start
@@ -105,18 +159,21 @@ export function startsAgainOn(log: string): () => void {
  * The jobs out on `bus` that a room's seat starting `session` again,
  * on the log it runs on, would lose, named where its job host can say
  * which. Every one where nobody there carries at such a start. Else
- * all but a wait for word, and each end not yet said.
+ * all but a wait for word, and each end not yet said; `ahead` of the
+ * results its job workflow holds unsent ({@link startsAhead}), an end
+ * not yet said is none of them, since the quit writes it in the log.
  */
 export function lostAtStart(
 	bus: Pick<EventBus, "emit">,
 	session: string,
+	ahead = false,
 ): Pick<Holding, "jobs" | "heldBy"> {
 	const jobs = findJobHost(bus);
 	const pending = jobs?.pending?.() ?? 0;
 	if (!jobs?.holds || !jobs.running || !restartCarried(bus, session))
 		return { jobs: pending };
 	const heldBy = jobs.holds((work) => work.kind === SENSE_WAIT_WORK);
-	const unsaid = Math.max(0, pending - jobs.running().length);
+	const unsaid = ahead ? 0 : Math.max(0, pending - jobs.running().length);
 	return {
 		jobs: heldBy.length + unsaid,
 		...(heldBy.length > 0 && unsaid === 0 ? { heldBy } : {}),

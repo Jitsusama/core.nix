@@ -57,7 +57,6 @@ import { questSessionName } from "./render.ts";
 import { readRecord } from "./sessions/records.ts";
 import { noteStartedOn } from "./sessions/started-on.ts";
 import type { QuestState } from "./state.ts";
-import { orchestrate } from "./verbs/orchestrate.ts";
 
 export {
 	attachCurrentSession,
@@ -558,7 +557,6 @@ export function resolveStartup(
 	state.lastPersistedKey = undefined;
 	pendingWords(ctx).hints = hints;
 	const autoloadId = hints.questId;
-	const orchestrating = hints.orchestrate;
 	const startsOn =
 		autoloadId && loadQuest(state, pi, autoloadId).ok ? autoloadId : undefined;
 	// Kept once: what a spawn from inside a sandbox is held to.
@@ -572,7 +570,9 @@ export function resolveStartup(
 			: undefined;
 		if (had?.questId === startsOn) refocus(state, had);
 		else autoFocusPlan(state);
-		if (orchestrating) orchestrate(state, { action: "orchestrate" }, true);
+		// A start asked to orchestrate (`hints.orchestrate`) marks nothing:
+		// until 16 December it marked the quest it loaded, and the sessions
+		// below then answered to this one (verbs/orchestrate.ts).
 		return { source: "explicit", questId: state.questId };
 	}
 	// A log whose last word is that the session left a quest keeps

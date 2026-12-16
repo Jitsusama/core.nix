@@ -49,6 +49,18 @@ import {
 const SPENT = "/src/repo/.worktrees/spent";
 
 /**
+ * What the sweep is given where one live quest lists that tree: begun in
+ * July with no session since, so its claim keeps no clean snapshot.
+ */
+const SPENT_CLAIMED = {
+	held: [],
+	untilSpent: [SPENT],
+	idleMayTake: [],
+	claimedBy: new Map([[SPENT, ["QEST-20260731-AAAAAA"]]]),
+	idleMayTakePinned: [SPENT],
+};
+
+/**
  * A sweep that left trees unjudged, in its journal's line. Its seconds
  * are the real clock's here; sweep-line.test.ts pins how they are said.
  */
@@ -438,12 +450,7 @@ it("claims the quests' trees on disk, rests as a session's sweep does, takes mor
 
 	expect(ran, "how the run ended").toEqual({ end: "ran", troubles: [] });
 	expect(seen.claims, "the claims the sweep was given").toEqual([
-		{
-			held: [],
-			untilSpent: [SPENT],
-			idleMayTake: [],
-			claimedBy: new Map([[SPENT, ["QEST-20260731-AAAAAA"]]]),
-		},
+		SPENT_CLAIMED,
 	]);
 	expect(seen.rests, "the rest it was asked for").toEqual([90 * 60 * 1000]);
 	expect(
@@ -576,12 +583,7 @@ it("claims the trees another realm's live quests list, and no sealed one's", asy
 	await sweepOutside({ env: {} });
 
 	expect(seen.claims, "the claims the sweep was given").toEqual([
-		{
-			held: [],
-			untilSpent: [SPENT],
-			idleMayTake: [],
-			claimedBy: new Map([[SPENT, ["QEST-20260731-AAAAAA"]]]),
-		},
+		SPENT_CLAIMED,
 	]);
 });
 
@@ -616,6 +618,7 @@ it("passes on to the idle rules a live quest's older tree here", async () => {
 				[older, [id]],
 				[newest, [id]],
 			]),
+			idleMayTakePinned: [older, newest],
 		},
 	]);
 });
@@ -1955,12 +1958,7 @@ it("sweeps past a quest named apart from its id, and ones still being made", asy
 
 	expect(ran.end, "how the run ended").not.toBe("failed");
 	expect(seen.claims, "the claims the sweep was given").toEqual([
-		{
-			held: [],
-			untilSpent: [SPENT],
-			idleMayTake: [],
-			claimedBy: new Map([[SPENT, ["QEST-20260731-AAAAAA"]]]),
-		},
+		SPENT_CLAIMED,
 	]);
 });
 

@@ -139,10 +139,12 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-20 13:00"
-why = "it hands an answer to the launcher's talk"
+# A cell that asks is offered each choice it names, by its place's digit,
+# pressed twice; the launcher's daemon sends the pick. His own words are
+# answered in the launcher: no page says a line of his yet.
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'answer: "Answer"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/TalkAnswers.js"
@@ -235,10 +237,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the node's feed names no stop for a page until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'stop: "Stop"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -258,10 +259,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the node's feed names no close for a page until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'close: "Close"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/agents.json"
@@ -281,10 +281,9 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the map wakes a parked cell and parks none until a command in a fence can't ask one of the sites' server"
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = ['park: "Park"', 'wake: "Wake"']
 
 # Park is a row of a cell's page in Agents, beside Wake's place for one
 # parked, as the agents daemon serves it for a cell in reach that listens.
@@ -307,10 +306,11 @@ why = "no command reads the look list"
 [act.session.has]
 tool = "/needs"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-21 13:00"
-why = "the map draws cells, and none of his looks"
+# The map shows each look that waits under the cell that pointed him at
+# it, and counts them in its foot; it opens and clears none.
+[act.map.has]
+file = "modules/mycelium/site/foot.ts"
+holds = '"look waits" : "looks wait"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/words/on.json"
@@ -394,3 +394,4 @@ park = "park"
 wake = "park"
 stop = "stop"
 close = "close"
+answer = "answer"

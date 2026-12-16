@@ -40,9 +40,10 @@
  *   already, and marked before it is kept, so none is kept that
  *   couldn't be marked. The net says nothing of a marked change unless its host
  *   says it merged after it arrived, and then by its name alone, never
- *   by the title its host gives: what merged before the move was the
- *   machine it left's to say, and no done file puts words on the
- *   person's list.
+ *   by the title its host gives, unless the account signed in to that
+ *   host wrote it in a repository of its own: what merged before the
+ *   move was the machine it left's to say, and no done file puts
+ *   another's words on the person's list.
  *
  * How a change stands on its host is not carried: it is the host's to
  * say. Each is asked again here, fifty of a quest's in a turn and a

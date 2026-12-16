@@ -6,10 +6,7 @@
 import { statSync } from "node:fs";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
-import {
-	type Change,
-	resolveReference,
-} from "../../../lib/core/review/index.ts";
+import type { Change } from "../../../lib/core/review/index.ts";
 import {
 	type Ending,
 	endingHere,
@@ -45,6 +42,7 @@ import {
 	sessionsHolding,
 	UNHEARD_CELL_MS,
 } from "../../../lib/mesh/looks/looks.ts";
+import { hostedChange } from "../../../lib/mesh/looks/own-asked.ts";
 import type { Presence, Presences } from "../../../lib/mesh/presence.ts";
 import { expiredText, keepLooks } from "../looks-clock.ts";
 
@@ -386,13 +384,7 @@ async function hostedStateOf(change: string): Promise<HostedState | undefined> {
 export async function hostedChangeOf(
 	change: string,
 ): Promise<Change | undefined> {
-	const found = resolveReference(change);
-	if (!found.resolved || !found.provider.changes) return undefined;
-	const fetched = found.provider.changes.fetch(found.change);
-	const late = new Promise<undefined>((settle) => {
-		setTimeout(() => settle(undefined), LOOKS_ASK_TIMEOUT_MS).unref();
-	});
-	return Promise.race([fetched, late]);
+	return hostedChange(change, LOOKS_ASK_TIMEOUT_MS);
 }
 
 /** What the agent reads when looks of its own expired off the person's list. */

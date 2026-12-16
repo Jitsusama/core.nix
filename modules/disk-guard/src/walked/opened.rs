@@ -21,10 +21,11 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 /// This machine's folders.
 struct Here;
 
-/// One held open, and the filesystem it is on.
+/// One held open, the filesystem it is on and its number there.
 pub(super) struct Folder {
     pub(super) fd: OwnedFd,
     pub(super) device: u64,
+    id: u64,
 }
 
 /// A folder is opened to be listed, and never through a link: whoever
@@ -35,8 +36,12 @@ const LISTED: OFlags = OFlags::RDONLY
     .union(OFlags::CLOEXEC);
 
 fn held(fd: OwnedFd) -> io::Result<Folder> {
-    let device = reader::device(&rustix::fs::fstat(&fd)?);
-    Ok(Folder { fd, device })
+    let said = rustix::fs::fstat(&fd)?;
+    Ok(Folder {
+        fd,
+        device: reader::device(&said),
+        id: said.st_ino,
+    })
 }
 
 /// What opening `name` in `within` as a folder failed with: for a link
@@ -77,6 +82,10 @@ impl Folders for Here {
         folder.device
     }
 
+    fn id(&self, folder: &Folder) -> u64 {
+        folder.id
+    }
+
     fn disk(&self, folder: &Folder) -> io::Result<u64> {
         crate::pool::pool_held(&folder.fd)
     }
@@ -90,26 +99,32 @@ impl Folders for Here {
     }
 }
 
-/// Counts the disk `path` is on by walking each of `declared`'s roots
-/// that lie on it, as `who`: none where `stop` said to stop before the
-/// walk's end. A class with no root on this disk is another disk's,
-/// and a disk no class has a root on isn't counted: a walk of nothing
-/// learns nothing, and kept it would read as a count made.
+/// Counts the disk the open folder `on` is on, which `path` named, by
+/// walking each of `declared`'s roots that lie on it, as `who`, laying
+/// the swap files the kernel lists (`swaps`) to none: none where `stop`
+/// said to stop before the walk's end. The disk is the handle's, so
+/// whoever asked what kind of disk that is asked of the one walked,
+/// whatever `path` has come to name since. A class with no root on
+/// this disk is another disk's, and a disk no class has a root on isn't
+/// counted: a walk of nothing learns nothing, and kept it would read as
+/// a count made.
 pub fn disk(
+    on: &OwnedFd,
     path: &Path,
     declared: &BTreeMap<String, Class>,
+    swaps: &[std::path::PathBuf],
     who: &str,
     stop: &dyn Fn() -> bool,
 ) -> io::Result<Option<Counted>> {
     let began = Instant::now();
-    let disk = crate::pool::pool(path)?;
+    let disk = crate::pool::pool_held(on)?;
     let Some(Walked {
         classes,
         notes,
         files,
         roots,
         read,
-    }) = super::count(&Here, declared, disk, who, stop)
+    }) = super::count(&Here, declared, swaps, disk, who, stop)
     else {
         return Ok(None);
     };
@@ -135,5 +150,6 @@ pub fn disk(
         disk_read: None,
         kept_bytes: 0,
         notes,
+        walked_of: Some(path.to_path_buf()),
     }))
 }

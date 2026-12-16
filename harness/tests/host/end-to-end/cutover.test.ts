@@ -333,11 +333,11 @@ onLinux(
 					.split("\n")
 					.filter((line) => line.startsWith("not journaled"))
 					.sort(),
-				"only those with no quest go unjournaled, and each says so",
+				"only those with no hypha go unjournaled, and each says so",
 			).toEqual(
 				address
 					.slice(1)
-					.map((one) => `not journaled: ${one}, no quest`)
+					.map((one) => `not journaled: ${one}, no hypha`)
 					.sort(),
 			);
 			// The Journey as it is read: this machine's file of the day, under

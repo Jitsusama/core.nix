@@ -30,8 +30,14 @@ function sketch(shapes: string): string {
   return `<svg class="mk" viewBox="0 0 16 16" aria-hidden="true">${shapes}</svg>`;
 }
 
-/** The mark of each kind of row inside a cell but a cell's, which wears its own: a document, more of them. */
+/**
+ * The mark of each kind of row inside a cell but a cell's, which wears its own: a look
+ * that waits on him, a document, more of them.
+ */
 const ROW_MARKS: Readonly<Record<Exclude<Row["kind"], "cell">, string>> = {
+  look: sketch(
+    '<path d="M1.5 8c2-3 4.1-4.5 6.5-4.5S12.5 5 14.5 8c-2 3-4.1 4.5-6.5 4.5S3.5 11 1.5 8z"/><circle class="dot" cx="8" cy="8" r="1.7"/>',
+  ),
   document: sketch('<path d="M4 2h6l3 3v9H4zM6.5 7h4M6.5 10h4"/>'),
   more: sketch('<circle class="dot" cx="8" cy="8" r="4.2"/>'),
 };
@@ -228,6 +234,14 @@ function aside({ kind, lead, named, rest, note }: Aside): string {
  * acts are only those this page may ask (acts.ts).
  */
 function ways(found: readonly Way[], acts: readonly Act[]): string {
+  /** What an answer's press carries of the choice it picks, which the press hands on whole. */
+  const picked = ({ picks }: Act): string =>
+    picks === undefined
+      ? ""
+      : ` title="${escaped(picks.label)}"` +
+        ` data-want="${escaped(picks.want)}" data-value="${escaped(picks.value)}"` +
+        `${picks.raised === null ? "" : ` data-raised="${picks.raised}"`}` +
+        `${picks.more ? " data-more" : ""}`;
   const links = found.map(
     (each) =>
       `<a href="${escaped(each.href)}" data-way="${each.key}">${escaped(each.words)} <kbd>${each.key}</kbd></a>`,
@@ -235,7 +249,7 @@ function ways(found: readonly Way[], acts: readonly Act[]): string {
   const presses = acts.map(
     (each) =>
       `<button type="button" data-act="${each.act}" data-for="${escaped(each.address)}"` +
-      `${each.twice ? " data-twice" : ""} data-way="${each.key}">` +
+      `${each.twice ? " data-twice" : ""}${picked(each)} data-way="${each.key}">` +
       `${escaped(each.words)} <kbd>${each.key}</kbd></button>`,
   );
   const out = links.length === 0 ? "" : `<i>open in</i> ${links.join(" ")}`;

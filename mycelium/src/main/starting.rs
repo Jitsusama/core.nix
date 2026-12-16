@@ -96,6 +96,7 @@ pub(super) fn start_asked(asked: Starting) -> io::Result<Start> {
         },
         asked: None,
         starter: None,
+        arrival_kept: false.into(),
         // The command has no word for it yet, so it says nothing:
         // the node says it of a start asked from a hold it keeps so.
         unattended: mycelium::wire::Unattended::Unsaid,

@@ -34,6 +34,7 @@ import {
 	UNFENCED,
 } from "../../../../lib/internal/fence/fence-declaration.ts";
 import { FIRST_TEXT_VARIABLE } from "../../../../lib/internal/quest/sessions/first-words.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import type { Need } from "../../../../lib/mesh/placement.ts";
 import { fakeDriver } from "../../../lib/terminal/fakes.ts";
 
@@ -253,7 +254,7 @@ describe("what spawn asks the machine's node", () => {
 		});
 		const listening = server;
 		await new Promise<void>((done) =>
-			listening.listen(join(folder, "mycelium", "work.sock"), done),
+			listening.listen(socketName(join(folder, "mycelium", "work.sock")), done),
 		);
 		return asked;
 	}

@@ -221,7 +221,7 @@ describe("a session's own reading, at a landing", () => {
 		);
 		expect(reading?.split("\n")).toEqual([
 			HEADER,
-			"This hypha's record names the person as its asker. This hypha's unchecked plan items, live hyphae under it, open changes and what it has waiting on the person: 1.",
+			"This hypha's record names the person as its asker. This hypha's unchecked plan items, live hyphae under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person: 1.",
 			"Landings this hypha's record holds: 0.",
 			"Mission: not stated.",
 			"Questions put here in two hours and unanswered: 0.",
@@ -249,6 +249,7 @@ describe("a session's own reading, at a landing", () => {
 			mission: "unstated",
 			unanswered: 1,
 			spent_7d: null,
+			not_known: 0,
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept()).toEqual([line]);
@@ -471,17 +472,16 @@ describe("how far a landing came, in a session's own reading", () => {
 	const settled = () => new Promise((resolve) => setImmediate(resolve));
 
 	it.each([
-		["reached", NOON, "reached: 1", 0, [1, 0]],
+		["reached", NOON, "reached: 1", [0, 0, 1, 0]],
 		[
-			"merged and not reached",
+			"merged and not reached, and so open",
 			NOON - 2 * HOUR,
 			"merged and not reached: 1",
-			1,
-			[0, 1],
+			[1, 1, 0, 1],
 		],
 	] as const)(
-		"is said as %s by the point of trunk the build of the person's machine is kept as holding",
-		async (_what, made, said, undelivered, counts) => {
+		"is said as %s by the point of trunk the build of the person's machine is kept as holding, and names the machine",
+		async (_what, made, said, counts) => {
 			landed();
 			built = kestrelBuilt();
 			keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, made, NOON);
@@ -489,15 +489,16 @@ describe("how far a landing came, in a session's own reading", () => {
 			const { reading } = await loaded().call({ landed: "The fix merged" });
 
 			expect(reading?.split("\n")[2]).toBe(
-				`Landings this hypha's record holds: 1; ${said}.`,
+				`Landings this hypha's record holds: 1; ${said}. Reach is read on kestrel.`,
 			);
 			expect(
 				recorded().map((line) => [
 					line.undelivered,
+					line.open,
 					line.reached,
 					line.merged_only,
 				]),
-			).toEqual([[undelivered, ...counts]]);
+			).toEqual([counts]);
 			expect(ghAsked).toEqual([]);
 		},
 	);
@@ -535,11 +536,55 @@ describe("how far a landing came, in a session's own reading", () => {
 			first.reading?.split("\n")[2],
 			second.reading?.split("\n")[2],
 		]).toEqual([
-			"Landings this hypha's record holds: 1; not known as reached: 1.",
-			"Landings this hypha's record holds: 1; reached: 1.",
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
+			"Landings this hypha's record holds: 1; reached: 1. Reach is read on kestrel.",
 		]);
 		expect(ghAsked.map((args) => args[3])).toEqual([
 			`repos/acme/widgets/compare/main...${KESTREL}`,
+		]);
+	});
+
+	it("is said again once a landing not known is known as not reached, though no other count moved, and not a third time", async () => {
+		const OSPREY = "2".repeat(40);
+		landed();
+		built = Promise.resolve([
+			{ machine: "kestrel", commit: KESTREL, since: NOON },
+			{ machine: "osprey", commit: OSPREY, since: NOON },
+		]);
+		keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, NOON - 2 * HOUR, NOON);
+		let answer: (said: string) => void = () => {};
+		gh = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		const session = loaded();
+
+		const first = await session.call({ landed: "The fix merged" });
+		answer(JSON.stringify({ status: "behind", made: "2026-12-15T10:00:00Z" }));
+		await settled();
+		vi.setSystemTime(NOON + 60_000);
+		const second = await session.call({ landed: "The fix merged" });
+		vi.setSystemTime(NOON + 120_000);
+		const third = await session.call({ landed: "The fix merged" });
+
+		expect(
+			[first, second, third].map((call) => call.reading?.split("\n")[2]),
+		).toEqual([
+			// A machine the host has not answered for holds the whole trunk back.
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel and osprey.",
+			"Landings this hypha's record holds: 1; merged and not reached: 1. Reach is read on kestrel and osprey.",
+			undefined,
+		]);
+		expect(
+			recorded().map((line) => [
+				line.open,
+				line.reached,
+				line.merged_only,
+				line.not_known,
+			]),
+		).toEqual([
+			[1, 0, 1, 1],
+			[1, 0, 1, 0],
 		]);
 	});
 
@@ -557,7 +602,7 @@ describe("how far a landing came, in a session's own reading", () => {
 
 		expect([none.reading !== undefined, asksWithNone]).toEqual([true, 0]);
 		expect(reading?.split("\n")[2]).toBe(
-			"Landings this hypha's record holds: 1; not known as reached: 1.",
+			"Landings this hypha's record holds: 1; not known as reached: 1. Reach is not known on kestrel.",
 		);
 	});
 
