@@ -29,7 +29,8 @@
  * looked at again, a run's own leases now counting too. A run that
  * doesn't end within {@link ORDERED_WAIT_MS} refuses, as does a carry
  * that fails. Every refusal says why, writes it where mycelium reads it
- * (lib/internal/carry/ordered.ts), and leaves the session working: a run
+ * (lib/internal/carry/ordered.ts), is kept by the session
+ * (peer/refusal-kept.ts), and leaves the session working: a run
  * it ended is taken up again, by an order taken since if one is, and
  * not while another carry takes the session. A person's Carry that
  * then fails leaves that run for the person, who pressed it, to start
@@ -99,23 +100,25 @@ import {
 	unhandedWindow,
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
-import type { RefusalKept } from "./ordered-refusal-kept.ts";
 import {
 	namedStopped,
 	type StoppingJob,
 	stoppedEnds,
 	waitsAmong,
 } from "./peer/carry-stops.ts";
+import { type RefusalKept, refusalKeeping } from "./peer/refusal-kept.ts";
 
 export type { OrderedCarry } from "../../lib/mesh/steer-who.ts";
 
 /**
  * How long an ordered carry waits for the run under way to end before it
  * refuses: eight minutes, inside the quarter hour mycelium waits for a
- * carry in all and the ten minutes the program that empties a machine
- * gives a session (modules/mycelium/empties/a-machine.sh), with
- * {@link REFUSE_WRITE_MS} and a minute over for the refusal to be
- * written and read. At ten it refused as that program gave up.
+ * carry in all and two inside the ten the program that empties a
+ * machine gives a session (modules/mycelium/empties/a-machine.sh),
+ * which reads the refusal from the session's presence, said before it
+ * is written. At ten it refused as that program gave up. Only this
+ * refusal is so bounded: a run that ends late may still fail its carry
+ * past the ten.
  */
 export const ORDERED_WAIT_MS = 8 * 60_000;
 
@@ -411,24 +414,21 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		host.abort();
 	};
 
-	// Keeps a refusal in the conversation, starting no turn: the screen
-	// keeps nothing, and a session nobody watched couldn't tell after
-	// that it was asked to go or why it stayed. Not while a carry takes
-	// the conversation, which would carry words that nothing went.
-	const keep = async (ordered: OrderedCarry, why: string) => {
-		if (carried || underWay !== undefined) return;
-		if (host.carrying?.() === true) return;
-		try {
-			await host.note?.(
-				automatedText(
-					"a carry was refused",
-					`This session refused ${carryOf(ordered).a}: ${why}. Nothing was carried; it stays here, working.`,
-				),
-			);
-		} catch (error) {
-			say(`Its refusal isn't kept in the conversation: ${messageOf(error)}`);
-		}
-	};
+	// Keeps a refusal in the session's log and, idle, its conversation.
+	// Not while a carry takes the conversation, which would carry words
+	// that nothing went: so an order refused while a later one is under
+	// way is kept nowhere, though that one refuses too.
+	const keeping = refusalKeeping({
+		idle: host.idle,
+		kept: host.kept,
+		note: host.note,
+		say,
+		now,
+		taken: () =>
+			carried || underWay !== undefined || host.carrying?.() === true,
+	});
+	const keep = (ordered: OrderedCarry, why: string) =>
+		keeping(carryOf(ordered).a, ordered.to, why);
 
 	const refuse = async (taken: Taken, ordered: OrderedCarry, why: string) => {
 		// Its node counts any refusal no older than the carry it began, and
@@ -490,13 +490,13 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		const debt = owed;
 		if (debt === undefined || carried || underWay !== undefined) return;
 		owed = undefined;
-		if (host.carrying?.() === true) {
-			say(
-				"The run it ended isn't taken up: a carry begun since is taking this session.",
-			);
-			return;
-		}
 		try {
+			if (host.carrying?.() === true) {
+				say(
+					"The run it ended isn't taken up: a carry begun since is taking this session.",
+				);
+				return;
+			}
 			// Headed as automated, so a host starting runs never counts it as Joel's.
 			host.carryOn(
 				automatedText(
@@ -506,6 +506,8 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			);
 		} catch (error) {
 			say(`The run it ended couldn't be taken up: ${messageOf(error)}`);
+			// No turn says it then, so it is kept as an idle session's is.
+			await keep(debt.ordered, debt.why);
 		}
 	};
 

@@ -8,7 +8,7 @@ import {
 	createOrderedCarrying,
 	type OrderedCarryHost,
 } from "../../../../extensions/mesh-workflow/ordered-carry.ts";
-import type { RefusalKept } from "../../../../extensions/mesh-workflow/ordered-refusal-kept.ts";
+import type { RefusalKept } from "../../../../extensions/mesh-workflow/peer/refusal-kept.ts";
 
 /** An order to carry the session to another machine. */
 export const ORDER = {

@@ -258,7 +258,8 @@ describe("a refused ordered carry, in the session's log", () => {
 			/^its work couldn't be carried \(curl -H "token .*x\.\.\.$/,
 		);
 		expect(why).not.toContain(token);
-		expect(why.length).toBeLessThanOrEqual(400);
+		// Cut at 400, as its presence says it, with the dots that say so.
+		expect(why.length).toBeLessThanOrEqual(400 + "...".length);
 		expect(noted[0]).toContain(`: ${why}. Nothing was carried;`);
 		expect(noted[0]).not.toContain(token);
 	});
