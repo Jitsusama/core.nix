@@ -7,13 +7,23 @@
  * rewrites, the always-on context each repository pays for, the tools
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
- * each tool declared against whether it was called that day, and what
- * each line said into the void cost to route. Its
+ * each tool declared against whether it was called that day, what
+ * each line said into the void cost to route, and what this machine's
+ * idle cells and their wakes cost on the UTC day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
+ * day's measure ends with the runs this machine's mycelium node began
+ * the UTC day before, by the pair of machines each was asked from and
+ * ran on, and each reason one failed or was refused, and last how
+ * many cells a cell started that day, by the hyphae the machine
+ * keeps, and how many of them on the telling that a session's work
+ * had outgrown one cell (splits-on-sign.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
+ *
+ * Right after the audit either says how many live cells say what
+ * they are for, beside the lines typed asking one (purpose-count.ts).
  *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
@@ -54,8 +64,12 @@ import {
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
+import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { runsSection } from "./runs-by-pair.ts";
+import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -161,6 +175,10 @@ export async function measure(opts: {
 		since: new Date(sensedFrom).toISOString().slice(0, 10),
 		top: opts.top ?? 20,
 	}).replace(/^#/gm, "##");
+	const idle = await idleSection(
+		new Date(opts.now - DAY_MS).toISOString().slice(0, 10),
+		opts.now,
+	);
 	const title =
 		opts.span === "week"
 			? `# Weekly Measure, ${from} to ${to}`
@@ -173,14 +191,26 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
+		purposeSection(opts.now),
+		"",
 		oneCall.trimEnd(),
 		"",
 		declared.trimEnd(),
 		"",
 		theVoid.trimEnd(),
 		"",
+		idle.trimEnd(),
+		"",
 		sensed.trimEnd(),
 		"",
+		...(opts.span === "day"
+			? [
+					runsSection(opts.now).trimEnd(),
+					"",
+					splitsSection(lastWholeDay(opts.now)).trimEnd(),
+					"",
+				]
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -190,6 +220,24 @@ export async function measure(opts: {
 }
 
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */
+/**
+ * The idle cells' section for `day`. A count that throws says so in
+ * the section's place: the audit above it is already gathered, and a
+ * day's report is worth more than one section of it.
+ */
+export async function idleSection(
+	day: string,
+	now: number,
+	count: typeof countHere = countHere,
+): Promise<string> {
+	try {
+		return formatIdleCells(await count(day, now));
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Idle Cells\n\nNot counted for ${day}: ${why}\n`;
+	}
+}
+
 async function leaseWithin(
 	dir: string,
 	waitMs: number,
@@ -218,6 +266,21 @@ async function leaseWithin(
  * pass in a session held the ledger, so they stand as the last pass
  * left them.
  */
+/**
+ * The section on what cells are for, of the day before `until` in a
+ * week's report as in a day's; or a sentence where it could not be
+ * counted, since it is read after every other section is made and a
+ * count that throws must not lose them.
+ */
+function purposeSection(until: number): string {
+	try {
+		return formatPurposeCount(purposeCountHere(until)).trimEnd();
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
+	}
+}
+
 export function unindexedSaid(stamp: ReturnType<typeof readStamp>): string {
 	const last =
 		stamp === undefined
