@@ -19,9 +19,8 @@
 //! A receptor is of one of seven sources that count for its person, of
 //! `changes`, or of a source its node's table of senses says
 //! ([`Source::of`]). The node serves, of the last, only one its table
-//! says, and says in each record it serves how many units its cells
-//! want of that source ([`records`]): its own count, which no file can
-//! say, so a receptor no cell wants reads so in its own record.
+//! says, and says in each record it serves its own counts of the cells
+//! that want that source ([`records`], [`fed`]), which no file can say.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -37,6 +36,8 @@ use rustix::fs::{AtFlags, FileType, Mode, OFlags};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{Notify, mpsc};
+
+pub mod fed;
 
 /// The kind of a receptor's records in the daemon interface.
 pub const KIND: &str = "receptor";
@@ -802,26 +803,22 @@ fn cut_said(held: &BTreeMap<Source, Record>, cut: &[Source]) -> String {
     )
 }
 
-/// The daemon interface's records of `receptors`, those of `machine`, by
-/// key, each heard when it last read its source, and each saying how
-/// many units are `wanted` of its source where `wanted` says a count:
-/// the node's own, which no receptor's file can say. Where it says
-/// none, the node knowing none, the record says no count rather than
-/// that no cell wants it. Which receptors are served at all is the
-/// caller's to say, by the ones it gives.
+/// The daemon interface's records of `receptors`, those of `machine`,
+/// by key, each heard when it last read its source and saying what
+/// `counted` says of it: the node's own words, which no file can say.
 #[must_use]
 pub fn records(
     receptors: &BTreeMap<Source, Record>,
     machine: &str,
-    wanted: impl Fn(&Source) -> Option<usize>,
+    counted: impl Fn(&Source) -> serde_json::Map<String, Value>,
 ) -> BTreeMap<String, Value> {
     receptors
         .values()
         .map(|record| {
             let mut fields = serde_json::to_value(record).unwrap_or_default();
             fields["machine"] = machine.into();
-            if let Some(wanted) = wanted(&record.source) {
-                fields["wanted"] = wanted.into();
+            if let Value::Object(own) = &mut fields {
+                own.extend(counted(&record.source));
             }
             let id = record.source.name();
             let heard = record.read_at.as_millisecond();
@@ -1574,7 +1571,10 @@ mod tests {
             ..slack()
         };
         let receptors = BTreeMap::from([(Source::Slack, slack()), (Source::Mail, mail)]);
-        let wanted = |source: &Source| (*source == Source::Slack).then_some(2);
+        let wanted = |source: &Source| match source {
+            Source::Slack => [("wanted".to_owned(), 2.into())].into_iter().collect(),
+            _ => serde_json::Map::new(),
+        };
         let served = records(&receptors, "kestrel", wanted);
         let said: Vec<(&str, Option<&Value>)> = served
             .iter()

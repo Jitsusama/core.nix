@@ -13399,9 +13399,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// This machine's receptors as the daemon interface holds them:
-    /// those the node serves ([`Sensing::keeps`]), each saying how many
-    /// units are wanted of it where the node knows
-    /// ([`Sensing::wanted_of`]). One left out is said in the log, once.
+    /// those the node serves ([`Sensing::keeps`]), each saying what the
+    /// node counted of the cells it reads for where the node knows
+    /// ([`Sensing::counted_of`]). One left out is said in the log, once.
     fn receptor_records(&self) -> BTreeMap<String, serde_json::Value> {
         let mut held = self
             .receptors
@@ -13412,9 +13412,8 @@ impl<S: Store> Shared<S> {
             said!("{line}");
         }
         held.retain(|source, _| self.sensing.keeps(source));
-        receptor::records(&held, &self.machine, |source| {
-            self.sensing.wanted_of(source)
-        })
+        let now = jiff::Timestamp::now().as_millisecond();
+        receptor::records(&held, &self.machine, |of| self.sensing.counted_of(of, now))
     }
 
     /// Each of the latest messages of every group as a record: the one
