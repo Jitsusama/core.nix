@@ -533,6 +533,34 @@ it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
 
+A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
+at what git makes of that main and the head, the join, so a head
+main has moved past goes back to its writer only where git can't
+join the two. The main is one of origin's main's first parents that
+doesn't hold the head; the run ends 96 at any other. Git joins the
+two in the run's clone with no config of the account's, no
+attributes and no replaced object, by the words the script's opening
+gives, so it makes the same tree of them anywhere. Where the two
+conflict the run ends 94, which no other end is, with no gate run
+and nothing installed, and `out/conflict.txt` names the first 200
+paths that conflict, a line each, then `more N` for the rest.
+Otherwise the run makes a commit of that tree on the main and the
+head, in its clone alone, pushed nowhere and on no branch of the
+writer's, and the main's own gate judges that commit against the
+main, as it judges any head: Biome, the counts, the check, and
+`test:host` where it is owed. Who made the commit and when are
+fixed and nothing signs it, so it has the same id wherever it is
+made of the same three. The pass the gate leaves in `out/` is that
+commit's, `head COMMIT base MAIN tip none`, and where the run ends 0
+beside a pass that ends `rc=0` it leaves `out/join.txt`, three
+lines: `main MAIN`, `head HEAD`, `tree TREE`, each id whole. From
+those a repository's gate makes the tree and the commit again and
+reads the pass as that commit's; whether it lets the head merge on
+it is that gate's to say. No other end leaves a `join.txt`,
+whatever the head's own code wrote under that name. A join is asked
+only of a package in a folder, since only there is a pass left for
+its word to lie beside.
+
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it
 (`scripts/judged-main.sh`). The gate run laid on the machine

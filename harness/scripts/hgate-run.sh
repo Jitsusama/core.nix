@@ -2,10 +2,12 @@
 # The harness's whole gate at one head, on a machine kept for it, with
 # what it found said in a file for whoever asked: the check (Biome and
 # the counts, the type check, knip, the tests the change reaches, the
-# load check), then test:host where the gate ran it.
+# load check), then test:host where the gate ran it. Long because it
+# is laid alone as a run folder's run.sh and reads nothing beside it,
+# so no part of it can lie in a file of its own.
 #
-#   HEAD_SHA=SHA BRANCH=NAME [NET=1|MERGED=1] HGATE_FOLDER=FOLDER \
-#     bash hgate-run.sh
+#   HEAD_SHA=SHA BRANCH=NAME [NET=1|MERGED=1] [MAIN_SHA=SHA] \
+#     HGATE_FOLDER=FOLDER bash hgate-run.sh
 #
 # gate-there-run.sh answers a merge that is being asked, with a word
 # and an exit. This answers a writer before any merge is asked: each
@@ -44,6 +46,49 @@
 # rules. It doesn't weigh the tests a change on one side reaches
 # through a file the other moved. Like every run it empties ./out
 # first, so it is laid in a folder apart from the head's pass.
+#
+# With MAIN_SHA naming a main, the whole gate runs at what git makes
+# of that main and the head, the join, so a head main has moved past
+# goes back to its writer only where git can't join the two. On
+# 16 December about 22 heads ready to land were spent in one hour by
+# landings on paths they shared, each made again on main by its
+# writer for a join git makes with no conflict. The main is one of
+# origin's main's first parents that doesn't hold the head, or the
+# run ends 96. The tree is the first thing git says to
+#
+#   env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 \
+#     GIT_NO_REPLACE_OBJECTS=1 GIT_ATTR_NOSYSTEM=1 \
+#     GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 \
+#     git -c core.attributesFile=/dev/null \
+#     merge-tree --write-tree MAIN HEAD
+#
+# in the run's clone (`bare`, below, which is asked for the paths of
+# a conflict besides): no config of the account's, no attributes and
+# no replaced object shape it, so git makes the same tree of the two
+# anywhere. Where the two conflict the run ends 94, a number no other
+# end has, having run no gate: out/conflict.txt names the first 200
+# paths, a line each, then `more N` for the rest. Otherwise the run
+# makes a commit of that tree in its clone, on no branch of the
+# writer's and pushed nowhere, since a gate judges a commit:
+#
+#   git commit-tree --no-gpg-sign TREE -p MAIN -p HEAD \
+#     -m "what git makes of main and the head"
+#
+# by the same git, its author and committer both
+# `hgate-run <hgate-run@localhost>` at `@0 +0000`, so the commit has
+# the same id wherever it is made of the same three. Origin becomes a
+# bare copy of the clone whose main is the main named, as for a net,
+# and that main's gate judges the commit against it, whole: the
+# gate's pass in ./out is the commit's, `head COMMIT base MAIN tip
+# none`. Where the run ends 0 and the pass ends rc=0, out/join.txt is
+# left beside it, three lines: `main MAIN`, `head HEAD`, `tree TREE`,
+# each id whole. The repository's own gate makes the tree and the
+# commit again from those and reads the pass as that commit's. No
+# other end leaves a join.txt, whatever the head's own code wrote
+# there. A run told MERGED=1 beside it makes the same commit and
+# weighs what git makes of origin's main and that, as it weighs a
+# head: its line is the commit's, out/merged-COMMIT8.log, and it
+# leaves no join.txt.
 #
 # The gate that runs is main's, laid out apart from the checkout once
 # the install is done, never the head's own: a head that rewrote the
@@ -116,7 +161,8 @@
 # of the runtime pi's hosts are proven on, brought where the machine's
 # own link names none and the machine doesn't hold it.
 #
-# It ends as the check did; 90 where the check passed and either left
+# It ends as the check did; 94 where git can't join the main named
+# and the head; 90 where the check passed and either left
 # no log of what it ran, or neither ran test:host nor said none was
 # owed, so the run doesn't stand for the whole gate; 95 where the
 # dependencies didn't install; 96 where the commit or main's gate
@@ -133,6 +179,7 @@ HEAD_SHA=${HEAD_SHA:-}
 BRANCH=${BRANCH:-}
 NET=${NET:-}
 MERGED=${MERGED:-}
+MAIN_SHA=${MAIN_SHA:-}
 ORIGIN=${HGATE_ORIGIN:-https://github.com/Jitsusama/core.nix.git}
 RUNTIME=${HGATE_RUNTIME:-}
 PACKAGE=${HGATE_PACKAGE-harness}
@@ -178,6 +225,15 @@ refused() {
   refused "MERGED is '$MERGED', neither 1 nor nothing, so nothing judged $HEAD_SHA."
 [[ -z $MERGED || -z $NET ]] ||
   refused "MERGED and NET are both 1, and a run is of a main already made or of what git makes of main and a head, never both, so nothing judged $HEAD_SHA."
+[[ -z $MAIN_SHA || (${#MAIN_SHA} == 40 && $MAIN_SHA != *[!0123456789abcdef]*) ]] ||
+  refused "MAIN_SHA is '$MAIN_SHA', no full commit id, so nothing judged $HEAD_SHA."
+[[ -z $MAIN_SHA || -z $NET ]] ||
+  refused "MAIN_SHA names a main to join the head with, and a net is of a main already made, so nothing judged $HEAD_SHA."
+# A join's word is read beside the pass of the commit made of it, and
+# only a package in a folder leaves a pass. A merged run leaves a
+# line of its own and no such word.
+[[ -z $MAIN_SHA || -n $MERGED || -n $PACKAGE ]] ||
+  refused "MAIN_SHA names a main to join the head with, and a package at its repository's top leaves no pass for a join's word to lie beside, so nothing judged $HEAD_SHA."
 [[ -z $RUNTIME || $RUNTIME == /* ]] ||
   refused "HGATE_RUNTIME is '$RUNTIME', no path, so nothing judged $HEAD_SHA."
 # Plain names down from the top: it is gone to and written into a
@@ -202,6 +258,9 @@ plain() { tr -d '\000-\010\013-\037\177'; }
 # Ends the run as `$1`, said last, with nothing of the clone left.
 ended() {
   cd "$here" && rm -rf work before.git gate
+  # A join.txt is a passed join's alone: one at any other end is the
+  # head's own code's.
+  [[ -n $MAIN_SHA && -z $MERGED && $1 == 0 ]] || rm -rf "$here/out/join.txt"
   say "ended $(clock) rc=$1"
   rm -rf "$T"
   exit "$1"
@@ -225,6 +284,10 @@ say "part clone rc=$rc"
 }
 cd work || ended 96
 git fetch --quiet --no-tags origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH" >> ../out/clone.log 2>&1
+# A head its branch has moved past is in no branch the clone brought,
+# so origin is asked for it by its id.
+git cat-file -e "$HEAD_SHA^{commit}" 2> /dev/null ||
+  git fetch --quiet --no-tags origin "$HEAD_SHA" >> ../out/clone.log 2>&1
 tip=$(git rev-parse --verify --quiet "refs/remotes/origin/$BRANCH")
 main=$(git rev-parse --verify --quiet refs/remotes/origin/main)
 say "branch-tip ${tip:-unread} main ${main:-unread}"
@@ -263,6 +326,11 @@ judging=$(package_tree HEAD) || {
   ended 96
 }
 
+# Whether `$1` is among origin's main's first parents, the landings.
+on_main() {
+  git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
+}
+
 # A net is of a landing: a commit main holds, with a main before it.
 before=
 unmoved=
@@ -284,11 +352,34 @@ if [[ -n $NET ]]; then
   [[ -z $PACKAGE || $was != "$judging" ]] || unmoved=1
 fi
 
+# A join is with a main of origin's own line that the head isn't in
+# yet: a pull's own commit that main took in is no main, and a head
+# that landed leaves nothing to join. For the gate that main stands
+# where a net's main before it does, as what the commit is judged
+# against; a merged run weighs the join against origin's main.
+if [[ -n $MAIN_SHA ]]; then
+  on_main "$MAIN_SHA" || {
+    say "stopped: the main named, $MAIN_SHA, isn't among origin's main's first parents, so it is no main to join the head with"
+    ended 96
+  }
+  parted=$(git merge-base "$MAIN_SHA" "$HEAD_SHA" 2>> ../out/clone.log) || {
+    say "stopped: the main named, $MAIN_SHA, and the head share no commit, so git joins nothing of the two"
+    ended 96
+  }
+  [[ $parted != "$HEAD_SHA" ]] || {
+    say "stopped: the main named, $MAIN_SHA, holds the head already, so there is nothing to join"
+    ended 96
+  }
+  [[ -n $MERGED ]] || before=$MAIN_SHA
+fi
+
 # Main's gate, as the clone's objects hold it. A net's main is the
-# commit. From a folder it is the folder's own tree that is laid, so
-# ./gate holds main's scripts and nothing else, as from a top.
+# commit, and a join's gate's the main named. From a folder it is the
+# folder's own tree that is laid, so ./gate holds main's scripts and
+# nothing else, as from a top.
 from=$main
 [[ -z $NET ]] || from=$HEAD_SHA
+[[ -z $MAIN_SHA || -n $MERGED ]] || from=$MAIN_SHA
 laying=$from
 [[ -z $PACKAGE || -z $from ]] || laying=$(package_tree "$from") || laying=
 has_gate=
@@ -315,6 +406,75 @@ fi
   ended 96
 }
 
+# What stands in the head's place once the run has made it: the head
+# itself, the join of the main named and the head, or what git makes
+# of main and either.
+stands=$HEAD_SHA
+standing="the head"
+# Git as the gates ask it (gate-objects.sh): no config of the
+# account's, no attributes of the head's and no replaced object
+# shape what is read or made, so the tree is the one the
+# repository's gate makes of the same two.
+bare() {
+  env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
+    GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
+    git -c core.attributesFile=/dev/null "$@"
+}
+
+# The join of the main named and the head, checked out in the head's
+# place, for a run told MAIN_SHA: a merged run then weighs what git
+# makes of main and the join, as it weighs a head. It comes before the
+# install, so a join git can't make pays for none and runs nothing of
+# the head's. What git says is read whole, each word ended by a NUL:
+# the tree, then each path that conflicts, whatever its name holds.
+JOIN_PATHS_NAMED=200
+join_tree=
+if [[ -n $MAIN_SHA ]]; then
+  bare merge-tree --write-tree --name-only -z --no-messages "$MAIN_SHA" "$HEAD_SHA" \
+    > "$T/join" 2>> ../out/clone.log
+  rc=$?
+  mapfile -d '' -t joining < "$T/join"
+  join_tree=${joining[0]-}
+  if [[ $rc == 1 ]]; then
+    # A path is said once however many of its stages conflict, on one
+    # line whatever its name holds, with no control character.
+    paths=()
+    for path in "${joining[@]:1}"; do
+      path=$(plain <<< "${path//[$'\n\t']/ }")
+      [[ ${#paths[@]} -gt 0 && ${paths[-1]} == "$path" ]] || paths+=("$path")
+    done
+    {
+      printf '%s\n' "${paths[@]:0:JOIN_PATHS_NAMED}"
+      [[ ${#paths[@]} -le $JOIN_PATHS_NAMED ]] || echo "more $((${#paths[@]} - JOIN_PATHS_NAMED))"
+    } > ../out/conflict.txt
+    such=${paths[0]-}
+    say "stopped: git makes no one tree of main $MAIN_SHA and the head $HEAD_SHA, where ${#paths[@]} path(s) conflict, such as ${such:0:160}: out/conflict.txt names each, a line a path, and the head goes back to its writer to be made again on main"
+    ended 94
+  fi
+  [[ $rc == 0 && ${#join_tree} == 40 && $join_tree != *[!0123456789abcdef]* ]] || {
+    say "stopped: git couldn't make a tree of main $MAIN_SHA and the head (merge-tree ended $rc, and out/clone.log holds what it said): that is this machine's git or disk and no fault of the head, so the run is laid again as it is"
+    ended 96
+  }
+  # The commit a gate judges, the same wherever it is made of the
+  # same tree and parents: who made it and when are fixed, and nothing
+  # signs it. It is the run's own, on no branch but the clone's.
+  stands=$(GIT_AUTHOR_NAME=hgate-run GIT_AUTHOR_EMAIL=hgate-run@localhost \
+    GIT_AUTHOR_DATE='@0 +0000' GIT_COMMITTER_NAME=hgate-run \
+    GIT_COMMITTER_EMAIL=hgate-run@localhost GIT_COMMITTER_DATE='@0 +0000' \
+    bare commit-tree --no-gpg-sign "$join_tree" -p "$MAIN_SHA" -p "$HEAD_SHA" \
+    -m "what git makes of main and the head" 2>> ../out/clone.log) || stands=none
+  git checkout -q -B gate-run "$stands" >> ../out/clone.log 2>&1 || {
+    say "stopped: the tree git makes of the two, $join_tree, couldn't be checked out, out/clone.log says why"
+    ended 96
+  }
+  judging=$(package_tree "$stands") || {
+    say "stopped: the tree git makes of the two, $join_tree, holds no folder $PACKAGE"
+    ended 96
+  }
+  standing="what git made of the main named and the head"
+  say "join: what git makes of main $MAIN_SHA and the head $HEAD_SHA is the tree $join_tree, which stands as the commit $stands"
+fi
+
 # What git makes of main and the head, checked out in the head's
 # place, for a run told MERGED. Each refusal comes before the install,
 # so a run that could weigh nothing pays for none. A path both moved
@@ -324,21 +484,13 @@ fi
 # is as main holds it or as the head does, so a file git carried over
 # the package's edge, or wrote of both by a road the lists don't show,
 # is refused too. A list that couldn't be made is no empty list: the
-# run ends there.
-stands=$HEAD_SHA
+# run ends there. Told a main to join the head with, the head it
+# weighs is that join, and its line names the join's commit.
+weighed=$stands
 if [[ -n $MERGED ]]; then
   ruled_by=$(git rev-parse --verify --quiet "$laying:scripts/merged-rules.sh" 2>> ../out/clone.log) || {
     say "stopped: main's ${from} holds no scripts/merged-rules.sh among its gate's scripts, so it has no rules to run over a merged tree: the head is made again on main and run whole"
     ended 96
-  }
-  # Git as the gates ask it (gate-objects.sh): no config of the
-  # account's, no attributes of the head's and no replaced object
-  # shape what is read or made, so the tree is the one the
-  # repository's gate makes of the same two.
-  bare() {
-    env GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_NO_REPLACE_OBJECTS=1 \
-      GIT_ATTR_SOURCE=4b825dc642cb6eb9a060e54bf8d69288fbee4904 GIT_ATTR_NOSYSTEM=1 \
-      git -c core.attributesFile=/dev/null "$@"
   }
   parted=$(bare merge-base "$main" HEAD 2>> ../out/clone.log) || {
     say "stopped: origin's main $main and the head share no commit, so the head left main nowhere and nothing was weighed"
@@ -386,7 +538,7 @@ if [[ -n $MERGED ]]; then
     ended 96
   }
   made=${made%%$'\n'*}
-  { differ "$main" "$made" "$T/of-main" && differ "$HEAD_SHA" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
+  { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
   [[ $shared == 0 ]] || {
     say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: the head is made again on main and run whole"
     ended 96
@@ -395,7 +547,7 @@ if [[ -n $MERGED ]]; then
   # the rules read the checkout's git, and a tree alone is no checkout.
   stands=$(GIT_AUTHOR_NAME=hgate-run GIT_AUTHOR_EMAIL=hgate-run@localhost \
     GIT_COMMITTER_NAME=hgate-run GIT_COMMITTER_EMAIL=hgate-run@localhost \
-    git commit-tree --no-gpg-sign "$made" -p "$main" -p "$HEAD_SHA" \
+    git commit-tree --no-gpg-sign "$made" -p "$main" -p "$weighed" \
     -m "what git makes of main and the head" 2>> ../out/clone.log) || stands=none
   git checkout -q --detach "$stands" >> ../out/clone.log 2>&1 || {
     say "stopped: the tree git makes of the two, $made, couldn't be checked out, out/clone.log says why"
@@ -405,6 +557,7 @@ if [[ -n $MERGED ]]; then
     say "stopped: the tree git makes of the two, $made, holds no folder $PACKAGE"
     ended 96
   }
+  standing="what git made of main and $standing"
   say "merged: what git makes of origin's main $main and the head, which left main at $parted, is the tree $made"
 fi
 
@@ -432,7 +585,7 @@ fi
 # The gate judges whatever the checkout stands at, so it is read again.
 at=$(git rev-parse HEAD)
 [[ $at == "$stands" ]] || {
-  say "stopped: the install left the checkout at $at, which isn't ${MERGED:+what git made of main and }the head"
+  say "stopped: the install left the checkout at $at, which isn't $standing"
   ended 96
 }
 
@@ -487,9 +640,6 @@ judged() {
 # holds it, and main is read again where the ref names a landing made
 # since the clone.
 if [[ -n $unmoved ]]; then
-  on_main() {
-    git rev-list --first-parent refs/remotes/origin/main 2>> ../out/clone.log | grep -qxF -- "$1"
-  }
   names=
   [[ ! -f $gate/judged-main.sh ]] ||
     names=$(JUDGED_MAIN_REMOTE=$ORIGIN bash "$gate/judged-main.sh" read 2>> "$here/out/judged.log" | tail -n 1)
@@ -537,7 +687,9 @@ if [[ -n $unmoved ]]; then
   ended 96
 fi
 
-if [[ -n $NET ]]; then
+# A net and a join are each judged against a main that origin's main
+# may have moved past, and the gate asks origin for main.
+if [[ -n $before ]]; then
   git clone --quiet --bare . ../before.git >> ../out/clone.log 2>&1 || {
     say "stopped: no bare copy of the clone could be made"
     ended 96
@@ -546,7 +698,7 @@ if [[ -n $NET ]]; then
   git -C ../before.git config uploadpack.allowAnySHA1InWant true
   git remote set-url origin "$here/before.git"
   git update-ref refs/remotes/origin/main "$before"
-  say "net: main $HEAD_SHA judged against the main before it, $before"
+  [[ -z $NET ]] || say "net: main $HEAD_SHA judged against the main before it, $before"
 fi
 
 # A run told MERGED ends here, as main's rules ended over the tree:
@@ -561,7 +713,7 @@ fi
 # line's name is taken out before the rules run and after any end but
 # 0, so one the tree's code wrote doesn't outlast the run.
 if [[ -n $MERGED ]]; then
-  line=../out/merged-${HEAD_SHA:0:8}.log
+  line=../out/merged-${weighed:0:8}.log
   rm -f "$line"
   began=$(clock)
   (cd "./$PACKAGE" && bash "$gate/merged-rules.sh") > ../out/rules.log 2>&1
@@ -590,8 +742,8 @@ if [[ -n $MERGED ]]; then
     # Moved over the line's name from one of its own (-T: into no folder),
     # so a link the tree's code laid there is replaced, not written through.
     new=$(mktemp ../out/merged.XXXXXX) || new=
-    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$HEAD_SHA" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
-      say "merged-${HEAD_SHA:0:8}.log: head $HEAD_SHA main $main merged $judging rules $ruled_by"
+    if [[ -n $new ]] && printf 'head %s main %s merged %s\nrules %s\nrc=0\n' "$weighed" "$main" "$judging" "$ruled_by" > "$new" && mv -fT "$new" "$line" && [[ -f $line && ! -L $line ]]; then
+      say "merged-${weighed:0:8}.log: head $weighed main $main merged $judging rules $ruled_by"
     else
       [[ -z $new ]] || rm -f "$new"
       say "merged: the line couldn't be written in out/, so the run ends 1 though the rules passed"
@@ -648,7 +800,7 @@ fi
 pass=
 [[ -n $NET || -z $PACKAGE ]] || pass=$here/out
 unsaid=()
-G=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here/$HEAD_SHA
+G=${XDG_STATE_HOME:-$HOME/.local/state}/pi/agentic-harness.pi/merge-gate/here/$stands
 rm -f "$G".lent-check.log "$G".test-host*.log
 began=$(clock)
 HARNESS_GATE_OUT=$pass GATE_THERE_JUDGING=1 bash "$gate/lent-check.sh" > ../out/gate.log 2>&1
@@ -716,7 +868,7 @@ fi
 # line where the gate closed it on rc=0, how the log ends where it
 # lies there closed on anything else, or that the gate left none.
 if [[ -n $pass ]]; then
-  left=$pass/gate-${HEAD_SHA:0:8}.log
+  left=$pass/gate-${stands:0:8}.log
   # Each read alone, so none fails unseen inside another: a log that
   # isn't there, or can't be read, has no first line and no end. The
   # end is read as the repository's own gate reads it (`ended` in
@@ -759,6 +911,30 @@ if [[ -n $pass ]]; then
   closing=$(plain <<< "$closing")
   closing=${closing:0:40}
   [[ $closing != rc=0 ]] || closing+=" and characters that aren't shown"
+  # join.txt, of a join that passed: beside a pass that ends rc=0 and
+  # nowhere else, so whatever reads the folder reads a join only with
+  # the pass of the commit made of it. It is written before the pass
+  # is said, since a run that can't write it ends 1 and leaves no
+  # pass. What lay under its name is the head's own code's and goes
+  # first, a link or a folder among it, and the file is moved there
+  # from a name of the run's own (-T: into no folder).
+  join_said=
+  if [[ -n $MAIN_SHA && $worst == 0 ]]; then
+    joined=$pass/join.txt
+    rm -rf "$joined"
+    if [[ -z $closed ]]; then
+      join_said="join: no join.txt is left, since the gate left no pass that ends rc=0 for it to lie beside"
+    else
+      new=$(mktemp "$pass/join.XXXXXX") || new=
+      if [[ -n $new ]] && printf 'main %s\nhead %s\ntree %s\n' "$MAIN_SHA" "$HEAD_SHA" "$join_tree" > "$new" && mv -fT "$new" "$joined" && [[ -f $joined && ! -L $joined ]]; then
+        join_said="join.txt: main $MAIN_SHA head $HEAD_SHA tree $join_tree"
+      else
+        [[ -z $new ]] || rm -f "$new"
+        join_said="join: join.txt couldn't be written in out/, so the run ends 1 though the gate passed"
+        worst=1
+      fi
+    fi
+  fi
   if [[ $worst != 0 ]]; then
     # What was taken out is told by what lies there after, never by
     # the names found: a name that couldn't be taken out is found too.
@@ -775,19 +951,20 @@ if [[ -n $pass ]]; then
     if [[ $stays != 0 ]]; then
       say "pass: none, since the run ends $worst; of $found file(s) under a pass's names that lay in out/, $stays couldn't be taken out, so the repository's own gate may yet read what is left as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
     elif [[ -e $left || -L $left ]]; then
-      say "pass: none, since the run ends $worst; a look through out/, after what lay under a pass's names was taken out, found nothing, yet gate-${HEAD_SHA:0:8}.log lies there still, so the repository's own gate may yet read it as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
+      say "pass: none, since the run ends $worst; a look through out/, after what lay under a pass's names was taken out, found nothing, yet gate-${stands:0:8}.log lies there still, so the repository's own gate may yet read it as a pass of a run that didn't end 0: take gate-*.log and rc.txt* out of the folder that gate is given before it is asked"
     else
       say "pass: none, since the run ends $worst; $found file(s) under a pass's names lay in out/ and were taken out, so the repository's own gate reads no pass of a run that didn't end 0"
     fi
   elif [[ -z $lain ]]; then
     say "pass: none left in out/, so the repository's own gate has nothing of this run to read; out/gate.log may say why"
   elif [[ -n $closed ]]; then
-    say "pass gate-${HEAD_SHA:0:8}.log: ${first:0:160}"
+    say "pass gate-${stands:0:8}.log: ${first:0:160}"
   elif [[ -n $end ]]; then
-    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ ends its run with $closing, not rc=0; out/gate.log may say why"
+    say "pass: none, since gate-${stands:0:8}.log in out/ ends its run with $closing, not rc=0; out/gate.log may say why"
   else
-    say "pass: none, since gate-${HEAD_SHA:0:8}.log in out/ holds no line rc=N, which the gate writes last; out/gate.log may say why"
+    say "pass: none, since gate-${stands:0:8}.log in out/ holds no line rc=N, which the gate writes last; out/gate.log may say why"
   fi
+  [[ -z $join_said ]] || say "$join_said"
 fi
 if [[ $worst == 0 ]]; then
   if [[ -f $gate/judged-main.sh ]]; then
