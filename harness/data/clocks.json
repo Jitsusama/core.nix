@@ -16,6 +16,13 @@
 			"why": "How long a session's end, or a reload, waits on lines still on their road, so a line still out then leaves its count and its note, and an end is held no longer than this."
 		},
 		{
+			"name": "COPY_LEFT_MS",
+			"where": "lib/core/web/cookies/extract.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How old a copy of Chrome's cookie file in pi's sealed folder must be before the next query removes it as one a killed pi left. A query lasts well under a second, so an hour never takes a copy another pi is still reading, and bounds how long every site's cookies lie in a second file."
+		},
+		{
 			"name": "BOOT_TOKEN_TIMEOUT_MS",
 			"where": "lib/internal/boot-token.ts",
 			"number": 3,
@@ -119,6 +126,34 @@
 			"number": 1,
 			"unit": "h",
 			"why": "The shortest quiet a session's flow is read at, and the stretch a cell is held to once its web gives a sign of its end (the hypha it works on or one above it sealed, or its asker ended): long enough that a cell between two runs of its own work is never told, short enough that a cell whose need is gone doesn't wait out its mission's day."
+		},
+		{
+			"name": "MOST_WAKES_A_DAY",
+			"where": "lib/mesh/still.ts",
+			"number": 6,
+			"unit": "turns a day",
+			"why": "The most turns a cell resting on its own Waiting line is given in a day, counted from the record of strains: a log cut short by a rollover counts none given in a row, and each turn costs a turn of a long conversation."
+		},
+		{
+			"name": "STILL_FROM_MS",
+			"where": "lib/mesh/still.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How long a session rests on its own Waiting line, with no background job of its own out, before its harness gives it a turn; doubled for each turn given in a row. A cell sat three and a half hours on such a line on 16 December 2026, and a shorter rest is most often a wait that is about to end."
+		},
+		{
+			"name": "STILL_UNTIL_MS",
+			"where": "lib/mesh/still.ts",
+			"number": 1,
+			"unit": "d",
+			"why": "The oldest rest a turn is given for, and how far back a cell's turns are counted in the record. A session whose last word is older is a hypha gone quiet, which its flow reading tells, and opening an old session to read it starts no turn."
+		},
+		{
+			"name": "LIST_MS",
+			"where": "scripts/runs-refused-there.ts",
+			"number": 30,
+			"unit": "s",
+			"why": "How long this machine's node is given to list its machines for the daily count of runs, and so the longest that count holds the day's measure: a node answers in a second or two, and one that doesn't within this is said in the section as having listed none."
 		}
 	]
 }

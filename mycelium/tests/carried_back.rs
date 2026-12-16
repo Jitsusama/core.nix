@@ -197,6 +197,36 @@ fn a_carry_typed_to_its_own_machine_that_its_node_refuses_says_its_find_failed()
     );
 }
 
+// The steward's ruling of 16 December 2026 (WCJQSG 9893e521): the
+// word by which a carry goes though nothing shows its sessions to be
+// work is the person's alone, so it is a word of the person's carry
+// and of no other. A carry said with a reason is an orchestrator's
+// or a session's own, and the line that gives both is refused as it
+// is read, before any node is asked.
+#[test]
+fn the_word_that_a_carry_goes_though_unshown_is_said_with_no_reason() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node(&socket, "");
+    let args = [
+        "--to",
+        "tern",
+        "--though-unshown",
+        "--why",
+        "wren has more room",
+    ];
+    let (ran, _) = carry(home.path(), &socket, &args);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && said.contains("'--though-unshown' cannot be used with"),
+        "the line is refused for giving the word with a reason: {said}"
+    );
+    assert!(
+        heard.lock().expect("what it heard").is_empty(),
+        "and no node is asked anything"
+    );
+}
+
 // The owner's order of 9 December 2026: a program on the machine
 // that made the rooms asks a room's seat carried to the room beside
 // by typing the carry with its reason. A carry's steps run where the

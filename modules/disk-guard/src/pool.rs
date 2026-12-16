@@ -23,6 +23,14 @@ pub fn pool(path: &Path) -> io::Result<u64> {
     crate::linux::pool(path)
 }
 
+/// The pool the open folder `held` is on, as `pool` gives one for a
+/// path: asked of the handle, so a name aimed elsewhere since says
+/// nothing of where it reads.
+#[cfg(target_os = "linux")]
+pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
+    crate::linux::pool_held(held)
+}
+
 /// The sysfs directory of the Btrfs filesystem `path` is on, or none
 /// where it's on another kind or there's no sysfs to read, as in a build
 /// sandbox.
@@ -132,11 +140,10 @@ pub fn apfs_container(kind: &str, from: &str) -> Option<u64> {
         .then_some(container | 1 << 63)
 }
 
-/// On macOS an APFS container counts once, whatever volumes it holds.
+/// The APFS container the filesystem `stat` tells of is in, where it
+/// is in one.
 #[cfg(target_os = "macos")]
-pub fn pool(path: &Path) -> io::Result<u64> {
-    use std::os::unix::fs::MetadataExt;
-    let stat = rustix::fs::statfs(path)?;
+fn container(stat: &rustix::fs::StatFs) -> Option<u64> {
     let text = |chars: &[libc::c_char]| -> String {
         let bytes: Vec<u8> = chars
             .iter()
@@ -145,9 +152,28 @@ pub fn pool(path: &Path) -> io::Result<u64> {
             .collect();
         String::from_utf8_lossy(&bytes).into_owned()
     };
-    match apfs_container(&text(&stat.f_fstypename), &text(&stat.f_mntfromname)) {
+    apfs_container(&text(&stat.f_fstypename), &text(&stat.f_mntfromname))
+}
+
+/// On macOS an APFS container counts once, whatever volumes it holds.
+#[cfg(target_os = "macos")]
+pub fn pool(path: &Path) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt;
+    match container(&rustix::fs::statfs(path)?) {
         Some(container) => Ok(container),
         None => Ok(std::fs::metadata(path)?.dev()),
+    }
+}
+
+/// The pool the open folder `held` is on, as `pool` gives one for a
+/// path: asked of the handle, so a name aimed elsewhere since says
+/// nothing of where it reads.
+#[cfg(target_os = "macos")]
+pub fn pool_held(held: &OwnedFd) -> io::Result<u64> {
+    use std::os::unix::fs::MetadataExt;
+    match container(&rustix::fs::fstatfs(held)?) {
+        Some(container) => Ok(container),
+        None => Ok(std::fs::File::from(held.try_clone()?).metadata()?.dev()),
     }
 }
 

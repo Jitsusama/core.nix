@@ -56,28 +56,30 @@ function slides(to, drawings, beat) {
 }
 
 // It brings `more` letters out of the bag to lie under the pile's outer
-// edge, or at her side where none lies: out from under the lip under its
-// lowered head, one behind another as they'll lie, no further than the
+// edge, or at her side where none lies: tugged out from under the lip
+// (Mail.tugs), one behind another as they'll lie, no further than the
 // last is clear of the lip, where its jaws would only set them down
 // again; then it sinks back off them into its crouch and shoves them
 // home together, its nose on the last, until a sliver of each shows
 // (Joel, 2026-12-14: "with new ones getting pushed by the puppy below
 // other ones"). None goes further by itself than out from under the lip
-// (Joel, 2026-12-16: "natural flow of what it does").
-function brings(to, more) {
-    Mail.bows(to, "fetches", "unpacks");
+// (Joel, 2026-12-16: "natural flow of what it does"). Come after her with
+// a pile he has seen, it shoves them home in the `one` shove.
+function brings(to, more, one) {
     const lain = to.now.lie;
     const home = lain.length > 0 ? lain[lain.length - 1] + Letters.FAN : Letters.FIRST;
     const stops = Letters.MEETS - (more - 1) * Letters.FAN;
     const fanned = first => Array.from({ length: more }, (_, under) => first + under * Letters.FAN)
         .filter(out => out < Letters.UNDER);
+    const piles = [];
     for (let out = Letters.UNDER; out > stops;) {
         out = Math.max(stops, out - Mail.PUSH);
-        Mail.show(to, Mail.HELD.slides, "unpacks",
-            { lie: lain.concat(fanned(out)), shut: out > stops ? Letters.LIP : null });
+        piles.push(lain.concat(fanned(out)));
     }
+    Mail.tugs(to, piles, "unpacks");
+    Mail.show(to, Mail.HELD.slides, "unpacks", { shut: null });
     Mail.crouches(to, "crouches", Mail.REACHES - Mail.PUSH - Mail.JAWS);
-    Mail.pushes(to, Mail.shoved(stops - home), lain.length);
+    Mail.pushes(to, one ? [stops - home] : Mail.shoved(stops - home), lain.length);
 }
 
 // How near the screen's edge an end of her top must be for it to bound
@@ -365,8 +367,9 @@ function unloads(to) {
 // drawing it may stop at, since a showing cut there stands as that says.
 // With a letter in its jaws it shrugs the bag on over its shoulder, its
 // jaws never let go (shrugs(), backwards), and that letter isn't among
-// those `seen`: it's in sight yet.
-function loads(to, seen) {
+// those `seen`: it's in sight yet. `hurried` after her, it doesn't stand:
+// it springs from there (Follows.packs).
+function loads(to, seen, hurried) {
     const bears = to.now.held !== null;
     if (to.now.puppy.set !== "bowed") {
         Mail.rises(to, "loads");
@@ -381,8 +384,11 @@ function loads(to, seen) {
         { puppy: Mail.posed(lifted, Mail.OVER), bag: null });
     Mail.show(to, Mail.HELD.shoulders[1], "loads", { puppy: Mail.posed(swung, Mail.OVER) });
     stood(to, Mail.OVER, -1);
-    Mail.halts(to, "loads", { seen });
-    to.steps[to.steps.length - 1].rest = true;
+    to.now.seen = seen;
+    if (!hurried) {
+        Mail.halts(to, "loads", {});
+        to.steps[to.steps.length - 1].rest = true;
+    }
 }
 
 // Stood with its bag on and a letter in its jaws at the bag's place,
@@ -467,12 +473,16 @@ function follows(to) {
 // It goes, its bag on: out along her top and over an end of it (way()),
 // turned from her first where that end is behind it, the letter it bears
 // in its jaws with it, which is one more he has `seen` once it's out of
-// sight.
+// sight. With `along` null it goes after her by the air: it springs from
+// where it stands, as it faces (Follows.packs).
 function goes(to, along) {
     const bears = to.now.held !== null;
-    const { steps, past } = way(to, along, false, bears);
+    const { x, faces } = to.now.puppy;
+    const { steps, past } = along === null
+        ? { steps: springs(to, { x, facing: faces }, bears), past: 0 }
+        : way(to, along, false, bears);
     if (steps.length > 0) {
-        if (steps[0].facing > 0) {
+        if (along !== null && steps[0].facing > 0) {
             about(to);
         }
         to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past,

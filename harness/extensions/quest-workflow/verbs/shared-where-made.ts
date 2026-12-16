@@ -28,7 +28,7 @@
  */
 
 import type { Exec } from "../../../lib/core/exec/index.ts";
-import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import {
 	askShare,
@@ -125,9 +125,7 @@ export async function shareWhereMade(
 	if (!sharesFromHere(how.env ?? process.env)) return { said: "", details: {} };
 	const now = how.now ?? Date.now;
 	const asking = how.asking ?? shareAsker(how.signal);
-	const order = [...above, quest].filter(
-		(each) => isId(each) && prefixOf(each) === "QEST",
-	);
+	const order = [...above, quest].filter((each) => isHyphaId(each));
 	// What was refused of a quest above, said after whatever ends the asking.
 	let missed = "";
 	const ended = (shared: Shared, said: string): SharedWhereMade => ({

@@ -329,7 +329,9 @@ describe("an entry said lean", () => {
 				toolName: "bash",
 				isError: true,
 				content: [
-					{ type: "text", text: "a".repeat(1000) + "b".repeat(24) },
+					// Its two parts each from a line of its own, as a page of a
+					// log on its own machine reads them.
+					{ type: "text", text: `${"a".repeat(1000)}\n${"b".repeat(23)}` },
 					{ type: "image", mimeType: "image/png" },
 				],
 			},
@@ -397,7 +399,7 @@ describe("an entry said lean", () => {
 			id: "e6",
 			parentId: "e5",
 			display: false,
-			content: "One. Two.",
+			content: "One. \nTwo.",
 		});
 	});
 

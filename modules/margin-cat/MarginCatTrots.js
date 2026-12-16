@@ -21,6 +21,8 @@ const TICK = 1000 / 60;
 // moves further than this between two drawings.
 const STEP = 2;
 const HOLDS = 4;
+// The frames each of those drawings is held as it hurries after her (near()).
+const BRISK = 2;
 // How many of a trot's eight drawings there are, and the two a stop and a start are
 // counted from: it stops in the stride before the one its stand takes the place of
 // (Puppy.STOOD), so the stand is its next step, and sets off in the stride after it.
@@ -59,7 +61,10 @@ const TURNS = Math.round(Runs.EACH / TICK);
 // pixel and not two, and where it `stops` its last two, a shorter step on the same
 // clock; an odd pixel is one more short step as it sets off. `backing`, it steps away
 // from where it faces, the same strides in the other order. It stops in ARRIVES, or
-// backing in LEAVES; going on, it strides from `first`.
+// backing in LEAVES; going on, it strides from `first`. `brisk`, it hurries after her
+// (Joel, 2026-12-15: "follow after the kitty when I move windows"): the same steps,
+// each drawing held two frames and its first and last three, so it sets off and
+// stops a little slower than it goes, a pixel a frame between.
 function near(from, to, how) {
     const along = to > from ? 1 : -1;
     const span = Math.abs(to - from);
@@ -81,7 +86,9 @@ function near(from, to, how) {
     let x = from;
     return sizes.map((size, step) => {
         x += along * size;
-        return { x, stride: wrapped(first + turn * step), frames: HOLDS };
+        const edge = step === 0 || step === sizes.length - 1;
+        return { x, stride: wrapped(first + turn * step),
+            frames: how.brisk ? (edge ? BRISK + 1 : BRISK) : HOLDS };
     });
 }
 

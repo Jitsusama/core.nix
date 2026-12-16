@@ -144,9 +144,11 @@ export function presenceAtStart(
 	// stood in a presence that stayed behind or is gone (senses-kept.ts).
 	const carried = sensesCarriedIn(branch, here, startedOn);
 	// Its log keeps what it senses, which a carry takes with it.
-	const keeper = sensesKeeper(branch, here, session, (senses) =>
-		m.pi.appendEntry(SENSES_KEPT, senses),
-	);
+	const sensesOver = (entries: readonly unknown[]) =>
+		sensesKeeper(entries, here, session, (senses) =>
+			m.pi.appendEntry(SENSES_KEPT, senses),
+		);
+	let keeper = sensesOver(branch);
 	// Kept unless what its log holds couldn't be told, as said below.
 	let keepingSenses = true;
 	const keepSenses = (senses: readonly Sense[]) => {
@@ -161,9 +163,11 @@ export function presenceAtStart(
 		arrivedFrom: () =>
 			arrivedFrom(session, m.env.PI_QUEST_WORKSPACES || questWorkspacesRoot()),
 	});
-	const keepHeard = heardKeeper(branch, here, session, (heard) =>
-		m.pi.appendEntry(HEARD_KEPT, heard),
-	);
+	const heardOver = (entries: readonly unknown[]) =>
+		heardKeeper(entries, here, session, (heard) =>
+			m.pi.appendEntry(HEARD_KEPT, heard),
+		);
+	let keepHeard = heardOver(branch);
 	// Kept only once what its log kept is taken up, so the log never
 	// says of this machine what a presence here held before that.
 	let keepingHeard = false;
@@ -238,6 +242,32 @@ export function presenceAtStart(
 			),
 	});
 	m.peer = peer;
+	// A leaf moved in its tree leaves behind every entry written after
+	// the one it moved to, and a start reads only the branch it is
+	// handed. So each keeper is made again over that branch and handed
+	// what the peer holds, which it writes unless the branch's newest
+	// entry says the same already. What this start didn't keep, as
+	// untold, a move doesn't keep either. It is written at the move and
+	// not at the session's next word, since the harness writes entries
+	// of its own at any time, as a glance or what a shutdown keeps, and
+	// each makes the branch moved to the one the next start reads. So a
+	// point come back to is written at each coming: what an earlier one
+	// wrote hangs below that point, on no branch that ends at it.
+	m.keepAfterMove = (moved) => {
+		keeper = sensesOver(moved);
+		keepHeard = heardOver(moved);
+		try {
+			keepSenses(peer.senses);
+		} catch {
+			// With no log to write to, a carry finds none, as before.
+		}
+		if (!keepingHeard) return;
+		try {
+			keepHeard(peer.joined, peer.stops);
+		} catch {
+			// With no log to write to, a carry finds none, as before.
+		}
+	};
 	const sensesSaid = carried ? carriedSaid(carried, peer.senses) : undefined;
 	// Told before they are kept as said here, as its groups are below:
 	// the senses of an entry naming no session stand nowhere but in

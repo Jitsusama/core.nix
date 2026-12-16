@@ -280,6 +280,7 @@ impl RefusedAt {
             Code::NotHere => "the folder it names isn't one here",
             Code::NoSuchPlace => "the place it names is none here",
             Code::SeveralPlaces => "the place it names is several here",
+            Code::NoMachine => "no machine takes it and none is made for it",
             Code::NoFlow | Code::NotText | Code::Unheard | Code::Unreached => {
                 "its code is a crossing's, which no sprout is refused by"
             }

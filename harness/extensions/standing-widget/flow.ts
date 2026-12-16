@@ -31,6 +31,11 @@
  * the cell its record names as asker ended, a twin live on its own
  * hypha. The first two cut its stretch to an hour; all are said.
  *
+ * A session the reading leaves alone because it names a wait may
+ * have rested on that wait for hours with nothing out to wake it: the
+ * same look, under the same rest, grace and pace, then gives it the
+ * turn still.ts judges, and only where the reading says nothing.
+ *
  * Not knowing leans toward saying nothing: a session on no quest, one
  * whose quest can't be read, and one whose pi began within the half
  * hour, as a window the person has just reopened did, are told
@@ -73,6 +78,7 @@ import { starterOf } from "../../lib/mesh/started-by.ts";
 import { waitingKnown } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 import type { ReadingPlaces } from "./reading.ts";
+import { type StillPlaces, stillLook, stillPlaces } from "./still.ts";
 
 /** How often a session at rest looks at its flow. */
 export const LOOK_EVERY_MS = 5 * 60_000;
@@ -283,6 +289,7 @@ export function flowWatch(
 	waitingOn: () => boolean,
 	everyMs: number = LOOK_EVERY_MS,
 	flow: string = flowFolder(),
+	still: StillPlaces = stillPlaces(pi, flow),
 ): void {
 	let timer: ReturnType<typeof setInterval> | undefined;
 	let looking = false;
@@ -306,6 +313,7 @@ export function flowWatch(
 			});
 			// Looked at again, since the reading took a while to count.
 			if (told !== undefined && atRest(ctx)) pi.sendUserMessage(told.said);
+			if (told === undefined) await stillLook(still, pi, ctx, atRest);
 		} finally {
 			looking = false;
 		}

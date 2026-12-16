@@ -76,6 +76,37 @@ fn the_persons_look_again_of_those_told_says_told_too() {
     );
 }
 
+// The steward's ruling of 16 December 2026 (WCJQSG 9893e521): a
+// carry the person asks of sessions nothing shows to be work goes
+// all the same on one word of theirs, which their node takes from
+// their own login alone. The command says it to the node beside the
+// carry it tells each session, as `though_unshown`, and only where
+// the person gave it: a carry without it is told as it always was.
+#[test]
+fn the_persons_word_that_a_carry_goes_though_unshown_is_said_with_each_session_told() {
+    let word = json!(true);
+    for though in [true, false] {
+        let mut realm = realm();
+        let mut say = |_: &Value| {};
+        let _ = carry(
+            &mut realm,
+            QUEST,
+            "skiff",
+            "tern",
+            Asked::Person(though),
+            &mut say,
+        );
+        let said: Vec<_> = (realm.steered.iter())
+            .map(|(_, steer)| steer.get("though_unshown"))
+            .collect();
+        assert!(
+            !said.is_empty() && said.iter().all(|said| *said == though.then_some(&word)),
+            "given ({though}), each session told hears it or none does: {:?}",
+            realm.steered
+        );
+    }
+}
+
 // The hands a command asks its node by are to write a look's words
 // as it was made, or the word never reaches the node. The look is
 // read from the wire's words, and what the hands put to the node is

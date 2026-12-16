@@ -17,6 +17,10 @@
   it once, passes over a log a machine's necromass fails on at no other's cost, asks about
   many sessions a few at a time and machines one at a time, a pause apart, says each machine
   as it is done where it watches,
+  keeps beside a machine's lines what its harness summed of a closed day's idle cells, whole
+  as written and only as one object within its bytes that names itself and its file's day,
+  under the machine the run reached, the newest seven a pass, one kept asked for no more and
+  none holding a machine being let go,
   gathers from that machine alone when the node says a session on it ended, tries an end it
   couldn't read and a machine a pass wasn't done with so often and says each it gives up,
   watches on past a pass that fails, soon again and said once where the node didn't answer,
