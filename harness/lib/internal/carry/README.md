@@ -51,7 +51,9 @@ fence keeps from a sandboxed command, `start-taken.ts` for that checkout as the 
 own carry takes it by its folder, `start-placed.ts` for where its
 done file names it and the session's folder,
 `brings.ts` for `pi-carry brings`, which whoever moves idle
-sessions off a machine asks of a folder, and `asked-to-read.ts`
+sessions off a machine asks of a folder, `fenced-run.ts` for a
+command the carry runs inside its session's fence, taking what it
+wrote off a pipe to a size, and `asked-to-read.ts`
 for the two forms of pi-carry that only read), arriving
 (`arrive.ts`, `arrive-tree.ts`,
 `arrival-*.ts`, `cut.ts`, `twin.ts`, `origin-view.ts`, `room-tree.ts`,
