@@ -465,12 +465,12 @@ QtObject {
             written, "up", full).startsWith("TIDE01 \u00b7 Olga's keys started on kestrel"), true);
 
         // Which end a start's answer is, if any yet, so each start is journalled once.
-        const began = held => ({ started: true, machine: "kestrel", held: held });
+        const startedBy = held => ({ started: true, machine: "kestrel", held: held });
         const silent = { started: false, unanswered: true, why: "nothing answered" };
         Expect.same("one started held has no end until its cell stands or is lost",
-            Openings.endOf(began("h1"), false), null);
+            Openings.endOf(startedBy("h1"), false), null);
         Expect.same("one started with no hold ends there, nothing to watch it by",
-            Openings.endOf(began(""), false), { machine: "kestrel", unheld: true });
+            Openings.endOf(startedBy(""), false), { machine: "kestrel", unheld: true });
         Expect.same("one refused ends in the node's why",
             Openings.endOf({ started: false, why: "no" }, false), { why: "no" });
         Expect.same("one the daemon heard go unanswered ends so",
