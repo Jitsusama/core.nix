@@ -690,10 +690,10 @@ async fn a_sprout_whose_hold_began_with_no_tree_answers_none_once_its_session_is
     let came = || Started {
         folder: dir.path().to_owned(),
         launched: true,
-        tree: Some(crate::wire::CutTree {
-            name: NAME.to_owned(),
-            zone: PathBuf::from(ZONE),
-        }),
+        tree: Some(crate::wire::CutTree::of_zone(
+            NAME.to_owned(),
+            PathBuf::from(ZONE),
+        )),
         ..Started::held_on(skiff.machine.clone(), "5e55".to_owned(), Vec::new())
     };
     let proved = |came: Started| async {

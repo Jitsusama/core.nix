@@ -30,4 +30,10 @@ What `../sprout.rs` keeps apart from itself for its length:
 - `runs.rs`: the command a sprout runs. How it is made, the model it
   may end with, what its first words must read as, and how a
   command is told to be a sprout's own, word for word.
+- `spelled.rs`: a repository named as a tree's record spells one,
+  `<host>:<owner>/<repo>`. The parts such a word names, and the one
+  way a start carries it to the machine that cuts a tree of it: its
+  host whole and every letter small, within the most bytes one may
+  be, so no asker's letters reach the program that cuts but as
+  plain parts behind a host.
 - `tests/`: its tests kept out of that file, one file to an area.

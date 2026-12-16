@@ -4455,7 +4455,7 @@ pub(super) mod tests {
         // Round 000084, F19: each step of placement's order past the
         // first, the room that goes first given the less room, so that
         // headroom never decides it.
-        let steps = [
+        let steps = vec![
             (
                 kept(busier()),
                 over(roomy()),
