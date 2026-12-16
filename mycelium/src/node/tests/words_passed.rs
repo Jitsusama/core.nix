@@ -486,3 +486,48 @@ async fn a_word_its_cell_read_that_is_said_no_more_is_taken_from_the_cell() {
     let none = [("step", 0), ("footer", 0), ("usage", 0)];
     assert_eq!(models, none, "each taken back makes no model again");
 }
+
+// Two sessions that go by one address make one cell's record
+// between them, so a word one of them says makes the model again,
+// as it always did.
+#[tokio::test]
+async fn a_word_of_a_session_that_shares_its_address_makes_the_model_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    store.start_here("s-4", says("s-4", "OAR002", 7004), true);
+    let skiff = judged(dir.path(), &store);
+    made_for_both(&skiff);
+    let before = MODELS_MADE.get();
+
+    store.start_here("s-2", second("step", &json!("reading")), true);
+    assert_eq!(told(&skiff).await, 0, "a step alone lists no hold");
+
+    let (_, _, made) = cells_and_networks(&skiff, before);
+    assert_eq!(made, 1, "one making, as two sessions make that cell");
+}
+
+// A word the networks read, said with one only its cell reads, makes
+// the model again as it always did.
+#[tokio::test]
+async fn a_word_the_networks_read_said_beside_makes_the_model_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    made_for_both(&skiff);
+    let before = MODELS_MADE.get();
+
+    let mut said = second("step", &json!("reading"));
+    said["title"] = json!("Bailing");
+    store.start_here("s-2", said, true);
+    assert_eq!(told(&skiff).await, 1, "a title moved judges whole");
+
+    let (moved, _, made) = cells_and_networks(&skiff, before);
+    assert_eq!(made, 1, "one making, as a title names its networks");
+    let cell = moved["cell:OAR002"].value();
+    assert_eq!(
+        cell["title"],
+        json!("Bailing"),
+        "its cell is titled so: {cell}"
+    );
+    assert_eq!(cell["doing"], json!("reading"), "and says its step: {cell}");
+}
