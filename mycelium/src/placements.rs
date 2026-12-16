@@ -234,6 +234,7 @@ mod tests {
                     headroom: 2.25,
                     chance: 1.0,
                     filled: false,
+                    met: Vec::new(),
                 }],
                 weights: crate::placement::Weights::STARTING,
             },

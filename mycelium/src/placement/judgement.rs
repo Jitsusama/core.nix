@@ -35,9 +35,17 @@ pub struct Judgement {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
-    /// the work needs being one more, met where the machine had them
-    /// free of the runs counted there too ([`Load::cores`](super::Load::cores)).
+    /// or of memory the work needs being one more, met where the
+    /// machine had them free of the runs counted there too
+    /// ([`Load::cores`](super::Load::cores)).
     pub preferred: usize,
+    /// Which of them it met, in the order placing weighs them,
+    /// earliest most: each count the work needs first, as the work
+    /// names them, then each preference in the work's order. Left out
+    /// where there are none. Records kept before it was kept read as
+    /// none, and are judged by the count.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<bool>,
     /// The space it had for more work, as [`headroom`](super::headroom)
     /// weighs it.
     pub headroom: f64,
@@ -53,4 +61,14 @@ pub struct Judgement {
     /// read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub filled: bool,
+}
+
+impl Judgement {
+    /// Whether this machine met the work's preferences as well as
+    /// `chosen` did, as placing ranks them: by which each met,
+    /// earliest most, and by how many where neither says which.
+    #[must_use]
+    pub fn met_as_well_as(&self, chosen: &Self) -> bool {
+        (&self.met, self.preferred) >= (&chosen.met, chosen.preferred)
+    }
 }
