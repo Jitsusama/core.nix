@@ -1359,7 +1359,7 @@ type Watched<'a> = (&'a [Done], &'a [Session]);
 /// of the carry's own: the sessions here have as long to end after
 /// it as before it, and the starts there as long to run. A machine
 /// asked each start first is asked so with no such wait, and what it
-/// never came to hold is said after ([`unheld`]). What this carry
+/// never came to hold is said after ([`answer::unheld`]). What this carry
 /// itself gave `to` of the quest is taken back where the wait fails
 /// ([`gift_said`]), and stands from the moment the step is done
 /// ([`Hands::gift_stands`]), before any start is asked: a failed
@@ -1595,59 +1595,6 @@ fn named(ids: &[String], quest: &str, sessions: &[Session]) -> String {
 fn of_sessions<'a>(ids: impl Iterator<Item = &'a String>, sessions: &[Session]) -> String {
     let told = ids.filter(|id| of_id(sessions, id).is_some());
     told.map(String::as_str).collect::<Vec<_>>().join(", ")
-}
-
-/// What is said, in the carry's line and as a log line too, of the done
-/// files among `done` that `to`, asked each start first, hasn't said it
-/// holds as a wait for its starts ends, for the starts still `silent`
-/// alone: which, that an arrival on `to` may have nothing whole to begin
-/// from, and how a person takes up again on `here` one of `sessions`, which
-/// this carry told, once it has ended there. What `to` holds is the
-/// ledger's word as last kept, which a start seen to run there has outrun,
-/// so one that runs is offered no way back, which would run it on two
-/// machines; and of the rest it is no proof, so it is said as what may be.
-/// The quest's own work is no session's and its start is never seen to run,
-/// so its done file is named wherever it is owed. Where what `to` holds
-/// can't be told, that is said, with why. Nothing where it holds each. Led
-/// by `; `, to follow why the wait failed.
-fn unheld(
-    hands: &mut impl Hands,
-    (quest, here, to): (&str, &str, &str),
-    watched: Option<Watched<'_>>,
-    silent: &[&Arrived],
-) -> String {
-    let Some((done, sessions)) = watched else {
-        return String::new();
-    };
-    let still = |id: &String| id == quest || silent.iter().any(|one| one.session == *id);
-    let each = || done.iter().map(|one| one.session.clone()).collect();
-    let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
-        Ok(owed) => (owed, None),
-        Err(why) => (each(), Some(why)),
-    };
-    let owed: Vec<String> = owed.into_iter().filter(still).collect();
-    if owed.is_empty() {
-        return String::new();
-    }
-    let names = named(&owed, quest, sessions);
-    let ids = of_sessions(owed.iter(), sessions);
-    let back = if ids.is_empty() {
-        String::new()
-    } else {
-        format!(
-            "; should it never run, take up again where it ended a session that has ended \
-             on {here}, with {BACK_HERE}, by its id: {ids}"
-        )
-    };
-    let why = match untold {
-        Some(why) => format!("whether {to} holds the done file of {names} can't be told ({why})"),
-        None => {
-            format!("{to} hasn't said it holds the done file of {names} as it stands on {here}")
-        }
-    };
-    let said = format!("{why}, so its arrival on {to} may have nothing whole to begin from{back}");
-    hands.note(&said);
-    format!("; {said}")
 }
 
 /// How many looks pass, at the least, between two lines saying what of
