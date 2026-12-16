@@ -10,6 +10,7 @@
 import { basename, join } from "node:path";
 import { isQuest } from "../quest/workspace/above.ts";
 import { aboveIn, layAbove } from "./above.ts";
+import { carryOf } from "./arrival-holds.ts";
 import type { Arriving } from "./arrive.ts";
 import type { Handover } from "./handover.ts";
 import { messageOf } from "./message.ts";
@@ -49,7 +50,8 @@ export function layBeside(
  * nothing is told as none to lay; one that says it went in parts
  * has them laid from where the node brought them, the folder of the
  * machine it left under `bulk` in the scratch
- * (scratch-parts-laid.ts), and parts it names beside an archive are
+ * (scratch-parts-laid.ts), taken up where an earlier arrival of
+ * the same carry left the laying, and parts it names beside an archive are
  * told as not laid, beside whatever the archive brought; one that
  * says nothing of a
  * scratch, as an older harness's and a resting session's do, or
@@ -65,9 +67,12 @@ function scratchLaid(arriving: Arriving, handover: Handover): void {
 	const { scratch } = arriving;
 	const now = arriving.clock.now();
 	const machine = basename(arriving.from);
+	const { session } = handover;
+	const carry = carryOf(handover.at);
 	const laid =
 		name === undefined
-			? (partsLaid(parts, { machine, scratch, now }) ?? noneToLay(handover))
+			? (partsLaid(parts, { machine, scratch, now, session, carry }) ??
+				noneToLay(handover))
 			: layScratch({
 					archive: join(arriving.from, name),
 					scratch,

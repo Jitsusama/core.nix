@@ -82,6 +82,10 @@ for the two forms of pi-carry that only read), arriving
 `scratch-parts-laid.ts` for its parts laid from where the node
 brought them, each counted against its done file's sum before any
 is laid and taken away once it is,
+`scratch-parts-record.ts` for what this machine writes down of
+that laying before a part goes, so an arrival asked again takes it
+up where it stood (`scratch-laid-stands.ts` is where a laying
+stands between two archives),
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the quest's record of a tree that came, written

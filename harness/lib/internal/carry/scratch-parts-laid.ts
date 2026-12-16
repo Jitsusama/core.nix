@@ -12,11 +12,11 @@
  * and their SHA-256 are counted here against the done file's. The
  * folder is held open and gone by as it is held, so a link put
  * where it stood since is never gone through; where a system gives
- * a held folder no path of its own it is gone by as it is named,
- * which leaves an instant. Every
- * part is so counted before any is laid: what a scratch holds is
- * only known whole, so one of which a part is missing or damaged is
- * laid in none.
+ * a held folder no path of its own it is gone by as it is named and
+ * looked at again before each part is opened, which leaves an
+ * instant. Every part still to lay is so counted before any is
+ * laid: what a scratch holds is only known whole, so one of which a
+ * part is missing or damaged is laid no further.
  *
  * The sums are against a part damaged or cut short on its way, not
  * against a command that writes one. A part opened again to be laid
@@ -26,20 +26,34 @@
  * (scratch-laid.ts): every name is judged again, the session's list
  * is read only as the first part's first entry, and nothing is
  * written through a link. A part holds entries to a part's bound and
- * a file of any size, which is read a piece at a time.
+ * a file of any size its header can say, read a piece at a time.
  *
  * A part read to its end is taken away at once, by its own name, so
  * a scratch and its parts never stand on the disk whole together:
- * the room a landing needs is the scratch and one part. That holds
- * for a part of which a file stayed for what stands at its name
- * here, as it does for an archive: what stands here is the landing's
- * to keep. The part the laying ended in stays, with each after it,
- * named: they are this machine's only copy of what they hold. The
- * parts' folder goes where that leaves it empty, and what else lies
- * there, a session's own file or a part the node left half-brought,
- * is not this harness's to take.
+ * the room a landing needs is the scratch and one part. The machine
+ * it left takes its own copy away once this one holds every part,
+ * so a part here is the only copy of what it holds. Each file laid
+ * from one is therefore flushed to the disk before it takes its
+ * name, and how far the laying came is written down, flushed too,
+ * before the part goes (scratch-parts-record.ts). An arrival asked
+ * again, after one that ended whole or one that was cut short,
+ * takes the laying up from there: it lays no part twice and says
+ * what the whole of it came to, never that a scratch didn't come
+ * whose parts it took away itself.
  *
- * It is read and written on the caller's thread, as an archive is.
+ * A part of which something stayed, for what stands at its name
+ * here or in its way, is not taken away: it holds the only copy of
+ * what stayed, and is a tar a hand can lay the rest from. It is
+ * named with what stayed, as is one that was laid and couldn't be
+ * taken away. The part the laying ended in stays too, with each
+ * after it, named. The parts' folder stays where it is, empty or
+ * not: the node brings the next carry's parts to it, and what else
+ * lies there, a session's own file or a part the node left
+ * half-brought, is not this harness's to take.
+ *
+ * It is read and written on the caller's thread, as an archive is,
+ * a part at a time: an arrival stopped in the middle of gigabytes
+ * loses the part it was in and no more.
  */
 
 import { createHash } from "node:crypto";
@@ -48,9 +62,9 @@ import {
 	constants,
 	existsSync,
 	fstatSync,
+	lstatSync,
 	openSync,
 	readSync,
-	rmdirSync,
 	rmSync,
 	type Stats,
 } from "node:fs";
@@ -61,6 +75,12 @@ import { messageOf } from "./message.ts";
 import { BOUNDS, BULK, type Stayed, saidOf } from "./scratch-goes.ts";
 import { layingInto, type ScratchLaid } from "./scratch-laid.ts";
 import { PART_BOUNDS, type Part, partsFolderOf } from "./scratch-parts.ts";
+import {
+	type Remembered,
+	recordOf,
+	remember,
+	stoodIn,
+} from "./scratch-parts-record.ts";
 
 /** What laying a scratch's parts needs. */
 export interface PartsLaying {
@@ -74,6 +94,23 @@ export interface PartsLaying {
 	readonly now: number;
 	/** A part's entries; {@link PART_BOUNDS}' unless a test names its own. */
 	readonly bounds?: { readonly entries: number };
+	/**
+	 * Where the laying is remembered, so one asked again is taken up
+	 * where it stood; left out, nothing is, and one asked again finds
+	 * the parts it laid gone.
+	 */
+	readonly record?: Remembered;
+}
+
+/** The parts' folder held open, and how it is gone by. */
+interface Folder {
+	readonly fd: number;
+	/** The path to go by: the held folder's own where a system gives one. */
+	readonly within: string;
+	/** Where it stood when it was opened, where that is all there is. */
+	readonly named?: string;
+	/** The name of a part in it, as a path of the scratch. */
+	readonly said: (part: Part) => string;
 }
 
 /** How a part is opened: no link followed, no pipe waited on. */
@@ -94,6 +131,16 @@ const SUMMED_AT_ONCE = 1024 * 1024;
 const NO_FOLDER =
 	"the folder its parts lie in here is no folder of the scratch's own";
 
+/** What is said of a part that isn't where its folder says. */
+const NOT_HERE = "it isn't here";
+
+/** What ends a part that ended the laying, and each after it. */
+const STAYS = "and it stays here, as does each part after it";
+
+/** Why a part that was laid to its end stays all the same. */
+const HOLDS_WHAT_STAYED =
+	"it was laid but for what stayed of it, which it alone holds, so it stays here";
+
 /** What a part's sum was counted over: which file, as it then stood. */
 type Summed = Pick<Stats, "ino" | "dev" | "size" | "mtimeMs" | "ctimeMs">;
 
@@ -101,7 +148,9 @@ type Summed = Pick<Stats, "ino" | "dev" | "size" | "mtimeMs" | "ctimeMs">;
  * What an arrival says of the parts its done file names, `named` as
  * {@link partsNamedIn} answers them: laid from the folder of
  * `machine`, the one the session left, or not laid where the list
- * is none a carry writes. Nothing where the done file names none.
+ * is none a carry writes. The laying is remembered under `carry`,
+ * its done file's name for the carry, where it says one. Nothing
+ * where the done file names no part.
  */
 export function partsLaid(
 	named: readonly Part[] | string | undefined,
@@ -109,13 +158,20 @@ export function partsLaid(
 		readonly machine: string;
 		readonly scratch: string;
 		readonly now: number;
+		readonly session: string;
+		readonly carry?: string | undefined;
 	},
 ): ScratchLaid | undefined {
 	if (named === undefined) return undefined;
-	if (typeof named === "string") return notLaid({ path: "./", why: named });
-	const { machine, scratch, now } = landing;
+	if (typeof named === "string") {
+		const why = { path: "./", why: named };
+		return { laid: false, files: 0, bytes: 0, ...saidOf([why]) };
+	}
+	const { machine, scratch, now, session, carry } = landing;
 	const from = partsFolderOf(scratch, machine);
-	return layParts({ parts: named, from, scratch, now });
+	const file = recordOf(scratch, machine, session);
+	const record = carry === undefined ? undefined : { file, carry };
+	return layParts({ parts: named, from, scratch, now, record });
 }
 
 /**
@@ -135,43 +191,93 @@ export function partsBeside(
 }
 
 /**
- * Lays the parts into the scratch. Where one isn't there or doesn't
- * hold up, the answer says the scratch wasn't laid whole and names
- * that part with why; an arrival is never stopped by one.
+ * Lays the parts into the scratch, from where an earlier laying of
+ * them stood. Where one isn't there or doesn't hold up, the answer
+ * says the scratch wasn't laid whole and names that part with why;
+ * an arrival is never stopped by one.
  */
 export function layParts(laying: PartsLaying): ScratchLaid {
-	let folder: number | undefined;
+	const stood = stoodIn(laying.record, laying.parts);
+	const into = layingInto(
+		{
+			scratch: laying.scratch,
+			now: laying.now,
+			durable: true,
+			bounds: {
+				...BOUNDS,
+				archiveBytes: Number.POSITIVE_INFINITY,
+				fileBytes: Number.POSITIVE_INFINITY,
+				entries: laying.bounds?.entries ?? PART_BOUNDS.entries,
+			},
+		},
+		stood.stands,
+	);
+	const kept = [...stood.kept];
+	let ended: Stayed | undefined;
 	try {
-		folder = heldFolder(laying);
-		if (folder === undefined) {
-			const path = `${BULK}/${basename(laying.from)}/`;
-			return notLaid({ path, why: NO_FOLDER });
-		}
-		const within = pathOf(folder, laying.from);
-		const summed = summedIn(within, laying.parts);
-		if (!Array.isArray(summed)) return notLaid(summed);
-		const laid = laidFrom(within, laying, summed);
-		if (laid.laid) emptied(laying.from);
-		return laid;
+		ended = endedIn(laying, stood.next, into, kept);
 	} catch (error) {
-		const why = `its parts couldn't be read (${messageOf(error)})`;
-		return notLaid({ path: "./", why });
-	} finally {
-		if (folder !== undefined) closeSync(folder);
+		const why = `its parts couldn't be laid (${messageOf(error)})`;
+		ended = { path: "./", why };
 	}
-}
-
-/** A scratch of which no part was laid, for `why`. */
-function notLaid(why: Stayed): ScratchLaid {
-	return { laid: false, files: 0, bytes: 0, ...saidOf([why]) };
+	const said = into.said(ended === undefined ? [] : [ended], kept);
+	// What wasn't laid is in the parts that stay here, where any came.
+	return ended === undefined || ended.why === NO_FOLDER
+		? said
+		: { ...said, partsHere: true };
 }
 
 /**
- * The path to go by to the folder held open as `fd`, which stood at
- * `at`: the held folder's own where a system gives it one.
+ * Lays each part past the first `next`, which an earlier laying
+ * laid, and answers what ended it before the last, or nothing. Each
+ * part that is laid and stays is added to `kept`.
  */
-function pathOf(fd: number, at: string): string {
-	return existsSync(HELD_PATHS) ? `${HELD_PATHS}/${fd}` : at;
+function endedIn(
+	laying: PartsLaying,
+	next: number,
+	into: ReturnType<typeof layingInto>,
+	kept: Stayed[],
+): Stayed | undefined {
+	const folder = heldFolder(laying);
+	const rest = laying.parts.slice(next);
+	if (folder === undefined) {
+		const path = `${BULK}/${basename(laying.from)}/`;
+		return rest.length === 0 ? undefined : { path, why: NO_FOLDER };
+	}
+	try {
+		goneAgain(folder, laying.parts.slice(0, next), kept);
+		const summed = summedIn(folder, rest);
+		if (Array.isArray(summed)) {
+			return laidFrom(folder, { laying, next, into, kept, summed });
+		}
+		const before =
+			next === 0
+				? "no part was laid"
+				: `no part past the ${count(next, "part")} laid before was`;
+		return { path: summed.path, why: `${summed.why}, so ${before}` };
+	} finally {
+		closeSync(folder.fd);
+	}
+}
+
+/**
+ * Takes away each of `laid`, the parts an earlier laying wrote down
+ * as laid, that stands here still and isn't one of `kept`: that
+ * laying was stopped between writing it down and taking it away.
+ */
+function goneAgain(
+	folder: Folder,
+	laid: readonly Part[],
+	kept: readonly Stayed[],
+): void {
+	for (const part of laid) {
+		if (kept.some(({ path }) => path === folder.said(part))) continue;
+		try {
+			rmSync(join(folder.within, part.file), { force: true });
+		} catch {
+			// It was laid, and stays in nobody's way: the next arrival tries again.
+		}
+	}
 }
 
 /** The folder at `at` held open, or nothing where none or a link stands. */
@@ -190,42 +296,67 @@ function heldAt(at: string): number | undefined {
  * of the harness's own it lies in, is a link, no folder, not there,
  * or not right in the scratch.
  */
-function heldFolder(laying: PartsLaying): number | undefined {
-	const above = dirname(laying.from);
+function heldFolder(laying: PartsLaying): Folder | undefined {
+	const { from } = laying;
+	const above = dirname(from);
 	if (above !== join(laying.scratch, BULK)) return undefined;
+	const byHeld = existsSync(HELD_PATHS);
 	const bulk = heldAt(above);
 	if (bulk === undefined) return undefined;
 	try {
-		return heldAt(join(pathOf(bulk, above), basename(laying.from)));
+		const through = byHeld ? `${HELD_PATHS}/${bulk}` : above;
+		const fd = heldAt(join(through, basename(from)));
+		if (fd === undefined) return undefined;
+		const said = (part: Part) => `${BULK}/${basename(from)}/${part.file}`;
+		return byHeld
+			? { fd, within: `${HELD_PATHS}/${fd}`, said }
+			: { fd, within: from, named: from, said };
 	} finally {
 		closeSync(bulk);
 	}
 }
 
-/** The part at `at` opened, or why it can't be. */
-function openedAt(at: string): number | string {
+/**
+ * Whether `folder` is still gone by as it was opened: always where
+ * it is gone by as it is held, and otherwise where the folder
+ * standing at its name is the one held, through no link.
+ */
+function standsYet(folder: Folder): boolean {
+	if (folder.named === undefined) return true;
+	const at = lstatSync(folder.named, { throwIfNoEntry: false });
+	const held = fstatSync(folder.fd);
+	return (
+		at?.isDirectory() === true && at.ino === held.ino && at.dev === held.dev
+	);
+}
+
+/** The part `part` in `folder` opened, or why it can't be. */
+function openedIn(folder: Folder, part: Part): number | string {
+	if (!standsYet(folder)) {
+		return "its folder here is not the one the laying looked at";
+	}
 	try {
-		return openSync(at, READ_AS_FILE);
+		return openSync(join(folder.within, part.file), READ_AS_FILE);
 	} catch (error) {
 		const code = errnoOf(error);
-		if (code === "ENOENT") return "it isn't here";
+		if (code === "ENOENT") return NOT_HERE;
 		if (code === "ELOOP") return "it is a link";
 		return `it couldn't be opened (${code ?? messageOf(error)})`;
 	}
 }
 
 /**
- * Counts each of `parts`, in the folder `within`, against what its
- * done file says of it; answers what each was counted over, or the
- * first that doesn't hold up, and why.
+ * Counts each of `parts`, in `folder`, against what its done file
+ * says of it; answers what each was counted over, or the first that
+ * doesn't hold up, and why.
  */
-function summedIn(within: string, parts: readonly Part[]): Summed[] | Stayed {
+function summedIn(folder: Folder, parts: readonly Part[]): Summed[] | Stayed {
 	const summed: Summed[] = [];
 	for (const part of parts) {
-		const fd = openedAt(join(within, part.file));
+		const fd = openedIn(folder, part);
 		const counted = typeof fd === "string" ? fd : countedAs(fd, part);
 		if (typeof counted === "string") {
-			return { path: part.file, why: `${counted}, so no part was laid` };
+			return { path: folder.said(part), why: counted };
 		}
 		summed.push(counted);
 	}
@@ -266,61 +397,83 @@ function isSummed(fd: number, summed: Summed | undefined): boolean {
 	return (["ino", "dev", "size", "mtimeMs", "ctimeMs"] as const).every(same);
 }
 
-/**
- * Lays each part in turn as one scratch and takes it away once it
- * is read to its end; the laying ends at the first that isn't, which
- * stays with each after it.
- */
-function laidFrom(
-	within: string,
-	laying: PartsLaying,
-	summed: readonly Summed[],
-): ScratchLaid {
-	const into = layingInto({
-		scratch: laying.scratch,
-		now: laying.now,
-		bounds: {
-			...BOUNDS,
-			archiveBytes: Number.POSITIVE_INFINITY,
-			fileBytes: Number.POSITIVE_INFINITY,
-			entries: laying.bounds?.entries ?? PART_BOUNDS.entries,
-		},
-	});
-	for (const [at, part] of laying.parts.entries()) {
-		const file = join(within, part.file);
-		const fd = openedAt(file);
-		let ended: string | undefined;
-		if (typeof fd === "string") ended = fd;
-		else {
-			try {
-				ended = isSummed(fd, summed[at])
-					? into.lay({ fd, size: part.bytes })
-					: "it was written since its sum was counted";
-			} finally {
-				closeSync(fd);
-			}
-		}
-		if (ended !== undefined) {
-			const why = `${ended}, and it stays here, as does each part after it`;
-			return into.said([{ path: part.file, why }]);
-		}
-		rmSync(file, { force: true });
-	}
-	return into.said([]);
+/** A laying of parts under way. */
+interface Under {
+	readonly laying: PartsLaying;
+	/** How many parts an earlier laying laid. */
+	readonly next: number;
+	readonly into: ReturnType<typeof layingInto>;
+	/** Each part that is laid and stays, added to as one does. */
+	readonly kept: Stayed[];
+	/** What each part still to lay was counted over. */
+	readonly summed: readonly Summed[];
 }
 
 /**
- * Takes the parts' folder at `from` away, and then the one above
- * it, where each is left empty. One that holds something else stays
- * with it: the parts are laid, and an arrival is stopped by none.
+ * Lays each part still to lay in turn as one scratch, writes down
+ * that it is laid and takes it away; answers the first that isn't
+ * laid to its end, which stays with each after it, or nothing.
  */
-function emptied(from: string): void {
-	for (const folder of [from, dirname(from)]) {
+function laidFrom(folder: Folder, under: Under): Stayed | undefined {
+	const { laying, next, into, kept, summed } = under;
+	for (const [at, part] of laying.parts.slice(next).entries()) {
+		const path = folder.said(part);
+		const stayed = into.stands().stayed.length;
+		const ended = laidAs(folder, part, summed[at], into);
+		if (ended !== undefined) return { path, why: ended };
+		const stands = into.stands();
+		const holds = stands.stayed.length > stayed;
+		const also = { path, needed: false, bytes: part.bytes };
+		if (holds) kept.push({ ...also, why: HOLDS_WHAT_STAYED });
+		const written = () =>
+			remember(laying.record, laying.parts, {
+				next: next + at + 1,
+				stands,
+				kept,
+			});
 		try {
-			rmdirSync(folder);
-		} catch {
-			// It holds something else, which is not this harness's to take.
-			return;
+			written();
+		} catch (error) {
+			const why = `it was laid, and that couldn't be written down here (${messageOf(error)}), ${STAYS}`;
+			return { path, why };
 		}
+		if (holds) continue;
+		try {
+			rmSync(join(folder.within, part.file), { force: true });
+		} catch (error) {
+			const why = `it was laid and couldn't be taken away (${errnoOf(error) ?? messageOf(error)}), so it stays here`;
+			kept.push({ ...also, why });
+			try {
+				written();
+			} catch {
+				// It is said this once; an arrival asked again takes it away.
+			}
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Lays `part` from `folder` where it is the file `summed` was
+ * counted over; answers why it wasn't laid to its end, or nothing.
+ */
+function laidAs(
+	folder: Folder,
+	part: Part,
+	summed: Summed | undefined,
+	into: ReturnType<typeof layingInto>,
+): string | undefined {
+	const fd = openedIn(folder, part);
+	if (fd === NOT_HERE) {
+		return "it was here when its sum was counted and is gone since, so no part after it was laid, and each stays here";
+	}
+	if (typeof fd === "string") return `${fd}, ${STAYS}`;
+	try {
+		const ended = isSummed(fd, summed)
+			? into.lay({ fd, size: part.bytes })
+			: "it was written since its sum was counted";
+		return ended === undefined ? undefined : `${ended}, ${STAYS}`;
+	} finally {
+		closeSync(fd);
 	}
 }
