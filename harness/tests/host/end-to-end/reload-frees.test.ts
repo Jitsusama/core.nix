@@ -35,7 +35,7 @@ import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
-import { grewBy, readAfterEach } from "./support/falls-under.ts";
+import { readAfterEach } from "./support/falls-under.ts";
 import { type HostProcess, startHost } from "./support/host-process.ts";
 import {
 	onHostPi,
@@ -50,6 +50,7 @@ import {
 	inspect,
 } from "./support/inspector.ts";
 import { moveTo, version } from "./support/install.ts";
+import { GROWTH_BOUND, keptCopy } from "./support/kept-copy.ts";
 import { retainersOf } from "./support/retainers.ts";
 import { SCRIPTED } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
@@ -66,12 +67,6 @@ const FOLLOWED = "Reloaded between runs, because the install moved";
 const VERSIONS = ["one", "two", "three", "four"];
 
 const MB = 1024 * 1024;
-
-/**
- * How much the heap may grow over two more reloads once one has landed:
- * what a reload's own records add, well under the 20 MB a copy held.
- */
-const GROWTH_BOUND = 8 * MB;
 
 /** How long a reload's teardown is given to finish before the heap is read. */
 const SETTLE_MS = 3_000;
@@ -204,21 +199,24 @@ it(
 			// Said on a pass too: a run that passed only by reading again is
 			// the one thing that shows a copy let go late.
 			process.stdout.write(`reload frees proof: ${read.join(", ")}\n`);
-			const grew = grewBy(readings);
+			const kept = keptCopy({
+				heap: readings.flatMap((after) => after.at(-1) ?? []),
+				holds: [],
+			});
 			// What holds each version a reload replaced. The first keeps the
 			// jobs' own code for good, by one chain, so one is named; a later
 			// one holding as many is a copy kept at a reload, and its holders
 			// are what a failing run is read for. On 12 December a run that
 			// failed named five chains of the first and none of the third,
 			// whose 207 scripts were the growth.
-			const heap = grew < GROWTH_BOUND ? "" : await inspecting.snapshot();
+			const heap = kept === undefined ? "" : await inspecting.snapshot();
 			const held = VERSIONS.slice(0, heap === "" ? 0 : -1).flatMap((name, at) =>
 				retainersOf(heap, `/versions/${name}/`, at === 0 ? 1 : 4),
 			);
 			expect(
-				grew,
+				kept,
 				`the heap after each reload read ${read.join(", ")}; ${held.join("\n")}`,
-			).toBeLessThan(GROWTH_BOUND);
+			).toBeUndefined();
 		});
 	},
 	ROUND_TRIP_MS * 4 + READ_AGAIN_MS,
