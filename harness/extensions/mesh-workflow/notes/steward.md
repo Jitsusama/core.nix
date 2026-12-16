@@ -33,6 +33,11 @@ orchestrator does, since it too is set in a quest's own
 field rather than grown by talk. The steward's own session
 ends the path: it tells the person in its reply, `person`
 from it names nobody, and stewards nested do not chain.
+What it tells them is its own work's, as every session's
+note has it since 16 December: what a message holds for
+the person in its sender's work it asks the sender to tell
+them itself, and says for it only where the sender is no
+session that can ([Context, Not a Prompt](context.md)).
 
 A session whose quests name no steward, and that is none
 itself, falls to the one steward the live sessions name: it

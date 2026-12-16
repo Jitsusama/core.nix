@@ -12,13 +12,22 @@ on at start never starts a turn.
 
 Every delivery ends by saying what to do with it: act now on a
 question or a hold put to this peer, tell the person at once
-anything they must act on (in the reply when talking with them,
+anything they must act on in its own work (in the reply when talking with them,
 and otherwise in its next reply, on a last line starting
 `Needs you:`, or with `mesh_wait` while its run goes on or
 they are away, whoever is above it; on a room, where nothing
 lists it then, with a look of its own, `show_person` and its
-choices; saying who it came from, what happened, why it
-matters and the one thing to do),
+choices; saying what happened, why it
+matters and the one thing to do), say nothing to them for
+another session (what they must act on in a sender's work
+is the sender's to tell them, so the peer asks the sender,
+as a question `re` its message, to tell them itself, unless
+the message says it has, as a look or a to-do said by the
+mesh has; only where the sender is no session that can, a
+receptor, the node or a session that has ended, does the peer
+tell them, saying who it came from: until 16 December it told
+them whatever a message held, and one session said every
+cell's asks),
 take a question about work to its owner or to `need`, asking
 the orchestrator only who owns one neither finds an owner for,
 settle work shared with a peer between the two (a yes, ruling

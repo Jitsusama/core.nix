@@ -103,6 +103,13 @@ const TOLD_FROM_A_ROOM =
 	"otherwise in your next reply, on a last line starting `Needs you:`, which lists this session as needing them, or, where your run carries on or they are away, with show_person and its choices, which reaches their launcher as a row of your own that they answer in place, their pick coming back to you as a message (where it opens nothing else, kind terminal with this session's id, $PI_SESSION_ID, as its target; one look stands at a target, a later one taking its place, so ask in one look all that is open)";
 
 /**
+ * Whose it is to tell the person what a message holds for them in its
+ * sender's work: the sender's, never the session that heard it.
+ */
+const THE_SENDERS =
+	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender is no session that can (a receptor, the node, a session that has ended) tell them yourself, saying who it came from.";
+
+/**
  * What the model is told of every delivery in full, said once as
  * standing context ({@link MESH_ADVISORY}) rather than after each one.
  * Said after each, it was about 985 characters a delivery, 47% of all
@@ -159,6 +166,20 @@ const TOLD_FROM_A_ROOM =
  * mesh_wait lists it while a run goes on. A send to `person` still
  * reaches the steward, for what a cell would rather hand over.
  *
+ * It tells them only what is its own work's ({@link THE_SENDERS}).
+ * Until 16 December the note had it tell them whatever a message
+ * held for them, "saying who it came from", so the session that
+ * heard a cell said that cell's ask for it, and the person asked the
+ * one they heard most why it was the one asking (5, 10 and 12
+ * December). What is the sender's work is the sender's to tell, by
+ * the roads its own note gives it, and the hearer asks it to, as a
+ * question, which starts the sender's turn and stands among the
+ * unanswered until it answers, so nothing for the person is dropped
+ * between the two. A look or a to-do the mesh says a cell laid
+ * (tools/ask.ts) has reached them and asks nothing. Only a sender
+ * that is no session, or one that has ended, has its word told by
+ * the hearer.
+ *
  * `onARoom` is whether the machine is one no launcher reads, where
  * mesh_wait lists nothing and a session away is listed by no line:
  * there a look of the session's own takes mesh_wait's place for
@@ -199,7 +220,7 @@ export function advisory(
 		passer === undefined
 			? "the person, said to you"
 			: `the person, said to you or passed on by ${passer}`;
-	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes), tell them at once: in your reply if you are talking with them, and ${otherwise}, saying who it came from, what happened, why it matters to them and the one thing to do. ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
+	return `Act now on a question or a hold put to you, before you carry on, as the line after its words says. If a message holds something the person must act on (a decision, a login, a look, a yes) in your own work, tell them at once: in your reply if you are talking with them, and ${otherwise}, saying what happened, why it matters to them and the one thing to do. ${THE_SENDERS} ${work} Work you share with a peer is settled between you, though a yes, ruling or grant comes only from ${grantor}, or from the work's owner: the peer whose own quest holds it (mesh_groups names each peer's own quest), named by address. Everything else is context for your work: carry on with it, and send no acknowledgement.`;
 }
 
 /**
