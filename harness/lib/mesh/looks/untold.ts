@@ -52,6 +52,20 @@
  * change as its command ends clean and said untold `byFault`, so a
  * tool that fails often shows as the tool's to mend.
  *
+ * A change that came into this machine's record by a carry is marked
+ * so (carried.ts), since a done file named it and a fenced command
+ * can write one. What merged before it arrived was the machine it
+ * left's to say, so it is kept as judged `carried` and nothing is
+ * said of it here, unless its host says it merged after it arrived or
+ * a session here kept a note of queueing it. A carried change's
+ * landing is said by its name alone, never by the title its host
+ * gives, so no done file chooses words on the person's list. The
+ * line a keeper's loop copied for its writer is said of it as of any
+ * change: a read keeps one only of the signed-in account's own change
+ * in its own repository (own-landed.ts), whoever named the change. What
+ * that costs: a carried change on a host that gives no merge time,
+ * merged after it arrived in a shell with no note, is not said here.
+ *
  * A quest with no session left has nobody to read its changes or to
  * say them, so the machine does both in code (left-quests.ts) and
  * judges each by the same cases; a judgement it kept says so.
@@ -78,10 +92,10 @@ export const UNTOLD_LINE =
 
 /**
  * How the net left a change: somebody `said` its landing, the net
- * said it `untold`, said it with the line a session `kept`, or found
- * it too `old` to be news.
+ * said it `untold`, said it with the line a session `kept`, found it
+ * too `old` to be news, or found it `carried` here already merged.
  */
-export type Judged = "said" | "untold" | "kept" | "old";
+export type Judged = "said" | "untold" | "kept" | "old" | "carried";
 
 /** The version of a kept judgement's shape. */
 const JUDGED_VERSION = 1;
@@ -227,6 +241,8 @@ export interface Known {
 	readonly byFault?: boolean;
 	/** The note a session kept of queueing it, and whether that session still runs. */
 	readonly note?: { readonly note: Queued; readonly kept: boolean };
+	/** When the carry that brought it into this record arrived, where one did. */
+	readonly carriedAt?: number;
 }
 
 /** A landing as it is handed to be said. */
@@ -253,13 +269,20 @@ export function refOf(
 	return named === "" ? change.url : named.slice(named.lastIndexOf("/") + 1);
 }
 
-/** The landing of `change`, with what its host said of the merge. */
-function landingOf(change: Landed, label: string | undefined): SaidLanding {
+/**
+ * The landing of `change`, with what its host said of the merge: all
+ * but its title where it is `carried`, which is then its name alone.
+ */
+function landingOf(
+	change: Landed,
+	label: string | undefined,
+	carried: boolean,
+): SaidLanding {
 	const { stands } = change;
 	const ref = refOf(change, label);
 	return {
 		ref,
-		what: stands.title ?? `${ref} merged`,
+		what: (carried ? undefined : stands.title) ?? `${ref} merged`,
 		url: change.url,
 		...(stands.commit ? { commit: stands.commit } : {}),
 		...(stands.base ? { onto: stands.base } : {}),
@@ -272,6 +295,18 @@ function landingOf(change: Landed, label: string | undefined): SaidLanding {
 }
 
 /**
+ * Whether `change` came by a carry with nothing here to say it merged
+ * after it arrived: its host's own time of the merge, or a note a
+ * session here kept of queueing it.
+ */
+function mergedBeforeItCame(change: Landed, known: Known): boolean {
+	const { carriedAt } = known;
+	if (carriedAt === undefined || known.note !== undefined) return false;
+	const { mergedAt: hostSays } = change.stands;
+	return hostSays === undefined || hostSays <= carriedAt;
+}
+
+/**
  * Judge `change` at `now` by what is `known` of it (the header says
  * each case). A landing said with a kept note carries the note's line
  * and kind, and its words for the undoing where it gave some; one a
@@ -279,10 +314,11 @@ function landingOf(change: Landed, label: string | undefined): SaidLanding {
  */
 export function judge(change: Landed, known: Known, now: number): Verdict {
 	if (known.said || change.stands.byTool) return { judged: "said" };
+	if (mergedBeforeItCame(change, known)) return { judged: "carried" };
 	const old = now - mergedAt(change) > UNTOLD_WITHIN_MS;
 	if (known.note?.kept) return old ? { judged: "old" } : { leave: true };
 	if (old) return { judged: "old" };
-	const landing = landingOf(change, known.label);
+	const landing = landingOf(change, known.label, known.carriedAt !== undefined);
 	const byLoop = change.stands.byLoop;
 	if (known.note === undefined && !byLoop?.person) {
 		return {

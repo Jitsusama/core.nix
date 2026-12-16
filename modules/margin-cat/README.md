@@ -134,7 +134,10 @@ The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
 "the mailbag is smaller than the letters"). Worn, it hides none of the
 puppy; it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. The puppy stands over the bag's
+pile, so no layer changes as it goes by. A letter in its jaws is drawn
+over the puppy, whole: under it the end at its chest was hidden, up to
+a fifth of its ink, and it read as a smaller letter than the laid ones
+(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
@@ -529,7 +532,13 @@ workspace (`backHome()`): what rode off stands where it stood, what her
 halted play left there goes as a play cut short does, and she sits
 where she sat, or walks on to a seat that moved, where she had been
 sent across a gap from the workspace she never reached. A move begun
-once the slide before is done sets off from rest, as it did.
+once the slide before is done sets off from rest, as it did. Ridden
+home, the ledge is told so (`doing.back`) a step before it's told the
+slide is over: in that turn she still reads as moving, which the ledge
+takes for her going to another window, and her puppy would pack to
+follow her from a row that never left. It holds until her next move
+between workspaces sets off. Under the launcher's card she's put on
+her seat at once and what rode off is dropped, so nothing is told.
 
 Known wrong, and owed: niri's spring keeps no speed from the slide it
 drops (its own FIXME), and should that be mended there this follows
