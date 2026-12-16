@@ -313,17 +313,19 @@ function irreplaceable(): string | undefined {
 
 /**
  * What the tender of `sessionId` at the host on `socket` is started
- * with: the host's socket, the session, and this machine's node's
- * socket where `env` names a realm, so the tender tells the node which
- * session its hold tends. With no realm the node is told nothing, and
- * names no hold for the session.
+ * with: the host's socket, the session, and the socket this machine's
+ * node takes a tender's word at, so the tender tells the node which
+ * session its hold tends. That is the worker socket where `env` names
+ * one, since a session there reaches its node no other way, and else
+ * the node's own where `env` names a realm. With neither the node is
+ * told nothing, and names no hold for the session.
  */
 export function tenderArguments(
 	socket: string,
 	sessionId: string,
 	env: NodeJS.ProcessEnv = process.env,
 ): string[] {
-	const node = nodeSocket(env);
+	const node = workerSocket(env) ?? nodeSocket(env);
 	return [
 		"--socket",
 		socket,

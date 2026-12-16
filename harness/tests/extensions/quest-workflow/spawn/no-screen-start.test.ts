@@ -305,8 +305,9 @@ describe("a start with no screen of pi's", () => {
 		]);
 	});
 
-	it("starts its tender told of its machine's node, where a realm is named", () => {
+	it("starts its tender told of its machine's node, by the worker socket where one is named", () => {
 		const socket = join(runtime, "pi-host/work-background.sock");
+		const nodeOf = (said: readonly string[]) => said.slice(4);
 
 		const named = tenderArguments(socket, OPENED, {
 			MYCELIUM_REALM: "work",
@@ -326,6 +327,16 @@ describe("a start with no screen of pi's", () => {
 			join(runtime, "mycelium/work.sock"),
 		]);
 		expect(unnamed).toEqual(["--socket", socket, "--session", OPENED]);
+		expect(
+			nodeOf(
+				tenderArguments(socket, OPENED, {
+					MYCELIUM_REALM: "work",
+					XDG_RUNTIME_DIR: runtime,
+					MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock",
+				}),
+			),
+			"a session there reaches its node no other way",
+		).toEqual(["--node", "/run/mycelium/worker.sock"]);
 	});
 
 	it("drops the variable from a pi that kept its screen, so nothing it starts asks again", async () => {
