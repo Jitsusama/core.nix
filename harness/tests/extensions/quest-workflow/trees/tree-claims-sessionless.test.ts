@@ -49,7 +49,11 @@ const WORKED = "QEST-20261101-BBBBBB";
 
 let root: string;
 
+/** Why a holder named no tree, as it said it to the journal. */
+let said: string[];
+
 beforeEach(() => {
+	said = [];
 	clearDiscoveryCache();
 	root = mkdtempSync(join(tmpdir(), "claims-sessionless-"));
 });
@@ -117,8 +121,7 @@ function recordOf(id: string, quest: string) {
 /**
  * What a holder under the quests root answers an asker that offers the
  * list and waits, this machine holding the records `seen`, the latest
- * of those it couldn't read touched at `unreadAt`, and `runs` saying
- * whether a session with no record may still run here.
+ * of those it couldn't read touched at `unreadAt`.
  */
 async function asked(
 	seen: readonly RecordSeen[] = [],
@@ -129,14 +132,13 @@ async function asked(
 		answering: [],
 	},
 	unreadAt = Number.NEGATIVE_INFINITY,
-	runs = false,
 ): Promise<TreeClaims> {
 	const events = createEventBus();
 	answerTreeClaims({ events } as never, root);
 	answerSessionlessClaims({ events } as never, root, {
 		records: () => ({ seen, unreadAt }),
 		now: () => NOW,
-		mayRun: () => runs,
+		say: (why) => said.push(why),
 	});
 	events.emit(WORK_TREE_CLAIMS, claims);
 	await Promise.all(claims.answering ?? []);
@@ -171,6 +173,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 			claims.untilSpent,
 			"and it claims them until spent all the same",
 		).toEqual(["/trees/snapshot-a", "/trees/snapshot-b"]);
+		expect(said, "a reading that was whole says nothing").toEqual([]);
 	});
 
 	it("are none of one with a session that started inside the week", async () => {
@@ -213,20 +216,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		expect(await named(stopped)).toEqual(["/trees/snapshot-a"]);
 	});
 
-	it("are none of one whose attached session has no record here and may still run on this machine", async () => {
-		hypha(
-			BENCHED,
-			[{ id: "headless", started: LONG_AGO, status: "active" }],
-			["/trees/snapshot-a"],
-		);
-
-		expect(await named([], undefined, undefined, true)).toEqual([]);
-		expect(await named([], undefined, undefined, false)).toEqual([
-			"/trees/snapshot-a",
-		]);
-	});
-
-	it("are none where a record that wouldn't read was touched inside the week, since its session may be any hypha's", async () => {
+	it("are none where a record that wouldn't read was touched inside the week, since its session may be any hypha's, and the journal says why", async () => {
 		hypha(BENCHED, [{ id: "far", started: LONG_AGO }], ["/trees/own"]);
 
 		expect(await named([], undefined, Date.parse(INSIDE_THE_WEEK))).toEqual([]);
@@ -234,10 +224,15 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 			await named([], undefined, Number.POSITIVE_INFINITY),
 			"a registry that couldn't be listed",
 		).toEqual([]);
+		expect(said).toEqual([
+			`a session record that wouldn't read was touched at ${INSIDE_THE_WEEK}, inside the week`,
+			"a registry of session records couldn't be listed or looked at",
+		]);
 		expect(
 			await named([], undefined, Date.parse(OVER_A_WEEK_AGO)),
 			"one untouched for over a week tells of no session since",
 		).toEqual(["/trees/own"]);
+		expect(said, "which is no reason to say").toHaveLength(2);
 	});
 
 	it("are never a tree a hypha with a living session lists too", async () => {
@@ -271,6 +266,7 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 		writeFileSync(join(root, WORKED, "README.md"), `---\nid: ${WORKED}\n`);
 
 		expect(await named()).toEqual([]);
+		expect(said).toEqual(["a hypha was left out of the reading of the hyphae"]);
 	});
 
 	it("are none where a realm is reached through a link, which no reading of the realms follows", async () => {
@@ -280,6 +276,9 @@ describe("the trees a hypha a week with no living session keeps no snapshot by",
 
 		try {
 			expect(await named()).toEqual([]);
+			expect(said).toEqual([
+				`${join(realmsDir(), "linked")} is a link, which no realm's reading follows`,
+			]);
 		} finally {
 			rmSync(realmsDir(), { recursive: true, force: true });
 		}

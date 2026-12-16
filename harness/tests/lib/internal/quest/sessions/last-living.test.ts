@@ -148,35 +148,15 @@ describe("when a hypha last had a living session", () => {
 		);
 	});
 
-	it("is never, for an attached session with no record that the caller says may still run here", () => {
-		const asked: string[] = [];
-		const at = (
-			status: QuestSession["status"],
-			runs: boolean,
-			seen: RecordSeen[] = [],
-		): number =>
-			lastLivingSession(
-				{
-					id: HYPHA,
-					started: BEGAN,
-					sessions: [listed("sess-1", OPENED.toISOString(), status)],
-				},
-				seen,
-				(session) => {
-					asked.push(session.id);
-					return runs;
-				},
-			);
+	it("is the later of two records of one session, whichever is read first, as two realms' registries may each hold one", () => {
+		const stale = {
+			record: closeRecord(opened("sess-1", OTHER), "quit", CLOSED),
+		};
+		const open = { record: opened("sess-1", OTHER), heartbeatAt: BEAT };
+		const sessions = [listed("sess-1", OPENED.toISOString(), "active")];
 
-		expect(at("active", true)).toBe(Number.POSITIVE_INFINITY);
-		expect(at("active", false), "one that runs no more").toBe(OPENED.getTime());
-		expect(asked).toEqual(["sess-1", "sess-1"]);
-		expect(at("detached", true), "a detached one").toBe(OPENED.getTime());
-		expect(
-			at("active", true, [{ record: opened(), heartbeatAt: BEAT }]),
-			"one with a record, which says it",
-		).toBe(Date.parse(BEAT));
-		expect(asked, "neither of which is asked after").toHaveLength(2);
+		expect(last(sessions, [stale, open])).toBe(Date.parse(BEAT));
+		expect(last(sessions, [open, stale])).toBe(Date.parse(BEAT));
 	});
 
 	it("is never, so the hypha keeps what it claims, where a date can't be read", () => {

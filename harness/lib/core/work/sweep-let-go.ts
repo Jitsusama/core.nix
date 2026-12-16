@@ -9,7 +9,8 @@
  * (`idleMayTakePinned`), as those of a hypha a week with no living
  * session. The second came on 16 December, when one benched hypha's
  * list named 75 snapshots that stood on a Mac: a snapshot is cut again
- * at its commit by asking, so a claim nobody works under keeps none.
+ * at its commit by asking, while its repository or a remote still
+ * holds that commit, so a claim nobody works under keeps none.
  * That list is named from a reading of every hypha and every session
  * record, so it counts only where the holders read every claim.
  *
@@ -92,8 +93,16 @@ export async function stillLetGo(
 			trees: both(trees, again.trees),
 			pinned: both(pinned, again.pinned),
 		};
+		// Each kind that came to none is said, though the other stands: a
+		// run that took no worktree its holders had let go says why.
+		const none = [
+			...(trees.size > 0 && still.trees.size === 0 ? ["worktree"] : []),
+			...(pinned.size > 0 && still.pinned.size === 0 ? ["snapshot"] : []),
+		];
 		if (still.trees.size === 0 && still.pinned.size === 0) {
 			outcome.idleLetGoNone = "asked again, the holders let none of them go";
+		} else if (none.length > 0) {
+			outcome.idleLetGoNone = `asked again, the holders let no ${none[0]} go`;
 		}
 		return still;
 	} catch (error) {
@@ -144,11 +153,14 @@ export function saidOfPinned(
 /**
  * Whether a snapshot read clean stays all the same: one whose claim
  * `said` names as let go, holding a file git ignores that no build
- * makes again. The snapshot rule reads no ignored file, since a
- * snapshot nobody claims was cut for a reading; but until a hypha's
+ * makes again, or one marked assume-unchanged or skip-worktree, whose
+ * edits the status passes over. The snapshot rule reads neither, since
+ * a snapshot nobody claims was cut for a reading; but until a hypha's
  * claim was let go it kept its snapshot whole, and an ignored file may
  * be a `.env` or notes found only there, as the worktree rule says of
- * its own. A status that fails keeps.
+ * its own. A git that fails keeps. Read once, as the snapshot is
+ * judged: the take reads its status again under its lock, and a file
+ * git ignores written in the seconds between is not seen.
  */
 export function staysForIgnored(
 	exec: Exec,
@@ -156,15 +168,21 @@ export function staysForIgnored(
 ): (tree: HeldTree) => Promise<boolean> {
 	return async (tree) => {
 		if (said(tree) === "") return false;
-		const status = await exec("git", [
-			"-C",
-			tree.path,
-			"--no-optional-locks",
+		const git = (...args: string[]) =>
+			exec("git", ["-C", tree.path, "--no-optional-locks", ...args]);
+		const marked = await git("ls-files", "-v");
+		if (
+			marked.code !== 0 ||
+			marked.stdout.split("\n").some((line) => /^(?:[a-z]|S) /.test(line))
+		) {
+			return true;
+		}
+		const status = await git(
 			"status",
 			"--porcelain=v1",
 			"--untracked-files=all",
 			"--ignored=matching",
-		]);
+		);
 		return (
 			status.code !== 0 ||
 			status.stdout

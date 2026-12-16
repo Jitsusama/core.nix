@@ -22,11 +22,6 @@
  *   reads. A snapshot on this disk serves only sessions on this
  *   machine, and what the rule lets go is a clean pin cut again from
  *   its commit.
- * - But a session with no window and no host gets no record at all
- *   (`extensions/quest-workflow/wiring/session.ts`), so one a README
- *   says is attached is put to the caller, which says whether its
- *   process may still run on this machine: where it may, the hypha has
- *   a living session now.
  * - A hypha counts from the end of the day it began too, so one made
  *   today with no session yet is not read as left.
  *
@@ -34,7 +29,14 @@
  * and stopped inside it reads as gone the whole week, since nothing
  * here says when it stopped. A date nothing can be counted from reads
  * as now, which keeps. The days are the clock's, so a machine off for
- * a week reads every hypha as left at its first sweep after.
+ * a week reads every hypha as left at its first sweep after. And a
+ * session with no window and no host gets no record on its own machine
+ * either (`extensions/quest-workflow/wiring/session.ts`), so it counts
+ * by its `started` as another machine's does: asking after its process
+ * was tried and left out, since a README keeps no pid namespace and a
+ * session inside a fence's read as gone. What such a session uses is
+ * kept by the sweep's own guards, a process standing in a tree and a
+ * use within the window, which stay ahead of this rule.
  */
 
 import type { QuestSession } from "../../../quest/types.ts";
@@ -89,18 +91,24 @@ function lastOpen({ record, heartbeatAt }: RecordSeen): number {
  * When `hypha` last had a living session, in milliseconds since the
  * epoch, as its listed sessions and the records in `seen` say it, by
  * the rules this file opens with: the latest any of them shows.
- * Infinite where a date can't be read, or where `mayRun` says an
- * attached session with no record may still run on this machine, so a
- * caller comparing it with a bound keeps what it would have let go.
+ * Infinite where a date can't be read, so a caller comparing it with a
+ * bound keeps what it would have let go.
  */
 export function lastLivingSession(
 	hypha: HyphaSessions,
 	seen: readonly RecordSeen[],
-	mayRun?: (session: QuestSession) => boolean,
 ): number {
 	const began = at(hypha.started);
 	let last = began + DAY_MS;
-	const recorded = new Map(seen.map((one) => [one.record.sessionId, one]));
+	// Two registries may each hold a record of one session: the one last
+	// open speaks for it.
+	const recorded = new Map<string, RecordSeen>();
+	for (const one of seen) {
+		const held = recorded.get(one.record.sessionId);
+		if (held === undefined || lastOpen(one) > lastOpen(held)) {
+			recorded.set(one.record.sessionId, one);
+		}
+	}
 	// Every record that names the hypha, listed in its README or not: a
 	// machine that keeps its sessions beside the README lists none there.
 	for (const one of seen) {
@@ -109,11 +117,7 @@ export function lastLivingSession(
 	for (const session of hypha.sessions ?? []) {
 		const record = recorded.get(session.id);
 		if (record === undefined) {
-			const runs = session.status !== "detached" && mayRun?.(session) === true;
-			last = Math.max(
-				last,
-				runs ? Number.POSITIVE_INFINITY : at(session.started),
-			);
+			last = Math.max(last, at(session.started));
 		} else if (session.status !== "detached") {
 			// Attached, by hand or by loading: it lives as its record says,
 			// though the record names another hypha or says it left this one.

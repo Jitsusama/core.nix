@@ -20,17 +20,17 @@
  *
  * Whether a session lives is read from what this machine holds and
  * from no other machine (`lib/internal/quest/sessions/last-living.ts`):
- * the session records of every realm on it for the sessions it ran, a
- * README's `started` for the rest, and the process itself for an
- * attached session this machine began and kept no record of. A tree a
- * hypha with a living session lists too is never named. And none is
- * named where the reading isn't whole, since what went unread may be
- * the living session or the hypha that lists any of them: a hypha left
- * out of a walk, a realm passed over, a registry that can't be listed,
- * or a record that wouldn't read and was touched inside the week.
+ * the session records of every realm on it for the sessions it ran,
+ * and a README's `started` for the rest. A tree a hypha with a living
+ * session lists too is never named. And none is named where the
+ * reading isn't whole, since what went unread may be the living
+ * session or the hypha that lists any of them: a hypha left out of a
+ * walk, a realm passed over, a registry that can't be listed, or a
+ * record that wouldn't read and was touched inside the week. The
+ * journal then says which, since a machine where the rule never names
+ * a tree otherwise reads as one with no hypha left.
  */
 
-import { hostname } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
@@ -49,14 +49,9 @@ import {
 } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { lastLivingSession } from "../../../lib/internal/quest/sessions/last-living.ts";
 import {
-	localProcessDeps,
-	probeProcess,
-} from "../../../lib/internal/quest/sessions/process-liveness.ts";
-import {
 	type RecordsRead,
 	readRecordsSeen,
 } from "../../../lib/internal/quest/sessions/records-seen.ts";
-import type { QuestSession } from "../../../lib/quest/types.ts";
 import { anyLeftOut, liveQuests, storesOf } from "../claims.ts";
 
 /** What the naming reads beside the hyphae, given in tests. */
@@ -65,8 +60,15 @@ export interface SessionlessSight {
 	readonly records?: () => Promise<RecordsRead> | RecordsRead;
 	/** The time now, in milliseconds since the epoch. */
 	readonly now?: () => number;
-	/** Whether a listed session with no record may still run on this machine. */
-	readonly mayRun?: (session: QuestSession) => boolean;
+	/** Hears why no tree was named, where the reading wasn't whole; the journal by default. */
+	readonly say?: (why: string) => void;
+}
+
+/** Say on stderr, a host's journal or a unit's, why no tree was named. */
+function sayUnnamed(why: string): void {
+	process.stderr.write(
+		`[sessionless-claims] no tree is named as a sessionless hypha's this sweep: ${why}\n`,
+	);
 }
 
 /**
@@ -97,9 +99,7 @@ export function answerSessionlessClaims(
 					},
 					(error: unknown) => {
 						const why = error instanceof Error ? error.message : String(error);
-						process.stderr.write(
-							`[sessionless-claims] no tree is named as a sessionless hypha's this sweep: ${why}\n`,
-						);
+						(sight.say ?? sayUnnamed)(why);
 					},
 				),
 		);
@@ -133,16 +133,28 @@ function everyRealmsRecords(): Promise<RecordsRead> {
 }
 
 /**
- * Whether a listed session's process may still run on this machine:
- * begun here, and not known gone. One probe that can't say keeps.
+ * Why the reading of the hyphae in `walks`, the walks of `stores`,
+ * isn't whole, or nothing.
  */
-function runsHere(): (session: QuestSession) => boolean {
-	const here = hostname();
-	const deps = localProcessDeps();
-	return ({ process }) =>
-		process !== undefined &&
-		process.hostId === here &&
-		probeProcess(process, deps) !== "gone";
+function whyHyphaeUnread(
+	stores: readonly string[],
+	walks: readonly DiscoveryResult[],
+): string | undefined {
+	if (anyLeftOut(stores, walks)) {
+		return "a hypha was left out of the reading of the hyphae";
+	}
+	return whyRealmsUnlisted("data") ?? whyRealmsUnlisted("state");
+}
+
+/**
+ * Why records unread, the latest touched at `unreadAt`, may hide a
+ * session living since `since`, or nothing.
+ */
+function whyRecordsUnread(unreadAt: number, since: number): string | undefined {
+	if (unreadAt < since) return undefined;
+	return Number.isFinite(unreadAt)
+		? `a session record that wouldn't read was touched at ${new Date(unreadAt).toISOString()}, inside the week`
+		: "a registry of session records couldn't be listed or looked at";
 }
 
 /**
@@ -155,13 +167,12 @@ async function sessionlessIn(
 	walks: readonly DiscoveryResult[],
 	sight: SessionlessSight,
 ): Promise<string[]> {
-	if (
-		anyLeftOut(stores, walks) ||
-		whyRealmsUnlisted("data") !== undefined ||
-		whyRealmsUnlisted("state") !== undefined
-	) {
+	const unnamed = (why: string): string[] => {
+		(sight.say ?? sayUnnamed)(why);
 		return [];
-	}
+	};
+	const unread = whyHyphaeUnread(stores, walks);
+	if (unread !== undefined) return unnamed(unread);
 	const listing = [...liveQuests(walks)].filter(
 		(entry) => (entry.doc.frontMatter.trees?.length ?? 0) > 0,
 	);
@@ -171,13 +182,13 @@ async function sessionlessIn(
 	const { seen, unreadAt } = await (sight.records ?? everyRealmsRecords)();
 	// A record that wouldn't read may tell of a session on any hypha,
 	// living when its file was last touched.
-	if (unreadAt >= since) return [];
-	const mayRun = sight.mayRun ?? runsHere();
+	const hidden = whyRecordsUnread(unreadAt, since);
+	if (hidden !== undefined) return unnamed(hidden);
 	const kept = new Set<string>();
 	const left = new Set<string>();
 	for (const entry of listing) {
 		const { id, started, sessions, trees } = entry.doc.frontMatter;
-		const last = lastLivingSession({ id, started, sessions }, seen, mayRun);
+		const last = lastLivingSession({ id, started, sessions }, seen);
 		for (const tree of trees ?? []) {
 			(last < since ? left : kept).add(tree.path);
 		}

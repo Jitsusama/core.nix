@@ -1331,17 +1331,23 @@ hyphae that list it have had no living session for 7 days". Nothing
 else is lifted. A tree with a change, a file git doesn't know, a
 commit made in it, a process standing in it or a use within the
 idle window stays as any does. So does a git snapshot named there
-that holds a file git ignores, unless a build makes it again, as the
-idle worktree rule reads one (`staysForIgnored`): the snapshot rule
-reads no ignored file, and until its claim was let go the claim kept
-such a snapshot whole. Another provider's snapshot is judged by its
+that holds a file git ignores, unless a build makes it again, or a
+file marked assume-unchanged or skip-worktree, as the idle worktree
+rule reads both (`staysForIgnored`): the snapshot rule reads
+neither, and until its claim was let go the claim kept such a
+snapshot whole. One that stays so is read again each run, as any
+unclaimed snapshot that isn't clean is, costs none of a run's takes
+and is counted nowhere. Another provider's snapshot is judged by its
 provider, which says what it loses by going. A worktree on a branch
 named there
 stays claimed, since only `idleMayTake` lets one go; and the rules
 for an ended session's trees still read the claim whole, so the
 work in such a tree is never put aside for it. A clean snapshot
-whose pin no remote branch holds goes too, and its line says the
-pin's sha whole, so it can be cut again. A tree a hypha with a
+whose pin no remote branch holds goes too, as an unclaimed one
+always has, and its line says the pin's sha whole: it is cut again
+while its repository still holds the commit or a remote still
+serves it, as a pull request's head is served, and a commit
+nothing else holds is git's to collect. A tree a hypha with a
 living session lists too is never named, and the holders are asked
 again as the idle phase begins, so a hypha a session came to since
 keeps its trees; an ask that fails then, or names none, keeps every
@@ -1349,7 +1355,10 @@ one and the line's `idleLetGoNone` says which. None is named where
 the reading isn't whole: a hypha left out of a walk, a realm passed
 over, a registry of session records that can't be listed, or a
 record that wouldn't read and was touched inside the week, which may
-be a living session's on any hypha. And the sweep lets none go where
+be a living session's on any hypha; the holder's journal then says
+which, in a line opening `[sessionless-claims]`, since a machine
+where the rule never names a tree otherwise reads as one with no
+hypha left. And the sweep lets none go where
 the holders' answer says a claim went unread. The line's
 `idleClaimed` counts the aged snapshots a claim kept from being
 judged, which no reason names, and the journal says "left N idle
@@ -1374,10 +1383,12 @@ good once the machine that wrote it is gone, and a snapshot on this
 disk serves only sessions here. So a session elsewhere that began
 over a week ago and still runs keeps no snapshot here, and a date
 that can't be read keeps every tree its hypha lists. A session with
-no window and no host gets no record on its own machine either, so
-one a README says is attached and names a process on this machine
-has that process asked after, and keeps its hypha's trees unless it
-is known gone. The week is the clock's: a machine off for one reads
+no window and no host gets no record on its own machine either, and
+counts by its `started` too: a README keeps no pid namespace, so
+asking after its process read a session inside a fence's as gone.
+What such a session uses stays by the sweep's own guards, a process
+standing in a tree and a use within the window; its hypha's other
+clean snapshots go. The week is the clock's: a machine off for one reads
 every hypha as left at its first sweep after, and what goes then is
 cut again by asking. A closed record is forgotten after
 `sessionRetentionDays`, thirty by default; set under seven, a

@@ -21,9 +21,17 @@ import {
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import type { SweepClaims } from "../../../../lib/core/work/sweep.ts";
+import type { HeldTree } from "../../../../lib/core/work/broker.ts";
+import type {
+	SweepClaims,
+	SweepOutcome,
+} from "../../../../lib/core/work/sweep.ts";
 import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
 import { IDLE_HELD_MS } from "../../../../lib/core/work/sweep-idle.ts";
+import {
+	staysForIgnored,
+	stillLetGo,
+} from "../../../../lib/core/work/sweep-let-go.ts";
 import { sweepLine } from "../../../../lib/core/work/sweep-line.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
@@ -99,7 +107,7 @@ describe("a snapshot only hyphae with no living session claim", () => {
 				why: `unused for 4 h while its session stayed open${SESSIONLESS}`,
 			},
 		]);
-		expect(commit, "the pin is said whole, to fetch it again").toHaveLength(40);
+		expect(commit, "the pin is said whole").toHaveLength(40);
 		expect(existsSync(tree), `${tree} stands`).toBe(false);
 		expect(outcome.idleClaimed, "a claim kept none").toBeUndefined();
 	});
@@ -150,15 +158,18 @@ describe("a snapshot only hyphae with no living session claim", () => {
 		}
 	});
 
-	it("stays with a file git ignores, and goes with only what a build makes again", async () => {
+	it("stays with a file git ignores or an edit marked hidden from the status, and goes with only what a build makes again", async () => {
 		const setup = await setUp();
 		writeFileSync(join(setup.main, ".git", "info", "exclude"), "*.env\n");
 		const secret = await leftAlone(setup, "secret");
 		writeFileSync(join(secret.tree, "local.env"), "found only here\n");
+		const hidden = await leftAlone(setup, "hidden");
+		await git(hidden.tree, "update-index", "--skip-worktree", ".gitignore");
+		writeFileSync(join(hidden.tree, ".gitignore"), "an edit git passes over\n");
 		const built = await leftAlone(setup, "built");
 		mkdirSync(join(built.tree, "target"));
 		writeFileSync(join(built.tree, "target", "out.o"), "made again\n");
-		const trees = [secret.tree, built.tree];
+		const trees = [secret.tree, hidden.tree, built.tree];
 		for (const tree of trees) await untouchedFor(tree, IDLE);
 
 		const outcome = await sweepWhileOpen(setup, {
@@ -167,6 +178,28 @@ describe("a snapshot only hyphae with no living session claim", () => {
 
 		expect(outcome.taken.map((one) => one.path)).toEqual([built.tree]);
 		expect(existsSync(join(secret.tree, "local.env")), "the file").toBe(true);
+		expect(existsSync(hidden.tree), `${hidden.tree} went`).toBe(true);
+	});
+
+	it("stays where git won't say what it ignores or hides, and is asked nothing where its claim stands", async () => {
+		const tree = { path: "/trees/let-go" } as HeldTree;
+		const asked: string[] = [];
+		const stays = (fails: string, letGo = true) =>
+			staysForIgnored(
+				async (_command, args) => {
+					asked.push(args.join(" "));
+					const failed = args.includes(fails);
+					return { code: failed ? 128 : 0, stdout: "", stderr: "" };
+				},
+				() => (letGo ? ", let go" : ""),
+			)(tree);
+
+		expect(await stays("status"), "a status that fails").toBe(true);
+		expect(await stays("ls-files"), "a listing that fails").toBe(true);
+		expect(await stays("neither"), "one git reads clean").toBe(false);
+		const before = asked.length;
+		expect(await stays("status", false), "one its claim keeps").toBe(false);
+		expect(asked, "and git is not asked").toHaveLength(before);
 	});
 
 	it("stays where its holders couldn't read every claim", async () => {
@@ -277,6 +310,45 @@ describe("a snapshot only hyphae with no living session claim", () => {
 
 		expect(outcome.taken).toEqual([]);
 		expect(existsSync(tree), `${tree} went`).toBe(true);
+	});
+});
+
+describe("what holders still let go, asked again as the idle phase begins", () => {
+	const first = {
+		trees: new Set(["/trees/worktree"]),
+		pinned: new Set(["/trees/snapshot"]),
+	};
+
+	/** What the run says once the holders answer `again`. */
+	async function saidOnce(again: SweepClaims): Promise<string | undefined> {
+		const outcome = { taken: [], refused: [] } as unknown as SweepOutcome;
+		await stillLetGo(
+			async () => again,
+			async () => again,
+			["/trees/worktree", "/trees/snapshot"],
+			first,
+			outcome,
+		);
+		return outcome.idleLetGoNone;
+	}
+
+	it("is said for each kind that came to none, though the other still stands", async () => {
+		const both = { held: [], untilSpent: [] };
+		const worktree = { idleMayTake: ["/trees/worktree"] };
+		const snapshot = { idleMayTakePinned: ["/trees/snapshot"] };
+
+		expect(await saidOnce({ ...both, ...worktree, ...snapshot })).toBe(
+			undefined,
+		);
+		expect(await saidOnce({ ...both, ...snapshot })).toBe(
+			"asked again, the holders let no worktree go",
+		);
+		expect(await saidOnce({ ...both, ...worktree })).toBe(
+			"asked again, the holders let no snapshot go",
+		);
+		expect(await saidOnce(both)).toBe(
+			"asked again, the holders let none of them go",
+		);
 	});
 });
 
