@@ -914,7 +914,9 @@ areas sharing one would hide one from a reader:
   login alone and kept a line each use; a carry to another of the
   person's own machines, as the node itself holds it, is asked
   nothing; and only a machine that keeps its maker and declares
-  itself a worker carries one its judge wasn't asked of. With the
+  itself a worker carries one its judge wasn't asked of.
+  `shown/README.md` says what its parts hold, a typed line and a
+  run sent on to another machine. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -2051,6 +2053,13 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+- `forages_made.rs`: the cells a node makes for its forages, asked
+  for again and again. They are the very cells made before while
+  nothing they are made of moved. Each thing they are made of,
+  moved alone after they were made, shows in the cells asked for
+  next: a session's joins, where it split from and into, its
+  orchestrator, its quest, whether it lives, whether it holds a
+  subject, and the book's word of who started its hold.
 - `program.rs`: a line a program of this machine says that is no
   session. A worker's node says it under its own name, each `-` of
   the machine an `_`, with the program's label under `program`,

@@ -40,6 +40,26 @@ were built and checked on a main that was gone. A fetch that
 fails leaves the start as it was and, for `branch` and `rebase`,
 says why.
 
+Git keeps one checkout per branch, so a `tree` asked at a branch
+another checkout of the repository has checked out, as the main
+checkout has `main`, is cut on a new branch of the session's own
+made from it, and the answer's first line says so: which checkout
+holds the branch, the new branch's name and what it was made from.
+The new branch is named by the purpose (`fix-410` for "Fix 410"),
+and starts from the remote's branch where the checkout's own is only
+behind it, else from the checkout's branch, whose commits the remote
+lacks. `from` names the start outright, with `branch` the new name,
+which is how a session gives the branch the name its convention
+asks, an owner before a slash: the purpose's words carry none.
+The cut is refused, before git is asked, where the purpose makes no
+name or one past 40 characters, or the name is a branch the clone
+or origin already has, unless it is the tree this ask cut before,
+which is handed over. Each refusal gives both words to ask again
+with, `from` naming the remote's branch where that is the start. On 16 December seven such asks on one cloud
+machine went to git and came back «'main' is already used by
+worktree at ...», with a remedy naming a parameter `tree` did not
+take (`lib/core/work/beside-held.ts`).
+
 Asked for a branch the tree is already on, as `tree` made it, from a
 remote's branch, `branch` moves it up to the fresh start by a fast
 forward, when every commit on it is in that start. Staged and unstaged
@@ -1532,6 +1552,33 @@ inside one seat can still remove a shared snapshot that such a
 holder in another seat reads, and a session re-owning its trees
 still drops such a holder from a record it shares. A half-removed
 tree such a holder joined is kept and counted in neither.
+
+A session started anew in another seat (a park woken, a harness
+laid anew) runs in a new pi, in a pid namespace of its own, and
+the records of its trees still name the pi it ran in before, which
+it can't see ended. Asked by name, that row counted as another
+holder: on 16 December a release of a clean, pushed worktree gave
+up only the session's share, took its id off the record and said
+«Released» of a folder, a git entry and a row that all stood, 906
+MB of them; an hour on the session was refused that worktree as
+«another running session (pid 2)», pid 2 being its own pi. A
+plain pi's row now says which session it ran, and a row that says
+the asking conversation's own session, started before the asker
+in a pid namespace the asker can't see, and not seen running, is
+read as the session's own earlier pi and no holder
+(`lib/core/work/holders.ts`). So the session releases its tree
+whole and takes it up again, and the sweep's log says each row so
+set aside (`ownEarlier`). A release that leaves a tree for other
+holders says how many and that nothing was removed, and a refusal
+says a holder counted in another pid namespace is not seen to
+have ended, never that it runs. A row written before rows said
+their session, as on every tree cut before this, still counts,
+since nothing says whose it was, until the sweep outside every
+fence ends it, as the next paragraph says; and a sweep sets no row
+aside by this rule, since it asks nothing by name. Not known from
+a fence: that the earlier pi ended. The rule rests on a session's
+log being one pi's at a time; of two pis on one session in two
+fences, the later reads the earlier as ended.
 
 A holder whose record does name a pid namespace reads «unknown»
 from every other seat, running or gone: a seat sees no process of
