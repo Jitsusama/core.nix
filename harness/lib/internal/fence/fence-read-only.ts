@@ -329,6 +329,9 @@ export const READ_ONLY = [
 	// laid in the clone before it stays, since nothing sweeps it,
 	// until the clone is removed once from outside a fence, after
 	// every such session has ended, which the daemon then makes anew.
+	// The clone, never this folder: a kept folder taken away from
+	// outside lets its mount go in every fence laid on it, where a
+	// command then makes one of its own, as writable as it likes.
 	".local/state/to-do",
 	".pi/agent",
 	".node_modules",
