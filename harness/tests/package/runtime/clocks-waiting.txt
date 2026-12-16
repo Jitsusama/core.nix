@@ -793,9 +793,6 @@ lib/internal/shell/spawner.ts GIVEN_UP_GRACE_MS
 lib/internal/shell/spawner.ts KEEPS_TIMEOUT_MS
 lib/internal/shell/spawner.ts LISTING_TIMEOUT_MS
 lib/internal/shell/spawner.ts MAX_TIMEOUT_MS
-lib/internal/shell/spawner.ts SOON_FIRST_MS
-lib/internal/shell/spawner.ts SOON_SECOND_MS
-lib/internal/shell/spawner.ts SOON_THIRD_MS
 lib/internal/shell/spawner.ts SPAWNER_DRAIN_MS
 lib/internal/shell/ssh-guard.ts MACHINES_PATIENCE_MS
 lib/internal/shell/ssh-guard.ts SSH_GUARD_EVERY_MS

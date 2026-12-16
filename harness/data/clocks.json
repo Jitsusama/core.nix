@@ -44,6 +44,27 @@
 			"why": "How often a running spawner's session is said again to its node, the pace the node's protocol has a host say it."
 		},
 		{
+			"name": "SOON_FIRST_MS",
+			"where": "lib/internal/shell/spawner.ts",
+			"number": 1,
+			"unit": "s",
+			"why": "How long after a spawner's first word to its node is refused or goes unanswered the word is said again, counted from when that first saying ended: the first of three sooner sayings before the pace falls back to RESAY_MS."
+		},
+		{
+			"name": "SOON_SECOND_MS",
+			"where": "lib/internal/shell/spawner.ts",
+			"number": 3,
+			"unit": "s",
+			"why": "The second of the three sooner sayings of a spawner's first word to its node, counted as the first is, from when the first saying ended."
+		},
+		{
+			"name": "SOON_THIRD_MS",
+			"where": "lib/internal/shell/spawner.ts",
+			"number": 9,
+			"unit": "s",
+			"why": "The third and last of the three sooner sayings, counted as the first is; past it the word is said again at RESAY_MS's pace."
+		},
+		{
 			"name": "ABOUT_LONGEST_WORD",
 			"where": "lib/mesh/need-start.ts",
 			"number": 32,
@@ -105,6 +126,27 @@
 			"number": 7600,
 			"unit": "bytes",
 			"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
+		},
+		{
+			"name": "GATE_LEFT_AFTER_MINUTES",
+			"where": "scripts/gate-here.sh",
+			"number": 180,
+			"unit": "min",
+			"why": "How long a gate run's checkout, scratch, lists of changed paths, copies and check log are left before a later run takes them for left behind: twice the 90 minutes a room's gate is given, so nothing a run under way reads is touched."
+		},
+		{
+			"name": "GATE_SAID_ASK_STALLED_SECONDS",
+			"where": "scripts/gate-here.sh",
+			"number": 30,
+			"unit": "s",
+			"why": "How long origin may send nothing, asked for its branches, before the ask is given up and no commit is taken as moved. It binds an origin reached over http alone, by git's http.lowSpeedTime."
+		},
+		{
+			"name": "GATE_SAID_KEPT_DAYS",
+			"where": "scripts/gate-here.sh",
+			"number": 7,
+			"unit": "d",
+			"why": "The longest a check's log lies while a branch of its origin still names its commit unmerged: a refusal that old was judged against a main long gone, and asking again writes the file anew."
 		}
 	]
 }
