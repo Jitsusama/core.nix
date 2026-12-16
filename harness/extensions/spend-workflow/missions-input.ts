@@ -21,12 +21,10 @@ import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import {
 	dueToAsk,
 	keepStands,
-	landingsOf,
 	MOST_PULLS_ASKED,
 	type OwnChange,
 	ownChanges,
 	ownQueryFor,
-	repositoryOf,
 	saidStands,
 	standsFrom,
 } from "../../lib/mesh/looks/own-landed.ts";
@@ -36,6 +34,7 @@ import {
 	type Trunk,
 	trunkHeldBy,
 } from "../../lib/mesh/looks/trunk-held.ts";
+import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
 	MISSION_WINDOW_MS,
 	type MissionSpend,
@@ -181,20 +180,6 @@ async function readDue(
 			}
 		});
 	}
-}
-
-/** The trunks the landings among `changes` are on, each repository once. */
-function trunksOf(changes: readonly OwnChange[]): Trunk[] {
-	const trunks = new Map<string, Trunk>();
-	for (const { change } of landingsOf(changes)) {
-		const stands = change.stands;
-		if (stands?.onTrunk !== true || stands.base === undefined) continue;
-		const repository = repositoryOf(change.url);
-		if (!trunks.has(repository)) {
-			trunks.set(repository, { repository, trunk: stands.base });
-		}
-	}
-	return [...trunks.values()];
 }
 
 /** What every machine in `built` holds of each of `trunks`. */

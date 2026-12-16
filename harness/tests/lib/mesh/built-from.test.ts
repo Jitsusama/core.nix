@@ -42,6 +42,16 @@ describe("what a node says each machine is built from", () => {
 		expect(builtFromIn(said)).toEqual([]);
 	});
 
+	it("leaves out a machine a provider made, though it says a build", () => {
+		const built = { commit: COMMIT, since: 1_797_392_934 };
+		const said = answer([
+			{ name: "kestrel", built_from: built, made_by: null },
+			{ name: "osprey", built_from: built, made_by: "skiff" },
+		]);
+
+		expect(builtFromIn(said).map((one) => one.machine)).toEqual(["kestrel"]);
+	});
+
 	it("reads an answer that names no machines, or is none, as nobody saying", () => {
 		expect([
 			builtFromIn(answer([])),

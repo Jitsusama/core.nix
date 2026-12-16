@@ -20,12 +20,18 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { stateDir } from "../../internal/paths.ts";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import type { TrunkHeld } from "./reach.ts";
 
 /** The version of a kept answer's shape. */
 const HELD_VERSION = 1;
+
+/** Where this machine keeps what each commit holds of each trunk. */
+export function trunkHeldDir(): string {
+	return stateDir("trunk-held");
+}
 
 /** How long a repository that didn't hold a commit waits to be asked again. */
 export const ASK_AGAIN_MS = 60 * 60_000;

@@ -83,7 +83,11 @@ import {
 import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
-import { sealHeld } from "./verbs/seal-asked.ts";
+import {
+	saidWithSeal,
+	sealHeld,
+	undeliveredAtSeal,
+} from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,
@@ -484,11 +488,24 @@ async function dispatch(
 		case "build":
 			return stageTransition(state, params.action, params);
 		case "conclude":
-		case "retire":
-			return (
-				sealHeld(state, ctx, params.action, params) ??
-				concludeOrRetire(state, params.action, params, signal)
+		case "retire": {
+			// Asked before anything is counted: a merge is not a delivery, so
+			// what the quest merged that no machine of theirs runs is open.
+			const undelivered = await undeliveredAtSeal(
+				state,
+				pi,
+				params.action,
+				params,
+				signal,
 			);
+			return (
+				sealHeld(state, ctx, params.action, params, undelivered) ??
+				saidWithSeal(
+					await concludeOrRetire(state, params.action, params, signal),
+					undelivered,
+				)
+			);
+		}
 		case "reopen":
 			return reopenQuest(state, params);
 		case "top":
