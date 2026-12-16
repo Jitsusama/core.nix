@@ -326,7 +326,7 @@ describe("binding a change already known", () => {
 });
 
 describe("binding a change by the name a node's receptors know it by", () => {
-	const UNIT = "changes/github.com/Harbour/world/123";
+	const UNIT = "changes/github.com/Harbour/skiff/123";
 
 	it("binds the provider's own change for the name, asking no host", async () => {
 		const { exec, calls } = fakeExec([]);
@@ -340,9 +340,9 @@ describe("binding a change by the name a node's receptors know it by", () => {
 			kind: "change",
 			change: {
 				provider: "github",
-				repo: { key: "github:Harbour/world" },
+				repo: { key: "github:Harbour/skiff" },
 				id: "123",
-				label: "Harbour/world#123",
+				label: "Harbour/skiff#123",
 			},
 		});
 		expect(calls, "read from the name alone").toEqual([]);
@@ -353,7 +353,7 @@ describe("binding a change by the name a node's receptors know it by", () => {
 		registerReviewProvider(createGitHubProvider({ exec }));
 		const engine = createReviewEngine({ exec, store: createDraftStore(root) });
 
-		expect(await engine.ofUnit("changes/quay.test/Harbour/world/123")).toBe(
+		expect(await engine.ofUnit("changes/quay.test/Harbour/skiff/123")).toBe(
 			undefined,
 		);
 		expect(await engine.ofUnit(`${UNIT} and more`)).toBe(undefined);
@@ -365,9 +365,9 @@ describe("binding a change by the name a node's receptors know it by", () => {
 		const { exec } = fakeExec([]);
 		const loose = {
 			provider: "loose",
-			repo: { key: "loose:Harbour/world" },
+			repo: { key: "loose:Harbour/skiff" },
 			id: "9",
-			label: "Harbour/world#9",
+			label: "Harbour/skiff#9",
 		};
 		registerReviewProvider(
 			stubProvider({
@@ -377,7 +377,7 @@ describe("binding a change by the name a node's receptors know it by", () => {
 					changes: {
 						...ownChanges,
 						ofUnit: () => loose,
-						unit: () => "changes/loose.test/Harbour/world/9",
+						unit: () => "changes/loose.test/Harbour/skiff/9",
 					},
 				},
 			}),
