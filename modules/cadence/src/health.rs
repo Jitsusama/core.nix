@@ -138,6 +138,15 @@ pub const MEASURES: &[Measure] = &[
         floor: 1.0,
     },
     Measure {
+        key: "code.*.names-held",
+        axis: "organization",
+        evidence: HEALTH,
+        says: "lines its lists let name what builds on it",
+        unit: "",
+        bar: None,
+        floor: 1.0,
+    },
+    Measure {
         key: "code.*.edit-to-merge",
         axis: "time to done",
         evidence: HEALTH,
