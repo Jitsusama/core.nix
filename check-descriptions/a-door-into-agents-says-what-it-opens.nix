@@ -26,7 +26,11 @@
   shape; a branch in Code that another tree has out holds Its Cell after its switch, for
   the one cell on this machine, running or parked, whose folder is that tree as git
   names it, listed alike for Return and for Tab, and none where no cell or two work
-  there, the one there is on another machine or in a folder over or under it;
+  there, the one there is on another machine or in a folder over or under it; a
+  repository the programs daemon tells of after its answer is among Code's rows, and
+  stepped into has its files and its branches asked ahead, so Switch Branch lists the
+  branches served, with no row of the step that lists them, the one a tree has out
+  holding Its Cell, and none asked ahead once the launcher is shut;
   a press that reaches no row of Agents goes nowhere, keeps no way back, says
   Agents is unread and answers that it went nowhere, a door followed and a door's Return
   too; Code lists the repository he is in again by Agents' answer alone, and

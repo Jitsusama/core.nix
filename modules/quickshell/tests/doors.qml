@@ -22,7 +22,10 @@ pragma ComponentBehavior: Bound
 // answering it stands unread; once an answer says this machine holds
 // no cell, it is gone; and inside AI Spend's Budgets each budget's cells
 // are watched, a budget live cells draw on holding Cells last, which says
-// their line and opens them, and one none draws on holding none.
+// their line and opens them, and one none draws on holding none; and a
+// repository told of since Code's answer, stepped into, has its files and
+// branches asked ahead, Switch Branch listing the branches served and no
+// row of its own step, the one a tree has out holding Its Cell.
 // Long because its cases run in order over one stand-in launcher and two
 // stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
@@ -91,6 +94,19 @@ ShellRoot {
         required property var records
         property bool told: false
         property bool answering: true
+        // The records it serves only to a watch of their parent's key ahead, as the
+        // programs daemon lists a checkout's branches; the keys last asked ahead; and
+        // the line and id of the watch of its place, to tell a change on.
+        property var inside: []
+        property var ahead: []
+        property var line: null
+        property var watch: null
+
+        // Tell the watch of its place that `records` changed, as a daemon does.
+        function tell(records) {
+            stood.line.write(`${JSON.stringify({ id: stood.watch, changed: records })}\n`);
+            stood.line.flush();
+        }
 
         active: stood.answering
         path: `${Quickshell.env("XDG_RUNTIME_DIR")}/daemons/${stood.domain}.sock`
@@ -117,12 +133,21 @@ ShellRoot {
                     } else if (ask.ask === "watch" && !ask.keys) {
                         line.watchedNow(stood.told
                             ? `${ask.kind.join("+")} of ${ask.place}` : "");
+                        stood.line = line;
+                        stood.watch = ask.id;
                         answer = { id: ask.id, records: stood.records.filter(one => ask.kind
                                 .includes(one.kind) && (one.kind === "row"
                                     ? one.row.place === ask.place
                                     : one.key === `${one.kind}:${ask.place}`)) };
+                    } else if (ask.ask === "watch") {
+                        stood.ahead = ask.keys;
+                        if (stood.inside.length > 0)
+                            answer = { id: ask.id, records: stood.inside
+                                    .filter(one => ask.keys.includes(one.row.parent)) };
                     } else if (ask.ask === "unwatch" && ask.id === "all") {
                         line.watchedNow("");
+                    } else if (ask.ask === "unwatch") {
+                        stood.ahead = [];
                     }
                     line.write(`${JSON.stringify(answer)}\n`);
                     line.flush();
@@ -142,8 +167,43 @@ ShellRoot {
     // the seam's Networks lists, and one no cell works in. Each holds one
     // act, as a repository with no checkout holds its page alone.
     readonly property string nets: "github:joel/nets"
+    // A repository cloned since Code's watch was answered, as the daemon
+    // tells it: its row, and inside it Open a File by Name and Switch
+    // Branch, each holding the step into its rows alone.
+    readonly property string tide: "github:joel/tide"
+    readonly property string tideRow: `row:code:${root.tide}`
+    function tided() {
+        const row = (key, kind, name, more) => ({ key: key, kind: "row", row: Object.assign({
+                    key: key, place: "code", kind: kind, name: name, glyph: "branch",
+                    hue: "program" }, more) });
+        const steps = [{ key: "verb:more", step: "rows" }];
+        return [row(root.tideRow, "repository", "tide", { thing: `repository:${root.tide}`,
+                held: { key: root.tide, path: "/src/tide" }, order: 2,
+                acts: [{ key: "verb:code:page", open: `https://github.com/${root.tide}` }] })]
+            .concat([[":files", "Open a File by Name"], [":branches", "Switch Branch"]]
+                .map(([end, name], at) => row(`${root.tideRow}${end}`, "act", name, {
+                        thing: `repository:${root.tide}${end}`, parent: root.tideRow,
+                        depth: 1, order: at, held: { path: "/src/tide" }, acts: steps })));
+    }
+    // Its branches, which the daemon lists only while Switch Branch is
+    // asked ahead: the one it's on, which holds no act, and one a tree
+    // has out, which holds its switch.
+    function branched() {
+        const inside = `${root.tideRow}:branches`;
+        const held = { main: { path: "/src/tide", branch: "main" },
+            fix: { path: "/src/tide", branch: "fix", tree: `${Sessions.home}/trees/fix` } };
+        return Object.keys(held).map((name, at) => ({ key: `${inside}:${name}`, kind: "row",
+                row: { key: `${inside}:${name}`, thing: `branch:${root.tide}:${name}`,
+                    place: "code", kind: "branch", parent: inside, depth: 2, order: at,
+                    name: name, glyph: "branch", hue: "program", held: held[name],
+                    acts: name === "main" ? [] : [{ key: "verb:code:switch", streams: true,
+                            ask: { ask: "code:switch", path: "/src/tide", branch: name } }] } }));
+    }
     Stood {
+        id: thePrograms
+
         domain: "programs"
+        inside: root.branched()
         records: [root.kelp, root.nets].map((key, at) => ({
                     key: `row:code:${key}`,
                     kind: "row",
@@ -398,6 +458,12 @@ ShellRoot {
             budgets();
         else if (waiting === "Budgets left")
             budgetsLeft();
+        else if (waiting === "a repository cloned since")
+            cloned();
+        else if (waiting === "its branches")
+            branches();
+        else if (waiting === "its branches let go")
+            branchesLetGo();
     }
     function wait(what) {
         waiting = what;
@@ -976,6 +1042,66 @@ ShellRoot {
             + "answer found stands unread, its budget stepped into still",
             [keys(proxy.targets()), proxy.targets()[1]?.side, proxy.actsOnly],
             [["copy", "spend:cells:proxy"], "\u2026", false]);
+        theLauncher.held = [{ row: { key: "collection:code", from: theCode } }];
+        theLauncher.open = true;
+        thePrograms.tell(root.tided());
+        wait("a repository cloned since");
+    }
+
+    // A repository the daemon tells of after its answer joins Code's rows,
+    // and stepped into, its files and its branches are both asked ahead.
+    function cloned() {
+        const row = theCode.everything().find(one => one.servedKey === root.tideRow);
+        if (!row)
+            return;
+        Expect.same("in Code and in no repository, nothing is asked ahead", thePrograms.ahead, []);
+        Expect.same("and with nothing typed Code's search lists it among the rest",
+            theCode.search("").rows.map(one => one.servedKey),
+            [root.kelp, root.nets, root.tide].map(key => `row:code:${key}`));
+        theLauncher.held = [{ row: { key: "collection:code", from: theCode } },
+            { row: { key: row.key, servedKey: root.tideRow } }];
+        wait("its branches");
+    }
+
+    // Switch Branch lists the branches the daemon serves while it's ahead,
+    // and no row of its own step; a branch a tree has out holds Its Cell.
+    function branches() {
+        const inside = `${root.tideRow}:branches`;
+        const into = root.listed(root.tide).find(one => one.servedKey === inside);
+        const rows = into?.verbs() ?? [];
+        if (rows.length < 2)
+            return;
+        Expect.same("stepped into a repository, its files and its branches are asked ahead",
+            thePrograms.ahead, [`${root.tideRow}:files`, inside]);
+        Expect.same("Switch Branch lists its branches alone, with no row of the step that "
+            + "lists them and no gap over the first",
+            [rows.map(one => one.servedKey), rows[0].gap],
+            [[`${inside}:main`, `${inside}:fix`], false]);
+        Sessions.running = [{ address: "fix01", title: "Fix the Nets", here: true,
+                presence: { cwd: `${Sessions.home}/trees/fix` } }];
+        Expect.same("the branch it's on holds nothing, and the one a tree has out holds its "
+            + "switch and then Its Cell for the cell at work in that tree",
+            rows.map(one => keys(one.verbs?.() ?? [])),
+            [[], ["verb:code:switch", "verb:agent:cell:FIX01"]]);
+        Sessions.running = [];
+        Expect.same("Open a File by Name holds no row of its step either",
+            keys(root.listed(root.tide).find(one => one.servedKey === `${root.tideRow}:files`)
+                .verbs?.() ?? ["no step"]), []);
+        theLauncher.held = [{ row: { key: "collection:code", from: theCode } },
+            { row: { key: `row:code:${root.tide}`, servedKey: root.tideRow } },
+            { row: { key: into.key, servedKey: inside } }];
+        Expect.same("inside Switch Branch they are asked ahead still", theCode.branchesAhead,
+            inside);
+        theLauncher.open = false;
+        wait("its branches let go");
+    }
+
+    // Shut, nothing is asked ahead.
+    function branchesLetGo() {
+        if (thePrograms.ahead.length > 0)
+            return;
+        Expect.same("with the launcher shut, no branch is asked ahead",
+            [theCode.filesAhead, theCode.branchesAhead], ["", ""]);
         Qt.exit(0);
     }
 }

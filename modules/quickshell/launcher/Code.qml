@@ -9,7 +9,9 @@
 // File by Name, which steps into its checkout's files, the one changed last
 // first, each opened by Return in its default program. The daemon lists
 // them only while that row is ahead (`filesAhead`), and finds among them
-// what's typed there (`finds`). Its drawer says its
+// what's typed there (`finds`). After it is Switch Branch, which steps
+// into its checkout's branches, listed while that row is ahead too
+// (`branchesAhead`). Its drawer says its
 // trunk, checkout and branch. Last inside one in which cells work is Cells,
 // the door to them in Agents, saying how they stand (Doors.qml); and a
 // branch another tree has out holds Its Cell, where one cell works there.
@@ -41,7 +43,7 @@ Provider {
         // A repository's own acts lead inside it, and Open a File by Name
         // follows them.
         insideAfterActs: true
-        ahead: provider.filesAhead !== "" ? [provider.filesAhead] : []
+        ahead: [provider.filesAhead, provider.branchesAhead].filter(key => key !== "")
         make: (row, key) => provider.doored(ready.thing(row, key, Object.assign({
             what: provider.what,
             hue: row.hue || "program",
@@ -127,15 +129,27 @@ Provider {
     // the one stepped into, else the one inside the repository stepped
     // into, so its files are there by the time it's stepped into; none
     // with the launcher shut.
-    readonly property string filesAhead: {
+    readonly property string filesAhead: provider.aheadOf(provider.files)
+
+    // The row inside the repository he's in whose key ends `end`: the one
+    // stepped into, else the repository's own.
+    function aheadOf(end) {
         const launcher = provider.launcher;
         if (!(launcher && provider.openHere()))
             return "";
         const served = (launcher.held ?? []).map(step => step.row?.servedKey ?? "")
             .filter(key => key.startsWith("row:code:"));
-        const files = served.find(key => key.endsWith(provider.files));
-        return files ?? (served.length > 0 ? `${served[0]}${provider.files}` : "");
+        const stepped = served.find(key => key.endsWith(end));
+        return stepped ?? (served.length > 0 ? `${served[0]}${end}` : "");
     }
+    // How the key of a Switch Branch row ends (code_rows.rs's BRANCHES).
+    readonly property string branches: ":branches"
+
+    // The Switch Branch row whose checkout's branches the daemon lists,
+    // ahead as its files are, so they're there by the time it's stepped
+    // into. Asked of no key the daemon lists none, and none was asked:
+    // the step held no branch (2026-12-16, pressed in a VM).
+    readonly property string branchesAhead: provider.aheadOf(provider.branches)
     // Named, so a test can tell it records as the daemon would.
     readonly property alias served: ready
 
