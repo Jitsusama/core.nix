@@ -197,7 +197,7 @@ describe("a row held for the person's word, through a start of its session", () 
 		const { standing, pick } = startsAgain();
 
 		expect(standing()?.ask?.raised).not.toBe(kept?.raised);
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the pick was taken").toBe(true);
 	});
 
 	it("is their word on its yes, told to the session once, and stands no more", () => {
@@ -236,7 +236,7 @@ describe("a row held for the person's word, through a start of its session", () 
 		const { standing, pick } = startsAgain();
 
 		expect(standing()?.since).toBe(new Date(NOON).toISOString());
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the pick was taken").toBe(true);
 	});
 
 	it("stays left where they left it: a start raises nothing, and the act is not asked anew", () => {
@@ -247,7 +247,10 @@ describe("a row held for the person's word, through a start of its session", () 
 		const { wants, standing } = startsAgain();
 
 		expect(standing(), "a row they left came back").toBeUndefined();
-		expect(leftOnItsRow(SESSION, "seal:conclude:H1")).toBe(true);
+		expect(
+			leftOnItsRow(SESSION, "seal:conclude:H1"),
+			"that they left it is said",
+		).toBe(true);
 		expect(holds(wants, "seal:conclude:H1", clock), "it was asked anew").toBe(
 			false,
 		);
@@ -262,7 +265,7 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(standing()?.since, "a row half a day old was let go").toBe(
 			new Date(NOON).toISOString(),
 		);
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the pick was taken").toBe(true);
 		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toContain("Conclude It");
 	});
 
@@ -329,7 +332,7 @@ describe("a row held for the person's word, through a start of its session", () 
 			"a yes typed after the start took it",
 		).toBeUndefined();
 		expect(standing(), "the typed line lowered it").toBeDefined();
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "its row's answer was taken").toBe(true);
 	});
 
 	it("stands under the start its want had, where the older row it stood beside went before the start", () => {
@@ -375,7 +378,7 @@ describe("a row held for the person's word, through a start of its session", () 
 
 		raiseKeptRows(SESSION, { wants, now: () => clock });
 
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the pick was taken").toBe(true);
 		expect(standing(), "a second row stood beneath it").toBeUndefined();
 	});
 
@@ -388,11 +391,11 @@ describe("a row held for the person's word, through a start of its session", () 
 		const { standing, pick } = startsAgain();
 
 		expect(standing(), "the newer row is another ask").toEqual(was);
-		expect(pick("Merge a#1")).toBe(true);
+		expect(pick("Merge a#1"), "the newer row's pick was taken").toBe(true);
 		expect(standing()?.said).toBe(
 			"Held for your word: concluding the hypha Calm Water",
 		);
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the older row's pick was taken").toBe(true);
 		expect(standing()).toBeUndefined();
 		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toBeDefined();
 		expect(yesTo(SESSION, "merge:a#1", clock)).toBeDefined();
@@ -421,7 +424,7 @@ describe("a row of a session whose log rolled onto a fresh one", () => {
 		const { standing, pick } = startsAgain(FRESH, "s-1");
 
 		expect(standing(), "it came back as another ask").toEqual(was);
-		expect(pick("Conclude It")).toBe(true);
+		expect(pick("Conclude It"), "the pick was taken").toBe(true);
 		expect(yesTo(FRESH, "seal:conclude:H1", clock)).toContain("Conclude It");
 	});
 

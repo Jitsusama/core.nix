@@ -57,6 +57,7 @@ export function processEnds(): void {
 		Symbol.for("pi:held-for-the-persons-word")
 	];
 	forgetWants();
+	// A real pause is the point: the next process's clock must be past this one's counts.
 	Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
 }
 

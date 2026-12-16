@@ -38,14 +38,19 @@ describe("the session a log carries on from", () => {
 		const branch = branchRolledFrom(rolled);
 
 		expect(sessionRolledFrom(branch, { parentSession: rolled })).toBe("s-1");
-		expect(forkOfRolled(branch, { parentSession: rolled })).toBe(false);
+		expect(
+			forkOfRolled(branch, { parentSession: rolled }),
+			"the log that rolled was read as a fork",
+		).toBe(false);
 	});
 
 	it("is none for a fork of the fresh log, whose header names the log it was made of", () => {
 		const branch = branchRolledFrom(rolled);
 		const header = { parentSession: join(dir, "fresh.jsonl") };
 
-		expect(forkOfRolled(branch, header)).toBe(true);
+		expect(forkOfRolled(branch, header), "a fork was read as no fork").toBe(
+			true,
+		);
 		expect(sessionRolledFrom(branch, header)).toBeUndefined();
 	});
 

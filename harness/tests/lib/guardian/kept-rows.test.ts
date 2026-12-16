@@ -95,7 +95,10 @@ describe("a session's kept rows", () => {
 		writeKeptRows("../../elsewhere", [CLOSE], dir);
 
 		expect(readKeptRows("../../elsewhere", dir)).toEqual([CLOSE]);
-		expect(existsSync(join(dir, "..", "..", "elsewhere.json"))).toBe(false);
+		expect(
+			existsSync(join(dir, "..", "..", "elsewhere.json")),
+			"a file was written outside the folder",
+		).toBe(false);
 	});
 
 	it("cost nothing where their folder takes no write", () => {
@@ -191,7 +194,10 @@ describe("the rows a session takes from the one it carries on from", () => {
 		takeKeptRows("s-1", "s-2", dir);
 
 		expect(readKeptRows("s-2", dir)).toEqual([CLOSE, MERGE]);
-		expect(existsSync(join(dir, "s-1.json"))).toBe(false);
+		expect(
+			existsSync(join(dir, "s-1.json")),
+			"the session it was kept its file",
+		).toBe(false);
 	});
 
 	it("stand beside its own, and under its own row of the same act", () => {
