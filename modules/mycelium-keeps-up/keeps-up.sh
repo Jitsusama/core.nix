@@ -50,6 +50,42 @@
 #          <waits s> [<tell>...]
 set -euo pipefail
 
+# Its help, in the shape every command of ours takes (docs/commands.md),
+# by hand; darwin.nix's wrapper is the command a person types.
+case "${1:-}" in
+-h | --help)
+  cat <<'EOF'
+mycelium-keeps-up  move this Mac's node to the newest green
+
+  One look: reads the commit REF names on REMOTE, builds
+  CHECK of FLAKE at it on this Mac and, where that passes,
+  asks update-to-main for INPUT at that commit. It waits
+  rather than builds while the Mac can't spare it, and
+  rather than asks while someone is at it. Its agent runs
+  it each quarter of an hour with the machine's settings;
+  typed, it takes the same thirteen words.
+
+USAGE
+  mycelium-keeps-up REMOTE REF FLAKE CHECK INPUT STATE
+      PACE FREE_MIB MEMORY_LEVEL JOBS CORES IDLE WAITS
+      [TELL...]
+
+FILES
+  STATE/record.jsonl   a line for each build, ask, wait
+                       and red kept
+  STATE/building       the lock a build on this Mac holds
+  STATE/logs/          each build's and each ask's words
+
+EXIT
+  0   it built, asked, waited or had nothing to do
+  64  its words are wrong
+  69  it can't read the green or keep its state
+EOF
+  exit 0
+  ;;
+*) ;;
+esac
+
 say() {
   echo "keeps-up: $*" >&2
 }
@@ -116,12 +152,9 @@ stamp() {
   TZ=UTC printf -v "$1" '%(%FT%TZ)T' "$2"
 }
 
-# One line of the record: a format as printf takes one, and its words.
+# One line of the record, written whole.
 line() {
-  local format=$1
-  shift
-  # shellcheck disable=SC2059 # The format is this file's own.
-  printf "${format}\\n" "$@" >>"${record}" || {
+  printf '%s\n' "$1" >>"${record}" || {
     say "it can't write ${record}"
     exit 69
   }
@@ -169,12 +202,13 @@ fi
 # A wait, said at every look and kept once for each commit and reason.
 # Its words are this file's own and hold nothing JSON would escape.
 waits() {
-  local at
+  local at row
   say "$2"
   kept waits
   if [ "${was}" != "${green} $1" ]; then
     stamp at "${EPOCHSECONDS}"
-    line '{"step":"waits","at":"%s","sha":"%s","why":"%s"}' "${at}" "${green}" "$2"
+    printf -v row '{"step":"waits","at":"%s","sha":"%s","why":"%s"}' "${at}" "${green}" "$2"
+    line "${row}"
     echo "${green} $1" >"${state}/waits"
   fi
   exit 0
@@ -197,7 +231,7 @@ idle() {
 # Asks update-to-main for the node at the green once nobody is at the
 # Mac, and keeps that it did.
 ask() {
-  local at rc=0 since until=$((EPOCHSECONDS + waits_for))
+  local at rc=0 row since until=$((EPOCHSECONDS + waits_for))
   while :; do
     since=$(idle)
     [ -n "${since}" ] || waits someone "it can't read whether someone is at the Mac"
@@ -211,7 +245,8 @@ ask() {
   [ "${rc}" -eq 0 ] || waits "ask ${rc}" \
     "update-to-main ended ${rc} asked for ${input} at the green, and is asked again"
   stamp at "${EPOCHSECONDS}"
-  line '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' "${at}" "${green}" "${input}"
+  printf -v row '{"step":"asked","at":"%s","sha":"%s","input":"%s"}' "${at}" "${green}" "${input}"
+  line "${row}"
   echo "${green} ${EPOCHSECONDS}" >"${state}/asked"
   rm -f "${state}/waits"
   say "asked for ${input} at ${green}, which passed here"
@@ -268,8 +303,10 @@ had="\"try\":${try},\"free_mib\":${free},\"memory_level\":${memory}"
 began_at=""
 ended_at=""
 stamp began_at "${began}"
-line '{"step":"start","sha":"%s","began":"%s","check":"%s",%s}' \
+row=""
+printf -v row '{"step":"start","sha":"%s","began":"%s","check":"%s",%s}' \
   "${green}" "${began_at}" "${check}" "${had}"
+line "${row}"
 rc=0
 timeout "${build_within}" nice -n 19 nix build --no-link -L \
   --max-jobs "${jobs}" --cores "${cores}" "${flake}/${green}#${check}" >"${log}" 2>&1 || rc=$?
@@ -292,9 +329,10 @@ while read -r name; do
 done <<<"${found}"
 ok=false
 [ "${rc}" -ne 0 ] || ok=true
-line '{"step":"end","sha":"%s","began":"%s","ended":"%s","rc":%s,"minutes":%s,%s' \
+printf -v row '{"step":"end","sha":"%s","began":"%s","ended":"%s","rc":%s,"minutes":%s,%s' \
   "${green}" "${began_at}" "${ended_at}" "${rc}" "$(((ended - began) / 60))" \
   "\"passed\":${ok},${had},\"failed\":[${failed}]}"
+line "${row}"
 rm -f "${lock}"
 trap - EXIT
 
@@ -313,7 +351,9 @@ fi
 said="the check ${check} failed twice here at ${green}, so this Mac's node stays where it is"
 said+=" until a newer green passes: ${names:-no test is named, so the build itself failed};"
 said+=" the build's words are kept in ${log}"
-line '{"step":"red","at":"%s","sha":"%s","failed":[%s]}' "${ended_at}" "${green}" "${failed}"
+printf -v row '{"step":"red","at":"%s","sha":"%s","failed":[%s]}' \
+  "${ended_at}" "${green}" "${failed}"
+line "${row}"
 say "${said}"
 if [ "$#" -gt 0 ]; then
   "$@" <<<"${said}" >/dev/null 2>&1 ||

@@ -43,9 +43,11 @@ let
   # The words the script is given after the command's own path.
   words = lib.drop 1 agent.ProgramArguments;
   # The command's own words: the PATH it sets and the script it runs.
-  look = builtins.unsafeDiscardStringContext (lib.findFirst (package: (package.name or "") == "mycelium-keeps-up") {
-      text = "";
-    } mac.environment.systemPackages).text;
+  look =
+    builtins.unsafeDiscardStringContext
+      (lib.findFirst (package: (package.name or "") == "mycelium-keeps-up") {
+        text = "";
+      } mac.environment.systemPackages).text;
   # The folders it finds its tools in, first to last.
   path = lib.splitString ":" (
     lib.removePrefix "export PATH=" (
