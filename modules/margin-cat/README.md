@@ -348,6 +348,26 @@ only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.
 
+She tells it where she's going, too. The puppy followed her only once
+she sat, so on a long way of hers (a window's side climbed whole is
+seven seconds) the ledge lay empty for her walk and its own after
+(Joel, 15 December: "follow after the kitty when I move windows"). Her
+way is planned whole before her first step, so in the turn she sets off
+for another window the ledge is handed her seat to be and the
+milliseconds till she sits on it (`doing.bound`, from
+`MarginCatShown.js`'s `bound()`), and again each time the way is
+planned anew. It's null while she sits or plays, and on a workspace's
+slide until niri has said her new column. Under the launcher's card her
+clock is held and the time isn't said again, so she sits later than
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. They're as her plan
+had them, the tiles where niri will bring them to rest. What the puppy
+makes of them is the ledge's.
+
 ## Her Yarn
 
 Her yarn rolled in from behind her window's edge on a thread held there,
@@ -547,7 +567,13 @@ workspace (`backHome()`): what rode off stands where it stood, what her
 halted play left there goes as a play cut short does, and she sits
 where she sat, or walks on to a seat that moved, where she had been
 sent across a gap from the workspace she never reached. A move begun
-once the slide before is done sets off from rest, as it did.
+once the slide before is done sets off from rest, as it did. Ridden
+home, the ledge is told so (`doing.back`) a step before it's told the
+slide is over: in that turn she still reads as moving, which the ledge
+takes for her going to another window, and her puppy would pack to
+follow her from a row that never left. It holds until her next move
+between workspaces sets off. Under the launcher's card she's put on
+her seat at once and what rode off is dropped, so nothing is told.
 
 Known wrong, and owed: niri's spring keeps no speed from the slide it
 drops (its own FIXME), and should that be mended there this follows

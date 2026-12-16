@@ -738,9 +738,10 @@ Programs run beside the repository rather than built into the command:
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
 - `red-first-words-cases.sh`: those of them that ask how a test's
-  words are read, a test laid again as it moves to another file, and
-  what is made of a NUL byte in a change's Rust, sourced by that suite
-  once its repository stands
+  words are read, a test laid again as it moves to another file,
+  what is made of a NUL byte in a change's Rust, and a test whose
+  attribute alone is written anew, sourced by that suite once its
+  repository stands
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,

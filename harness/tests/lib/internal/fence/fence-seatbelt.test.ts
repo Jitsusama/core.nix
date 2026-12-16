@@ -274,6 +274,24 @@ describe("the fence's mounts as a profile", () => {
 		}
 	});
 
+	// A link at a held name leads its rules to where it points, so the
+	// name itself is held too: one planted before the fence held it can't
+	// be taken away and a folder of a command's own put in its place.
+	it("keeps a held name itself from being removed, as named and as it leads", () => {
+		const named = "/var/folders/ab/xy/C/a-node";
+		const { profile } = seatbeltProfile(["--ro-bind", named, named], {
+			sockets: [],
+			real: (path) => path.replace(/^\/var\//, "/private/var/"),
+			heldFromRoot: [named],
+		});
+
+		for (const name of [named, `/private${named}`]) {
+			expect(profile, name).toContain(
+				`(deny file-write-unlink (literal "${name}"))`,
+			);
+		}
+	});
+
 	it("keeps a held cache from writes in a strict run whose folder holds it", () => {
 		const cache = "/var/folders/ab/xy/T/jiti";
 		const { profile } = seatbeltProfile(

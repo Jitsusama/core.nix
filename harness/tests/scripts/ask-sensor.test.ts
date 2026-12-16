@@ -1,0 +1,150 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { describe, expect, it } from "vitest";
+import { readSessions, renderReport, tally } from "../../scripts/ask-sensor.ts";
+import type { Ask, SessionRead } from "../../scripts/ask-session.ts";
+
+/** An ask raised at `at`, with what became of it. */
+function ask(at: string, outcome: Ask["outcome"], kind: Ask["kind"]): Ask {
+	return {
+		session: "session",
+		at: Date.parse(at),
+		how: "needs-you",
+		said: "a question",
+		kind,
+		outcome,
+		restated: 0,
+	};
+}
+
+describe("tally", () => {
+	const read: SessionRead = {
+		asks: [
+			ask("2026-12-10T13:00:00Z", "yours-to-settle", "go-ahead"),
+			ask("2026-12-10T14:00:00Z", "taken-back", "choice"),
+			ask("2026-12-11T18:00:00Z", "answered", "production"),
+		],
+		sentBack: [{ session: "session", at: Date.parse("2026-12-10T13:30:00Z") }],
+		heldFirst: [
+			{
+				session: "session",
+				at: Date.parse("2026-12-11T09:00:00Z"),
+				said: "may I merge it.",
+				kind: "go-ahead",
+				next: "went-on",
+			},
+			{
+				session: "session",
+				at: Date.parse("2026-12-11T10:00:00Z"),
+				said: "may I deploy.",
+				kind: "production",
+				next: "asked-again",
+			},
+		],
+		lines: 2,
+	};
+	const days = tally(
+		[read],
+		Date.parse("2026-12-10"),
+		Date.parse("2026-12-12T01:00:00Z"),
+	);
+
+	it("gives each day of the span a row, a day of none among them", () => {
+		expect(days.map((day) => [day.day, day.asks, day.settleable])).toEqual([
+			["2026-12-10", 2, 2],
+			["2026-12-11", 1, 0],
+			["2026-12-12", 0, 0],
+		]);
+	});
+
+	it("counts the settleable by kind, and the lines that sent an ask back", () => {
+		expect(days[0]?.settleableByKind).toMatchObject({
+			"go-ahead": 1,
+			choice: 1,
+			production: 0,
+		});
+		expect(days[0]?.sentBackLines).toBe(1);
+		expect(days.map((day) => day.heldFirst)).toEqual([0, 2, 0]);
+		expect(days.map((day) => day.wentOn)).toEqual([0, 1, 0]);
+		expect(days[1]?.wentOnByKind).toMatchObject({
+			"go-ahead": 1,
+			production: 0,
+		});
+		expect(days[1]?.byKind.production).toBe(1);
+	});
+
+	it("renders a row a day and one of totals, with the share settleable", () => {
+		const rows = renderReport(days)
+			.split("\n")
+			.filter((line) => line.startsWith("| "));
+		expect(rows[2]).toMatch(/^\| 2026-12-10 \| 2 \| 2 \| 100% \| 1 \|/);
+		expect(rows[4]).toMatch(/^\| 2026-12-12 \| 0 \| 0 \| - \| 0 \|/);
+		expect(rows[5]).toMatch(/^\| all \| 3 \| 2 \| 67% \| 1 \|/);
+	});
+});
+
+describe("readSessions", () => {
+	/** A log's line for `entry`, with an id of its own. */
+	const line = (id: string, entry: Record<string, unknown>) =>
+		JSON.stringify({ id, ...entry });
+	const reply = line("a1", {
+		type: "message",
+		timestamp: "2026-12-10T12:00:00Z",
+		message: {
+			role: "assistant",
+			stopReason: "stop",
+			content: [{ type: "text", text: "Needs you: which of the two." }],
+		},
+	});
+	const words = "why are you asking me";
+	const mark = line("a2", {
+		type: "custom",
+		customType: "harness-typed",
+		timestamp: "2026-12-10T13:00:00Z",
+		data: { chars: words.length },
+	});
+	const said = line("a3", {
+		type: "message",
+		timestamp: "2026-12-10T13:00:01Z",
+		message: { role: "user", content: [{ type: "text", text: words }] },
+	});
+
+	it("reads a session's logs in order, an entry a rolled log copied once", () => {
+		const folder = mkdtempSync(join(tmpdir(), "ask-sensor-"));
+		mkdirSync(join(folder, "cwd"));
+		const first = join(folder, "cwd", "2026-12-10T11-00-00-000Z_abc.jsonl");
+		const rolled = join(folder, "cwd", "2026-12-10T12-30-00-000Z_abc.jsonl");
+		// A result nothing here reads, longer than a line's start, and a
+		// torn last line, as a live log has.
+		const result = line("r1", {
+			type: "message",
+			timestamp: "2026-12-10T11:59:00Z",
+			message: {
+				role: "toolResult",
+				toolName: "bash",
+				content: "x".repeat(4000),
+			},
+		});
+		writeFileSync(first, `${result}\n${reply}\n`);
+		writeFileSync(rolled, `${reply}\n${mark}\n${said}\n{"type":"mess`);
+		const reads = readSessions(
+			[rolled, first],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-10T14:00:00Z"),
+		);
+		expect(reads).toHaveLength(1);
+		expect(reads[0]?.asks).toHaveLength(1);
+		expect(reads[0]?.asks[0]).toMatchObject({
+			session: "abc",
+			outcome: "yours-to-settle",
+		});
+		expect(reads[0]?.sentBack).toHaveLength(1);
+		const alone = readSessions(
+			[first],
+			Date.parse("2026-12-10"),
+			Date.parse("2026-12-10T14:00:00Z"),
+		);
+		expect(alone[0]?.asks[0]?.outcome).toBe("open");
+	});
+});
