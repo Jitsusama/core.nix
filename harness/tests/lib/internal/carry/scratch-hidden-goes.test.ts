@@ -36,13 +36,26 @@ afterEach(() => removeAll(made));
 const places = (name = "goes"): Places =>
 	placesIn(folder(made, name), "QEST-20261216-HIDDEN");
 
+interface Bounds {
+	readonly archiveBytes: number;
+	readonly fileBytes: number;
+	readonly entries: number;
+}
+
+const WIDE: Bounds = { archiveBytes: 1 << 20, fileBytes: 1 << 16, entries: 64 };
+
 /** Packs for a machine that lays hidden names, unless `lays` says not. */
-const packed = (at: Places & { readonly apart?: string }, lays = true) =>
+const packed = (
+	at: Places & { readonly apart?: string },
+	lays = true,
+	bounds?: Bounds,
+) =>
 	packScratch({
 		...at,
 		name: NAME,
 		taken: [],
 		...(lays ? { hiddenGoes: true, tmpGoes: true } : {}),
+		...(bounds ? { bounds } : {}),
 	});
 
 const pathsIn = (at: Places) => pathsHeldIn(join(at.into, NAME));
@@ -128,6 +141,60 @@ describe("a hidden name below a scratch's top, for a machine that lays it", () =
 			"tmp/.cache",
 			"tmp/.cache/seen",
 		]);
+	});
+
+	it("takes no entry a name that is not hidden needs, and stays itself where it has no room", async () => {
+		const at = places();
+		wrote(at.scratch, "lab/.venv/bin/python", "a link's copy\n");
+		wrote(at.scratch, "lab/.venv/pyvenv.cfg", "home = /usr\n");
+		wrote(at.scratch, "lab/.gitignore", ".venv/\n");
+		wrote(at.scratch, "lab/notes.md", "read\n");
+		wrote(at.scratch, "zeta.md", "named after it\n");
+
+		expect(await packed(at, true, { ...WIDE, entries: 5 })).toMatchObject({
+			files: 3,
+			stayed: [
+				{ path: "lab/.venv/", why: "past 5 entries in all", needed: true },
+			],
+			stayedNeeded: 1,
+		});
+		expect(pathsIn(at)).toEqual([
+			"lab",
+			"lab/notes.md",
+			"zeta.md",
+			"lab/.gitignore",
+		]);
+	});
+
+	it("is the first to stay where the archive's bytes are passed, after the temporary folder", async () => {
+		const at = places();
+		// The largest file of all is no hidden name's, and goes.
+		wrote(at.scratch, "notes.md", "n".repeat(3000));
+		wrote(at.scratch, "lab/.cache/big", "b".repeat(2000));
+		wrote(at.scratch, "lab/.cache/small", "s".repeat(100));
+
+		expect(
+			await packed(at, true, { ...WIDE, archiveBytes: 7000 }),
+		).toMatchObject({
+			files: 2,
+			stayed: [
+				{ path: "lab/.cache/big", why: "past 7000 bytes in all", needed: true },
+			],
+			stayedNeeded: 1,
+		});
+		wrote(at.scratch, "tmp/run.log", "t".repeat(500));
+		const again = { ...at, into: places("again").into };
+
+		expect(
+			await packed(again, true, { ...WIDE, archiveBytes: 8600 }),
+		).toMatchObject({
+			files: 2,
+			stayed: [
+				{ path: "lab/.cache/big", why: "past 8600 bytes in all", needed: true },
+				{ path: "tmp/run.log", why: "past 8600 bytes in all", needed: true },
+			],
+			stayedNeeded: 2,
+		});
 	});
 
 	it("is taken out of a folder left by a list that names it, and laid where it lands", async () => {
