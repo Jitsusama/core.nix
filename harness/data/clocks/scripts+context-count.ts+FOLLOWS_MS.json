@@ -1,0 +1,7 @@
+{
+	"name": "FOLLOWS_MS",
+	"where": "scripts/context-count.ts",
+	"number": 30,
+	"unit": "min",
+	"why": "How long after a recall a question its asker puts to a cell the recall named still counts as following from it, in the day's count of context found through the network: long enough for a cell to read the record first, short enough that a later, unrelated question to the same cell isn't taken for it."
+}

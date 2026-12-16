@@ -26,7 +26,7 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -100,8 +100,19 @@ as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
 The judgement says and ends nothing: the session's presence stands
-as it did. What a look finds of the session stands over it. The key
-is in `told`, and `hello` names it among a
+as it did. Apart from it, the node asks the regrow of a session it
+judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
+where the hold's program and every process below it used no more
+than 5 clock ticks of processor over 30 seconds counted from the
+judgement, by each `stat` the kernel keeps, so the program is
+starting nothing. One that keeps using the processor is regrown by
+no node, however long it runs and whichever bound judged it, nor
+is one on a machine whose kernel says no such time. It names the
+hold it judged, so one that holds the session no longer is ended
+for nothing, and it is refused as any asker is: a session that
+ended itself is begun again by no node. One refused is said in the
+node's log and asked no more. What a look finds of the session
+stands over it. The key is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
@@ -2117,9 +2128,22 @@ on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
 `road` (`entries` for this one, `carry` for a session carried off
-the machine: Carrying a Quest), the `session` by its id and the
-`answer`, `may-leave` or why its words stayed: `no-quest`,
-`no-store`, `not-shown` or `kept-home`. A line is kept, and said
+the machine: Carrying a Quest; `typed-line` for a message that
+bears a line the person typed: The Socket), the `session` by its
+id and the `answer`, `may-leave` or why its words stayed:
+`no-quest`, `no-store`, `not-shown` or `kept-home`. A line of the
+road `typed-line` says the `message` too, by its id, is kept for
+every message and not once a day, and names an empty `session`
+where no session of the machine holds the message's sender's
+name. What the judge answered of each such message this run of
+the node is a record of the kind `leaves` too, keyed by the
+message's id, saying `message`, that id, and `leaves`, true where
+it may leave and false where it stays, and no word of the
+message: the end of a link that runs apart from its node watches
+the kind to keep those answers (The Socket). The node keeps 4,096
+at most, the oldest let go first, and a record let go is one no
+longer answered. A day's file is made its account's alone to
+read. A line is kept, and said
 in the node's log, once a day for each road, session and answer
 by what this run of the node has said, so the sessions kept back
 are counted by their ids, not by the lines; a day's file takes no
@@ -2307,8 +2331,8 @@ still served. A kind the node holds itself, `session`, `machine`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `gone` or `start`, can't be served, and a node
-told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
+a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

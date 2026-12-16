@@ -2,17 +2,17 @@
 
 The page built by Nix, live in headless Chromium beside a stand-in node, as
 map-reads-live-test.py reads it, on node.json's small realm, through a server that answers
-the acting name and whose node feed takes the acts home.nix names for a machine (NODE_ACTS):
-a pause, a resume and a wake, from a browser proven as his alone.
+the acting name and whose node feed takes the acts home.nix names for a machine (NODE_ACTS),
+from a browser proven as his alone.
 
 Held here: that the map opened under a plain name goes to the acting name once, to the same
 cell; that in a browser not proven it draws no act and asks none at a key, says it is
 proving the browser and follows the server's link for that once; that once the server's
-prover has proven the browser the map draws what he can do to the cell by itself, and
-nothing the feed doesn't name; that p asks
+prover has proven the browser the map draws what he can do to the cell by itself; that p asks
 the node to pause the session the open cell is, as a steer from him for its address and
-nothing more, and the foot says it was done and where; that a press with the pointer acts as
-its key does; that the key of an act the feed doesn't name asks nothing; that what the node
+nothing more, and the foot says it was done and where; that x and w each ask nothing at a
+first press but a second, and stop it and close it at the second; that a press with the
+pointer acts as its key does; that what the node
 refuses is said in the node's own words; and that on a server that lets no page act the map
 stays where it is, draws no act and asks none at a key.
 """
@@ -42,9 +42,8 @@ if TYPE_CHECKING:
 # A session of node.json's realm, on kestrel, which asks something of him.
 CELL = "TERN02"
 
-# The acts drawn on a cell that runs, each with its key, as the page reads to him: of the
-# four such a cell could take, the one the node's feed names.
-OFFERED = ["Pause p"]
+# The acts drawn on a cell that runs, each with its key, as the page reads to him.
+OFFERED = ["Pause p", "Park z", "Stop x", "Close w"]
 
 
 def steer(act: str) -> dict[str, object]:
@@ -110,22 +109,32 @@ def test_a_key_pauses_the_open_cell_and_the_foot_says_where(acting: Page, node: 
     assert node.steers == [steer("pause")]
 
 
+@pytest.mark.parametrize(
+    ("key", "act", "done"), [("x", "stop", "Stopped"), ("w", "close", "Closed")]
+)
+def test_an_act_that_ends_asks_nothing_at_its_first_press_and_acts_at_its_second(
+    acting: Page, node: StandIn, key: str, act: str, done: str
+) -> None:
+    acting.keyboard.press(key)
+    expect(foot(acting), "a first press didn't ask for a second").to_contain_text(
+        f"Press {key} again to {act} it."
+    )
+    assert node.steers == [], f"a {act} was asked at its first press"
+    acting.keyboard.press(key)
+    expect(foot(acting), f"the foot never said the {act} was done").to_contain_text(
+        f"{done} on kestrel."
+    )
+    assert node.steers == [steer(act)], f"a second press asked something other than a {act}"
+
+
 def test_a_press_with_the_pointer_acts_as_its_key_does(acting: Page, node: StandIn) -> None:
-    acting.locator('#opened button[data-act="pause"]').click()
-    expect(foot(acting), "the foot never said the pause was done").to_contain_text(
-        "Paused on kestrel."
+    acting.locator('#opened button[data-act="park"]').click()
+    expect(foot(acting), "the foot never said the park was done").to_contain_text(
+        "Parked on kestrel."
     )
-    assert node.steers == [steer("pause")]
-
-
-def test_the_key_of_an_act_the_feed_does_not_name_asks_nothing(acting: Page, node: StandIn) -> None:
-    for key in ["x", "x", "w", "w", "z"]:
-        acting.keyboard.press(key)
-    acting.keyboard.press("p")
-    expect(foot(acting), "the foot never said the pause was done").to_contain_text(
-        "Paused on kestrel."
-    )
-    assert node.steers == [steer("pause")], "a key asked an act the feed doesn't name"
+    # A park says when it was asked too, which is the page's own clock: any time is taken.
+    said = [dict(each["steer"], at="") for each in node.steers if isinstance(each["steer"], dict)]
+    assert said == [{"act": "park", "from": "joel", "at": ""}], f"a press asked {node.steers}"
 
 
 def test_what_the_node_refuses_is_said_in_its_own_words(acting: Page, node: StandIn) -> None:

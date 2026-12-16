@@ -22,7 +22,7 @@ what changes together:
 - `reopening/`: putting sessions and their windows back after a restart,
   a boot's end or another machine's.
 
-Seven files stay at the top. `io.ts` (atomic writes and the quest lock),
+Eight files stay at the top. `io.ts` (atomic writes and the quest lock),
 `dates.ts` and `status.ts` serve most of the folders. `lock-folder.ts`
 names the quest lock folder in the login's runtime folder and judges
 it, for the lock and for the fence, which binds it through.
@@ -33,4 +33,6 @@ folder, so a change to the parser anywhere here drops the seed.
 `share-asked.ts` asks a cloud room's node to share a quest with the
 machine that made the room, once, and reads what it answered: a create
 asks it of the quest it made, and a look at a file of the quest whose
-record keeps the file.
+record keeps the file. `group-read.ts` gives a shared record's group its
+read of what a session's own shell laid under the attachments without
+it, which the record watch calls after each call.

@@ -1,0 +1,7 @@
+{
+	"name": "ORDERED_WAIT_MS",
+	"where": "extensions/mesh-workflow/ordered-carry.ts",
+	"number": 8,
+	"unit": "min",
+	"why": "How long an ordered carry waits for the run under way to end before it refuses. Two minutes inside the ten the program that empties a machine gives a session by default, so that program reads the refusal in the session's presence rather than giving up beside it. It bounds only the refusal of a run that never ended: a run that ends late may still fail its carry past the ten."
+}

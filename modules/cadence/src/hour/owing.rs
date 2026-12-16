@@ -522,7 +522,7 @@ fn filed_by_kind(
                 let (things, closes) = match (m.class, m.key.as_str()) {
                     (Class::Cells, REPORTS) => ("reports", "none of them is left"),
                     (Class::Cells, key) if key.starts_with(QUESTS) => {
-                        ("quests", "none of them is left")
+                        ("hyphae", "none of them is left")
                     }
                     (Class::Cells, heavy::KEY) if steers => ("lines", RUNS_CLOSE),
                     (Class::Cells, heavy::KEY) => ("runs", RUNS_CLOSE),
@@ -3309,7 +3309,7 @@ mod tests {
         assert_eq!(
             name_of(REPORTS, "QUESTA's RPRT-1, drafted 3 h ago, asked nothing"),
             "QUESTA's RPRT-1",
-            "a report wasn't named by its quest and id alone"
+            "a report wasn't named by its hypha and id alone"
         );
         assert_eq!(
             (
@@ -4790,7 +4790,7 @@ mod tests {
             assert_eq!(
                 names_of(key, line),
                 [line],
-                "a quest under no parent, another measure's line, or a line whose \
+                "a hypha under no parent, another measure's line, or a line whose \
                  parent reads as no id wasn't named by its whole line"
             );
         }
@@ -4809,8 +4809,8 @@ mod tests {
         let told = asked(&mut ledger, &[two, other], 1000);
         assert_eq!(told.len(), 1, "the owner wasn't asked once of both lines");
         assert!(
-            told[0].0 == "OWNER" && told[0].1.contains("these of its quests are yours"),
-            "the owner wasn't asked, or its quests were called cells: {told:?}"
+            told[0].0 == "OWNER" && told[0].1.contains("these of its hyphae are yours"),
+            "the owner wasn't asked, or its hyphae were called cells: {told:?}"
         );
         let fewer = "1 child of PARENT active with no cell: BBBBBB";
         let joined = "2 children of OTHERP active with no cell: XXXXXX, YYYYYY";
@@ -4896,7 +4896,7 @@ mod tests {
             asked(1000),
             ["AAAAAA", "BBBBBB", "HHHHHH", "IIIII2", "ORCH", "orch"],
             "the first hour didn't wake four owners, each measure's first before a \
-             second of any, a quest's parked cell under another address among them, \
+             second of any, a hypha's parked cell under another address among them, \
              or held back the hour's own orchestrator, in either case"
         );
         assert!(

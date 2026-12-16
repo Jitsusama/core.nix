@@ -242,15 +242,14 @@ async fn the_words_of_a_session_on_another_machine_are_passed_on_too() {
     assert_eq!(passed.machine, "tern", "as the far machine's session");
 }
 
-// Any other word a session says may move what a judgement makes of
-// it, so a telling that moves one judges whole, as before.
+// A word a judgement reads may move what it makes of the session,
+// so a telling that moves one judges whole, as before.
 #[tokio::test]
 async fn a_telling_that_moves_another_word_judges_whole() {
     let others = [
         ("title", json!("Bailing")),
         ("busy", json!(true)),
         ("state", json!("parked")),
-        ("waits", json!([{"on": "a job"}])),
         ("quest", json!("QEST-20261216-SKIFF1")),
         ("since", json!("2026-12-16T04:00:05Z")),
     ];
@@ -264,6 +263,134 @@ async fn a_telling_that_moves_another_word_judges_whole() {
 
         let judged = held_as(&skiff, "s-2");
         assert_eq!(judged.presence[word], said, "`{word}` is held as said");
+    }
+}
+
+/// How many judgements of `skiff`'s sessions have begun.
+fn numbered(skiff: &Shared<Memory>) -> u64 {
+    let begun = &skiff.judgements.begun;
+    begun.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Words a session says that no judgement reads, each with
+/// something said in it: what its machine carries, when it last
+/// changed a file, the jobs it waits on and the trees it works in,
+/// as a harness of today says them, and a word none says yet.
+fn read_by_no_judgement() -> [(&'static str, Value); 5] {
+    [
+        ("load", json!({"one": 0.4, "cores": 8})),
+        ("changed", json!(LATER)),
+        ("waits", json!([{"on": "a job"}])),
+        ("trees", json!([{"path": "/home/jsama/oars"}])),
+        ("said_by_no_harness_yet", json!(true)),
+    ]
+}
+
+// A judgement makes a session of the words it reads and of no
+// other, so a word it doesn't read moves nothing it makes. A laptop
+// at rest was told 87 presences in a minute that moved such a word,
+// its machine's load most of all, and judged whole for each. One
+// that moves only such a word begins no judgement: it is passed on
+// as a word for a viewer is, and a word a harness comes to say
+// costs nothing until a judgement reads it.
+#[tokio::test]
+async fn a_telling_of_a_word_no_judgement_reads_begins_none_and_passes_it_on() {
+    for (word, said) in read_by_no_judgement() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+        let (_, mut watched) = skiff.watch(None, 0);
+        while watched.try_recv().is_ok() {}
+        let before = numbered(&skiff);
+
+        store.start_here("s-2", second(word, &said), true);
+        assert_eq!(told(&skiff).await, 0, "`{word}` alone lists no hold");
+        assert_eq!(numbered(&skiff), before, "`{word}` begins no judgement");
+
+        let passed = held_as(&skiff, "s-2");
+        assert_eq!(passed.presence[word], said, "`{word}` is held as said");
+        let sent = watched.try_recv();
+        let Ok(Event::SessionChanged { session }) = sent else {
+            panic!("`{word}` reaches whoever watches: {sent:?}");
+        };
+        assert_eq!(*session, passed, "`{word}` is sent as it is held");
+        skiff.read_sessions();
+        let whole = held_as(&skiff, "s-2");
+        assert_eq!(passed, whole, "`{word}` as a whole judgement makes it");
+    }
+}
+
+/// The words a judgement reads of a session here beside its title,
+/// whether it is at work, its state, its quest and since when,
+/// each said otherwise than [`says`] says it.
+fn read_by_a_judgement() -> [(&'static str, Value); 16] {
+    [
+        ("addresses", json!(["OAR002", "OAR009"])),
+        ("groups", json!(["rowers"])),
+        ("worksOn", json!("the oars")),
+        ("ended", json!(LATER)),
+        ("orchestratedBy", json!("OAR001")),
+        ("owns", json!(["QEST-20261216-SKIFF1"])),
+        (
+            "wants",
+            json!({"kind": "question", "since": LATER, "said": "which?"}),
+        ),
+        ("landings", json!([{"at": LATER, "title": "An oar mended"}])),
+        ("doing", json!({"next": "bail"})),
+        ("events", json!([{"at": LATER, "kind": "merge"}])),
+        ("terminal", json!({"driverId": "kitty", "value": "7"})),
+        ("hosted", json!({"host": "work", "conversation": "c-2"})),
+        ("mission", json!({"standing": "lead"})),
+        ("owner", json!({"pid": 7009})),
+        ("wake", json!("/run/held/h-9.wake")),
+        ("fence", json!("strict")),
+    ]
+}
+
+// Each word a judgement reads of a session moves what it makes of
+// it, or which hold it finds of it: one moved alone judges whole.
+#[tokio::test]
+async fn a_telling_that_moves_a_word_a_judgement_reads_judges_whole() {
+    for (word, said) in read_by_a_judgement() {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let skiff = judged(dir.path(), &store);
+        let before = numbered(&skiff);
+
+        store.start_here("s-2", second(word, &said), true);
+        told(&skiff).await;
+
+        assert_eq!(numbered(&skiff), before + 1, "`{word}` judges whole");
+    }
+}
+
+// What a link writes into the presence of a session on another
+// machine, of its hold, its starter, the terminals joined to it,
+// the holds it stood in before and its return, is read as that
+// machine's word of it: one moved alone judges whole.
+#[tokio::test]
+async fn a_telling_that_moves_a_word_a_link_wrote_judges_whole() {
+    let written = [
+        ("heldAs", json!("h-7")),
+        ("startedByAs", json!("OAR001")),
+        ("joinedAs", json!({"joined": 1})),
+        ("heldBeforeAs", json!(["h-5"])),
+        ("returningAs", json!({"state": "returning"})),
+    ];
+    for (word, said) in written {
+        let dir = tempfile::tempdir().expect("a temporary folder");
+        let store = Memory::default();
+        let mut far = says("f-1", "TERN01", 9001);
+        far["heldAs"] = json!("h-6");
+        store.start_elsewhere("f-1", "tern", far.clone());
+        let skiff = judged(dir.path(), &store);
+        let before = numbered(&skiff);
+
+        far[word] = said;
+        store.start_elsewhere("f-1", "tern", far);
+        told(&skiff).await;
+
+        assert_eq!(numbered(&skiff), before + 1, "`{word}` judges whole");
     }
 }
 

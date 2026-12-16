@@ -241,7 +241,7 @@ holds it there than holds its person's Park, which asks none of
 this. Its awake note says which:
 
 - **A wake that would not come back as itself**
-  ([`worker-clock.ts`](worker-clock.ts)), read each look from the
+  ([`worker-clock.ts`](../../lib/internal/session/worker-clock.ts)), read each look from the
   machine alone: a flag its starter named that a wake drops, a
   folder gone, a sprout's tree moved off the branch its worker
   machine cut, and a wake nothing says begins in the folder its

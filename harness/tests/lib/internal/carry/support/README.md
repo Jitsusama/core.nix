@@ -8,7 +8,8 @@ committed and files never added, all through real git.
 - `parked-here.ts`: a session's park on this machine, for the tests
   of what is read of one where a log's use is asked.
 - `arriving.ts`: a session carried into a handover and arrived on the
-  other machine, for the tests of arriving.
+  other machine, for the tests of arriving, and what a machine hands
+  an arrival with the steers that wait on its session.
 - `resting.ts`: a quest resting on a machine and its carry, for the
   tests of what `pi-carry` carries once its sessions have carried
   their own.
