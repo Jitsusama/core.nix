@@ -62,7 +62,7 @@ of, is kept as no first; a start that keeps a session already, as
 one an older node wrote, gains none; it is read back from its line
 and from the start's row of a file written whole, which holds no
 such line; and the kind's watchers are told as one is kept and not
-before.
+before, with the book held.
 
 `listed.rs` holds the tests of the starts that began a hold as the
 daemon interface's `start` kind lists them: one is a record keyed
@@ -74,7 +74,8 @@ record; two machines' holds of one id are two records, each by
 its machine; a start held past the bound is
 listed as one within it; and the kind's watchers are told as a
 start lands, as its hold ends and as the book lets a hold's newest
-start go, and of nothing else.
+start go, and of nothing else, each with the book held, so the
+reading a telling wakes waits for what was kept.
 
 `lived.rs` holds the tests of how long a hold's start is kept past
 the bound: for as long as a session names the hold and a day from
