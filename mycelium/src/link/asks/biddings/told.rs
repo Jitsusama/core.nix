@@ -3,13 +3,14 @@
 //! its own: what wakes such an end, what its node hands it to tell,
 //! which end is told and which biddings.
 //!
-//! The node hands its links every bidding that stands each time one
-//! is kept ([`Asks::biddings_told`]), and an end tells the other end
-//! each of them it hasn't told as it stands now: all of them as the
-//! link opens, and after that the ones kept since. One that stands
-//! no more is told to nobody, since each node lets its own lapse by
-//! its own clock. A link the other machine dialled runs apart from
-//! the node and is woken by nothing, so it tells none.
+//! The node hands its links every bidding bid at it that stands, as
+//! it starts and each time those change ([`Asks::biddings_told`]),
+//! never for one another machine told it, and an end tells the
+//! other end each of them it hasn't told as it stands now: all of
+//! them as the link opens, and after that the ones kept since. One
+//! that stands no more is told to nobody, since each node lets its
+//! own lapse by its own clock. A link the other machine dialled runs
+//! apart from the node and is woken by nothing, so it tells none.
 //!
 //! An arrangement its node keeps is told the same way and after the
 //! biddings ([`Asks::arrangements_told`]), to an end whose hello says
@@ -168,7 +169,8 @@ impl Asks {
     /// Hands each link the node keeps in its own process every
     /// bidding its node keeps that stands, `standing`, so each tells
     /// the other end those it hasn't: the node says it as it starts
-    /// and each time it keeps one. A link the other machine dialled
+    /// and each time those bid at it change, and never for one
+    /// another machine told it. A link the other machine dialled
     /// hears nothing of it.
     pub fn biddings_told(&self, standing: Arc<Vec<Value>>) {
         self.moves_said()
