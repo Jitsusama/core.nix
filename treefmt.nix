@@ -76,6 +76,10 @@ in
     "modules/guide/fixtures/*"
     "modules/inkscape/tests/inkscape-recent.xbel"
     "modules/signing/tests/*.sig"
+    # A chain and a memory dump the Python quest backup made, which the
+    # tests hold the program to reading as they were written.
+    "modules/quest-backup/tests/python-chain.bundle"
+    "modules/quest-backup/tests/python-dump.sql"
     "*.pem"
     "tests/vm/admin/update-to-main-signer"
     # A command's stand-in state, whose times commands-agree writes in as

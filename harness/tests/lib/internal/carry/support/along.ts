@@ -13,6 +13,7 @@ import type { AlongPlaces } from "../../../../../lib/internal/carry/quest-trees-
 import { serializeQuestFrontMatter } from "../../../../../lib/internal/quest/documents/frontmatter.ts";
 import type { SessionRecord } from "../../../../../lib/internal/quest/sessions/session-registry.ts";
 import type { RostersRead } from "../../../../../lib/internal/session/host-holds.ts";
+import type { QuestTree } from "../../../../../lib/quest/types.ts";
 import { folder } from "./machines.ts";
 
 export const QUEST = "QEST-20261210-ALONGL";
@@ -68,6 +69,19 @@ export function lists(
 	trees: readonly string[],
 	host: string = hostname(),
 ): void {
+	listsAs(
+		at,
+		quest,
+		trees.map((path) => ({ path, providerId: "git", host })),
+	);
+}
+
+/** Writes `quest`'s README in `at`, listing each of `trees` as it is given. */
+export function listsAs(
+	at: Pick<AlongPlaces, "quests">,
+	quest: string,
+	trees: readonly QuestTree[],
+): void {
 	mkdirSync(join(at.quests, quest), { recursive: true });
 	writeFileSync(
 		join(at.quests, quest, "README.md"),
@@ -82,7 +96,7 @@ export function lists(
 			updated: "2026-12-10",
 			aliases: [],
 			sessions: [],
-			trees: trees.map((path) => ({ path, providerId: "git", host })),
+			trees: [...trees],
 		})}\n# Along\n`,
 	);
 }

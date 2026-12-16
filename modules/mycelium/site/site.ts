@@ -7,6 +7,7 @@
 // kit's walk. Nothing under the reader moves unless they moved it: the
 // cursor, what is open and every mark stay put through each reading.
 
+import { followed, hearActs } from "./acting.ts";
 import { Address } from "./address.ts";
 import { turnNames } from "./bare.ts";
 import { type Watches, watch } from "./feeds.ts";
@@ -335,7 +336,7 @@ function way(key: string): void {
   if (outlined()) {
     outlining.walk.way(key);
   } else if (!hung.hidden) {
-    hung.querySelector<HTMLAnchorElement>(`.ways a[data-way="${key}"]`)?.click();
+    hung.querySelector<HTMLElement>(`.ways [data-way="${key}"]`)?.click();
   }
 }
 
@@ -461,6 +462,15 @@ windowChanges({
   keys,
 });
 footStands(element(".foot", HTMLParagraphElement));
+hearActs({
+  root,
+  redraw: () => draw(),
+  say,
+  here: () => location.href,
+  go: (to) => location.replace(to),
+  follow: followed,
+  now: () => Date.now(),
+});
 globalThis.addEventListener("hashchange", land);
 for (const act of ["keydown", "pointerdown", "wheel"]) {
   globalThis.addEventListener(act, acted, { capture: true, passive: true });

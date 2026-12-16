@@ -256,6 +256,13 @@ class Far:
             record.write(json.dumps(said | kept | {"put_to": ["B-CELL"]}) + "\n")
         return kept | {"put_to": 1}
 
+    def summed(self, named: str, held: Mapping[str, object] | bytes) -> Path:
+        """Have the harness here hold a file among its days' sums of idle cells, and give it."""
+        path = self.home / ".local/state/pi/agentic-harness.pi/idle-day" / named
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(held if isinstance(held, bytes) else json.dumps(held).encode())
+        return path
+
     def says(self, what: str, *lines: str, once: bool = False) -> None:
         """Have this machine answer `what` with these lines, whatever it is asked.
 
@@ -1674,6 +1681,71 @@ def a_machine_let_go_owing_a_line_is_said_by_how_it_ends(realm: Realm) -> None:
     assert realm.run(*leaving, "far-new").returncode == 0
 
 
+def a_machines_day_summed_comes_home_whole_and_only_as_one(realm: Realm) -> None:
+    far = realm.machine("far-one")
+    far.log(1)
+    far.closed(1)
+    now = datetime.now(UTC).date().toordinal()
+    ago = [datetime.fromordinal(now - days).date().isoformat() for days in (-1, *range(1, 20))]
+    still_open, closed, too_long, unnamed, of_another, no_object, *older = ago
+
+    def a_sum(day: str, **more: object) -> dict[str, object]:
+        return {"schema": "idle-day.v1", "day": day, "machine": "another", "cells": 3} | more
+
+    # One of a closed day, as the harness writes it, and each way one isn't a sum to keep:
+    # longer than one may be, naming itself otherwise, of another day than its file's, and
+    # no object. One of a day not yet closed, and a file not named as a day is.
+    kept = far.summed(f"{closed}.json", a_sum(closed))
+    far.summed(f"{too_long}.json", a_sum(too_long, pad="x" * 2048))
+    far.summed(f"{unnamed}.json", a_sum(unnamed) | {"schema": "idle-day.v0"})
+    far.summed(f"{of_another}.json", a_sum(closed))
+    far.summed(f"{no_object}.json", b"[1, 2\n")
+    opened = far.summed(f"{still_open}.json", a_sum(still_open))
+    far.summed("notes.json", a_sum(closed))
+    said = realm.run().stdout.splitlines()
+    days = {line.split("  ")[1]: line for line in said if "summed  " in line}
+    assert (
+        days[closed] == f"summed  {closed}  far-one  its idle-day.v1, {kept.stat().st_size} bytes"
+    )
+    unkept = {day: line.split("  ", 3) for day, line in days.items() if day != closed}
+    assert {day: (line[0], line[2]) for day, line in unkept.items()} == dict.fromkeys(
+        (too_long, unnamed, of_another, no_object), ("unsummed", "far-one")
+    ), said
+    assert "past the 2048 bytes" in unkept[too_long][3], said
+    assert unkept[unnamed][3] == unkept[of_another][3], said
+    assert unkept[no_object][3] == "it isn't one JSON object", said
+    # It is kept whole as written, under the machine the run reached and not the one it
+    # names, beside that machine's lines; and nothing else of the folder is.
+    at_home = days_of(realm.root / "humus/far-one")
+    assert at_home[f"{closed}.idle.json"] == kept.read_text(), at_home
+    assert [name for name in at_home if not name.endswith(".jsonl")] == [f"{closed}.idle.json"]
+    assert realm.asked_of("far-one") == ["lists", "about", "reads", "sums"]
+    # The next pass asks again for those it didn't keep, and never for the one it did; a
+    # machine holding none it lacks is asked for none.
+    realm.gather()
+    assert realm.asked_of("far-one")[4:] == ["lists", "sums"]
+    for day in (too_long, unnamed, of_another, no_object):
+        far.summed(f"{day}.json", a_sum(day)).unlink()
+    realm.gather()
+    assert realm.asked_of("far-one")[6:] == ["lists"]
+    # Of more, the machine names only its newest eight, and a pass asks for the newest seven.
+    kept.unlink()
+    opened.unlink()
+    for day in older:
+        far.summed(f"{day}.json", b"{}")
+    far.summed(f"{older[0]}.json", a_sum(older[0]))
+    one = realm.run("once", "--json")
+    [machine] = json.loads(one.stdout)["machines"]
+    became = {day["day"]: day["did"] for day in machine["sums"]}
+    assert sorted(became) == sorted(older[:7]), became
+    assert sorted(became.values()) == ["summed", *["unsummed"] * 6], became
+    assert became[older[0]] == "summed", became
+    # None that isn't kept holds a machine being let go: only a line owed does.
+    leaving = realm.run("once", "--leaving", "--by=a-tender", "far-one")
+    assert leaving.returncode == 0, leaving.stderr
+    assert "unsummed  " in leaving.stdout, leaving.stdout
+
+
 def the_gatherer_answers_as_a_command_does(realm: Realm) -> None:
     helped = realm.run("--help")
     assert helped.returncode == 0, helped.stderr
@@ -1736,6 +1808,7 @@ def main() -> None:
         a_line_taken_after_one_cut_short_starts_on_a_line_of_its_own,
         a_machine_being_let_go_leaves_every_line,
         a_machine_let_go_owing_a_line_is_said_by_how_it_ends,
+        a_machines_day_summed_comes_home_whole_and_only_as_one,
         the_gatherer_answers_as_a_command_does,
     ]
     for case in cases:

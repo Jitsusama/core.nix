@@ -20,9 +20,10 @@
 // a made thing's shades and the puppy and its bag in an animal's, a frame
 // each time the screen draws while the puppy is about and none while it
 // rests. They lie where she sits, on her window or on the floor of an empty
-// workspace, drawn no further out than her top goes, so the puppy comes in
-// from behind its end; and where she's gone, in fullscreen, the overview
-// or a shared screen, they're gone with her, on the surface that draws her.
+// workspace, drawn no further out than her top goes; the puppy alone is
+// drawn past it, over the screen's edge or down from over its top on its
+// way in and out; and where she's gone, in fullscreen, the overview or a
+// shared screen, they're gone with her, on the surface that draws her.
 pragma ComponentBehavior: Bound
 import qs
 import QtQuick
@@ -96,6 +97,11 @@ Item {
     property real shut: -1
     property string pose: ""
     property real puppyAt: 0
+    // How far up off her ground the puppy is, in the air on its way in or
+    // out, and the end of her top it's drawn past then, to the screen's
+    // edge (1 the pile's side, -1 her other, 0 neither): Posts.strode.
+    property real lifted: 0
+    property int past: 0
     property int faces: -1
     property var held: null
     property real bagAt: -1
@@ -135,6 +141,12 @@ Item {
     readonly property var within: lies?.top ?? { from: 0, to: 0 }
     readonly property real lip: lies && shut >= 0
         ? lies.middle + side * shut * lies.pixel : side > 0 ? within.to : within.from
+    // The stretch the puppy is drawn within, and the letter in its jaws:
+    // her top, and on to the screen's edge past the end it bounds over.
+    readonly property var reach: ({
+        from: past * side < 0 ? 0 : within.from,
+        to: past * side > 0 ? across : within.to
+    })
 
     // Said as a letter comes to lie or goes, or the puppy changes its
     // pose, so her report says what's drawn (says()).
@@ -172,6 +184,8 @@ Item {
         shut = now.shut ?? -1;
         pose = puppy?.pose ?? "";
         puppyAt = puppy?.x ?? 0;
+        lifted = puppy?.lifted ?? 0;
+        past = puppy?.past ?? 0;
         faces = puppy?.faces ?? -1;
         bagAt = now.bag ?? -1;
         beat = now.beat ?? "";
@@ -181,11 +195,11 @@ Item {
     }
 
     // What the theme's motion gives a showing, and how far out her top
-    // ends where it's drawn, on the pile's side and on her other, and
-    // which of those is no end to go by.
+    // ends where it's drawn, on the pile's side and on her other, which
+    // of those is no end to go by, and how far off the screen's edges are.
     function paced(): var {
         return { slowdown: Theme.motion.slowdown, ends: lies?.ends ?? 0, back: lies?.back ?? 0,
-            closed: lies?.closed };
+            closed: lies?.closed, screen: lies?.screen };
     }
 
     // Lays the ledge where she sits and sets the puppy about what's wanted,
@@ -230,8 +244,11 @@ Item {
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
+        // She's off for another window, or sat by now at a seat that isn't
+        // along its top: the puppy goes after her at once (Posts.leaves).
+        const off = now.departing || (lay.laid !== null && onward === null);
         const wanted = Letters.wants(up, { here: set.here, waited, stands: Letters.grounded(now),
-            left: wentBy, came }, { held: lies, free });
+            left: wentBy, came, off }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;
@@ -372,9 +389,14 @@ Item {
         return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.within.from) : 0;
     }
 
-    // Drawn no further than her top goes either way, so the puppy comes
-    // along it from behind an end and goes out behind one, never appearing
-    // in open space.
+    // Where the puppy's drawing, or the letter in its jaws, is put that
+    // begins `out` of her pixels from her middle, within its own stretch.
+    function reached(out: real): real {
+        return ledge.lies ? ledge.snapped(Letters.put(ledge.lies, out) - ledge.reach.from) : 0;
+    }
+
+    // The letters and the bag, drawn no further than her top goes either
+    // way.
     Item {
         x: ledge.snapped(ledge.within.from)
         y: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
@@ -408,24 +430,6 @@ Item {
             }
         }
 
-        // The letter in the puppy's jaws, under the puppy, or over it as
-        // it turns about with it.
-        Drawn {
-            x: ledge.held ? ledge.put(ledge.held.x) : 0
-            y: ledge.held ? ledge.held.y * ledge.pixel : 0
-            z: ledge.held?.over ? 4 : 1
-            rows: ledge.held ? Theme.pixels.letter : []
-            tones: Theme.made
-        }
-
-        Drawn {
-            x: ledge.put(ledge.puppyAt)
-            z: 2
-            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
-                ledge.faces * ledge.side)
-            tones: Theme.tone
-        }
-
         // The bag, its mouth to her: over the pile, so a letter under its
         // lip is hidden, and behind the puppy and the letter in its jaws,
         // since it came down the puppy's far side and lies there (Joel,
@@ -436,6 +440,44 @@ Item {
             z: 0
             rows: ledge.bagAt < 0 ? []
                 : MarginCat.turned(Theme.pixels[Mail.DRAWN.bag] ?? [], -ledge.side)
+            tones: Theme.tone
+        }
+    }
+
+    // The puppy and the letter in its jaws, over the bag and the pile:
+    // within her top too, but for its way in and out, when it's drawn
+    // from the screen's top down to her ground, and on to the screen's
+    // edge past the end it bounds over, so it comes from off the screen
+    // and never out of bare desktop at her window's corner (Joel,
+    // 2026-12-15: "i hate how he just appears when the kitty picks a
+    // spot").
+    Item {
+        id: his
+
+        readonly property real ground: ledge.lies ? ledge.snapped(ledge.lies.y) : 0
+
+        x: ledge.snapped(ledge.reach.from)
+        width: ledge.snapped(ledge.reach.to) - x
+        height: ground + ledge.wide
+        clip: true
+        visible: ledge.lies !== null
+
+        // The letter in the puppy's jaws, under the puppy, or over it as
+        // it turns about with it.
+        Drawn {
+            x: ledge.held ? ledge.reached(ledge.held.x) : 0
+            y: his.ground + (ledge.held ? ledge.held.y * ledge.pixel : 0)
+            z: ledge.held?.over ? 4 : 1
+            rows: ledge.held ? Theme.pixels.letter : []
+            tones: Theme.made
+        }
+
+        Drawn {
+            x: ledge.reached(ledge.puppyAt)
+            y: his.ground - ledge.lifted * ledge.pixel
+            z: 2
+            rows: MarginCat.turned(Theme.pixels[ledge.pose] ?? [],
+                ledge.faces * ledge.side)
             tones: Theme.tone
         }
     }

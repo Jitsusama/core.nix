@@ -27,6 +27,8 @@ cell asks the source itself. The reader each runs is sense-reader, in
 | `typed-lines.sh` | the program typed reads the harness's record of the     |
 |               | person's lines by: on from where it last read, one line a  |
 |               | session a round, and never a word of one                   |
+| `ordered.sh`  | the check that systemd starts a reader's stand, rounds and |
+|               | timer at login in an order it keeps, with no cycle         |
 
 The calendar's reader and the mail's are made of the same rounds beside
 what they read, in `../../google/senses.nix`, and Slack's is its own

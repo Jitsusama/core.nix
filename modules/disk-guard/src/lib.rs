@@ -169,6 +169,7 @@ pub mod units;
 pub mod unregistered;
 pub mod uses_kept;
 pub mod vouch;
+pub mod walked;
 pub mod words;
 pub mod workspaces;
 pub mod writers;

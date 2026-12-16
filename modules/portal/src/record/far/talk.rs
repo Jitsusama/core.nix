@@ -132,12 +132,15 @@ impl Afar {
         let mut lines = Whole::within(room);
         let asked = loop {
             let had = lines.came;
+            let from = wire.last.clone();
             let asked = lines.hears(&mut wire, answer)?;
             // More than was asked for is a whole log, said by a
             // reader that knows no word for less: one cut short is
             // asked on after the last entry read whole, for as long
-            // as each answer brings any.
-            let on = !asked.whole && lines.came > NEWEST.max(had);
+            // as each answer brings any and ends on a later entry
+            // than it was asked on after, since a node that says
+            // the same again would be asked for ever.
+            let on = !asked.whole && lines.came > NEWEST.max(had) && wire.last != from;
             if !on {
                 break asked;
             }
@@ -281,7 +284,17 @@ impl Afar {
                 entries.push(entry);
             }
         }
-        entries
+        self.said(entries)
+    }
+
+    /// `entries` as the node said them: lean, where its reader
+    /// answers an ask for lean ones, and whole of one from before
+    /// the words.
+    fn said(&self, entries: Vec<Entry>) -> Vec<Entry> {
+        if !self.wire.lean {
+            return entries;
+        }
+        entries.into_iter().map(Entry::lean).collect()
     }
 
     /// Walks the branch back through `lines`, entries the node
@@ -291,7 +304,8 @@ impl Afar {
         let rolled = |line: &String| wrote::rolled_from(line).is_some();
         self.later |= lines.iter().any(rolled);
         let lines = lines.iter().map(|line| Cow::Borrowed(line.as_str()));
-        self.branch.walk(lines)
+        let (newest, entries) = self.branch.walk(lines);
+        (newest, self.said(entries))
     }
 
     /// What there is of the talk before the oldest entry given.
@@ -317,7 +331,7 @@ mod tests {
     use super::*;
     use crate::record::far::newest::tests::{answer, caught};
     use crate::record::far::tests::{ENDED, Node, WAITS, entering, entry, ids, out, read};
-    use crate::record::talk::{Part, Said, Talk, Why};
+    use crate::record::talk::{Part, Printed, Said, Talk, Why};
     use crate::wrote::{replied, rolled, typed};
 
     /// A stretch as the ids it holds and what is before it.
@@ -565,6 +579,51 @@ mod tests {
         assert_eq!(newest.entries[1].parts, its, "what it thought and wrote");
     }
 
+    #[test]
+    fn what_a_tool_printed_is_held_lean_where_the_reader_says_lean_entries_and_else_whole() {
+        let printed = |id: &str, follows: Option<&str>| {
+            entry(&json!({"type": "message", "id": id, "parentId": follows,
+                "message": {"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+                    "isError": true, "content": [{"type": "text", "text": "exit 2"}]}}))
+        };
+        let result = |printed: Printed| {
+            let (tool, call) = ("bash".to_owned(), "c1".to_owned());
+            let failed = true;
+            [Part::Result {
+                tool,
+                call,
+                failed,
+                printed,
+            }]
+        };
+        let lean = result(Printed::Lean("exit 2".to_owned()));
+        let (one, two) = (printed("e1", None), printed("e2", Some("e1")));
+        let three = printed("e3", Some("e2"));
+        let answers = vec![
+            answer(&[two.clone(), caught("e2", true)]),
+            vec![entering(), out(&three), ENDED.to_owned()],
+            answer(&[one.clone(), two, three]),
+        ];
+        let node = Node::of("talk-afar-printed", answers);
+        let (mut afar, newest) = read(&node).expect("a far talk");
+        assert_eq!(newest.entries[0].parts, lean, "its newest");
+        let gained = loop {
+            match afar.gained().expect("what the talk gains") {
+                Some(Gained::Entries(entries)) if !entries.is_empty() => break entries,
+                _ => {}
+            }
+        };
+        assert_eq!(gained[0].parts, lean, "what it gains");
+        let before = afar.earlier().expect("the talk before");
+        assert_eq!(before.entries[0].parts, lean, "the talk before");
+        // A reader from before the words says each entry whole.
+        let all = vec![vec![entering(), out(&one), ENDED.to_owned()]];
+        let node = Node::of("talk-afar-printed-whole", all);
+        let (_, all) = read(&node).expect("a log said whole");
+        let whole = result(Printed::Whole("exit 2".to_owned()));
+        assert_eq!(all.entries[0].parts, whole, "all of it");
+    }
+
     /// The entries of these numbers, typed, as a reader says them
     /// in one piece.
     fn said(ids: std::ops::Range<usize>) -> String {
@@ -598,6 +657,20 @@ mod tests {
         let stopped = stopped.unwrap_or_default();
         assert!(stopped.contains("stopped before the end"), "{stopped}");
         assert_eq!(node.asked().len(), 2, "asked on the once");
+    }
+
+    #[test]
+    fn a_node_that_says_a_log_again_where_asked_on_after_a_cut_is_asked_no_further() {
+        let last = NEWEST + 1;
+        let cut = json!({"Cut": {"after": format!("e{last}"), "why": "32 MiB an answer"}});
+        let again = vec![entering(), said(0..last + 1), cut.to_string()];
+        // The last is what a third ask would be answered.
+        let rest = vec![entering(), said(last + 1..last + 3), ENDED.to_owned()];
+        let node = Node::of("talk-afar-whole-again", vec![again.clone(), again, rest]);
+        let stopped = read(&node).err().map(|why| why.to_string());
+        let stopped = stopped.unwrap_or_default();
+        assert!(stopped.contains("stopped before the end"), "{stopped}");
+        assert_eq!(node.asked().len(), 2, "asked on the once and no further");
     }
 
     #[test]
