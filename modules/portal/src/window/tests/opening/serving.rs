@@ -154,6 +154,14 @@ fn the_record_says_when_a_key_of_his_last_reached_the_window_and_not_the_pointer
     opened.window.hear(crossed).expect("it hears");
     let stands = record(&mut caller);
     assert_eq!(stands["touched"], touched, "the pointer crossing: {stands}");
+    // Nor is a key let go, which reaches a window that takes the
+    // focus as another shuts over a key he still holds.
+    let mut let_go = KeyEvent::new(KeyCode::Char('j'), KeyModifiers::NONE);
+    let_go.kind = crossterm::event::KeyEventKind::Release;
+    let let_go = Told::Terminal(Event::Key(let_go), Instant::now());
+    opened.window.hear(let_go).expect("it hears");
+    let stands = record(&mut caller);
+    assert_eq!(stands["touched"], touched, "a key let go: {stands}");
     // What he pastes is one, read half a minute after that key.
     let half = read + Duration::from_secs(30);
     let pasted = Told::Terminal(Event::Paste("a line".to_owned()), half);

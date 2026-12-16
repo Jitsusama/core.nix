@@ -102,7 +102,7 @@ const open: Seen = { state: "open", title: "Open", url: "https://d/1" };
 describe("a change sent to a queue", () => {
 	it("is kept once, however often it is sent, with the line its merge carried", () => {
 		noteQueued(change("1"), undefined, NOW);
-		noteQueued(change("1"), "Try it now.", NOW);
+		noteQueued(change("1"), { person: "Try it now." }, NOW);
 
 		expect(queuedHere()).toEqual([
 			{
@@ -115,7 +115,11 @@ describe("a change sent to a queue", () => {
 
 	it("is said landed once it merges, by its title and page, and let go", async () => {
 		const told = bus();
-		noteQueued(change("2399124"), "Nothing to try.", NOW);
+		noteQueued(
+			change("2399124"),
+			{ person: "Nothing to try.", noticeKind: "none" },
+			NOW,
+		);
 
 		await settleQueued(
 			reading({
@@ -139,6 +143,9 @@ describe("a change sent to a queue", () => {
 					what: "Delete Unread Settings",
 					url: "https://delta.example/quay/world/pull/2399124",
 					person: "Nothing to try.",
+					// The kind its merge said waits with it, and is said as it
+					// lands.
+					noticeKind: "none",
 					commit: "9c0ffee1",
 					onto: "main",
 				}),

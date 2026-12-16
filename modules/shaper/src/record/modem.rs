@@ -13,6 +13,14 @@
 //! network that names its modem in `jitsusama.shaper.networks` has it read
 //! (src/networks.rs), since the address is a cable modem's on that line
 //! alone and anything's on another.
+//!
+//! Only what the modem measured of the line and how it registered is
+//! kept (`KEPT`), each field and row held short, and the log's entries
+//! without the hardware addresses each ends with: the record is readable
+//! by every account on the machine, and its serial, hardware addresses,
+//! the addresses it was leased and its provider's file names say who and
+//! where the line is, not how it did. No more than `READS_A_DAY` reads
+//! are kept a day, so whatever answers at the address can't fill the disk.
 
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
@@ -44,6 +52,59 @@ const PAGES: [(&str, &str); 7] = [
     ("up_ofdm", "/data/usofdminfo.asp"),
     ("docsis", "/data/getCmDocsisWan.asp"),
 ];
+/// The fields kept of each page's rows, by the page's name: what a CODA
+/// measured of the line, how it registered, how long it has been up and
+/// what it carried. Its serial, hardware and IP addresses, gateway and
+/// provider's file name are left out, as is any field a page gains later.
+/// Each page's fields are written as one line, apart by spaces.
+const KEPT: [(&str, &str); 7] = [
+    (
+        "system",
+        "systemUptime systemTime swVersion hwVersion WRecPkt WSendPkt LRecPkt LSendPkt",
+    ),
+    (
+        "init",
+        "hwInit findDownstream ranging dhcp timeOfday downloadCfg registration eaeStatus \
+         bpiStatus networkAccess trafficStatus",
+    ),
+    (
+        "down",
+        "portId channelId frequency modulation signalStrength snr dsoctets correcteds uncorrect",
+    ),
+    (
+        "up",
+        "portId channelId frequency bandwidth modtype scdmaMode signalStrength",
+    ),
+    (
+        "down_ofdm",
+        "receive ffttype Subcarr0freqFreq plclock ncplock mdc1lock plcpower SNR dsoctets \
+         correcteds uncorrect",
+    ),
+    (
+        "up_ofdm",
+        "uschindex state frequency digAtten digAttenBo channelBw repPower repPower1_6 fftVal",
+    ),
+    ("docsis", "NetworkAccess CmIpLeaseDuration"),
+];
+/// The fields kept of each of the log's entries.
+const LOGGED: &str = "index time type priority event";
+/// The most rows kept of a page: a CODA bonds 32 downstream channels at
+/// most, and the log holds twenty entries.
+const MOST_ROWS: usize = 40;
+/// The most characters kept of a field: a CODA's longest measure, its
+/// uptime, is a dozen.
+const LONGEST_FIELD: usize = 32;
+/// The most characters kept of a log entry's event: its longest seen on
+/// 15 December was 150 with its addresses.
+const LONGEST_EVENT: usize = 200;
+/// Where each log event's hardware addresses begin: every one a CODA
+/// logged on 15 December ended with them.
+const ADDRESSES: &str = ";CM-MAC=";
+/// The most reads kept in a day: one each five minutes is 288, and loss
+/// asks for more only while the line fails.
+const READS_A_DAY: u32 = 400;
+/// A day, as the reads kept in one are counted.
+const DAY: Duration = Duration::from_hours(24);
 /// The modem's log, kept only when it differs from the last kept.
 const LOG: &str = "/data/status_log.asp";
 /// Of the last this many reflector probes, `LOSS_BAR` lost asks for a read
@@ -88,6 +149,91 @@ fn page(at: &str, path: &str) -> Option<Value> {
     let mut answer = Vec::new();
     stream.take(MOST_BYTES).read_to_end(&mut answer).ok()?;
     serde_json::from_str(body(&answer)?.trim()).ok()
+}
+
+/// `field` held to `longest` characters where it's a string, kept where
+/// it's a number, and none where it's anything else.
+fn short(field: &Value, longest: usize) -> Option<Value> {
+    match field {
+        Value::String(text) => Some(Value::String(text.chars().take(longest).collect())),
+        Value::Number(_) => Some(field.clone()),
+        _ => None,
+    }
+}
+
+/// The rows of `page`, each held to the fields `kept` names, made short,
+/// or null where it isn't a list of rows, as another make's page isn't.
+fn rows(page: &Value, kept: &str, longest: usize) -> Value {
+    let Some(rows) = page.as_array() else {
+        return Value::Null;
+    };
+    rows.iter()
+        .take(MOST_ROWS)
+        .map(|row| {
+            let fields = row.as_object().into_iter().flatten();
+            Value::Object(
+                fields
+                    .filter(|(name, _)| kept.split_whitespace().any(|one| one == *name))
+                    .filter_map(|(name, field)| Some((name.clone(), short(field, longest)?)))
+                    .collect(),
+            )
+        })
+        .collect()
+}
+
+/// What of the page called `name` is kept: its rows' measures alone.
+fn measured(name: &str, page: &Value) -> Value {
+    KEPT.iter()
+        .find(|(page_name, _)| *page_name == name)
+        .map_or(Value::Null, |(_, kept)| rows(page, kept, LONGEST_FIELD))
+}
+
+/// What of the modem's log is kept: each entry's time, kind and event,
+/// the event cut where its hardware addresses begin, any other address in
+/// it said as one, and made short.
+fn logged(log: &Value) -> Value {
+    let mut kept = rows(log, LOGGED, usize::MAX);
+    for entry in kept.as_array_mut().into_iter().flatten() {
+        if let Some(Value::String(event)) = entry.get_mut("event") {
+            let said = event
+                .find(ADDRESSES)
+                .map_or(event.as_str(), |at| &event[..at]);
+            *event = unaddressed(said).chars().take(LONGEST_EVENT).collect();
+        }
+    }
+    kept
+}
+
+/// `text` with each hardware address in it, six pairs of hex digits
+/// joined by colons or dashes, said as one.
+fn unaddressed(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut said = String::with_capacity(text.len());
+    let mut at = 0;
+    while at < bytes.len() {
+        if bytes.get(at..at + 17).is_some_and(hardware) {
+            said.push_str("(an address)");
+            at += 17;
+        } else {
+            // A char past ASCII is copied whole: an address is ASCII, so
+            // none starts inside one.
+            let width = text[at..].chars().next().map_or(1, char::len_utf8);
+            said.push_str(&text[at..at + width]);
+            at += width;
+        }
+    }
+    said
+}
+
+/// Whether `bytes`, seventeen, are a hardware address.
+fn hardware(bytes: &[u8]) -> bool {
+    bytes.iter().enumerate().all(|(at, byte)| {
+        if at % 3 == 2 {
+            *byte == b':' || *byte == b'-'
+        } else {
+            byte.is_ascii_hexdigit()
+        }
+    })
 }
 
 /// The record's line for a read made `at`, in ms, for the reason `asked`,
@@ -147,11 +293,34 @@ impl Reader {
     }
 }
 
+/// The reads kept in the day begun at `began`.
+struct Day {
+    began: Instant,
+    reads: u32,
+}
+
+impl Day {
+    fn new(began: Instant) -> Self {
+        Day { began, reads: 0 }
+    }
+
+    /// Whether a read made `now` is kept: one of the first `READS_A_DAY`
+    /// in its day, a new day begun once one has passed.
+    fn read(&mut self, now: Instant) -> bool {
+        if now.saturating_duration_since(self.began) >= DAY {
+            *self = Day::new(now);
+        }
+        self.reads = self.reads.saturating_add(1);
+        self.reads <= READS_A_DAY
+    }
+}
+
 /// Reads the modem at `at` when due or `asked`, and tells each line, until
 /// either end of the two goes.
 fn reading(at: &str, asked: &Receiver<()>, tell: &Sender<Value>) {
     let mut last: Option<Instant> = None;
     let mut kept: Option<Value> = None;
+    let mut day = Day::new(Instant::now());
     loop {
         let due = last.map_or(Duration::ZERO, |l| EVERY.saturating_sub(l.elapsed()));
         let why = match asked.recv_timeout(due) {
@@ -161,11 +330,17 @@ fn reading(at: &str, asked: &Receiver<()>, tell: &Sender<Value>) {
             Err(RecvTimeoutError::Disconnected) => return,
         };
         last = Some(Instant::now());
+        if !day.read(Instant::now()) {
+            continue;
+        }
         let pages = PAGES
             .iter()
-            .map(|(name, path)| ((*name).to_owned(), page(at, path).unwrap_or(Value::Null)))
+            .map(|(name, path)| {
+                let read = page(at, path).map_or(Value::Null, |read| measured(name, &read));
+                ((*name).to_owned(), read)
+            })
             .collect();
-        let log = page(at, LOG);
+        let log = page(at, LOG).map(|log| logged(&log));
         let changed = log
             .as_ref()
             .filter(|log| kept.as_ref() != Some(*log))
@@ -250,6 +425,112 @@ mod tests {
         );
         let unchanged = line(1_700_000_000_000, "due", pages, None);
         assert!(unchanged.get("log").is_none(), "an unchanged log was kept");
+    }
+
+    #[test]
+    fn only_a_page_s_measures_are_kept_never_who_or_where_the_line_is() {
+        let system = json!([{
+            "systemUptime": "150h:12m:09s",
+            "WRecPkt": "12345",
+            "serialNumber": "SERIAL0001",
+            "rfMac": "02:00:00:00:00:e0",
+            "wanIp": "10.0.0.7",
+            "lanIp": "10.0.0.1",
+        }]);
+        assert_eq!(
+            measured("system", &system),
+            json!([{ "systemUptime": "150h:12m:09s", "WRecPkt": "12345" }]),
+            "a serial, hardware or IP address was kept"
+        );
+        let docsis = json!([{
+            "NetworkAccess": "Permitted",
+            "CmIpAddress": "10.0.0.8",
+            "CmGateway": "10.0.0.9",
+            "Configname": "provider-file.cfg",
+        }]);
+        assert_eq!(
+            measured("docsis", &docsis),
+            json!([{ "NetworkAccess": "Permitted" }]),
+            "a leased address or the provider's file name was kept"
+        );
+        assert_eq!(
+            measured("down", &json!([{ "snr": "40.366", "newField": "x" }])),
+            json!([{ "snr": "40.366" }]),
+            "a field no CODA page had was kept"
+        );
+        assert_eq!(
+            measured("nowhere", &docsis),
+            Value::Null,
+            "a page not read was kept"
+        );
+    }
+
+    #[test]
+    fn a_page_of_another_make_or_past_its_bounds_is_kept_short_or_null() {
+        assert_eq!(
+            measured("down", &json!({ "snr": "40" })),
+            Value::Null,
+            "a page not a list of rows was kept"
+        );
+        let long = "9".repeat(500);
+        let rows: Vec<Value> = (0..100)
+            .map(|_| json!({ "snr": long, "uncorrect": [1] }))
+            .collect();
+        let kept = measured("down", &Value::Array(rows));
+        let kept = kept.as_array().expect("rows kept");
+        assert_eq!(kept.len(), MOST_ROWS, "rows past the bound were kept");
+        assert_eq!(
+            kept[0],
+            json!({ "snr": "9".repeat(LONGEST_FIELD) }),
+            "a field was kept past its length, or a field not a string or number was kept"
+        );
+    }
+
+    #[test]
+    fn a_log_entry_is_kept_without_its_hardware_addresses() {
+        let log = json!([
+            {
+                "index": 1,
+                "time": "12/14/26 10:58:59",
+                "event": "REGISTRATION COMPLETE - Waiting for Operational status;\
+                           CM-MAC=02:00:00:00:00:e0;CMTS-MAC=02:00:00:00:00:e1;CM-QOS=1.1;",
+                "owner": "someone",
+            },
+            { "index": 2, "event": "MAC Addr: 02-00-00-00-00-E1 lost" },
+            { "index": 3, "event": "é".repeat(300) },
+        ]);
+        let kept = logged(&log);
+        assert_eq!(
+            kept[0],
+            json!({
+                "index": 1,
+                "time": "12/14/26 10:58:59",
+                "event": "REGISTRATION COMPLETE - Waiting for Operational status",
+            }),
+            "an entry's addresses or a field not logged were kept"
+        );
+        assert_eq!(
+            kept[1]["event"], "MAC Addr: (an address) lost",
+            "an address inside an event was kept"
+        );
+        assert_eq!(
+            kept[2]["event"],
+            "é".repeat(LONGEST_EVENT),
+            "an event was kept past its length"
+        );
+    }
+
+    #[test]
+    fn no_more_than_a_day_s_reads_are_kept_until_the_day_passes() {
+        let began = Instant::now();
+        let mut day = Day::new(began);
+        let kept = (0..READS_A_DAY + 5).filter(|_| day.read(began)).count();
+        assert_eq!(
+            kept,
+            usize::try_from(READS_A_DAY).expect("a count"),
+            "reads past a day's were kept"
+        );
+        assert!(day.read(began + DAY), "a read the next day wasn't kept");
     }
 
     /// The log page read from a stand-in that answers one ask with a 200

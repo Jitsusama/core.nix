@@ -14,6 +14,9 @@ shopt -s inherit_errexit
 : "${to:?a-machine.sh reads this once it knows the landing machine}"
 : "${asks[0]:?a-machine.sh reads this once it knows whom it asks}"
 : "${all?}" "${named?}" "${with_waits?}" "${typed?}" "${state?}" "${tab?}"
+# Whether the landing machine says a carry onto it lays again what a
+# session has standing to the person, as `unfit` last read it.
+: "${to_wants?}"
 
 # A list of the node's, or, where it can't be read, nothing, and a
 # line saying so. One the node answers well with no list in it is not
@@ -56,8 +59,15 @@ unready() {
 			else "" end' <<<"$list"
 }
 
-# Why the landing machine takes no arrival now, or nothing; `unlisted`
-# where the list of machines can't be read. What a carry onto it takes
+# Three lines of the landing machine, or `unlisted` alone where the
+# list of machines can't be read. First, why it takes no arrival now,
+# or nothing. Second, `wants` where its line says a carry onto it lays
+# again what a session has standing to the person (`wants` is `true`),
+# and `wants-not` else: a line with no such word is a harness that
+# lays none again. Third, `calm`, or how busy it is where over half
+# its cores were at work as it last said (`cpu.busy`), which bars a
+# landing for now and not for the run; one that says no such number
+# is read as calm. What a carry onto it takes
 # is the machine's own line, handed on as it said it, and read as a
 # session's carry reads it: it lays a session's trees only where it is
 # an object of 400 characters or fewer whose `takes` is the number 1
@@ -71,11 +81,12 @@ unfit() {
 		return
 	fi
 	jq -r --arg to "$to" '
-		[.Ok.Machines[] | select(.name == $to)] as $found
-		| if ($found | length) == 0
-			then "no machine of that name is listed; `mycelium machines` names each"
-			else $found[0] as $m
-			| if $m.state != "ready"
+		([.Ok.Machines[] | select(.name == $to)][0] // null) as $m
+		| ($m.declared.carry_takes | (try fromjson catch null)) as $takes
+		| ($m.cpu.busy // null) as $busy
+		| (if $m == null
+				then "no machine of that name is listed; `mycelium machines` names each"
+				elif $m.state != "ready"
 				then "it is \($m.state), not ready; ask again once it is, or name another"
 				elif ($m.declared.arrives_fenced // false) != true
 				then "its system doesn'"'"'t declare `arrives_fenced`; "
@@ -98,18 +109,28 @@ unfit() {
 					+ "name a machine that lacks nothing"
 				elif (($m.room.over // []) | length) > 0 or ($m.room.saturated // false)
 				then "it is over or saturated; name another, or ask again once it isn'"'"'t"
-				else "" end
-			end' <<<"$list"
+				else "" end),
+			(if ($takes | type) == "object" and $takes.wants == true
+				then "wants" else "wants-not" end),
+			(if ($busy | type) == "number" and $busy > 0.5
+				then "at work on \($busy) of its cores, and nothing lands past a half"
+				else "calm" end)' <<<"$list"
 }
 
 # Each session on the machine left, a line each: whether it is asked
 # (`ask`), passed over for what a minute may end, a turn or a command
 # out (`wait`), or passed over for the whole run (`pass`), its id,
-# address, quest, whether the person drives it, and why it is passed
-# over; those asked first, and of them those not driven first.
-# When the person spoke to one is its presence's own word, which only
-# a newer build says, so one they wrote in that says no time may have
-# been spoken to inside the day. What a presence says under `leases`
+# address, quest, whether the person drives it, whether it is asked
+# after the others, and why it is passed over; those asked first, of
+# them those asked after the others last, and those not driven first.
+# One the person spoke to is passed over for that never: it is asked
+# after the others, as one they spoke to inside a day (1), one whose
+# word of when can't be read (2) and, asked for every session, one
+# they wrote in that says no time (3), since when they spoke to one
+# is its presence's own word, which only a newer build says. One
+# with something standing to the person is asked only where the
+# landing machine says a carry onto it lays that again (`to_wants`).
+# What a presence says under `leases`
 # is what its harness leases, never a lease held, so it is no reason
 # here: a lease a session holds is in no list, and its carry is
 # refused by the session itself. What a session says of its own
@@ -119,7 +140,8 @@ judged() {
 	local day
 	day=$(($(date -u +%s) - 86400))
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$named" \
-		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" '
+		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" \
+		--arg to "$to" --argjson wants "$to_wants" '
 		# The commands a session has out that its harness does not say
 		# it lays again where the session arrives: only `true` says so,
 		# and what is no list is one command not laid again.
@@ -148,6 +170,10 @@ judged() {
 			elif $said == null then null
 			else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
 			end) as $spoke
+		| (if $spoke == "unread" then 2
+			elif $spoke != null and $spoke > $day then 1
+			elif $all == 1 and $spoke == null and .presence.driven != false then 3
+			else 0 end) as $late
 		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
 			then "not named"
 			elif .quest == null then "it has no quest, and a carry names a quest"
@@ -160,13 +186,11 @@ judged() {
 			elif (.state == "busy") or (.presence.busy // false)
 			then "it is in a turn"
 			elif .window != null then "a terminal is joined to it"
-			elif $spoke == "unread" then "when the person spoke to it can'"'"'t be read"
-			elif $spoke != null and $spoke > $day then "the person spoke to it inside a day"
-			elif $all == 1 and $spoke == null and .presence.driven != false
-			then "it can'"'"'t say when the person last wrote in it, so only --only moves it"
-			elif stands == "unread"
+			elif $wants == 0 and stands == "unread"
 			then "what it has standing to the person can'"'"'t be read"
-			elif stands != null then "it has \(stands) standing to the person"
+			elif $wants == 0 and stands != null
+			then "it has \(stands) standing to the person, "
+				+ "which \($to) doesn'"'"'t say it lays again"
 			elif $waits == 0 and (kept | length) > 0
 			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])
@@ -174,8 +198,8 @@ judged() {
 		| [(if $why == "" then "ask"
 				elif $why == "it is in a turn" or ($why | startswith("it has a command out: "))
 				then "wait" else "pass" end), .id, .address, (.quest // "-"),
-			((.presence.driven // false) | tostring), $why]
-		| @tsv' | sort -t "$tab" -k1,1 -k5,5
+			((.presence.driven // false) | tostring), $late, $why]
+		| @tsv' | sort -t "$tab" -k1,1 -k6,6 -k5,5
 }
 
 # How often this program asked a session inside thirty minutes.
@@ -192,7 +216,7 @@ asked_lately() {
 
 # How the session of an id reads by a list read now: «ask», «gone»
 # where it no longer stands on the machine, else how it is passed
-# over (`wait` or `pass`, as `judged` says), a tab and why; nothing
+# over (`wait` or `pass`, as `judged` says), a tab and its why; nothing
 # where the list can't be read. Under «ask», on a line of its own,
 # what the session says of its carry in that same list.
 judged_now() {
@@ -201,7 +225,7 @@ judged_now() {
 	if [[ -z "$anew" ]]; then
 		return
 	fi
-	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" '$2 == id { print $1 "\t" $6 }')
+	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" '$2 == id { print $1 "\t" $7 }')
 	if [[ -z "$again" ]]; then
 		echo gone
 	elif [[ "${again%%"$tab"*}" == ask ]]; then

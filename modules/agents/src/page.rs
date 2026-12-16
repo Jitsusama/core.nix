@@ -12,8 +12,10 @@ use ready_rows::money::{dollars, maybe_about};
 use ready_rows::time::{self, Form};
 use serde_json::{Map, Value, json};
 
+use crate::cell_spend;
 use crate::ready::{self, Made};
 use crate::realm::Realm;
+use crate::spend_spans::Book;
 use crate::spoken::Spoken;
 use crate::survey::{Cell, SpendSeen};
 
@@ -308,12 +310,17 @@ pub fn unspent(spoken: &Spoken, seen: SpendSeen) -> Vec<Value> {
 }
 
 /// AI Spend's figures on the page at `place`: the costliest of `spent`
-/// (`Survey::costliest`), each cell by what it spent today.
+/// (`Survey::costliest`), each cell by what it spent today, a floor
+/// where `book` says its today is short of its address's, as its own
+/// page does.
 #[must_use]
-pub fn spenders(place: &str, spent: &[(&Cell, f64, bool)]) -> Vec<Row> {
+pub fn spenders(place: &str, spent: &[(&Cell, f64, bool)], book: &Book) -> Vec<Row> {
     let parent = ready::key(place, "spend");
     let rows = spent.iter().take(COSTLIEST).map(|(cell, cost, estimated)| {
-        let cost = maybe_about(dollars(*cost), *estimated);
+        let mut cost = maybe_about(dollars(*cost), *estimated);
+        if book.short(cell.session, "today") {
+            cost = cell_spend::floored(&cost);
+        }
         let id = format!("spend:cell:{}", cell.address);
         figure(place, &id, cell.name, &cost).under(&parent)
     });

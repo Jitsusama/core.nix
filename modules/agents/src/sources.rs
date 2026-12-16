@@ -9,7 +9,7 @@
 //! answers played through to the loop; the sources themselves are about
 //! 400 lines, and change together when the loop's inputs do.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::Sender;
 use std::sync::{Mutex, PoisonError};
@@ -424,22 +424,36 @@ impl Inputs {
     /// an action's want is one of its session's items and has no record.
     /// They are made again as the rows are, twice a making, since what
     /// is kept must be written while the inputs are, and each is one
-    /// session's ask weighed, a few at most.
+    /// session's ask weighed, a few at most. An address is said to
+    /// stand quiet, so words may be due it, only where every session
+    /// saying a presence under it runs, in reach, and wants nothing of
+    /// anyone: what a session wants that no record is made of (an
+    /// action, a secret, its orchestrator's) may be a gate all the
+    /// same, and a parked one is not woken by the daemon's word.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
-        let heard: HashSet<String> = live
-            .iter()
-            .filter(|one| one.presence().is_some())
-            .map(|one| capitals(one.address()))
-            .collect();
-        let stands = |address: &str| {
-            if heard.contains(address) {
-                wants::kept::Heard::Without
-            } else {
-                wants::kept::Heard::Unheard
+        let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
+        for one in &live {
+            let Some(presence) = one.presence() else {
+                continue;
+            };
+            let wanting = presence.get("wanting").and_then(Value::as_array);
+            let quiet = one.lives() == session::Lives::Running
+                && one.reachable()
+                && !presence.get("wants").is_some_and(session::is_set)
+                && wanting.is_none_or(Vec::is_empty);
+            let stands = heard
+                .entry(capitals(one.address()))
+                .or_insert(wants::kept::Heard::Without);
+            if !quiet {
+                *stands = wants::kept::Heard::Held;
             }
+        }
+        let stands = |address: &str| {
+            let stands = heard.get(address).copied();
+            stands.unwrap_or(wants::kept::Heard::Unheard)
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
@@ -1951,6 +1965,53 @@ pub(crate) mod tests {
             None,
             "the ask was shown again once the node took his answer for its session"
         );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// His answer kept for a session that comes back asking it no more
+    /// goes as words only once that session stands quiet: not while it
+    /// wants an action, which no record is made of and which may be a
+    /// gate, nor while it is parked, and as one talk a minute after it
+    /// runs wanting nothing (wants/kept.rs).
+    #[test]
+    fn words_go_to_a_session_back_only_once_it_runs_wanting_nothing() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-words-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let mut inputs = Inputs::default();
+        let asking = Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let _ = heard(&mut inputs, asking, NOON);
+        let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+        let _ = heard(&mut inputs, gone, NOON + 1_000);
+        let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 2_000);
+        let _ = heard(&mut inputs, kept, NOON + 2_000);
+
+        let back = |standing: &str, presence: &Value| {
+            let record = json!({"key": "session:a", "standing": standing, "presence": presence});
+            Heard::Sessions(json!({"records": [record]}))
+        };
+        let acting = json!({"addresses": ["SKIFF"], "wants": {"kind": "action"}});
+        let quiet = json!({"addresses": ["SKIFF"]});
+        let mut at = NOON + 3_000;
+        for (standing, presence, talks) in [
+            ("running", &acting, 0),
+            ("parked", &quiet, 0),
+            ("running", &quiet, 1),
+        ] {
+            let _ = heard(&mut inputs, back(standing, presence), at);
+            at += 61_000;
+            let _ = heard(&mut inputs, back(standing, presence), at);
+            let give = inputs.kept_wants.to_give(at);
+            let said = give.iter().filter(|give| give.ask["ask"] == "talk").count();
+            assert_eq!(
+                (give.len(), said),
+                (talks, talks),
+                "a minute after its session stood {standing}, saying {presence}"
+            );
+            at += 1_000;
+        }
         let _ = fs::remove_dir_all(&folder);
     }
 

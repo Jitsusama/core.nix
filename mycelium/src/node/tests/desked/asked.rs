@@ -52,6 +52,11 @@ fn desks_turn(change: &str) -> Line {
     line("mycelium@skiff", "@DESK01", "question", unclaimed(change))
 }
 
+// Each way a review can be asked, side by side: a desk acts on what
+// is asked of the person by name, so a team's ask must reach neither
+// the author's desk nor the desk for the rest, while a direct one and
+// one whose receptor says no way must, and asking the team's change
+// again by name must make it the desk's.
 #[tokio::test]
 async fn a_review_asked_through_a_team_alone_feeds_no_desk_until_asked_by_name() {
     let stood = desks_and_claimant();
@@ -115,6 +120,10 @@ async fn a_review_asked_through_a_team_alone_feeds_no_desk_until_asked_by_name()
     );
 }
 
+// A desk is told which quest claims a change that quest has no live
+// cell here for; a team's ask is not the person's to pass on, so it
+// must not reach the desk even so, while the direct one beside it
+// still does.
 #[tokio::test]
 async fn a_review_asked_through_a_team_that_a_quest_claims_elsewhere_reaches_no_desk() {
     let stood = machine(
@@ -143,6 +152,9 @@ async fn a_review_asked_through_a_team_that_a_quest_claims_elsewhere_reaches_no_
     );
 }
 
+// Holding a team's ask from desks must not reach past them: a live
+// cell whose quest claims the change is fed it by its own word,
+// however the review was asked.
 #[tokio::test]
 async fn a_review_asked_through_a_team_still_feeds_the_live_cell_whose_quest_claims_it() {
     let stood = desks_and_claimant();

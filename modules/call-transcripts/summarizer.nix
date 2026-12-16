@@ -5,7 +5,10 @@
 # tokenizer and detokenizer, and the configs GenAI reads, at the revision
 # whose quotes were checked on Joel's calls (2026-11-03). It runs on the
 # GPU, taking about 16 GB, through GenAI's VLM pipeline (dictation's
-# language.rs says why). call-transcripts picks a call's quotes with it.
+# language.rs says why). call-transcripts picks a call's quotes with it
+# on a machine that names it, and none does: it died mid-answer four
+# loads of four on the XPS 14 (nixos.nix), so Gemma 4 E4B
+# (summarizer-smaller.nix) is the model unless one is named.
 { fetchurl, linkFarm }:
 let
   revision = "4e5885c3f03844f5887982def09708bdc9f53f7a";

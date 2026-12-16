@@ -514,6 +514,8 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
             // journal holds no word of a sender's: the history has its
             // channel, so a channel the machine should list as one he
             // reads every message of shows by how many of these are its.
+            // It counts such posts, not knocks: one that came while
+            // notices were held is said too, and sounded nothing.
             if post == Some(true) {
                 eprintln!(
                     "notices: notice {id} was a post in a channel Joel doesn't read every \

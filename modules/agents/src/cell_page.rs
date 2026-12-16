@@ -86,6 +86,10 @@ const NOT_ROWS: [&str; 3] = ["verb:agent:answer", "verb:details", "verb:more"];
 /// yet, or no word at all, as an amount does on a shared screen.
 enum Says {
     Words(String),
+    /// An amount that is a floor, or no words where the floor is of
+    /// nothing: what an earlier id of the cell's address spent isn't in
+    /// it, which its drawer says.
+    Floor(String),
     At(i64, Form),
     Unread,
     Unsaid,
@@ -104,6 +108,8 @@ impl Says {
             Span::Hidden => Self::Unsaid,
             Span::Unread => Self::Unread,
             Span::Said(said, _) => Self::words(said),
+            Span::Short("", _) => Self::Floor(String::new()),
+            Span::Short(said, _) => Self::Floor(cell_spend::floored(said)),
         }
     }
 }
@@ -152,31 +158,40 @@ impl<'a> Page<'_, 'a> {
     /// names it, under `agents`. Return copies what it says.
     fn figure(&self, parent: Option<&str>, id: &str, word: &str, says: Says) -> Value {
         let words = self.words();
+        let floor = matches!(says, Says::Floor(_));
         let (side, copy) = match says {
+            Says::Floor(said) if said.is_empty() => {
+                (Some(json!({"said": words.agents.word("unread")})), None)
+            }
             Says::Words(said) if said.is_empty() => {
                 let none = words.agents.word("none");
                 (Some(json!({ "said": none })), Some(json!(none)))
             }
-            Says::Words(said) => (Some(json!({ "said": said })), Some(json!(said))),
+            Says::Words(said) | Says::Floor(said) => {
+                (Some(json!({ "said": said })), Some(json!(said)))
+            }
             Says::At(at, form) => (Some(time::at(at, form)), Some(time::at(at, form))),
             Says::Unread => (Some(json!({"said": words.agents.word("unread")})), None),
             Says::Unsaid => (None, None),
         };
-        let acts: Vec<Value> = copy
-            .into_iter()
-            .map(|copy| json!({"key": "verb:copy", "copy": copy}))
-            .collect();
+        let copy = copy.map(|copy| json!({"key": "verb:copy", "copy": copy}));
+        let acts: Vec<Value> = copy.into_iter().chain(floor.then(page::peek)).collect();
+        let name = words.names.word(word);
         let mut row = json!({
             "key": self.key(id),
             "place": self.place,
             "kind": "figure",
-            "name": words.names.word(word),
+            "name": name,
             "depth": u8::from(parent.is_some()),
             "side": side.into_iter().collect::<Vec<Value>>(),
             "acts": acts,
         });
         if let Some(parent) = parent {
             row["parent"] = json!(self.key(parent));
+        }
+        if floor {
+            let why = words.places.word(cell_spend::EARLIER);
+            row["drawer"] = json!({"title": name, "facts": [{"name": name, "said": why}]});
         }
         row
     }
@@ -664,12 +679,21 @@ impl<'a> Page<'_, 'a> {
         // The watch says a span under a cent as no words, which the
         // figure then says as none.
         let quiet = cell_spend::quiet(self.realm).contains(id);
-        let over = |period: &str| Says::of(cell_spend::over(inputs, quiet, id, period));
+        // A span the cell's id began inside, after an earlier id held
+        // its address, is a floor: the book says that id's alone.
+        // Where the book by quest names the cell's own quest, the span
+        // is that quest's and whole.
+        let (session, now) = (self.session(), self.realm.now_ms);
+        let who = cell_spend::Who::of(session);
+        let short = |period: &str| cell_spend::short(inputs.spend.as_ref(), session, now, period);
+        let over = |period: &str| {
+            Says::of(cell_spend::over(inputs, quiet, who, period).floor(short(period)))
+        };
         let (today, hour) = (over("today"), over("hour"));
         // The row says what its Today under it does, never one unread
         // over the other read.
         let side = match &today {
-            Says::Words(today) if !today.is_empty() => {
+            Says::Words(today) | Says::Floor(today) if !today.is_empty() => {
                 vec![json!({"said": words.agents.fill("today", &[("spent", today)]), "keep": 2})]
             }
             Says::Words(_) => page::unspent(&words.places, SpendSeen::Read),
@@ -683,8 +707,17 @@ impl<'a> Page<'_, 'a> {
         // it has none is said only beside a Today that was read, of a
         // watch that keeps such a book.
         let runs = match (&today, watch) {
-            (Says::Words(_), Some(watch)) if watch["helpers"].is_object() => {
-                Says::words(drawer::helpers(Some(watch), id))
+            // The watch says its runs by its id alone, so where that id
+            // began today after an earlier one they are floors, and none
+            // said of them is unread, never none.
+            (Says::Words(_) | Says::Floor(_), Some(watch)) if watch["helpers"].is_object() => {
+                let short = cell_spend::began_inside(session, now, "today");
+                let runs = drawer::helpers(Some(watch), id, short);
+                if short {
+                    Says::Floor(runs)
+                } else {
+                    Says::words(runs)
+                }
             }
             _ => unseen(),
         };
@@ -799,7 +832,7 @@ impl<'a> Page<'_, 'a> {
         };
         let mut rows = vec![
             figure("address", "address", session.address()),
-            figure("quest-id", "task", cell_row::quest(session)),
+            figure("quest-id", "quest-id", cell_row::quest(session)),
             figure("session", "session", session.id()),
             figure("folder", "folder", session.folder()),
         ];
@@ -1031,3 +1064,7 @@ mod tests;
 #[cfg(test)]
 #[path = "cell_page_spend_tests.rs"]
 mod spend_tests;
+
+#[cfg(test)]
+#[path = "cell_page_quest_tests.rs"]
+mod quest_tests;

@@ -95,7 +95,7 @@ in
   ))
   # The program that empties a machine: the two lists it reads, in the
   # part that judges and the part that reads a carry back, the quest it
-  # gives the landing machine and the carry it asks.
+  # gives the landing machine and, in the part that asks, the carry.
   (holds ./empties/judges.sh [ "listed machines" "\"$1\" -o json </dev/null" ] "machines" (
     realm
     ++ [
@@ -137,7 +137,7 @@ in
       ]
     )
   )
-  (holds ./empties/a-machine.sh [ "carry \"$quest\" --to \"$to\" --why \"$why\"" ] "carry" (
+  (holds ./empties/carries.sh [ "carry \"$1\" --to \"$to\" --why \"$why\"" ] "carry" (
     realm
     ++ [
       "carry"

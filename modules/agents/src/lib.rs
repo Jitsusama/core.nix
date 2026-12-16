@@ -75,6 +75,7 @@
 //! - `starts_refused`: why Let Them Start wasn't done, in words for the foot.
 //! - `traffic`: what a machine's network carries in a day, since its boot.
 //! - `spend_spans`: a network's and a machine's cells' spend by hour, week, month.
+//! - `spend_book`: spend-watch's books as a sum reads them, and whom they name a cell by.
 //! - `typed`: whom Joel wrote to, from the harness's record of his lines.
 //! - `contract`: the seam with the shell, as the cases hold it.
 //! - `scale`: the places held to their rows at thousands of cells.
@@ -179,6 +180,7 @@ pub mod signs;
 pub mod sources;
 pub mod spacing;
 pub mod spend_beat;
+pub mod spend_book;
 pub mod spend_spans;
 pub mod spoken;
 pub mod sprout;

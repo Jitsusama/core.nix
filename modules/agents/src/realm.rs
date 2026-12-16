@@ -67,6 +67,9 @@ impl<'a> Realm<'a> {
             .sessions
             .records()
             .map(|(_, record)| Session(record))
+            // A record that says no address is no cell: nothing keys
+            // it, so its row would be a step in to no place.
+            .filter(|session| !session.address().is_empty())
             .map(|session| Cell {
                 session,
                 stands: stood(
@@ -246,11 +249,14 @@ pub(crate) mod tests {
         });
         inputs.knowing(0, |known| {
             let realm = Realm::of(&inputs, known, crate::contract::now_ms());
-            let unaddressed = (realm.cells().iter()).any(|cell| cell.session.address().is_empty());
-            assert!(unaddressed, "the realm holds a cell that says no address");
+            let skiff = (realm.cells().iter()).any(|cell| cell.session.id() == "s-skif01");
+            assert!(
+                !skiff,
+                "a session that says no address is no cell of the realm"
+            );
             assert!(
                 realm.cell("").is_none(),
-                "and asking by no address finds no cell, never that one"
+                "and asking by no address finds no cell"
             );
         });
     }
@@ -263,7 +269,10 @@ pub(crate) mod tests {
             record
         };
         let inputs = holding(&[
-            ("s-a", json!({"standing": "closed"})),
+            (
+                "s-a",
+                json!({"standing": "closed", "presence": {"addresses": ["ENDED1"]}}),
+            ),
             ("s-b", live(json!({"addresses": ["QUIET1"], "busy": false}))),
             ("s-c", live(json!({"addresses": ["MOVES1"], "busy": true}))),
             (
