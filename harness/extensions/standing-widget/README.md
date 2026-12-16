@@ -115,20 +115,34 @@ left Landed naming the change before.
   nothing any of those sessions read said so. The block says, in fixed sentences only
   counts fill (`lib/mesh/outgrown.ts` holds the signs and the words):
   the compactions the session's log holds in the last day beside the
-  landings its quest's record holds in that day, the questions put to
-  it and unanswered, its plan's unchecked items and the live quests
-  under its own, the cells it started in that day, and then the start
-  rule whole and the tool that starts a cell.
+  landings its quest's record holds in that day, the cells with a
+  question put to it and unanswered, its plan's unchecked items and
+  the live quests under its own, the cells it started in that day,
+  and then the start rule whole and the tool that starts a cell.
   - Three signs, each a named number with its reason: three or more
     compactions in a day and more of them than landings; three or
-    more questions put to it unanswered in two hours; more than seven
-    live quests under its own. Nothing is told while none holds.
+    more cells with a question put to it unanswered in two hours;
+    more than seven live quests under its own. Nothing is told while
+    none holds, and landings or live quests that could not be read
+    are said as not known and hold no sign. The second and third are
+    other cells' to move, by putting a question or filing a quest
+    under this one; cells are counted and not questions so that no
+    one cell brings the block about alone. A cell is the address a
+    question is signed with, so a peer that signs with two counts
+    as two.
   - It is told the first time a sign holds, again once the session
-    has compacted since, and again where a sign holds that did not
-    before; never because a count only grew. Like the reading it is
-    not told where the mesh names no address for the session, where
-    its record can't be counted, where its line couldn't be written
-    or where it isn't counted within two seconds.
+    has compacted three times since (the sign anew, counted from the
+    telling), and again where a sign holds that did not at the last
+    telling; never because a count only grew, nor for a sign that
+    went and came back. One compaction more was enough at first: on
+    16 December a session on his laptop that compacted twice in 132
+    seconds was told twice, and one on a cloud machine three times
+    in its first two hours. Like the
+    reading it is not told where the mesh names no address for the
+    session, where its record can't be counted, where its line
+    couldn't be written or where a wait on its count runs past two
+    seconds. Only a wait is bounded so: the walk of the quests is the
+    thread's own, at every `standing` call that is not a script's.
   - What the session does on reading it is the session's: nothing
     here starts a cell, and no cell stands anywhere to watch for the
     signs. It rides the tool's answer as a second part, through pi's
@@ -137,11 +151,26 @@ left Landed naming the change before.
   - Each telling is one line of this machine's record, a file a UTC
     day under the state folder's `outgrown/`, and one `outgrown-told`
     entry of the session's log. Each cell the session then starts
-    with `mesh_sprout` is a `split` line beside it naming the telling
-    it came after, and an `own-split` entry: a measure counts the
-    pairs, which are cells started on this sign with nobody's word.
-    The start's answer is read as it passes, so the tool that starts
-    a cell knows nothing of this.
+    is a `split` line beside it naming the telling it came after, and
+    an `own-split` entry where the record kept the line: a measure
+    counts the pairs, which are cells started on this sign with
+    nobody's word. A start is a `mesh_sprout` answered, or a spawn
+    that began a session, whichever hypha it loads, and neither
+    reached, adopted nor reopened one, nor only printed its command
+    (`lib/internal/quest/sessions/spawn-started.ts`), whose line says
+    `by: spawn`: on his laptop a piece of a hypha's own goes by a
+    spawn, and on 16 December a session there spawned twice after
+    its telling while the record said it had started nothing. The
+    start's answer is read as it passes, so the tool that starts a
+    cell knows nothing of this.
+  - What the record is worth to a measure: a telling's line was kept
+    to be said, a moment before it was; a `split` line is a start
+    asked and answered, and a start asked again under its name is
+    answered again, so starts are counted by distinct `held`; and the
+    file is one any session of the machine's account can write, as
+    the record of readings is. An absent day's file is a machine of
+    calm sessions or one whose record can't be written, and nothing
+    here says which.
   - That record stays on the machine that told it, and home reads no
     other machine's. So each telling is also said once on pi's bus
     (`lib/internal/session/outgrown-told.ts`), its time and its signs
@@ -152,11 +181,20 @@ left Landed naming the change before.
     (`extensions/quest-workflow/sessions/split-at-birth.ts`), in a
     folder home already keeps. A presence lost, as by a carry to
     another machine, says no telling until the next one.
-  - A rollover leaves every compaction but the last in the parent
-    log, so each is also kept as an `own-compaction` entry, which a
-    rollover carries, and the count is of both, each once. A session
-    that rolled over before it ran this counts only what its log
-    still holds.
+  - A rollover, and the view a host keeps of a conversation, leave
+    every compaction but the last behind, so each is also kept as an
+    `own-compaction` entry, which both keep, and the count is of
+    both, each once. A rollover also carries on under a new id, so
+    the roll is asked to carry the ids the session has had and its
+    day's compactions: a rolled session's own tellings and starts
+    still count as its own. The session that carries on from a roll
+    says so once in the fresh log, as an `own-roll` entry, and only
+    that session takes the roll's ids for its own: a fork's log
+    holds another session's entries, a roll's record among them, and
+    is read as before. A session that rolled over before it ran this
+    counts only what its log still holds, and a line of the record
+    written before it says questions under `unanswered` and 0 for
+    landings it couldn't read.
 
 - A session at rest is told its flow (`flow.ts`), once it has been
   quiet for the stretch its mission sets with nothing holding it: a
