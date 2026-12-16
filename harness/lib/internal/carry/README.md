@@ -26,7 +26,9 @@ of it stays where the archive's bytes run out: the quest's
 temporary folder, `tmp`, goes last and stays first, and only for
 a machine whose word says it lays that folder (`scratchTmp` in
 `arrival-takes.ts`); for another it stays whole and named, needed
-where a session wrote in it (`scratch-tmp.ts`). That word reaches
+where a session wrote in it (`scratch-tmp.ts`). What its owner
+alone may read there, and a saved output too large to have been
+scrubbed, stay whichever machine it goes to. That word reaches
 a carry only in the order that asked it, from the landing room's
 declared line, so a room's line is written again from
 `pi-carry takes` once its harness lays the folder, and a carry

@@ -30,6 +30,11 @@
  * - a link, a pipe, a socket or a device, which in the quest's
  *   temporary folder is a run's leaving and not needed
  *   ({@link isTmpLeaving});
+ * - in that folder, a file or a folder its owner alone may read,
+ *   as mktemp makes one and a tool makes a sign-in for one run: an
+ *   archive opens every file to its group, and where it lands lays
+ *   it so, so it stays as a run's leaving unless a list names it
+ *   ({@link isTmpPrivate});
  * - in that folder, a command's saved output too large to have been
  *   scrubbed of credentials (secrets/saved-output.ts), which parts
  *   would else take as it was written;
@@ -173,6 +178,7 @@ export const WHY = {
 	kept: "a name the harness keeps",
 	secret: "named for a secret",
 	unscrubbed: "a saved output too large to be scrubbed",
+	alone: "its owner's alone to read",
 	moved: "not where the walk found it",
 	twice: "a name the scratch holds too",
 	newer: "newer here",
@@ -331,13 +337,23 @@ export function isMadeAgain(why: string, folderOrLink: boolean): boolean {
  * Whether what stays at `path` for `why` is a leaving of a run in
  * the quest's temporary folder, so not needed: a link there, or a
  * pipe, a socket or a device, which a program that ran left and none
- * reads on another machine.
+ * reads on another machine, or what a run closed to every account
+ * but its own.
  */
 export function isTmpLeaving(path: string, why: string): boolean {
 	return (
 		path.toLowerCase().startsWith(`${TMP}/`) &&
-		(why === WHY.link || why === WHY.other)
+		(why === WHY.link || why === WHY.other || why === WHY.alone)
 	);
+}
+
+/**
+ * Whether what stands at `path` with the mode `mode` lies in the
+ * quest's temporary folder and is its owner's alone: its group and
+ * every other account may neither read, write nor enter it.
+ */
+export function isTmpPrivate(path: string, mode: number): boolean {
+	return path.toLowerCase().startsWith(`${TMP}/`) && (mode & 0o077) === 0;
 }
 
 /** `path` as a record says it: cut, and on one line whatever it holds. */

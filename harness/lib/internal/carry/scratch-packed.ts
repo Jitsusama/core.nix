@@ -56,6 +56,7 @@ import {
 	isMadeAgain,
 	isTmpLeaving,
 	isTmpOwn,
+	isTmpPrivate,
 	type Stayed,
 	type StayedSaid,
 	saidOf,
@@ -474,12 +475,13 @@ async function walked(
 			why,
 			entry.isDirectory() || entry.isSymbolicLink(),
 		);
-		const weighed = made && entry.isDirectory();
+		const whole = made || why === WHY.alone;
+		const weighed = whole && entry.isDirectory();
 		const bytes =
 			weighed && walk.weigh ? await bytesUnder(at, walk.weigh) : undefined;
 		// A list keeps of the temporary folder left whole what it names.
 		const took =
-			(made || why === WHY.tmp) && entry.isDirectory()
+			(whole || why === WHY.tmp) && entry.isDirectory()
 				? await keptUnder(packing, path, walk, bounds)
 				: 0;
 		const name = named(path, entry);
@@ -633,12 +635,14 @@ async function staysAs(
 	if (!entry.isDirectory() && !entry.isFile()) return WHY.other;
 	if (!fitsHeader(path, entry.isDirectory())) return WHY.longPath;
 	try {
+		const stood = await lstat(at);
+		// An archive opens to its group what a run closed to all but itself.
+		if (!kept && isTmpPrivate(path, stood.mode)) return WHY.alone;
 		if (entry.isDirectory()) {
 			const inside = await lstat(join(at, ".git")).catch(() => undefined);
 			if (inside !== undefined) return WHY.checkout;
 			if (!kept && (await isTagged(at))) return WHY.cache;
 		}
-		const stood = await lstat(at);
 		if (entry.isFile() && stood.size > bounds.fileBytes)
 			return WHY.large(bounds);
 		// Parts bound no file's size, and such an output was never scrubbed.

@@ -11,9 +11,9 @@
  */
 
 import type { Dirent } from "node:fs";
-import { readdir } from "node:fs/promises";
+import { lstat, readdir } from "node:fs/promises";
 import { join } from "node:path";
-import { isTmpOwn, staysByName, WHY } from "./scratch-goes.ts";
+import { isTmpOwn, isTmpPrivate, staysByName, WHY } from "./scratch-goes.ts";
 
 const TMP = "tmp";
 
@@ -43,8 +43,8 @@ export async function isIdleTmp(
  * and not one `passed` says went another way (a tree the carry took
  * or left, which is said for itself, or a path its session's list
  * sent). A link, a pipe, a socket or a device there is a run's
- * leaving. A folder that can't be read may hold a session's files,
- * so it is needed.
+ * leaving, and so is what its owner alone may read. A folder that
+ * can't be read may hold a session's files, so it is needed.
  */
 export async function tmpIsNeeded(
 	at: string,
@@ -52,9 +52,15 @@ export async function tmpIsNeeded(
 ): Promise<boolean> {
 	const held = await heldIn(at);
 	if (held === undefined) return true;
-	return held.some((one) => {
-		if (isTmpOwn(`${TMP}/${one.name}`) || passed(one.name)) return false;
-		if (!one.isFile() && !one.isDirectory()) return false;
-		return !(one.isDirectory() && staysByName(one.name, false) === WHY.built);
-	});
+	for (const one of held) {
+		const path = `${TMP}/${one.name}`;
+		if (isTmpOwn(path) || passed(one.name)) continue;
+		if (!one.isFile() && !one.isDirectory()) continue;
+		if (one.isDirectory() && staysByName(one.name, false) === WHY.built) {
+			continue;
+		}
+		const stood = await lstat(join(at, one.name)).catch(() => undefined);
+		if (stood === undefined || !isTmpPrivate(path, stood.mode)) return true;
+	}
+	return false;
 }

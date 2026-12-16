@@ -18,8 +18,8 @@ import { packScratch } from "../../../../lib/internal/carry/scratch-packed.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import {
 	linked,
-	pathsHeldIn,
 	type Places,
+	pathsHeldIn,
 	placesIn,
 	wrote,
 } from "./support/scratch-archive.ts";
