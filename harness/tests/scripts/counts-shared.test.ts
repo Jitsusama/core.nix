@@ -18,6 +18,10 @@ import {
 } from "../../scripts/counts-shared.ts";
 
 const DAY = "2026-12-15";
+
+/** The files `into` holds for the day, none where it holds no folder for it. */
+const writtenFor = (into: string): string[] =>
+	existsSync(join(into, DAY)) ? readdirSync(join(into, DAY)) : [];
 const MACHINES = new Set(["skiff", "tern"]);
 const WORDS = ["kind", "pair", "from", "on", "began", "a made machine"];
 
@@ -110,7 +114,7 @@ describe("the counts written for a run from another machine", () => {
 			{ kind: "pair", from: "skiff", on: "the folder it began in", began: 1 },
 		];
 		const said = shareCounts(DAY, [section(rows)], MACHINES, into);
-		expect(existsSync(join(into, DAY, "runs-by-pair.json"))).toBe(false);
+		expect(writtenFor(into)).toEqual([]);
 		expect(said).toContain("- runs-by-pair: left out:");
 		expect(said).toContain('"on"');
 		expect(said).toContain("row 2");
@@ -123,7 +127,7 @@ describe("the counts written for a run from another machine", () => {
 		shareCounts(DAY, [section(good)], MACHINES, into);
 		const bad = [{ kind: "pair", from: "skiff", on: "anything else" }];
 		shareCounts(DAY, [section(bad)], MACHINES, into);
-		expect(existsSync(join(into, DAY, "runs-by-pair.json"))).toBe(false);
+		expect(writtenFor(into)).toEqual([]);
 	});
 
 	it("leaves out a section no list in code names, whatever it holds", () => {
