@@ -147,6 +147,21 @@ last_of() {
 	printf '%s\n' "$1" | tail -n 1 | jq -Rr 'gsub("\\p{Cc}"; " ")'
 }
 
+# What a carry that was refused said: its last line and, where that
+# says only that a step failed «as it said», that step's own words
+# after it. A carry says each step as a line of JSON before the line
+# it ends on, and the step that failed says why in its own.
+refusal_of() {
+	local last why=""
+	last=$(last_of "$1")
+	if [[ "$last" == *" failed, as it said" ]]; then
+		why=$(printf '%s\n' "$1" | jq -Rr 'fromjson?
+			| select(type == "object" and .state == "failed") | .said | strings
+			| gsub("\\p{Cc}"; " ")' | tail -n 1)
+	fi
+	printf '%s\n' "$last${why:+: $why}"
+}
+
 # Appends a row to `stayed-needed.tsv` under the state folder: when,
 # the machine left, the session's address, its quest, a path and why,
 # a tab between. A release of that machine is decided from the file,
