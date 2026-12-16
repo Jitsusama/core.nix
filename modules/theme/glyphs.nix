@@ -1781,11 +1781,13 @@ in
     pixels = animals.puppySettling;
   };
   # The puppy's mailbag (Joel, 2026-12-15 19:39Z: "i also think he should have like a
-  # mailbag and follow after the kitty when I move windows"): a satchel in the letters'
-  # paper, its flap across its top with a dark clasp, set down on the ledge facing as
-  # he does, its strap slack over its far end. Its body is 12 pixels by 7, its lip at
-  # column 10 of its square and its strap out to column 23, so a letter slid under the
-  # lip is covered by it. The icon font's glyph for it is the bag.
+  # mailbag and follow after the kitty when I move windows"): a satchel, its flap
+  # across its top down to a dark clasp, its side seen at its far end and a loop to
+  # carry it by standing over it, set down on the ledge facing as he does. It's
+  # bigger than a letter both ways (Joel, 2026-12-16 06:19Z: "the mailbag is smaller
+  # than the letters"): its body is 22 pixels by 13, columns 5 to 26 of its square,
+  # under 3 rows of loop, so a letter's 18 by 11 stood behind it is hidden, and its
+  # lip is its near edge at column 5. The icon font's glyph for it is the bag.
   mailbag = {
     glyph = nerd "f0e10";
     console = "b";
@@ -1793,9 +1795,11 @@ in
     pixels = animals.mailbag;
   };
   # His trot with the bag on: the trot's eight drawings, each with the bag on his
-  # flank, its strap over his back, riding his trunk's dip as a letter in his mouth
-  # does and nothing else. He comes and goes in these, so the bag is never seen to
-  # appear (Joel, 2026-12-14: "things don't ever just pop into view, I want them to be
+  # back, the mailbag's own drawing less its loop at columns 10 to 31 and rows 5 to
+  # 17 of his square, behind his head with his tail before it and a girth down his
+  # barrel, so every leg is seen under it; it rides his trunk's dip a row lower in
+  # AOn and COn, as a letter in his mouth does, and nothing else. He comes and goes
+  # in these, so the bag is never seen to appear (Joel, 2026-12-14: "things don't ever just pop into view, I want them to be
   # brought in").
   puppyPostingA = {
     glyph = nerd "f0a43";
@@ -1845,8 +1849,8 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingDOn;
   };
-  # Turning about with the bag on: his seat down as he settles, the bag at his side,
-  # three quarters round, shown as drawn and then mirrored between a stride one way
+  # Turning about with the bag on: his seat down as he settles, the bag behind his
+  # shoulders, three quarters round, shown as drawn and then mirrored between a stride one way
   # and a stride the other.
   puppyPostingAbout = {
     glyph = nerd "f0a43";
@@ -1854,11 +1858,11 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyPostingAbout;
   };
-  # Taking the bag up and setting it down, between the bag stood on the ledge under
-  # his chin and the stride he stands in with it on (puppyPostingB). In A his head is
-  # up with the strap in his mouth and the bag lifted four rows straight off the
-  # ledge, at columns 2 to 13 of his square; in B it's swung half way to his flank.
-  # Setting it down is B, then A.
+  # Taking the bag up and setting it down, between the bag stood on the ledge and
+  # the stride he stands in with it on (puppyPostingB). He stands over where it
+  # lies, his column 10 on its near edge, and it comes up his far side, all of him
+  # before it: in A his head is low and the bag 3 rows off the ledge; in B his head
+  # comes up and the bag is 5 rows short of his back. Setting it down is B, then A.
   puppyShoulderingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1873,8 +1877,8 @@ in
   };
   # Coming in with the letter somebody waits on already in his jaws and his bag on:
   # puppyCarrying's eight strides, head, jaws and the letter's place as there (column
-  # 10, row 18, and row 19 in AOn and COn), with the bag on his flank and its strap
-  # over his back as in the puppyPosting stride of the same name. No letter is drawn
+  # 10, row 18, and row 19 in AOn and COn), with the bag on his back and its girth
+  # down his barrel as in the puppyPosting stride of the same name. No letter is drawn
   # in them: it's the ledge's, laid under him.
   puppyBearingA = {
     glyph = nerd "f0a43";
@@ -1925,13 +1929,11 @@ in
     pixels = animals.puppyBearingDOn;
   };
   # Getting the bag off with his mouth full: stood as he carries (puppyCarryingB's
-  # head and jaws, the letter at column 10, row 18), he dips his shoulders, his rump
-  # up, and the bag slides off forward. In A it's tipped nose down over his shoulder,
-  # at columns 9 to 21, its strap still over his back; in B it lies on the ledge
-  # before him, pixel for pixel the mailbag's own drawing eight columns nearer his
-  # nose than his square begins (columns 2 to 15, rows 24 to 31), so the bag set down
-  # there takes its place unseen as he stands. Taking it up with a letter held is B,
-  # then A.
+  # head and jaws, the letter at column 10, row 18), the bag slides down his far
+  # side, all of him before it: in A it's 5 rows down his back, in B 10, and the bag
+  # set down on the ledge is 4 rows lower again at the same columns, 10 to 31 of his
+  # square, so it takes its place behind him as he stands and is seen whole as he
+  # steps off. Taking it up with a letter held is B, then A.
   puppyUnslingingA = {
     glyph = nerd "f0a43";
     console = "d";
@@ -1947,9 +1949,8 @@ in
   # Turning about with both: square to him between a stride one way and a stride the
   # other, as puppyCarryingFacing is, whose head and jaws these are, so the letter is
   # laid OVER him where that one has it (the middle of its top edge at column 16, row
-  # 19). The bag hangs at his hip past the letter's edge, columns 19 to 30, its strap
-  # up to his shoulder and his tail's tip over it, so neither is lost as he turns:
-  # shown as drawn, then mirrored.
+  # 19). The bag's end is seen over his head, columns 11 to 20 and rows 2 to 8, clear
+  # of the letter, so neither is lost as he turns: shown as drawn, then mirrored.
   puppyBearingAbout = {
     glyph = nerd "f0a43";
     console = "d";
