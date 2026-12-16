@@ -342,7 +342,7 @@ let
       realms
       ;
   };
-  # The heads of the branches those cells may sense, and the reader that
+  # The heads of the refs those cells may sense, and the reader that
   # reads them, made as the changes reader's rounds are (readers/refs.nix).
   refs = import ./readers/refs.nix {
     inherit
@@ -352,6 +352,7 @@ let
       realms
       ;
     inherit (readers) rounds;
+    mycelium = nodeFrom;
   };
   # That the person typed a line to a session here, and the reader that
   # reads it from the harness's record for the home realm's cells

@@ -17,10 +17,14 @@ cell asks the source itself. The reader each runs is sense-reader, in
 |               | and at the longest, and a line as its reader hands one     |
 | `taken.nix`   | the check that the locked node takes those lines, and      |
 |               | refuses the ones no reader may hand it                     |
-| `refs.nix`    | the refs reader: a named repository's main branch head for |
-|               | cells, one program a repository's word                     |
+| `refs.nix`    | the refs reader: for cells, the head of a named            |
+|               | repository's main branch, of a branch by its name and of   |
+|               | each ref the machine names beside them, one program a      |
+|               | repository's word                                          |
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
-|               | round, waiting longer after each failure                   |
+|               | round for every ref wanted, a named branch that isn't      |
+|               | there said with no commit, waiting longer after each       |
+|               | failure                                                    |
 | `typed.nix`   | the typed reader: that the person typed a line to a        |
 |               | session of this machine, for the home realm's cells, under |
 |               | the word the machine gives itself                          |

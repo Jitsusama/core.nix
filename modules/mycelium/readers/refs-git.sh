@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Reads the head of each branch a machine's cells sense, for the
+# Reads the head of each ref a machine's cells sense, for the
 # refs reader (refs.nix), with one `git ls-remote` a round for the whole
 # repository. sense-reader runs it as `refs-git read` through a wrapper
 # that adds the repository's URL, hands it the wanted units on its input,
@@ -7,10 +7,19 @@
 # each branch holds now, a JSON line each as `{"unit", "fields"}`: the
 # node holds a line of a source its table says to those two alone.
 #
-# A unit is `refs/WORD/BRANCH`, WORD naming the repository as the reader's
-# table does and BRANCH the rest. A branch that stands is said with its
-# head; one the repository doesn't hold is left unsaid, and never ended,
-# since a branch a cell waits on may yet be pushed. A read that fails
+# A unit is `refs/WORD/REST`, WORD naming the repository as the reader's
+# table does and REST the ref: one part, as `main`, is the branch of that
+# name; `heads/NAME` is the branch NAME, whose `/` are the unit's own; and
+# any other of two parts or more is the ref of that name beside the
+# branches, as `judged/main` is `refs/judged/main`. A ref that stands is
+# said with its head, and nothing of one is ever ended. A branch named
+# under `heads` that the repository doesn't hold is said with a head of
+# forty zeros, git's own word for no commit, so a cell waiting for its
+# branch to go, or to come, is told when it does; any other the
+# repository doesn't hold is left unsaid, since a ref a cell waits on
+# may yet be pushed. `refs/WORD/heads` alone is above every branch and
+# names none, so it is read as nothing: the node tells a named branch
+# only to a sense of that very unit. A read that fails
 # says nothing of any unit and ends 75 (try again), which the reader
 # takes as none read, so it says the host unread rather than an old head
 # as a new one, and the next read waits twice the last wait, the first a
@@ -24,8 +33,9 @@
 # A read that comes before its wait is over ends 75 the same way,
 # asking nothing.
 #
-# A unit of the word alone, `refs/WORD`, names every branch beneath it,
-# which the reader's table holds as `main` alone, so it is read as that.
+# A unit of the word alone, `refs/WORD`, is read as its `main`: of what
+# is beneath it the node tells its sense only what the table lists by
+# word, and no branch another cell named.
 # Anything else that fails ends 75 as a read that failed does, keeping
 # what wait it can, since 1 would tell the reader some units were read.
 # git asks no one for a sign-in it lacks: a round runs with no terminal
@@ -48,15 +58,18 @@ unset SSH_AUTH_SOCK
 case "${1:-}" in
 -h | --help)
 	cat <<'EOF'
-mycelium-refs-git  read the heads of branches cells sense
+mycelium-refs-git  read the heads of refs cells sense
 
-  Reads the head of each branch named on its input, one
-  JSON line a unit as refs/WORD/BRANCH, from the
-  repository at URL with one git ls-remote, and says
-  each as a JSON line. After a read that fails it waits
-  twice as long as before, two minutes to ten, before
-  it asks that repository again. The refs reader runs
-  it.
+  Reads the head of each ref named on its input, one
+  JSON line a unit, from the repository at URL with one
+  git ls-remote, and says each as a JSON line. A unit
+  is refs/WORD/main for the main branch,
+  refs/WORD/heads/NAME for the branch NAME, said with
+  forty zeros where the repository holds none, and
+  refs/WORD/A/B for the ref refs/A/B. After a read
+  that fails it waits twice as long as before, two
+  minutes to ten, before it asks that repository
+  again. The refs reader runs it.
 
 USAGE
   mycelium-refs-git read URL
@@ -65,7 +78,7 @@ EXAMPLES
   mycelium-refs-git read https://git.example/a/b.git
 
 EXIT
-  0     every branch was read
+  0     every ref was read
   64    asked wrongly: not read and a URL
   75    none was read: the read failed or still waits
 EOF
@@ -101,17 +114,33 @@ if [ "$until" -gt "$now" ] && [ "$until" -le $((now + 600)) ]; then
 	exit 75
 fi
 
-# Each wanted unit as the branch heads it names, the word's alone as
-# its main.
+# The ref the unit $1 names in the repository, or nothing where it
+# names none: a branch for one part or for a name under `heads`, and
+# otherwise the ref of its own name beside the branches.
+named() {
+	local rest=${1#refs/*/}
+	case $rest in
+	heads) ;;
+	*/*) echo "refs/$rest" ;;
+	*) echo "refs/heads/$rest" ;;
+	esac
+}
+
+# Each wanted unit, the word's alone as its main, with the ref it
+# names, leaving out one that names none.
 units=$(jq -r '.unit | if test("^refs/[^/]+$") then . + "/main" else . end')
-branches=()
+wanted=()
+asked=()
 while IFS= read -r unit; do
 	[ -n "$unit" ] || continue
-	branches+=("refs/heads/${unit#refs/*/}")
+	ref=$(named "$unit")
+	[ -n "$ref" ] || continue
+	wanted+=("$unit")
+	asked+=("$ref")
 done <<<"$units"
-[ "${#branches[@]}" -gt 0 ] || exit 0
+[ "${#asked[@]}" -gt 0 ] || exit 0
 
-if ! heads=$(timeout 45 git ls-remote --heads -- "$url" "${branches[@]}"); then
+if ! heads=$(timeout 45 git ls-remote -- "$url" "${asked[@]}"); then
 	pause=$((pause * 2))
 	[ "$pause" -ge 120 ] || pause=120
 	[ "$pause" -le 600 ] || pause=600
@@ -121,10 +150,13 @@ if ! heads=$(timeout 45 git ls-remote --heads -- "$url" "${branches[@]}"); then
 fi
 rm -f "$waits"
 
-while IFS= read -r unit; do
-	[ -n "$unit" ] || continue
-	ref="refs/heads/${unit#refs/*/}"
-	head=$(awk -v ref="$ref" '$2 == ref { print $1; exit }' <<<"$heads")
+for at in "${!wanted[@]}"; do
+	unit=${wanted[at]}
+	head=$(awk -v ref="${asked[at]}" '$2 == ref { print $1; exit }' <<<"$heads")
+	# A branch a cell named that isn't there is said with no commit.
+	if [[ -z $head && $unit == refs/*/heads/* ]]; then
+		head=0000000000000000000000000000000000000000
+	fi
 	[ -z "$head" ] || jq -cn --arg unit "$unit" --arg head "$head" \
 		'{unit: $unit, fields: {head: $head}}'
-done <<<"$units"
+done

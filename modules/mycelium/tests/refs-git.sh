@@ -84,7 +84,7 @@ $two	refs/heads/next
 " 0
 asked refs/library/main refs/library/next
 [ "$ended" -eq 0 ] || fail "a read of two standing branches ended $ended"
-[ "$called" = "ls-remote --heads -- $url refs/heads/main refs/heads/next" ] ||
+[ "$called" = "ls-remote -- $url refs/heads/main refs/heads/next" ] ||
 	fail "the repository wasn't asked once for both: $called"
 # The node holds a line of a source its table says to its unit and
 # fields alone, so a line saying more is refused whole.
@@ -117,7 +117,7 @@ rm "$waits"
 standin "$one	refs/heads/main
 " 0
 asked refs/library
-[ "$called" = "ls-remote --heads -- $url refs/heads/main" ] ||
+[ "$called" = "ls-remote -- $url refs/heads/main" ] ||
 	fail "the word alone wasn't read as its main: $called"
 [[ $said == *'"refs/library/main"'*"\"$one\""* ]] ||
 	fail "the word alone wasn't said as its main: $said"
