@@ -107,6 +107,53 @@ fn a_record_of_just_its_bound_takes_one_line_more_before_it_is_set_aside() {
     );
 }
 
+/// Says the file at `path` was last written `ago` before now.
+fn written(path: &Path, ago: Duration) {
+    let at = std::time::SystemTime::now() - ago;
+    let kept = std::fs::File::options().write(true).open(path);
+    (kept.and_then(|kept| kept.set_modified(at))).expect("its last write is set");
+}
+
+// LS2S9R, 16 December 2026 (f4d9223e): the person's machine holds
+// 940,699,976 bytes set aside that go only once a slow writer fills
+// 64 MiB again, some weeks on. One set aside is let go by its age
+// too: the day's count reads the day before and no further back.
+#[test]
+fn a_record_set_aside_is_let_go_fourteen_days_after_its_last_line() {
+    let day = Duration::from_secs(24 * 60 * 60);
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (record, aside) = a_record_of(dir.path(), 1);
+    std::fs::write(&aside, "set aside before\n").expect("one set aside");
+    let line = serde_json::json!({"run": "skiff.4"});
+
+    written(&aside, 13 * day);
+    journal(&record, &line);
+    assert_eq!(
+        long(&aside),
+        Some(17),
+        "one last written thirteen days ago stays"
+    );
+
+    written(&aside, 14 * day + Duration::from_secs(60));
+    journal(&record, &line);
+    assert_eq!(
+        long(&aside),
+        None,
+        "and is gone once a line is kept past fourteen days after"
+    );
+    let said = crate::lines::said_holding("is let go");
+    assert_eq!(
+        said,
+        [format!(
+            "the record of runs set aside at {} was last written 14 days ago, as long as one \
+             is kept, so it is let go",
+            aside.display()
+        )],
+        "said once in the log, with its age"
+    );
+    assert!(long(&record).is_some(), "the record itself stays");
+}
+
 #[test]
 fn a_long_word_is_kept_by_its_start_length_and_hash() {
     // Two bytes a character after the first, so the bound falls

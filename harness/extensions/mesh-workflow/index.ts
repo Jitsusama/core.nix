@@ -61,6 +61,7 @@ import { dropEmptyMessages } from "../../lib/ui/no-empty-messages.ts";
 import { SETTLING, type Settling } from "./acts.ts";
 import { advisory, MESH_ADVISORY, personsPath } from "./delivery.ts";
 import { holdSessionLog } from "./held-log.ts";
+import { hearAgainSaid } from "./peer/again.ts";
 import { onBus } from "./peer/bus.ts";
 import { registerCommands } from "./peer/commands.ts";
 import { createHanding } from "./peer/handing.ts";
@@ -203,6 +204,9 @@ export function meshWorkflow(
 		});
 		onRuns(m, { ...handing, ...hearing, ...heavy, ...sensing });
 		onBus(m, handing);
+		// What its seat's follower answers an ask from outside to begin
+		// again goes to the cell that asked.
+		hearAgainSaid(m);
 		registerLocal(m, { ...waits, ...hearing });
 	};
 }

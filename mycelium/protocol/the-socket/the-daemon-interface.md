@@ -26,7 +26,7 @@ A record carries `key` (`session:<id>`, `machine:<name>`,
 `receptor:<source>`, `builder:<name>`, `forage:<address>`,
 `murmur:<cell>:<at>`, `tie:<cell>~<cell>`, `tie:<cell>`,
 `ended:<session>`, `hub:<subject>`, `woven:<name>`,
-`wanted:<unit>` or `hypha:<id>`), `kind`,
+`wanted:<unit>`, `leaves:<id>` or `hypha:<id>`), `kind`,
 `heard` (milliseconds since the epoch)
 and the fields `Sessions`, `Machines` and `Messages` give it. A field
 its source named `key`, `kind` or `heard`, such as a
@@ -80,12 +80,18 @@ session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
 presents, or one the node before this one left in such a hold that
 has not come back to this one, said 45 seconds after the node that
-says it first saw that program running so,
+says it first saw that program running so, where the program and
+what it started have used no processor for the 30 seconds before;
+one that works is said the first time it is read to have stood
+still for 30 seconds, and at three minutes whatever it uses, as
+still working. It is said
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
-turn. `since` is when the count began, `of` names the hold and how
-long it had run so, and this word alone says `weight`, what hangs
+turn. `since` is when the count began, `of` names the hold, how
+long it had run so and, where the kernel says, that its program
+had used no processor or was working still, and this word alone
+says `weight`, what hangs
 on the session as the node read it then, so a reader weighs it and
 guesses nothing: `started`, how many living sessions the node's book
 of starts says it started; `orchestrates`, how many living sessions
@@ -2111,9 +2117,22 @@ on this machine and never sent: each answer of that judge is one
 JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
 the folder `leaves` beside `carries.jsonl`, saying `at`, the
 `road` (`entries` for this one, `carry` for a session carried off
-the machine: Carrying a Quest), the `session` by its id and the
-`answer`, `may-leave` or why its words stayed: `no-quest`,
-`no-store`, `not-shown` or `kept-home`. A line is kept, and said
+the machine: Carrying a Quest; `typed-line` for a message that
+bears a line the person typed: The Socket), the `session` by its
+id and the `answer`, `may-leave` or why its words stayed:
+`no-quest`, `no-store`, `not-shown` or `kept-home`. A line of the
+road `typed-line` says the `message` too, by its id, is kept for
+every message and not once a day, and names an empty `session`
+where no session of the machine holds the message's sender's
+name. What the judge answered of each such message this run of
+the node is a record of the kind `leaves` too, keyed by the
+message's id, saying `message`, that id, and `leaves`, true where
+it may leave and false where it stays, and no word of the
+message: the end of a link that runs apart from its node watches
+the kind to keep those answers (The Socket). The node keeps 4,096
+at most, the oldest let go first, and a record let go is one no
+longer answered. A day's file is made its account's alone to
+read. A line is kept, and said
 in the node's log, once a day for each road, session and answer
 by what this run of the node has said, so the sessions kept back
 are counted by their ids, not by the lines; a day's file takes no
@@ -2301,8 +2320,8 @@ still served. A kind the node holds itself, `session`, `machine`,
 `arrangement`, `cell`,
 `unanswered`, `said`,
 `event`, `receptor`, `builder`, `carry`, `forage`, `murmur`, `woven`,
-`wanted`, `hypha`, `gone` or `start`, can't be served, and a node
-told to serve one doesn't start.
+`wanted`, `hypha`, `leaves`, `gone` or `start`, can't be served, and
+a node told to serve one doesn't start.
 
 A served record that waits on an act says which in `doneWhen`, an
 object naming its `probe`, and the node judges it each time the

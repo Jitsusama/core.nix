@@ -420,17 +420,28 @@ def test_a_disk_that_isnt_btrfs_is_counted_by_walking_the_roots_declared_on_it(
     laid_out.succeed(
         "mkdir -p /run/walked/inner && head -c 1M /dev/urandom > /run/walked/inner/file"
         " && ln -f /run/walked/inner/file /run/walked/name"
-        # A file of /home's, mounted here: none of this disk's bytes.
-        " && touch /run/walked/mounted && mount --bind /home/joel/notes /run/walked/mounted"
+        " && head -c 1M /dev/urandom > /run/walked/inner/lone"
+        " && touch /run/walked/mounted && mkdir -p /run/walked/again"
     )
     try:
+        laid_out.succeed(
+            # A file of /home's, mounted here: none of this disk's bytes.
+            "mount --bind /home/joel/notes /run/walked/mounted"
+            # And a folder of this disk's own, at a second place: the same folder by
+            # another name.
+            " && mount --bind /run/walked/inner /run/walked/again"
+        )
         said = json.loads(laid_out.succeed(f"{GUARD} account --count --json /run/walked"))
     finally:
         # For whichever test runs next: a file of /home's held here would fail its balance.
-        laid_out.execute("umount /run/walked/mounted")
+        laid_out.execute("umount /run/walked/mounted /run/walked/again")
     walked = held(said, "on another kind of disk")
-    # The file once, under its first name, and nothing of /home's: its classes or its file.
-    assert (walked["own_bytes"], walked["shared_bytes"], len(said["classes"])) == (MIB, 0, 1), said
+    # Each file once, the one of two names under its first and the folder mounted twice where
+    # it is first met, and nothing of /home's: its classes or its file.
+    laid = (walked["own_bytes"], walked["shared_bytes"], len(said["classes"]))
+    assert laid == (2 * MIB, 0, 1), said
+    again = [note for note in said["count_notes"] if "weren't walked again" in note]
+    assert ["/run/walked/inner" in note for note in again] == [True], said["count_notes"]
     # A disk no class has a root on isn't counted, and says so: /home's root that is a link
     # lies on /home, and is no root of this one.
     status, why = laid_out.execute(f"{GUARD} account --count /dev/shm 2>&1")

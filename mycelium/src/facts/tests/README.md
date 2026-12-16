@@ -16,6 +16,21 @@ The tests of what a machine says of itself past those in
   can't be read at all among them, which costs a record read from
   text only itself. A boot is kept through each reader that holds
   the record whole before it reads it.
+- `says_what_it_holds_unplaced.rs`: what a machine says it holds
+  unplaced. A measure says the runs its placer has sent to no door
+  yet, their cores and the longest wait, with when the placer said
+  it, from the file the placer keeps beside the queue's record, and
+  passes over whatever else that file holds. Where the file says
+  both how many machines its own count says its runs need and how
+  many it lists, the measure says how many it is short by, nought
+  where it lists enough, and nothing of that where either is
+  missing or no whole number. A placer holding
+  nothing says none waiting, which is another word than none said:
+  a machine with no such file says nothing. A file past reading, in
+  another shape, an hour old or dated ahead of two clocks' drift
+  says nothing. A record keeps a word heard in that shape, however
+  old, and reads any other as none said, one whose time is no
+  instant among them, which costs the record only itself.
 - `says_its_node.rs`: what a machine says its node of the realm
   itself takes of it. A measure for a realm makes the rates of the
   last ten minutes of the counts that node keeps beside its socket,

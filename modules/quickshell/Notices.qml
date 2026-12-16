@@ -316,6 +316,21 @@ Singleton {
         daemon.ask({ ask: "raise", notice: id });
     }
 
+    // Which of his four kinds the daemon says a notice is (modules/notices'
+    // judged.rs), or "" where it says none of it, for what the shell
+    // says of those a call held (NoticeLine.js's heldSaid).
+    function kindOf(id) {
+        return daemon.held[`notice:${id}`]?.notice?.noticeKind ?? "";
+    }
+
+    // A knock sounded for these (Knocks.qml). The daemon marks each one's
+    // conversation by it and keeps that to one knock while its letter
+    // lies unread; one that knows no such ask refuses it, and nothing
+    // else moves.
+    function knocked(ids) {
+        daemon.ask({ ask: "knocked", notices: ids });
+    }
+
     // One resting comes back to the screen.
     function wake(id) {
         if (id in resting)

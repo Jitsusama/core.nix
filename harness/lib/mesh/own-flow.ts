@@ -606,7 +606,7 @@ function textOf(content: unknown): string {
  * command's result. The mesh hands a peer's word to pi as one of
  * these, never as a user's message.
  */
-export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
 
 /**
  * Whether the custom message `entry` brought work to the session
@@ -625,7 +625,7 @@ export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
  * one where `own` is not given: quiet is never taken for more than
  * the log shows.
  */
-function broughtWork(
+export function broughtWork(
 	entry: Record<string, unknown>,
 	own: readonly string[] | undefined,
 ): boolean {

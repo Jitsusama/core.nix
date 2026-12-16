@@ -33,7 +33,11 @@
  * names as only waiting (wait-programs.ts), run by `bash` with the
  * work it waits on as one plain word and, at most, its limit in
  * seconds. It stands where the sleep would, and is run again with
- * what is left of the limit it was given, never more than that.
+ * what is left of the limit it was given, never more than that. What
+ * is run again is the text the machine read and summed, as bash's own
+ * words (`bash -c`), with the path where bash names the program: the
+ * path is never opened a second time for whoever writes there to
+ * have changed.
  */
 
 import { timerOf, timerWithLeft } from "./only-timer.ts";
@@ -77,6 +81,13 @@ const SLEEPS = /^sleep[ \t]+(\S.*)$/s;
 /** A plain number of seconds, as a timer's sleep is one. */
 const PLAIN = /^\d+(?:\.\d+)?[smhd]?$/;
 
+/**
+ * What says whether a program only waits on this machine: the text of
+ * the one at a path, as it was read and summed, or nothing where the
+ * machine names no such program.
+ */
+export type ProgramText = (path: string) => string | undefined;
+
 /** A loop's test that now is before a clock time, or not yet past it. */
 const UNTIL_THEN = new RegExp(
 	String.raw`^(?:while[ \t]+\[[ \t]+"${NOW}"[ \t]+-lt[ \t]+"${THEN}"|until[ \t]+\[[ \t]+"${NOW}"[ \t]+-ge[ \t]+"${THEN}")[ \t]+\]$`,
@@ -115,13 +126,30 @@ function dated(command: string, startedMs: number): string {
 }
 
 /** No program: what is named where a caller names none. */
-const NO_PROGRAMS = (): readonly string[] => [];
+const NO_PROGRAM: ProgramText = () => undefined;
+
+/** `text` as one word of a command, whatever it holds. */
+function quoted(text: string): string {
+	return `'${text.replaceAll("'", String.raw`'\''`)}'`;
+}
+
+/**
+ * A loop's test until a clock time, said as the one while now is
+ * before it. The two end alike wherever `date` reads the time; where
+ * it can't (`-d` is GNU's), `until` would go round for good on a test
+ * that only fails, and `while` ends at once.
+ */
+function whileBefore(test: string): string {
+	return test.startsWith("until")
+		? test.replace("until", "while").replace("-ge", "-lt")
+		: test;
+}
 
 /** What a value works out to: a clock time, now, or one less the other. */
 type Worth = "then" | "now" | "left";
 
 /** A step of a command, and where it lies in it. */
-interface Step {
+export interface Step {
 	readonly text: string;
 	readonly start: number;
 	readonly end: number;
@@ -135,7 +163,7 @@ interface Step {
  * where bash would begin quoting afresh, so each of those is refused.
  * A substitution left open at a step's end spans a cut, and is too.
  */
-function stepsOf(command: string): Step[] | undefined {
+export function stepsOf(command: string): Step[] | undefined {
 	if (/[^\x20-\x7e\t\n]|[\\`#<]/.test(command)) return undefined;
 	const steps: Step[] = [];
 	let start = 0;
@@ -262,21 +290,12 @@ function sleepAgain(
 /**
  * `command` read as a timed wait that is no plain timer, or nothing:
  * steps that say, steps that name a time, and one wait among them.
- * `programs` says the paths that only wait on this machine, asked
- * only where a step runs one.
+ * `program` says the text of a program that only waits on this
+ * machine, asked only where a step runs one.
  */
-function shaped(
-	command: string,
-	programs: () => readonly string[],
-): TimedWait | undefined {
+function shaped(command: string, program: ProgramText): TimedWait | undefined {
 	const steps = stepsOf(command);
 	if (steps === undefined) return undefined;
-	// Read once for the command, however many of its steps run one.
-	let read: readonly string[] | undefined;
-	const known = (path: string) => {
-		read ??= programs();
-		return read.includes(path);
-	};
 	const named = new Map<string, Worth>();
 	const says: string[] = [];
 	let wait: TimedWait | undefined;
@@ -286,7 +305,6 @@ function shaped(
 		const names = NAMES.exec(step.text);
 		const sleeps = SLEEPS.exec(step.text);
 		const looped = steps[at + 2];
-		const runs = PROGRAM.exec(step.text);
 		if (names?.[1] !== undefined && names[2] !== undefined) {
 			const worth = givenBy(names[2], named);
 			if (worth === undefined || named.has(names[1])) return undefined;
@@ -307,22 +325,23 @@ function shaped(
 			looped?.text === "done"
 		) {
 			if (wait !== undefined) return undefined;
-			// It reads the clock each time round, so it is run again as it is.
-			wait = { again: () => command };
-			at += 2;
-		} else if (runs?.[1] !== undefined && known(runs[1])) {
-			if (wait !== undefined) return undefined;
-			const [, path, work, limit] = runs;
+			// It reads the clock each time round, so it is run again from
+			// its first words, its test said as the one that ends where
+			// the clock can't be read.
 			wait = {
-				// One given no limit keeps the program's own, counted anew.
-				again: (spentMs) =>
-					limit === undefined
-						? command
-						: `${command.slice(0, step.start)}bash ${path} ${work} ${Math.max(
-								1,
-								Math.ceil(Number(limit) - spentMs / MS_PER_SECOND),
-							)}${command.slice(step.end)}`,
+				again: () =>
+					command.slice(0, step.start) +
+					whileBefore(step.text) +
+					command.slice(step.end),
 			};
+			at += 2;
+		} else if (PROGRAM.test(step.text)) {
+			// A second wait where its program is named, and words no timer
+			// says where it isn't: none either way, and nothing is read.
+			if (wait !== undefined) return undefined;
+			const ran = programRun(step, command, program);
+			if (ran === undefined) says.push(step.text);
+			else wait = ran;
 		} else {
 			says.push(step.text);
 		}
@@ -336,16 +355,62 @@ function shaped(
 }
 
 /**
+ * `step` of `command` read as a run of a program that only waits
+ * here, by `program`, or nothing where it runs none: how it is said
+ * again once some of its limit is spent.
+ */
+function programRun(
+	step: Step,
+	command: string,
+	program: ProgramText,
+): TimedWait | undefined {
+	const [, path, work, limit] = PROGRAM.exec(step.text) ?? [];
+	if (path === undefined || work === undefined) return undefined;
+	const text = program(path);
+	if (text === undefined) return undefined;
+	return {
+		again: (spentMs) => {
+			// One given no limit keeps the program's own, counted anew. One
+			// given a limit is never said more than it was, and never
+			// nothing where it was something: a program may read no
+			// seconds as no limit at all.
+			const left =
+				limit === undefined
+					? ""
+					: ` ${Math.min(
+							Number(limit),
+							Math.max(1, Math.ceil(Number(limit) - spentMs / MS_PER_SECOND)),
+						)}`;
+			return `${command.slice(0, step.start)}bash -c ${quoted(text)} ${path} ${work}${left}${command.slice(step.end)}`;
+		},
+	};
+}
+
+/**
  * Whether `command` is a wait whose whole meaning is a time, or one
- * on a program among `programs`, the paths that only wait here.
+ * on a program `program` says only waits here.
  */
 export function isTimedWait(
 	command: string,
-	programs: () => readonly string[] = NO_PROGRAMS,
+	program: ProgramText = NO_PROGRAM,
 ): boolean {
 	return (
-		timerOf(command) !== undefined || shaped(command, programs) !== undefined
+		timerOf(command) !== undefined || shaped(command, program) !== undefined
 	);
+}
+
+/**
+ * The path of the program `command` waits on, were its machine to
+ * name it: the command is a wait in every other word. Nothing where
+ * it runs no program, or is no wait whatever its machine names.
+ */
+export function waitProgramOf(command: string): string | undefined {
+	let asked: string | undefined;
+	const wait = shaped(command, (path) => {
+		asked = path;
+		return "";
+	});
+	return wait === undefined ? undefined : asked;
 }
 
 /**
@@ -357,15 +422,15 @@ export function isTimedWait(
 export function timedWaitAgain(
 	command: string,
 	spentMs: number,
-	programs: () => readonly string[] = NO_PROGRAMS,
+	program: ProgramText = NO_PROGRAM,
 	now: number = Date.now(),
 ): string | undefined {
 	const timer = timerWithLeft(command, spentMs);
 	if (timer !== undefined) return timer;
 	const spent = Number.isFinite(spentMs) ? Math.max(0, spentMs) : 0;
-	const again = shaped(command, programs)?.again(spent);
 	// A start before the clock's own is no day at all: held to its first.
-	return again === undefined
-		? undefined
-		: dated(again, Math.max(0, now - spent));
+	// Dated before it is said again, so a program's text, which stands in
+	// what is said again, is never among what is given a date.
+	const began = dated(command, Math.max(0, now - spent));
+	return shaped(began, program)?.again(spent);
 }

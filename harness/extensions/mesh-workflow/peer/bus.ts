@@ -20,6 +20,7 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
+import { onOutgrownTold } from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
@@ -282,6 +283,18 @@ export function onBus(m: MeshState, f: Handing) {
 			m.footers.set(said.session, said.footer);
 			if (said.session === m.peer?.session) {
 				offerFooter(m, m.peer, said.footer);
+			}
+		});
+	}
+
+	// Its last telling that its work has outgrown one cell, held in its
+	// presence for the harness of a cell it starts to read. A session is
+	// told in the answer to a tool call, so its peer is made by then, and
+	// a peer made again carries what its presence held.
+	if (m.pi.events) {
+		onOutgrownTold(m.pi.events, (told) => {
+			if (told.session === m.peer?.session) {
+				m.peer.setOutgrown(told.toldAt, told.signs);
 			}
 		});
 	}

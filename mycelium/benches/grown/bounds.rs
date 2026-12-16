@@ -8,6 +8,7 @@ use std::path::Path;
 use serde_json::{Value, json};
 
 use crate::day::Day;
+use crate::home::MACHINE_PART;
 
 /// What a run of a realm alone on a person's machine leaves out
 /// beside [`LEFT`].
@@ -146,6 +147,14 @@ impl Step {
         !self.failing().is_empty()
     }
 
+    /// Whether the machine it ran on had no processor to spare, so
+    /// what else is past its bound may be the machine's.
+    fn on_a_full_machine(&self) -> bool {
+        self.failing()
+            .iter()
+            .any(|measure| measure.part == MACHINE_PART)
+    }
+
     /// The measures past their bounds, the furthest past first.
     fn failing(&self) -> Vec<&Measure> {
         let mut failing: Vec<(&Measure, f64)> = self
@@ -202,12 +211,13 @@ impl Step {
 }
 
 /// The count a run is for: the most cells held with every measure
-/// inside its bound, and the part furthest past its bound above that.
-fn count(steps: &[Step]) -> (usize, Option<(usize, &Measure)>) {
+/// inside its bound, and the part furthest past its bound above that,
+/// with whether the machine was full there.
+fn count(steps: &[Step]) -> (usize, Option<(usize, &Measure, bool)>) {
     let mut held = 0;
     for step in steps {
         if let Some(first) = step.failing().first() {
-            return (held, Some((step.cells, first)));
+            return (held, Some((step.cells, first, step.on_a_full_machine())));
         }
         held = step.cells;
     }
@@ -225,11 +235,18 @@ fn left(spread: bool) -> Vec<&'static str> {
 pub fn print_count(steps: &[Step], seconds: u64, spread: bool) {
     let (held, failed) = count(steps);
     println!("THE COUNT: {held} cells held for {seconds} s with every measure inside its bound");
-    if let Some((cells, measure)) = failed {
+    if let Some((cells, measure, full)) = failed {
         println!(
             "furthest past its bound at {cells} cells: {}, {}",
             measure.part, measure.name
         );
+        if full {
+            println!(
+                "at {cells} cells THE MACHINE WAS FULL: what is past its bound there may be \
+                 the machine's, not the mycelium's, until a run with processors to spare \
+                 says the same"
+            );
+        }
     }
     println!("not exercised by this run:");
     for left in left(spread) {
@@ -256,9 +273,10 @@ pub fn write(
         "day": day.written(),
         "count": {
             "cells_held": held,
-            "failed_first": failed.map(|(cells, measure)| json!({
+            "failed_first": failed.map(|(cells, measure, full)| json!({
                 "cells": cells,
                 "measure": measure.written(),
+                "machine_full": full,
             })),
         },
         "steps": steps.iter().map(|step| json!({

@@ -35,7 +35,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     /// own, the marker is in that account, where the node doesn't
     /// read, so a park stands too while the node's own mark says it
     /// kept the session's presence for a hold that is parked now and
-    /// whose holder runs ([`super::super::worker::stands::kept_parks`]),
+    /// whose holder runs ([`super::super::worker::parks::kept_parks`]),
     /// the session asked at the address that presence goes by. A
     /// marker is the park's own word, written
     /// before its process ends and cleared by the pi that wakes it, so
@@ -72,7 +72,8 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             (&self.hosts, &self.processes),
             |park| parked.contains(&park.session),
         );
-        let kept = super::super::worker::stands::kept_parks(&self.held);
+        let mut listed = crate::hold::unheld::Listed::default();
+        let kept = super::super::worker::parks::kept_parks(&self.held, &mut listed);
         let kept: Vec<Parked> = (kept.into_iter())
             .filter(|(id, _)| parked.contains(id) && !parks.iter().any(|park| &park.session == id))
             .filter_map(|(session, wake)| {
