@@ -106,8 +106,10 @@ fn plain(place: &str) -> bool {
 ///
 /// # Errors
 ///
-/// Why it is no ask of the daemon's: a node's socket was given, or
-/// the place is spelled as the daemon takes none.
+/// Why it is no ask of the daemon's: a node's socket was given,
+/// the place is spelled as the daemon takes none, or it is named
+/// by a word for work that needs no cloud machine, which the
+/// daemon takes a whole path for.
 fn request(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Result<Value, String> {
     if asks.socket.is_some() {
         return Err("the window was given a node's socket, and agents asks its own node".into());
@@ -120,6 +122,12 @@ fn request(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Result<Value, String> {
         if !place.starts_with('/') && !plain(place) {
             return Err(format!(
                 "agents takes a place as a whole path or one plain word, and {place} is neither"
+            ));
+        }
+        if !place.starts_with('/') && cloud == Cloud::Unasked {
+            return Err(format!(
+                "agents takes a place by its name only for work that needs a cloud machine, \
+                 and {place} is asked with no such need"
             ));
         }
         ask["folder"] = json!(place);
