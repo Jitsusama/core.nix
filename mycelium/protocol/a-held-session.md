@@ -1396,7 +1396,11 @@ it.
 A line is taken away, which the log says, at the look that finds its
 hold ended as asked or its session carried from here since that hold
 began, and, once its own hold is gone, as its session is seen
-standing in a newer hold. A session's id is its own word, so
+standing in a newer hold. An end this node's own regrow asked of a
+hold (The Socket, `"Regrow"`) is read as one nobody asked, for as
+long as the node that asked it runs: the regrow meant to begin that
+session, so where its begin was refused the line is kept as below.
+A session's id is its own word, so
 while two holds that lie here say one id both lines are kept. A carry
 ordered before a hold began is one its session came back from, and
 takes no line of it. Any other end keeps the
@@ -1415,7 +1419,12 @@ tells or counts it. It is there for a regrow alone (The Socket,
 the newest laid aside of that session back, by the end each says,
 kept as a line of the boot it is asked in, so that no look after a
 boot begins it, and the log says `the line laid aside of the hold
-ID of SESSION is taken back, for a regrow`. It is believed as a
+ID of SESSION is taken back, for a regrow`, and after it `; what
+was laid aside stays: WHY` where that file couldn't then be taken
+away: the line stands all the same, and the next look takes the
+file, a line naming its session again. A machine whose boot's id
+can't be read takes none back, since a line is kept as a boot's,
+and a regrow there is refused before it reads any. It is believed as a
 line is, only where the file and its folder are the node's
 account's own and neither a group nor any other may write them;
 else the log says once `the line laid aside of the hold ID isn't
