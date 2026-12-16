@@ -136,14 +136,9 @@ mod tests {
 
     use super::*;
 
-    fn quests(records: &Value) -> Held {
-        let mut held = Held::default();
-        held.took(&json!({ "records": records }));
-        held
-    }
-
     fn hyphae() -> Held {
-        quests(&json!([
+        let mut hyphae = Held::default();
+        hyphae.took(&json!({"records": [
             {"key": "quest:QEST-1-REEF01", "id": "QEST-1-REEF01", "address": "reef01"},
             {"key": "quest:QEST-1-KELP01", "id": "QEST-1-KELP01", "address": "KELP01",
              "parent": "QEST-1-REEF01", "orchestrator": "BUOY01"},
@@ -155,7 +150,8 @@ mod tests {
             {"key": "quest:QEST-1-MATE01", "id": "QEST-1-MATE01", "address": "MATE01",
              "parent": "QEST-1-LONGS1"},
             {"key": "quest:unnamed", "address": "NOID01", "parent": "QEST-1-REEF01"}
-        ]))
+        ]}));
+        hyphae
     }
 
     #[test]
