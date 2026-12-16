@@ -699,7 +699,6 @@ lib/internal/quest/reopening/ask-json.ts ASK_MS
 lib/internal/quest/reopening/hand-over.ts ANSWER_MS
 lib/internal/quest/reopening/reopen-in-place.ts SETTLE_PATIENCE_MS
 lib/internal/quest/sessions/first-words.ts FIRST_WORDS_FOR_MS
-lib/internal/quest/sessions/necromass.ts OWN_WORDS_LOOK_MS
 lib/internal/quest/sessions/necromass.ts OWN_WORDS_WAIT_MS
 lib/internal/quest/sessions/process-liveness.ts PROBE_TIMEOUT_MS
 lib/internal/quest/sessions/process-liveness.ts START_TOLERANCE_MS
