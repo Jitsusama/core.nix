@@ -162,15 +162,24 @@ const YES_SAYS: Record<Act, string> = {
 	say: "Comment on",
 };
 
+/**
+ * Where a yes shared by the acts that land and post nothing stops. A
+ * merge and a close each take a yes of their own. What is said on a
+ * change takes none: a comment, and a thread resolved or reopened,
+ * which says in the person's name that a remark is settled or is
+ * not, go by the posting rule ({@link postingFor}), whatever was
+ * answered here.
+ */
+const SHORT_OF =
+	"short of a merge, a close, a comment, or resolving or reopening a thread";
+
 /** What a row's yes covers besides, for an act that lands and posts nothing. */
-const ROW_COVERS =
-	"It covers anything else done to the change short of a merge, a close or a comment.";
+const ROW_COVERS = `It covers anything else done to the change ${SHORT_OF}.`;
 
 /** What a row's yes is their word for, as a refusal says it to the session. */
 const ROW_YES = {
 	own: "their yes is their word for this one act",
-	shared:
-		"their yes is their word for it, and for anything else done to the change short of a merge, a close or a comment",
+	shared: `their yes is their word for it, and for anything else done to the change ${SHORT_OF}`,
 };
 
 /** What a refusal adds where the act is on a row beside the window's telling. */
@@ -185,9 +194,13 @@ const rowDoes = (yes: string) =>
 const LEFT =
 	"The person left it undone on its row, so it stays undone: don't try it again or ask them another way, and carry on with what doesn't wait on it. It is theirs to ask for, in a line of their own.";
 
-/** What a refusal adds once the person's yes, typed here, does the act. */
+/**
+ * What a refusal adds once the person's yes, typed here, does the
+ * act. A merge and a close are the acts to try first, each held for a
+ * yes of its own; no comment is, so none is named.
+ */
 const YES_DOES =
-	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge, close or comment you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
+	"The person was told so in this session's window, and a plain yes typed there as their next line is their word for it; any other line of theirs ends the wait, and the act is then theirs to ask for. Say to them once, in a line, what is held; try first any merge or close you also mean to make of it, so one yes answers for each; and carry on with what doesn't wait on it.";
 
 /**
  * Keep `act` on `change` as held for the person's word (wanted.ts),
@@ -218,9 +231,7 @@ function heldForYes(
 		...(own ? {} : { more: ROW_COVERS }),
 	});
 	if (fresh && window) {
-		const more = own
-			? ""
-			: ", and anything else done to it short of a merge, a close or a comment";
+		const more = own ? "" : `, and anything else done to it ${SHORT_OF}`;
 		session.ui.notify(
 			`Held for your word: ${what}. A yes as your next line here does it${more}.`,
 			"info",

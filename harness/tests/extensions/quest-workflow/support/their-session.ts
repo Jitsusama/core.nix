@@ -6,7 +6,10 @@
  */
 
 import { join } from "node:path";
-import { SessionManager } from "@earendil-works/pi-coding-agent";
+import {
+	type ExtensionAPI,
+	SessionManager,
+} from "@earendil-works/pi-coding-agent";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
@@ -29,11 +32,14 @@ export type Asked = Parameters<typeof handle>[3];
  * session, as a new harness laid on its machine does, answering the
  * row and the picks of the process that follows. `takesBack` is the
  * session taking back an act it holds for their word, by its name.
+ * Its verbs reach pi through `pi`, which runs nothing unless a test
+ * gives one that does.
  */
 export function theirSession(
 	root: string,
 	lines: readonly string[],
 	shown: boolean,
+	pi: ExtensionAPI = fakePi(),
 ) {
 	const sessionManager = SessionManager.inMemory(root);
 	for (const content of lines) {
@@ -47,12 +53,13 @@ export function theirSession(
 		cwd: root,
 		hasUI: false,
 		sessionManager,
+		ui: { notify: () => undefined },
 	} as unknown as Parameters<typeof handle>[2];
 	const state = createQuestState({ questsRoot: join(root, "quests") });
 	const { row, picks } = rowsHeard(shown);
 	const heard: string[] = [];
 	tellHeldThrough(ctx, (text) => heard.push(text));
-	const act = (asked: Asked) => handle(state, fakePi(), ctx, asked);
+	const act = (asked: Asked) => handle(state, pi, ctx, asked);
 	const startsAgain = () => {
 		processEnds();
 		const next = rowsHeard(shown);
@@ -61,5 +68,5 @@ export function theirSession(
 		return next;
 	};
 	const takesBack = (name: string) => takeBackWanted(ctx, name);
-	return { state, act, row, picks, heard, startsAgain, takesBack };
+	return { state, ctx, act, row, picks, heard, startsAgain, takesBack };
 }

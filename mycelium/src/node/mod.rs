@@ -10655,12 +10655,12 @@ impl<S: Store> Shared<S> {
     }
 
     /// Judges as [`Self::read_sessions`] says: what it listed as held.
-    fn sessions_read(&self) -> Vec<hold::Held> {
+    fn sessions_read(&self) -> Arc<Vec<hold::Held>> {
         let began = tokio::time::Instant::now();
         self.returns_first();
         let returns = (self.returns_now(), self.held_before.all());
-        self.parks.moved();
-        let held = hold::held(&self.held);
+        self.parks.judged();
+        let held = hold::kept::held(&self.held);
         let reading = self.store.reading();
         let last = self.judgements.last();
         let first: Vec<_> = (reading.presences.iter())
