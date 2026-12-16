@@ -62,7 +62,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use tokio::sync::{OwnedSemaphorePermit, Semaphore};
+use tokio::sync::Semaphore;
 use tokio::time::Instant;
 
 use self::reach::Reach;
@@ -162,12 +162,14 @@ pub(super) struct Between {
 #[derive(Clone)]
 pub(super) struct Answering {
     turns: Arc<Semaphore>,
-    crossing: Arc<Mutex<Vec<OwnedSemaphorePermit>>>,
+    crossing: Arc<Mutex<Vec<chemosense::Turn>>>,
     told: Arc<Mutex<Told>>,
     /// How long its node is waited on for one answer.
     within: Duration,
     /// Whether the other end reads a view's answer.
     views: bool,
+    /// What it holds of the chemosenses asked over it.
+    sensing: chemosense::Sensing,
 }
 
 impl Answering {
@@ -179,6 +181,7 @@ impl Answering {
             told: Arc::new(Mutex::new(Told::default())),
             within: NODE_WITHIN,
             views: true,
+            sensing: chemosense::Sensing::default(),
         }
     }
 
@@ -321,7 +324,7 @@ impl Answering {
                         // held until that is done.
                         let mut crossing =
                             (telling.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
-                        crossing.push(turn);
+                        crossing.push((turn, None));
                     }
                     answered
                 } else {
@@ -348,10 +351,11 @@ impl Answering {
     }
 
     /// Lets go of the turn of an answer the link has now written: the
-    /// link calls it once for each answer of a quest it writes.
+    /// link calls it once for each answer it writes of a quest.
     pub(super) fn crossed(&self) {
         let mut crossing = (self.crossing.lock()).unwrap_or_else(PoisonError::into_inner);
-        drop(crossing.pop());
+        let last = crossing.iter().rposition(|(_, one)| one.is_none());
+        drop(last.map(|last| crossing.remove(last)));
     }
 
     /// Says `line` on the log, of an ask that went as `went`, unless
@@ -780,6 +784,7 @@ fn reaches_reading(
     Err(unread.take().map_or(Unreached::ByMarks, Unreached::Unread))
 }
 
+pub(super) mod chemosense;
 #[cfg(test)]
 mod counted;
 mod crosses;

@@ -3,7 +3,8 @@
 //! asking for JSON by name, every quest the node holds, a row or the
 //! page's one line, byte for byte; and a person at a terminal a table
 //! set to its width, of the quests that haven't ended, the one
-//! changed last at its end and the rest counted under it.
+//! changed last at its end and the rest counted under it, each status
+//! and priority in the word the hypha tool says for the record's.
 
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::os::unix::net::{UnixListener, UnixStream};
@@ -282,7 +283,15 @@ fn through_a_pipe_a_worker_machine_s_page_says_how_many_more_and_what_it_read_el
 const ENDED: [&str; 2] = [RECORDS[2], RECORDS[3]];
 
 /// The closing line that counts those two.
-const TWO_MORE: &str = "2 more concluded or retired: mycelium hyphae list --all\n";
+const TWO_MORE: &str = "2 more autolysed or regressed: mycelium hyphae list --all\n";
+
+/// The words said at a terminal for those a record keeps, as the
+/// crate's copy of them holds them.
+fn pairs() -> serde_json::Value {
+    let copy = concat!(env!("CARGO_MANIFEST_DIR"), "/src/hyphae/said.json");
+    let read = std::fs::read_to_string(copy).expect("the crate's copy of the pairs");
+    serde_json::from_str(&read).expect("the pairs are JSON")
+}
 
 #[test]
 fn at_a_terminal_the_quests_that_have_not_ended_are_a_table_the_one_changed_last_at_its_end() {
@@ -292,11 +301,11 @@ fn at_a_terminal_the_quests_that_have_not_ended_are_a_table_the_one_changed_last
     assert_eq!(
         shown,
         format!(
-            "ID                    STATUS   PRIORITY  CHANGED  TITLE\n\
-             QEST-20261105-OSPREY  paused   -          20 Nov  Ospreys \\u{{1b}}[2JDive\n\
-             QEST-20261114-HARBOR  blocked  bench      25 Nov  Mend the Harbour Wall Before the \
+            "ID                    STATUS   PRIORITY    CHANGED  TITLE\n\
+             QEST-20261105-OSPREY  paused   -            20 Nov  Ospreys \\u{{1b}}[2JDive\n\
+             QEST-20261114-HARBOR  blocked  sclerotial   25 Nov  Mend the Harbour Wall Before the \
              Winter Storms…\n\
-             QEST-20261101-KESTRL  active   driving     1 Dec  Teach Kestrel to Hover\n\
+             QEST-20261101-KESTRL  growing  apical        1 Dec  Teach Kestrel to Hover\n\
              \n\
              {TWO_MORE}"
         )
@@ -308,7 +317,7 @@ fn at_a_terminal_the_quests_that_have_not_ended_are_a_table_the_one_changed_last
 #[test]
 fn as_a_terminal_narrows_when_it_changed_goes_first_then_its_priority_then_its_status() {
     for (columns, heads) in [
-        (70, "ID                    STATUS   PRIORITY  TITLE"),
+        (70, "ID                    STATUS   PRIORITY    TITLE"),
         (60, "ID                    STATUS   TITLE"),
         (50, "ID                    TITLE"),
     ] {
@@ -339,13 +348,13 @@ fn asked_for_all_a_terminal_lists_the_ended_too_and_counts_none() {
     assert_eq!(code, Some(0), "{shown}");
     assert_eq!(
         shown,
-        "ID                    STATUS     PRIORITY  CHANGED  TITLE\n\
-         QEST-20261110-SKIFFS  concluded  someday    12 Nov  Skiffs Mended\n\
-         QEST-20261112-TERNSS  retired    queued     13 Nov  Count the Terns' Nests\n\
-         QEST-20261105-OSPREY  paused     -          20 Nov  Ospreys \\u{1b}[2JDive\n\
-         QEST-20261114-HARBOR  blocked    bench      25 Nov  Mend the Harbour Wall Before the \
-         Winter Storms…\n\
-         QEST-20261101-KESTRL  active     driving     1 Dec  Teach Kestrel to Hover\n"
+        "ID                    STATUS     PRIORITY    CHANGED  TITLE\n\
+         QEST-20261110-SKIFFS  autolysed  latent       12 Nov  Skiffs Mended\n\
+         QEST-20261112-TERNSS  regressed  primordial   13 Nov  Count the Terns' Nests\n\
+         QEST-20261105-OSPREY  paused     -            20 Nov  Ospreys \\u{1b}[2JDive\n\
+         QEST-20261114-HARBOR  blocked    sclerotial   25 Nov  Mend the Harbour Wall Before the \
+         Winter…\n\
+         QEST-20261101-KESTRL  growing    apical        1 Dec  Teach Kestrel to Hover\n"
     );
 }
 
@@ -378,7 +387,7 @@ fn where_every_quest_has_ended_a_terminal_says_how_many_and_how_to_list_them() {
         (code, shown.as_str()),
         (
             Some(0),
-            "1,001 more concluded or retired: mycelium hyphae list --all\n"
+            "1,001 more autolysed or regressed: mycelium hyphae list --all\n"
         ),
         "a count past 999 is parted by a comma"
     );
@@ -406,7 +415,7 @@ fn a_quest_changed_today_says_the_hour_and_minute_it_changed() {
     // Where the day turned between this reading of the clock and the
     // command's, the day's name stands before the time.
     assert!(
-        last.starts_with("QEST-20261116-TODAYS  active  driving ")
+        last.starts_with("QEST-20261116-TODAYS  growing  apical ")
             && last.ends_with(&format!(" {said}  Row Out")),
         "the one changed last closes the list, said by its time, {said}: {shown}"
     );
@@ -422,8 +431,8 @@ fn at_a_terminal_a_worker_machine_s_page_sets_what_it_read_elsewhere_in_a_table_
     assert_eq!(code, Some(0), "{shown}");
     assert_eq!(
         shown,
-        "ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
-         QEST-20261101-KESTRL  active  driving     1 Dec  Teach Kestrel to Hover\n\
+        "ID                    STATUS   PRIORITY  CHANGED  TITLE\n\
+         QEST-20261101-KESTRL  growing  apical      1 Dec  Teach Kestrel to Hover\n\
          \n\
          3 more: mycelium hyphae list --after QEST-20261101-KESTRL\n\
          \n\
@@ -431,8 +440,106 @@ fn at_a_terminal_a_worker_machine_s_page_sets_what_it_read_elsewhere_in_a_table_
          MACHINE  ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
          tern     QEST-20261105-OSPREY  paused  -          20 Nov  Ospreys \\u{1b}[2JDive\n\
          \n\
-         1 more concluded or retired: mycelium hyphae list --all\n"
+         1 more autolysed or regressed: mycelium hyphae list --all\n"
     );
+}
+
+#[test]
+fn at_a_terminal_a_status_or_priority_with_no_other_word_is_said_as_the_record_wrote_it() {
+    let odd = concat!(
+        r#"{"documents":[],"heard":1796115600000,"id":"QEST-20261118-SKIFFS","kind":"hypha","#,
+        r#""parent":null,"priority":"moored","status":"adrift","title":"Skiffs Adrift"}"#
+    );
+
+    let (code, shown) = at_a_terminal(&[odd], &["list"], 100);
+
+    assert_eq!(code, Some(0), "{shown}");
+    assert_eq!(
+        shown,
+        "ID                    STATUS  PRIORITY  CHANGED  TITLE\n\
+         QEST-20261118-SKIFFS  adrift  moored      1 Dec  Skiffs Adrift\n"
+    );
+}
+
+#[test]
+fn the_words_said_at_a_terminal_are_the_pairs_the_hypha_tool_says() {
+    assert_eq!(
+        pairs(),
+        serde_json::json!({
+            "kind": {"quest": "hypha", "subquest": "ramus", "sidequest": "anastomosis"},
+            "priority": {
+                "driving": "apical",
+                "active": "vegetative",
+                "queued": "primordial",
+                "bench": "sclerotial",
+                "someday": "latent"
+            },
+            "status": {"active": "growing", "concluded": "autolysed", "retired": "regressed"},
+            "stage": {
+                "think": "foraging",
+                "draft": "colonising",
+                "build": "fruiting",
+                "concluded": "sporulated",
+                "retired": "aborted"
+            }
+        }),
+        "every pair the hypha tool says by, and no other"
+    );
+}
+
+#[test]
+fn at_a_terminal_each_priority_and_status_is_said_by_its_pair() {
+    let pairs = pairs();
+    let said = |field: &str| {
+        let each = pairs[field].as_object().expect("the field's pairs").clone();
+        each.into_iter()
+            .map(|(kept, said)| (kept, said.as_str().unwrap_or_default().to_owned()))
+            .collect::<Vec<_>>()
+    };
+    for (kept, word) in said("priority") {
+        let record = format!(
+            concat!(
+                r#"{{"documents":[],"heard":1796115600000,"id":"QEST-20261118-SKIFFS","#,
+                r#""kind":"hypha","parent":null,"priority":"{}","status":"paused","#,
+                r#""title":"Skiffs"}}"#
+            ),
+            kept
+        );
+
+        let (code, shown) = at_a_terminal(&[&record], &["list"], 100);
+
+        assert_eq!(code, Some(0), "{shown}");
+        let row = shown.lines().nth(1).unwrap_or_default();
+        let words: Vec<&str> = row.split_whitespace().collect();
+        assert_eq!(words.get(2), Some(&word.as_str()), "{kept}: {shown}");
+        let (_, listed, _) = piped(&[&record], &["list"]);
+        assert!(
+            listed.contains(&format!("  {kept}  ")) && !listed.contains(&word),
+            "and a pipe gets the record's word, {kept}: {listed}"
+        );
+    }
+    for (kept, word) in said("status") {
+        let record = format!(
+            concat!(
+                r#"{{"documents":[],"heard":1796115600000,"id":"QEST-20261118-SKIFFS","#,
+                r#""kind":"hypha","parent":null,"priority":null,"status":"{}","#,
+                r#""title":"Skiffs"}}"#
+            ),
+            kept
+        );
+
+        let (code, shown) = at_a_terminal(&[&record], &["list", "--all"], 100);
+
+        assert_eq!(code, Some(0), "{shown}");
+        let row = shown.lines().nth(1).unwrap_or_default();
+        let words: Vec<&str> = row.split_whitespace().collect();
+        assert_eq!(words.get(1), Some(&word.as_str()), "{kept}: {shown}");
+        let (_, listed, _) = piped(&[&record], &["list"]);
+        assert!(
+            listed.contains(&format!("  {kept}  ")) && !listed.contains(&word),
+            "and a pipe gets the record's word, {kept}: {listed}"
+        );
+    }
 }
 
 #[test]
@@ -447,5 +554,37 @@ fn the_list_s_help_says_what_a_terminal_leaves_out_and_that_a_pipe_gets_every_ro
     assert!(
         words.contains("a pipe gets every row"),
         "and says what a pipe gets: {helped}"
+    );
+}
+
+#[test]
+fn the_list_s_help_says_the_ended_in_the_pairs_words_and_whose_words_each_reader_gets() {
+    let (home, socket) = node_with(&[]);
+    let pairs = pairs();
+    let kept = ["concluded", "retired"];
+    let ended = kept.map(|kept| pairs["status"][kept].as_str());
+
+    let (code, helped, said) = ran(asking(home.path(), &socket, &["list", "--help"]));
+
+    assert_eq!(code, Some(0), "{said}");
+    let words = helped.split_whitespace().collect::<Vec<_>>().join(" ");
+    for said in ended {
+        let said = said.expect("the status has its pair");
+        assert!(
+            words.matches(said).count() >= 2,
+            "both what it lists and what --all adds say {said}: {helped}"
+        );
+    }
+    for kept in kept {
+        assert_eq!(
+            words.matches(kept).count(),
+            1,
+            "and {kept} once, where a reader who knows it finds the new word: {helped}"
+        );
+    }
+    assert!(
+        words.contains("in the hypha tool's words")
+            && words.contains(&format!("in the record's own words ({}).", kept.join(", "))),
+        "and it says whose words a terminal and a pipe get: {helped}"
     );
 }

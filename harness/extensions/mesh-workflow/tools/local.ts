@@ -6,6 +6,7 @@
 import type { QueueRecord } from "../../../lib/internal/priority/folder.ts";
 import type { TickedOwner } from "../../../lib/internal/process-ticks.ts";
 import { answeringTo } from "../../../lib/mesh/address.ts";
+import type { Chemosensed } from "../../../lib/mesh/chemosense.ts";
 import type { CrossAnswer, Crossing } from "../../../lib/mesh/flow.ts";
 import type { GoneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
@@ -127,6 +128,17 @@ export interface Local {
 	/** The folder whose recalls/ keeps a day's recalls each (lib/mesh/recall-kept.ts). */
 	readonly recalls?: string;
 	/**
+	 * Asks this machine's node which quests' records say a need's words,
+	 * its own and those of the machine it hangs from
+	 * (lib/mesh/chemosense.ts); without it a recall reads this machine's
+	 * records alone.
+	 */
+	readonly chemosense?: (
+		words: readonly string[],
+		most: number,
+		patience: number,
+	) => Promise<Chemosensed>;
+	/**
 	 * What this session remembers of telling its asks for as long as it
 	 * runs (tools/ask.ts): whose turn it is to tell of each thing, so a
 	 * tool and the minute's pass never tell of one inside each other,
@@ -155,19 +167,11 @@ export interface Local {
 	 * so that asking of it is not counted (lib/mesh/owed.ts).
 	 */
 	readonly refused?: (id: string) => void;
-	/** Ask a session's process to end; pi's own SIGTERM by default. */
-	readonly endProcess?: EndProcess;
-	/** Ask a parked session's holder to wake it; whether it was parked. */
-	readonly wakeParked?: (session: string, why: string) => boolean;
 	/**
-	 * How mesh_end finds a session's log and how long it waits there for
-	 * its necromass line (see end.ts); this machine's pi store by default.
+	 * Ask this session's own process to end, as mesh_end on its own
+	 * address does; its host's close or pi's own quit by default.
 	 */
-	readonly ownWords?: {
-		readonly logOf: (session: string) => string | undefined;
-		readonly waitMs?: number;
-		readonly lookMs?: number;
-	};
+	readonly endProcess?: EndProcess;
 	/** Whether a host is bringing a conversation back as it starts again; its roster by default. */
 	readonly heldAsk?: HeldAsk;
 	/**
@@ -194,7 +198,7 @@ export type Answer = ReturnType<typeof answer> & {
 /**
  * Every peer, answering only to its own addresses, sorted by whether
  * it is still on the mesh, and whether a restarting host is bringing it
- * back as mesh_end asks.
+ * back.
  */
 export function peers(
 	at: Pick<Local, "presences" | "heldAsk">,

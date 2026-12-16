@@ -58,6 +58,7 @@ mod kept_word;
 mod made_here;
 mod passed_by;
 mod quest_looked;
+mod rests;
 mod session_shared;
 mod spent;
 mod taken_up;
@@ -65,7 +66,6 @@ mod taken_up;
 pub use asked_given::AskedGiven;
 pub use begun_listed::BegunListed;
 use carry_named::names_read;
-use gifts_moved::Looks;
 use quest_looked::shares_said;
 pub use session_shared::{How, SessionShared};
 use taken_up::{here_now, waits};
@@ -4297,9 +4297,6 @@ pub struct Exchange {
     /// other end's word that it did ([`Self::made_by_another`]): the
     /// record's word, which no hello says, so no caller sets it.
     record: Record,
-    /// Where this end stands among its looks at who was given what,
-    /// so the marks are read on those [`Looks::next`] names.
-    looks: Looks,
     /// Whether the log was told that the other end's word of who was
     /// given what is no record, and that some of it wasn't kept,
     /// each once a link.
@@ -4330,6 +4327,8 @@ pub struct Exchange {
     /// The last machine and quest judged by a look that left some
     /// unjudged, which the next starts after.
     judged_to: Option<(String, String)>,
+    /// What this link keeps of its looks' rest ([`Self::look`]).
+    rest: rests::Rest,
 }
 
 /// Whether each machine asked of reaches the quest beside it by this
@@ -5042,6 +5041,7 @@ impl Exchange {
         let pieces = Pieces::from(&places.state, &other);
         Self {
             watch: Watch::new(places.scratch.clone(), places.quests.clone()),
+            rest: rests::Rest::of(&places.state),
             places,
             machine,
             deleted_whole: SentDeleted::at_the_word_of(&other),
@@ -5130,7 +5130,6 @@ impl Exchange {
             outbox_passed: BTreeMap::new(),
             made: Made::Neither,
             record: Record::Silent,
-            looks: Looks::default(),
             given_said: (false, false),
             judge: None,
             linked: None,
@@ -5546,7 +5545,7 @@ impl Exchange {
     /// served every quest and named none. Who was given what is
     /// looked at on the first look, on one that first says a quest,
     /// on the first after a gift moved, and every
-    /// [`GIVEN_LOOKED_EVERY`] after ([`Looks::next`]), and between
+    /// [`GIVEN_LOOKED_EVERY`] after ([`gifts_moved::Looks::next`]), and between
     /// them told
     /// as it last was, but for the sets past the most on a look that
     /// finds other machines linked than they were cut by
@@ -5566,7 +5565,7 @@ impl Exchange {
         // A quest this look first says is said with its set, so the
         // other end never holds the quest for ten looks with none.
         let anew = shares.keys().any(|id| !self.told.contains_key(id));
-        let look = self.looks.next(anew, &self.places);
+        let look = self.rest.looks.next(anew, &self.places);
         let linked = self.linked_now();
         if look != 0 {
             for (id, told) in shares.iter_mut() {
@@ -7856,7 +7855,7 @@ impl Exchange {
     /// # Errors
     ///
     /// Where the look fails and no file was asked for in its turn.
-    pub fn look(&mut self) -> io::Result<Vec<Say>> {
+    fn look_whole(&mut self) -> io::Result<Vec<Say>> {
         self.deleted_whole.say();
         self.no_body.looked();
         // What a worker's asks and words left unwritten is written
@@ -10266,20 +10265,6 @@ impl Exchange {
             scratch,
             clones,
         }
-    }
-
-    /// Takes what the other end said, returning what this end says back,
-    /// to a worker over what it said ([`Self::over_theirs`]). Of what a
-    /// worker beside this one said only a carry's handover is heard
-    /// ([`Self::heard_of_sibling`]), and it is said back nothing else
-    /// ([`Self::said_to_sibling`]).
-    ///
-    /// # Errors
-    ///
-    /// As [`Self::answer`] fails.
-    pub fn hear(&mut self, say: Say) -> io::Result<Vec<Say>> {
-        let says = self.heard(say)?;
-        Ok(self.outbound(says))
     }
 
     /// Takes what the other end said as [`Self::hear`] does, returning
@@ -16110,6 +16095,7 @@ mod tests {
     mod refused_once;
     mod reopened_files;
     mod reopened_here;
+    mod rests;
     mod scratch_named;
     mod watcher_asked;
     mod watcher_failed;

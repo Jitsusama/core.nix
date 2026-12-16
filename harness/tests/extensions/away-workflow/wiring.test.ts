@@ -1871,7 +1871,7 @@ describe("saying what it wants of the person", () => {
 		expect(pi.wants, "wants a closing question raised").toEqual([]);
 	});
 
-	it("says the ask a run marked Needs you:, with the person here, until they answer", async () => {
+	it("says the ask a run marked Needs you:, with the person here, until the reply to their line asks it no more", async () => {
 		const pi = activate();
 		await pi.fire("session_start");
 
@@ -1881,8 +1881,8 @@ describe("saying what it wants of the person", () => {
 		expect(askedOf(pi.wants)).toEqual([
 			"Two ways on.\n\nNeeds you: say which of the two.",
 		]);
-
 		await pi.fire("input", { text: "yes", source: "interactive" });
+		await pi.runEnds("The first it is.");
 		expect(saidOf(pi.wants).at(-1)).toEqual(["question", null]);
 	});
 

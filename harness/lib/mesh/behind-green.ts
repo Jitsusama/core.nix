@@ -1,18 +1,37 @@
 /**
- * The count of machines whose mycelium node is more than an hour
- * behind the newest build any machine runs.
+ * The count of machines whose mycelium node has been behind a newer
+ * build for more than an hour.
  *
  * A made machine follows the build signed for every machine: a signer
  * builds the node at each checked commit that changes it, and each
  * machine takes that build by itself. So the newest build any ready
  * machine runs is the last one signed, and the moment the first
- * machine took it is when it could be had. A machine is behind when
- * its node is of an older commit, and counted once that moment is more
- * than an hour past: within the hour it is still on its way.
+ * machine took a build is when it could be had. A machine is behind
+ * when its node is of an older commit than another's, and counted
+ * once a build newer than its own could be had for more than an hour.
+ * Each machine is held to the first build after its own, not to the
+ * newest: builds come several an hour, so the newest is nearly always
+ * under an hour old, and a count by it alone read none while six
+ * machines were days behind (16 December).
+ *
+ * One look proves only so much, so a machine on an older build is one
+ * of three. Behind: some machine took a build newer than its own over
+ * an hour ago. On its way: it took its own build within the hour, and
+ * a follower takes the newest signed, so nothing newer was out for
+ * longer. Not told: neither, as where it took its build long ago and
+ * every machine ahead took theirs within the hour, which is how a
+ * machine left behind for days looks once the rest have moved on, and
+ * how a sound one looks for some minutes after a quiet stretch ends.
+ * Those are said apart and never as none.
  *
  * What a node says of itself is all this reads: the commit time of the
- * build it runs (`mycelium machines`) and how its take of that build
- * went (`mycelium stood`). So a signer that has stopped shows as no
+ * build it runs and how its last take ended (`mycelium machines`), and
+ * how its take of that build went (`mycelium stood`), which a machine
+ * with no link held to another can't ask and the list's word then
+ * stands in for. A machine says one take, its last, so one that took
+ * another kind since says no time: for a build ahead its commit time
+ * stands in, earlier than its take, and the machine itself is not
+ * told. A signer that has stopped shows as no
  * machine behind, however old every node is, which is why the age of
  * the newest build is said beside the count, and what the checked
  * commit reads now where the caller could read it.
@@ -38,6 +57,18 @@ export interface Machine {
 	madeBy?: string;
 	/** How many sessions it holds. */
 	holds?: number;
+	/** Its last take of any kind, as the list says it. */
+	taken?: Taken;
+}
+
+/** A machine's last take, as `mycelium machines` says it. */
+export interface Taken {
+	/** What was taken: `mycelium` for a node's build. */
+	kind?: string;
+	/** How it ended: `took`, or `pointed back` where it went back. */
+	ended?: string;
+	at?: string;
+	path?: string;
 }
 
 /** What `mycelium stood` says of the build a machine's node runs. */
@@ -79,10 +110,12 @@ export interface Behind {
 	};
 	/** Ready machines that said their build. */
 	read: number;
-	/** Machines behind for more than the hour, oldest build first. */
+	/** Machines a newer build could be had by for more than the hour, oldest build first. */
 	behind: Row[];
-	/** Machines behind while the newest build is under an hour old. */
+	/** Machines on an older build that took it within the hour. */
 	onTheWay: Row[];
+	/** Machines on an older build that one look can't tell behind from on the way. */
+	notTold: Row[];
 	/** Ready machines whose node is too old to say what it runs. */
 	unsaid: string[];
 	/** Machines whose node took a build and went back from it. */
@@ -107,10 +140,39 @@ export function behindOf(input: {
 	const follow = made.length > 0 ? made : said;
 	const top = Math.max(...follow.map((one) => one.revision ?? 0));
 	const onTop = follow.filter((one) => one.revision === top);
-	const tooks = onTop
-		.map((one) => Date.parse(stood.get(one.name)?.took ?? ""))
-		.filter((at) => !Number.isNaN(at));
-	const since = tooks.length === 0 ? undefined : Math.min(...tooks);
+	const node = (one: Machine): Taken | undefined =>
+		one.taken?.kind === "mycelium" ? one.taken : undefined;
+	const took = (one: Machine): number | undefined => {
+		const listed = node(one);
+		const at = Date.parse(
+			stood.get(one.name)?.took ??
+				(listed?.ended === "took" ? listed.at : undefined) ??
+				"",
+		);
+		return Number.isNaN(at) ? undefined : at;
+	};
+	/** When each build a following machine runs was first taken, where one on it said. */
+	const first = new Map<number, number>();
+	for (const one of follow) {
+		const at = took(one);
+		const build = one.revision ?? 0;
+		if (at !== undefined)
+			first.set(build, Math.min(at, first.get(build) ?? at));
+	}
+	const builds = [...new Set(follow.map((one) => one.revision ?? 0))];
+	// With no machine saying when it took a build, its commit time
+	// stands in: earlier than the take, so nothing is let off.
+	const had = (build: number): number => first.get(build) ?? build * 1000;
+	/** Whether a build newer than this one could be had over an hour ago. */
+	const late = (one: Machine): boolean =>
+		builds.some(
+			(build) =>
+				build > (one.revision ?? 0) && input.now - had(build) > WITHIN_MS,
+		);
+	/** Whether it took its own build within the hour, so nothing newer was out for longer. */
+	const fresh = (one: Machine): boolean =>
+		input.now - (took(one) ?? 0) <= WITHIN_MS;
+	const since = first.get(top);
 	const row = (one: Machine): Row => ({
 		machine: one.name,
 		commit: stood.get(one.name)?.commit,
@@ -120,13 +182,7 @@ export function behindOf(input: {
 	});
 	const older = said
 		.filter((one) => (one.revision ?? 0) < top)
-		.sort((a, b) => (a.revision ?? 0) - (b.revision ?? 0))
-
-		.map(row);
-	// With no machine saying when it took the newest build, its commit
-	// time stands in: earlier than the take, so nothing is let off.
-	const had = since ?? top * 1000;
-	const late = input.now - had > WITHIN_MS;
+		.sort((a, b) => (a.revision ?? 0) - (b.revision ?? 0));
 	return {
 		at: iso(input.now),
 		newest:
@@ -141,13 +197,17 @@ export function behindOf(input: {
 						on: onTop.length,
 					},
 		read: said.length,
-		behind: late ? older : [],
-		onTheWay: late ? [] : older,
+		behind: older.filter(late).map(row),
+		onTheWay: older.filter((one) => !late(one) && fresh(one)).map(row),
+		notTold: older.filter((one) => !late(one) && !fresh(one)).map(row),
 		unsaid: ready
 			.filter((one) => one.revision === undefined)
 			.map((one) => one.name),
 		wentBack: ready.flatMap((one) => {
-			const from = stood.get(one.name)?.wentBack;
+			const listed = node(one);
+			const from =
+				stood.get(one.name)?.wentBack ??
+				(listed?.ended === "pointed back" ? listed.path : undefined);
 			return from === undefined ? [] : [{ ...row(one), wentBack: from }];
 		}),
 		unreached: input.machines.length - ready.length,
@@ -223,9 +283,17 @@ export function renderBehind(count: Behind): string {
 			"",
 		);
 	}
+	if (count.notTold.length > 0) {
+		lines.push(
+			`Not told by one look, so not none: **${count.notTold.length}** on an older build took it over an hour ago, or didn't say when, and no machine ahead says a newer one was out that long.`,
+			"",
+			...table(count.notTold),
+			"",
+		);
+	}
 	if (count.onTheWay.length > 0) {
 		lines.push(
-			`Still on the way inside the hour: ${count.onTheWay.map((one) => one.machine).join(", ")}.`,
+			`Still on the way, their own build taken inside the hour: ${count.onTheWay.map((one) => one.machine).join(", ")}.`,
 			"",
 		);
 	}

@@ -81,7 +81,8 @@ const NAME_STAYS: &str = "; its name stays held to that start for the hour it co
                           begins anew";
 
 /// What a sprout that named no start can do where its program ended
-/// on this machine: asked again here it would end the same.
+/// on the machine it started on: asked again there it would end the
+/// same.
 const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it elsewhere";
 
 /// What a sprout whose session wasn't present is answered: why, then

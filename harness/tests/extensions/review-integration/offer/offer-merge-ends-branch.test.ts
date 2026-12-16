@@ -36,7 +36,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 // Each case runs some twenty real git commands, more than the default
 // five seconds allow on a busy machine.

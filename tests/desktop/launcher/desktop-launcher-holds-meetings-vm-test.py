@@ -23,6 +23,7 @@ from desktop_session import (
     LAUNCHER_OPEN,
     MISSION,
     NOTICES,
+    PI_PRESENCE,
     STARTING,
     kept,
     now_rows,
@@ -1484,6 +1485,67 @@ def options_said(shown: Json) -> None:
 FEWER = {**LISTED, "options": "file it under the first trip it names; file it under both trips"}
 
 
+# The seconds an ask stays out of the pile after its session is first heard to have taken
+# his answer (Letters.js's TAKEN_HOLDS_MS).
+HELD_OUT = 20
+
+
+def its_letter(desktop: Desktop, *, there: bool) -> Json:
+    """Press Super+N until what it opens is the session's letter, or isn't; leave it open."""
+
+    def as_wanted(_: bool) -> bool:
+        desktop.machine.send_key("meta_l-n")
+        desktop.launcher_ready()
+        shown = desktop.showing()
+        named = shown["held"][-1:] == ["A quest of its own & whole"]
+        if (named and shown["letterLaid"] is not None) == there:
+            return True
+        desktop.close_launcher()
+        return False
+
+    retry(as_wanted, timeout=dt.timedelta(seconds=90))
+    return desktop.showing()
+
+
+def asked_again_its_letter_is_back(desktop: Desktop, talk: str) -> None:
+    """Have the session take his answer and ask the same again: its letter is his again.
+
+    Its session says it took his answer, by a receipt under the answer's name, and asks
+    what it asked still. The letter stays out for the hold after that's heard, so an ask
+    that ends a moment after its receipt never flashes back between the two, and then
+    opens again, the same ask asked again and never kept out by the answer it took, its
+    card saying last under what led to it that he answered it, what and when. While
+    its want says a line of his reached its session it's out once more, and back as the
+    want says so no more.
+    """
+    machine = desktop.machine
+    said = json.loads(desktop.as_account(f"cat {PI_PRESENCE}/testqa.json"))
+    came = machine.succeed("date -u +%Y-%m-%dT%H:%M:%SZ").strip()
+    taken = json.dumps({"at": came, "stage": "delivered", "session": "s", "text": "yes"})
+    since = int(machine.succeed("date +%s"))
+    desktop.as_account(
+        f"mkdir -p {INBOX}/replies && printf '%s\\n' '{taken}' > {INBOX}/replies/{talk}.jsonl"
+    )
+    back = its_letter(desktop, there=True)
+    waited = int(machine.succeed("date +%s")) - since
+    assert waited >= HELD_OUT, f"its letter was back {waited} s after its answer was taken"
+    assert back["rows"][:2] == [ASKED, "Go With Its Choice"], back
+    again = back["letter"]["led"].split("\n")[-1]
+    assert re.fullmatch(r"You answered Go With Its Choice, \d\d:\d\d · it asks again\.", again), (
+        back["letter"]
+    )
+    assert not back["letter"]["cut"], back["letter"]
+    if desktop.values["shots"]:
+        shot_at_joels_scales(desktop, "letter-asked-again")
+    desktop.close_launcher()
+    desktop.presence_says({**said, "wants": {**said["wants"], "writtenTo": came}})
+    its_letter(desktop, there=False)
+    desktop.close_launcher()
+    desktop.presence_says(said)
+    its_letter(desktop, there=True)
+    desktop.close_launcher()
+
+
 def its_choice_is_gone_with(desktop: Desktop) -> None:
     """Agree, in its card, to the choice of an ask that lists no answer and takes his words.
 
@@ -1492,7 +1554,9 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     and so not over its options, then Deal With It, In Your Own Words and Put It Off. One
     Return on it, once he's there, sends the session his yes with the choice as it wrote it,
     as his own words and nothing else of his; once that's in its inbox its letter is gone, its
-    session asking still, the foot keeping what he did. With 600 options' letters it's in view.
+    session asking still, the foot keeping what he did. Its session then takes that answer
+    and asks the same again (asked_again_its_letter_is_back). With 600 options' letters
+    it's in view.
     """
     machine, session = desktop.machine, "A quest of its own & whole"
     worded = {"choices": [], "allowOther": True}
@@ -1519,8 +1583,9 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     desktop.launcher_until(lambda now: now["held"][-1:] != [session] and now["saying"] == did)
     if desktop.values["shots"]:
         shot_at_joels_scales(desktop, "letter-goes-with-sent")
-    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     desktop.close_launcher()
+    asked_again_its_letter_is_back(desktop, str(json.loads(sent)["id"]))
+    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     long = asked_anew(desktop, {"parts": LISTED, "ask": worded}, "letter-goes-with-many")
     assert long["inView"]["bottom"] >= 1, (long["inView"], long["letterLaid"])
     desktop.close_launcher()
@@ -1535,8 +1600,9 @@ def test_super_n_keeps_a_letters_words_and_answers_on_the_glass(desktop: Desktop
     serves no answers and lists its options in a line of 600 letters: they and the one it
     would choose are said under what led to it, the choice first and each option on a line
     of its own, as far as the card holds them. Then the same ask from a session that takes
-    his own words, whose choice one Return agrees to (its_choice_is_gone_with): the twenty
-    subtests this file may hold are all taken, and this is that ask's own next step.
+    his own words, whose choice one Return agrees to (its_choice_is_gone_with), and which
+    then takes his answer and asks the same again: the twenty subtests this file may hold
+    are all taken, and these are that ask's own next steps.
     """
     desktop.pi_session()
     desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")

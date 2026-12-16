@@ -46,7 +46,6 @@ import {
 	tallied,
 	withinBudget,
 } from "./cloud-read-budget.ts";
-import { startsAt } from "./cloud-script-steps.ts";
 import {
 	lengthOf,
 	positionals,
@@ -58,6 +57,7 @@ import {
 	spend,
 } from "./cloud-shell.ts";
 import { unsaid } from "./cloud-shell-beside.ts";
+import { startsAt } from "./cloud-shell-hands.ts";
 import { callReadings, mainReadings } from "./cloud-shell-readings.ts";
 import { isGraveSql } from "./cloud-sql.ts";
 import { isWgetAbove, isWgetGrave, isWgetRead } from "./cloud-wget.ts";
@@ -92,6 +92,12 @@ export interface CloudJudgement {
 	 * with no variable followed: for a file whose fuller reading ran out.
 	 */
 	readonly asMain?: boolean;
+	/**
+	 * Whether what the command's programs print may go on, to another,
+	 * a file or a script that runs them, as it may where nothing is said:
+	 * a string only printed may be run, and counts unless this is false.
+	 */
+	readonly fed?: boolean;
 }
 
 /**

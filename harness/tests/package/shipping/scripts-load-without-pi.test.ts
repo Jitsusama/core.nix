@@ -46,6 +46,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/behind-green.ts": () => import("../../../scripts/behind-green.ts"),
 	"scripts/carried-join.ts": () => import("../../../scripts/carried-join.ts"),
 	"scripts/cell-load.ts": () => import("../../../scripts/cell-load.ts"),
+	"scripts/context-count.ts": () => import("../../../scripts/context-count.ts"),
 	"scripts/convention-recurrence.ts": () =>
 		import("../../../scripts/convention-recurrence.ts"),
 	"scripts/counts-shared.ts": () => import("../../../scripts/counts-shared.ts"),
@@ -65,10 +66,13 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
 	"scripts/idle-cells-cache.ts": () =>
 		import("../../../scripts/idle-cells-cache.ts"),
+	"scripts/idle-cells-day.ts": () =>
+		import("../../../scripts/idle-cells-day.ts"),
 	"scripts/idle-cells-log.ts": () =>
 		import("../../../scripts/idle-cells-log.ts"),
 	"scripts/idle-cells-realm.ts": () =>
 		import("../../../scripts/idle-cells-realm.ts"),
+	"scripts/lay-cost.ts": () => import("../../../scripts/lay-cost.ts"),
 	"scripts/learning-sensor.ts": () =>
 		import("../../../scripts/learning-sensor.ts"),
 	"scripts/lent-check-errors.ts": () =>
@@ -93,6 +97,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-sweep.ts": () => import("../../../scripts/pi-sweep.ts"),
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/purpose-count.ts": () => import("../../../scripts/purpose-count.ts"),
+	"scripts/recalls-elsewhere.ts": () =>
+		import("../../../scripts/recalls-elsewhere.ts"),
 	"scripts/receptors-fed.ts": () => import("../../../scripts/receptors-fed.ts"),
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
@@ -105,11 +111,13 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 		import("../../../scripts/splits-on-sign.ts"),
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
+	"scripts/own-pain.ts": () => import("../../../scripts/own-pain.ts"),
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
+	"scripts/what-left.ts": () => import("../../../scripts/what-left.ts"),
 	"scripts/where-sessions-run.ts": () =>
 		import("../../../scripts/where-sessions-run.ts"),
 	"scripts/windows-elsewhere.ts": () =>

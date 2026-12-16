@@ -23,6 +23,12 @@
  * asked again every run, the kept ones would spend each run's time
  * ahead of the ones that could go. One its provider says only waits
  * its turn to be judged is remembered by nothing (`keep-waits.ts`).
+ *
+ * One whose release fails leaving it standing whole stays oldest too,
+ * and until 16 December was tried first at every run, which ended that
+ * run's takes of every snapshot behind it. So it rests, remembered in
+ * the same file for {@link RELEASE_REST_MS} at most and said at each
+ * run, and the run goes on to the next.
  */
 
 import type { HeldTree, TreeProvider } from "./broker.ts";
@@ -33,6 +39,8 @@ import {
 	type IdleChoice,
 	lastUsed,
 } from "./sweep-idle.ts";
+import type { IdleVerdicts } from "./sweep-idle-kept.ts";
+import { unclaimedAmong } from "./sweep-unclaimed.ts";
 import { pinnedCommit } from "./tree.ts";
 
 /**
@@ -48,6 +56,31 @@ export const IDLE_PROVIDED_MS = 24 * 60 * 60 * 1000;
  * provider kept, each at the use it was judged at.
  */
 export const PROVIDED_KEPT = "provided-kept.json";
+
+/**
+ * How long a snapshot whose release left it standing rests before its
+ * release is asked again: a day, where a keep its provider judged
+ * stands a week, since a release that failed says nothing of the tree
+ * and its provider's tools may answer the next day.
+ */
+export const RELEASE_REST_MS = 24 * 60 * 60 * 1000;
+
+/** What a snapshot's keeping rests on: when it was last used. */
+const stampOf = (usedAt: number): string => `unasked since ${usedAt}`;
+
+/**
+ * Remember in `verdicts` that the release of `idle` failed leaving it
+ * standing, as `why` says, so it rests while nothing uses it, for
+ * {@link RELEASE_REST_MS} at most.
+ */
+export function restStanding(
+	verdicts: IdleVerdicts | undefined,
+	idle: IdleProvided,
+	why: string,
+): void {
+	const path = resolved(idle.tree.path);
+	verdicts?.kept(path, stampOf(idle.usedAt), why, RELEASE_REST_MS);
+}
 
 /** The provider whose trees the idle rules of `sweep-idle.ts` take. */
 const GIT_WORKTREE = "git-worktree";
@@ -132,11 +165,9 @@ export async function* eachIdleProvided(
 				usedAt <= since,
 		)
 		.sort((a, b) => a.usedAt - b.usedAt);
-	const claimed = choice.claims.map(resolved);
-	const unclaimed = aged.filter(({ path }) => {
-		const inside = (one: string) => one === path || one.startsWith(`${path}/`);
-		return !claimed.some((one) => inside(one) || path.startsWith(`${one}/`));
-	});
+	const unclaimed = unclaimedAmong(aged, choice.claims, (count) =>
+		choice.claimKept?.(count),
+	);
 	if (unclaimed.length === 0) return;
 	const busy = await choice.busyAmong?.(unclaimed.map(({ path }) => path));
 	if (busy === undefined)
@@ -161,8 +192,18 @@ export async function* eachIdleProvided(
 		if (commit === undefined) continue;
 		// Kept at this use before: nothing but the tree moving, which its
 		// use shows, makes its provider answer otherwise.
-		const stamp = `unasked since ${usedAt}`;
-		if (choice.verdicts?.stands(path, stamp) === true) continue;
+		if (choice.verdicts?.stands(path, stampOf(usedAt)) === true) {
+			// Only a rest says why: its release left it standing at an earlier
+			// run, which each run says while it rests.
+			const rests = choice.verdicts.whyKept(path);
+			if (rests !== undefined) {
+				choice.kept?.(
+					tree,
+					`it rests a day at most, since at an earlier run ${rests}`,
+				);
+			}
+			continue;
+		}
 		let why: string | undefined;
 		try {
 			why = await provider.whyKept?.(tree);
@@ -174,7 +215,9 @@ export async function* eachIdleProvided(
 			continue;
 		}
 		if (why !== undefined) {
-			if (!onlyWaits(provider, why)) choice.verdicts?.kept(path, stamp);
+			if (!onlyWaits(provider, why)) {
+				choice.verdicts?.kept(path, stampOf(usedAt));
+			}
 			choice.kept?.(tree, why);
 			continue;
 		}

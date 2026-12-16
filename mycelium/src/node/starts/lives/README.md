@@ -15,8 +15,9 @@ apart from it for its length:
   holder held it, and the code its program left with or the signal
   that ended it; the line of its own the book's file says each end
   by; the ends held for starts still landing, sixty-four at the
-  most; and the one look a node started again takes at the holds on
-  its machine that ended untold, read of what each holder kept.
+  most; and the look a node started again takes at the holds on its
+  machine whose ends nobody told, each asked of once, as soon as
+  its holder no longer runs, and read of what that holder kept.
 - `first.rs`: the hold a session named first, which a later naming
   gives way to unless its start says it brought the session in or
   back.
@@ -45,10 +46,8 @@ apart from it for its length:
   machine sprouted here still go beside a start the book let go
   ahead, by its starts not yet kept and the holds that run whose
   newest start it relayed, an arrival counted as neither.
-- `tests.rs`: a living hold's start outlasts the book's bound, by the
-  one rule of a day from when it was last started or named and an
-  hour's settling; the newest of a hold is the one kept and read,
-  across machines and through a file written again and read back;
-  what is held so is bounded, with its namings; and an ask is judged
-  by the bound and what is landing alone.
-- `tests/`: the bound on what is held so, apart for the same reason.
+- `tests.rs`: what the tests of `../lives.rs` and of the files here
+  share: a book in a folder of its own, the starts they keep in it
+  and what they read of it. It holds no case.
+- `tests/`: those tests, a file for each thing the book owes a hold
+  that lives, which its own note lists.
