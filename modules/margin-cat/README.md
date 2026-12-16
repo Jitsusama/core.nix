@@ -134,7 +134,10 @@ The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
 "the mailbag is smaller than the letters"). Worn, it hides none of the
 puppy; it comes down the puppy's far side as its head goes down, and
 lies behind the puppy and the letter in its jaws from then on, over the
-pile, so no layer changes as it goes by. The puppy stands over the bag's
+pile, so no layer changes as it goes by. A letter in its jaws is drawn
+over the puppy, whole: under it the end at its chest was hidden, up to
+a fifth of its ink, and it read as a smaller letter than the laid ones
+(Joel, 2026-12-16 16:33Z). The puppy stands over the bag's
 place to put it on and take it off, and a step nearer her for what goes
 in and comes out, its head down at the bag's mouth: it tugs a letter out
 from under the lip to the ground under its nose, two pixels a frame.
@@ -241,6 +244,24 @@ with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there
 until 2026-12-16.
 
+Moved to another workspace and back before the slide is done, the row
+rides home with the workspace she left and goes on as it lay, the puppy
+from the drawing it was held on (`MarginCatLetters.js`'s `slid()`, on her
+screen's `doing.back`). Her screen says the slide over a call before it
+says she's no longer moving, and the row was gone at once there until
+2026-12-16.
+
+Every case above holds the rule the round is planned with. That the view
+asks it rightly, `MarginCatLedge.qml` reading what her screen hands it,
+is held by `tests/margin-cat-ledge-view.qml`, which plays the ledge
+through Quickshell from the account's own files
+(`the-ledge-plays-what-her-screen-hands-it`): her setting off starts its
+pack, her sitting its drop, a slide of the ground holds the row, a row
+ridden home is kept, and it's drawn past her top's end only on its way
+in. It runs on the clock, so it holds what was planned and how things
+stand at each rest, and counts no frames. What her screen hands the
+ledge is `MarginCatScreen.qml`'s, and needs niri.
+
 ## The Puppy's Visit at Play
 
 The puppy's visit at play waits while a letter lies and until it has
@@ -329,6 +350,29 @@ since its hail in passing is a fifth of a second and her eyes would
 only flicker. She glances only sat at rest and watched: never going,
 at play, stretching, in his hand or asleep, and the glance moves
 nothing, so it ends no rest and starts no walk.
+
+She tells it where she's going, too. The puppy followed her only once
+she sat, so on a long way of hers (a window's side climbed whole is
+seven seconds) the ledge lay empty for her walk and its own after
+(Joel, 15 December: "follow after the kitty when I move windows"). Her
+way is planned whole before her first step, so in the turn she sets off
+for another window the ledge is handed her seat to be and the
+milliseconds till she sits on it (`doing.bound`, from
+`MarginCatShown.js`'s `bound()`), and again each time the way is
+planned anew. It's null while she sits or plays, and on a workspace's
+slide until niri has said her new column. Under the launcher's card her
+clock is held and the time isn't said again, so she sits later than
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. With those goes
+every tile of her workspace that's whole on the glass (`bound.tiles`,
+from `glass()`), from the left and down each stack, so where her way is
+a climb the puppy can still go by other tops, leap by leap. All are as
+her plan had them, the tiles where niri will bring them to rest. What
+the puppy makes of them is the ledge's.
 
 ## Her Yarn
 
@@ -529,7 +573,13 @@ workspace (`backHome()`): what rode off stands where it stood, what her
 halted play left there goes as a play cut short does, and she sits
 where she sat, or walks on to a seat that moved, where she had been
 sent across a gap from the workspace she never reached. A move begun
-once the slide before is done sets off from rest, as it did.
+once the slide before is done sets off from rest, as it did. Ridden
+home, the ledge is told so (`doing.back`) a step before it's told the
+slide is over: in that turn she still reads as moving, which the ledge
+takes for her going to another window, and her puppy would pack to
+follow her from a row that never left. It holds until her next move
+between workspaces sets off. Under the launcher's card she's put on
+her seat at once and what rode off is dropped, so nothing is told.
 
 Known wrong, and owed: niri's spring keeps no speed from the slide it
 drops (its own FIXME), and should that be mended there this follows

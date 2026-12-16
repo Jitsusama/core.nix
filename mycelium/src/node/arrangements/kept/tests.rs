@@ -8,6 +8,8 @@ use serde_json::json;
 use super::*;
 use crate::record::arrangement::Mode;
 
+mod brought;
+
 const TIDE: &str = "harbour/tide";
 const OARS: &str = "harbour/oars";
 
@@ -29,6 +31,7 @@ fn arranged(repository: &str, state: State, at: Timestamp) -> Arrangement {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        from: None,
     }
 }
 

@@ -142,7 +142,7 @@ pub(crate) fn told(machine: &str, here: &str, record: &mut Machine) {
     let keys: Vec<String> = keys.iter().map(|key| format!("`{key}`")).collect();
     said!(
         "{machine} said {} in a way {here}'s build doesn't read, so each is read as none said, \
-         or without what isn't read; update whichever of the two holds the older build",
+         or without what isn't read; update whichever holds the older build",
         keys.join(", ")
     );
 }

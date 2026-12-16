@@ -17,6 +17,10 @@ import {
 import { slotOf } from "../../../host/service/child-units.ts";
 import type * as StartGate from "../../../host/service/start-gate.ts";
 import {
+	MAX_SOCKET_PATH_BYTES,
+	SOCKET_NAMES_ENV,
+} from "../../../lib/internal/socket-name.ts";
+import {
 	a,
 	atRest,
 	b,
@@ -193,17 +197,27 @@ describe("a resumed conversation", () => {
 		);
 	});
 
-	it("refuses a folder whose children's sockets would be too long a path", () => {
-		expect(() =>
-			childSupervisor({
-				key,
-				folder: join(folder, "x".repeat(80)),
-				units,
-				routes,
-				roster,
-				report: (error) => reported.push(error),
-			}),
-		).toThrow("too long a path");
+	it("refuses a folder for whose children's sockets no name can be made", () => {
+		const long = join(folder, "x".repeat(MAX_SOCKET_PATH_BYTES));
+		// The one short folder this process then has is as long as theirs.
+		vi.stubEnv(SOCKET_NAMES_ENV, undefined);
+		vi.stubEnv("AGENTS_RUNTIME_DIR", long);
+		try {
+			expect(() =>
+				childSupervisor({
+					key,
+					folder: long,
+					units,
+					routes,
+					roster,
+					report: (error) => reported.push(error),
+				}),
+			).toThrow(
+				/^A child's socket could be neither bound nor reached at \S+\.sock: its path is \d+ bytes, and no name of 103 or fewer could be made for it: /,
+			);
+		} finally {
+			vi.unstubAllEnvs();
+		}
 		expect(units.started, "refused before any start").toEqual([]);
 	});
 

@@ -738,9 +738,10 @@ Programs run beside the repository rather than built into the command:
   alone is new, in a repository and with a stand-in cargo of their
   own, run beside them under both awks
 - `red-first-words-cases.sh`: those of them that ask how a test's
-  words are read, a test laid again as it moves to another file, and
-  what is made of a NUL byte in a change's Rust, sourced by that suite
-  once its repository stands
+  words are read, a test laid again as it moves to another file,
+  what is made of a NUL byte in a change's Rust, and a test whose
+  attribute alone is written anew, sourced by that suite once its
+  repository stands
 - `merge-gate-test.sh`: the gate's cases, each in a repository made for
   it, which `nix/checks.nix` runs as `merge-gate-holds`
 - `merge-gate-rise-test.sh`: the gate's cases for a rise in what waits,
@@ -863,6 +864,16 @@ did:
 ```sh
 was=$(mktemp -d) && git archive origin/main | tar -x -C "${was}" &&
   bash nix/counts.sh --name-grown "${was}"
+```
+
+What the gate would say of a row a head raises in a list that only
+shrinks is said the same way, before a push, by the rule's plain run
+held to main's tree: it refuses the row in the gate's words, and says
+a count's rise it leaves to the gate, where the head brings a reader
+of its own:
+
+```sh
+bash nix/counts.sh --against "${was}"
 ```
 
 Each question the merge gate answers is asked of main's own copy,

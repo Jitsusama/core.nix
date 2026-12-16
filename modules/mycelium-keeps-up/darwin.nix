@@ -153,8 +153,9 @@ in
       '';
       description = ''
         The command told of a check that failed here twice running, of
-        an ask that failed twice or was given up, and of a pass given
-        up because the green was set back behind it, its words and then
+        an ask that failed twice or was given up, of a pass given up
+        because the green was set back behind it, and of a node that
+        `reads` finds not answering after an ask, its words and then
         the line on its standard input: the commit and what became of
         it, which is the failed tests' names, how the ask ended or that
         the green was set back behind it, and for the first two where
@@ -169,17 +170,20 @@ in
       type = types.listOf types.str;
       default = [ ];
       example = lib.literalExpression ''
-        [ "/run/current-system/sw/bin/mycelium" "machines" ]
+        [ "/run/current-system/sw/bin/mycelium" "--realm" "work" "machines" ]
       '';
       description = ''
         The command that reads whether the node answers, run once an
-        ask went through, since that started the node again and what
-        is told goes through it: it ends successfully where the node
-        answers. It is given a minute, and is run again for a minute
-        more while it ends otherwise; what it found is kept in the
-        record beside the ask, and a node that doesn't answer is told
-        as well. Empty, nothing reads the node after a move. Its first
-        word can't be `--`, which is what parts it from the telling.
+        ask went through or its switch began and failed, since either
+        started the node again and what is told goes through it: it
+        ends successfully where the node answers. The agent is no
+        session, so name the realm where the command needs one. It is
+        given twenty seconds, and is run again each ten seconds while
+        it ends otherwise, seven times in all; what it found is kept in
+        the record beside the ask, and a node that doesn't answer is
+        told as well. Empty, nothing reads the node after a move. Its
+        first word can't be `--`, which is what parts it from the
+        telling.
       '';
     };
   };

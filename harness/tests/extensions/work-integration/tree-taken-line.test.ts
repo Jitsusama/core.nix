@@ -8,14 +8,7 @@
  * run ends, and the line written of them.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { sweepAndLog } from "../../../extensions/work-integration/sweep.ts";
@@ -25,6 +18,7 @@ import {
 	TREE_TAKEN,
 } from "../../../lib/core/work/tree-taken-file.ts";
 import { cutTreeDir } from "../../../lib/internal/work-records.ts";
+import { scratchFolder } from "../../support/firings-scratch.ts";
 import { PARKED, parkShown } from "./park-shown.ts";
 
 const stand = vi.hoisted(() => ({
@@ -43,10 +37,11 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 	},
 }));
 
+const scratch = scratchFolder("tree-taken-line-");
 let home: string;
 
 beforeEach(() => {
-	home = mkdtempSync(join(tmpdir(), "tree-taken-line-"));
+	home = scratch();
 	vi.stubEnv("XDG_STATE_HOME", join(home, "state"));
 	vi.stubEnv("XDG_DATA_HOME", join(home, "data"));
 	vi.stubEnv("PI_WORK_ROOT", join(home, "work"));
@@ -56,7 +51,6 @@ beforeEach(() => {
 
 afterEach(() => {
 	vi.unstubAllEnvs();
-	rmSync(home, { recursive: true, force: true });
 });
 
 /** The last line the sweep's log holds. */

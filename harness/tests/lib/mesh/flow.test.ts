@@ -8,6 +8,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	crossAt,
 	flowsAt,
@@ -41,7 +42,9 @@ async function serving(answer: (line: string) => string | undefined) {
 		});
 	});
 	servers.push(server);
-	await new Promise<void>((listening) => server.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		server.listen(socketName(socket), listening),
+	);
 	return socket;
 }
 
