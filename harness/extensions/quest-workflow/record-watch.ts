@@ -20,7 +20,7 @@
  * than repeating itself after every command.
  */
 
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import {
 	ATTACHMENTS_FOLDER,
 	questRecordPath,
@@ -30,6 +30,7 @@ import {
 	type RecordAudit,
 	recordStamp,
 } from "../../lib/core/internal/quest/record-audit.ts";
+import { appendHarnessLog } from "../../lib/internal/quest/documents/harness-log.ts";
 import { giveTheGroupItsRead } from "../../lib/internal/quest/group-read.ts";
 import { noteWriteMadeElsewhere } from "../../lib/internal/quest/io.ts";
 import { recordWritesOf } from "./enforce.ts";
@@ -66,6 +67,9 @@ export class RecordWatch {
 		string,
 		{ readonly stamp: string; readonly found: Map<string, Breakage> }
 	>();
+
+	/** The files left unread by a record's group that its log was told of. */
+	private readonly leftSaid = new Set<string>();
 
 	private readonly roots: WatchRoots;
 
@@ -134,7 +138,9 @@ export class RecordWatch {
 		try {
 			// Before the stamp, which a changed mode moves: mended after
 			// it, every call that laid a file would cost a second audit.
-			giveTheGroupItsRead(join(questDir, ATTACHMENTS_FOLDER));
+			giveTheGroupItsRead(join(questDir, ATTACHMENTS_FOLDER), {
+				left: (path, why) => this.sayLeft(questDir, path, why),
+			});
 			stamp = recordStamp(questDir);
 			const before = this.audited.get(quest);
 			if (before?.stamp === stamp) return before.found;
@@ -150,6 +156,25 @@ export class RecordWatch {
 		);
 		this.audited.set(quest, { stamp, found });
 		return found;
+	}
+
+	/**
+	 * Say once, in the quest's harness log, a file under its attachments
+	 * that was left unread by the record's group, and why.
+	 */
+	private sayLeft(questDir: string, path: string, why: string): void {
+		const said = `${path}\t${why}`;
+		if (this.leftSaid.has(said)) return;
+		this.leftSaid.add(said);
+		try {
+			appendHarnessLog(
+				questDir,
+				`Left ${relative(questDir, path)} unread by the record's group: ${why}.`,
+			);
+		} catch {
+			// A log that can't be written keeps nothing, and the watch
+			// still judges the record.
+		}
 	}
 }
 

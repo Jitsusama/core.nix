@@ -23,6 +23,18 @@
  * between the look and the change moves nothing elsewhere. A dotted
  * name is a write in flight or a desktop's litter and is passed over.
  * What this account doesn't own it can't change, and doesn't try.
+ *
+ * And nothing outside the attachments is changed, by whatever road the
+ * walk reached it. The harness does this outside the fence, for files a
+ * fenced command laid, so a command must not be able to point it at a
+ * file the fence hides and have that handed to the share's group. Two
+ * roads would: a folder swapped for a link between its listing and the
+ * walk into it, and a second name of the file laid under the
+ * attachments. So the open file's own place is read, from the link the
+ * kernel keeps for it or else by the path's real path held against the
+ * open file, and it must lie under the attachments' own real path, read
+ * once as the walk starts; and a file with more than one name is left
+ * as it is. Each file so left is said, with why.
  */
 
 import {
@@ -34,7 +46,10 @@ import {
 	lstatSync,
 	openSync,
 	readdirSync,
+	readlinkSync,
+	realpathSync,
 	type Stats,
+	statSync,
 } from "node:fs";
 import { join } from "node:path";
 
@@ -60,38 +75,71 @@ const FILE_BITS = 0o777;
 /** How deep below the attachments the walk goes, a bound on a loop. */
 const DEEPEST = 16;
 
+/** Why a file under the attachments was left as it is. */
+export type LeftBecause =
+	| "it lies outside the attachments"
+	| "it has another name";
+
+/** How the walk lists a folder, and whom it tells what it left. */
+export interface GroupReadWalk {
+	/** The names `dir` holds; a test swaps a folder as it is listed. */
+	readonly list?: (dir: string) => string[];
+	/** Told each file the group can't read that was left so, and why. */
+	readonly left?: (path: string, why: LeftBecause) => void;
+}
+
 /** The folder a shared attachments folder is, as far as this cares. */
 interface Shared {
 	readonly owner: number;
 	readonly group: number;
+	/** The attachments' own real path, which every change lies under. */
+	readonly root: string;
+	readonly list: (dir: string) => string[];
+	readonly left: (path: string, why: LeftBecause) => void;
 }
 
 /**
  * Give the group of the folder `attachments` its read of every file and
  * folder below it that this account owns and the group can't read, and
  * say how many were changed. Nothing where the folder isn't shared by
- * group, isn't a folder or isn't there.
+ * group, isn't a folder or isn't there. `walk` is told what was left.
  */
-export function giveTheGroupItsRead(attachments: string): number {
+export function giveTheGroupItsRead(
+	attachments: string,
+	walk: GroupReadWalk = {},
+): number {
 	const owner = process.getuid?.();
 	if (owner === undefined) return 0;
 	let folder: Stats;
+	let root: string;
 	try {
 		folder = lstatSync(attachments);
+		root = realpathSync(attachments);
 	} catch {
 		// No attachments, so nothing for a group to read.
 		return 0;
 	}
 	const shared =
 		folder.isDirectory() && (folder.mode & SHARED_BY_GROUP) === SHARED_BY_GROUP;
-	return shared ? givenBelow(attachments, { owner, group: folder.gid }, 0) : 0;
+	if (!shared) return 0;
+	return givenBelow(
+		attachments,
+		{
+			owner,
+			group: folder.gid,
+			root,
+			list: walk.list ?? ((dir) => readdirSync(dir)),
+			left: walk.left ?? (() => undefined),
+		},
+		0,
+	);
 }
 
 /** Give the group its read of what `dir` holds, and say how many changed. */
 function givenBelow(dir: string, shared: Shared, depth: number): number {
 	let names: string[];
 	try {
-		names = readdirSync(dir);
+		names = shared.list(dir);
 	} catch {
 		// A folder that went, or that this account can't list, holds
 		// nothing this can change.
@@ -141,9 +189,50 @@ function wantedOf(
 }
 
 /**
+ * Where the open file `fd` itself lies, whatever `path` it was opened
+ * by: the link the kernel keeps for an open file where it keeps one,
+ * else the path's real path, when that is still the file that is open.
+ * Nothing where neither says.
+ */
+function placeOf(fd: number, path: string, open: Stats): string | undefined {
+	try {
+		const kept = readlinkSync(`/proc/self/fd/${fd}`);
+		if (kept.startsWith("/")) return kept;
+	} catch {
+		// No such link off Linux, or a /proc this can't read: ask the path.
+	}
+	try {
+		const real = realpathSync(path);
+		const there = statSync(real);
+		return there.ino === open.ino && there.dev === open.dev ? real : undefined;
+	} catch {
+		// Gone, or swapped again: nothing says where the open file lies.
+		return undefined;
+	}
+}
+
+/**
+ * Why the open file `fd`, opened by `path`, is left as it is: it lies
+ * outside `root`, or can't be shown to lie in it, or it is a file with
+ * another name, which may lie anywhere. Nothing where it may be changed.
+ */
+function leftBecause(
+	fd: number,
+	path: string,
+	open: Stats,
+	root: string,
+): LeftBecause | undefined {
+	if (!placeOf(fd, path, open)?.startsWith(`${root}/`)) {
+		return "it lies outside the attachments";
+	}
+	return open.isFile() && open.nlink > 1 ? "it has another name" : undefined;
+}
+
+/**
  * Put the file or folder at `path`, last seen as `seen`, in the shared
  * folder's group with `bits` added to its mode, through the file itself
- * and only if it is still what was seen. Whether it was changed.
+ * and only if it is still what was seen, lies under the attachments and
+ * has no other name. Whether it was changed.
  */
 function widened(
 	path: string,
@@ -167,6 +256,11 @@ function widened(
 		const open = fstatSync(fd);
 		if (open.ino !== seen.ino || open.dev !== seen.dev) return false;
 		if (open.uid !== shared.owner) return false;
+		const why = leftBecause(fd, path, open, shared.root);
+		if (why !== undefined) {
+			shared.left(path, why);
+			return false;
+		}
 		if (open.gid !== shared.group) fchownSync(fd, open.uid, shared.group);
 		const kept = open.isDirectory() ? FOLDER_BITS : FILE_BITS;
 		fchmodSync(fd, (open.mode & kept) | bits);
