@@ -815,6 +815,13 @@ areas sharing one would hide one from a reader:
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in
   the log only where its line is kept.
+- `arrival_kept.rs`: the word a node says on a carry's arrival it
+  relays, that it kept the carry. What a node says afar is what its
+  own record of carries reads, never what the ask said. The node an
+  arrival is relayed to keeps it on its book's line only of a
+  carry's arrival from the machine relaying it, asked by the end
+  holding its claim on that machine over a link a key proved. On the
+  wire it is said only where it is so.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty

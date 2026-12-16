@@ -26789,6 +26789,8 @@ mod tests {
     mod no_starter;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And that a relaying node kept an arrival's carry, said and kept.
+    mod arrival_kept;
     // And a quest's own trees arriving where all the sessions are held.
     mod trees_laid;
     // And those trees where no start their carry asked before began.
