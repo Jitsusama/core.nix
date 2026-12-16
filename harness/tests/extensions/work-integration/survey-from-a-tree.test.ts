@@ -84,7 +84,10 @@ describe("reclaim, asked from a worktree beside the main checkout", () => {
 			].join("\n"),
 		);
 		expect(answer.details).toEqual({ ok: true, reclaimed: 0, setAside: 0 });
-		expect(existsSync(join(checkout(), "README.md"))).toBe(true);
+		expect(
+			existsSync(join(checkout(), "README.md")),
+			"the main checkout's files are kept",
+		).toBe(true);
 	});
 
 	it("takes the tree nothing holds, and leaves the main checkout and the tree asked from", async () => {
@@ -99,7 +102,13 @@ describe("reclaim, asked from a worktree beside the main checkout", () => {
 		expect(answer.text).not.toContain(displayPath(checkout()));
 		expect(answer.details).toEqual({ ok: true, reclaimed: 1, setAside: 0 });
 		expect(existsSync(spare), `${spare} is taken back`).toBe(false);
-		expect(existsSync(join(checkout(), "README.md"))).toBe(true);
-		expect(existsSync(join(stood, "README.md"))).toBe(true);
+		expect(
+			existsSync(join(checkout(), "README.md")),
+			"the main checkout's files are kept",
+		).toBe(true);
+		expect(
+			existsSync(join(stood, "README.md")),
+			"the files of the tree asked from are kept",
+		).toBe(true);
 	});
 });
