@@ -22,7 +22,9 @@
 # whatever gap, clock set back or count it can't read lies between
 # them, so the green after it is built; one that
 # fails, or whose daemon stops answering after a switch began, is asked
-# once more, then kept and told; a file named held holds every look,
+# once more, then kept and told, and told a second time after the
+# node's read where the first telling failed and that read didn't
+# leave the node silent and untold; a file named held holds every look,
 # and the ask of one it was laid under, and is one line of the record;
 # a green behind what it asked for isn't built; the build's cache is
 # made anew once it is as old as words are kept; and it can't tell,
@@ -153,15 +155,21 @@ stand_in sleep "
 stand_in tell "cat >${world}/told"
 # The limit a command is given is kept apart from the calls, which count
 # the command itself, and the command is run with none. One kept in the
-# look's own process group says so after its words.
+# look's own process group says so after its words, and so does one
+# killed where it outlasts its limit, with the seconds it is left.
 cat >"${bin}/timeout" <<EOF
 #!${BASH}
 group=""
+killed=""
 if [ "\$1" = --foreground ]; then
   group=" in its group"
   shift
 fi
-echo "\$1 \$2 \$3\${group}" >>"${world}/limits"
+if [ "\$1" = -k ]; then
+  killed=", killed \$2 s on"
+  shift 2
+fi
+echo "\$1 \$2 \$3\${group}\${killed}" >>"${world}/limits"
 shift
 exec "\$@"
 EOF
@@ -228,6 +236,8 @@ fresh() {
   echo 60 >"${world}/memory"
   echo 1 >"${world}/cargo"
   echo 600 >"${world}/idle"
+  echo 99 >"${world}/answers-at"
+  echo 4 >"${world}/answers-ends"
   # The seconds a look is given to wait for someone to leave the Mac.
   given=0
 }
@@ -593,7 +603,21 @@ fresh "${one}"
 echo 101 >"${world}/nix"
 stand_in tell "exit 3"
 look "a red whose first try fails" 0 "is built once more" "${bin}/tell"
-look "a telling that fails" 0 "the telling ended 3" "${bin}/tell"
+look "a telling that fails" 0 "the telling ended 3, so it is told nowhere but here" "${bin}/tell"
+# One stopped at its limit ends as timeout has it end, and may have
+# sent its message first, so it isn't said to be told nowhere: as a
+# likeness, since the stand-in here ends so by itself.
+for stopped in 124 137; do
+  fresh "${one}"
+  echo 101 >"${world}/nix"
+  stand_in tell "cat >/dev/null; exit ${stopped}"
+  look "a red before a telling that ends ${stopped}" 0 "is built once more" "${bin}/tell"
+  hung="the telling, as one stopped at its 60 s does, ended ${stopped}, so it may be told"
+  look "a telling that ended as one stopped at its limit, ${stopped}" 0 \
+    "${hung} nowhere but here; its answer is in ${state}/logs/${one}.tell.log" "${bin}/tell"
+  [[ $(<"${world}/said") != *"so it is told nowhere"* ]] ||
+    fail "a telling that ended ${stopped} was said told nowhere: $(<"${world}/said")"
+done
 # What a telling answers is kept, since one may end well having sent
 # nothing.
 fresh "${one}"
@@ -941,18 +965,41 @@ holds "its count starts at nothing" "${counted:-none}" 1
 # goes through that node: so where a command follows a word of two
 # dashes past the telling's, it reads whether the node answers, and
 # what it found is kept in the record beside the ask. The stand-in
-# keeps what the look had kept of its ask as each read began.
+# keeps what the look had kept of its ask as each read began: an ask
+# that went through, one given up and whether that was told yet, or
+# said in the look's own words where it wasn't, one that failed, one
+# put off, or nothing. A node answers from the read a case names, and until then
+# the read ends as the case names.
 stand_in answers "
 echo read >>${world}/reads
 if [ -e ${state}/asked ] && grep -qF '\"step\":\"asked\"' ${state}/record.jsonl; then
   echo asked >>${world}/kept-at-the-read
+elif grep -qF '\"step\":\"refused\"' ${state}/record.jsonl 2>/dev/null; then
+  if grep -qF 'stays where it is' ${world}/told 2>/dev/null; then
+    echo given-up-and-told >>${world}/kept-at-the-read
+  elif grep -qF 'stays where it is' ${world}/said 2>/dev/null; then
+    echo given-up-and-said >>${world}/kept-at-the-read
+  else
+    echo given-up >>${world}/kept-at-the-read
+  fi
+elif [ -e ${state}/refused ]; then
+  echo failed >>${world}/kept-at-the-read
+elif [ -e ${state}/put-off ]; then
+  echo put-off >>${world}/kept-at-the-read
 else
-  echo unasked >>${world}/kept-at-the-read
+  echo nothing >>${world}/kept-at-the-read
 fi
 [ \"\$(wc -l <${world}/reads)\" -ge \"\$(cat ${world}/answers-at)\" ] || {
   echo no node answers at read \$(wc -l <${world}/reads) >&2
-  exit 4
+  exit \"\$(cat ${world}/answers-ends)\"
 }"
+# What the look had kept as its last read began.
+kept_at_the_read() {
+  local case=$1 want=$2 kept
+  kept=$(tail -n 1 "${world}/kept-at-the-read" 2>/dev/null) || true
+  [[ ${kept} == "${want}" ]] ||
+    fail "${case}: as the node was read the look had kept ${kept:-no read}, wanted ${want}"
+}
 fresh "${one}"
 echo 1 >"${world}/answers-at"
 went="the ask for ${one} went through"
@@ -960,13 +1007,17 @@ look "a node that answers after an ask" 0 "the node answers after ${went}" \
   "${bin}/tell" -- "${bin}/answers" --realm work machines
 calls "the node is read once, with the words given" "answers --realm work machines" 1
 limits "the read is given twenty seconds" "20 ${bin}/answers --realm" 1
+# One that doesn't end when it is told to would hold every look after
+# it, so it is killed five seconds on.
+limits "and is killed five seconds on where it outlasts them" \
+  "20 ${bin}/answers --realm, killed 5 s on" 1
 recorded "the read is kept beside the ask" \
   "\"sha\":\"${one}\",\"answers\":true,\"rc\":0,\"reads\":1}" 1
-recorded "as a step of its own name" "{\"step\":\"read\"," 1
+recorded "as a step of its own name, saying it came after an ask that went through" \
+  "{\"step\":\"read\",\"after\":\"asked\"," 1
 # A look stopped while it reads has its ask kept already, so the next
 # asks for nothing twice.
-[[ $(<"${world}/kept-at-the-read") == asked ]] ||
-  fail "the node was read before the ask was kept: $(<"${world}/kept-at-the-read")"
+kept_at_the_read "a node read after an ask" asked
 [ ! -e "${world}/told" ] || fail "a node that answers was told: $(<"${world}/told")"
 # A node the switch started takes some seconds to answer, so it is
 # read again, ten seconds apart.
@@ -986,10 +1037,15 @@ fresh "${one}"
 echo 99 >"${world}/answers-at"
 silent="the node doesn't answer after ${went}: the command that reads it ended 4"
 silent+=" at the last of 7 reads, 10 s apart; its words are kept in"
-silent+=" ${state}/logs/${one}.read.log"
+silent+=" ${state}/logs/${one}.read.log until this commit's next read"
 look "a node that doesn't answer" 0 "${silent}" "${bin}/tell" -- "${bin}/answers"
 calls "it waited ten seconds six times" "sleep 10" 6
 limits "each read is given twenty seconds" "20 ${bin}/answers" 7
+# The telling of it goes through the node that didn't answer, so it
+# is killed where it outlasts its minute as a read is. The stand-in
+# keeps a command's first two words, and a telling here has one.
+limits "its telling is killed five seconds past its minute" \
+  "60 ${bin}/tell , killed 5 s on" 1
 recorded "is kept as one that doesn't" \
   "\"sha\":\"${one}\",\"answers\":false,\"rc\":4,\"reads\":7}" 1
 recorded "as a step of its own name" "{\"step\":\"read\"," 1
@@ -1001,6 +1057,18 @@ recorded "as a step of its own name" "{\"step\":\"read\"," 1
   fail "the answer to the read's telling wasn't kept under its own name"
 look "and its commit" 0 "" "${bin}/tell" -- "${bin}/answers"
 calls "is asked for no more" "update-to-main ask" 1
+# One stopped at its limit ends as timeout has it end, when told to
+# (124) or killed (137), which is said apart from one that refuses:
+# as a likeness, since the stand-in here ends so by itself, as a
+# command may.
+for stopped in 124 137; do
+  fresh "${one}"
+  echo "${stopped}" >"${world}/answers-ends"
+  hangs="the node doesn't answer after ${went}: the command that reads it, as one stopped"
+  hangs+=" at its 20 s does, ended ${stopped} at the last of 7 reads"
+  look "a read that ended as one stopped at its limit, ${stopped}" 0 "${hangs}" \
+    "${bin}/tell" -- "${bin}/answers"
+done
 # The read needs no telling before it.
 fresh "${one}"
 look "a read with nobody to tell" 0 "the node doesn't answer after ${went}" \
@@ -1015,29 +1083,55 @@ look "a read that can't be run" 0 "${unread} at the last of 7 reads" \
 recorded "is kept with that ending" "\"answers\":false,\"rc\":127,\"reads\":7}" 1
 [[ $(<"${world}/told") == "${unread}"* ]] ||
   fail "a read that couldn't be run wasn't told as one: $(<"${world}/told")"
-# An ask refused began no switch, so it moved no node and none is
-# read.
+# Nor did one the shell found and couldn't run.
 fresh "${one}"
-echo 77 >"${world}/asks"
-look "an ask refused, with a read given" 0 "update-to-main ended 77 ${no_switch}" \
-  "${bin}/tell" -- "${bin}/answers"
-calls "reads no node" "answers" 0
+: >"${bin}/not-a-command"
+unread="the node is unread after ${went}: the command that reads it couldn't be run, ended 126"
+look "a read that is no command" 0 "${unread} at the last of 7 reads" \
+  "${bin}/tell" -- "${bin}/not-a-command"
+# An ask that said no switch moved no node, so none is read, however
+# it ended: refused, failed or unanswered.
+for ends in 77 1 69; do
+  fresh "${one}"
+  echo "${ends}" >"${world}/asks"
+  look "an ask that ended ${ends} and said no switch, with a read given" 0 \
+    "update-to-main ended ${ends} asked for node-core at what passed here" \
+    "${bin}/tell" -- "${bin}/answers"
+  calls "reads no node after an ask that ended ${ends}" "answers" 0
+done
 # A switch that began and failed started the node again, twice, so
-# the node is read after it too, with no ask kept, and the commit is
-# asked for once more as before.
+# the node is read after an ask that said it was switching and ended
+# badly, and the commit is asked for once more as before. The read may
+# take minutes, so the failure is kept before it: a look stopped while
+# it reads would else ask as if for the first time.
 fresh "${one}"
 echo 1 >"${world}/asks"
 : >"${world}/switches"
 echo 1 >"${world}/answers-at"
-began="a switch for ${one} began and its ask ended 1"
-look "a switch that began and failed, with a read given" 0 "the node answers after ${began}" \
+began="update-to-main said it was switching and its ask for ${one} ended 1"
+look "a switch that failed, with a read given" 0 "the node answers after ${began}" \
   "${bin}/tell" -- "${bin}/answers"
 calls "reads the node" "answers" 1
 recorded "and keeps what it found" "\"sha\":\"${one}\",\"answers\":true,\"rc\":0,\"reads\":1}" 1
-[[ $(<"${world}/kept-at-the-read") == unasked ]] ||
-  fail "a switch that failed was kept as an ask that went through"
+recorded "saying it came after a switch" "{\"step\":\"read\",\"after\":\"switching\"," 1
+kept_at_the_read "a node read after a switch that failed" failed
 [[ $(<"${world}/said") == *"and is asked once more"* ]] ||
   fail "a switch that failed wasn't left to be asked once more: $(<"${world}/said")"
+# An ask put off that had said it was switching, which update-to-main
+# doesn't write, is read after too, once what it put off is kept.
+fresh "${one}"
+echo 77 >"${world}/asks"
+: >"${world}/switches"
+echo 1 >"${world}/answers-at"
+look "an ask refused that said it was switching" 0 \
+  "update-to-main ended 77 asked for node-core at what passed here, having said it was switching" \
+  "${bin}/tell" -- "${bin}/answers"
+calls "reads the node" "answers" 1
+kept_at_the_read "a node read after an ask put off" put-off
+# One look doesn't say both that a switch was said and that none
+# began.
+[[ $(<"${world}/said") != *"with no switch begun"* ]] ||
+  fail "an ask that said it was switching was said to have begun no switch: $(<"${world}/said")"
 # Where the node then doesn't answer, that is told under its own
 # name, apart from what is told of the ask at its second failing.
 fresh "${one}"
@@ -1050,8 +1144,193 @@ look "a switch that failed and left no node" 0 "the node doesn't answer after ${
   fail "a node silent after a switch that failed wasn't told: $(<"${world}/told")"
 look "and failed again" 0 "at its second ask for node-core at ${one}" \
   "${bin}/tell" -- "${bin}/answers"
+# The giving up is told before the read, which may take minutes: a
+# look stopped in it has then told what no later look would.
+kept_at_the_read "a node read after a switch that failed twice" given-up-and-told
+recorded "each failed switch has a read of its own" "\"after\":\"switching\"," 2
 [ -e "${state}/logs/${one}.read.tell.log" ] && [ -e "${state}/logs/${one}.tell.log" ] ||
   fail "the read's telling and the ask's weren't kept apart"
+# With nobody to tell, the giving up is in the look's own words by
+# the time the node is read, which is all a look stopped there leaves.
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 1 >"${world}/answers-at"
+look "a switch that failed, with nobody to tell" 0 "and is asked once more" -- "${bin}/answers"
+look "and failed again" 0 "at its second ask for node-core at ${one}" -- "${bin}/answers"
+kept_at_the_read "a node read after a giving up nobody is told" given-up-and-said
+# An ask put off for a whole pace that had said it was switching is
+# given up in those words, kept as one whose switch began, told once
+# and read after.
+fresh "${one}"
+echo 77 >"${world}/asks"
+: >"${world}/switches"
+echo 1 >"${world}/answers-at"
+look "an ask refused that said it was switching, to be given up" 0 \
+  "having said it was switching" "${bin}/tell" -- "${bin}/answers"
+put_off_ago "${one}" 18060 3540
+given_up="update-to-main ended 77 having said it was switching, and its asks put off so far"
+given_up+=" have counted 21600 s"
+look "is given up as one that said so" 0 "${given_up}" "${bin}/tell" -- "${bin}/answers"
+recorded "and kept as one whose switch began" "\"rc\":77,\"switch_began\":true}" 1
+[[ $(<"${world}/said") != *"with no switch begun"* ]] ||
+  fail "an ask given up that said it was switching was said to have begun none: $(<"${world}/said")"
+kept_at_the_read "a node read after an ask put off for a whole pace" given-up-and-told
+limits "a giving up whose telling ended well is told once" "60 ${bin}/tell , killed 5 s on" 1
+# The giving up is told through a node the failed switch had just
+# started again, which may not answer yet, and no later look tells
+# it: so a telling that didn't end well is made once more after the
+# read, which waited for that node, where the read found it
+# answering. The stand-in ends as the case names until the second
+# look's read was made, and what it answers each time is kept apart:
+# the look has said by then where the first answer is.
+retold() {
+  stand_in tell "
+[ \"\$(wc -l <${world}/reads)\" -ge 2 ] || {
+  cat >/dev/null
+  echo no node yet
+  exit $1
+}
+echo sent
+cat >${world}/told"
+  fresh "${one}"
+  echo 1 >"${world}/asks"
+  : >"${world}/switches"
+  echo 1 >"${world}/answers-at"
+  look "a switch that failed, before a telling that ends $1" 0 "and is asked once more" \
+    "${bin}/tell" -- "${bin}/answers"
+  look "a giving up whose telling ended $1" 0 \
+    "the node answers since that telling ended $1, so it is told once more$2" \
+    "${bin}/tell" -- "${bin}/answers"
+  limits "is told a second time" "60 ${bin}/tell , killed 5 s on" 2
+  grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
+    fail "a giving up told again after the read wasn't told: $(<"${world}/told")"
+  kept_at_the_read "the read between the two tellings" given-up-and-said
+  [[ $(<"${state}/logs/${one}.tell.log") == "no node yet" ]] ||
+    fail "the first telling's answer wasn't kept: $(<"${state}/logs/${one}.tell.log")"
+  [[ $(<"${state}/logs/${one}.again.tell.log") == sent ]] ||
+    fail "the second telling's answer wasn't kept apart from the first's"
+  grep -qF "that second telling ended well; its answer is in ${state}/logs/${one}.again.tell.log" \
+    "${world}/said" || fail "a second telling that ended well wasn't said: $(<"${world}/said")"
+  # Whoever is told can't else tell a second telling from another
+  # giving up.
+  [[ $(<"${world}/told") == "told a second time, the first telling having ended $1: update-"* ]] ||
+    fail "a second telling didn't say that it is one: $(<"${world}/told")"
+}
+retold 3 ""
+[[ $(<"${world}/said") != *"told twice"* ]] ||
+  fail "a telling that failed was said as one that may be told twice: $(<"${world}/said")"
+# One stopped at its limit may have been sent, and is told again all
+# the same: twice is said, and is better than not at all.
+retold 124 ", and may so be told twice"
+retold 137 ", and may so be told twice"
+# A second telling that fails too is the last: the giving up is then
+# in the record and the log alone, and the look ends well.
+stand_in tell "cat >/dev/null; exit 3"
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 1 >"${world}/answers-at"
+look "a switch that failed, before two tellings that fail" 0 "and is asked once more" \
+  "${bin}/tell" -- "${bin}/answers"
+nowhere="the telling ended 3, so it is told nowhere but here; its answer is in ${state}/logs"
+look "a giving up neither telling of which went through" 0 "${nowhere}/${one}.again" \
+  "${bin}/tell" -- "${bin}/answers"
+limits "is told twice and no more" "60 ${bin}/tell , killed 5 s on" 2
+lines "each telling said as failed" "${world}/said" "so it is told nowhere but here" 2
+[[ $(<"${world}/said") != *"second telling ended well"* ]] ||
+  fail "a second telling that failed was said to have ended well: $(<"${world}/said")"
+recorded "and the giving up is in the record" "\"step\":\"refused\"" 1
+# Through a node the read found silent, and couldn't tell so either,
+# a second telling would only fail again, a minute on: so none is
+# made.
+stand_in tell "cat >/dev/null; exit 3"
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 99 >"${world}/answers-at"
+look "a switch that failed and left no node, before tellings that fail" 0 \
+  "and is asked once more" "${bin}/tell" -- "${bin}/answers"
+look "a giving up told through a node that stays silent" 0 "the node doesn't answer after" \
+  "${bin}/tell" -- "${bin}/answers"
+[[ $(<"${world}/said") != *"told once more"* ]] ||
+  fail "a giving up was told again through a node read as silent: $(<"${world}/said")"
+[ ! -e "${state}/logs/${one}.again.tell.log" ] ||
+  fail "a second telling was made through a node read as silent"
+limits "so each look tells its read and the second its giving up" "60 ${bin}/tell" 3
+# But a node that took what was told of its read takes a telling,
+# however the read ended, and a read that couldn't be run found no
+# node silent: after either the giving up is told once more. The
+# stand-in fails the giving up's first telling alone.
+stand_in tell "
+read -r first
+case \"\${first}\" in
+update-to-main*) exit 3 ;;
+*) echo \"\${first}\" >>${world}/told ;;
+esac"
+for ends in 4 126; do
+  fresh "${one}"
+  echo 1 >"${world}/asks"
+  : >"${world}/switches"
+  echo 99 >"${world}/answers-at"
+  echo "${ends}" >"${world}/answers-ends"
+  look "a switch that failed, before reads that end ${ends}" 0 "and is asked once more" \
+    "${bin}/tell" -- "${bin}/answers"
+  case "${ends}" in
+  126) took="the node couldn't be read, so wasn't found silent," ;;
+  *) took="the node took what was told of its read" ;;
+  esac
+  look "a giving up told again after reads that ended ${ends}" 0 \
+    "${took} since that telling ended 3, so it is told once more" \
+    "${bin}/tell" -- "${bin}/answers"
+  lines "is told a second time" "${world}/told" \
+    "told a second time, the first telling having ended 3: update-to-main" 1
+  [ -e "${state}/logs/${one}.again.tell.log" ] ||
+    fail "a second telling after reads that ended ${ends} kept no answer"
+done
+# And one whose first telling ended well isn't told again, though
+# the telling after it, of a read that couldn't be run, failed: a
+# look that went by how its last telling ended would tell it twice.
+# A second telling's answer left by an earlier giving up of the
+# commit would read as this one's, so it is removed.
+stand_in tell "
+read -r first
+case \"\${first}\" in
+'the node is unread'*) exit 3 ;;
+*) echo \"\${first}\" >${world}/told ;;
+esac"
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+echo 99 >"${world}/answers-at"
+echo 126 >"${world}/answers-ends"
+look "a switch that failed, the read unrun and its telling failing" 0 \
+  "and is asked once more" "${bin}/tell" -- "${bin}/answers"
+echo "an earlier giving up's" >"${state}/logs/${one}.again.tell.log"
+look "a giving up told well before a read's telling that fails" 0 "${nowhere}/${one}.read" \
+  "${bin}/tell" -- "${bin}/answers"
+grep -qF "so this Mac's node stays where it is until a newer green passes" "${world}/told" ||
+  fail "a giving up told well before its read wasn't told: $(<"${world}/told")"
+[ ! -e "${state}/logs/${one}.again.tell.log" ] ||
+  fail "a giving up whose telling ended well was told again, or kept an earlier second answer"
+# Where nothing reads the node nothing waited for it, and where no
+# switch began no node was started, so neither is told again.
+stand_in tell "cat >/dev/null; exit 3"
+fresh "${one}"
+echo 1 >"${world}/asks"
+: >"${world}/switches"
+look "a switch that failed, nothing reading the node" 0 "and is asked once more" "${bin}/tell"
+look "and failed again" 0 "the telling ended 3" "${bin}/tell"
+limits "its giving up is told once" "60 ${bin}/tell" 1
+fresh "${one}"
+echo 77 >"${world}/asks"
+look "an ask refused, before a telling that fails" 0 "with no switch begun" \
+  "${bin}/tell" -- "${bin}/answers"
+put_off_ago "${one}" 18060 3540
+look "is given up with no switch begun" 0 "the telling ended 3" "${bin}/tell" -- "${bin}/answers"
+limits "and told once" "60 ${bin}/tell" 1
+calls "with no node read" "answers" 0
+stand_in tell "cat >${world}/told"
 
 # A green behind the commit it asked for is the ref set back.
 fresh "${one}"

@@ -13,6 +13,21 @@
  * So a longer log gets a longer wait, and a share that stopped is
  * waited on as long as one that is slow: a file lands whole or not at
  * all, so nothing tells the two apart.
+ *
+ * The archive of a hypha's scratch is waited for so only while the
+ * session's file or a tree's is still to come. Once those are whole
+ * it is given {@link SCRATCH_ALONE_WAIT_MS}, or twice what its bytes
+ * would take at the pace the others were seen to come at where that
+ * is longer, and the arrival comes on without it, told its size: a
+ * session runs without its scratch, a share that holds a file back
+ * says so nowhere, and an arrival once waited hours on an archive
+ * that never came. A share sends several files at once, so the pace
+ * of a log that came says how far its archive has got. What that
+ * costs: an arrival that saw no other file come since it read the
+ * done file has no pace to read, as one begun after they crossed or
+ * one whose done file stopped reading and read again, and gives the
+ * archive its minute alone; one still crossing a slow share then is
+ * left, and nothing lays an archive that comes later.
  */
 
 import { ARRIVAL_WAIT_MS } from "./carried-join.ts";
@@ -55,6 +70,21 @@ const LONGEST_WAIT_MS = 4 * 60 * 60_000;
 const MOST_SHARED_BYTES = 4096 * MIB;
 
 /**
+ * How long the archive of a scratch is given once it is all an
+ * arrival lacks, from when the last other file came, at the least. On
+ * 16 December a 148 MiB archive lay where it was going 4.3 seconds
+ * after its done file was written.
+ */
+const SCRATCH_ALONE_WAIT_MS = 60_000;
+
+/**
+ * How many times over the archive of a scratch is given what its
+ * bytes would take at the pace the other files were seen to come at:
+ * a share sends files side by side, each at a part of its link.
+ */
+const PACE_TIMES = 2;
+
+/**
  * How long `bytes` are given to cross, at the slowest: no longer than
  * the most a shared folder holds would be, whatever is claimed.
  */
@@ -80,9 +110,10 @@ export function namedIn(handover: Handover): string[] {
 
 /**
  * Whether the archive of its quest's scratch is all an arrival by
- * `handover` still lacks, of the files `lacking`. Its wait is the
- * same as any file's, but a session comes whole without its scratch,
- * told so, where its log and trees would stop it.
+ * `handover` still lacks, of the files `lacking`. A session comes
+ * whole without its scratch, told so, where its log and trees would
+ * stop it, so the archive alone is waited for by {@link waitsUntil}'s
+ * shorter rule.
  */
 export function lacksScratchAlone(
 	handover: Handover,
@@ -112,14 +143,18 @@ export function owedFor(
 export interface Waited {
 	/** When it began to wait, in epoch milliseconds. */
 	readonly start: number;
+	/** When its done file was last read anew, its start where not said. */
+	readonly known?: number;
 	/** When its done file was first read, or a file it names last came. */
 	readonly came: number;
-	/** The least it waits from its start, whatever it lacks. */
+	/** The least it waits from its start, unless the archive of its scratch is all it lacks. */
 	readonly least: number;
 	/** The bytes still to come, none where its done file sizes none. */
 	readonly owed: number;
 	/** The most bytes it lacked at any look so far. */
 	readonly most: number;
+	/** Whether the archive of its scratch is all it lacks. */
+	readonly alone?: boolean;
 }
 
 /**
@@ -128,13 +163,27 @@ export interface Waited {
  * still to come were given. The longest is {@link LONGEST_WAIT_MS}, or
  * the time all it lacked at first was given where that is longer: a
  * file as large as a share takes is given its whole crossing, and
- * files that keep coming are waited on no longer than that.
+ * files that keep coming are waited on no longer than that. Where
+ * the archive of its scratch is all it lacks, it gives up on that a
+ * minute after the last other file came; later only where it saw
+ * other files come, by twice what the archive's bytes take at their
+ * pace, and never later than its bytes are given at the slowest.
  */
 export function waitsUntil(waited: Waited): {
 	readonly until: number;
 	readonly longest: boolean;
 } {
 	const { start, came, least, owed, most } = waited;
+	if (waited.alone) {
+		const seen = most - owed;
+		const took = came - (waited.known ?? start);
+		const paced = seen > 0 ? (PACE_TIMES * owed * took) / seen : 0;
+		const given = Math.min(crossingTakes(owed), paced);
+		return {
+			until: came + Math.max(SCRATCH_ALONE_WAIT_MS, given),
+			longest: false,
+		};
+	}
 	const lacking = Math.max(
 		start + least,
 		came + STILL_WAIT_MS + crossingTakes(owed),
@@ -142,6 +191,21 @@ export function waitsUntil(waited: Waited): {
 	const cap =
 		start + Math.max(LONGEST_WAIT_MS, STILL_WAIT_MS + crossingTakes(most));
 	return { until: Math.min(cap, lacking), longest: cap < lacking };
+}
+
+/**
+ * Why the archive `name` of `handover` wasn't laid where it isn't
+ * beside its done file as the arrival lays it: the size its done
+ * file gives it, which is the leaving session's word, so the session
+ * knows what it lacks, and that one landing later stays unlaid.
+ */
+export function absentSaid(handover: Handover, name: string): string {
+	const bytes = sizeIn(handover, name);
+	const size =
+		bytes === undefined
+			? "of a size its done file doesn't say"
+			: `${bytes < MIB ? `${bytes} bytes` : `${(bytes / MIB).toFixed(1)} MiB`} by its done file`;
+	return `the archive isn't here, ${size}, and nothing lays one that comes later`;
 }
 
 /**

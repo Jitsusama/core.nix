@@ -49,6 +49,7 @@ import {
 	spawnedWords,
 } from "../../../lib/internal/quest/sessions/first-words.ts";
 import { deriveLiveness } from "../../../lib/internal/quest/sessions/session-liveness.ts";
+import { REACHED } from "../../../lib/internal/quest/sessions/spawn-started.ts";
 import { strictStartsIn } from "../../../lib/internal/sandbox/unfenced-folder.ts";
 import { hostHold } from "../../../lib/internal/session/host-holds.ts";
 import { uuidv7 } from "../../../lib/internal/session/uuidv7.ts";
@@ -207,9 +208,6 @@ function thenTheHost(result: QuestResult, failed: string): QuestResult {
 				guidance: `${result.guidance} ${failed}, and its pi host couldn't take it either.`,
 			};
 }
-
-/** How an answer says a session was reached where it already runs. */
-const REACHED: ReadonlySet<string> = new Set(["hosted", "running", "woken"]);
 
 /**
  * A spawn's answer saying the fence it runs in, which it told the node

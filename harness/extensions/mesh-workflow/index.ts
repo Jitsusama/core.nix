@@ -49,6 +49,11 @@ import { carriedTrust } from "../../lib/internal/session/carried-trust.ts";
 import { treeRecordDir } from "../../lib/internal/work-records.ts";
 import { nodeClaims } from "../../lib/mesh/gone-elsewhere.ts";
 import { isSubagent } from "../../lib/mesh/hand.ts";
+import {
+	REALM_BEARING,
+	realmBearingPlaces,
+	realmBearingReader,
+} from "../../lib/mesh/realm-bearing.ts";
 import { steerRoot } from "../../lib/mesh/steer-root.ts";
 import { waitingFolder } from "../../lib/mesh/waiting.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
@@ -61,6 +66,7 @@ import { dropEmptyMessages } from "../../lib/ui/no-empty-messages.ts";
 import { SETTLING, type Settling } from "./acts.ts";
 import { advisory, MESH_ADVISORY, personsPath } from "./delivery.ts";
 import { holdSessionLog } from "./held-log.ts";
+import { hearAgainSaid } from "./peer/again.ts";
 import { onBus } from "./peer/bus.ts";
 import { registerCommands } from "./peer/commands.ts";
 import { createHanding } from "./peer/handing.ts";
@@ -185,6 +191,14 @@ export function meshWorkflow(
 						workerSocket(env) !== undefined,
 					),
 		);
+		// The person's standing words to every session of the realm, from
+		// the one document its node keeps, whatever hypha a session extends
+		// or none (lib/mesh/realm-bearing.ts).
+		registerStandingContext(
+			pi,
+			REALM_BEARING,
+			realmBearingReader(realmBearingPlaces(env)),
+		);
 		const handing = createHanding(m);
 		const waits = createWaits(m);
 		m.atRunEnd.push(() => void waits.judgeOwn());
@@ -203,6 +217,9 @@ export function meshWorkflow(
 		});
 		onRuns(m, { ...handing, ...hearing, ...heavy, ...sensing });
 		onBus(m, handing);
+		// What its seat's follower answers an ask from outside to begin
+		// again goes to the cell that asked.
+		hearAgainSaid(m);
 		registerLocal(m, { ...waits, ...hearing });
 	};
 }

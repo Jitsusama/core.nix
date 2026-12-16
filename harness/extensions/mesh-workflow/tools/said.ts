@@ -38,7 +38,7 @@ export function personRead(
 	const read = `\`person\` was read as ${steward}, the person's steward`;
 	if (!own) return `${read}, which carries only what needs the person`;
 	const next = onARoom
-		? "as a look with choices (show_person)"
+		? "as a look with choices (show_person, loaded with tool_search)"
 		: "with mesh_wait";
 	return `${read}, which carries only what no session can put to the person itself. This one is with ${steward} now, so do not put it to the person again unless ${steward} sends it back. From here on an ask of your own goes to them in your own name, on a last line starting \`Needs you:\`, or ${next} where your run carries on or they are away`;
 }
