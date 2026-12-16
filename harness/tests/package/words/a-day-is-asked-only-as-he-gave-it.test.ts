@@ -5,14 +5,17 @@
  * The person, 16 December at 20:22Z: "dates should only be things
  * that I pass in, otherwise, work should be constantly moving towards
  * done. we need flow, not scheduling". The package read for every
- * place its words asked a session for a day found four: a hypha's
- * `due` and `eta` in the format skill and in the hypha tool's `find`,
- * which read as fields a session fills; the standing tool's guideline,
- * which told it to say when it waits on a time; and the nudge that
- * told a resting run to poll the clock. Each now says whose day it
- * is. The fields stay, since a date he gave needs somewhere to stand.
+ * place its words asked a session for a day found three it could
+ * mend: a hypha's `due` and `eta` in the format skill, which read as
+ * fields a session fills; the standing tool's guideline, which told
+ * it to say when it waits on a time; and the nudge that told a
+ * resting run to poll the clock. Each now says whose day it is. The
+ * fields stay, since a date he gave needs somewhere to stand. The
+ * hypha tool's `find` names the two fields and says no more of them:
+ * its declaration is held to a count of characters that the words
+ * would pass.
  *
- * They are in four files that no one change's tests reach together,
+ * They are in three files that no one change's tests reach together,
  * so they are held here, where every gate runs them.
  */
 
@@ -45,14 +48,6 @@ describe("a hypha's due and eta", () => {
 	it("are no day a session gives its own work, which the skill says instead", () => {
 		expect(skill).toContain(
 			"A session gives its work no day of its own: what is open is done now, waits on a named thing that is not the clock, is handed on or is dropped.",
-		);
-	});
-
-	it("are said the same way where the hypha tool finds by them", () => {
-		expect(
-			lineWith("extensions/quest-workflow/wiring/parameters.ts", "due or eta"),
-		).toContain(
-			"due or eta (each a date the person passed in, never a session's own).",
 		);
 	});
 });
