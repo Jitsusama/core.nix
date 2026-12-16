@@ -562,6 +562,11 @@ impl<S: Store> Present<'_, S> {
         // Woken and kept as its program says it, it is none kept for a
         // park: a mark spent before this left a park no node took up.
         stands::unmark(wake.as_deref(), &session);
+        // Kept in its hold as it begins, it is that hold's own from
+        // here, so its naming itself again before a look marks none.
+        if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
+            self.shared.in_holds.said(wake, &session, &body);
+        }
         if let Some(was) = was.filter(|was| was.session != session) {
             self.lets_go_of(&was.session);
         }
