@@ -3556,6 +3556,38 @@ provider's promise, never a fact about a machine: it only decides
 whether one is worth making, and once made, the machine's own node says
 what it is.
 
+No request asks a program what it rents: the command does, of each
+program it is given as `balance --provider PROGRAM`, once an hour by
+the unit of the machine that asks its providers, as `PROGRAM list`.
+The program writes one JSON line a machine it rents, whoever made it,
+and ends within 60 seconds: `{"machine", "state", "asker"}`, among
+whatever else it says of a machine in its own words, which is passed
+over. The `machine` is the name its node says for itself; a `state`
+of `stopped` is a machine that rents its disks and no cores, and any
+other is read as running, since one being made or on its way down is
+paid for as one that runs; `asker` is who asked for it, where the
+program can say. A program that can't say every machine fails and
+says none, since a list cut short would read as machines gone. What
+it lists is laid against three lists the machine keeps: the makes its
+book holds that no release let go, of every realm's node there; the
+machines named for agents beside that book; and the machines its
+node answers `"Machines"` with. A machine that runs and that none of
+them names is `running_on_no_list`, with the time it was first read
+so; one that runs and that a list names, which the node holds stopped
+or out of reach or doesn't list, is `running_unlinked`; a stopped one
+no list names is `stopped_on_no_list`; and one the node holds as
+running that a program lists as stopped, or that a make holds and no
+program lists, is `listed_not_running`. Beside them stand
+`provider_running`, how many the programs list as running, and
+`book_running`, how many of the machines a program lists or a make
+holds the node holds as running. It is kept whole as `unlisted.json`
+in the state folder's `balance`, and each read of the balance after,
+now or over hours, says it last, as `unlisted` in its JSON line, with
+the sentence that says it (`said`), whether it was read more than an
+hour and a half ago (`old`) and, for each machine two hours on no
+list, a `findings` line for whoever tells it. It stops and releases
+nothing.
+
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,

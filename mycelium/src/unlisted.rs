@@ -21,13 +21,21 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::Path;
+use std::process::Stdio;
+use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
+use crate::declared::controls_escaped;
 use crate::facts::{Readiness, Stopped};
 
 #[cfg(test)]
 mod tests;
+
+/// How long a program has to list what it rents: it asks its provider
+/// once, and one that ends that read at twenty seconds and kills it
+/// five on has ended by half this.
+const LISTED_WITHIN: Duration = Duration::from_secs(60);
 
 /// The file in the balance folder holding what was last found, whole.
 pub const FILE: &str = "unlisted.json";
@@ -40,6 +48,10 @@ pub const FINDING_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_hours
 /// hour and a half, so one read missed, as a unit that rests on
 /// battery misses them, is said.
 pub const OLD_AFTER: jiff::SignedDuration = jiff::SignedDuration::from_mins(90);
+
+/// How many machines of one kind a sentence names before it counts
+/// the rest: the record keeps every name.
+const NAMED_AT_MOST: usize = 4;
 
 /// One machine a provider's program lists.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -54,20 +66,54 @@ pub struct Rented {
     pub asker: Option<String>,
 }
 
+/// One line of what a program lists: the keys read here, among
+/// whatever else the program says of a machine in its own words.
+#[derive(Deserialize)]
+struct Said {
+    machine: String,
+    state: String,
+    #[serde(default)]
+    asker: Option<String>,
+}
+
+/// The state a program says of a machine that rents its disks and no
+/// cores.
+const STOPPED: &str = "stopped";
+
 /// Asks `program` which machines it rents.
 ///
 /// # Errors
 ///
-/// When it can't be run, ends with a failure or not in time, or says
-/// something that isn't a list of machines, saying which: a list cut
-/// short would read as machines gone, so none is taken from one that
-/// failed.
-#[expect(
-    clippy::unused_async,
-    reason = "a stand-in for the asking the change brings, which waits on the program"
-)]
+/// When it can't be run, ends with a failure or not within
+/// [`LISTED_WITHIN`], or says something that isn't a list of machines,
+/// saying which: a list cut short would read as machines gone, so none
+/// is taken from one that failed.
 pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
-    todo!("ask {program} its list")
+    let mut command = tokio::process::Command::new(program);
+    command
+        .arg("list")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true);
+    let ran = tokio::time::timeout(LISTED_WITHIN, command.output())
+        .await
+        .map_err(|_| {
+            format!(
+                "{program} list said nothing within {}s",
+                LISTED_WITHIN.as_secs()
+            )
+        })?
+        .map_err(|error| format!("{program} list couldn't run: {error}"))?;
+    if !ran.status.success() {
+        let said = String::from_utf8_lossy(&ran.stderr);
+        return Err(format!(
+            "{program} list ended {}: {}",
+            ran.status,
+            said.trim()
+        ));
+    }
+    read(program, &String::from_utf8_lossy(&ran.stdout))
 }
 
 /// The machines `program` wrote as `text`, a JSON line each, one of a
@@ -78,7 +124,24 @@ pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
 ///
 /// When a line isn't a machine with a name and a state, saying which.
 pub fn read(program: &str, text: &str) -> Result<Vec<Rented>, String> {
-    todo!("read what {program} wrote: {text}")
+    let mut rented: BTreeMap<String, Rented> = BTreeMap::new();
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        let said: Said = serde_json::from_str(line).map_err(|error| {
+            format!("{program} listed {line}, which isn't a machine it rents: {error}")
+        })?;
+        if said.machine.trim().is_empty() {
+            return Err(format!("{program} listed {line}, which names no machine"));
+        }
+        let runs = said.state != STOPPED;
+        let one = rented.entry(said.machine.clone()).or_insert(Rented {
+            machine: said.machine,
+            runs,
+            asker: None,
+        });
+        one.runs |= runs;
+        one.asker = one.asker.take().or(said.asker);
+    }
+    Ok(rented.into_values().collect())
 }
 
 /// How the node holds a machine it lists.
@@ -98,7 +161,12 @@ impl Linked {
     /// `stopped` where it reads stopped.
     #[must_use]
     pub fn of(state: Readiness, stopped: Option<&Stopped>) -> Self {
-        todo!("how a machine {state:?} and {stopped:?} is held")
+        match state {
+            Readiness::Ready => Self::Running,
+            Readiness::Unreachable => Self::Unreachable,
+            Readiness::Stopped if stopped.is_some_and(Stopped::runs_still) => Self::Running,
+            Readiness::Stopped => Self::Stopped,
+        }
     }
 }
 
@@ -115,6 +183,36 @@ pub struct Names {
     pub listed: BTreeMap<String, Linked>,
 }
 
+impl Names {
+    /// Whether any list names `machine`.
+    fn names(&self, machine: &str) -> bool {
+        self.made.contains(machine)
+            || self.declared.contains(machine)
+            || self.listed.contains_key(machine)
+    }
+
+    /// Whether the node holds `machine` as running.
+    fn running(&self, machine: &str) -> bool {
+        self.listed.get(machine) == Some(&Linked::Running)
+    }
+}
+
+/// A line of the book of makes, as far as this reads it.
+#[derive(Deserialize)]
+struct Line {
+    #[serde(default)]
+    made: Option<Stood>,
+    #[serde(default)]
+    released: Option<Stood>,
+}
+
+/// The machine a line of the book makes or releases, and where.
+#[derive(Deserialize)]
+struct Stood {
+    machine: String,
+    place: String,
+}
+
 /// The machines the makes in `book` hold that no release let go since,
 /// whichever realm's node on the machine made them: every realm's
 /// keeps the one book, and a provider lists what each made. A line
@@ -122,7 +220,18 @@ pub struct Names {
 /// read as none and its machine said as on no list, never hidden.
 #[must_use]
 pub fn standing(book: &str) -> BTreeSet<String> {
-    todo!("the makes that stand in {book}")
+    let mut stands: BTreeSet<(String, String)> = BTreeSet::new();
+    for line in book.lines() {
+        let Ok(line) = serde_json::from_str::<Line>(line) else {
+            continue;
+        };
+        if let Some(made) = line.made {
+            stands.insert((made.machine, made.place));
+        } else if let Some(released) = line.released {
+            stands.remove(&(released.machine, released.place));
+        }
+    }
+    stands.into_iter().map(|(machine, _)| machine).collect()
 }
 
 /// A machine that runs at its provider and is on no list.
@@ -167,14 +276,22 @@ impl Unlisted {
     /// so, or the other way: what is worth an hour's line of its own.
     #[must_use]
     pub fn differs(&self) -> bool {
-        todo!("whether {self:?} differs")
+        !(self.running_on_no_list.is_empty()
+            && self.running_unlinked.is_empty()
+            && self.listed_not_running.is_empty())
+    }
+
+    /// The time it was read at, where it says one.
+    fn read_at(&self) -> Option<jiff::Timestamp> {
+        self.at.parse().ok()
     }
 
     /// Whether it was read longer before `now` than [`OLD_AFTER`], or
     /// says no time it was read at.
     #[must_use]
     pub fn old(&self, now: jiff::Timestamp) -> bool {
-        todo!("whether {self:?} is old at {now}")
+        self.read_at()
+            .is_none_or(|at| now.duration_since(at) > OLD_AFTER)
     }
 }
 
@@ -188,7 +305,85 @@ pub fn compare(
     before: Option<&Unlisted>,
     now: jiff::Timestamp,
 ) -> Unlisted {
-    todo!("lay {rented:?} against {names:?} at {now}, after {before:?}")
+    let since = |machine: &str| {
+        before
+            .and_then(|before| {
+                before
+                    .running_on_no_list
+                    .iter()
+                    .find(|stray| stray.machine == machine)
+            })
+            .map_or_else(|| now.to_string(), |stray| stray.since.clone())
+    };
+    let mut found = Unlisted {
+        at: now.to_string(),
+        ..Unlisted::default()
+    };
+    // One of a name, though two programs list it: it runs where either
+    // says so.
+    let mut provided: BTreeMap<&str, (bool, Option<&String>)> = BTreeMap::new();
+    for one in rented {
+        let (runs, asker) = provided.entry(one.machine.as_str()).or_default();
+        *runs |= one.runs;
+        *asker = asker.or(one.asker.as_ref());
+    }
+    for (&machine, &(runs, asker)) in &provided {
+        found.provider_running += usize::from(runs);
+        match (runs, names.names(machine)) {
+            (true, false) => found.running_on_no_list.push(Stray {
+                machine: machine.to_owned(),
+                since: since(machine),
+                asker: asker.cloned(),
+            }),
+            (true, true) if !names.running(machine) => {
+                found.running_unlinked.push(machine.to_owned());
+            }
+            (false, false) => found.stopped_on_no_list.push(machine.to_owned()),
+            _ => {}
+        }
+    }
+    // The machines a provider is known to rent, by its own word or by a
+    // make's: the node lists machines no provider rents too, and those
+    // are no provider's to say anything of.
+    let theirs: BTreeSet<&str> = provided
+        .keys()
+        .copied()
+        .chain(names.made.iter().map(String::as_str))
+        .collect();
+    for machine in theirs {
+        if !names.running(machine) {
+            continue;
+        }
+        found.book_running += 1;
+        if !provided.get(machine).is_some_and(|&(runs, _)| runs) {
+            found.listed_not_running.push(machine.to_owned());
+        }
+    }
+    found
+}
+
+/// `machines` as a sentence says them: the first [`NAMED_AT_MOST`],
+/// each through `worded`, and how many more there are.
+fn listed<T>(machines: &[T], worded: impl Fn(&T) -> String) -> String {
+    let mut said: Vec<String> = machines.iter().take(NAMED_AT_MOST).map(worded).collect();
+    if machines.len() > NAMED_AT_MOST {
+        said.push(format!("{} more", machines.len() - NAMED_AT_MOST));
+    }
+    said.join(", ")
+}
+
+/// The time `at` as a line says it, by the clock every machine shares:
+/// to the minute, with its day where that is another than `now`'s.
+fn clock(at: &str, now: jiff::Timestamp) -> String {
+    let Ok(at) = at.parse::<jiff::Timestamp>() else {
+        return controls_escaped(at);
+    };
+    let day = |at: jiff::Timestamp| at.strftime("%Y-%m-%d").to_string();
+    if day(at) == day(now) {
+        at.strftime("%H:%MZ").to_string()
+    } else {
+        at.strftime("%Y-%m-%d %H:%MZ").to_string()
+    }
 }
 
 /// `found` as the hour's line says it at `now`: how many machines the
@@ -198,7 +393,51 @@ pub fn compare(
 /// longer hold.
 #[must_use]
 pub fn said(found: &Unlisted, now: jiff::Timestamp) -> String {
-    todo!("say {found:?} at {now}")
+    let plain = |machine: &String| controls_escaped(machine);
+    let read = if found.old(now) {
+        format!(
+            "the provider's list was last read at {}, when it read {} running",
+            clock(&found.at, now),
+            found.provider_running
+        )
+    } else {
+        format!("the provider reads {} running", found.provider_running)
+    };
+    let mut line = vec![format!("{read}, the book names {}", found.book_running)];
+    let stray = |stray: &Stray| {
+        let asker = stray.asker.as_ref().map_or_else(String::new, |asker| {
+            format!("asked by {}, ", controls_escaped(asker))
+        });
+        format!(
+            "{} ({asker}since {})",
+            controls_escaped(&stray.machine),
+            clock(&stray.since, now)
+        )
+    };
+    let kinds = [
+        (
+            "running on no list",
+            listed(&found.running_on_no_list, stray),
+        ),
+        (
+            "running but not linked",
+            listed(&found.running_unlinked, plain),
+        ),
+        (
+            "stopped on no list",
+            listed(&found.stopped_on_no_list, plain),
+        ),
+        (
+            "listed but not running",
+            listed(&found.listed_not_running, plain),
+        ),
+    ];
+    for (kind, machines) in kinds {
+        if !machines.is_empty() {
+            line.push(format!("{kind}: {machines}"));
+        }
+    }
+    line.join("; ")
 }
 
 /// A machine that has run on no list for [`FINDING_AFTER`], and the
@@ -216,7 +455,35 @@ pub struct Finding {
 /// keeps that it did, so each is told once.
 #[must_use]
 pub fn findings(found: &Unlisted, realm: &str, now: jiff::Timestamp) -> Vec<Finding> {
-    todo!("the findings of {found:?} in {realm} at {now}")
+    let due = |stray: &&Stray| {
+        stray
+            .since
+            .parse::<jiff::Timestamp>()
+            .is_ok_and(|since| now.duration_since(since) >= FINDING_AFTER)
+    };
+    found
+        .running_on_no_list
+        .iter()
+        .filter(due)
+        .map(|stray| {
+            let machine = controls_escaped(&stray.machine);
+            let asker = stray.asker.as_ref().map_or_else(String::new, |asker| {
+                format!(", asked for by {},", controls_escaped(asker))
+            });
+            Finding {
+                machine: stray.machine.clone(),
+                said: format!(
+                    "{machine} runs at its provider{asker} and is on no list of the {realm} \
+                     realm's node, read so each hour since {}: the node made no machine of \
+                     that name that it hasn't released, none of its lists of agents' \
+                     machines names it, and it lists no such machine, so it takes no work \
+                     and is paid for. Nothing stops it by this: whoever started it stops or \
+                     releases it, or the node is given it",
+                    clock(&stray.since, now)
+                ),
+            }
+        })
+        .collect()
 }
 
 /// What was found as a read prints it: the record, the sentence that
@@ -242,7 +509,13 @@ impl Shown {
     /// `found` as a read of `realm` prints it at `now`.
     #[must_use]
     pub fn of(found: Unlisted, realm: &str, now: jiff::Timestamp) -> Self {
-        todo!("show {found:?} of {realm} at {now}")
+        Self {
+            old: found.old(now),
+            differs: found.differs(),
+            said: said(&found, now),
+            findings: findings(&found, realm, now),
+            found,
+        }
     }
 }
 
@@ -265,12 +538,13 @@ pub struct With<'a, T: Serialize> {
 ///
 /// When it can't be written; nothing is left beside it then.
 pub fn keep(folder: &Path, found: &Unlisted) -> io::Result<()> {
-    todo!("keep {found:?} in {}", folder.display())
+    crate::kept::latest(folder, FILE, found)
 }
 
 /// What `folder`'s [`FILE`] keeps, where it keeps anything that reads:
 /// none on a machine that asks no provider.
 #[must_use]
 pub fn kept(folder: &Path) -> Option<Unlisted> {
-    todo!("what {} keeps", folder.display())
+    let bytes = std::fs::read(folder.join(FILE)).ok()?;
+    serde_json::from_slice(&bytes).ok()
 }
