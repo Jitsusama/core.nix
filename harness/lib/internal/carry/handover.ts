@@ -38,7 +38,8 @@ export interface HandedTree {
 	 * Where its origin is, which the other machine clones or fetches. Read
 	 * whatever it says; arrival refuses only this tree where it begins
 	 * with a dash, or a part of its branch or a need's does, as
-	 * {@link flagIn} tells it, so git is never given one.
+	 * {@link flagIn} tells it, so git is never given one, or where
+	 * it names a program for git to start ({@link helperIn}).
 	 */
 	readonly origin: string;
 	/** The branch it was on. */
@@ -356,4 +357,21 @@ export function flagIn(tree: HandedTree): string | undefined {
 	if (flagLike(tree.branch)) return tree.branch;
 	return tree.needs.find((need) => need.on !== undefined && flagLike(need.on))
 		?.on;
+}
+
+/**
+ * The program `tree`'s origin would have git start, by the name
+ * the origin gives it, or none. Git hands an origin written
+ * `<name>::<address>` to a program named `git-remote-<name>`, and
+ * the one named `ext` runs its address as a command. Git refuses
+ * `ext` unless the person's settings allow it, and tells it by its
+ * letters as written, where a Mac's disk finds the same program by
+ * `EXT`; so no name is weighed here and every origin so written is
+ * told. An origin is a stranger's word where its checkout was packed
+ * inside a session's fence (start-fenced.ts). Its cost: a tree whose
+ * origin is reached through such a program, as a Mercurial bridge,
+ * is not carried.
+ */
+export function helperIn(tree: Pick<HandedTree, "origin">): string | undefined {
+	return /^([A-Za-z][A-Za-z0-9+.-]*)::/.exec(tree.origin)?.[1];
 }

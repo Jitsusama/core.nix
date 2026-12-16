@@ -67,6 +67,7 @@ import { EXIT_UNKEPT, type Fenced } from "./fenced-run.ts";
 import {
 	flagIn,
 	type HandedTree,
+	helperIn,
 	isHandedTree,
 	withinHome,
 } from "./handover.ts";
@@ -319,6 +320,11 @@ export async function packedAway(
 		if (flagIn(tree) !== undefined) {
 			return no(
 				`${made} weren't taken: its origin, its branch or a branch it needs starts with a dash, which git would read as a flag, so no machine would take it.`,
+			);
+		}
+		if (helperIn(tree) !== undefined) {
+			return no(
+				`${made} weren't taken: its origin names a program for git to start, so no machine would take it.`,
 			);
 		}
 		if (tree.bundle !== undefined) {
