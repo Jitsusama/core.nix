@@ -268,6 +268,8 @@ pub(super) fn record(
 /// records say. Made from the fields themselves rather than the record
 /// whole, which at thousands of cells took most of the build.
 pub(super) fn lean(session: &Session, machine: &str, standing: Option<&str>) -> Value {
+    #[cfg(test)]
+    super::LEANS_MADE.set(super::LEANS_MADE.get() + 1);
     let Read {
         id,
         address,
