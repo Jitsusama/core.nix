@@ -179,7 +179,7 @@ describe("what a session is told with words written to an earlier asking", () =>
 		expect(text).toContain("earlier asking");
 	});
 
-	it("names the ask they wrote to and the one that stands, and says the line is leave for nothing", () => {
+	it("names the ask they wrote to and the one that stands, and says the line answers the first alone and is leave for nothing asked now", () => {
 		const text = writtenToText(NOW, {
 			asking: "other",
 			kind: "question",
@@ -188,16 +188,36 @@ describe("what a session is told with words written to an earlier asking", () =>
 
 		expect(text).toContain(`"${FIRST}"`);
 		expect(text).toContain(`"${NOW}"`);
-		expect(text).toContain("leave for nothing");
+		expect(text).toContain("their answer to the earlier ask");
+		expect(text).toContain("leave for nothing you ask now");
 		expect(text).toContain("in one sentence");
 		expect(text).not.toContain("read as answered");
 	});
 
-	it("says nothing is asked now where nothing is, and names no line it does not hold", () => {
-		const text = writtenToText(undefined, { asking: "none", kind: "question" });
+	it("says nothing is asked now where nothing is, and that the line is leave for nothing but the ask it names", () => {
+		const to: Earlier = { asking: "none", kind: "question", was: FIRST };
+		const text = writtenToText(undefined, to);
 
-		expect(text).toContain("leave for nothing");
+		expect(text).toContain(`"${FIRST}"`);
+		expect(text).toContain("You ask them nothing now");
+		expect(text).toContain("leave for nothing else");
 		expect(text).toContain("in one sentence");
-		expect(text).not.toContain('"');
 	});
+
+	// After a start no line of an earlier asking is held: the session
+	// has no ask to take the words as answering.
+	it.each([
+		["another ask stands", NOW, "other"],
+		["nothing stands", undefined, "none"],
+	] as const)(
+		"names no line it does not hold, and gives the line leave for nothing, where %s",
+		(_where, ask, asking) => {
+			const text = writtenToText(ask, { asking, kind: "question" });
+
+			expect(text).toContain("whose words this session no longer holds");
+			expect(text).toContain("is leave for nothing");
+			expect(text).toContain("in one sentence");
+			expect(text).not.toContain("Take their line");
+		},
+	);
 });

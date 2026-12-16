@@ -83,7 +83,7 @@ function session() {
 			taken: (one) => readTaken(one, dir),
 			save: (one, kept, taken) => writeKept(one, kept, dir, taken),
 			askedAgain: (one) => logged.push(one),
-			written: (ask) => told.push(ask),
+			written: (ask) => told.push(ask ?? ""),
 		});
 		return {
 			wants,
