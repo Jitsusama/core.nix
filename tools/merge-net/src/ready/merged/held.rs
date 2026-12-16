@@ -127,17 +127,17 @@ fn rises(refused: &str, mains: &dyn Fn() -> Option<String>) -> Option<String> {
             if rise == 0 || held != figure {
                 return None;
             }
-            let rose = format!(
+            let counted = format!(
                 "{name} rises by {rise} with this head, from {at_main} at origin's main to \
                  {at_merge} at the merge"
             );
             Some(match figure.saturating_sub(*at_main) {
                 0 => format!(
-                    "{rose}, and there is no room, main's count being at the figure \
+                    "{counted}, and there is no room, main's count being at the figure \
                      {figure} or over it: fold all {rise}"
                 ),
                 room => format!(
-                    "{rose}, and the room is {room}, the figure {figure} less main's \
+                    "{counted}, and the room is {room}, the figure {figure} less main's \
                      count: fold {} of what it adds, or more",
                     rise.saturating_sub(room)
                 ),
