@@ -2040,18 +2040,22 @@ that file stands, forty of 0-9 and a-f and no more than a line's
 end after them, and otherwise from the last part of the link's own
 target, its first hop, where it is such a forty; the second is the
 link's own time, never its build's. The file is read through every
-hop of the link, and within the build only by a way that stays in
-it. `since` is absent where the link's time can't be read.
-`starts_under` itself is absent where no such link stands, where
-its build is gone, and where its build names no commit by its file
-or by its name; where the file names no commit whole, or a part of
-the way to it is a link that leads out of the build or nowhere,
-which the node's log is told as it is of the system's files; from a
-node built before the word; and where a node hears a word that
-names no commit whole. A reader takes its absence as not known. It
-is the machine's own word of itself, as `built_from` is. Where its
-node was told a link, it is the word of whoever may write that link
-or the build it leads to.
+hop of the link, and only where its way ends at a file in the build
+itself. `since` is absent where the link's time can't be read.
+`starts_under` itself is absent where no such link stands, be it
+that nothing stands there, that what does is no link, or that the
+node can't look at the place, which a node told a link says once as
+it starts and never at a measure; where its build is gone, and
+where its build names no commit by its file or by its name; where
+the file names no commit whole, or its way ends outside the build,
+or at a link that leads nowhere, or it can't be read, which the
+node's log is told as it is of the system's files; from a node
+built before the word; and where a node hears a word that names no
+commit whole. A reader takes its absence as not known. It is the
+machine's own word of itself, as `built_from` is. Where its node
+was told a link, it is the word of whoever may write that link, any
+link on the way from it to the build's file, the build, or a folder
+above one of them.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
