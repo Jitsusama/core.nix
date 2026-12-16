@@ -1,14 +1,23 @@
 /**
  * `scripts/own-pain.ts` says one UTC day of a machine's own pains, as
- * lines a person reads or one line of JSON a program does.
+ * lines a person reads or one line of JSON a program does, and keeps
+ * the pain a program with no session in it says of itself.
  */
 
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { keepPain, painsFolder } from "../../lib/internal/pain/kept.ts";
-import { countPain, painPut } from "../../lib/internal/pain/sore.ts";
+import { countPain, markKept, painPut } from "../../lib/internal/pain/sore.ts";
+import { stateDir } from "../../lib/internal/paths.ts";
+import { strainsKept } from "../../lib/mesh/strain.ts";
 import { describeDay, main, painsSection } from "../../scripts/own-pain.ts";
-import { BODY_SIGN, pain } from "../lib/internal/pain/support/seeded.ts";
+import {
+	BODY_SIGN,
+	COPY_SIGN,
+	NOON,
+	pain,
+	painsIn,
+} from "../lib/internal/pain/support/seeded.ts";
 import { scratchFolder } from "../support/firings-scratch.ts";
 
 const root = scratchFolder("own-pain-script-");
@@ -171,6 +180,7 @@ describe("own-pain", () => {
 			refused: 5,
 			failed: 0,
 			sessions: 1,
+			programs: 0,
 			signatures: 1,
 			kinds: [],
 			found: [
@@ -191,5 +201,85 @@ describe("own-pain", () => {
 		};
 
 		expect(describeDay(day)[2]).toContain("put 12:03Z to a cell, 63 min");
+	});
+});
+
+describe("own-pain met", () => {
+	/** The seeded program saying its first copy failed, at noon. */
+	const copyFailed = () =>
+		said(
+			"met",
+			"failed",
+			"machine-update",
+			"The first copy failed: a path /store/abc-provider is gone from this machine",
+		);
+
+	it("keeps what a program says of itself, by its name and first words", async () => {
+		expect(await copyFailed()).toEqual({
+			code: 0,
+			lines: [`${COPY_SIGN} said.`],
+		});
+		expect(painsIn(painsFolder())).toEqual([
+			{
+				kind: "failed",
+				tool: "machine-update",
+				words: "The first copy failed: a path",
+				sign: COPY_SIGN,
+				at: "2026-12-16T12:00:00.000Z",
+				session: "program",
+			},
+		]);
+	});
+
+	it("says the fifth alike sore, and keeps that it stands as a strain", async () => {
+		for (let time = 0; time < 4; time++) await copyFailed();
+
+		expect((await copyFailed()).lines).toEqual([
+			`${COPY_SIGN} said, and sore at 5 in a day: the next session here to end a call is told to put it to the network.`,
+		]);
+		expect(await markKept(painsFolder(), COPY_SIGN)).toMatchObject({
+			program: true,
+			told: [],
+		});
+		expect(await strainsKept(stateDir("mesh-workflow"), NOON)).toEqual([
+			{
+				at: "2026-12-16T12:00:00Z",
+				strain: `strain/failed/${COPY_SIGN}`,
+				moved: "stands",
+				why: "the program machine-update said «The first copy failed: a path» 5 times in a day",
+			},
+		]);
+	});
+
+	it("says a program's lines apart in the day's count", async () => {
+		for (let time = 0; time < 5; time++) await copyFailed();
+
+		expect((await said()).lines).toEqual([
+			"2026-12-16: 5 calls in 0 sessions met a pain: 0 refused, 5 failed, in 1 way. 5 of them a program said of itself.",
+			"1 went sore; 0 put to the network by the session that met them; 1 not put.",
+			`  sore 12:00Z  machine-update  «The first copy failed: a path»  not put, 0 sessions told  ${COPY_SIGN}`,
+			"Most met:",
+			"     5  by a program  failed  machine-update  «The first copy failed: a path»",
+		]);
+	});
+
+	it("refuses a pain said wrongly, keeping nothing", async () => {
+		const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		for (const wrongly of [
+			["met"],
+			["met", "hurt", "machine-update", "The first copy failed"],
+			["met", "failed", "machine update", "The first copy failed"],
+			["met", "failed", "machine-update"],
+		]) {
+			expect(await said(...wrongly), wrongly.join(" ")).toEqual({
+				code: 2,
+				lines: [],
+			});
+		}
+		expect(error).toHaveBeenCalledWith(
+			"own-pain: say a program's pain as `met refused|failed NAME WORDS…`, NAME of letters, digits and . _ : - alone.",
+		);
+		expect(painsIn(painsFolder())).toEqual([]);
 	});
 });
