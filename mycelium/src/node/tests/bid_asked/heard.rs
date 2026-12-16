@@ -109,7 +109,7 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
         (
             narrowed,
             "what \"osprey\" told reads as no bidding (unknown field `until`, expected one of \
-             `change`, `person`, `mode`, `by`, `surface`, `at`)",
+             `change`, `person`, `mode`, `by`, `surface`, `at`, `showing`)",
         ),
         (
             another,
@@ -133,6 +133,42 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
             "the refusal is said whole, to its last word"
         );
     }
+}
+
+// The showing a press was made on is the person's word as much as
+// its mode is, so one a link heard is kept with it, in the file as
+// in the answer; and one whose showing is no sum is no bidding, the
+// review held, since a part of the word would name no draft.
+#[test]
+fn a_bidding_a_link_heard_is_kept_with_the_showing_it_was_told_with_or_refused() {
+    let (mut skiff, dir, _dir) = proving(By::Person);
+    // Asked by its own process, as a link it keeps there asks it.
+    skiff.client = i32::try_from(std::process::id()).ok();
+    let before = jiff::Timestamp::now() - jiff::SignedDuration::from_hours(2);
+    let mut said = serde_json::to_value(told(Mode::Post, before)).expect("a bidding writes");
+    said["showing"] = json!(SHOWN[1..]);
+    let why = refused(&skiff, waited(handed(&skiff, said.clone())));
+    assert_eq!(
+        why,
+        "no bidding is kept: what \"osprey\" told reads as no bidding (`showing` is 64 \
+         lowercase hex letters)",
+        "of a showing a letter short"
+    );
+    said["showing"] = json!(SHOWN);
+    let answered = kept(waited(handed(&skiff, said.clone())));
+    assert_eq!(
+        serde_json::to_value(&answered).expect("a bidding writes"),
+        said,
+        "it is answered as told, its showing with it"
+    );
+    let file = fs::read(dir.join("biddings-work.json")).expect("the file reads");
+    let listed: Value = serde_json::from_slice(&file).expect("it lists biddings");
+    said["from"] = json!("osprey");
+    assert_eq!(
+        listed,
+        Value::Array(vec![said]),
+        "the file holds it as told, with its showing and the machine that told it"
+    );
 }
 
 /// What a node answers a bidding handed it in a name that is no

@@ -8,6 +8,7 @@ use super::*;
 use crate::record::bidding::Mode;
 
 mod brought;
+mod shown;
 
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 const OARS: &str = "https://harbour.example/oars/pull/7";
