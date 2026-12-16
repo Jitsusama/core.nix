@@ -431,6 +431,11 @@ describe("the sweep", () => {
 		// stays, though it began before the edge.
 		writeFileSync(join(needs, day(KEEP_MS)), "{}\n");
 		writeFileSync(join(needs, "notes.txt"), "not a day's needs");
+		// A day's recalls lie beside its needs and go when they do.
+		const recalls = join(root, "recalls");
+		mkdirSync(recalls, { recursive: true });
+		writeFileSync(join(recalls, day(KEEP_MS + DAY)), "{}\n");
+		writeFileSync(join(recalls, day(KEEP_MS - DAY)), "{}\n");
 		const at = { ...kept(), needs: root };
 
 		await sweep(at, now, async () => ({ present: [], gone: [], resuming: [] }));
@@ -438,6 +443,7 @@ describe("the sweep", () => {
 		expect(readdirSync(needs).sort()).toEqual(
 			[day(KEEP_MS - DAY), day(KEEP_MS), "notes.txt"].sort(),
 		);
+		expect(readdirSync(recalls)).toEqual([day(KEEP_MS - DAY)]);
 	});
 
 	it("lets go of a day's starts for needs with that day's needs", async () => {

@@ -22,6 +22,7 @@ use serde_json::{Value, json};
 
 use crate::machines_place::{self, busy_said, listed, short};
 use crate::networks_place;
+use crate::node_cost;
 use crate::page::{self, Row, figure, hued, kept, part, said};
 use crate::ready::{self, Made};
 use crate::rent::{self, Rented};
@@ -482,6 +483,8 @@ impl<'s, 'a> Page<'s, 'a> {
         rows.extend(
             rest.map(|(id, thing, value)| self.under("footprint", id, &name(thing), value)),
         );
+        let node = self.under("footprint", "node", &name("node"), &unread());
+        rows.push(node_cost::on_page(spoken, machine, node));
         // When it booted, as a time the shell words: what Traffic's day
         // is a mean since.
         let up = name("up-since");

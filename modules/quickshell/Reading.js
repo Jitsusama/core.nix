@@ -130,7 +130,8 @@ function answerSays(answer, context) {
 
 // A note as it fits `room` after its row's name: given way by whole items
 // from its end, and a note of one item by whole words, never with an
-// ellipsis, which no note wears; "" where not even its first word fits.
+// ellipsis, which no note wears but one that stands off the cursor
+// (Choice.qml's noteStands); "" where not even its first word fits.
 function noteFitted(note, room, width) {
     return note.includes(ITEMS_APART) ? wholeItemsFromEnd(note, room, width)
         : wordsFromEnd(note, room, width);

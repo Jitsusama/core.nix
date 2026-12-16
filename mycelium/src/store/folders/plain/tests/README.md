@@ -14,3 +14,9 @@ Each file is a module of `../../plain.rs`'s tests:
   its tally, the carries it told and the names a way in keeps. A
   file past the longest kept is opened at each ask, and one past the
   most kept empties the keeping.
+- `named.rs`: the names the claims folder holds are kept between
+  asks. A hundred asks whether a way keeps a machine list the folder
+  once; a way first kept is found at the next ask with one listing
+  more; a folder just changed is listed at each ask until it has
+  settled; one out of reach is listed for no way, and once when it
+  is back.
