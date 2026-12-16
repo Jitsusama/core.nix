@@ -19,6 +19,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { keptPriority } from "../../lib/core/quest/said.ts";
 import {
 	type AsyncMutex,
 	createMutex,
@@ -415,6 +416,22 @@ async function orOfNode(
 	}
 }
 
+/**
+ * A hypha fed or starved: one step where the call names no growth,
+ * and straight to the growth it names, in the mycelium's word or the
+ * record's. A growth it can't read falls to the step, which refuses it.
+ */
+function fedOrStarved(
+	state: QuestState,
+	direction: "up" | "down",
+	params: QuestToolParams,
+): QuestResult {
+	const to = keptPriority(params.priority);
+	return to
+		? priorityJump(state, to, params)
+		: priorityShift(state, direction, params);
+}
+
 async function dispatch(
 	state: QuestState,
 	pi: ExtensionAPI,
@@ -508,9 +525,9 @@ async function dispatch(
 		case "alias-remove":
 			return aliasRemove(state, params);
 		case "promote":
-			return priorityShift(state, "up", params);
+			return fedOrStarved(state, "up", params);
 		case "demote":
-			return priorityShift(state, "down", params);
+			return fedOrStarved(state, "down", params);
 		case "drive":
 			return priorityJump(state, "driving" as QuestPriority, params);
 		case "park":

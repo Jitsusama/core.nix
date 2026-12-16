@@ -64,7 +64,7 @@ const PAGE_LINK_PARTS = 3;
 // list's name: `footprint/disk`, `machines/idle`. Health has none: each of
 // its checks steps to the place its trouble is in.
 const UNDER = byWord({
-    footprint: ["machines", "disk"],
+    footprint: ["machines", "disk", "node"],
     health: [],
     machines: ["idle", "away", "holding"]
 });

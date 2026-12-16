@@ -283,6 +283,11 @@ pub struct Inputs {
     /// What each session asks him, kept so it stands while its session
     /// is unheard, with his answers to those (wants/kept.rs).
     pub kept_wants: wants::kept::Kept,
+    /// The sessions that said a presence under each address a want
+    /// record was last made of, by the node's key for each, so an ask
+    /// whose session ended as another began under its address is told
+    /// from one its session took back (sources.rs's `keep_wants`).
+    pub want_askers: HashMap<String, Vec<String>>,
     /// The sessions elsewhere that could be joined from here as their
     /// machines were last in reach, by address (`joels::joined_still`).
     pub joined: HashSet<String>,

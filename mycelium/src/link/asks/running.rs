@@ -253,7 +253,30 @@ fn begins(command: &[String]) -> String {
     format!("{cut:?}")
 }
 
+/// What a run refused over a link nothing proved ends by, where no
+/// way kept could come to prove it ([`End::waits_on_a_way`]): how the
+/// same run is asked so that it is taken.
+const ASK_LINKED_SO: &str = "ask from a machine linked so";
+
 impl<S: Store> End<S> {
+    /// Why this end hands its node no run the other end asks, where
+    /// nothing proved that end ([`Self::proved`]): what would prove
+    /// it, closing by what a ways-written line's far end waits on
+    /// ([`Self::waits_on_a_way`]) or, of any other, by how the run is
+    /// asked so that it is taken.
+    fn runs_only_proved(&self) -> String {
+        let here = &self.here;
+        let only = format!(
+            "{here} runs only what is asked over a link that proved who asks, by a key pinned \
+             to its name or by {here}'s own dial of a line of its SSH file, which this one \
+             didn't"
+        );
+        match self.waits_on_a_way() {
+            Some(waits) => format!("{only}: {waits}"),
+            None => format!("{only}: {ASK_LINKED_SO}"),
+        }
+    }
+
     /// The refusal of a run numbered `ask`, which a run's asker reads
     /// as how its run ended.
     pub(in crate::link) fn run_refused(&self, ask: u64) -> Refused {
@@ -265,22 +288,24 @@ impl<S: Store> End<S> {
     }
 
     /// Hands a run the other end asks of this machine to its node, only
-    /// when the other end is proven to be its machine, as for an update,
-    /// and said `made` where that machine is the one kept as having
-    /// made this one ([`Self::vouches_for_its_maker`]): the word by
-    /// which a node that runs nothing asked from another machine may
-    /// tell its maker's run from any other's.
+    /// where the link proved the other end ([`Self::proved`]): by the
+    /// key it came in by, or by this node's own dial of a line of its
+    /// SSH file. Of two machines only one dials, so the key alone had
+    /// the one that dialled run nothing for the other, which ran for
+    /// it: a hub by which end dialled (KP0L6A 7d8a55e4, 16 December
+    /// 2026). The node judges the run by who asks, as it does one a
+    /// key proved. It is said `made` where that machine is the one
+    /// kept as having made this one ([`Self::vouches_for_its_maker`]):
+    /// the word by which a node that runs nothing asked from another
+    /// machine may tell its maker's run from any other's.
     pub(in crate::link) fn run_here(&mut self, ask: u64, run: Run) {
         let run = arrived(run, &self.other);
-        let node = if self.proven {
+        let node = if self.proved() {
             self.node
                 .clone()
                 .ok_or_else(|| format!("{} runs nothing over this link", self.here))
         } else {
-            Err(format!(
-                "{} runs only what is asked over a link its key proved, which this one isn't",
-                self.here
-            ))
+            Err(self.runs_only_proved())
         };
         let node = match node {
             Ok(node) => node,

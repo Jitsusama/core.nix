@@ -59,9 +59,9 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
-| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of any session this node keeps where it runs looser than strictly fenced, and where it is strictly fenced those of a session it started, judged as `EntriesAs` is; of a session on another machine it is judged by that machine's node; any other is refused |
+| `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of any session this node keeps where it runs looser than strictly fenced, and where it is strictly fenced those of a session it started, judged as `EntriesAs` is; of a session on another machine it is judged by that machine's node, which is told the session that asks and whether this node judged it looser than strictly fenced; any other is refused |
 | `{"EntriesFor": {"from", "asked", "proven", "made"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line, as `Entries` is answered: what this machine's reader says of the log a session here writes, asked by this machine's end of a link for the machine at its other end; only the machine this one reads as its maker is answered |
-| `{"EntriesAs": {"from", "asker", "asked", "proven", "made"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
+| `{"EntriesAs": {"from", "asker", "asked", "proven", "made", "looser"}}` | `Entering` and then `Entered` lines to the last, or an `Err`: what `EntriesFor` asks, asked by this machine's end of a link for the session `asker` on the machine at its other end, an ask of its own so that none is answered as the person's; one said `looser`, that machine's node's word that the session runs looser than strictly fenced, is read a session this node keeps on a quest of its realm whose documents it sends, where a link's end says the link's key proved that machine, and any other is read only for the session this node's book of starts says asked the start of the hold the one asked for began in, by the node's own record, and every other refused, naming whose quest to ask (The Daemon Interface) |
 | `{"GlimpseFor": {"from", "asker", "asked", "proven"}}` | `{"Glimpsed": {"lines", "ended"}}`, or an `Err`: what a daemon this node was given serves, read for five seconds, asked by this machine's end of a link for the session `asker` on the machine at its other end; answered only where `proven` says a key proved that machine, and no node answers it yet (Glimpses) |
 | `{"Fork": {"session", "words"}}` | `{"Forked": {"session", "address", "from", "started"}}`, the new session, once present, and its start as `"Started"` says it |
 | `{"Steer": {"address", "steer", "proven", "surface"}}` | `{"Steered": {"machine", "by", "carries_on", "carries_with", "surface"}}`, where it was put, or judged where a wake or a park written nowhere leaves no line, who ordered a carry, whether the node carries it on, whether with those it named, and the surface the node laid on its line |
@@ -80,7 +80,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
-| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -1909,7 +1909,8 @@ never a disk of no size, where one disk holds both, where either
 can't be read, as while a disk mounted above the data home isn't
 mounted, where the read of it isn't done within a second, and for
 as long after as that read is out, so a disk that doesn't answer
-holds one measure that second and no measure after it, and from a
+holds each measure made of it at once that second and no measure
+after them, and from a
 node built before 15 December 2026; a node or a program older than
 that leaves it out of a record it passes on.
 So a reader that holds a machine to how full its work disk is takes
@@ -2104,9 +2105,9 @@ an hour that are its own; where the link or its build gives a
 measure's reading no answer within a second, for that measure and
 each after it until that reading ends, which the node's log is
 told as it is of a work disk not read in time; where that reading
-can't be begun or ends with no answer, which no log is told; from
-a node built before the word; and where a node hears a word that
-names no commit whole. A node told
+can't be begun or ends with no answer, of which the measure tells
+no log; from a node built before the word; and where a node hears
+a word that names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
 nothing, with its first hop as the link says it, in quotes and
@@ -8154,8 +8155,9 @@ the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
 
-`"CarryAsked"` asks that the one session of `quest` standing on this
-machine be carried to `to`, a worker machine beside it, for a program on
+`"CarryAsked"` asks that every session of `quest` standing on this
+machine be carried together to `to`, a worker machine beside it, for
+a program on
 the machine that made this one: the unit `unit` on `from`, for the
 reason `why`. This machine's own end of its link with that machine
 says it (A Link, `Carry` said with `asked`), and the node believes
@@ -8175,10 +8177,13 @@ to what a worker machine beside takes of a session's own arrival's
 reason (A Link): 1024 bytes at most, with no control character, no line
 or paragraph separator and no format character. A blank `why` or
 `unit` is refused with one that doesn't hold, and the log says
-nothing of either. The node then refuses, with
-the session told nothing: while the person's stop of agents' starts
-stands or can't be told; a quest of which no session stands here,
-or more than one; a session it holds in another quest; a machine
+nothing of either. Every session of the quest here is judged
+first, with nothing written, and what refuses one refuses them
+all, in the words of the first refused as the node lists them.
+The node then refuses, with
+no session told: while the person's stop of agents' starts
+stands or can't be told; a quest of which no session stands
+here; a session it holds in another quest; a machine
 whose sessions run as its node's own account; a session in no hold
 this node's own word names, or in one it doesn't say it started
 looser than strict; a session told any carry from here, its own
@@ -8212,7 +8217,9 @@ person took
 back from `to` on this machine and gave there by hand no more
 since, or stopped sharing here, or of which that can't be told,
 since a carry's share step would give it again; a `to` this
-node counts as holding the most sessions it holds; and, asked
+node counts as holding the most sessions it holds, or as having
+fewer places than the quest has sessions here, each counted as
+if the others stood there already; and, asked
 last, a session that ran here again after three failed carries of an
 agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
@@ -8233,23 +8240,37 @@ session's arrival, as any is: a `to` the record names for no quest
 reads as none beside, which is why the word is kept and not only
 believed.
 
-Otherwise the node tells the session an ordered carry by
+Otherwise the node tells each session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of
 the one that asks it a session's arrival: never by the person, and
 never by the unit, which is no cell's address and orders nothing.
-It keeps the carry so, with the reason, the fence it judges the
+`to` is asked of each first, and its yes to them all lets them
+all. Each is then kept and told in the order the node lists them.
+It keeps each carry so, in a line of its own, with the reason, the
+fence it judges the
 session to run in, never looser than the one it started the session's
 hold in, and a word of its own, `askedBy`, `{"machine", "unit"}`,
-then carries it on as it carries on a
-session's own carry: it waits for the session's done file, shares the
-quest and asks the session's start of `to`, as an agent in the agent
-fence, charged to the session. It answers
+then carries them on together as it carries on a
+session's own carry: it waits for each session's done file, shares
+the quest and asks each session's start of `to`, as an agent in the
+agent fence, charged to the first of them. It answers
 `{"Carried": {"step": "handed", "state": "done", "machine": TO,
-"sessions": [], "handed": [ADDRESS]}}` as soon as the session is
-told, not once it has arrived. Its log says
+"sessions": [], "handed": [ADDRESS, ...]}}` as soon as the sessions
+are told, not once they have arrived. Its log says
 `ADDRESS is told the carry of QUEST to TO that UNIT on FROM asks,
-and this node carries it on`, or `the carry of QUEST to TO that
-UNIT on FROM asks isn't made: WHY`. How the carry ended is told to
+and this node carries it on`, of several `A, B are told` and
+`carries them on together`, or `the carry of QUEST to TO that
+UNIT on FROM asks isn't made: WHY`. Where a session can't be kept
+or told once an earlier one was, those told end as they were
+told, so the node carries them on, and answers an error that says
+why and ends `; told by then, and carried on to TO: ADDRESSES;
+told nothing, and still on MACHINE: ADDRESSES; ask the carry again
+once those told have left, and it takes the rest`. Until then the
+quest stands on both machines: its own trees stay with the
+sessions still here, and go with the last of them. A session kept
+and not told has that kept beside its line as a carry that failed
+at `tell`, so the asking made again finds none of it on its way.
+How the carry ended is told to
 no orderer, the node's own name being no address: a failure is
 kept beside its line, and the cell that line names as having
 started the session is told of one that left it closed, as a carry

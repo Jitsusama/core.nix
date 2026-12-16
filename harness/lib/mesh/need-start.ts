@@ -33,25 +33,32 @@
  */
 
 import { createHash } from "node:crypto";
-import { readdirSync, rmSync } from "node:fs";
 import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { startWordsOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
 import { userTextOf } from "../internal/session/driven.ts";
+import { forgetDayFiles } from "./need-route.ts";
 
-/** The most cells one asker's needs may start in an hour. */
-export const NEED_STARTS_AN_ASKER = 8;
+/**
+ * The most cells one asker's needs may start in an hour. On 16 December
+ * 2026 one cell put twelve needs in fourteen seconds to learn who held
+ * what, none of which any cell worked on: at eight an hour that sweep
+ * alone would have started eight cells, each free to spend to its bound.
+ * The other askers of that day, on its busiest machine, put two between
+ * them.
+ */
+export const NEED_STARTS_AN_ASKER = 3;
 
 /** The most cells every asker's needs together may start on a machine in an hour. */
-export const NEED_STARTS_A_MACHINE = 32;
+export const NEED_STARTS_A_MACHINE = 12;
 
 /**
  * The most cells every asker's needs together may start on a machine
  * in a day: three hours at the hour's most, so a day of lost needs
  * nobody is watching ends at a number, not at the hour's most 24 times.
  */
-export const NEED_STARTS_A_MACHINE_A_DAY = 96;
+export const NEED_STARTS_A_MACHINE_A_DAY = 36;
 
 /**
  * The most a cell started for a need may spend in model calls, in US
@@ -288,21 +295,7 @@ function lineOf(line: string): NeedStartLine | undefined {
  * before `before`, as the needs' own are let go (need-route.ts).
  */
 export function forgetNeedStarts(dir: string, before: number): void {
-	const folder = join(dir, "needs", "started");
-	let files: string[];
-	try {
-		files = readdirSync(folder);
-	} catch {
-		// No start kept yet: nothing to let go of.
-		return;
-	}
-	for (const file of files) {
-		const day = /^(\d{4}-\d{2}-\d{2})\.jsonl$/.exec(file)?.[1];
-		if (day === undefined) continue;
-		if (Date.parse(`${day}T00:00:00Z`) + DAY_MS <= before) {
-			rmSync(join(folder, file), { force: true });
-		}
-	}
+	forgetDayFiles(join(dir, "needs", "started"), before);
 }
 
 /** A need as the cell it starts is told of it. */

@@ -147,6 +147,8 @@ use keeps::{WAYS, keeps};
 #[path = "main/tabled.rs"]
 mod tabled;
 use tabled::{print_line, write_line};
+#[path = "main/helped.rs"]
+mod helped;
 
 /// The widest a line of any command's help is drawn, so it reads in a
 /// narrow pane.
@@ -157,6 +159,7 @@ const HELP_WIDTH: usize = 60;
     version,
     about = "A nimble core for agent networks",
     max_term_width = HELP_WIDTH,
+    help_template = helped::template(),
     after_help = "Example:\n  mycelium networks"
 )]
 struct Command {
@@ -3604,7 +3607,7 @@ fn main() -> ExitCode {
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
     let Some(action) = action else {
-        return bare();
+        return helped::bare();
     };
     // Before any realm is asked for, since a plain run asks it before
     // saying its realm.
@@ -3679,18 +3682,6 @@ fn is_asked_wrongly(error: &io::Error) -> bool {
     error
         .get_ref()
         .is_some_and(|inner| inner.downcast_ref::<AskedWrongly>().is_some())
-}
-
-/// What bare `mycelium` says, as core.nix's docs/commands.md has a bare
-/// command say where it has no state of its own to show: what it is for,
-/// an example and where its help is. It changes nothing, so it ends done.
-fn bare() -> ExitCode {
-    let said = "mycelium: a nimble core for agent networks\n\n\
-                Example:\n  mycelium networks\n\n\
-                Every command: mycelium --help\n";
-    // Said where nobody reads any more, it has still been answered.
-    let _ = io::stdout().lock().write_all(said.as_bytes());
-    ExitCode::SUCCESS
 }
 
 /// How a command line clap won't read ends. Help and the version are

@@ -285,7 +285,7 @@ function inFront(now) {
 }
 
 // How far a press on the cat moves, in logical pixels, before it picks the
-// cat up: a shorter press stays a click, which rolls its yarn in (VKCF3Z,
+// cat up: a shorter press stays a click, which drops its yarn in (VKCF3Z,
 // 9ead6710). The screen's drag handler takes it as its threshold.
 const LIFTS = 4;
 
