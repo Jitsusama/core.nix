@@ -1003,10 +1003,13 @@ to that head with `--match-head-commit`. The shell lets that
 command through for that session, once and within five minutes of
 the fault, since the shell holds a merge to its head and not to the
 base the gate read, and the tool refuses a merge whose base has
-moved. The landing is then said untold with `byFault`, so a tool
-that fails often is counted as the tool's to mend. A refusal opens nothing: not the tool's, and
-not the host's own no (an `HTTP 4xx` answer), which a merge in the
-shell would be given too. Nor does a merge held to no whole head,
+moved. Where that command ends clean the landing is then said
+untold with `byFault`, so a tool that fails often is counted as
+the tool's to mend. A refusal opens nothing: not the tool's, and
+not the host's own no, which a merge in the shell would be given
+too. A no is any answer `gh` got from the host but its breaking
+(an `HTTP 5xx`), so a merge queue's refusal, which carries no
+status, is one; a fault is the host giving no answer at all. Nor does a merge held to no whole head,
 or one on a host the shell's rule doesn't hold.
 
 ### Who a Round Asks

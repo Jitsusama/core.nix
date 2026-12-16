@@ -344,8 +344,8 @@ export async function sayUntold(pass: UntoldPass): Promise<void> {
 }
 
 /**
- * Mark the change a merge in the shell is being let through for, after
- * the tool's merge of it failed, so the net says it untold by fault:
+ * Mark the change a merge in the shell was let through for and ended
+ * clean, after the tool's merge of it failed, so the net says it untold by fault:
  * beside the record of the one quest that proposed it, where one did.
  */
 export function keepFaultRoad(

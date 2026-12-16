@@ -3011,6 +3011,14 @@ character a log line writes as an escape (a control character, a
 line or paragraph separator, a format character), it declares none
 and spoils nothing else; a build from before the word reads none and
 says none.
+Where given, `leaves_by` names the one unit whose asking carries a
+session off this machine to a machine made for agents (Carrying a
+Quest), as `"session-mover.service"`: the unit's own name, the last
+part of its path below the person's service manager. Said in any
+other shape, as a path, empty, longer than 128 bytes, or holding a
+space or a character a log line writes as an escape, it names none
+and spoils nothing else; a build from before the word reads none and
+says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what
@@ -5574,10 +5582,21 @@ while a start is still landing, sixty-four at the most, the oldest
 going first, and is said on the line of the start that lands as
 that hold, as that line is first written; once no start is landing
 each is let go. One that goes first is said nowhere, and its start
-reads as if its hold still stood. Known wrong: a start this node
+reads as if its hold still stood. A holder outlives its node, so
+a hold may end while no node runs to be told. A node started
+again therefore looks once, at the first judgement of its
+sessions, at each hold on its own machine whose newest start
+wasn't refused, keeps no session and says no end, and where that
+hold's holder kept an outcome that reads, the start says its end
+as one told: `exit` or `signal` as the outcome says them, and
+`after_ms` how long after the hold began it ended, by the
+outcome's own two times, so no end is said where either doesn't
+read. It looks once, by the book's lines alone, and a holder
+keeps an outcome seven days. Known wrong: a start this node
 relayed to another machine's node ends there, and this book is told
-nothing of it; a hold that ends after the node that began it was
-started again is told to no book; a session that named the hold and
+nothing of it; a hold that still runs as the node that began it is
+started again, and ends later, is told to no book; a session
+that named the hold and
 is gone again between two of the node's judgements is read as none;
 a hold begun again under an id the book holds a start of, and ended
 before its new line is kept, is read as the older start's; and
