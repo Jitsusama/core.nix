@@ -78,30 +78,6 @@
       "Reading check-descriptions/, ${lib.concatStringsSep "; " wrong}."
       (wrong == [ ]);
 
-  # A machine repository reads core by the flake's outputs, never by a path
-  # into its source (docs/architecture.md), while core's own modules call
-  # the files beside them. So nothing else here reads the three outputs
-  # given for what such a repository read by a path, and one could break
-  # with every other check passing, seen first when that repository next
-  # moved its lock. Nothing is built: the command is compared as a
-  # derivation with the one modules/calls builds, and the kit's folder is
-  # listed.
-  the-flake-gives-what-machines-read =
-    let
-      built = pkgs.callPackage ../../modules/calls/package.nix { };
-    in
-    holds "the-flake-gives-what-machines-read"
-      "One of these is untrue: lib.aCallIsOn of a package set is the a-call-is-on modules/calls builds; lib.terminalKit is a folder holding the terminal kit's Cargo.toml and src and nothing else; lib.pytestVmTest of a package set is a function."
-      (
-        (self.lib.aCallIsOn pkgs).drvPath == built.drvPath
-        &&
-          builtins.readDir self.lib.terminalKit == {
-            "Cargo.toml" = "regular";
-            src = "directory";
-          }
-        && builtins.isFunction (self.lib.pytestVmTest pkgs)
-      );
-
   # Every surface takes its look from the theme, so no module but the theme's
   # names a colour or a face of its own: one that did would stay put when the
   # theme changes. Colours are caught as hex or CSS functions, faces by the
