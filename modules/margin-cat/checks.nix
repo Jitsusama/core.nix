@@ -146,13 +146,16 @@ onLinux {
       laid = lib.concatStrings (
         lib.mapAttrsToList (name: file: "cp ${file.source} surfaces/${baseNameOf name}\n") ledge
       );
+      # What the ledge imports from the shell's own folder, beside it there.
+      beside = lib.concatMapStrings (name: "cp ${shell."quickshell/${name}".source} ${name}\n") [
+        "Theme.qml"
+        "MarginSays.qml"
+        "Pixels.js"
+      ];
     in
     pkgs.runCommandLocal "the-ledge-plays-what-her-screen-hands-it" { } ''
       mkdir surfaces
-      ${laid}
-      cp ${shell."quickshell/Theme.qml".source} Theme.qml
-      cp ${shell."quickshell/MarginSays.qml".source} MarginSays.qml
-      cp ${shell."quickshell/Pixels.js".source} Pixels.js
+      ${laid + beside}
       cp ${./tests/margin-cat-ledge-view.qml} shell.qml
       export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
       mkdir -m 700 $XDG_RUNTIME_DIR
