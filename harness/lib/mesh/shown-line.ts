@@ -135,8 +135,10 @@ const WAITED_AT_START = new RegExp(`^${WAITED_PAST}`, "u");
  * `text` with its escape sequences dropped (ESCAPES). The controls a
  * terminal carries out between an ESC and the character it takes are
  * kept, so a line end there still ends a line, as it does on screen.
+ * A panel said to a node reads its lines through this too
+ * (lib/internal/session/said-panel.ts).
  */
-function unescaped(text: string): string {
+export function unescaped(text: string): string {
 	return text.replace(ESCAPES, (sequence) =>
 		sequence.startsWith(ESC)
 			? (WAITED_AT_START.exec(sequence.slice(ESC.length))?.[0] ?? "")

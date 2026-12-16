@@ -1,7 +1,8 @@
 """Lay the record of open work that another machine sends back as a page of this machine's.
 
-The record of open work is kept on another machine, from the list open-quests writes it. That
-machine sends the record back as plain text, `open-work.txt`, into a folder it has a hand in.
+The record of open work is made from the list open-quests writes: by this machine where it
+runs a node (open-work-record.py), and otherwise by another machine, which sends it back. Either
+way it is plain text, `open-work.txt`, in a folder another machine has a hand in.
 This lays that text as one page, so the person opens the record where the pages of this machine
 are, and it follows the record with no hand.
 
@@ -61,7 +62,7 @@ MOST_READ = 1024 * 1024
 PAGE = "index.html"
 # The last line of a whole record, as the machine that keeps it writes one.
 ENDS = b"End of the record.\n"
-# The record is written each half hour; one this many seconds old has stopped coming.
+# The record is written each hour or oftener; one this many seconds old has stopped coming.
 STOPPED = 2 * 60 * 60
 # The record's time is when it was written here, or on the machine that sent it where what
 # carries it keeps that. Either way one further ahead of this machine's clock than this came
@@ -210,8 +211,8 @@ def page(holds: bytes, came: float, *, stopped: bool, why: UnlaidError | None) -
     since = SINCE if stopped else ""
     sent = "" if why is None or isinstance(why, GoneError) else f" {UNSHOWN}: {why}."
     told = html.escape(
-        "The record below is kept on another machine, "
-        f"and came to this one {said(came)}.{since}{sent}"
+        # True wherever the record is written: on this machine or on one that sends it.
+        f"The record below came {said(came)}.{since}{sent}"
     )
     words = holds.decode("utf-8", errors="replace")
     # A page leaves out a line's end that follows the opening of its block, so one is given

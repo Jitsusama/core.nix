@@ -49,11 +49,14 @@ let places: FlowPlaces;
 let mesh: Partial<OwnFlowAsk> | undefined;
 /** The asker each ask named. */
 let askers: (string | undefined)[];
+/** The remains each ask named. */
+let remains: unknown[];
 
 const bus = {
 	emit(channel: string, data: unknown) {
 		if (channel !== OWN_FLOW_ASK || !isOwnFlowAsk(data)) return;
 		askers.push(data.asker);
+		if (data.remains !== undefined) remains.push(data.remains);
 		if (mesh !== undefined) Object.assign(data, mesh);
 	},
 };
@@ -62,6 +65,7 @@ beforeEach(() => {
 	base = mkdtempSync(join(tmpdir(), "flow-at-rest-"));
 	mesh = { cell: "SKIFF1", web: ["HARBOR"] };
 	askers = [];
+	remains = [];
 	places = {
 		flow: join(base, "fallow"),
 		readings: join(base, "readings"),
@@ -300,6 +304,74 @@ describe("a session's flow reading, at rest", () => {
 	});
 });
 
+describe("a sign from a session's web", () => {
+	const ABOVE = "QEST-20261021-5GV2AH";
+
+	it("has it told after an hour's quiet where the hypha above it is sealed", async () => {
+		seedQuest(questState(), "Harbour", { id: ABOVE, status: "concluded" });
+		seedQuest(questState(), "Calm Water", { id: QUEST, parent: ABOVE });
+
+		const told = await look(2);
+
+		expect(told?.said).toContain(
+			"The hypha above its own, 5GV2AH, is sealed: the work it branched from has ended.",
+		);
+		expect(told?.line).toMatchObject({
+			quiet_hours: 2,
+			stretch_hours: 1,
+			signs: ["moved-on"],
+		});
+	});
+
+	it("has it told after an hour's quiet where the cell its record names as asker has ended", async () => {
+		seedQuest(questState(), "Calm Water", {
+			id: QUEST,
+			_extra: { asker: "KESTRL" },
+		});
+		mesh = { ...mesh, askerEnded: true };
+
+		const told = await look(2);
+
+		expect(told?.said).toContain(
+			"The cell its record names as asker, KESTRL, has ended.",
+		);
+		expect(told?.line).toMatchObject({ signs: ["asker-ended"] });
+	});
+
+	it("says a twin on its own hypha, which cuts no stretch", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		mesh = { ...mesh, twins: ["OSPREY"] };
+
+		const soon = await look(2);
+		const told = await look(26);
+
+		expect(soon).toBeUndefined();
+		expect(told?.said).toContain(
+			"Another cell is live on its own hypha: OSPREY.",
+		);
+		expect(told?.line).toMatchObject({ stretch_hours: 24, signs: ["twin"] });
+	});
+
+	it("is still held by what holds the session, and says nothing inside the hour", async () => {
+		seedQuest(questState(), "Harbour", { id: ABOVE, status: "retired" });
+		seedQuest(questState(), "Calm Water", { id: QUEST, parent: ABOVE });
+
+		const inside = await look(0.5);
+		mesh = { ...mesh, waits: 1 };
+		const held = await look(2);
+
+		expect([inside, held]).toEqual([undefined, undefined]);
+		expect(recorded()).toEqual([]);
+	});
+
+	it("asks the mesh nothing short of its stretch where its record names no cell as asker", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+
+		expect(await look(2)).toBeUndefined();
+		expect(askers, "the mesh is asked nothing").toEqual([]);
+	});
+});
+
 describe("remains a session put that went unanswered", () => {
 	const PUT = NOON - 2 * HOUR - 60_000;
 	const KEPT = {
@@ -327,6 +399,27 @@ describe("remains a session put that went unanswered", () => {
 				remains: KEPT.id,
 			},
 		]);
+	});
+
+	it("are said to it though its strip says what it waits on, since it waits on their answer", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+
+		const told = await look(2, true);
+
+		expect(told?.said).toContain(UNANSWERED_REASON);
+	});
+
+	it("are not said where the mesh holds an answer from a cell they were put to", async () => {
+		seedQuest(questState(), "Calm Water", { id: QUEST });
+		keepRemains(places.flow, SESSION, KEPT);
+		mesh = { ...mesh, taken: "HARBOR" };
+
+		expect(await look(2)).toBeUndefined();
+		expect(remains, "the mesh was asked of these remains").toEqual([
+			{ id: KEPT.id, to: KEPT.to },
+		]);
+		expect(recorded()).toEqual([]);
 	});
 
 	it("are not said again once it was told, nor before two hours, nor of a need", async () => {

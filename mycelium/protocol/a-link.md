@@ -1900,7 +1900,14 @@ The lines are:
     writes it there itself, since a steer is only a file. `checked`,
     left out when false, says the sending end's node saw the person's
     own process ask; without it the other end refuses a steer that
-    claims the person, saying so. A steer with an `id`
+    claims the person, saying so. A steer whose own words say
+    `"typed": true`, that the person typed them at a surface of
+    theirs (The Socket, `Steer`), is written bearing that word only
+    where `checked` is said and the sending end is the machine that
+    made this one, over a link a key proved, as a here-mark is kept;
+    from any other end, or without `checked`, it is refused whole,
+    saying so, and nothing of it written. An end from before 16
+    December 2026 writes the steer without the word. A steer with an `id`
     opens a talk, which the other end follows from then on. Words with
     `"now": true` go into the session's turn under way; without it,
     they wait for that turn to end. A steer may be heard ahead of the

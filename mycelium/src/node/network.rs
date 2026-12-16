@@ -323,6 +323,26 @@ pub(super) fn reads_the_same(one: &Session, other: &Session) -> bool {
     Read::of(one) == Read::of(other)
 }
 
+/// Whether the networks read the same of `one` as of `other` but for
+/// the words only a session's own cell reads: its step, and its
+/// presence's footer and what it has used ([`super::cell::said_again`]).
+pub(super) fn reads_the_same_but_own(one: &Session, other: &Session) -> bool {
+    let none = std::sync::Arc::new(Value::Null);
+    let but = |session| Read {
+        step: None,
+        presence: Presence(&none),
+        ..Read::of(session)
+    };
+    let kept = |session: &Session| {
+        let mut kept = networks::kept_presence(&session.presence);
+        if let Some(kept) = kept.as_object_mut() {
+            kept.retain(|word, _| word != "footer" && word != "usage");
+        }
+        kept
+    };
+    but(one) == but(other) && kept(one) == kept(other)
+}
+
 /// What the networks read of a session, but for how it stands and
 /// whether it runs here, which the node judges. [`lean`] makes its
 /// record of every field here and [`reads_the_same`] compares every
