@@ -344,9 +344,15 @@ export const HELD: Readonly<Record<Stance, string>> = {
 	none: "none of it",
 };
 
-/** The rule cells settle an overlap by, said wherever one is told. */
+/**
+ * The rule cells settle an overlap by, said wherever one is told. It
+ * says what holding is not, since a split read as a fence slows the
+ * work it was to speed: "we need to scale by collaborating, not by
+ * creating fiefdoms" and "we can't slow down work" (25 and 26
+ * November).
+ */
 export const SETTLING_RULE =
-	"The rule, which the cells apply and no hub rules on: one holds the whole and the others end or take a named part of it, or each holds a named part of one purpose. Settle it with them by mesh_send, then say what this session holds with mesh_settle, which tool_search loads and which also reads what each has said. What you can't settle between you goes to the network as a need (mesh_send to: need), never to a steward or an orchestrator for a ruling.";
+	"The rule, which the cells apply and no hub rules on: one holds the whole and the others end or take a named part of it, or each holds a named part of one purpose. What a cell holds is where the others bring what touches it, never ground closed to them, and work goes on while it is settled. Settle it with them by mesh_send, then say what this session holds with mesh_settle, which tool_search loads and which also reads what each has said. What you can't settle between you goes to the network as a need (mesh_send to: need), never to a steward or an orchestrator for a ruling.";
 
 /**
  * What a session is told of the other live sessions on its quest, or

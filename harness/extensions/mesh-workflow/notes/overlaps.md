@@ -46,6 +46,12 @@ it, or each holds a named part of one purpose. The cells apply
 it; what two can't settle goes to the network as a need, never
 to a steward or an orchestrator for a ruling.
 
+What a cell holds is where the others bring what touches it,
+never ground closed to them, and work goes on while it is
+settled: "we need to scale by collaborating, not by creating
+fiefdoms" (25 November) and "we can't slow down work" (26
+November). The rule says so each time it is told.
+
 A quest with several live sessions is settled when every one of
 them has said what it holds, at most one says the whole, and not
 all say none (`questStanding`).
