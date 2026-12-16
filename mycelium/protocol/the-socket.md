@@ -187,6 +187,66 @@ is told so: a line to that name names no group, and is refused as it
 is said. A `Send` with no `program` is written and read as it was
 before the key.
 
+A message may say what it `bears`: words that are none of its
+sender's own to send as it likes, marked by its session's harness
+on its own road for them and never from what a model wrote. One
+word is known, `"bears": "typed-line"`, a line the person typed
+that is sent on as a need. A node from before this word reads
+nothing under it, and drops it from a message said at its worker
+socket, so a typed line crosses such a node unjudged. Where it
+is read, the message leaves the machine its session runs on only
+once that machine's node has asked of it the one judge of what
+leaves a machine (The Daemon Interface, `EntriesAs`), by the
+road `typed-line`: every session of the machine that answers to the
+message's `from` is on a quest whose README names the node's realm
+and whose documents the node sends. `from` is what the message was
+signed with, and no proof of who laid its file. The harness lays
+the file where a link reads it, so the node keeps its answer for
+its links, in memory alone, and a link sends the message only once
+it is marked to leave: one not judged yet waits, as does one marked
+to stay, of which a link notes nothing, so it goes should a later
+node mark it to leave, and one a node
+that stopped had judged is judged again as the next reads it, among
+the newest messages it reads as it starts. It keeps its answer of
+4,096 messages at most and lets the oldest go first, saying so once
+in its log as the first goes; a line whose answer is gone stays, as
+one not judged yet, until the node judges it again. The end of a
+link another machine dialled runs apart from its node and reads
+none of that memory, so on a machine nothing made it keeps the
+node's answers by a watch of the kind `leaves` (The Daemon
+Interface), asked on the connection it already watches that node
+by: it holds no answer until the watch's first, lets each go as the
+watch ends, and under a node from before the kind holds none, so a
+line that waits on the judge stays there, which the end's log says
+once. A message under a name
+only another machine's session holds is passed on unasked, since a
+machine nothing made marks nothing it hears from another and so
+can't tell such a line by any other sign; one under a name no
+session holds stays; one a link kept as heard from another machine
+is asked of nothing; and on a machine made to work nothing is
+asked, as of a carry (Carrying a Quest), and a link's end there,
+which holds the node's own test of that (it declares a worker and
+its record names its maker), sends such a line with no answer
+read. Any other value under
+`bears` stays where it was laid, whoever said it, and is refused
+to a worker's session as it is said (The Worker Socket). The
+sender of a message that stays is told so by the node, in one
+finding that answers it, once a day for each reason: `MACHINE
+sends your line ID to no other machine: its node finds your
+session on no quest its realm shares, so nothing shows its words
+may leave: say it to a cell here instead`, the one line whatever
+the judge's reason, 234 characters at a machine's name of 34 and
+an id of 36; or, of a word unknown, `…: it bears a word this
+node's build doesn't know: say it again once this machine's node
+is of a later build`. Each cell on its own machine hears the
+message as ever, and the node tells no sender that such a line
+reached nobody. A flow carries no `bears` into another realm. A
+program's line bears nothing: the `Send` that says one carries no
+`bears`, a worker's message that names a `program` is refused
+before what it bears is read, and a message laid under a node's
+name that says `bears` all the same is under a name no session
+holds, so it stays.
+
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
 its machine's claim while it runs, so these are the machines the node

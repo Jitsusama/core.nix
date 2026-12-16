@@ -175,6 +175,12 @@ module:
   `name_told.rs`, the name a node is told that machine says, held by
   the store: a link by any way but that machine's own dial whose far
   end says the name is refused, with nothing kept or moved under it.
+- `leaves.rs`: a line that waits on the judge of what leaves a
+  machine, at each place an end sends a line of its own machine
+  from. It crosses only once its node marked it to leave, at a
+  catch-up and as its change is told; one owed again behind its
+  sayer's presence is judged as it is said again; and a machine
+  reads back none that waits.
 - `left_behind.rs`: a session a worker machine holds as the word of
   a machine it has left. The stub the machine that made this one
   tells of it, naming the machine it lives on now, takes that word's

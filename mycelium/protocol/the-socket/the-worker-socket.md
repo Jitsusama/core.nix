@@ -1860,7 +1860,12 @@ and who said it is the message's `from`, whatever it names. It is
 kept as JSON, its names in the order and its numbers as the node
 writes them, and said by a watch as every other field a file adds;
 as they do, it stays in its realm, since a flow carries a message's
-text alone. An `omni` that is a list, words, a number or a flag, or
+text alone. The node keeps what the message `bears` as well, where
+that is the one word a node knows, `typed-line` (The Socket), and
+refuses the message where it is any other, as ``its `bears` says a
+word this node's build doesn't know, and no link carries a message
+so: say it without `bears`, or once this machine's node is of a
+later build``. An `omni` that is a list, words, a number or a flag, or
 past either bound, refuses the message, saying the bound and nothing
 it held. As its session is told it, the refusal of one that is no
 object ends by saying that a message with no `omni` isn't refused
