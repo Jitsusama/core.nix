@@ -229,3 +229,16 @@ fn a_word_with_no_text_under_the_librarys_name_costs_a_patient_reader_that_word_
         );
     }
 }
+
+#[test]
+fn a_word_past_reading_is_refused_where_it_is_kept_and_where_it_is_read_to_its_end() {
+    let steer = r#"{"address":"skiff","steer":1e999}"#;
+    assert!(
+        serde_json::from_str::<Tell>(steer).is_err(),
+        "wanted a steer past any number counted refused, and it read"
+    );
+    assert!(
+        Maker::or_none(&mut text("[1e999]")).is_err(),
+        "wanted a list that holds such a number refused where it is read to its end"
+    );
+}
