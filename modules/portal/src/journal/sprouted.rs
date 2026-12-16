@@ -11,7 +11,9 @@
 //! before the next frame left no line of its own, and a day of his
 //! starts couldn't be counted by how they ended (his own words of
 //! 10 and 11 December 2026 say they failed him; a count from this
-//! journal couldn't say how four of thirty had ended).
+//! journal couldn't say how four of thirty had ended). A start
+//! whose cell hadn't come at the window's bound is an end of its
+//! own, `unseen`; the cell coming after is a second entry.
 
 use super::{Journal, PARTED, Weight, kept};
 
@@ -63,6 +65,20 @@ impl Journal {
             ("PORTAL_SPROUT_SECONDS", seconds.to_string()),
             ("PORTAL_SPROUT_MACHINE", machine),
             ("PORTAL_SPROUT_ADDRESS", address),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says that new work he asked `seconds` before started on that
+    /// machine and that its cell hasn't come to the window since.
+    pub fn sprout_unseen(&self, seconds: i64, machine: &str) {
+        let machine = kept(machine);
+        let message =
+            format!("new work asked {seconds} s before started on {machine}: its cell hasn't come");
+        let fields = [
+            ("PORTAL_SPROUT_END", "unseen".to_owned()),
+            ("PORTAL_SPROUT_SECONDS", seconds.to_string()),
+            ("PORTAL_SPROUT_MACHINE", machine),
         ];
         self.send(Weight::Said, &message, &fields);
     }
