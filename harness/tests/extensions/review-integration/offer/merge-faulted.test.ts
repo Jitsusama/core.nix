@@ -19,7 +19,6 @@ import {
 	faultRoadCommand,
 } from "../../../../lib/core/github-cli/index.ts";
 import {
-	type AuthoringCapabilities,
 	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
@@ -27,7 +26,12 @@ import {
 } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { onMergeFaulted } from "../../../../lib/internal/session/merge-faults.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+import {
+	MERGES_ONLY,
+	signedInAs,
+	stubProvider,
+	unused,
+} from "../../../support/stub-provider.ts";
 import {
 	activate,
 	HEADLESS,
@@ -49,26 +53,6 @@ const FAULT: FaultedMerge = {
 	repo: "widgets",
 	number: 438,
 	head: HEAD,
-};
-
-const CAN_MERGE: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
-	close: false,
-	reopen: false,
-	merge: true,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
-	refusesWhileEnqueued: false,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
 };
 
 /**
@@ -98,7 +82,7 @@ function backend(why: string, key = "github:acme/widgets", unread = false) {
 		priority: 50,
 		claimRepo: () => ({ key }),
 		claimReference: (input) => ({ ...proposal.ref, id: input }),
-		capabilities: { authoring: CAN_MERGE },
+		capabilities: { authoring: MERGES_ONLY },
 		facets: {
 			conversation: signedInAs("Jitsusama"),
 			changes: {
