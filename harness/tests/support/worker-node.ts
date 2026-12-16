@@ -77,7 +77,19 @@ export const sends = (held: Node): Message[] =>
 		on.said.filter(isSend).map((one) => one.Send.message),
 	);
 
-/** Serves `path`, answering each line as `answer` says. */
+/**
+ * What a connection's socket errors with once its far end has closed:
+ * a write to it fails as a broken pipe, and a read after it closed with
+ * an answer unread fails as a reset.
+ */
+const FAR_END_CLOSED: readonly (string | undefined)[] = ["EPIPE", "ECONNRESET"];
+
+/**
+ * Serves `path`, answering each line as `answer` says. A link may close
+ * with a line of its own unanswered or an answer unread, as one does that
+ * closes its watch the moment it opened it: the node hears that as the
+ * close it is and says no more on that connection.
+ */
 export async function node(answer: Answer): Promise<Node> {
 	const heard: Node = { connections: [] };
 	server = createServer((socket) => {
@@ -85,11 +97,17 @@ export async function node(answer: Answer): Promise<Node> {
 		const on: Connection = { socket, said: [] };
 		heard.connections.push(on);
 		socket.setEncoding("utf8");
+		// Any other error is a fault, thrown as one with no listener is.
+		socket.on("error", (error: NodeJS.ErrnoException) => {
+			if (!FAR_END_CLOSED.includes(error.code)) throw error;
+		});
 		socket.on("data", (chunk: string) => {
 			for (const line of chunk.split("\n").filter(Boolean)) {
 				const asked: Record<string, unknown> = JSON.parse(line);
 				on.said.push(asked);
-				for (const reply of answer(asked, on)) socket.write(`${reply}\n`);
+				for (const reply of answer(asked, on)) {
+					if (socket.writable) socket.write(`${reply}\n`);
+				}
 			}
 		});
 	});

@@ -23,7 +23,7 @@ import {
 } from "../../../../lib/internal/fence/fence.ts";
 import { strictRules } from "../../../../lib/internal/sandbox/strict-rules.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
-import { CONNECT_FROM_ITS_FOLDER } from "../../../support/sockets/from-its-folder.ts";
+import { CONNECT_FROM_ITS_FOLDER } from "./support/socket-from-its-folder.ts";
 
 /** A landrun on `PATH` that can lay a Landlock here, or nothing. */
 function workingLandrun(): string | undefined {

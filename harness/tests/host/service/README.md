@@ -167,4 +167,6 @@ carries, and only while what it opened still stands. They do not
 start a production host, copy credential files or use Joel's screen.
 
 - `support/`: helpers these tests share, such as the fake units,
-  roster and children the supervisor's and hosting's tests run.
+  roster and children the supervisor's and hosting's tests run, and
+  the entry a process started with an environment of its own takes to
+  find where the run keeps its sockets' short names.

@@ -11,6 +11,7 @@
 // so it is drawn as written and never judged as the page's.
 
 import { loadsDrawn } from "./loads.ts";
+import type { Act } from "./acts.ts";
 import { type Aside, cellAddress, type Opened, type Row, type Way } from "./opened.ts";
 import type { Line } from "./outline.ts";
 import { type Drawn, RING_LENGTH } from "./web.ts";
@@ -220,13 +221,29 @@ function aside({ kind, lead, named, rest, note }: Aside): string {
   );
 }
 
-/** The ways out of a thing open, each a link wearing its own key. */
-function ways(found: readonly Way[]): string {
+/**
+ * The ways out of a thing open, each a link wearing its own key, and after
+ * them what he can do to it where it is, each a press wearing its key: a
+ * press and no link, since it changes the session and goes nowhere. The
+ * acts are only those this page may ask (acts.ts).
+ */
+function ways(found: readonly Way[], acts: readonly Act[]): string {
   const links = found.map(
     (each) =>
       `<a href="${escaped(each.href)}" data-way="${each.key}">${escaped(each.words)} <kbd>${each.key}</kbd></a>`,
   );
-  return links.length === 0 ? "" : `<p class="ways"><i>open in</i> ${links.join(" ")}</p>`;
+  const presses = acts.map(
+    (each) =>
+      `<button type="button" data-act="${each.act}" data-for="${escaped(each.address)}"` +
+      `${each.twice ? " data-twice" : ""} data-way="${each.key}">` +
+      `${escaped(each.words)} <kbd>${each.key}</kbd></button>`,
+  );
+  const out = links.length === 0 ? "" : `<i>open in</i> ${links.join(" ")}`;
+  const done =
+    presses.length === 0 ? "" : `<span class="acts"><i>or</i> ${presses.join(" ")}</span>`;
+  return out === "" && done === ""
+    ? ""
+    : `<p class="ways">${[out, done].filter(Boolean).join(" ")}</p>`;
 }
 
 /** Who said the words a quest wrote, which marks them as its own and not the page's. */
@@ -315,7 +332,7 @@ function inside(opened: Opened): string {
   const held = `${purpose}${opened.rows.map(kid).join("")}`;
   const stands = fact([opened.stands], " stands");
   const quiet = `${opened.asides.map(aside).join("")}${stands}${fact(opened.facts)}`;
-  return `${ask(opened)}${ways(opened.ways)}${held}${quiet}`;
+  return `${ask(opened)}${ways(opened.ways, opened.acts)}${held}${quiet}`;
 }
 
 /** An opened cell as it hangs from its mark on the map: its name and its age, then what it holds. */

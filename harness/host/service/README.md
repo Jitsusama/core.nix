@@ -16,7 +16,9 @@ input pipeline or screen. No unit or running host is installed yet.
 - attach-waits.ts: what the journal says of a window's attach that
   waits past ATTACH_SLOW_MS: the step it is on, each later step that
   holds it again, how it ended (answered, or refused and why), and the
-  clock server.ts's first-frame lines share.
+  clock server.ts's first-frame lines share; and the refusal, before
+  any of those waits, of an attach to a conversation held with no
+  screen of pi's (`no-screen`), which no wake starts for a window.
 - backend.ts: the control backend over the engine's live ownership and
   the roster. Open and adopt hold durably before the engine registers;
   a start that never registered is undone, one that registered and

@@ -83,6 +83,12 @@ function keysOf(doing: Doing): Actions {
     // first row as it does on an outline alone: Home does.
     g: () => doing.way("g"),
     c: () => doing.way("c"),
+    // What he does to the session a cell that is open is, each by its key (acting.ts): a
+    // paused one's p resumes it and a parked one's z wakes it, and x and w ask twice.
+    p: () => doing.way("p"),
+    z: () => doing.way("z"),
+    x: () => doing.way("x"),
+    w: () => doing.way("w"),
     s: doing.work,
     ".": doing.turn,
     "/": doing.find,

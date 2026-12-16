@@ -65,12 +65,13 @@ function when(at) {
 // for leads the machine's own, as a meeting begun leads a battery about
 // to go (E6N55C, 2026-12-15: "people wait on him there"), then the one
 // that has waited longest, one saying no time after every one that does,
-// and those alike in the order they came.
+// and those alike in the order they came. An ask he has answered
+// (`answered`, answeredBy's) is none of it, though its session asks still.
 function pile(things) {
     const named = {};
     const once = (things ?? []).filter(thing => {
         const name = String(thing?.is ?? "");
-        const fresh = name !== "" && named[name] !== true;
+        const fresh = name !== "" && named[name] !== true && thing.answered !== true;
         named[name] = true;
         return fresh;
     }).map(thing => Object.assign({}, thing,
@@ -80,6 +81,24 @@ function pile(things) {
         (one, other) => KINDS.indexOf(one.kind) - KINDS.indexOf(other.kind),
         (one, other) => machines(one) - machines(other),
         Order.smaller(thing => thing.since)));
+}
+
+// Whether he has answered the ask `want` names, which says `says` (TalkAnswers.js's
+// asksOf) where it says: one of the answers the shell keeps for its session (`list`,
+// Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's sameAsk tells it,
+// stands answered, which it does once the node has put it in the session's inbox, and
+// isn't one its session said it took nothing of. So the ask leaves the pile at the
+// node's word and never at his Return (E6N55C, 2026-12-16: "at the node's word that
+// his answer is in the session's inbox, not at his Return; a failed send leaves the
+// card with why on the foot"), whichever row or place gave the answer, and is back
+// where its session took nothing of it, asks something else or asks again. For You's
+// count reads the same test, so the two can't part (Y2YBTS and 0AC8C136, the same
+// day).
+function answeredBy(list, want, says) {
+    const toIt = one => one?.want === want
+        && (says === undefined || one.says === undefined || one.says === says);
+    return typeof want === "string" && want !== "" && (list ?? []).some(one => toIt(one)
+        && one.stage === "answered" && one.untaken !== true);
 }
 
 // The names of the pile as it's held while the launcher is open: those it
@@ -305,6 +324,22 @@ const ENDED_TWICE = /([.!?\u2026])\.$/;
 // What parts one option from the next in the line its session lists
 // them in.
 const PARTED = /;\s+/u;
+
+// The one an ask's session would choose, where he may agree to it at a
+// press: its want lists no answer to choose among, takes his own words
+// and says its `choice` apart (`parts.recommended`). With it the `words`
+// that agree, which go as his own: `yes` with the choice as its session
+// wrote it (E6N55C, 2026-12-16: "it sends «Yes, go with your choice: »
+// and then the session's `recommended` as written"). Null for any other
+// want, one that serves answers among them: its choice is a row there.
+function goesWith(want, yes) {
+    const answers = want?.answers ?? null;
+    const choice = String(want?.parts?.recommended ?? "").trim();
+    const worded = answers !== null && answers.own === true
+        && Array.isArray(answers.choices) && answers.choices.length === 0;
+    return worded && choice !== "" && String(yes ?? "") !== ""
+        ? { choice, words: filled(yes, { part: choice }).replace(ENDED_TWICE, "$1") } : null;
+}
 
 // The one an ask's session would choose and then the options it listed,
 // each under the label its session wrote it by (`tells`) and ended as a

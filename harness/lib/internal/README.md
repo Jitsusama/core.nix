@@ -158,7 +158,12 @@ no caller reads by.
   session leaves and writes where it lands (`kept-wants.ts`); and
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
-  (`approvals.ts`).
+  (`approvals.ts`); and whether a session's host bound it with no
+  screen of pi's (`no-screen.ts`), the variable a session is started
+  with to ask for that (`screen-variable.ts`), and the panel such a
+  session says
+  whole with its want, for a window that reads its node to draw
+  (`said-panel.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
   extensions that know, and its commands started by pi-spawner, so
   pi never forks itself to start one, a host's in a systemd scope of

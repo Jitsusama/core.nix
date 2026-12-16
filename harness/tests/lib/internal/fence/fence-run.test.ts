@@ -54,7 +54,7 @@ import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
 import { socketName } from "../../../../lib/internal/socket-name.ts";
-import { fromItsFolder } from "../../../support/sockets/from-its-folder.ts";
+import { fromItsFolder } from "./support/socket-from-its-folder.ts";
 
 describe("reading how pi-fence was asked", () => {
 	it("takes the working directory when no folder is named", () => {
