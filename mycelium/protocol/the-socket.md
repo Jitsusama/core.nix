@@ -115,7 +115,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
 | `{"Tends": {"session"}}` | `"Tends"`, then held open while the tender runs, from a program in the hold that tends the session (A Session's Tender) |
-| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
+| `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
 | `{"TurnTold": {"session"}}` | `"Waits"` each second while the turn waits, then `"Turn"` |
@@ -547,7 +547,10 @@ start}`, `{"Steer": {"address", "steer", "checked"}}`, `{"Hypha":
 `{"Senses": {"source", "units", "after", "fences"?}}` for what a worker
 machine asks that machine to tell it of a source, `fences` left out
 where its node hands none and dropped unread by a link built before the
-word, `{"Run": run}` for a command to run
+word, `{"Chemosense": {"asked": {"words", "most"}, "by", "held"?,
+"below"?, "session"?}}` for a chemosense asked of that machine
+([Chemosense](the-socket/chemosense.md#chemosense)),
+`{"Run": run}` for a command to run
 there, `{"Take": {"kind", "path", "passed"?}}` for a build that machine
 is asked to take, `passed` being `true` where the node proved the build
 and passes it on, `{"Stays": {"lift"?}}` for a mark that machine is
@@ -586,7 +589,11 @@ machine's way in runs. Where that is the machine's image's build, the
 machine asks what it senses only from an image whose link says `senses`;
 where it is the build the machine's node took, the machine asks from a
 take of one that does. That machine's own end is kept in its node, and
-takes one where it says `senses` in its hello. A link
+takes one where it says `senses` in its hello. A link says
+`chemosense` as it connects too, since one older can't read a
+`Chemosense`, and to one that doesn't the node answers such an ask
+itself as `<machine>'s link here is too old to carry a chemosense`.
+A link
 that can't read a line ends its connection, and every ask waiting on
 it hears the link dropped, so the node answers such an ask and writes
 the link nothing of it. A link says `runs` as it connects too,

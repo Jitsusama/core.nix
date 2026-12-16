@@ -54,6 +54,8 @@ pub enum Newer {
     Feeds,
     /// Which session asks a session's entries, a word of that ask.
     EntriesAs,
+    /// A chemosense asked of the machine the link reaches.
+    Chemosense,
 }
 
 /// What a link from before [`Newer::EntriesAs`] is said not to
@@ -106,6 +108,7 @@ impl Carries {
             entries,
             feeds,
             entries_as,
+            chemosense,
         } = request
         else {
             return None;
@@ -130,6 +133,7 @@ impl Carries {
             (Newer::Entries, *entries),
             (Newer::Feeds, *feeds),
             (Newer::EntriesAs, *entries_as),
+            (Newer::Chemosense, *chemosense),
         ]);
         Some((machine, said))
     }
@@ -170,6 +174,7 @@ impl Carries {
             Carried::Reopen(_) => (Newer::Reopening, "a reopening"),
             Carried::Hypha(_) => (Newer::Hypha, "a quest's ask"),
             Carried::Senses { .. } => (Newer::Senses, "what a room senses"),
+            Carried::Chemosense(_) => (Newer::Chemosense, "a chemosense"),
             Carried::Run(_) => (Newer::Run, "a run"),
             Carried::Entries(_) => (Newer::Entries, "a session's entries"),
             Carried::Take { .. } => (Newer::Take, "a take"),
