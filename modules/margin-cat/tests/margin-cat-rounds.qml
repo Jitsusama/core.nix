@@ -19,6 +19,7 @@ QtObject {
         const failures = Cases.failed(expect => {
             follows(expect);
             along(expect);
+            airs(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -354,5 +355,77 @@ QtObject {
             [Trots.lasts(between(300)) < 4000, Trots.lasts(between(1200)) < 8000,
                 between(300)[between(300).length - 1].pose], [true, true,
                 Mail.DRAWN.posts[Trots.ARRIVES]]);
+    }
+
+    // He comes over the screen's edge or down from over its top and goes
+    // the same ways, never out of bare desktop at her window's corner or
+    // into it (Joel, 2026-12-15: "i hate how he just appears when the
+    // kitty picks a spot").
+    function airs(expect) {
+        const screened = (ends, top, more) => Object.assign({}, Ledge.pace,
+            { screen: { ends, back: ends, top } }, more ?? {});
+        const came = (at, waited) => Posts.shows(Mail.bare(), Ledge.want(1, waited ?? false), at);
+        const went = at => Posts.shows(came(at).done, Ledge.want(0, false), at);
+        const way = showing => showing.steps.find(step => step.way);
+        const named = steps => steps.map(on => on.pose)
+            .filter((pose, at, all) => pose !== all[at - 1]);
+        const frames = on => Math.round(on.ms / Trots.TICK);
+        const [pushes, flies, lights, gathers] = Mail.DRAWN.gallops;
+        expect("the ledge says how far off the screen's edges and its top are",
+            Letters.laid(Ledge.sat({ column: { left: 32, top: 34, width: 936 } })).screen,
+            { ends: 32, back: 32, top: 32 });
+        const leapt = way(came(screened(32, 32)));
+        const aloft = leapt.way.filter(on => on.y > 0);
+        expect("her top ending near the screen's edge, he bounds in over the gap between",
+            [leapt.past, leapt.way[0].x, aloft.length, aloft.every(on => on.pose === flies),
+                Math.max(...aloft.map(on => on.y)),
+                leapt.way.every(on => (on.x >= Ledge.pace.ends - 16) === (on.y > 0)),
+                aloft.every((on, at) => at === 0 || aloft[at - 1].x - on.x === Trots.STEP)],
+            [1, 170, 24, true, 8, true, true]);
+        expect("he comes down through the gallop's landing and gather: no drawing is skipped",
+            [named(leapt.way).slice(0, 4), named(way(went(screened(32, 32))).way).slice(-3),
+                way(went(screened(32, 32))).way.slice(-1)[0].x],
+            [[flies, lights, gathers, "puppyPostingC"], [gathers, pushes, flies], 172]);
+        const far = screened(32, 32, { ends: 700 });
+        expect("galloping, he's in the air until its own count lands him, off from its push",
+            [named(way(came(far)).way).slice(0, 2), named(way(went(far)).way).slice(-2),
+                way(came(far)).way.filter(on => on.y > 0).length],
+            [[flies, lights], [pushes, flies], 8]);
+        const borne = Ledge.drawn(came(far, true)).filter(on => on.beat === "comes");
+        expect("the letter in his jaws is lifted over the gap with him",
+            [borne[0].stands.puppy.pose, borne.some(on => on.stands.puppy.lifted === 8),
+                borne.every(on => on.stands.held.y === Mail.borne(on.stands.puppy.pose, 0, -1).y
+                    - on.stands.puppy.lifted)],
+            [Mail.DRAWN.rushes[1], true, true]);
+        const fell = way(came(screened(384, 32)));
+        expect("further from the edge he drops in from over the screen's top, gathering speed",
+            [fell.past, fell.way.slice(0, 10).map(on => on.y),
+                fell.way.slice(0, 10).every(on => on.x === 108 && on.facing === -1)],
+            [0, [32, 31, 30, 27, 24, 20, 15, 10, 3, 0], true]);
+        expect("he lands, settles with one wag and trots on: he never stops dead",
+            fell.way.slice(9, 12).map(on => [on.pose, frames(on), on.x]),
+            [[Mail.DRAWN.posts[Trots.STOOD], 5, 108], [Mail.DRAWN.halts.bag, 6, 108],
+                [Mail.DRAWN.posts[Trots.STOOD], 4, 107]]);
+        const falls = top => way(came(screened(384, top))).way.filter(on => on.y > 0).length;
+        expect("a long fall is a fast one, none over 0.6 s; he lands two widths from his bag",
+            [falls(32), falls(128), falls(2000),
+                way(came(screened(384, 32, { ends: 600 }))).way[0].x], [9, 18, 36, 110]);
+        const rose = way(went(screened(384, 32))).way.slice(-10);
+        expect("he springs out there: a gather, then up till he's whole over the screen's top",
+            [rose.map(on => on.y), frames(rose[0]), rose.every(on => on.x === 108)],
+            [[0, 3, 10, 15, 20, 24, 27, 30, 31, 32], 5, true]);
+        expect("her top reaching the screen's edge, he trots in from behind that as ever",
+            [JSON.stringify(way(came(screened(0, 32))).way) === JSON.stringify(
+                way(came(Ledge.pace)).way), way(came(screened(0, 32))).past], [true, 0]);
+        const short = way(came(screened(32, 32, { ends: 80 })));
+        expect("with no ground past a bound's landing to slow on, he drops in there instead",
+            [short.past, short.way[0].y, short.way[0].x], [0, 32, 48]);
+        const whole = at => Math.round(came(at).ends);
+        const wide = ends => Object.assign({}, Ledge.pace, { ends });
+        expect("a drop makes no coming over 7.4 s however far her top goes; a bound adds under 0.4",
+            [[140, 300, 688].map(ends => whole(screened(384, 32, { ends })) <= 7400),
+                [140, 300, 688].map(ends => whole(screened(32, 32, { ends })) - whole(wide(ends))
+                    < 400)],
+            [[true, true, true], [true, true, true]]);
     }
 }

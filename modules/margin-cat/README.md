@@ -74,10 +74,40 @@ the corner, she's still shoved clear, grabs or falls as before.
 The walk he said the first of was four drawings on legs a pixel thick, so
 for a day the puppy never walked: it and the letters came up from behind
 the windows' edge where they would lie. He saw that too, and it's gone:
-nothing on the ledge appears. The puppy trots in along her window's top
-from behind an end of it with its mailbag on its back, stops over two
-shorter steps where the bag goes, its tail going on a drawing as it
-stops, and sets the bag down.
+nothing on the ledge appears. Nor does the puppy come out of bare
+desktop at her window's corner (Joel, 2026-12-15: "i hate how he just
+appears when the kitty picks a spot"): it comes from off the screen, its
+mailbag on its back, one of three ways (`MarginCatRounds.js`'s
+`passes`).
+
+- Her top reaches the screen's edge: it trots in from behind that.
+- Her top ends within a width and a half of the puppy's from the edge,
+  as a full-width column does on his laptop, 32 pixels short: it starts
+  past the screen's edge and bounds over the gap in its gallop's
+  stretched-out drawing, lifted a quarter of its height at the middle,
+  two pixels a frame or its way's pace there, and comes down through the
+  gallop's landing and gather into its trot. Galloping, it stays in the
+  air until the gallop's own count lands it, so no drawing is skipped.
+- Anywhere else, and where a bound's landing would leave it no ground to
+  slow on: it drops in from over the screen's top, whole inside her top,
+  beside its end or no further than two of its widths from where the bag
+  goes. It gathers speed all the way, 150 ms for a fall of its own
+  height and by the root of the height past that, never over 0.6 s, so a
+  long fall is a fast one; it lands in a squash, settles with one wag
+  and trots to her.
+
+It goes out the same ways: a gather and a push off into the bound, or a
+gather and a spring up until it's whole over the screen's top. Only the
+puppy and the letter in its jaws are drawn past her top, and only on
+those ways (`lifted` and `past`, which `MarginCatPosts.js`'s `strode`
+says and `MarginCatLedge.qml` draws by); the letters and the bag stay
+within it. Until the theme draws the drop and the spring, its stand
+with the bag on stands in for them. A drop makes a coming for one letter
+7.3 seconds wherever she sits on her top; over the edge it's the old
+trot's time and up to a third of a second more.
+
+It trots along her top, stops over two shorter steps where the bag
+goes, its tail going on a drawing as it stops, and sets the bag down.
 
 The bag is a satchel wider and taller than a letter (Joel, 2026-12-16:
 "the mailbag is smaller than the letters"). Worn, it hides none of the

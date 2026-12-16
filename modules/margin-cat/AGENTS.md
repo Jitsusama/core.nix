@@ -1356,8 +1356,9 @@ Its motion is held to a bar. No pose changes without a drawing between,
 every drawing holds a whole number of the display's frames at the theme's
 pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
-pixels from one frame to the next, its trot's drawing turning every three
-or four frames, and a letter moves only in its jaws, by its nose, or under
+pixels from one frame to the next but as it drops in from over the screen's
+top or springs out, its trot's drawing turning every three or four frames,
+and a letter moves only in its jaws, by its nose, or under
 its lowered head at its bag, but for those that go into the bag or come
 out of it while it holds another, inside a third of a second of a
 movement of its own.
@@ -1368,6 +1369,9 @@ it, and her yarn lying where it comes to lie fades.
 
 - Held by `margin-cat-letters.qml`: "nothing appears: he comes along her top from behind its
   end, facing her"
+- Held by `margin-cat-rounds.qml`: "near the screen's edge, he bounds in over the gap between"
+- Held by `margin-cat-rounds.qml`: "he drops in from over the screen's top, gathering speed"
+- Held by `margin-cat-rounds.qml`: "he springs out there: a gather, then up"
 - Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out
   under his head, nudged; he sits"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws, seen
@@ -1455,8 +1459,7 @@ it, and her yarn lying where it comes to lie fades.
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
-  crosses; it goes and comes by the ends of her tops, behind the one read its way is
-  given through (`MarginCatRounds.js`'s `way`).
+  crosses; it goes and comes by her tops' ends (`MarginCatRounds.js`'s `way`).
 - Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood,
   counted from her new seat"
 - Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on, and lays out
@@ -1580,11 +1583,10 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   a gap taller than she is, she still leaps onto level. Whether her step down and her reach
   up look right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
-  just starees at me" and "he should have like a mailbag and follow after the kitty": the
-  puppy now trots in wearing his mailbag, sets it down, and packs it and follows her when
-  she goes, and has things of his own to do while he waits, turned from him (a look up at
-  her, a scratch, lying down), which The Puppy Brings the Letters, and Her Play Stays
-  holds. What's left is his word on his laptop that it no longer just appears or stares.
+  just starees at me": with the mail he now comes over the screen's edge or drops in from
+  over its top, never out of bare desktop at her window's corner, and waits turned from
+  him. Left: the drop's own drawings (his stand stands in), a case that the view draws him
+  past her top only then, and his word on his laptop.
 - Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 ### What He Saw on 16 December: Nine Things

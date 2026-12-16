@@ -1304,13 +1304,16 @@ that sat square to him while somebody waited: "he just starees at me").
 Nothing on the ledge appears (Joel, 2026-12-14: "I want to make sure that
 things don't ever just pop into view, I want them to be brought in"; and
 2026-12-15, of the puppy rising from behind the windows' edge: "i hate
-how he just appears when the kitty picks a spot"). The puppy trots in
-along her window's top from behind an end of it with the bag on, sets it
-down, takes a letter out in its jaws, lowers it, backs off and nudges it
-with its nose to her side or under the pile's outer edge ("i like the
-puppy nudging the lteters in, i don't want them looking like they will
-topple though"). Of several it lays all but the last out of the bag in
-one go, so once it's in he never waits over seven seconds for a count.
+how he just appears when the kitty picks a spot"). The puppy comes from
+off the screen with the bag on, never out of bare desktop at her
+window's corner: over the screen's edge where her window's top ends near
+it, down from over the screen's top where it doesn't. It trots along her
+top to where the bag goes, sets it down, takes a letter out in its jaws,
+lowers it, backs off and nudges it with its nose to her side or under
+the pile's outer edge ("i like the puppy nudging the lteters in, i don't
+want them looking like they will topple though"). Of several it lays all
+but the last out of the bag in one go, so once it's in he never waits
+over seven seconds for a count.
 With somebody waiting it comes in with that letter in its jaws already,
 shrugs the bag off its shoulder before it and sits up holding the letter
 out, the others coming out of the bag by themselves as it holds it. A letter
@@ -4477,6 +4480,25 @@ What each studio round settled, newest first, with the reason.
   and once sat it wags and looks up at her. Nine drawings between, its
   haunches half down, half risen with a letter, three quarters round and
   its tail swung over at a stop, are the theme's own since the same day.
+
+- **The puppy comes from off the screen, never out of bare desktop**
+  (2026-12-16, at Joel's word of 2026-12-15: "i hate how he just appears
+  when the kitty picks a spot"). It trotted in from behind the end of her
+  window's top, which on his laptop is 32 pixels short of the screen's
+  edge, so it came out of nothing at her window's corner. Where her top
+  reaches the screen's edge it trots from behind that, as before. Where
+  her top ends within a width and a half of the puppy's from the edge it
+  starts past the screen's edge and bounds over the gap in its gallop's
+  stretched-out drawing, lifted a quarter of its height at the middle, and
+  comes down through the gallop's landing and gather, so no drawing is
+  skipped. Anywhere else it drops in from over the screen's top, as her
+  yarn does, gathering speed, never over 0.6 seconds however far, lands
+  in a squash, settles with one wag and trots to her; it lands no further
+  than two of its widths from where its bag goes, so a drop makes no
+  coming a long one. It goes the same ways, by a gather and a spring,
+  never a fade. Only the puppy and the letter in its jaws are drawn past
+  her top, and only then. A drop was chosen over a longer walk from the
+  far edge because the walk across bare desktop is the thing he saw.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
