@@ -145,10 +145,10 @@ impl<S: Store> Shared<S> {
 }
 
 /// The bidding `asked` makes at `surface`, proved, and `now`, read as
-/// the type reads any, so nothing past a bound is kept; or the
-/// refusal, naming the field and what is wrong with it.
+/// the type reads any, so nothing past a bound is kept and no word a
+/// reader couldn't spell again; or the refusal, naming the field and
+/// what is wrong with it.
 fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, String> {
-    spelled(&asked.change)?;
     let said = serde_json::json!({
         "change": asked.change,
         "person": PERSON,
@@ -158,19 +158,4 @@ fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, 
         "at": now,
     });
     serde_json::from_value(said).map_err(|error| format!("{NONE_KEPT}: {error}"))
-}
-
-/// That `change` is an address a surface and a reader spell alike: no
-/// letter of it unseen, and no blank at either end. Nothing is folded
-/// or cut, since the key is the address whole and as given.
-fn spelled(change: &str) -> Result<(), String> {
-    if change.chars().any(crate::declared::escaped) {
-        return Err(format!(
-            "{NONE_KEPT}: `change` holds a letter that doesn't show"
-        ));
-    }
-    if change.trim() != change {
-        return Err(format!("{NONE_KEPT}: `change` begins or ends with a blank"));
-    }
-    Ok(())
 }
