@@ -162,7 +162,8 @@ area, each a module of `tests.rs` that shares its helpers:
   a process in no hold reads no cell's tray. A read refused is said
   on the node's log by its hold and with no word of the ask.
   `sensed/` holds its tests of what the node reads of itself, sensed
-  through the worker socket.
+  through the worker socket, and of what a reader found, read as it
+  is written.
 - `stands.rs`: a session that stands through its program's
   start-again. Where its process ran in a hold the node still keeps,
   its presence and the leases the node wrote stand as its connection
