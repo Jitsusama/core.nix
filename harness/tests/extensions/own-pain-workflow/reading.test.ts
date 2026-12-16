@@ -257,16 +257,16 @@ describe("what is told, and how", () => {
 	});
 });
 
-describe("what a told session does next", () => {
-	/** Five sessions met the seeded refusal, and `e` was told. */
-	async function eTold() {
-		const sessions = ["a", "b", "c", "d", "e"].map((id) => session(id));
-		for (const { refused } of sessions) await refused();
-		const told = sessions[4];
-		if (told === undefined) throw new Error("no fifth session");
-		return told;
-	}
+/** Five sessions met the seeded refusal, and `e` was told. */
+async function eTold() {
+	const sessions = ["a", "b", "c", "d", "e"].map((id) => session(id));
+	for (const { refused } of sessions) await refused();
+	const told = sessions[4];
+	if (told === undefined) throw new Error("no fifth session");
+	return told;
+}
 
+describe("what a told session does next", () => {
 	it("gives the telling back where its run ends with nothing put", async () => {
 		const told = await eTold();
 
@@ -503,15 +503,6 @@ describe("what the record of strains keeps of a sore pain", () => {
 		(await strainsKept(stateDir("mesh-workflow"), Date.now())).map(
 			({ at: _at, ...line }) => line,
 		);
-
-	/** Five sessions met the seeded refusal, and `e` was told. */
-	async function eTold() {
-		const sessions = ["a", "b", "c", "d", "e"].map((id) => session(id));
-		for (const { refused } of sessions) await refused();
-		const told = sessions[4];
-		if (told === undefined) throw new Error("no fifth session");
-		return told;
-	}
 
 	const strain = `strain/refused/${BODY_SIGN}`;
 	const stands = {

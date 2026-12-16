@@ -18,7 +18,6 @@ import {
 	BODY_SIGN,
 	BODY_WORDS,
 	COPY_SIGN,
-	COPY_WORDS,
 	copyFailed,
 	pain,
 } from "./support/seeded.ts";
@@ -156,7 +155,7 @@ describe("a day of a machine's pains", () => {
 			sessions: 1,
 			programs: 5,
 			kinds: [
-				{ sign: COPY_SIGN, words: COPY_WORDS, met: 5, sessions: 0 },
+				{ sign: COPY_SIGN, tool: "machine-update", met: 5, sessions: 0 },
 				{ sign: BODY_SIGN, met: 1, sessions: 1 },
 			],
 			found: [{ sign: COPY_SIGN, tool: "machine-update", told: 0 }],
