@@ -15,6 +15,7 @@
 //! standby and leaves it there rather than turning it back on.
 
 use std::fs::{File, OpenOptions, TryLockError};
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -116,6 +117,23 @@ enum Gone {
     /// The last read was neither: a status, another box's page, one with
     /// no power, or one silence.
     Unknown,
+}
+
+/// Whether `error`, asking a TV's page, is this machine's own: its
+/// network down or unreachable, an address it can't send from, or its
+/// own refusal to connect. It says nothing of the TV, which in standby
+/// lets a connection time out or goes unreachable as a host.
+pub(crate) fn mine(error: &ureq::Error) -> bool {
+    let ureq::Error::Io(io) = error else {
+        return false;
+    };
+    matches!(
+        io.kind(),
+        ErrorKind::NetworkUnreachable
+            | ErrorKind::NetworkDown
+            | ErrorKind::AddrNotAvailable
+            | ErrorKind::PermissionDenied
+    )
 }
 
 /// What a standby came to.

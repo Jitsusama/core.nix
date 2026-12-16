@@ -8,7 +8,6 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::io;
 
-use super::super::apps::open::mine;
 use super::super::tests::device;
 use super::super::{kept, refused, remote, unforgotten, unopened_as};
 use super::*;

@@ -20,7 +20,7 @@ use serde_json::{Value, json};
 use terminal_kit::layout::spaced;
 use terminal_kit::{Context, Exit, Failure};
 
-use super::super::power::{Stands, standing};
+use super::super::power::{Stands, mine, standing};
 use super::super::{
     allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
 };
@@ -403,21 +403,6 @@ fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
         Err(error) if mine(&error) => Paged::Unsent(error.to_string()),
         Err(error) => Paged::Silent(error.to_string()),
     }
-}
-
-/// Whether `error` is this machine's own (its network down, an address it can't send from, or
-/// its own refusal), saying nothing of the TV, which in standby times out or goes unreachable.
-pub(crate) fn mine(error: &ureq::Error) -> bool {
-    let ureq::Error::Io(io) = error else {
-        return false;
-    };
-    matches!(
-        io.kind(),
-        ErrorKind::NetworkUnreachable
-            | ErrorKind::NetworkDown
-            | ErrorKind::AddrNotAvailable
-            | ErrorKind::PermissionDenied
-    )
 }
 
 /// What the TV's `answer` to an act says: it took it, or why not. Only a
