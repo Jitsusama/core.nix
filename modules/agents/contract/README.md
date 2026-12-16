@@ -802,8 +802,8 @@ On a cell's page as the daemon makes it today:
   moment: today, the week from Monday and the month, each where Joel
   is, and its last hour from the start of the clock hour before this
   one, since it sums by the clock hour.
-- Among its identifying facts the quest's id is named Quest Id
-  (`quest-id`), so no page says Quest twice.
+- Among its identifying facts the quest's id is named Hypha Id
+  (`quest-id`), so no page says Hypha twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -862,7 +862,20 @@ On a cell's page as the daemon makes it today:
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read.
+  in Talks' words, and names nothing to read. Where its presence says
+  when he last wrote in it (`spoken_at`, a time as text), the drawer
+  says Last Spoke, a moment the shell words: among its facts, ahead of
+  the first of what it waits on, landed, spent, holds of its context
+  and its machine, and last where none of those stands. A drawer of
+  one asking him at length (prose that isn't `whole`) says it in the
+  fold (`nerd`) instead, by the same rule, so what it needs him for
+  stands alone over its ask. A presence that says no such key has no
+  such fact: a harness of before the key and a cell he never wrote in
+  can't be told apart, so neither is said to be never. Nor has one
+  that says a bare count, words that are no time, a time at or before
+  1970 began, or one more than a minute ahead of the daemon's clock;
+  up to a minute ahead is another machine's clock running fast, and
+  is said as written.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
@@ -1890,7 +1903,7 @@ on the left, a test presses it from its new home.
 | Networks, a network, Peek, its short name | Networks, the second part |
 | Carried, Carry Back | Health › Carried, and by typing |
 | Landed, a landing and its four acts | Landed, the seventh part, unchanged |
-| Start a Session | Start New Work › On a Quest |
+| Start a Session | Start New Work › On a Hypha |
 | Start New Work | the eighth row, unchanged |
 | Quests and a quest's acts | by typing, and from a cell's Work |
 | Queue | Health › Queue, Footprint › Queue, and by typing |

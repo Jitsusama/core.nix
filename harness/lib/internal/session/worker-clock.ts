@@ -27,13 +27,10 @@
  * park: woken, the session would do what it was started not to.
  */
 
-import { beginsElsewhere } from "../../lib/internal/reload/begins-held.ts";
-import {
-	type BeginsCarried,
-	folderMisses,
-} from "../../lib/internal/reload/laid.ts";
-import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
-import { flagsLost } from "../../lib/internal/session/park.ts";
+import { beginsElsewhere } from "../reload/begins-held.ts";
+import { type BeginsCarried, folderMisses } from "../reload/laid.ts";
+import { treeMoved } from "../reload/sprout-tree.ts";
+import { flagsLost } from "./park.ts";
 
 /** Why the clock parks no session nothing vouches the wake's folder of. */
 export const WAKE_BEGINS_UNTOLD =

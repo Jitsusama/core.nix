@@ -27,7 +27,7 @@ const NAMED_FROM: f64 = 30.0;
 const CHANGES_NAMED: usize = 3;
 
 /// Where the measure's figures come from, as it says.
-pub const SOURCE: &str = " (each quest's own spend, by spend-watch)";
+pub const SOURCE: &str = " (each hypha's own spend, by spend-watch)";
 
 /// What the measure says when there is no figure for today to read.
 pub const UNREAD: &str = " (spend-watch unread, or not written this hour)";
@@ -125,7 +125,7 @@ pub fn beside(
     landed: &BTreeMap<String, BTreeSet<String>>,
     owner: &str,
 ) -> Measure {
-    let says = format!("quests spending ${NAMED_FROM:.0} or more today that landed nothing");
+    let says = format!("hyphae spending ${NAMED_FROM:.0} or more today that landed nothing");
     let Some(spent) = collection.and_then(spent_today) else {
         return Measure {
             key: KEY.to_owned(),
@@ -277,7 +277,7 @@ mod tests {
             landed["ZINAWZ"].iter().collect::<Vec<_>>(),
             ["core.nix#5545", "world#2476563"],
             "a session's own note or the same note twice counted, or a session's own \
-             address not taken to its quest"
+             address not taken to its hypha"
         );
         assert!(
             !landed.contains_key("AAAAAA") && !landed.contains_key("XY9H5C"),
@@ -299,7 +299,7 @@ mod tests {
                 "$148 today, landed core.nix#5526, core.nix#5536 · Y2YBTS",
                 "$132 today, landed core.nix#5545, world#2476563 · ZINAWZ",
             ],
-            "the order or the words, or a quest under $30 named"
+            "the order or the words, or a hypha under $30 named"
         );
         assert!(
             (m.now - 4.0).abs() < f64::EPSILON,
@@ -314,8 +314,8 @@ mod tests {
         assert_eq!(m.target, None, "spend with no target judged");
         assert_eq!(
             m.says,
-            "quests spending $30 or more today that landed nothing \
-             (each quest's own spend, by spend-watch)",
+            "hyphae spending $30 or more today that landed nothing \
+             (each hypha's own spend, by spend-watch)",
             "the measure doesn't say what it counts, or where its figures come from"
         );
         assert_eq!(m.past(), None, "it could be filed as a drag");
@@ -374,7 +374,7 @@ mod tests {
         assert_eq!(
             super::quest_of(&presences, "6EAC3DA6"),
             "ZINAWZ",
-            "not the newest presence naming a quest"
+            "not the newest presence naming a hypha"
         );
         assert_eq!(
             super::quest_of(&presences, "NOBODY"),

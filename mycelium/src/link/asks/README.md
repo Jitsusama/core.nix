@@ -41,6 +41,11 @@ folder for each thing asked.
   a link one of whose ends made the other stays in the end's file,
   and so does the line said of what an end asked, which `ends.rs`
   says by too.
+- `chemosense.rs`: a chemosense the other end asks of this machine's
+  node, which of its quests say a need's words. The ask as it
+  crosses, from a node to the link it hands it and in its frame,
+  and the end's answer, handed on with how the asking end stands to
+  this one (`../hyphae/chemosense.rs`).
 - `ends.rs`: the end of a session held here that the other machine
   asks. How one is refused an end weighed as a worker, and the
   handing of it to this machine's node.

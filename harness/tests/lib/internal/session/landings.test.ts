@@ -170,6 +170,29 @@ describe("a landing said on the bus", () => {
 		});
 		expect(heard[1]).not.toHaveProperty("url");
 	});
+
+	// A line that only says there is nothing to read is one more to
+	// read (WCJQSG, 16 December), so the one word that says so is kept
+	// as no line at all.
+	it("keeps no line for the person where theirs is the one word nothing", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		sayLanded(
+			events,
+			{ ref: "core.nix#2140", what: "x", person: " Nothing. " },
+			noon,
+		);
+		sayLanded(
+			events,
+			{ ref: "core.nix#2141", what: "x", person: "Nothing rings twice." },
+			noon,
+		);
+
+		expect(heard[0]).not.toHaveProperty("person");
+		expect(heard[1]).toMatchObject({ person: "Nothing rings twice." });
+	});
 });
 
 describe("the landings standing", () => {

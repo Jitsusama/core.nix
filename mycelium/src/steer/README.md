@@ -2,6 +2,9 @@
 
 The parts of `../steer.rs` kept apart from it:
 
+- `acts.rs`: the acts a steer may name, and the shape of the two
+  that carry only when they were asked and who asks, a park and an
+  again, which asks a session to begin again on its own conversation.
 - `answering.rs`: what a steer says only of an answer, which is what
   it answers, what it gives, and which showing of that it names.
 - `asked.rs`: who asked a steer, which is what its own words claim

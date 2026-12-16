@@ -10,6 +10,8 @@
  * each tool declared against whether it was called that day, what
  * each line said into the void cost to route, what each quest spent
  * in seven days against what it landed that is live (missions.ts),
+ * on a day's measure the context found through the network against
+ * the context questions put to a hub (context-count.ts),
  * and what this machine's idle cells and their wakes cost on the UTC
  * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
@@ -98,6 +100,7 @@ import { stateDir } from "../lib/internal/paths.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
+import { contextSection } from "./context-count.ts";
 import { shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
@@ -266,6 +269,9 @@ export async function measure(opts: {
 		missions.trimEnd(),
 		"",
 		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [contextSection(lastWholeDay(opts.now)).trimEnd(), ""]
+			: []),
 		idle.trimEnd(),
 		"",
 		waitsSection(opts.now, SENSED_DAYS).trimEnd(),

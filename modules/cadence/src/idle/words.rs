@@ -31,11 +31,11 @@ const QUOTED: usize = 160;
 /// two hours; so a park said only in words rests nothing. On 3 December
 /// VJYPRD, its seat moved to another session, answered "parked" in
 /// words, its quest still driving with it attached, and was woken again.
-const RESTS_BY: &str = "Cadence rests a session by its quest's priority or by the session's \
-                        own park, which the harness makes once it is idle. A question it asked \
-                        holds its wake while unanswered, and one its session listing marks \
-                        detached, or whose quest a live session on another machine carries \
-                        on a sidequest beneath it, is spared a wake";
+const RESTS_BY: &str = "Cadence rests a session by its hypha's growth or by the session's own \
+                        park, which the harness makes once it is idle. A question it asked holds \
+                        its wake while unanswered, and one its session listing marks detached, or \
+                        whose hypha a live session on another machine carries on an anastomosis \
+                        beneath it, is spared a wake";
 
 /// The same, whole: to one an orchestrator leads (`led`) it adds that the
 /// orchestrator still hears of a spared one, which no one does of one
@@ -73,29 +73,25 @@ pub(super) fn wake_words(
             format!("{UNLED_ASKS} Where it has a next piece, focus")
         };
         format!(
-            "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no \
-             next step: {how}. {open} a plan whose next \
-             item says it, so it can be woken to it. If it waits on {whom}, ask them \
-             with a question, or run `quest park` with a note saying on whom or on what, \
-             which rests the quest for every session on it; if its work is done, `quest \
-             conclude` it, or `quest park` with a note if closing it is another's; if \
-             its work moved to another session, `quest session-detach` this one. {read_by} \
-             Answer this with re, saying which. \
-             {ANSWERS_GO} {hears}",
+            "{address}: this session has sat idle {h} h {m:02} min on {quest}, naming no next \
+             step: {how}. {open} a plan whose next item says it, so it can be woken to it. If it \
+             waits on {whom}, ask them with a question, or run `hypha starve` with `priority: \
+             sclerotial` and a note saying on whom or on what, which rests the hypha for every \
+             session on it; if its work is done, `hypha autolyse` it, or rest it so with a note if \
+             closing it is another's; if its work moved to another session, `hypha session-detach` \
+             this one. {read_by} Answer this with re, saying which. {ANSWERS_GO} {hears}",
             address = s.address,
-            quest = quoted(s.quest.as_deref().unwrap_or("its quest")),
+            quest = quoted(s.quest.as_deref().unwrap_or("its hypha")),
         )
     } else {
         let open = if led { "Take it up now." } else { UNLED_ASKS };
         format!(
-            "{address}: this session has sat idle {h} h {m:02} min with a next step of \
-             its own, \"{next}\": {how}. {open} If it waits on {whom}, ask \
-             them with a question, or run `quest park` with a note saying on whom, which \
-             rests the quest for every session on it; if it waits on work it runs in \
-             the background, say when it ends and leave the quest moving; if it is \
-             another's, hand it to them by name. \
-             {read_by} Answer this with re, saying which. \
-             {ANSWERS_GO} {hears}",
+            "{address}: this session has sat idle {h} h {m:02} min with a next step of its own, \
+             \"{next}\": {how}. {open} If it waits on {whom}, ask them with a question, or run \
+             `hypha starve` with `priority: sclerotial` and a note saying on whom, which rests the \
+             hypha for every session on it; if it waits on work it runs in the background, say \
+             when it ends and leave the hypha moving; if it is another's, hand it to them by name. \
+             {read_by} Answer this with re, saying which. {ANSWERS_GO} {hears}",
             address = s.address,
             next = quoted(next),
         )
