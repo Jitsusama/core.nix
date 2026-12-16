@@ -7,6 +7,7 @@ use std::path::PathBuf;
 
 mod alone;
 mod cache;
+mod counted;
 mod floors;
 mod held;
 mod listed;

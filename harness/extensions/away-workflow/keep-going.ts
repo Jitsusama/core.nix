@@ -5,9 +5,12 @@
  * Once the person has said they are away, a run may end in three ways
  * only: its last line starts `Done:` (the goal is met), `Blocked:`
  * (everything left needs the person) or `Waiting:` (everything left
- * waits on a peer, a job or a time, and nothing on the person). Any
- * other ending (a summary, a question, an error) is answered with the
- * goal again.
+ * waits on a peer, a job, a merge or a machine, and nothing on the
+ * person). A time is waited on only as the bound of such a wait, or
+ * where the person passed it in: until 16 December a run could rest on
+ * a time alone, and cells chose a day, named it and stopped. Any other
+ * ending (a summary, a question, an error) is answered with the goal
+ * again.
  *
  * The bounds are what stop this becoming a machine that spends all
  * night. A run that makes no tool calls at all is idle, and three idle
@@ -135,7 +138,7 @@ function openingFor(
 }
 
 const RULE =
-	"If a choice is reversible, make it and say what you chose. End a run only with a last line starting `Done:` when the goal is met, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job or time everything left waits on when nothing needs the user, once nothing within your reach is left.";
+	"If a choice is reversible, make it and say what you chose. End a run only with a last line starting `Done:` when the goal is met, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job, merge or machine everything left waits on when nothing needs the user (a time only as the bound of such a wait, or one the user passed in), once nothing within your reach is left.";
 
 /**
  * Decide what follows a run that settled while the person is away.

@@ -22,7 +22,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `helped.rs`: what `mycelium --help` and each command's own help
   print, laid in the one order docs/commands.md gives a help, the
   root's commands set under headings that name what each set holds,
-  and what bare `mycelium` says.
+  and the help a command typed with none of those under it prints,
+  bare `mycelium` among them.
 - `hosted.rs`: joining a conversation a pi host on this machine
   holds, `mycelium attach --host`'s work.
 - `hyphae_asked.rs`: what is asked of the quests a node holds by the
@@ -47,9 +48,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
 - `receptors_listed.rs`: what is asked of the receptors by the words
-  after `receptors`, and the list of them that the group alone and
-  `mycelium receptors list` print: the rows `mycelium cells` draws
-  under its receptors, and at a terminal a table.
+  after `receptors`, and the list of them that `mycelium receptors
+  list` prints: the rows `mycelium cells` draws under its receptors,
+  and at a terminal a table.
 - `refused.rs`: how the refusal a command ends on is said, its one
   line where a program reads it and, at a terminal, what was refused
   with the rest of the sentence under it.
@@ -73,8 +74,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
   `mycelium health` draw for a person at a terminal, a table, a list
   and a table, in place of the line of JSON a pipe still gets, and the
-  writing of that line; and the table any other list draws for a
-  person.
+  writing of that line; the table any other list draws for a
+  person; and the person a list of several parts is set for, read
+  once, who draws each table and says each line beside them.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.
