@@ -90,6 +90,11 @@ describe("what the net does of a change found on trunk", () => {
 				untold: true,
 			},
 		});
+		// The one line of it the person reads, cold, in what landed: no
+		// word of the harness's own in it.
+		expect(UNTOLD_LINE).toBe(
+			"Merged without a word to you, so what it changes for you hasn't been said.",
+		);
 	});
 
 	it("says the undoing in words where the commit isn't known for a merge commit", () => {

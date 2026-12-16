@@ -49,7 +49,7 @@ describe("a session's landings", () => {
 			SESSION_LANDED,
 			landing("agentic-harness.pi#921", {
 				what: "Count the Widgets Twice",
-				person: "Merged by a road that told you nothing.",
+				person: "Merged without a word to you.",
 				untold: true,
 				url: "https://github.com/Jitsusama/agentic-harness.pi/pull/921",
 			}),

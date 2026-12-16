@@ -54,7 +54,7 @@ export const UNTOLD_WITHIN_MS = 24 * 60 * 60_000;
 
 /** What an untold landing says where the merger's line for the person would be. */
 export const UNTOLD_LINE =
-	"Merged by a road that told you nothing, so what changes for you wasn't said.";
+	"Merged without a word to you, so what it changes for you hasn't been said.";
 
 /**
  * How the net left a change: somebody `said` its landing, the net
