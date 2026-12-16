@@ -75,7 +75,11 @@ pub struct OwnNode {
     /// where another with the same machine began inside that minute.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent: Option<u64>,
-    /// The bytes its links received over the same time.
+    /// The bytes its links received over the same time, at the least
+    /// as `sent` is: every byte each took off its link, as its tally
+    /// last kept it, so up to a minute behind. Left out while a link
+    /// that was up in that time counted none of what it received, as
+    /// one whose end was built before this does.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<u64>,
     /// The bytes its state takes on disk, as last sized.
@@ -153,7 +157,8 @@ pub struct Count {
     /// The bytes its links have sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sent: Option<u64>,
-    /// The bytes its links have received.
+    /// The bytes its links have received; none while a link that is
+    /// up counts none of what it receives.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub received: Option<u64>,
     /// The sessions on its machine whose presence said busy then.
@@ -215,6 +220,11 @@ impl Counted {
             .filter(|count| count.at >= rates.at)
             .filter_map(|count| count.busy_sessions)
             .max();
+        // A count that says none received was made while a link that
+        // counts none was up, so a sum across it would say too little.
+        let all_received = (counts.iter())
+            .filter(|count| count.at >= links.at)
+            .all(|count| count.received.is_some());
         Some(OwnNode {
             since: self.since,
             seconds: u64::try_from(seconds).unwrap_or(0),
@@ -225,7 +235,7 @@ impl Counted {
             read_calls_bytes: a_minute(|count| count.read_calls_bytes),
             memory: self.memory,
             sent: rose(links, |count| count.sent),
-            received: rose(links, |count| count.received),
+            received: rose(links, |count| count.received).filter(|_| all_received),
             disk: self.disk,
             busy_sessions: busy,
             bar: Some(Bar::RULED),

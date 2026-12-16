@@ -1977,9 +1977,9 @@ minute those calls gave back, as the kernel counts them, from
 storage, the page cache, a socket or a pipe alike; `memory`, the
 bytes resident for it as last read; `sent`, the bytes its links sent
 in the last hour, or since it started where that is less, by the
-tally each link keeps, and `received`, the bytes they received over
-the same time, which no node counts yet; `disk`, the bytes its state
-folder takes, sized as the node starts and once an hour;
+tally each link keeps, and `received`, the bytes they took off their
+links over the same time, by the same tallies; `disk`, the bytes its
+state folder takes, sized as the node starts and once an hour;
 `busy_sessions`, the most sessions on the machine whose presence
 said busy at once over the seconds, so 0 is a node at rest; and
 `bar`, the most a node at rest may take over ten minutes, its
@@ -1992,14 +1992,18 @@ its ending, since its kernel counts them so. `sent` is a least: a
 tally is read once a minute, so what a link sent in its last minute
 is lost where another with the same machine began inside that
 minute, and a link dialled by a machine the node keeps no record of
-is not read. A count not read is absent, never 0: each rate while
+is not read. `received` is a least the same way, and a tally is kept
+once a minute, so it runs up to a minute behind. A count not read is
+absent, never 0: `received` while a link that was up in its time
+counted none of what it took, as one whose end was built before a
+link counted it does until that link is made again; each rate while
 `seconds` is under 60, so a node just started is judged by nobody,
 `read`, `written`, the two of its calls and `memory` on macOS,
 `busy_sessions` of a reading of presences that came up short, and
 `disk` until it is first sized, where the folder can't be read, and
 where it holds more than 2,000,000 entries. What a link another
 machine dialled takes is its own process's and is in none of these
-but `sent`. `node` itself is absent from a measure for no realm,
+but `sent` and `received`. `node` itself is absent from a measure for no realm,
 from a node built before the word, once that node's newest count is
 over 180 s from the clock that reads it, behind or ahead, and where
 a node hears a word in no shape it knows, a `processor` that is no

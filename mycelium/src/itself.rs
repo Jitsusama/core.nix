@@ -1,15 +1,15 @@
 //! What a node itself takes of its machine, counted by the node: the
 //! processor time it has taken, what it has read and written, the
-//! memory it holds, what its links have sent and the disk its state
-//! takes. On 16 December 2026 a node at rest took a fifth of a core
+//! memory it holds, what its links have sent and received and the
+//! disk its state takes. On 16 December 2026 a node at rest took a fifth of a core
 //! and wrote 15 MB a minute, and only a count made by hand said so.
 //!
 //! Once a minute the node reads what its kernel counts of its one
 //! process, its threads with it: its clock of processor time, and two
 //! small files of the kernel's folder, `self/io` and `self/status`,
 //! where there is one. It sums what each link's tally in its store
-//! says the link has sent, which the links keep there each minute
-//! already, and counts the sessions on its machine whose presence
+//! says the link has sent and received, which the links keep there
+//! each minute already, and counts the sessions on its machine whose presence
 //! says busy, from the reading of presences the store shares. As it
 //! starts and once an hour it sizes its state folder, one look at
 //! each entry, after that minute's count is kept. It keeps the last
@@ -23,12 +23,14 @@
 //! was read and written takes in each process the node started, from
 //! when that one ended and the node took its ending. What a link
 //! another machine dialled takes is that link's own process's, and is
-//! not counted here but for the bytes it sent, which its tally says.
-//! The bytes sent are a least: a tally is read once a minute, so what
+//! not counted here but for the bytes it sent and received, which its
+//! tally says. The bytes sent and received are each a least: a tally is read once a minute, so what
 //! a link sent in its last minute is lost where another with the same
 //! machine began inside that minute, and a link dialled by a machine
-//! the store keeps no record of is not read. What its links received
-//! is not counted yet.
+//! the store keeps no record of is not read. A link whose end was
+//! built before it counted what it received says none of that, and
+//! while one such link is up what the node's links received is left
+//! unsaid, never said short.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
@@ -156,7 +158,7 @@ impl<S: Store> Keeper<S> {
         let linked = (store.claimed_here().into_iter())
             .chain(store.machines().into_iter().map(|one| one.name))
             .filter(|name| *name != given.machine);
-        let sent = self.links.sent(linked, |machine| store.tally(machine));
+        let links = self.links.taken(linked, |machine| store.tally(machine));
         // A reading short of a presence says nothing of how many are
         // busy; of one that is whole, only this machine's own are read
         // for what they say.
@@ -175,8 +177,8 @@ impl<S: Store> Keeper<S> {
             written: io.written,
             read_calls: io.read_calls,
             read_calls_bytes: io.read_calls_bytes,
-            sent: Some(sent),
-            received: None,
+            sent: Some(links.sent),
+            received: links.received,
             busy_sessions: busy.and_then(|busy| u32::try_from(busy).ok()),
         }
     }
@@ -254,9 +256,10 @@ fn memory(procs: &Path) -> Option<u64> {
     kibibytes.checked_mul(1024)
 }
 
-/// What a node's links have sent since it started, summed from the
-/// tally each keeps of itself: a tally counts from its link's
-/// beginning, so each is held against what it said a round before.
+/// What a node's links have sent and received since it started,
+/// summed from the tally each keeps of itself: a tally counts from
+/// its link's beginning, so each is held against what it said a round
+/// before.
 #[derive(Debug)]
 struct Links {
     /// When the node started, in milliseconds since the epoch.
@@ -265,6 +268,8 @@ struct Links {
     read: BTreeMap<String, Read>,
     /// The bytes sent in all.
     sent: u64,
+    /// The bytes received in all, by the links that count them.
+    received: u64,
 }
 
 /// One link's tally as last read.
@@ -273,7 +278,20 @@ struct Read {
     /// When that link began, as its tally says.
     since: i64,
     /// The bytes it had sent.
-    bytes: u64,
+    sent: u64,
+    /// The bytes it had received, where it counts them.
+    received: Option<u64>,
+}
+
+/// What a node's links have taken in all, as of one reading of their
+/// tallies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Taken {
+    /// The bytes they sent.
+    sent: u64,
+    /// The bytes they received; none while a link that is up counts
+    /// none of what it receives, since the sum would say too little.
+    received: Option<u64>,
 }
 
 impl Links {
@@ -283,33 +301,61 @@ impl Links {
             began,
             read: BTreeMap::new(),
             sent: 0,
+            received: 0,
         }
     }
 
-    /// The bytes sent in all, once the tally of each of `machines` is
-    /// read, each once. A link begun since its machine's tally was
-    /// last read sent all its tally says; one from before the node
-    /// started is counted from where it is first read.
-    fn sent(
+    /// The bytes sent and received in all, once the tally of each of
+    /// `machines` is read, each once. A link begun since its machine's
+    /// tally was last read took all its tally says; one from before
+    /// the node started is counted from where it is first read. A
+    /// link that sent anything since it was last read, or began since,
+    /// is up: where its tally counts nothing received, what all
+    /// received is unsaid at this reading.
+    fn taken(
         &mut self,
         machines: impl Iterator<Item = String>,
         tally: impl Fn(&str) -> Option<Tally>,
-    ) -> u64 {
+    ) -> Taken {
+        let mut uncounted = false;
         for machine in machines.collect::<BTreeSet<_>>() {
             let Some(tally) = tally(&machine) else {
                 continue;
             };
-            let (since, bytes) = (tally.since, tally.whole().bytes);
-            let rose = match self.read.get(&machine) {
-                Some(before) if before.since == since => bytes.saturating_sub(before.bytes),
-                Some(_) => bytes,
-                None if since >= self.began => bytes,
-                None => 0,
+            let (since, sent, received) = (tally.since, tally.whole().bytes, tally.received);
+            let before = self.read.get(&machine).copied();
+            let before = before.filter(|before| before.since == since);
+            // From nought for a link begun since the last reading, and
+            // from where it is first read for one older than the node.
+            let from = before.or_else(|| {
+                let anew = self.read.contains_key(&machine) || since >= self.began;
+                anew.then_some(Read {
+                    since,
+                    sent: 0,
+                    received: Some(0),
+                })
+            });
+            let sent_rose = from.map_or(0, |from| sent.saturating_sub(from.sent));
+            let up = sent_rose > 0 || (from.is_some() && before.is_none());
+            match (received, from.and_then(|from| from.received)) {
+                (Some(received), Some(from)) => {
+                    self.received = self.received.saturating_add(received.saturating_sub(from));
+                }
+                (None, _) if up => uncounted = true,
+                _ => {}
+            }
+            self.sent = self.sent.saturating_add(sent_rose);
+            let read = Read {
+                since,
+                sent,
+                received,
             };
-            self.sent = self.sent.saturating_add(rose);
-            self.read.insert(machine, Read { since, bytes });
+            self.read.insert(machine, read);
         }
-        self.sent
+        Taken {
+            sent: self.sent,
+            received: (!uncounted).then_some(self.received),
+        }
     }
 }
 
