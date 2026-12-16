@@ -34,6 +34,12 @@
 //! unknown at it, at most one line each [`STOOD_BACK_SAID_EVERY`]
 //! whatever the machines, so a machine whose record comes and goes
 //! writes no line a look.
+//!
+//! A node that looks acts only where root armed it, by a file that
+//! lies outside its state folder and names the machines it may stop
+//! ([`armed`]): then a look whose line says to stop one of those
+//! begins an asking of it ([`acts`]), whose end is a line of its
+//! own beside the looks'.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -186,7 +192,8 @@ pub(super) struct Line {
     /// The machine whose node looked, so the lines of several read
     /// together still say whose each is.
     machine: String,
-    /// The word it looked by: [`DRY`], so nothing was asked.
+    /// The word it looked by: [`DRY`], so nothing was asked, or
+    /// [`armed::ARMED`] where root armed the node.
     word: &'static str,
     /// Whether this node was the one to act ([`facts::acts`]), which
     /// it never is while [`Line::listening`].
@@ -338,7 +345,12 @@ impl StoodBack {
 /// plain file or an error; the folder isn't made: whoever lays the
 /// word lays it.
 fn keep(folder: &Path, line: &Line) -> io::Result<bool> {
-    let day = (line.at.parse::<Timestamp>())
+    keep_as(folder, &line.at, line)
+}
+
+/// Keeps `line`, said `at`, in `folder` as [`keep`] keeps a look's.
+fn keep_as(folder: &Path, at: &str, line: &impl Serialize) -> io::Result<bool> {
+    let day = (at.parse::<Timestamp>())
         .map_err(io::Error::other)?
         .to_zoned(jiff::tz::TimeZone::UTC)
         .date();
@@ -515,7 +527,11 @@ impl<S: Store> Shared<S> {
     /// log is told as it begins to look and as it looks no more, of
     /// a word not taken or not read, of the looks it stood back at,
     /// and once of lines it can't keep until one is kept again.
+    /// Where root armed it ([`armed::ARMED_AT`]), a look that says to
+    /// stop a machine the file names begins an asking of it
+    /// ([`Self::asks_stop`]), and its log is told as the arming changes.
     pub(super) async fn looks_to_stop_and_start(self, folder: PathBuf) {
+        let (mut arming, acting) = (armed::Arming::default(), acts::Acting::default());
         let mut looped = Looped::laying(self.stops_starts.clone());
         let mut every = super::ticking(LOOKS_EVERY);
         loop {
@@ -530,14 +546,37 @@ impl<S: Store> Shared<S> {
                 said!("{said}");
             }
             let Some(looking) = looking else {
+                arming = armed::Arming::default();
                 continue;
             };
+            let read = tokio::task::spawn_blocking(|| armed::armed(Path::new(armed::ARMED_AT)));
+            let read = read
+                .await
+                .unwrap_or_else(|error| armed::Armed::Untaken(error.to_string()));
+            let (may, said) = arming.take(read);
+            if let Some(said) = said {
+                said!("{said}");
+            }
             let machines = self.as_heard(self.machines());
             let sessions = self.lock().state.sessions();
             let reading = balance::read(&machines, &sessions, now);
-            let (line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
+            let (mut line, stood) = looking.look(&self.machine, &machines, reading, Instant::now());
             if let Some(stood) = stood {
                 said!("{stood}");
+            }
+            if let Some(may) = may {
+                line.word = armed::ARMED;
+                let due = acts::due(&line, &may);
+                if let Some(machine) = due.filter(|one| acting.begin(one, Instant::now())) {
+                    said!(
+                        "asks to stop {machine}, which its look would stop and root armed it for"
+                    );
+                    let asked = (machine.to_owned(), may.get(machine).cloned().flatten());
+                    tokio::spawn(
+                        self.clone()
+                            .asks_stop(asked, acting.clone(), folder.clone()),
+                    );
+                }
             }
             let into = folder.clone();
             let kept = tokio::task::spawn_blocking(move || keep(&into, &line))
