@@ -238,7 +238,8 @@ fn a_count_not_read_is_left_out_and_the_rest_are_said() {
 // says none, and a node leaves a count's received out while one
 // such link is up, since its sum would say too little. So a count
 // between the hour's ends that lacks it leaves what was received
-// unsaid, though both ends hold it; what was sent is said.
+// unsaid, though both ends hold it; what was sent is said. A count
+// older than the hour that lacks it holds nothing back.
 #[test]
 fn a_count_between_that_lacks_what_was_received_leaves_it_unsaid() {
     let home = tempfile::tempdir().expect("a folder");
@@ -255,6 +256,22 @@ fn a_count_between_that_lacks_what_was_received_leaves_it_unsaid() {
         node(home.path(), &counted.to_string()),
         json!({"since": at - 120, "seconds": 120, "sent": 300, "bar": bar()}),
         "what was sent, and nothing received across a count that lacks it"
+    );
+    let counted = json!({
+        "since": at - 4_000,
+        "counts": [
+            {"at": at - 4_000, "sent": 0},
+            {"at": at - 120, "sent": 50, "received": 200},
+            {"at": at, "sent": 300, "received": 500},
+        ],
+    });
+    assert_eq!(
+        node(home.path(), &counted.to_string()),
+        json!({
+            "since": at - 4_000, "seconds": 120, "sent": 250, "received": 300,
+            "bar": bar(),
+        }),
+        "what was received in the hour, whatever a count before it lacks"
     );
 }
 
