@@ -252,6 +252,12 @@ Field semantics:
   orchestrator's rules, and an edit to it is said once. For
   a session whose whole work is its Context, such as the
   void.
+- `works-to`: optional hypha id, the hypha whose Context
+  section this hypha's sessions read in their prompt, in
+  place of any orchestrator's. The hypha's own choice of
+  any hypha at all, which is told nothing of it. Set with
+  the tool's `config` (`ref` `works-to=QEST-…`, cleared
+  with `works-to=`), never by hand.
 - `realm`: optional, the realm the hypha was made in, such
   as `work`. `germinate` writes it from the session's
   `MYCELIUM_REALM`, or a ramus from its leading hypha's.

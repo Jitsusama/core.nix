@@ -434,7 +434,9 @@ ask() {
       waits "ask ${rc}" "${why}" "${said}"
     fi
     bad=2
-    how="ended ${rc} with no switch begun, and its asks that ended so have counted ${pace} s,"
+    # The count is of every ask that began no switch, however each
+    # ended, so it is said of them and not of this one's ending.
+    how="ended ${rc} with no switch begun, and its asks that began none have counted ${pace} s,"
     how+=" the time from one to the next for ${most} s at most, asked for ${input} at ${target}"
   else
     # A switch that fails goes back to the system it left, and each of
@@ -507,7 +509,7 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
       exit 0
     fi
     subject=${passed}
-    say "the green is behind what passed here, so that pass is given up and never asked for"
+    say "the green is behind what passed here, so that pass is given up and asked for no more"
     once "set back" "the green is behind what passed here, so that pass is given up"
     subject=${green}
     echo "none ${passed_at}" >"${state}/passed"
@@ -518,7 +520,7 @@ if [[ ${passed:-} =~ ${commit} ]] && [ "${passed}" != "${asked:-}" ] &&
     # be one already asked for or kept red, so it promises neither.
     said="the green, ${green}, is behind ${passed}, which passed here and whose ask hadn't gone"
     said+=" through: the ref was taken back or set out of order, so that pass is given up and"
-    said+=" never asked for, and the green is weighed here as any other"
+    said+=" asked for no more, and the green is weighed here as any other"
     tell "${passed}" "${said}"
     passed=""
   fi

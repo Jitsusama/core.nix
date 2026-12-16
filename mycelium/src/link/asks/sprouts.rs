@@ -62,8 +62,10 @@ impl<S: Store> End<S> {
     /// the cell that sprouted it ([`Self::end_refused`]). A node
     /// where a person works takes it as every relay of its link, in
     /// the fence it declares, and counts it toward no cell: its
-    /// bounds are the asking node's. One where none works takes it
-    /// as an agent's, counted and fenced as a proven sibling's is.
+    /// bounds are the asking node's, but for how many of one
+    /// worker's lanes go on this machine at once, which this node
+    /// holds to four. One where none works takes it as an agent's,
+    /// counted and fenced as a proven sibling's is.
     pub(in crate::link) fn answer_sprouted(&self, ask: u64, start: Start) {
         let mut handing = self.handing();
         handing.said.0 = true;

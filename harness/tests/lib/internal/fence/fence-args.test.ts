@@ -1123,12 +1123,14 @@ describe("the fence's arguments", () => {
 	});
 
 	// The rule is where a hidden folder lies, so what it takes in is
-	// pinned whole: the host's raw heap snapshots ride it beside the
-	// portal's two, each made outside every fence at a first write.
-	it("makes first each hidden folder within a deeper read-only path, those three, and no hidden file", () => {
+	// pinned whole: the host's raw heap snapshots and the folder pi keeps
+	// the person's cookies in ride it beside the portal's two, each made
+	// outside every fence at a first write.
+	it("makes first each hidden folder within a deeper read-only path, those four, and no hidden file", () => {
 		const made = foldersMadeFirst(place.home);
 		const within = [
 			".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw",
+			".local/state/pi/agentic-harness.pi/web-sealed",
 			".local/state/portal/history",
 			".local/state/portal/searches",
 		].map((path) => join(place.home, path));
