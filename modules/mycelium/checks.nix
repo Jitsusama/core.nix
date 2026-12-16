@@ -18532,6 +18532,48 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Chemosense"
+        # Another machine's node asking this one's to regrow a session
+        # this machine keeps a line of: to end the hold it lay in,
+        # where the program there isn't presenting, and begin it
+        # again in a new hold, on the same conversation. The asker's
+        # words are the session, by its id or address within 128
+        # bytes, who asked on its machine as that machine's node
+        # judged them, and that asker's address where it is one; they
+        # pick a line this node keeps and nothing else, so the
+        # folder, the fence and the command that run are the kept
+        # line's own. The end hands it on only over a link something
+        # proved the other end of: a worker machine beside this one,
+        # the machine that made it, a line this node's own dial
+        # reached. A worker of this machine's own is refused, so no
+        # machine this one made regrows a session here
+        # (`regrow_refused` and `regrow` of src/link/asks/regrows.rs,
+        # the first reached from `refused_of_worker` of
+        # src/link/mod.rs). The node then believes only the end of
+        # its link with the machine named, which it can tell only
+        # where its sessions run as an account apart from its own:
+        # a machine whose sessions run as the node's account refuses
+        # each, so by this frame nothing is regrown on a person's own
+        # machine. It refuses an asker said to run strictly fenced,
+        # weighs every other as a cell's ask whatever the frame
+        # says, so the person's word carried here ends no hold a
+        # cell's wouldn't, and holds it to the judge's bound of a
+        # program that isn't presenting, three regrows an hour a
+        # session, one at a time, and the stop of agents' starts
+        # (`regrow_for` of src/node/regrown/elsewhere.rs, `regrow`
+        # and `begins_within` of src/node/regrown.rs). So by this
+        # frame a proved machine beside a worker machine, or the
+        # machine that made it, can have that machine's node end a
+        # hold whose program stands still and start its session
+        # again, as any cell on that machine can, and learn by the
+        # refusal whether a session is kept there: which is the
+        # frame's purpose. The session regrown is told which machine
+        # asked and whom that machine says asked it. It is carried
+        # on to no third machine, and it crosses no link with the
+        # machine that keeps copies (`crosses` of
+        # src/link/frames/copies.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Regrow"
         "share Shares"
         "share Holds"
         "share Want"
