@@ -105,13 +105,6 @@
 			"number": 7600,
 			"unit": "bytes",
 			"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
-		},
-		{
-			"name": "A_DAY_MS",
-			"where": "scripts/ask-session.ts",
-			"number": 1,
-			"unit": "d",
-			"why": "How long an ask stands with no word of the person's before the ask sensor counts it unanswered and not open, and the step by which the sensor walks its days. It bounds no session: only what the daily count calls an ask he left a whole day."
 		}
 	]
 }

@@ -102,9 +102,9 @@ import {
 import { sessionsDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import {
-	A_DAY_MS,
 	ASKING_TOOLS,
 	type AskHow,
+	DAY_MS,
 	eventOf,
 	type Outcome,
 	type SessionRead,
@@ -192,7 +192,7 @@ export function tally(
 	now: number,
 ): DayCount[] {
 	const days = new Map<string, DayCount>();
-	for (let at = sinceMs; dayOf(at) <= dayOf(now); at += A_DAY_MS) {
+	for (let at = sinceMs; dayOf(at) <= dayOf(now); at += DAY_MS) {
 		const day = dayOf(at);
 		days.set(day, {
 			day,
@@ -328,7 +328,7 @@ export function senseAsks(
 	days: number,
 	folder = sessionsDir(),
 ): Sensed {
-	const sinceMs = Date.parse(dayOf(now - days * A_DAY_MS));
+	const sinceMs = Date.parse(dayOf(now - days * DAY_MS));
 	const logs = sessionLogs(sinceMs, {
 		sessionsDir: folder,
 		indexPath: backupIndexPath(),

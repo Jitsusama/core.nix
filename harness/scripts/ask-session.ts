@@ -47,8 +47,11 @@ export type Outcome =
 	| "unanswered"
 	| "open";
 
-/** How long an ask stands with no word of his before it is unanswered. */
-export const A_DAY_MS = 24 * 60 * 60 * 1000;
+/**
+ * A day, the step the sensor walks its rows by. An ask that has stood
+ * one with no word of his is counted unanswered and no longer open.
+ */
+export const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How the harness frames words sent from the launcher and an answer to
@@ -504,7 +507,7 @@ export function sessionReader(
 				...(closing ? [closing] : []),
 				...raised.values(),
 			]) {
-				ask.outcome = now - ask.at >= A_DAY_MS ? "unanswered" : "open";
+				ask.outcome = now - ask.at >= DAY_MS ? "unanswered" : "open";
 			}
 			return { asks, sentBack, heldFirst, lines };
 		},
