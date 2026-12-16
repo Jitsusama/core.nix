@@ -290,6 +290,116 @@ fn a_look_asks_the_disk_for_each_mark_once() {
     );
 }
 
+// A round's judging and an end's own ask each look at the marks of
+// the quests workers began, the round's for every link of its node.
+// This holds the two to one answer where a mark stands, where none
+// does and where one can't be looked at, through a change to how a
+// round reads those marks.
+#[test]
+fn a_round_reads_a_quest_as_begun_or_not_as_an_ends_own_ask_does() {
+    use crate::share::exchange::Begun;
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    const BEGUN: &str = "QEST-20261116-BEGUN1";
+    const NAMES: &str = "QEST-20261116-NAMES1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let begun = places.state.join("begun");
+    let judged = |why: &str, wanted: [bool; 4]| {
+        let asked = [GIVEN, UNDER, DEEPER, NAMES];
+        let own = asked.map(|quest| reaches(&places, "tern", quest));
+        let round = look(&places, &asked.map(|quest| ("tern", quest)));
+        assert_eq!(round, own, "{why}: a round answers as an ask of its own");
+        assert_eq!(own, wanted, "{why}");
+    };
+
+    assert!(
+        matches!(places.begin_for("tern", BEGUN), Ok(Begun::Taken)),
+        "tern begins the quest here: its mark, then its gift"
+    );
+    quest(&places, BEGUN, Some(GIVEN));
+    quest(&places, NAMES, Some(BEGUN));
+    let stands = [true, true, true, false];
+    judged("a quest tern began anchors nothing that names it", stands);
+
+    // Marks of other quests, and a file among the workers' folders.
+    std::fs::create_dir_all(begun.join("osprey")).expect("a worker's marks");
+    std::fs::write(begun.join("osprey").join(STRANGER), "").expect("a mark of another quest");
+    std::fs::write(begun.join("stray"), "").expect("a file that is no worker's folder");
+    judged("marks of other quests are none of these", stands);
+
+    // A mark no account opens, a link to itself, reads as a mark.
+    let unread = [true, false, false, false];
+    let mark = begun.join("osprey").join(UNDER);
+    symlink(UNDER, &mark).expect("a mark linked to itself");
+    judged("a mark that can't be looked at anchors nothing", unread);
+    std::fs::create_dir_all(begun.join("kestrel")).expect("another worker's marks");
+    std::fs::write(begun.join("kestrel").join(UNDER), "").expect("a mark that reads");
+    judged("a mark that reads beside one unread is a mark", unread);
+    std::fs::remove_file(&mark).expect("the link taken away");
+    std::fs::remove_file(begun.join("kestrel").join(UNDER)).expect("and the mark");
+    judged("every mark reads again", stands);
+
+    // A name that hangs from nothing is no mark, though it is there
+    // to be listed.
+    symlink("nowhere", &mark).expect("a mark linked to nothing");
+    judged("a mark linked to nothing is none", stands);
+    std::fs::remove_file(&mark).expect("that link taken away");
+
+    // A worker's folder that may be searched and not read: its marks
+    // are asked for one by one, and each is as it stands.
+    let folder = begun.join("osprey");
+    let bits = std::fs::Permissions::from_mode;
+    std::fs::set_permissions(&folder, bits(0o300)).expect("searched and not read");
+    judged("a folder that can't be listed holds none of these", stands);
+    std::fs::write(&mark, "").expect("a mark in the folder that can't be listed");
+    judged("and a mark in it is a mark", unread);
+    std::fs::set_permissions(&folder, bits(0o700)).expect("as it was");
+    std::fs::remove_file(&mark).expect("the mark taken away");
+
+    // A worker's folder that can't be looked into, then a file where
+    // every worker's folder is kept.
+    std::fs::remove_dir_all(begun.join("osprey")).expect("a worker's marks taken away");
+    symlink("osprey", begun.join("osprey")).expect("a worker's folder linked to itself");
+    judged("a folder of marks that can't be listed is a mark", unread);
+    std::fs::remove_dir_all(&begun).expect("the marks taken away");
+    std::fs::write(&begun, "").expect("a file in their place");
+    judged("marks that can't be listed at all are a mark", unread);
+}
+
+// A worker's mark of a quest it begins is written before its gift
+// of the quest, and the walk leans on that order: a gift found with
+// no mark anchors what names the quest. A link reads a worker's
+// gifts as it first asks of that worker in a round, which may be
+// after another link's judging asked whether workers began the
+// quests it walked. The quest is judged by its mark all the same.
+#[test]
+fn a_quest_a_worker_begins_inside_a_round_anchors_nothing_to_a_link_that_judges_after() {
+    use crate::share::exchange::Begun;
+    const BEGUN: &str = "QEST-20261116-BEGUN1";
+    const NAMES: &str = "QEST-20261116-NAMES1";
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let places = kept(dir.path());
+    let apart = places.begun_beside("gull", STRANGER);
+    apart.expect("a mark of gull's, of a quest apart, before the round");
+    let began = std::time::Instant::now();
+    assert_eq!(
+        round_look(&places, "kestrel", &[("tern", UNDER)]),
+        [true],
+        "a round's first judging asks whether a worker began the quests it walks"
+    );
+    assert!(
+        matches!(places.begin_for("gull", BEGUN), Ok(Begun::Taken)),
+        "gull begins the quest inside the round: its mark, then its gift"
+    );
+    quest(&places, BEGUN, None);
+    quest(&places, NAMES, Some(BEGUN));
+    assert_eq!(
+        waited_look(&places, "osprey", began, &[("gull", NAMES)]),
+        [false],
+        "a quest gull began since anchors nothing that names it, in the same round"
+    );
+}
+
 /// The reads noted since last asked, in order, so two lists of them
 /// can be held against each other.
 fn noted() -> Vec<String> {
