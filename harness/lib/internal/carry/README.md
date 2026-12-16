@@ -17,8 +17,7 @@ handover's shape (`handover.ts`), leaving (`carry-away.ts`, `rest.ts`,
 `quest-trees-along.ts` for the trees a quest holds that go with
 its last session here and those it leaves, `stayed-said.ts` for
 how a carry that went says what it left,
-`stays-unsaid.ts`, `stays-off-branch.ts` for what is read of a tree
-left on no branch, `stays-scratch.ts` for what of its quest's
+`stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
 `above-left.ts`,

@@ -1,7 +1,7 @@
 /**
  * What a carry leaves on this machine that its session isn't told of
- * otherwise: each tree it leaves whole because it is on no branch
- * (stays-off-branch.ts), the files git ignores in each tree it takes,
+ * otherwise: each tree it leaves whole because it is on no branch,
+ * the files git ignores in each tree it takes,
  * the facts remembered in the session's folder while no quest was
  * loaded, and what of its quest's scratch folder its archive leaves
  * out (stays-scratch.ts).
@@ -56,12 +56,36 @@ import {
 	whyNotRun,
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
-import { type OffBranch, offBranchIn } from "./stays-off-branch.ts";
 import {
 	type ScratchThere,
 	type ScratchUnlisted,
 	scratchIn,
 } from "./stays-scratch.ts";
+
+/**
+ * How many trees on no branch are named; the rest are counted. On 23
+ * November 2026 one session held 87 such trees, and a line for each
+ * is more than the conversation it is written into should carry.
+ */
+const OFF_BRANCH_NAMED = 20;
+
+/**
+ * A tree on no branch, as its session is told of it: a carry takes a
+ * tree by its branch, so this one stays whole (carry-away.ts). That
+ * was said on the screen and the standard error of the machine left,
+ * and nowhere a session carried off it reads: on 16 December 2026 a
+ * session's sixth tree, clean and on no branch, did not come and no
+ * line of its arrival said so. Its commit is what telling a tree on
+ * a branch from one on none has already read (stays-here.ts), so
+ * naming it costs no git more. What is changed there is not read: a
+ * status walks the whole tree and nothing here would end one, in
+ * front of a carry that must be fast.
+ */
+export interface OffBranch {
+	readonly tree: string;
+	/** The commit it is at, whole, as git named it. */
+	readonly commit: string;
+}
 
 /** How many of a tree's ignored paths are named; the rest are counted. */
 const NAMED = 8;
@@ -238,8 +262,8 @@ async function looseHere(folder: string): Promise<number> {
 /**
  * What the session of the carry `leaving` is told it leaves here
  * unsaid, or nothing where it leaves none. A tree on no branch stays
- * here whole, so it is read for its commit and what is changed there
- * and not for what git ignores in it.
+ * here whole, so it is named with its commit and read for nothing
+ * more: not what is changed there, nor what git ignores in it.
  */
 export async function whatStaysUnsaid(
 	leaving: Leaving,
@@ -250,7 +274,7 @@ export async function whatStaysUnsaid(
 	const offBranch: OffBranch[] = [];
 	for (const tree of leaving.trees) {
 		const head = await headOf(exec, tree);
-		if (head.kind === "none") offBranch.push(await offBranchIn(exec, tree));
+		if (head.kind === "none") offBranch.push({ tree, commit: head.commit });
 		if (head.kind !== "branch") continue;
 		const there = await ignoredIn(exec, tree);
 		if (there !== undefined) ignored.push(there);
@@ -357,7 +381,7 @@ export async function looseIn(
 export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 	const to = oneLine(stays.to);
 	const lines = [
-		...(stays.offBranch ?? []).map((one) => offBranchLine(one, to)),
+		...offBranchLines(stays.offBranch ?? []),
 		...stays.ignored.map(ignoredLine),
 		...looseLine(stays.loose),
 		...scratchLine(stays.scratch),
@@ -372,26 +396,26 @@ export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
 }
 
 /**
- * The line for a tree on no branch: the commit it is at, which is
- * what to cut it again at on `to`, and whether anything changed in it
- * stays here with it.
+ * The lines for the trees on no branch: each with the commit it is
+ * at, which is what to cut it again at, and that nothing more was
+ * read of it. The first `OFF_BRANCH_NAMED` are named and the rest
+ * counted.
  */
-function offBranchLine(one: OffBranch, to: string): string {
-	const at =
-		one.commit === undefined
-			? "Git couldn't name its commit"
-			: `It is at ${one.commit}`;
-	const lead = `- ${codesShown(one.tree)}: it is on no branch, so it stays whole. ${at}`;
-	if (typeof one.changed !== "number") {
-		return `${lead}; git couldn't say what is changed there: ${reasonSaid(one.changed.unread)}`;
-	}
-	if (one.changed > 0) {
-		const stay = one.changed === 1 ? "stays" : "stay";
-		return `${lead}, and ${counted(one.changed, "path")} changed or never added there ${stay} with it.`;
-	}
-	return one.commit === undefined
-		? `${lead}, and nothing is changed there.`
-		: `${lead} with nothing changed: where it is wanted on ${to}, cut it there at that commit.`;
+function offBranchLines(trees: readonly OffBranch[]): string[] {
+	const more = trees.length - OFF_BRANCH_NAMED;
+	return [
+		...trees
+			.slice(0, OFF_BRANCH_NAMED)
+			.map(
+				(one) =>
+					`- ${codesShown(one.tree)}: it is on no branch, so it stays whole. It is at ${oneLine(one.commit)}; what is changed or never added there wasn't read, nor whether a remote holds that commit.`,
+			),
+		...(more > 0
+			? [
+					`- ${counted(more, "more tree")} on no branch ${more === 1 ? "stays" : "stay"} whole too, not named here.`,
+				]
+			: []),
+	];
 }
 
 /**
