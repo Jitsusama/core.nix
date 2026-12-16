@@ -44,6 +44,7 @@
 //! past the serving itself, which runs under five hundred lines.
 
 use std::collections::BTreeMap;
+use std::mem;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
@@ -90,8 +91,9 @@ struct Held {
     /// Each thermostat as an act left it, by its device's id, served over
     /// a round's reading taken before or in the act's second, if any.
     set: BTreeMap<String, Reading>,
-    /// Each TV as an act changed it, by its device's id, served over a
-    /// round that asked its TVs before the act ended.
+    /// Each TV as an act changed it, by its device's id, served over the
+    /// next round where it asked its TVs before the act ended, and given
+    /// up once that round is served.
     told: BTreeMap<String, Told>,
 }
 
@@ -189,9 +191,10 @@ impl Served {
     /// thermostat off the network, and given up on a round that lists the
     /// device with no thermostat, as after a forget. A TV
     /// acts changed after the round `asked` its TVs is served with the
-    /// power, answering and app they changed as they left them, until a
-    /// round asks after; it's kept through a round that lists no such TV,
-    /// but puts none back.
+    /// power, answering and app they changed as they left them, over that
+    /// round alone, since the next asks after every act so far; a round
+    /// that lists no such TV puts none back. Either is laid over what's
+    /// served only: the record's file keeps what the round read.
     pub fn round(&self, network: &Network, asked: Instant) {
         let mut held = self.held.lock().unwrap_or_else(PoisonError::into_inner);
         let mut network = network.clone();
@@ -212,17 +215,16 @@ impl Served {
         });
         // A round's TVs are asked as it begins and an act's end stamped
         // after its last word with the TV, so a tie asked before.
-        held.told.retain(|id, told| {
+        for (id, told) in mem::take(&mut held.told) {
             if told.at < asked {
-                return false;
+                continue;
             }
             let mut devices = network.devices.iter_mut();
-            let found = devices.find(|device| &device.id == id);
+            let found = devices.find(|device| device.id == id);
             if let Some(said) = found.and_then(|device| device.television.as_mut()) {
                 told.onto(said);
             }
-            true
-        });
+        }
         self.serve(&mut held, network);
     }
 
