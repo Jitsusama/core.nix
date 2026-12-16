@@ -104,7 +104,7 @@ describe("an ask put by a reply's closing line", () => {
 		]);
 	});
 
-	it("keeps saying so as its words change in place", () => {
+	it("keeps saying so as another question is said over it", () => {
 		const { wants, heard } = session();
 
 		wants.say("question", "Needs you: which of the two?", AT);
@@ -166,11 +166,72 @@ describe("a question said over the one that stands, with no line of theirs betwe
 				parts: { holdsUp: "the release" },
 			});
 
-			expect(heard.at(-1)).toMatchObject({ said: again, since });
+			const parts = { holdsUp: "the release" };
+			expect(heard.at(-1)).toMatchObject({ said: again, since, parts });
 			expect(count(), "the count it says").toBe(first);
 			expect(logged).toEqual([]);
 		},
 	);
+
+	// No word of it reads as a word, so by its words it is no ask at all.
+	it("is the asking it was where the very line is said again, though it holds no letter", () => {
+		const { wants, logged, count } = session();
+		wants.say("question", "???", AT);
+		const first = count();
+
+		wants.say("question", "???", LATER, "Which, then?\n\nNeeds you: ???");
+
+		expect(count(), "the count it says").toBe(first);
+		expect(logged).toEqual([]);
+	});
+
+	// Words written before the other question stood were written to
+	// the first, whatever road they come by.
+	it("stands from when the other question was asked, for whoever weighs when their words were written", () => {
+		const { wants } = session();
+		wants.say("question", FIRST, AT);
+		expect(wants.raised("question"), "the first").toBe(AT.getTime());
+
+		wants.say("question", OTHER, LATER);
+
+		expect(wants.raised("question"), "the other").toBe(LATER.getTime());
+	});
+
+	it("says which ask is another before it is said, by the rule that raises it anew", () => {
+		const { wants } = session();
+		expect(wants.another(OTHER), "with none standing").toBe(false);
+		wants.say("question", FIRST, AT);
+		const reworded = `${FIRST.slice(0, -1)}, or wait?`;
+
+		expect(wants.another(OTHER), "another ask").toBe(true);
+		expect(wants.another(reworded), "reworded").toBe(false);
+		expect(wants.another(FIRST), "the very line").toBe(false);
+	});
+
+	it("is no new asking over a question a look asks, which nothing says", () => {
+		const { wants, logged } = session();
+		const look = { kind: "page", target: "https://example.test/plan" };
+		expect(wants.sayByLook(FIRST, FIRST, look, AT), "kept so").toBe(true);
+
+		expect(wants.another(OTHER), "another ask").toBe(false);
+		wants.say("question", OTHER, LATER);
+
+		expect(logged).toEqual([]);
+	});
+
+	it("says in its log when the question that gave way first stood, where it had stood before", () => {
+		const firstSince = new Date(AT.getTime() - 3_600_000).toISOString();
+		const stood = { kind: "question" as const, said: FIRST, since, firstSince };
+		writeKept("sess-1", [stood], dir);
+		const { wants, logged } = session();
+		wants.restore(() => false);
+
+		wants.say("question", OTHER, LATER);
+
+		expect(logged).toMatchObject([
+			{ taken: { said: FIRST, since, firstSince } },
+		]);
+	});
 
 	it("says in its log which question gave way to which, and when", () => {
 		const { wants, logged } = session();

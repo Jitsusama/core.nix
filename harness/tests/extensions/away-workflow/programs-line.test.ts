@@ -155,7 +155,7 @@ describe("a question a session was carried with", () => {
 		]);
 	});
 
-	it("is the one ask still when the run those words began asks it in other words", async () => {
+	it("is the one want still, from its first start, when the run those words began asks another question", async () => {
 		await session.fire("session_start");
 		await session.reads(CARRIED);
 
