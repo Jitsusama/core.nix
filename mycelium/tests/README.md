@@ -727,6 +727,10 @@ reader.
   stderr, and no word where no node here answers
 - `stopped.rs`: a node told to stop while a client watches it, letting
   go, taking its socket away and ending well
+- `tabled.rs`: `mycelium sessions`, `mycelium messages` and `mycelium
+  health` asked of a stand-in worker socket: through a pipe, and at a
+  terminal where JSON is asked for by name, each the line of JSON it
+  always was; a refusal shown as it came
 - `taken.rs`: a node started on a build of mycelium a take pointed its
   link at, proving itself by its own health and saying it took, and
   one started a second time before that pointing its link back and
