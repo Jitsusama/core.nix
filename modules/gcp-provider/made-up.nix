@@ -10,6 +10,19 @@ let
   # A launcher's stand-in, by the name a made machine's would be found by:
   # the checks read only that an offer says it as it was declared.
   launcher = name: "${pkgs.writeShellScript name ''exec "$@"''}";
+  # What cuts a tree there, a stand-in too, under bin as a real one is
+  # found. A file written out, not a writeShellScriptBin: it is no
+  # command a person runs, which commands-agree reads each of those in a
+  # file outside the tests as.
+  cut = pkgs.writeTextFile {
+    name = "cut-a-tree";
+    destination = "/bin/cut-a-tree";
+    executable = true;
+    text = ''
+      #!${pkgs.runtimeShell}
+      exec "$@"
+    '';
+  };
   # What a made machine's node declares, made up in the shape one takes:
   # where it reaches, that it costs, and how each kind of fence runs a
   # command there.
@@ -39,7 +52,7 @@ let
       costs_money = true;
       taints = [ ];
       arrives_fenced = true;
-      trees.cut = "${pkgs.writeShellScriptBin "cut-a-tree" ''exec "$@"''}/bin/cut-a-tree";
+      trees.cut = "${cut}/bin/cut-a-tree";
       fence = {
         strict = strict // {
           holds_no_agent = true;
