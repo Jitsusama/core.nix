@@ -232,6 +232,23 @@ impl<S: Store> Shared<S> {
             || self.words_may_leave(Road::Carry, session).is_ok()
     }
 
+    /// A stand-in for the judge of a run sent on to another
+    /// machine, which the change after this one writes: it refuses
+    /// every run and keeps no answer, so each case of it fails.
+    ///
+    /// # Errors
+    ///
+    /// Always, saying nothing.
+    #[cfg(test)]
+    pub(in crate::node) fn run_may_leave(
+        &self,
+        _: (By, Option<&str>),
+        _: Option<&str>,
+        _: &str,
+    ) -> Result<(), String> {
+        Err(String::new())
+    }
+
     /// Whether this machine is one made to work: its store names
     /// the machine that made it and it declares itself a worker.
     /// None where either can't be read.
