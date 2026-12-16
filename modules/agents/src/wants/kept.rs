@@ -2028,4 +2028,149 @@ mod tests {
             "quiet for its time once no more held, it was told nothing"
         );
     }
+
+    /// The record wants.rs makes of a line of `kind` that offers no
+    /// answers, as the harness says the line a reply ended on.
+    fn line_of(kind: &str) -> Value {
+        let mut asked = asks("SKIFF", AT, "aa");
+        asked["wants"] = json!(kind);
+        asked["asked"] = json!("Which key do I use?");
+        asked["answers"] = Value::Null;
+        asked
+    }
+
+    /// SKIFF's line of `kind` kept, its session gone unheard and his
+    /// own words to it kept two milliseconds past noon.
+    fn worded_unheard(kind: &str) -> Kept {
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[line_of(kind)], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("{kind}@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        kept
+    }
+
+    /// The line a reply ends on offers no answers, and is the commonest
+    /// ask there is: with its session unheard nothing could be said to
+    /// it but Put It Off (a gap read on main, 2026-12-16). Unheard, it
+    /// is served taking his own words; heard, it stays as made, its row
+    /// having a session to talk to.
+    #[test]
+    fn an_unheard_line_that_offers_no_answers_takes_his_own_words() {
+        for kind in ["question", "blocked"] {
+            let mut kept = Kept::default();
+            let made = [line_of(kind)];
+            let heard = served(&mut kept, &made, Heard::Unheard, NOON);
+            assert_eq!(
+                heard,
+                made.to_vec(),
+                "a {kind} its session says wasn't served as made"
+            );
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(
+                gone[0]["answers"],
+                json!({"want": format!("{kind}@{AT}"), "choices": [], "own": true}),
+                "an unheard {kind} that offers no answers doesn't take his own words"
+            );
+        }
+        let gate = line_of("approval");
+        let mut undated = line_of("question");
+        undated["since"] = json!("");
+        for (made, why) in [
+            (&gate, "a gate that offers no answers took words"),
+            (&undated, "a line of no time, named by no want, took words"),
+        ] {
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, &[made.clone()], Heard::Unheard, NOON);
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(gone[0]["answers"], Value::Null, "{why}");
+        }
+    }
+
+    /// His words to a line its session says again go as the talk they
+    /// are: his words alone, dated when he gave them, so the harness
+    /// ends the want as a typed line does and counts them from then.
+    /// An answer steered at a want that offers none is refused by the
+    /// harness, and words under a program's header end no want. Taken,
+    /// the line is shown no more while its session says that raising,
+    /// whatever the harness then does.
+    #[test]
+    fn his_words_to_a_line_said_again_go_alone_dated_when_he_gave_them() {
+        let mut kept = worded_unheard("question");
+        let said = [line_of("question")];
+        let back = served(&mut kept, &said, Heard::Without, NOON + 1_000);
+        assert!(back.is_empty(), "a line he answered was shown: {back:?}");
+        let give = kept.to_give(NOON + 1_000);
+        let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key",
+            "at": crate::clock::text_of(NOON + 2)});
+        assert_eq!(
+            give.iter().map(|give| &give.ask).collect::<Vec<_>>(),
+            vec![&alone],
+            "his words weren't handed alone, as a talk dated when he gave them"
+        );
+        assert_eq!(
+            kept.given("SKIFF", &Gave::Took),
+            None,
+            "words the node took were said in the journal"
+        );
+        for later in [NOON + 2_000, NOON + 86_400_000] {
+            let on = served(&mut kept, &said, Heard::Without, later);
+            assert!(
+                on.is_empty() && kept.to_give(later).is_empty(),
+                "a line whose answer the node took came back, or was handed again: {on:?}"
+            );
+        }
+        let dropped = served(&mut kept, &[], Heard::Without, NOON + 86_401_000);
+        assert_eq!(
+            (dropped.len(), kept.wait(NOON + 86_401_000)),
+            (0, None),
+            "its session asking it no more, something of it was kept"
+        );
+    }
+
+    /// Refused by the node as no talk it takes, his words reached
+    /// nobody: the line stands again and the journal says why.
+    #[test]
+    fn words_refused_for_a_line_said_again_leave_it_standing_and_said() {
+        let mut kept = worded_unheard("blocked");
+        let said = [line_of("blocked")];
+        let _ = served(&mut kept, &said, Heard::Without, NOON + 1_000);
+        assert_eq!(kept.to_give(NOON + 1_000).len(), 1, "nothing was handed");
+        let line = kept
+            .given("SKIFF", &Gave::Refused("no session takes it".to_owned()))
+            .unwrap_or_default();
+        assert!(
+            line.contains("SKIFF") && line.contains("no session takes it"),
+            "the journal doesn't say whose words went nowhere and why: {line}"
+        );
+        let on = served(&mut kept, &said, Heard::Without, NOON + 2_000);
+        assert_eq!(on, said.to_vec(), "the line doesn't stand again");
+    }
+
+    /// His words to a line its session, back, says no more go under
+    /// the header as an answer to a question does, for a line that
+    /// says it is blocked too: neither is a gate.
+    #[test]
+    fn his_words_to_a_line_said_no_more_go_under_the_header() {
+        for kind in ["question", "blocked"] {
+            let mut kept = worded_unheard(kind);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 1_000);
+            let _ = served(&mut kept, &[], Heard::Without, NOON + 31_000);
+            let said = words(&kept, NOON + 31_000).unwrap_or_default();
+            assert!(
+                said.starts_with(HANDED_ON)
+                    && said.contains("Which key do I use?")
+                    && said.contains("\"the blue key\""),
+                "his words to a {kind} said no more weren't handed on under the header: {said}"
+            );
+            assert_eq!(
+                kept.to_give(NOON + 31_000)[0].ask["at"],
+                Value::Null,
+                "words a program wrote round his were dated as his"
+            );
+        }
+    }
 }

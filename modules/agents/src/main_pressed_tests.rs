@@ -562,6 +562,26 @@ fn a_kept_answers_words_are_steered_as_a_talk_and_an_answer_never_is() {
             "steer": {"text": "they said yes", "id": "talk-7", "from": "joel"}})),
         "his answer in words wasn't steered as a talk to its session"
     );
+    // His words alone, to a line its session says again, are dated when
+    // he gave them, so the harness counts them from then (kept.rs). Only
+    // what is kept dates a talk: one asked at the socket is said now.
+    let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key",
+        "at": "2026-12-15T12:00:00.002Z"});
+    let dated = give(alone);
+    assert_eq!(
+        kept_steer(&dated, 7),
+        Ok(json!({"ask": "steer", "address": "SKIFF",
+            "steer": {"text": "the blue key", "id": "talk-7", "from": "joel",
+                "at": "2026-12-15T12:00:00.002Z"}})),
+        "his words alone weren't steered dated when he gave them"
+    );
+    assert_eq!(
+        acts::steer_of(&dated.ask, 7)
+            .and_then(Result::ok)
+            .map(|steer| steer["steer"]["at"].clone()),
+        Some(Value::Null),
+        "a talk asked at the daemon's socket was dated by its asker"
+    );
     let answer = give(json!({"ask": "answer", "address": "SKIFF",
         "want": "question@2026-12-15T12:00:00.000Z", "value": "yes"}));
     let steered = kept_steer(&answer, 7);

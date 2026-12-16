@@ -4205,6 +4205,42 @@ mod tests {
         );
     }
 
+    /// A line that offers no answers is served taking his own words
+    /// while its session is unheard (kept.rs's `standing`): his words
+    /// to it are kept, and a value is not, nothing having been offered
+    /// to choose.
+    #[test]
+    fn an_unheard_line_keeps_his_own_words_and_no_value() {
+        let want = "question@2026-11-13T05:00:00.000Z";
+        let mut unheard = skiff_asks();
+        unheard[0]["unheard"] = json!(true);
+        unheard[0]["answers"] = json!({"want": want, "choices": [], "own": true});
+        let held = Wants::default();
+        let _ = held.hold(unheard.iter(), 0);
+        let said = |field: &str| {
+            let mut said = json!({"ask": "answer", "address": "SKIFF", "want": want});
+            said[field] = json!("the blue key");
+            said
+        };
+        assert_eq!(
+            held.kept_answer(&said("other"), 0),
+            Some(Ok((
+                "SKIFF".to_owned(),
+                json!({"want": want, "other": "the blue key"})
+            ))),
+            "his own words to an unheard line that offers no answers weren't kept"
+        );
+        assert_eq!(
+            held.kept_answer(&said("value"), 0),
+            Some(Err(
+                "SKIFF offers no answers to choose from, so only Joel's own words are kept \
+                 for it"
+                    .to_owned()
+            )),
+            "a value was kept for a line that offered none to choose"
+        );
+    }
+
     #[test]
     fn an_answer_naming_no_want_answers_what_its_session_asks_now() {
         let wants = skiff_asks();
