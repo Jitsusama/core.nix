@@ -438,7 +438,10 @@ fn a_count_under_way_stands_down_as_the_machine_comes_to_save_power() {
     let ended = || !walks(&home, "account").is_empty();
     let unmet = || "the count's walk journaled as it stands down".to_owned();
     until_sensing(&mut guard, NIGHT, 0, &saving, &ended, &unmet);
-    heard_only(&heard, &["stands down for low power, keeping what it read"]);
+    heard_only(
+        &heard,
+        &["stands down for no power to spare, keeping what it read"],
+    );
     let walk = &walks(&home, "account")[0];
     assert_eq!(
         walk["cut_short"], true,

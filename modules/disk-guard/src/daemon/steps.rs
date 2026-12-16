@@ -10,7 +10,9 @@ use crate::anchor::Dir;
 use crate::band::{Band, Thresholds};
 use crate::clock::Tick;
 use crate::config::Config;
-use crate::decide::{Decision, Situation, calm, decide, overloaded, powered, roomy, spare};
+use crate::decide::{
+    Decision, Situation, calm, charged, decide, overloaded, powered, roomy, spare,
+};
 use crate::finished::Answers;
 use crate::garbage::Listing;
 use crate::holders::{LastMeasure, Taken};
@@ -290,8 +292,11 @@ impl Guard {
         // healthy is still answered, since its bands don't ask for a spare
         // moment.
         let overload = overloaded(senses.pressure);
-        let spare_moment =
-            spare(senses.power, senses.saver, &self.memory.awake, tick.wall) && !overload;
+        let (power, saver) = (senses.power, senses.saver);
+        let spare_moment = spare(power, saver, &self.memory.awake, tick.wall) && !overload;
+        // A disk its bands let past 70% used isn't left to a day off the
+        // charger.
+        let charged_moment = charged(power, saver, &self.memory.awake, tick.wall) && !overload;
         let (mut due, mut forgot) = (Vec::new(), false);
         let (heard, measure) = (self.system_heard, self.stepping());
         let spaced = self.surveys_spaced(tick.wall);
@@ -314,7 +319,7 @@ impl Guard {
                 pass_seconds: self.memory.pass_seconds.unwrap_or(FIRST_PASS_SECONDS),
                 upkept: self.memory.upkept,
                 now: tick.wall,
-                spare: spare_moment,
+                spare: spare_moment || (charged_moment && thresholds.upkeep_cant_wait(&space)),
             });
             // The spell a cut reach belonged to is over, and what it judged
             // kept may be free to clear when the disk fills again; not while

@@ -96,7 +96,7 @@ impl Home {
         entry
     }
 
-    fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
+    pub(crate) fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
         let trash = self.root.join("Trash");
         fs::create_dir_all(trash.join("files")).unwrap();
         fs::create_dir_all(trash.join("info")).unwrap();

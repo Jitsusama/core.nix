@@ -248,6 +248,25 @@ impl Thresholds {
         }
     }
 
+    /// The share of a disk free under which nobody should leave it
+    /// unanswered, and the share from which a disk no band answers there
+    /// is upkept on a battery, in percent.
+    const UNANSWERED_PERCENT: f64 = 30.0;
+    const BATTERY_UPKEEP_PERCENT: f64 = 32.0;
+
+    /// Whether the upkeep of a disk holding `space` can't wait for the
+    /// charger: its healthy band lets it past 70% used, where no band
+    /// answers yet, and it's at 68% used or more, so a long day off the
+    /// charger would carry it over that line with nothing done. One
+    /// whose healthy band ends at 70% used or before is answered there
+    /// by its band, on a battery as on the charger.
+    #[must_use]
+    pub fn upkeep_cant_wait(&self, space: &Space) -> bool {
+        let share = |percent: f64| crate::units::Size::Percent(percent).of(space.total);
+        self.filling < share(Self::UNANSWERED_PERCENT)
+            && space.free <= share(Self::BATTERY_UPKEEP_PERCENT)
+    }
+
     /// Where each band starts, deepest first.
     fn starts(&self) -> [(Band, u64); 3] {
         [

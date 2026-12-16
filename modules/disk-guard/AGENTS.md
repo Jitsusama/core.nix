@@ -40,10 +40,15 @@ or launchd, and [`home.nix`][2] the account's.
   newer one of their crate or unit replaced, and last what is occupied. Waste,
   which costs nothing to lose, goes largest first; the rest of a group
   goes longest idle first. While
-  healthy, routine upkeep takes what's due every six hours: on the charger or a
-  battery over half, ten minutes after boot or resume, however busy the
+  healthy, routine upkeep takes what's due every six hours: on the charger,
+  ten minutes after boot or resume, however busy the
   machine, since a workstation that's always busy would otherwise never
-  be tidied. Only an overloaded one, its tasks stalled on the disk, memory
+  be tidied. A battery is the person's, whatever its charge, so upkeep,
+  the store's routine listing, deduplicating and the nightly count all
+  wait for the charger and go at the first step on it; only a disk
+  whose healthy band lets it past 70% used, where no band answers yet,
+  is still upkept on a battery over half once it's at 68% used or
+  more. Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
   same. Short of nearly full, the store's listing runs at idle priority,
@@ -1988,11 +1993,11 @@ or launchd, and [`home.nix`][2] the account's.
   saying that rather than reading a disk it can't place.
   The guard counts once a night within `account.hours` (01:30 to 07:00
   unless told, null for any hour), at idle priority on a thread of its
-  own. A count begins only while the machine is on the charger or well
-  charged and not saving power, no writers' hold stands and no disk is
+  own. A count begins only while the machine is on the charger and
+  not saving power, no writers' hold stands and no disk is
   nearly full, since it keeps its runs on one, a few bytes a run. Under
-  way, it stands down as a writers' hold begins, the hours end, power
-  runs low or a disk comes to be nearly full, through the tally too,
+  way, it stands down as a writers' hold begins, the hours end, the
+  charger goes or a disk comes to be nearly full, through the tally too,
   and goes on from the subvolumes it finished. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on
@@ -2423,7 +2428,7 @@ or launchd, and [`home.nix`][2] the account's.
   derivation keeps what it built. The dump names one derivation a path
   where more may build it, so there what no root keeps is said as the
   most a collection takes. What stands a count down (a writers' hold,
-  its hours' end, low power, a nearly full disk) stands the read down
+  its hours' end, no power to spare, a nearly full disk) stands the read down
   at whichever step it is in, the dump, the roots or the sums: said
   once, journalled as a `walk` of step `store` cut short, and read
   again once the guard may. That is owed in memory alone, so a guard
