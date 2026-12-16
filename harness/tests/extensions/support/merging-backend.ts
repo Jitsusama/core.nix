@@ -42,13 +42,15 @@ export function panelChange(headCommit: string, body = ""): Change {
 /**
  * A backend of quay/world whose every change reads as `change` and
  * whose merge ends as `ending` says. `merges` keeps what each merge
- * that went through was asked with, its trailer left out.
+ * that went through was asked with, its trailer left out, and `edits`
+ * what each edit of the change was asked with.
  */
 export function mergingBackend(
 	change: Change,
 	ending: MergeEnding,
-): { provider: ReviewProvider; merges: unknown[] } {
+): { provider: ReviewProvider; merges: unknown[]; edits: unknown[] } {
 	const merges: unknown[] = [];
+	const edits: unknown[] = [];
 	const provider = stubProvider({
 		id: "delta",
 		priority: 50,
@@ -68,7 +70,10 @@ export function mergingBackend(
 			},
 			authoring: {
 				propose: unused("propose a change"),
-				edit: unused("edit a change"),
+				edit: async (_change: unknown, edit: unknown) => {
+					edits.push(edit);
+					return change;
+				},
 				close: unused("close a change"),
 				merge: async (
 					_change: unknown,
@@ -83,5 +88,5 @@ export function mergingBackend(
 			},
 		},
 	});
-	return { provider, merges };
+	return { provider, merges, edits };
 }

@@ -77,7 +77,7 @@ pub(super) async fn skiff_orchestrated(dir: &Path) -> (Shared<Memory>, PathBuf) 
     let (mut skiff, _) = Shared::of(
         store,
         (membership.hello(), socket.with_file_name("node")),
-        given_beside(&socket, None, Some(sharing)),
+        shown::work(given_beside(&socket, None, Some(sharing)), &socket),
         to_dial,
     );
     skiff.read_sessions();

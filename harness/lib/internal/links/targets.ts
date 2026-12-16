@@ -14,6 +14,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ownerRepoFromRemote } from "../../core/review/providers/github/claims.ts";
+import { opensAsHyphaId } from "../quest/creation/id.ts";
 import { gitRules } from "../sandbox/sandbox.ts";
 import { gitRun } from "../sandbox/tree-git.ts";
 import type { Place } from "./places.ts";
@@ -106,7 +107,7 @@ function pathTarget(path: string, home: string): string | undefined {
 
 function questTarget(id: string, questsRoot: string): string | undefined {
 	const prefix = id.slice(0, 4);
-	if (prefix === "QEST") {
+	if (opensAsHyphaId(id)) {
 		const readme = join(questsRoot, id, "README.md");
 		return existsSync(readme) ? pathToFileURL(readme).href : undefined;
 	}
@@ -135,9 +136,7 @@ function documentIn(
 		return undefined;
 	}
 	const candidates = quests
-		.filter(
-			(quest) => quest.startsWith("QEST-") && quest.slice(5, 13) <= minted,
-		)
+		.filter((quest) => opensAsHyphaId(quest) && quest.slice(5, 13) <= minted)
 		.sort()
 		.reverse();
 	for (const quest of candidates) {

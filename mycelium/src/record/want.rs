@@ -264,14 +264,14 @@ fn name(said: &Value) -> Option<&str> {
 
 /// A want's id as it was said, or none where it is no name.
 fn name_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
-    let said = Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(name(&said).map(str::to_owned))
 }
 
 /// A want's ask as it was said, or none where it is none
 /// ([`Ask::said`]).
 fn ask_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Ask>>, D::Error> {
-    let said = Value::deserialize(said)?;
+    let said = crate::heard::word(said)?;
     Ok(Ask::said(&said).map(Box::new))
 }
 
@@ -287,5 +287,5 @@ fn panel_or_none<'de, D: Deserializer<'de>>(said: D) -> Result<Option<Box<Panel>
 /// Whether a mark of a want was said as true, as the harness reads
 /// one: anything else is no mark.
 fn said_true<'de, D: Deserializer<'de>>(said: D) -> Result<bool, D::Error> {
-    Ok(Value::deserialize(said)? == Value::Bool(true))
+    Ok(crate::heard::word(said)? == Value::Bool(true))
 }

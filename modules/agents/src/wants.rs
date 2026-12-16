@@ -39,6 +39,7 @@ use crate::session::{Lives, Session};
 
 mod bid;
 pub mod kept;
+mod own_words;
 mod parts;
 mod summed;
 
@@ -656,6 +657,23 @@ fn left_out(path: &Path, names: &[&str], spent: usize) -> Option<String> {
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub struct PutOff(BTreeMap<String, (u128, String)>);
 
+/// How far past the count of an ask he put off another raising of its
+/// want counts from a later start of its session. A harness counts its
+/// raisings from its start's clock in milliseconds, one more for each
+/// (its internal/session/wants.ts, read 2026-12-16), so only another
+/// start puts this many between two, and one start would have to
+/// raise a thousand asks under one want inside the hour to pass it.
+/// The shell's bell reads a start by the same count
+/// (modules/quickshell's WantRaisings.js).
+const START_APART: u64 = 1_000;
+
+/// The name and the count of an ask known by which raising it is
+/// (`offering`), none of one known otherwise.
+fn numbered(known: &str) -> Option<(&str, u64)> {
+    let (named, count) = known.rsplit_once(" raised:")?;
+    Some((named, count.parse().ok()?))
+}
+
 impl PutOff {
     /// What `path` keeps at `now_ms`, each held at most an hour from then
     /// whatever the file says or the clock did, or none put off when it
@@ -787,14 +805,50 @@ impl PutOff {
     /// sum reads all an ask says, a look's carried text too, and each
     /// making asks this of every session that needs him, most often
     /// with nothing put off (a council, 2026-12-12).
+    ///
+    /// An ask whose name isn't kept is held all the same where it is
+    /// one he put off, said again by a later start of its session
+    /// (`before_this_start`): the harness keeps what a session asks
+    /// through a start and says it again under the same want, counted
+    /// from the new start's clock, so by its name alone the ask he had
+    /// put off came back as another, needing him and ringing inside
+    /// its hour, each time its cloud machine took a new harness
+    /// (K205V7's read at home, 2026-12-16, three raisings of one
+    /// approval in 79 minutes). It is held for what is left of the hour
+    /// he gave the first, and no longer.
     pub fn holds_by(&self, known: &str, sum: impl FnOnce() -> String, now_ms: u128) -> bool {
-        self.0.get(known).is_some_and(|(until, kept)| {
-            *until > now_ms
-                && (kept.is_empty() || {
-                    let sum = sum();
-                    sum.is_empty() || *kept == sum
-                })
-        })
+        if let Some((_, kept)) = self.0.get(known).filter(|(until, _)| *until > now_ms) {
+            return kept.is_empty() || {
+                let sum = sum();
+                sum.is_empty() || *kept == sum
+            };
+        }
+        let before = self.before_this_start(known, now_ms);
+        !before.is_empty() && before.contains(&sum().as_str())
+    }
+
+    /// The sums of the asks he put off, each inside its hour, that the
+    /// ask `known` may be, said again by a later start of its session:
+    /// those under its want, kept with a sum, whose count this one's
+    /// is past by `START_APART`. One kept with no sum holds its own
+    /// name alone, so a new ask under another count is never held for
+    /// saying nothing to tell it by; and an ask the same start raises
+    /// again, worded as one he put off, counts a few past it and needs
+    /// him as ever, the same call asked anew being another ask (a
+    /// council, 2026-12-12).
+    fn before_this_start(&self, known: &str, now_ms: u128) -> Vec<&str> {
+        let Some((named, raised)) = numbered(known) else {
+            return Vec::new();
+        };
+        self.0
+            .iter()
+            .filter(|(_, (until, kept))| *until > now_ms && !kept.is_empty())
+            .filter_map(|(other, (_, kept))| {
+                let (name, went) = numbered(other)?;
+                let apart = raised.checked_sub(went)?;
+                (name == named && apart >= START_APART).then_some(kept.as_str())
+            })
+            .collect()
     }
 
     /// Whether what `one` wants of Joel now is put off at `now_ms`.
@@ -1427,6 +1481,11 @@ fn marked(held: &str) -> String {
 fn offering(wants: &Value) -> Option<String> {
     let offered = answers(wants);
     let choices = offered["choices"].as_array()?;
+    // One that offers no choice, only his own words, is known as it
+    // was before it offered them (wants/own_words.rs).
+    if choices.is_empty() {
+        return None;
+    }
     if let Some(raised) = offered["raised"].as_u64() {
         return Some(format!("raised:{raised}"));
     }
@@ -1500,7 +1559,7 @@ pub(crate) fn answers(wants: &Value) -> Value {
         })
         .collect();
     if choices.is_empty() {
-        return Value::Null;
+        return own_words::offered(ask, &want).unwrap_or(Value::Null);
     }
     let (first, rest): (Vec<Value>, Vec<Value>) = choices
         .into_iter()
@@ -1661,6 +1720,12 @@ pub fn answer_of(said: &Value, wants: &[Value], now_ms: u128) -> Option<Result<V
         .is_some_and(|(named, now)| named != now);
     if other_want || other_raising {
         return Some(Err(format!("{address} asks something else now")));
+    }
+    // One kept while its session is unheard says so in its own words
+    // (`kept_answer`).
+    let heard = record["unheard"] != true;
+    if let Some(why) = own_words::picked(offered, said, &address).filter(|_| heard) {
+        return Some(Err(why));
     }
     let mut steer = json!({
         "act": "answer",
@@ -2600,6 +2665,60 @@ mod tests {
             "whether a session's want is held as its row asks, and how many times it was \
              summed to say so: with nothing put off, with another name put off, and with \
              its own kept with a sum"
+        );
+    }
+
+    /// The harness keeps what a session asks through a start and says
+    /// it again under the same want, counted from the new start's
+    /// clock. Held by its name alone, an ask he had put off came back
+    /// at each start as another, needing him and ringing inside its
+    /// hour (K205V7's read at home, 2026-12-16: one approval raised
+    /// three times in 79 minutes as its cloud machine took a new
+    /// harness). It is held where its want and its sum are those of
+    /// one he put off and its count is past that one's by what only
+    /// another start puts between two, for what is left of that hour.
+    #[test]
+    fn an_ask_put_off_is_held_when_a_later_start_says_it_again() {
+        let (sum, other) = ("717057cbada7d7c5", "00000000000000b2");
+        let want = "NW0KRT approval@2026-12-16T10:30:48.000Z";
+        let at = |raised: u64| format!("{want} raised:{raised}");
+        let first = 1_797_425_627_088;
+        let buoys = "BUOY approval@2026-12-16T10:30:48.000Z raised:1797429089435";
+        let mut put_off = PutOff::default();
+        let _ = put_off.put(&at(first), sum, 1_000);
+        let _ = put_off.put("NW0KRT question-1", sum, 1_000);
+        let held = |known: &str, said: &str, now_ms: u128| put_off.holds(known, said, now_ms);
+        assert_eq!(
+            [
+                held(&at(first + 3_462_347), sum, 2_000),
+                held(&at(first + START_APART), sum, 2_000),
+                held(&at(first + START_APART - 1), sum, 2_000),
+                held(&at(first + 3_462_347), other, 2_000),
+                held(&at(first + 3_462_347), "", 2_000),
+                held(&at(first - START_APART), sum, 2_000),
+                held(&at(first + 3_462_347), sum, 1_000 + PUT_OFF_FOR_MS),
+                held(buoys, sum, 2_000),
+                held("NW0KRT question-2", sum, 2_000),
+            ],
+            [true, true, false, false, false, false, false, false, false],
+            "whether an ask is held with one of its want put off under a sum: said again \
+             by a later start, and at the least count a start puts between two; raised \
+             again by the same start; a later start's under another sum, and under none; \
+             one counted before it; a later start's once the hour is over; another \
+             session's of the same count; and a want known by no count"
+        );
+        let mut unsummed = PutOff::default();
+        let _ = unsummed.put(&at(first), "", 1_000);
+        assert_eq!(
+            [
+                (first, sum),
+                (first + 3_462_347, sum),
+                (first + 3_462_347, "")
+            ]
+            .map(|(raised, said)| unsummed.holds(&at(raised), said, 2_000)),
+            [true, false, false],
+            "whether an ask put off with no sum holds its own name, and a later start's \
+             ask under its want, summed and not, which nothing tells from a new one"
         );
     }
 

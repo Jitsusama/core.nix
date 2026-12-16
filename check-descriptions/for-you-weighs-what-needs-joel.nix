@@ -39,5 +39,9 @@
   to Reopen by its sessions, each named by its id and the offer it came in, and left out as
   the one item it is, and has
   Later's drawer say
-  what each waits for and how long, and History's how many each source keeps
+  what each waits for and how long, and History's how many each source keeps, and lists a
+  session its node says stands not presenting only where its record's own weight says
+  sessions wait on it or its quest is the one driven, counted as that weight counts them,
+  the one that has stood longest first, named by its session and since when so one
+  standing anew is another, and never from a record out of shape
 ''

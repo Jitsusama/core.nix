@@ -364,7 +364,8 @@ module:
   a worker is refused as each start of one no key proved.
   `refused_roads/` holds a run one of the person's machines asks
   another: handed to the node over a link a key proved or this
-  node's own dial of a line of its SSH file did, and refused over
+  node's own dial of a line of its SSH file did, or of a word of
+  its start that is the name its far end says, and refused over
   any other in words that say what proves a link and end on a way.
 - `worker_sprouts.rs`: a lane a worker sprouts on the machine that
   dialled it. Its start is handed to this machine's node said
