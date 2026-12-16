@@ -654,7 +654,10 @@ pub fn hear_putting(
     }
     let renamed = route::renamed(&cells, &idless, &routes);
     let ledgered = ledger_misses(ears, &routes, &ledgers, &kept, &withheld, &renamed);
-    let hour = hour_of(&kept, ears.at, &|h| !withheld(h));
+    // Routes there that send nothing withhold nothing they lost, so the
+    // hour under them quotes and names nothing (round 000587).
+    let mute = routes.mute(&ears.state);
+    let hour = hour_of(&kept, ears.at, &|h| !mute && !withheld(h));
     let mut hour = counted::at_addresses_now(hour, &renamed);
     hour.unclosed = stood.unclosed;
     hour.cellless_since = cellless(ears, cells.is_empty() && waiting);

@@ -413,7 +413,8 @@ fn a_named_fix_is_judged_a_day_from_the_last_red_not_the_filing() {
 /// one held no rent the hour made no measure of the machines' list, so
 /// an ask on it whose fix was named closed fixed a day on, the list
 /// never seen fresh. The measure is made there, unjudged, and carries
-/// the ask (round 000572).
+/// the ask (round 000572). The watch's last heartbeat stands with its
+/// collection, sixteen minutes old at the read (round 000585, F10).
 #[test]
 fn an_ask_on_the_machines_list_its_fix_named_stays_open_under_a_stopped_watch() {
     let mut ledger = Vec::new();
@@ -423,7 +424,8 @@ fn an_ask_on_the_machines_list_its_fix_named_stays_open_under_a_stopped_watch() 
         at: NOW + 100,
     });
     let rentless = Some(r#"{"findings": []}"#);
-    let stopped = listed::listed(rentless, None, NOW + DAY, "WCJQSG");
+    let beat = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, NOW + DAY - 16 * 60);
+    let stopped = listed::listed(rentless, Some(&beat), NOW + DAY, "WCJQSG");
     let hour: Vec<Measure> = stopped.into_iter().collect();
     file(&mut ledger, &hour, "2026-12-16", NOW + DAY);
     let how = ledger[0].shown.ended.map(|ended| ended.how);

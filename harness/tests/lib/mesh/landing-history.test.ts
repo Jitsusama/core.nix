@@ -12,6 +12,7 @@ import {
 	LANDING_HISTORY_FILE,
 	LANDINGS_KEPT_FOR_MS,
 	landingKeeper,
+	landingKept,
 	repoOf,
 } from "../../../lib/mesh/landing-history.ts";
 
@@ -179,6 +180,85 @@ describe("whose a merged change is", () => {
 		expect(kept(merged(undefined), gate, proposerOf)).not.toHaveProperty(
 			"proposedBy",
 		);
+	});
+});
+
+describe("whether a change was said landed here", () => {
+	it("is so for a merge kept of its page, however the page is spelled", async () => {
+		await keepLanding(dir, merge(1044), NOW);
+
+		expect(
+			await landingKept(
+				dir,
+				"https://GitHub.com/Jitsusama/agentic-harness.pi/pull/1044/",
+				"agentic-harness.pi#1044",
+			),
+			"the same change, spelled otherwise",
+		).toBe(true);
+		expect(
+			await landingKept(
+				dir,
+				"https://github.com/Jitsusama/agentic-harness.pi/pull/104",
+				"agentic-harness.pi#104",
+			),
+			"another change",
+		).toBe(false);
+	});
+
+	it("is so for a merge that says no page, by the name its landing goes by", async () => {
+		const { url: _, ...pageless } = merge(1044);
+		await keepLanding(dir, pageless, NOW);
+
+		expect(
+			await landingKept(
+				dir,
+				"https://github.com/Jitsusama/agentic-harness.pi/pull/1044",
+				"agentic-harness.pi#1044",
+			),
+			"the change it names",
+		).toBe(true);
+		expect(
+			await landingKept(
+				dir,
+				"https://github.com/Jitsusama/agentic-harness.pi/pull/1045",
+				"agentic-harness.pi#1045",
+			),
+			"another change",
+		).toBe(false);
+	});
+
+	it("is not so for an approval or a post, or with no history", async () => {
+		expect(
+			await landingKept(dir, "https://example.com/a/b/1", "b#1"),
+			"with no history",
+		).toBe(false);
+		const page = "https://github.com/Jitsusama/agentic-harness.pi/pull/7";
+		const said = { at: ago(60_000), ref: "agentic-harness.pi#7" };
+		await keepLanding(
+			dir,
+			kept(
+				{ ...said, what: "approved", approval: { change: page } },
+				{ session: "S1" },
+			),
+			NOW,
+		);
+		await keepLanding(
+			dir,
+			kept(
+				{
+					...said,
+					what: "reviewed",
+					posted: { kind: "review", change: page, on: "line", posts: 1 },
+				},
+				{ session: "S2" },
+			),
+			NOW,
+		);
+
+		expect(
+			await landingKept(dir, page, "agentic-harness.pi#7"),
+			"an approval of it and a post on it",
+		).toBe(false);
 	});
 });
 

@@ -95,7 +95,9 @@ The tests of what a machine says of itself past those in
   nothing and the log is told which, with where it ends or which
   link. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
-  measured. A record keeps such a word another
+  measured, and eight such lines an hour at the most, on a list of
+  the build's file's own: the eight spend no line a fault of the
+  system's files is told by. A record keeps such a word another
   node said and reads any other as none said, through a plain read
   and through each reader that holds the record whole first.
   No profile, a build that is gone and a build that names no commit

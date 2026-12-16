@@ -30946,9 +30946,7 @@ mod tests {
         );
         skiff.places.ledgers().write_unwritten();
         assert_eq!(kept_since(), 1, "and one write holds them all");
-        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
-        let kept: Ledger =
-            serde_json::from_slice(&fs::read(file).expect("its file")).expect("a ledger");
+        let kept = crate::stand_in::ledgers::on_disk(&skiff.places.state, QUEST);
         let marked = |key: &String| {
             let read = kept
                 .read
@@ -31006,11 +31004,9 @@ mod tests {
             files: BTreeMap::from([(key.clone(), holds)]),
         })
         .expect("heard");
-        // Read as a second process reads it: from the file alone.
-        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
+        // Read as a second process reads it: from the disk alone.
         let in_the_file = || {
-            let kept: Ledger =
-                serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger");
+            let kept = crate::stand_in::ledgers::on_disk(&skiff.places.state, QUEST);
             (kept.read.get("tern")).is_some_and(|read| read.contains_key(&key))
         };
         assert!(!in_the_file(), "held back, so not yet in the file");
@@ -31074,19 +31070,13 @@ mod tests {
             files: BTreeMap::from([(key.clone(), holds)]),
         })
         .expect("heard");
-        // Another process reads the ledger's file, changes it and
-        // writes it whole, as a share run beside the node does.
-        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
-        let on_disk = || -> Ledger {
-            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger")
-        };
-        let theirs = Ledger {
-            journey: Some("# Theirs\n".to_owned()),
-            ..on_disk()
-        };
-        let staged = file.with_extension("json.theirs");
-        fs::write(&staged, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
-        fs::rename(staged, &file).expect("put in its place");
+        // Another process reads the ledger, changes it and keeps
+        // it, as a share run beside the node does.
+        let state = &skiff.places.state;
+        let on_disk = || crate::stand_in::ledgers::on_disk(state, QUEST);
+        crate::stand_in::ledgers::kept_by_another(state, QUEST, |ledger| {
+            ledger.journey = Some("# Theirs\n".to_owned());
+        });
         let marked = |ledger: &Ledger| {
             let read = (ledger.read.get("tern")).is_some_and(|read| read.contains_key(&key));
             let sent = (ledger.sent.get("tern")).is_some_and(|sent| sent.contains_key(&key));
@@ -31146,10 +31136,9 @@ mod tests {
         })
         .expect("heard");
         // Another process enters the file tern named and this machine
-        // held none of, and writes the ledger whole.
-        let file = (skiff.places.state.join("shared")).join(format!("{QUEST}.json"));
-        let mut theirs: Ledger =
-            serde_json::from_slice(&fs::read(&file).expect("its file")).expect("a ledger");
+        // held none of, and keeps the ledger.
+        let state = &skiff.places.state;
+        let theirs = crate::stand_in::ledgers::on_disk(state, QUEST);
         assert!(
             !theirs
                 .read
@@ -31161,10 +31150,9 @@ mod tests {
             hash: holds("later\n").hash,
             ..Default::default()
         };
-        theirs.files.insert(later.clone(), entered);
-        let staged = file.with_extension("json.theirs");
-        fs::write(&staged, serde_json::to_vec(&theirs).expect("a ledger")).expect("written");
-        fs::rename(staged, &file).expect("put in its place");
+        crate::stand_in::ledgers::kept_by_another(state, QUEST, |ledger| {
+            ledger.files.insert(later.clone(), entered);
+        });
 
         let held = skiff.places.ledgers().hold(QUEST).expect("held");
         let read = held.ledger.read.get("tern").expect("what tern holds");
@@ -44019,9 +44007,9 @@ mod tests {
     /// The quest's ledger on `skiff`, as the JSON it is kept as.
     fn ledger_kept(skiff: &Machine) -> (PathBuf, serde_json::Value) {
         let ledger = skiff.places.state.join("shared");
-        let ledger = ledger.join(format!("{QUEST}.json"));
-        let read = fs::read(&ledger).expect("the quest's ledger");
-        (ledger, serde_json::from_slice(&read).expect("read"))
+        let kept = crate::stand_in::ledgers::on_disk(&skiff.places.state, QUEST);
+        let kept = serde_json::to_value(kept).expect("a ledger is written as JSON");
+        (ledger.join(format!("{QUEST}.json")), kept)
     }
 
     /// Has `skiff`'s ledger of the quest count `written` as what tern
@@ -44032,9 +44020,11 @@ mod tests {
         fs::create_dir_all(big.parent().expect("a file has a folder")).expect("made");
         let sized = fs::File::create(big).and_then(|file| file.set_len(held));
         sized.expect("a file of that length");
-        let (ledger, mut kept) = ledger_kept(skiff);
-        kept["written"] = serde_json::json!({"tern": written});
-        fs::write(ledger, kept.to_string()).expect("written");
+        let written: BTreeMap<String, u64> =
+            serde_json::from_value(written.clone()).expect("bytes by path");
+        crate::stand_in::ledgers::kept_by_another(&skiff.places.state, QUEST, |ledger| {
+            ledger.written = BTreeMap::from([("tern".to_owned(), written)]);
+        });
     }
 
     /// Has `near` take tern's file `name` of the quest's attachments,
