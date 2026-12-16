@@ -223,20 +223,44 @@ fn measured(
     let (spread, started) =
         spread::Spread::started(asked.folder.as_deref(), mycelium, cells.div_ceil(each))?;
     measures.extend(started);
+    let over = over_links(asked, mycelium, day, &spread, cells);
+    // A realm that could not be held, or lost a link, is gone with
+    // its homes once this returns: what its nodes said is kept first.
+    if let Some(out) = &asked.out
+        && (over.is_err() || spread.any_ended())
+    {
+        let folder = out.with_extension(format!("{cells}.logs"));
+        match spread.logs_kept(&folder) {
+            Ok(()) => println!("its nodes' logs are kept in {}", folder.display()),
+            Err(error) => println!("its nodes' logs are not kept, as {error}"),
+        }
+    }
+    measures.extend(over?);
+    measures.push(spread.stopped()?);
+    Ok(Step { cells, measures })
+}
+
+/// A spread realm's cells said to their workers, held by the person's
+/// node and then held under the day's traffic, its nodes left
+/// running.
+fn over_links(
+    asked: &Asked,
+    mycelium: &Path,
+    day: &Day,
+    spread: &spread::Spread,
+    cells: usize,
+) -> Result<Vec<Measure>, Box<dyn Error>> {
     let (mut realm, said) = cells::Realm::spread(spread.sockets(), cells)?;
-    measures.push(said);
-    measures.push(spread.held(cells)?);
+    let mut measures = vec![said, spread.held(cells)?];
     let person = Person {
         home: spread.home(),
         node: spread.person(),
-        others: Some(&spread),
+        others: Some(spread),
     };
     measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
     measures.extend(realm.measures());
     measures.push(spread.ended());
-    drop(realm);
-    measures.push(spread.stopped()?);
-    Ok(Step { cells, measures })
+    Ok(measures)
 }
 
 /// The person's node a realm is held under, and the nodes beside it
