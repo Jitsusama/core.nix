@@ -232,18 +232,20 @@ fn same(kept: &Value, made: &Value) -> bool {
 }
 
 /// Whether two records of one ask show him the same: its kind, its
-/// line, its whole question, whether any of it is held back, and the
-/// answers it offers. The daemon's own two records of one presence
-/// always do where their sums meet, one reading making both. An
-/// entry laid in the file states its sum and its words apart, so it
-/// can carry a real line's sum over other words; an answer he gave
-/// to those is none to what the session says (the security desk,
-/// 2026-12-16).
+/// line, its whole question, whether any of it is held back, the
+/// answers it offers and whether he may type words of his own. The
+/// daemon's own two records of one presence always do where their
+/// sums meet, one reading making both. An entry laid in the file
+/// states its sum and its words apart, so it can carry a real line's
+/// sum over other words; an answer he gave to those is none to what
+/// the session says (the security desk, 2026-12-16).
 fn shows_alike(kept: &Value, made: &Value) -> bool {
     ["wants", "said", "whole", "asked", "withheld"]
         .iter()
         .all(|part| kept[*part] == made[*part])
-        && kept["answers"]["choices"] == made["answers"]["choices"]
+        && ["choices", "own"]
+            .iter()
+            .all(|part| kept["answers"][*part] == made["answers"][*part])
 }
 
 impl Stood {
