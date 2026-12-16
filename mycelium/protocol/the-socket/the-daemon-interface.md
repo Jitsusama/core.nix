@@ -100,8 +100,19 @@ as `driving`, where the node's index of quests holds that quest;
 and `first`, two addresses at the most, of the sessions
 `orchestrates` counts and then of those `started` counts.
 The judgement says and ends nothing: the session's presence stands
-as it did. What a look finds of the session stands over it. The key
-is in `told`, and `hello` names it among a
+as it did. Apart from it, the node asks the regrow of a session it
+judged so (`"Regrow"`, in The Socket) of itself, once a judgement:
+where the hold's program and every process below it used no more
+than 5 clock ticks of processor over 30 seconds counted from the
+judgement, by each `stat` the kernel keeps, so the program is
+starting nothing. One that keeps using the processor is regrown by
+no node, however long it runs and whichever bound judged it, nor
+is one on a machine whose kernel says no such time. It names the
+hold it judged, so one that holds the session no longer is ended
+for nothing, and it is refused as any asker is: a session that
+ended itself is begun again by no node. One refused is said in the
+node's log and asked no more. What a look finds of the session
+stands over it. The key is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the

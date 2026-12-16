@@ -8,13 +8,17 @@ use crate::forage;
 use crate::link::before::Before;
 use crate::link::presence::heard::moving::MOVES_WITHIN;
 use crate::link::presence::heard::names;
-use crate::link::{End, Frame, UNCOUNTED_SHOWN, cut, id_said, millis, now, stubs, usable};
+use crate::link::{End, Frame, cut, id_said, millis, now, stubs, usable};
 use crate::listed::Why;
 use crate::share::exchange::Exchange;
 use crate::store::{Reading, Store};
 use crate::{listed, mesh, store};
 use serde_json::Value;
 use std::io;
+
+/// How many of the groups a worker's presence lists that don't count
+/// a line names ([`End::counted`]).
+const UNCOUNTED_SHOWN: usize = 3;
 
 impl<S: Store> End<S> {
     /// Keeps the presence the other end sent of `session`, with the leases
@@ -151,7 +155,11 @@ impl<S: Store> End<S> {
     /// its worker's node gone longer than a session it leaves unnamed
     /// is held. The rows are read only for a worker's word of a hold
     /// that is an address, since each presence kept moves them and
-    /// the next ask reads them anew.
+    /// the next ask reads them anew. The session's own row is asked
+    /// first, and where every session lives is worked out only for
+    /// a word that row doesn't bear out: a working lane says its
+    /// presence again every few seconds, and that is built anew of
+    /// each reading.
     pub(in crate::link) fn starter_kept(
         &mut self,
         session: &str,
@@ -163,8 +171,8 @@ impl<S: Store> End<S> {
             return Some(by);
         }
         let reading = self.store.reading();
-        let known = usable::known(&reading, now());
-        if !known.shown_off(&by, &self.other) || names_already(&reading, session, &self.other, &by)
+        if names_already(&reading, session, &self.other, &by)
+            || !usable::known(&reading, now()).shown_off(&by, &self.other)
         {
             return Some(by);
         }

@@ -379,10 +379,13 @@ export async function sealLoadedQuest(
 	if (questId) clearWaiting(waitingFolder(), questId);
 	// Journal the seal so undo restores the status and the prior
 	// priority bucket, not just the bulk path's version of the same.
+	// A seal found on disk already is another session's, and the journal
+	// is what says whose it is (ends-with-quest.ts), so only a status
+	// this session wrote is journalled as its own.
 	if (questId) {
-		const changes: JournalChange[] = [
-			{ id: questId, field: "status", old: priorStatus, new: target },
-		];
+		const changes: JournalChange[] = result.changed
+			? [{ id: questId, field: "status", old: priorStatus, new: target }]
+			: [];
 		if (priorPriority !== "someday") {
 			changes.push({
 				id: questId,
@@ -391,7 +394,9 @@ export async function sealLoadedQuest(
 				new: "someday",
 			});
 		}
-		recordStructuralOp(state.questsRoot, action, changes);
+		if (changes.length > 0) {
+			recordStructuralOp(state.questsRoot, action, changes);
+		}
 	}
 	// Reap any scratch dir recorded before workspaces existed; the
 	// workspace itself goes at the end, once what it records is read.

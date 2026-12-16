@@ -13,7 +13,8 @@
  * it is the session's.
  *
  * The words are fixed sentences that only counts, a date, kinds from
- * a closed list and addresses of an address's shape fill. No model
+ * a closed list, addresses of an address's shape and machines' names
+ * of a machine's shape fill. No model
  * writes them and no word the session read goes in: a model's reading
  * of a log would carry a stranger's text into a block the harness
  * marks as its own, and a count cannot. Each sentence names the record
@@ -26,7 +27,10 @@
  * A landing is counted from the quest's record of its own changes, so
  * at the call that says one the record may not hold that merge yet:
  * the sentence says whose count it is. What is not known is never said
- * as not reached.
+ * as not reached. A landing is held against the machines whose build
+ * could be read, and the sentence names them and the ones it could
+ * not be read on, so «reached» is never taken as true of a machine
+ * that was left out.
  *
  * Joel, 12 November: «is every dollar giving me value.» A cell that
  * reads its landings without its spend can't judge that, so under the
@@ -48,17 +52,32 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { automatedHeader } from "../internal/automated.ts";
+import { isMachineName } from "../internal/machine/machine.ts";
 import type { Standing } from "../internal/quest/fields/mission.ts";
+import { count } from "../ui/count.ts";
 import { isAddress } from "./address.ts";
 
-/** The most letters a reading is said in, its header counted. */
-export const MOST_LETTERS = 700;
+/**
+ * The most letters a reading is said in, its header counted. The
+ * bound is there so a session reads the block whole each time. It
+ * rose to 800 so a plain day's block keeps its machines' names, and
+ * that is the last raise by adding (the design's holder, 16
+ * December): the next sentence wanted here takes the place of one
+ * that is there, or goes in a tool's answer of its own.
+ */
+export const MOST_LETTERS = 800;
 
 /** The most bytes a line of the record takes, its break counted. */
 export const MOST_LINE_BYTES = 1024;
 
 /** The most askers a reading names by address. */
 const MOST_ASKERS_NAMED = 4;
+
+/** The most machines a reading names on either side of its reach. */
+const MOST_MACHINES_NAMED = 3;
+
+/** The most letters of a machine's name that a reading prints. */
+const MOST_NAME_LETTERS = 32;
 
 /** Why the block was sent, as its header says it. */
 const REASON =
@@ -78,8 +97,10 @@ export type Asker =
 export interface OwnReading {
 	readonly asker: Asker;
 	/**
-	 * How many things the quest named are open: its plan's unchecked
-	 * items, its changes still open and what it has waiting on the
+	 * How many things the quest named are open, as the seal counts them
+	 * (open-on-quest.ts): its plan's unchecked items, the quests under
+	 * it still live, its changes still open, its changes merged and not
+	 * on a machine of the person's, and what it has waiting on the
 	 * person, each counted once.
 	 */
 	readonly open: number;
@@ -91,6 +112,16 @@ export interface OwnReading {
 		readonly mergedOnly: number;
 		/** Merged, with nothing saying whether it has. */
 		readonly unknown: number;
+	};
+	/**
+	 * The machines that say what they are built from, where the quest
+	 * has a landing to hold against them: those whose build reach was
+	 * read on, and those it could not be read on. A machine left out of
+	 * the deciding is named, so «reached» is never read as true of it.
+	 */
+	readonly machines?: {
+		readonly read: readonly string[];
+		readonly unknown: readonly string[];
 	};
 	/**
 	 * What the quest's sessions spent in the seven days before, in
@@ -148,20 +179,58 @@ function askerSaid(asker: Asker): string {
 
 /**
  * What the quest named and left open, as the second sentence says it:
- * the four things counted (open-on-quest.ts), named, and whose they
- * are. A session on
- * no quest has no plan and no record, so its sentence claims neither.
+ * the five things counted (open-on-quest.ts), named, and whose they
+ * are. A session on no quest has no plan and no record, so its
+ * sentence claims neither.
  */
 function openSaid(reading: OwnReading): string {
 	const counted =
 		reading.asker.by === "no-quest"
 			? "Open things counted with no quest"
-			: "This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person";
+			: "This quest's unchecked plan items, live quests under it, open changes, changes merged and not on the person's machines, and what it has waiting on the person";
 	return `${counted}: ${whole(reading.open)}.`;
 }
 
-/** The landings the record holds, a kind named only where it counts one. */
-function landingsSaid(reading: OwnReading): string {
+/**
+ * Machines as one phrase: with `named`, each once by its name, three
+ * at the most, where it has a machine's shape and a name's length;
+ * else, and for the rest, how many.
+ */
+function machinesSaid(machines: readonly string[], named: boolean): string {
+	const all = [...new Set(machines)];
+	const shown = named
+		? all
+				.filter(
+					(name) => isMachineName(name) && name.length <= MOST_NAME_LETTERS,
+				)
+				.slice(0, MOST_MACHINES_NAMED)
+		: [];
+	if (shown.length === 0) return count(all.length, "machine");
+	const more = all.length - shown.length;
+	return together([...shown, ...(more > 0 ? [`${more} more`] : [])]);
+}
+
+/**
+ * Which machines the landings were held against and which they could
+ * not be, as a sentence after the landings' own, led by a space:
+ * nothing where no machine says its build, or for a session on no
+ * quest.
+ */
+function reachSaid(reading: OwnReading, named: boolean): string {
+	if (reading.asker.by === "no-quest") return "";
+	const { read = [], unknown = [] } = reading.machines ?? {};
+	const sides = [
+		read.length > 0 && `read on ${machinesSaid(read, named)}`,
+		unknown.length > 0 && `not known on ${machinesSaid(unknown, named)}`,
+	].filter((side) => side !== false);
+	return sides.length === 0 ? "" : ` Reach is ${sides.join("; ")}.`;
+}
+
+/**
+ * The landings the record holds, a kind named only where it counts
+ * one, and the machines they were held against ({@link reachSaid}).
+ */
+function landingsSaid(reading: OwnReading, named: boolean): string {
 	const { reached, mergedOnly, unknown, all } = landedOf(reading);
 	const since = reading.mission ? " since the mission was stated" : "";
 	const held =
@@ -173,7 +242,7 @@ function landingsSaid(reading: OwnReading): string {
 		mergedOnly > 0 && `merged and not reached: ${mergedOnly}`,
 		unknown > 0 && `not known as reached: ${unknown}`,
 	].filter((kind) => kind !== false);
-	return `${[`${held}: ${all}`, ...kinds].join("; ")}.`;
+	return `${[`${held}: ${all}`, ...kinds].join("; ")}.${reachSaid(reading, named)}`;
 }
 
 /** An amount as it is said and kept: finite dollars, nought or more. */
@@ -250,8 +319,9 @@ function questionsSaid(reading: OwnReading, named: boolean): string {
 /**
  * A reading as it is said: the header, then each sentence on a line of
  * its own. Past `most` letters it is cut from the bottom, the waits
- * first and then the askers' addresses to their count; the asker, the
- * landings and what was spent are never cut.
+ * first and then the askers' addresses and the machines' names to
+ * their counts; the asker, the landings and what was spent are never
+ * cut.
  */
 export function ownReadingSaid(
 	reading: OwnReading,
@@ -261,7 +331,7 @@ export function ownReadingSaid(
 		[
 			automatedHeader(REASON),
 			`${askerSaid(reading.asker)} ${openSaid(reading)}`,
-			landingsSaid(reading),
+			landingsSaid(reading, named),
 			...spentSaid(reading),
 			missionSaid(reading.mission),
 			questionsSaid(reading, named),

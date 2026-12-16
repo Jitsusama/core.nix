@@ -578,7 +578,7 @@ mod tests {
                 "  AAAAAA driving, every cell ended · WM4KSZ",
                 "  CCCCCC driving, every cell ended · WM4KSZ",
             ],
-            "a cell measure cut its quests short, or didn't group them by owner"
+            "a cell measure cut its hyphae short, or didn't group them by owner"
         );
     }
 
@@ -653,7 +653,7 @@ mod tests {
                 "  $206 today, landed nothing · ZZZZZZ",
                 "  $90 today, landed a#1 · AAAAAA"
             ],
-            "the spend measure hid its quests, or sorted them as if each named an owner"
+            "the spend measure hid its hyphae, or sorted them as if each named an owner"
         );
         let unread = Measure {
             target: None,
