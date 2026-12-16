@@ -282,13 +282,14 @@ describe("the words of a presence only a person reads", () => {
 		// count told as it moves is a telling for every step of a run.
 		const { peer, told, seen } = wording();
 		peer.setBusy(true);
+		peer.setLoad(loadOf());
 		const running = told.length;
 
 		pass(1_000);
-		const load = loadOf(called(), handed(MOST_UNASKED_AN_HOUR));
+		const load = loadOf(called(), handed(MOST_UNASKED_AN_HOUR - 1));
 		peer.setLoad(load);
 		peer.setStep("read");
-		expect(told.length, "within its bars, it waits").toBe(running);
+		expect(told.length, "with room left, it waits").toBe(running);
 
 		pass(EVERY_MS - 1_000);
 		expect(told.length, "one telling for the count and the step").toBe(
@@ -314,6 +315,33 @@ describe("the words of a presence only a person reads", () => {
 		peer.setLoad(saidWith(over, called()));
 		peer.setStep("read");
 		expect(told.length, "still over it").toBe(within + 1);
+	});
+
+	it("tells at once what of a load a reader acts on: its first word, its room run out, its hour turned", () => {
+		// A sender reads a cell's room before it sends the next, so each is
+		// told as it happens, whatever words were told the second before.
+		const { peer, told, seen } = wording();
+		const worded = told.length;
+		pass(1_000);
+		peer.setLoad(loadOf());
+		expect(told.length, "its first word of a load").toBe(worded + 1);
+
+		peer.setLoad(loadOf(handed(MOST_UNASKED_AN_HOUR - 1)));
+		expect(told.length, "a count with room left").toBe(worded + 1);
+
+		const full = loadOf(handed(MOST_UNASKED_AN_HOUR));
+		peer.setLoad(full);
+		expect(told.length, "its room run out, no bar passed").toBe(worded + 2);
+		expect(seen()?.load).toEqual(full);
+
+		pass(60 * 60_000);
+		peer.setFooter(line("13%"));
+		const quiet = told.length;
+		pass(1_000);
+		const turned = saidWith(full, called());
+		peer.setLoad(turned);
+		expect(told.length, "an hour that turned").toBe(quiet + 1);
+		expect(seen()?.load).toEqual(turned);
 	});
 
 	it("tells who draws the line, a part's tone, its rank and a part coming or going at once", () => {
