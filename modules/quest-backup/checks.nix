@@ -50,7 +50,7 @@ onLinux {
   # the machine; a restore merges a chain into the stores, and refuses one
   # that would write outside them; and it reads a dump and a chain the
   # Python backup before it made.
-  quest-backup-keeps-a-chain-a-restore-opens = pkgs.callPackage ./package.nix { };
+  quest-backup-keeps-a-chain-it-opens-again = pkgs.callPackage ./package.nix { };
 
   # clippy finds nothing in the quest backup, its tests included.
   quest-backup-passes-clippy = passesClippy "quest-backup-passes-clippy" (
