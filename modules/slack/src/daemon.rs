@@ -570,26 +570,27 @@ impl Asking {
             return Err(Refused::Unreachable(nobody.into()));
         }
         let every = settings::every(&slack.ask(account, "users.prefs.get", &[])?)?;
-        let me = [("user", account.user.as_str())];
-        let names = settings::names(&slack.ask(account, "users.info", &me)?)?;
-        let told = self.named(slack, account, every.channels(true))?;
-        let unset = every.unset;
-        let untold = if unset {
-            self.named(slack, account, every.channels(false))?
-        } else {
-            Vec::new()
-        };
+        // Kept and said as soon as it's read, whatever of the rest
+        // fails, so a channel is never said by settings gone stale.
         {
             let mut kept = self.kept(account);
             if let Some(line) = kept.news("", every.summed()) {
                 eprintln!("<5>{line}");
             }
-            kept.every = Some(every);
+            kept.every = Some(every.clone());
         }
+        let me = [("user", account.user.as_str())];
+        let names = settings::names(&slack.ask(account, "users.info", &me)?)?;
+        let told = self.named(slack, account, every.channels(true))?;
+        let untold = if every.unset {
+            self.named(slack, account, every.channels(false))?
+        } else {
+            Vec::new()
+        };
         // Last, so groups that can't be read cost nothing of the rest.
         self.keep_groups(slack, account);
         Ok(json!({
-            "names": names, "everyMessage": told, "everyUnset": unset, "notEvery": untold,
+            "names": names, "everyMessage": told, "everyUnset": every.unset, "notEvery": untold,
             "bots": self.bots.of(&account.team),
         }))
     }
@@ -660,7 +661,10 @@ impl Asking {
                 let posts: Vec<_> = posted::posts(&history, words, at).collect();
                 if !posts.is_empty() {
                     let named = self.names(&account, &posts);
-                    if !named {
+                    // One that mentions a group may name him by one
+                    // that couldn't be read, so isn't said to name nobody.
+                    let grouped = posts.iter().any(|post| posted::mentions_a_group(post));
+                    if !named && !grouped {
                         self.say_set(&account, &id);
                     }
                     return json!({"post": true, "named": named});
@@ -681,9 +685,10 @@ impl Asking {
     }
 
     /// Says in the journal how Slack has the channel `id` set, where it
-    /// told him of a post there that doesn't name him, as it does of a
+    /// told him of a post there that names nobody, as it does of a
     /// channel that tells him every message: what `addressed` read as
     /// no such channel is then seen against what Slack holds for it.
+    /// Nothing is said until what he set was read once.
     fn say_set(&self, account: &Account, id: &str) {
         let mut kept = self.kept(account);
         let told = kept.every.as_ref().map(|every| every.told(id));
