@@ -1863,7 +1863,8 @@ The lines are:
    where it was never seen. A bare `pi` opening a new session is told
    too, as a sprout's own command word for word or a harness's held
    spawn opens one: `pi` alone or `sh -c pi`, after at most `env` and
-   `PI_SANDBOX` set to `fence` or `strict`, `PI_FENCE_DECLARED=1`, a
+   `PI_SANDBOX` set to `fence` or `strict`, `PI_FENCE_DECLARED=1`,
+   `PI_SCREEN=none`, a
    `QUEST_WORKFLOW_FIRST_TEXT` reading as a prompt past any space, and
    `QUEST_WORKFLOW_AUTOLOAD_ID` and `QUEST_WORKFLOW_FIRST_WORDS` set to
    a plain word. It reopens nothing, so no strict run of a session can

@@ -27,6 +27,10 @@ through. Where it is another, or the node serves no worker socket,
 none is told, and any the node's own environment names is taken
 away, since no socket there would answer them.
 
+KNOWN WRONG: the worker socket takes no `Tends` (A Session's
+Tender), so a session a pi host runs on such a machine, tended from
+a hold there, says no `held`.
+
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
 "Present"}`, or `{"Ok": {"Present": {"uncounted"}}}` where it

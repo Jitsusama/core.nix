@@ -63,7 +63,9 @@ use crate::wire::{
 };
 use crate::within;
 use crate::{unanswered, words};
-use held_here::{hold_of, session_held};
+#[cfg(test)]
+use held_here::session_held;
+use held_here::session_held_by;
 use run_asked::hand_on_run;
 use turns::{Asked, Turns};
 
@@ -202,7 +204,9 @@ mod session_made;
 mod session_read;
 mod signals;
 mod spares;
+mod spawned;
 mod sprouted;
+mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
 mod start_behind;
@@ -6844,6 +6848,8 @@ struct Shared<S> {
     unread: Arc<Mutex<BTreeMap<String, String>>>,
     /// Each hosted session's spawner, as its host said it.
     spawners: Arc<asker::Spawners>,
+    /// Which hold here tends which hosted session, as its tender said.
+    tends: Arc<tends::Standing>,
     /// Where pi's hosts keep their records of the sessions they hold.
     hosts: PathBuf,
     /// Where it keeps who orchestrates which quests.
@@ -10244,6 +10250,7 @@ impl<S: Store> Shared<S> {
             acts: Arc::default(),
             unread: Arc::default(),
             spawners: Arc::default(),
+            tends: Arc::default(),
             hosts,
             orchestrations,
             logs,
@@ -10551,7 +10558,8 @@ impl<S: Store> Shared<S> {
     /// The session made of `presence`, held as `held` holds it, with
     /// the words that join it, before the book names it.
     fn made(&self, presence: &store::Presence, held: &[hold::Held]) -> Option<Session> {
-        let mut session = session_held(presence, &self.machine, held)?;
+        let holding = self.hold_of(presence, held);
+        let mut session = session_held_by(presence, &self.machine, holding)?;
         #[cfg(test)]
         judged_tally::made();
         session.attach = self.attach(&session);
@@ -10571,7 +10579,7 @@ impl<S: Store> Shared<S> {
         held: &'held [hold::Held],
         last: &KeptSessions,
     ) -> First<'held> {
-        let holding = hold_of(presence, held);
+        let holding = self.hold_of(presence, held);
         let joined = |session: &Session| {
             session.machine == self.machine || self.attach(session) == session.attach
         };
@@ -10614,7 +10622,7 @@ impl<S: Store> Shared<S> {
         };
         let (holding, made) = match first {
             First::Stands(kept) if stands(&kept) => return (kept, false),
-            First::Stands(_) => (hold_of(presence, held), self.made(presence, held)),
+            First::Stands(_) => (self.hold_of(presence, held), self.made(presence, held)),
             First::Made(holding, made) => (holding, made.map(|made| *made)),
         };
         let line = (starter.map(str::to_owned), naming.cloned());
@@ -14810,7 +14818,8 @@ impl<S: Store> Shared<S> {
             Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
-            Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
+            // A spawner by `spawned`, a tender by `tends::be_tending`.
+            Request::Spawned { .. } | Request::Tends(_) => Err("answered before this".to_owned()),
             Request::Update { .. } => Err("an update is answered by `update`".to_owned()),
             Request::Stood { .. } => Err("how a take went is answered by `stood`".to_owned()),
             Request::DialTurn { .. } => {
@@ -17737,51 +17746,6 @@ impl<S: Store> Shared<S> {
         } else {
             Ok(())
         }
-    }
-
-    /// Takes a pi host's word, the host being the process at the other
-    /// end, that its child `spawner` serves `session`, as
-    /// [`asker::Spawners::register`] takes it. A refusal is said on the
-    /// node's stderr too, since a host refused may be a command trying:
-    /// once for each reason, its digits aside, and again an hour on, as
-    /// [`asker::Spawners::first_refusal`] keeps them, so new speakers say
-    /// nothing more. The session the host named leads the line, as a
-    /// refusal names one ([`asker::host::named`]), since anyone may name
-    /// one; the one reason that names a session says it so as it is made.
-    async fn spawned(&self, spawner: (i32, u64), session: String) -> Reply {
-        // A session's id is far shorter; one longer is refused before
-        // anything is weighed.
-        const LONGEST: usize = 256;
-        if session.len() > LONGEST {
-            return Err(format!("a session is named in at most {LONGEST} bytes"));
-        }
-        let claims = self.claims();
-        let (host, processes, hosts, logs, spawners) = (
-            (self.client, self.client_started),
-            self.processes.clone(),
-            self.hosts.clone(),
-            self.logs.clone(),
-            Arc::clone(&self.spawners),
-        );
-        let said = asker::host::named(&session);
-        let registered = tokio::task::spawn_blocking(move || {
-            // What it says names sessions any presence may name, so it
-            // is left out of the reason.
-            let owners = asker::proved(&claims, &processes, &hosts, &logs).map_err(|_| {
-                "who owns the sessions here can't be told, so no spawner is told".to_owned()
-            })?;
-            spawners.register(host, spawner, &session, &processes, &owners, &claims)
-        })
-        .await
-        .map_err(|error| format!("the spawner couldn't be told: {error}"))?;
-        if let Err(why) = &registered {
-            // No reason names the session asked for, which a speaker
-            // chooses, so speakers that come and go each say no more.
-            if self.spawners.first_refusal(why, std::time::Instant::now()) {
-                said!("mycelium: a spawner for {said} isn't taken: {why}");
-            }
-        }
-        registered.map(|()| Response::Spawned)
     }
 
     /// The fence `session` shows it runs in, by its owner's process,
@@ -24905,6 +24869,10 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             joins::be_joined(&shared, said, lines, writing).await;
             return;
         }
+        if let Ok(Request::Tends(said)) = request {
+            tends::be_tending(&shared, said, lines, writing).await;
+            return;
+        }
         if let Ok(Request::Turn { session }) = request {
             take_turn(&shared, &session, false, lines, writing).await;
             return;
@@ -26710,6 +26678,8 @@ mod tests {
     mod told_ordered;
     // And a host's word for its spawner, refused, as the log says it.
     mod spawner_said;
+    // And a tender's word of the hosted session its hold tends.
+    mod tends;
     // And a seat told one carry at a time, whoever asked it.
     mod told_once;
     // And a session a room tells of the room it links itself.
