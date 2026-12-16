@@ -4,16 +4,14 @@
  * A marked quest's session is the orchestrator of every quest below it
  * (see lib/internal/quest/fields/orchestration.ts), so marking one quest is
  * all the wiring an orchestration needs: the sessions on the quests
- * below join its group and name it in their presence the next time
- * they publish. The mark is a role of the quest, not of a session, so
+ * below name it in their presence the next time they publish, and are
+ * put in no group for it. The mark is a role of the quest, not of a session, so
  * it outlives reloads and a new session taking the quest over.
  */
 
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { orchestrates } from "../../../lib/internal/quest/fields/orchestration.ts";
-import { questAddress } from "../../../lib/mesh/address.ts";
-import { orchestrationGroup } from "../../../lib/mesh/scope.ts";
 import type { QuestFrontMatter } from "../../../lib/quest/types.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
@@ -47,23 +45,22 @@ export function orchestrate(
 		return on ? { ...fm, orchestrator: true } : unmarked(fm);
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
-	const group = orchestrationGroup(questAddress(target.questId));
 	if (!changed) {
 		return ok(
 			on
-				? `${target.questId} already orchestrates; its group is ${group}.`
+				? `${target.questId} already orchestrates.`
 				: `${target.questId} does not orchestrate; nothing to clear.`,
 		);
 	}
 	appendJourneyByPath(
 		target.questDir,
 		on
-			? `Marked as orchestrating: its session orchestrates the quests below it, in ${group}.`
+			? "Marked as orchestrating: its session orchestrates the quests below it."
 			: "No longer orchestrating: the quests below it answer to the next orchestrator above, if any.",
 	);
 	return ok(
 		on
-			? `${target.questId} now orchestrates. Sessions on the quests below it join ${group} and name it as their orchestrator the next time their presence is published; the session with ${target.questId} loaded plays the role.`
+			? `${target.questId} now orchestrates. Sessions on the quests below it name it as their orchestrator the next time their presence is published; the session with ${target.questId} loaded plays the role.`
 			: `${target.questId} no longer orchestrates. The quests below it answer to the next orchestrator above it, if any, once their presence is next published.`,
 	);
 }

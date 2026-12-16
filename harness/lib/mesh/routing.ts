@@ -32,7 +32,6 @@ import { mentions } from "./attention.ts";
 import { ALL, hears, homeOf } from "./group.ts";
 import type { Intent } from "./message.ts";
 import type { Presence } from "./presence.ts";
-import { isOrchestrationGroup } from "./scope.ts";
 import { stoppedBy } from "./stop.ts";
 
 /** Where a message goes, and why, for the sender to read. */
@@ -313,14 +312,11 @@ export function routeByRule(
 
 /**
  * The groups of a peer's own work a message falls back to when nobody
- * else hears them: its orchestrations, else its quest, else its
- * repositories. Never the whole machine, which carries only what
- * touches every session, so a session on its own is not told the
- * business of an orchestration it is not in.
+ * else hears them: its quest, else its repositories. Never the whole
+ * machine, which carries only what touches every session, so a
+ * session on its own is not told the business of work it is not on.
  */
 function narrowestOwn(scopes: readonly string[]): string[] {
-	const orchestrations = scopes.filter(isOrchestrationGroup);
-	if (orchestrations.length > 0) return orchestrations;
 	const quests = scopes.filter((scope) => scope.startsWith("#quest/"));
 	if (quests.length > 0) return quests;
 	return [...scopes];

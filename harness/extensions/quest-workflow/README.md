@@ -88,8 +88,8 @@ shipped and tested.
   clear the `orchestrator` mark on the quest `id` names, else
   the loaded one. The session with a marked quest loaded
   orchestrates every quest below it, up to the next marked one;
-  those sessions join `#orchestration/<address>` and name it in
-  presence as `orchestratedBy`, with nothing else wired. Each
+  those sessions name it in presence as `orchestratedBy`, with
+  nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
   once when that section changes. A quest whose README says
