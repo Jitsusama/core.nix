@@ -323,8 +323,11 @@ fn freezable(writer: &writers::Writer, memory: &Memory, me: u32, wall: f64) -> O
 
 /// How often the guard looks for an owner that has ended: a tree's last
 /// holder, a quest finished or parked, a boot, or a guard with new rules.
-/// Reading every quest's README and a few processes takes milliseconds, and
-/// a minute keeps what an owner leaves from outliving it by much more.
+/// A look reads every quest's README and a few processes, and asks of
+/// each spent tree which tree holds it: a quarter of a second of a
+/// processor where 2,653 quests list 7,585 trees, growing with both, on
+/// the step's own thread. A minute keeps what an owner leaves from
+/// outliving it by much more.
 pub(super) const OWNERS_EVERY: f64 = 60.0;
 
 /// The look at the guard's own scopes for one frozen that nothing
@@ -601,10 +604,11 @@ impl Guard {
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
         // A spent tree whose builds a session that lives keeps
-        // (`Trees::spends`) isn't among the spent until that session
+        // (`Spending::spends`) isn't among the spent until that session
         // ends: counted spent now, it had a pass that took nothing,
         // and was owed none once the session left.
-        let spent = trees.spent.iter().filter(|tree| trees.spends(tree));
+        let spending = trees.spending();
+        let spent = trees.spent.iter().filter(|tree| spending.spends(tree));
         let mut spent: BTreeSet<PathBuf> = spent.filter(|tree| tree.exists()).cloned().collect();
         let (unread, lived) = (trees.unread, trees.lived);
         self.said.quests.finished(trees.over);

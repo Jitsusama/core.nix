@@ -1129,6 +1129,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 2, "refused": { "at": "2026-12-14T09:15:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1171,6 +1172,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1213,6 +1215,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1255,6 +1258,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1297,6 +1301,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 1, "refused": { "at": "2026-12-14T11:40:00Z" } },
       "made_by": "harbour",
       "declared": {
         "costs_money": true
@@ -1338,6 +1343,7 @@
         }
       },
       "worker": true,
+      "link": { "dropped_last_day": 0 },
       "made_by": "harbour",
       "declared": {
         "costs_money": true

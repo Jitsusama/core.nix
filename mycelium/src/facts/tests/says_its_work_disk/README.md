@@ -3,6 +3,10 @@
 What `../says_its_work_disk.rs` keeps apart from itself, each a
 module of it:
 
+- `gives_up.rs`: what holds a read until its case frees it, for
+  the cases of both files below. A held read that half a minute
+  frees of nothing gives up and fails its case by name, so a
+  measure that waits for its read without end hangs no case.
 - `in_time.rs`: how long a machine's measure waits for its work
   disk. A read that isn't done within a second says nothing for
   that measure and the log is told why; while it is out each

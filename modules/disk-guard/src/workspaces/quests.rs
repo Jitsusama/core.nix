@@ -4,7 +4,7 @@
 //! that says nothing may be going and may list any tree, so the guard
 //! clears nothing as nobody's or idle while one won't read.
 
-use super::{FIELD, QUEST_ID};
+use super::QUEST_ID;
 use std::collections::HashSet;
 use std::ffi::OsString;
 use std::fs;
@@ -25,9 +25,7 @@ impl Standing {
     /// What a README's `frontmatter` says.
     fn of(frontmatter: &str) -> Standing {
         let says = |name: &str, values: &[&str]| {
-            FIELD
-                .captures_iter(frontmatter)
-                .any(|field| &field[1] == name && values.contains(&&field[2]))
+            fields(frontmatter).any(|(field, value)| field == name && values.contains(&value))
         };
         Standing {
             over: says("status", &["concluded", "retired"]),
@@ -250,6 +248,26 @@ impl Quests {
     pub fn unread(&self) -> &[Unread] {
         &self.unread
     }
+}
+
+/// What a README's `frontmatter` says of how its quest stands, each
+/// field's name and its value: a line that opens `status:`, `updated:`
+/// or `priority:` and holds one word after it, with nothing but spaces
+/// and tabs around the word. Read a line at a time and by no pattern:
+/// a guard reads every quest's frontmatter at each look for an owner
+/// that has ended, a minute apart, and a pattern run over 2,653 of
+/// them was most of what that reading cost.
+pub(super) fn fields(frontmatter: &str) -> impl Iterator<Item = (&str, &str)> {
+    const NAMES: [&str; 3] = ["status", "updated", "priority"];
+    // The vertical tab is a space to the pattern this was, and none
+    // to `is_ascii_whitespace`.
+    let spaces = |byte: u8| byte.is_ascii_whitespace() || byte == 0x0b;
+    frontmatter.split('\n').filter_map(move |line| {
+        let (name, value) = line.split_once(':')?;
+        let value = value.trim_matches([' ', '\t']);
+        let word = !value.is_empty() && !value.bytes().any(spaces);
+        (NAMES.contains(&name) && word).then_some((name, value))
+    })
 }
 
 /// The trees a README's frontmatter lists.

@@ -16,16 +16,24 @@
 //!
 //! Only what the modem measured of the line and how it registered is
 //! kept (`KEPT`), each field and row held short, and the log's entries
-//! without the hardware addresses each ends with: the record is readable
+//! held short without the hardware or IP addresses in them, in any of the
+//! forms they're written in (`unaddressed`): the record is readable
 //! by every account on the machine, and its serial, hardware addresses,
 //! the addresses it was leased and its provider's file names say who and
 //! where the line is, not how it did. No more than `READS_A_DAY` reads
-//! are kept a day, so whatever answers at the address can't fill the disk.
+//! are kept in a day's file, counting those it held before the shaper
+//! last started, and each page kept prints to `MOST_KEPT` bytes at most,
+//! so whatever answers at the address writes about 50 MiB a day at worst
+//! and can't fill the disk.
+//!
+//! Long because its tests, near half of it, walk each bound a stranger at
+//! the address meets, and the forms an address in the log is written in.
 
 use serde_json::{Map, Value, json};
 use std::collections::VecDeque;
-use std::io::{Read, Write};
+use std::io::{BufRead, ErrorKind, Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
+use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -36,12 +44,20 @@ const EVERY: Duration = Duration::from_secs(300);
 const APART: Duration = Duration::from_secs(60);
 /// How long a page may take to connect, and each read or write of it.
 const WAIT: Duration = Duration::from_secs(3);
-/// The most of an answer read: a CODA's largest page, its log of twenty
-/// entries, was 4.5 KB on 15 December, so this holds a log many times
-/// that. An answer past it is cut and read as null. It's kept near what
-/// a page is because anything on a network that copies the router's
-/// address answers here, and each answer goes into the record's file.
-const MOST_BYTES: u64 = 64 << 10;
+/// How long a page may take whole: an answer let out a byte at a time,
+/// each within `WAIT`, would otherwise hold the reads for days.
+const WITHIN: Duration = Duration::from_secs(10);
+/// The most of an answer read, its head and body together: a CODA's
+/// largest page, its log of twenty entries, was 4.5 KB on 15 December, so
+/// this holds a log many times that. An answer past it is read as null.
+/// It's kept near what a page is because anything on a network that copies
+/// the router's address answers here.
+const MOST_BYTES: usize = 64 << 10;
+/// The most bytes a page's kept part prints to, as the record writes it,
+/// or it's kept as null. What's kept can print longer than it was read, as
+/// an escaped character or a number written anew does, and a CODA's down
+/// page of 32 channels prints to about 6 KB.
+const MOST_KEPT: usize = 16 << 10;
 /// The pages read, each by the name its answer is kept under.
 const PAGES: [(&str, &str); 7] = [
     ("system", "/data/getSysInfo.asp"),
@@ -97,14 +113,19 @@ const LONGEST_FIELD: usize = 32;
 /// The most characters kept of a log entry's event: its longest seen on
 /// 15 December was 150 with its addresses.
 const LONGEST_EVENT: usize = 200;
+/// What an address in a log event is said as.
+const SAID: &str = "(an address)";
+/// The most bytes an address is read to: an IPv6 address ending in IPv4's
+/// form, the longest written, is 45.
+const LONGEST_ADDRESS: usize = 45;
 /// Where each log event's hardware addresses begin: every one a CODA
 /// logged on 15 December ended with them.
 const ADDRESSES: &str = ";CM-MAC=";
-/// The most reads kept in a day: one each five minutes is 288, and loss
-/// asks for more only while the line fails.
+/// The most reads kept in a day's file: one each five minutes is 288, and
+/// loss asks for more only while the line fails.
 const READS_A_DAY: u32 = 400;
-/// A day, as the reads kept in one are counted.
-const DAY: Duration = Duration::from_hours(24);
+/// A day in ms, as the record's files are each a UTC day's.
+const MS_A_DAY: u64 = 86_400_000;
 /// The modem's log, kept only when it differs from the last kept.
 const LOG: &str = "/data/status_log.asp";
 /// Of the last this many reflector probes, `LOSS_BAR` lost asks for a read
@@ -138,17 +159,45 @@ pub fn body(answer: &[u8]) -> Option<&str> {
 
 /// The page `path` of the modem at `at`, read as JSON, or none.
 fn page(at: &str, path: &str) -> Option<Value> {
+    page_within(at, path, WITHIN)
+}
+
+/// The page `path` of the modem at `at`, read as JSON, or none where it
+/// isn't whole `within` the time given or runs past `MOST_BYTES`.
+fn page_within(at: &str, path: &str, within: Duration) -> Option<Value> {
+    let by = Instant::now() + within;
     let to = at.to_socket_addrs().ok()?.next()?;
     let mut stream = TcpStream::connect_timeout(&to, WAIT).ok()?;
-    stream.set_read_timeout(Some(WAIT)).ok()?;
     stream.set_write_timeout(Some(WAIT)).ok()?;
     // The ask goes in one write: `write!` on a bare stream sends each piece
     // of its format as a packet of its own.
     let ask = format!("GET {path} HTTP/1.0\r\nHost: {at}\r\nConnection: close\r\n\r\n");
     stream.write_all(ask.as_bytes()).ok()?;
     let mut answer = Vec::new();
-    stream.take(MOST_BYTES).read_to_end(&mut answer).ok()?;
+    let mut piece = [0; 4_096];
+    loop {
+        let left = by.checked_duration_since(Instant::now())?;
+        stream.set_read_timeout(Some(left.min(WAIT))).ok()?;
+        match stream.read(&mut piece) {
+            Ok(0) => break,
+            Ok(read) => answer.extend_from_slice(&piece[..read]),
+            Err(error) if error.kind() == ErrorKind::Interrupted => {}
+            Err(_) => return None,
+        }
+        if answer.len() > MOST_BYTES {
+            return None;
+        }
+    }
     serde_json::from_str(body(&answer)?.trim()).ok()
+}
+
+/// `kept` where it prints to `MOST_KEPT` bytes at most, or null.
+fn bounded(kept: Value) -> Value {
+    if kept.to_string().len() <= MOST_KEPT {
+        kept
+    } else {
+        Value::Null
+    }
 }
 
 /// `field` held to `longest` characters where it's a string, kept where
@@ -181,48 +230,153 @@ fn rows(page: &Value, kept: &str, longest: usize) -> Value {
         .collect()
 }
 
-/// What of the page called `name` is kept: its rows' measures alone.
+/// What of the page called `name` is kept: its rows' measures alone,
+/// within `MOST_KEPT`.
 fn measured(name: &str, page: &Value) -> Value {
     KEPT.iter()
         .find(|(page_name, _)| *page_name == name)
-        .map_or(Value::Null, |(_, kept)| rows(page, kept, LONGEST_FIELD))
+        .map_or(Value::Null, |(_, kept)| {
+            bounded(rows(page, kept, LONGEST_FIELD))
+        })
 }
 
-/// What of the modem's log is kept: each entry's time, kind and event,
-/// the event cut where its hardware addresses begin, any other address in
-/// it said as one, and made short.
+/// What of the modem's log is kept: each entry's index, time, kind and
+/// priority held short as a page's fields are, and its event cut where
+/// its hardware addresses begin, any other address in it said as one,
+/// and made short, within `MOST_KEPT`. The event is cut before it's made
+/// short, so a long one can't carry its addresses into what's kept.
 fn logged(log: &Value) -> Value {
     let mut kept = rows(log, LOGGED, usize::MAX);
     for entry in kept.as_array_mut().into_iter().flatten() {
-        if let Some(Value::String(event)) = entry.get_mut("event") {
-            let said = event
-                .find(ADDRESSES)
-                .map_or(event.as_str(), |at| &event[..at]);
-            *event = unaddressed(said).chars().take(LONGEST_EVENT).collect();
+        for (name, field) in entry.as_object_mut().into_iter().flatten() {
+            match field {
+                Value::String(event) if name == "event" => {
+                    let said = event
+                        .find(ADDRESSES)
+                        .map_or(event.as_str(), |at| &event[..at]);
+                    *event = unaddressed(said, LONGEST_EVENT);
+                }
+                Value::String(text) => *text = text.chars().take(LONGEST_FIELD).collect(),
+                _ => {}
+            }
         }
     }
-    kept
+    bounded(kept)
 }
 
-/// `text` with each hardware address in it, six pairs of hex digits
-/// joined by colons or dashes, said as one.
-fn unaddressed(text: &str) -> String {
+/// `text` with each address in it said as one: a hardware address of six
+/// pairs of hex digits joined by colons or dashes, of three fours joined
+/// by dots, or of twelve hex digits standing alone, and an IP address, of
+/// four numbers joined by dots or of hex joined by colons. It's read only
+/// until `longest` characters are said, so a page past any real log costs
+/// no more to read than one.
+fn unaddressed(text: &str, longest: usize) -> String {
     let bytes = text.as_bytes();
-    let mut said = String::with_capacity(text.len());
+    let mut said = String::with_capacity(text.len().min(longest));
+    let mut count = 0;
     let mut at = 0;
-    while at < bytes.len() {
-        if bytes.get(at..at + 17).is_some_and(hardware) {
-            said.push_str("(an address)");
-            at += 17;
+    while at < bytes.len() && count < longest {
+        if let Some(width) = address_at(bytes, at) {
+            said.push_str(SAID);
+            count += SAID.len();
+            at += width;
         } else {
             // A char past ASCII is copied whole: an address is ASCII, so
             // none starts inside one.
             let width = text[at..].chars().next().map_or(1, char::len_utf8);
             said.push_str(&text[at..at + width]);
+            count += 1;
             at += width;
         }
     }
-    said
+    said.chars().take(longest).collect()
+}
+
+/// How many of `bytes` an address starting at `at` takes, or none where
+/// none starts there. Every form but six pairs joined stands alone, with
+/// no letter or digit beside it, so a number or a word that only holds
+/// hex digits is kept.
+fn address_at(bytes: &[u8], at: usize) -> Option<usize> {
+    let rest = bytes.get(at..)?;
+    let rest = &rest[..rest.len().min(LONGEST_ADDRESS)];
+    if rest.get(..17).is_some_and(hardware) {
+        return Some(17);
+    }
+    let beside = |byte: Option<&u8>, joins: &[u8]| {
+        byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || joins.contains(byte))
+    };
+    let before = at.checked_sub(1).and_then(|before| bytes.get(before));
+    let alone =
+        |width: usize, joins: &[u8]| !beside(before, joins) && !beside(bytes.get(at + width), &[]);
+    let dotted = rest.get(..14).is_some_and(|fourteen| {
+        fourteen.iter().enumerate().all(|(place, byte)| {
+            if place % 5 == 4 {
+                *byte == b'.'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+    });
+    if dotted && alone(14, b".") {
+        return Some(14);
+    }
+    let bare = rest
+        .get(..12)
+        .is_some_and(|twelve| twelve.iter().all(u8::is_ascii_hexdigit));
+    if bare && alone(12, b"") {
+        return Some(12);
+    }
+    let four = unended(run(rest, |byte| byte.is_ascii_digit() || byte == b'.'));
+    if numbers(four) && alone(four.len(), b".") {
+        return Some(four.len());
+    }
+    // An IPv6 address may end in IPv4's form, as ::ffff:10.0.0.7 does.
+    let six = unended(run(rest, |byte| {
+        byte.is_ascii_hexdigit() || byte == b':' || byte == b'.'
+    }));
+    let six = match six.iter().rposition(|byte| *byte == b':') {
+        Some(last) if six.contains(&b'.') && !numbers(&six[last + 1..]) => {
+            run(rest, |byte| byte.is_ascii_hexdigit() || byte == b':')
+        }
+        _ => six,
+    };
+    // Six colons part seven groups, as a whole IPv6 address has eight.
+    let groups = six.split(|byte| *byte == b':').count();
+    let wide = (six.windows(2).any(|pair| pair == b"::") && six.iter().any(u8::is_ascii_digit))
+        || groups > 6;
+    (wide && alone(six.len(), b":")).then_some(six.len())
+}
+
+/// `bytes` without the dots that end them: a dot that ends a sentence
+/// isn't the address's.
+fn unended(mut bytes: &[u8]) -> &[u8] {
+    while let Some(shorter) = bytes.strip_suffix(b".") {
+        bytes = shorter;
+    }
+    bytes
+}
+
+/// The longest start of `bytes` whose every byte is `kind`.
+fn run(bytes: &[u8], kind: impl Fn(u8) -> bool) -> &[u8] {
+    let end = bytes
+        .iter()
+        .position(|byte| !kind(*byte))
+        .unwrap_or(bytes.len());
+    &bytes[..end]
+}
+
+/// Whether `bytes` are four numbers to 255 joined by dots, as an IPv4
+/// address is written.
+fn numbers(bytes: &[u8]) -> bool {
+    let parts: Vec<&[u8]> = bytes.split(|byte| *byte == b'.').collect();
+    parts.len() == 4
+        && parts.iter().all(|part| {
+            (1..=3).contains(&part.len())
+                && std::str::from_utf8(part)
+                    .ok()
+                    .and_then(|number| number.parse::<u16>().ok())
+                    .is_some_and(|number| number <= 255)
+        })
 }
 
 /// Whether `bytes`, seventeen, are a hardware address.
@@ -237,7 +391,8 @@ fn hardware(bytes: &[u8]) -> bool {
 }
 
 /// The record's line for a read made `at`, in ms, for the reason `asked`,
-/// of `pages` by name, and the log where it changed since the last kept.
+/// of `pages` by name, and the log where it differs from the last written
+/// (`changed`).
 pub fn line(at: u64, asked: &str, pages: Map<String, Value>, log: Option<Value>) -> Value {
     let mut line = json!({ "at": at, "asked": asked });
     line["modem"] = Value::Object(pages);
@@ -245,6 +400,29 @@ pub fn line(at: u64, asked: &str, pages: Map<String, Value>, log: Option<Value>)
         line["log"] = log;
     }
     line
+}
+
+/// The log to write of one read, `log`, null where it couldn't be read:
+/// itself where it differs from the last `written`, which it becomes, and
+/// none where it doesn't. A log that couldn't be read is written as null
+/// once, so a line without one always means the last written still holds,
+/// and one read again after it is written again.
+fn changed(written: &mut Option<Value>, log: Value) -> Option<Value> {
+    if written.as_ref() == Some(&log) {
+        return None;
+    }
+    *written = Some(log.clone());
+    Some(log)
+}
+
+/// How many of the record's `lines` are the modem's reads.
+pub fn kept_reads(lines: impl BufRead) -> u32 {
+    let reads = lines
+        .lines()
+        .map_while(Result::ok)
+        .filter(|line| line.contains("\"modem\":"))
+        .count();
+    u32::try_from(reads).unwrap_or(u32::MAX)
 }
 
 /// The last reflector probes, lost or not, saying when enough are lost to
@@ -274,11 +452,23 @@ pub struct Reader {
 }
 
 impl Reader {
-    /// Starts reading the modem at `at`, `host:port`, at once.
-    pub fn start(at: String) -> Self {
+    /// Starts reading the modem at `at`, `host:port`, at once, its reads
+    /// kept in the record's `folder`.
+    pub fn start(at: String, folder: PathBuf) -> Self {
         let (ask, asked) = mpsc::channel();
         let (tell, told) = mpsc::channel();
-        thread::spawn(move || reading(&at, &asked, &tell));
+        thread::spawn(move || {
+            // Today's file is counted here rather than by the recording,
+            // which a day's 60 MB would hold back from its first probe.
+            let today = super::day_file(&folder, std::time::SystemTime::now());
+            let reads = std::fs::File::open(today)
+                .map_or(0, |file| kept_reads(std::io::BufReader::new(file)));
+            let day = Day {
+                day: super::now_ms() / MS_A_DAY,
+                reads,
+            };
+            reading(&at, day, (&asked, &tell));
+        });
         Reader { ask, told }
     }
 
@@ -293,34 +483,30 @@ impl Reader {
     }
 }
 
-/// The reads kept in the day begun at `began`.
+/// The reads kept in one of the record's days, by its count since 1970.
 struct Day {
-    began: Instant,
+    day: u64,
     reads: u32,
 }
 
 impl Day {
-    fn new(began: Instant) -> Self {
-        Day { began, reads: 0 }
-    }
-
-    /// Whether a read made `now` is kept: one of the first `READS_A_DAY`
-    /// in its day, a new day begun once one has passed.
-    fn read(&mut self, now: Instant) -> bool {
-        if now.saturating_duration_since(self.began) >= DAY {
-            *self = Day::new(now);
+    /// Whether a read made on `day` is kept: one of the first
+    /// `READS_A_DAY` in its day's file.
+    fn read(&mut self, day: u64) -> bool {
+        if day != self.day {
+            *self = Day { day, reads: 0 };
         }
         self.reads = self.reads.saturating_add(1);
         self.reads <= READS_A_DAY
     }
 }
 
-/// Reads the modem at `at` when due or `asked`, and tells each line, until
-/// either end of the two goes.
-fn reading(at: &str, asked: &Receiver<()>, tell: &Sender<Value>) {
+/// Reads the modem at `at` when due or `asked`, counting from those
+/// already kept on `day`, and tells each line, until either end of the two
+/// goes.
+fn reading(at: &str, mut day: Day, (asked, tell): (&Receiver<()>, &Sender<Value>)) {
     let mut last: Option<Instant> = None;
-    let mut kept: Option<Value> = None;
-    let mut day = Day::new(Instant::now());
+    let mut written: Option<Value> = None;
     loop {
         let due = last.map_or(Duration::ZERO, |l| EVERY.saturating_sub(l.elapsed()));
         let why = match asked.recv_timeout(due) {
@@ -330,7 +516,7 @@ fn reading(at: &str, asked: &Receiver<()>, tell: &Sender<Value>) {
             Err(RecvTimeoutError::Disconnected) => return,
         };
         last = Some(Instant::now());
-        if !day.read(Instant::now()) {
+        if !day.read(super::now_ms() / MS_A_DAY) {
             continue;
         }
         let pages = PAGES
@@ -340,18 +526,9 @@ fn reading(at: &str, asked: &Receiver<()>, tell: &Sender<Value>) {
                 ((*name).to_owned(), read)
             })
             .collect();
-        let log = page(at, LOG).map(|log| logged(&log));
-        let changed = log
-            .as_ref()
-            .filter(|log| kept.as_ref() != Some(*log))
-            .cloned();
-        if log.is_some() {
-            kept = log;
-        }
-        if tell
-            .send(line(super::now_ms(), why, pages, changed))
-            .is_err()
-        {
+        let log = page(at, LOG).map_or(Value::Null, |log| logged(&log));
+        let log = changed(&mut written, log);
+        if tell.send(line(super::now_ms(), why, pages, log)).is_err() {
             return;
         }
     }
@@ -498,6 +675,15 @@ mod tests {
             },
             { "index": 2, "event": "MAC Addr: 02-00-00-00-00-E1 lost" },
             { "index": 3, "event": "é".repeat(300) },
+            {
+                "index": 4,
+                "time": "x".repeat(100),
+                "type": "y".repeat(100),
+                "priority": 3,
+                "event": "Lease 10.0.0.7. Router fe80::200:ff:fe00:e2 dotted 0200.0000.00e3 \
+                           bare 0200000000E4 kept 10:58:59 v1.1 CM-QOS 123456789012345 \
+                           999.0.0.1 dead:beef mapped ::ffff:10.0.0.8.",
+            },
         ]);
         let kept = logged(&log);
         assert_eq!(
@@ -518,24 +704,97 @@ mod tests {
             "é".repeat(LONGEST_EVENT),
             "an event was kept past its length"
         );
+        assert_eq!(
+            kept[3],
+            json!({
+                "index": 4,
+                "time": "x".repeat(LONGEST_FIELD),
+                "type": "y".repeat(LONGEST_FIELD),
+                "priority": 3,
+                "event": "Lease (an address). Router (an address) dotted (an address) \
+                           bare (an address) kept 10:58:59 v1.1 CM-QOS 123456789012345 \
+                           999.0.0.1 dead:beef mapped (an address).",
+            }),
+            "an IP address or a hardware address of another form was kept, a time, a \
+             version or a number was taken for one, or a field was kept past its length"
+        );
     }
 
     #[test]
     fn no_more_than_a_day_s_reads_are_kept_until_the_day_passes() {
-        let began = Instant::now();
-        let mut day = Day::new(began);
-        let kept = (0..READS_A_DAY + 5).filter(|_| day.read(began)).count();
+        let mut day = Day { day: 7, reads: 0 };
+        let kept = (0..READS_A_DAY + 5).filter(|_| day.read(7)).count();
         assert_eq!(
             kept,
             usize::try_from(READS_A_DAY).expect("a count"),
             "reads past a day's were kept"
         );
-        assert!(day.read(began + DAY), "a read the next day wasn't kept");
+        assert!(day.read(8), "a read the next day wasn't kept");
+        let mut restarted = Day {
+            day: 7,
+            reads: READS_A_DAY - 1,
+        };
+        assert!(restarted.read(7), "the day's last read wasn't kept");
+        assert!(!restarted.read(7), "a restart kept a read past the day's");
     }
 
-    /// The log page read from a stand-in that answers one ask with a 200
-    /// whose body is `answer`.
-    fn served(answer: String) -> Option<Value> {
+    #[test]
+    fn a_day_s_reads_are_counted_from_the_modem_s_lines_in_its_file() {
+        let file = concat!(
+            "{\"at\":1,\"rtt\":12.5,\"rx\":3}\n",
+            "{\"asked\":\"due\",\"at\":2,\"modem\":{\"down\":null}}\n",
+            "{\"at\":3,\"network\":\"modem\"}\n",
+            "{\"asked\":\"loss\",\"at\":4,\"log\":null,\"modem\":{}}\n",
+            "{\"asked\":\"due\",\"at\":5,\"mod",
+        );
+        assert_eq!(
+            kept_reads(file.as_bytes()),
+            2,
+            "a sample, a network named modem or a cut line was counted, or a read wasn't"
+        );
+    }
+
+    #[test]
+    fn a_log_is_written_where_it_differs_from_the_last_written_null_included() {
+        let log = json!([{ "index": 1, "event": "DHCP Renew" }]);
+        let mut written = None;
+        let wrote: Vec<Option<Value>> = [log.clone(), log.clone(), Value::Null, Value::Null, log]
+            .into_iter()
+            .map(|read| changed(&mut written, read))
+            .collect();
+        let log = json!([{ "index": 1, "event": "DHCP Renew" }]);
+        assert_eq!(
+            wrote,
+            [Some(log.clone()), None, Some(Value::Null), None, Some(log)],
+            "a failed read was taken for the log unchanged, or a log read again wasn't written"
+        );
+    }
+
+    #[test]
+    fn a_page_whose_kept_part_prints_past_the_bound_is_kept_as_null() {
+        let entry = |event: &str| json!({ "index": 1, "event": event });
+        let real: Vec<Value> = (0..20).map(|_| entry("DHCP Renew")).collect();
+        assert_ne!(
+            logged(&Value::Array(real)),
+            Value::Null,
+            "a log of twenty entries was taken for one past the bound"
+        );
+        // Each control character prints as six bytes: 40 entries of 200
+        // read 8 KB and print 48 KB.
+        let escaped: Vec<Value> = (0..MOST_ROWS)
+            .map(|_| entry(&"\u{1}".repeat(LONGEST_EVENT)))
+            .collect();
+        assert_eq!(
+            logged(&Value::Array(escaped)),
+            Value::Null,
+            "a log printing past the bound was kept"
+        );
+    }
+
+    /// The log page read from a stand-in that answers one ask with `whole`,
+    /// its head and body, a byte every `apart` where that's given, over and
+    /// over until the reader stops, and read `within` that long.
+    fn served_as(whole: Vec<u8>, apart: Option<Duration>, within: Duration) -> Option<Value> {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("a port");
         let at = listener.local_addr().expect("its address").to_string();
         let serving = thread::spawn(move || {
@@ -551,38 +810,69 @@ mod tests {
                 }
             }
             // A reader that stops at its bound shuts the rest out.
-            let whole = format!("HTTP/1.0 200 OK\r\n\r\n{answer}");
-            let _ = stream.write_all(whole.as_bytes());
+            let Some(apart) = apart else {
+                let _ = stream.write_all(&whole);
+                return;
+            };
+            for piece in whole.iter().cycle() {
+                if stream.write_all(&[*piece]).is_err() {
+                    return;
+                }
+                thread::sleep(apart);
+            }
         });
-        let read = page(&at, "/data/status_log.asp");
+        let read = page_within(&at, "/data/status_log.asp", within);
         serving.join().expect("the stand-in ended");
         read
     }
 
+    /// The log page read from a stand-in that answers with a 200 whose body
+    /// is `answer`, at once.
+    fn served(answer: &str) -> Option<Value> {
+        served_as(format!("{HEAD}{answer}").into_bytes(), None, WITHIN)
+    }
+
+    const HEAD: &str = "HTTP/1.0 200 OK\r\n\r\n";
+
     #[test]
-    fn a_page_is_read_to_many_times_a_real_log_and_no_further() {
+    fn a_page_is_read_to_its_bound_and_not_a_byte_past() {
         let entry = r#"{"index":1,"time":"12/14/26 10:58:59","event":"DHCP Renew"}"#;
-        let log = |entries: usize| format!("[{}]", vec![entry; entries].join(","));
-        let real = log(200);
-        assert!(real.len() > 10_000, "the long log is {} bytes", real.len());
+        let log = format!("[{}]", vec![entry; 200].join(","));
+        // Spaces after the log fill the answer to the bound: one past it
+        // is refused, though the log before them reads whole.
+        let to = |bytes: usize| format!("{log}{}", " ".repeat(bytes - HEAD.len() - log.len()));
         assert_eq!(
-            served(real).map(|read| read.as_array().map(Vec::len)),
+            served(&to(MOST_BYTES)).map(|read| read.as_array().map(Vec::len)),
             Some(Some(200)),
-            "a log of two hundred entries wasn't read whole"
+            "an answer of the bound's bytes wasn't read whole"
         );
-        let past = log(2_000);
-        assert!(
-            u64::try_from(past.len()).expect("a length") > MOST_BYTES,
-            "the endless log is {} bytes",
-            past.len()
+        assert_eq!(
+            served(&to(MOST_BYTES + 1)),
+            None,
+            "an answer a byte past the bound was kept"
         );
-        assert_eq!(served(past), None, "an answer past the bound was kept");
+    }
+
+    #[test]
+    fn a_page_let_out_a_byte_at_a_time_is_given_up_whole() {
+        // The stand-in goes on until the reader stops, so a reader with no
+        // deadline for the whole page never ends this.
+        let answer = format!("{HEAD}[]").into_bytes();
+        assert_eq!(
+            served_as(
+                answer,
+                Some(Duration::from_millis(20)),
+                Duration::from_millis(500)
+            ),
+            None,
+            "a page let out a byte at a time was read"
+        );
     }
 
     #[test]
     fn a_modem_that_answers_nothing_is_read_as_null_pages_at_once() {
         // Nothing listens on port 9 here, so each page is refused at once.
-        let reader = Reader::start("127.0.0.1:9".into());
+        let reader = Reader::start("127.0.0.1:9".into(), PathBuf::from("/no/record"));
         let read = reader
             .told
             .recv_timeout(Duration::from_secs(30))
@@ -592,9 +882,10 @@ mod tests {
             PAGES.iter().all(|(name, _)| read["modem"][*name].is_null()),
             "a page no modem answered held {read}"
         );
-        assert!(
-            read.get("log").is_none(),
-            "a log no modem answered was kept"
+        assert_eq!(
+            read.get("log"),
+            Some(&Value::Null),
+            "a log no modem answered wasn't written as null"
         );
     }
 }

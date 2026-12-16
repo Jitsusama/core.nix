@@ -274,8 +274,8 @@ page that makes a case from drawings.
 
 The cold read checks them (`cold-read.md`), before anyone is shown the page
 and again after a rewrite: strangers read the first screen,
-the headings and the whole page once, and a judge who never sees the page
-holds what they took to the message. Where the page has several kinds of
+the headings and the whole page once, and judges who never see the page
+hold what they took to the message. Where the page has several kinds of
 reader, it's run as each, told only what that reader would know. The whole
 page's reader also answers the situation's question (`situations.md`), and
 a reader who can't is believed over every probe. Count each part's words

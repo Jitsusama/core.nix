@@ -40,7 +40,7 @@ ShellRoot {
     readonly property var stopped: ({ key: "row:health:starts:stopped", kind: "row", row: {
             key: "row:health:starts:stopped", place: "health", kind: "starts-stopped",
             name: "Starts Stopped", glyph: "pause", hue: "warning",
-            parent: "row:health:starts", depth: 1, order: 5121,
+            parent: "row:health:starts", depth: 1, order: 6145,
             side: [{ said: "new sessions won't start", keep: 3 }],
             drawer: "drawer:health:starts-stopped",
             acts: [{ key: "verb:details", step: "drawer" },
@@ -1265,7 +1265,7 @@ ShellRoot {
     property var healthRow: null
     function health() {
         const rows = root.healthRow.verbs();
-        if (rows.length < 10 || root.networksNamed.length < 3)
+        if (rows.length < 11 || root.networksNamed.length < 3)
             return;
         Expect.same("a network asked for by name is its place, none, or not to be told yet",
             root.networksNamed, [["ties.reef02", "network/ties.reef02"], ["repo.gone", ""],
@@ -1273,7 +1273,7 @@ ShellRoot {
         Expect.same("a place watched while the node is away says so in the field's ask",
             places.headSaid, "tide not answering \u00b7 12 min");
         Expect.same("Health's checks in the daemon's order, then its act", names(rows), ["Cells",
-            "Machines", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
+            "Machines", "Links", "Queue", "Receptors", "Starts", "Carried", "Budgets", "Spec",
             "Asked For", "Pause All Agents"]);
         Expect.same("a check steps to the lens or the part its trouble is in",
             [rows[0].watches, rows[0].list, rows[1].watches],

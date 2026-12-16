@@ -39,7 +39,8 @@ pub(super) struct HarnessFlags {
     /// node reads the profile its own takes of the harness move;
     /// told of one not named whole from the root it does the same,
     /// and its log says so. What the link yields is the word of
-    /// whoever may write the link or the build it leads to.
+    /// whoever may write that link, any link on the way from it to
+    /// the build's file, the build, or a folder above one of them.
     #[arg(long, value_name = "LINK")]
     pub(super) harness_link: Option<PathBuf>,
 }
@@ -48,8 +49,12 @@ impl HarnessFlags {
     /// The link the node of `machine` reads what its sessions start
     /// under from, where it was told one named whole from the root:
     /// named by its parts, so a slash after it names the link still
-    /// and never the folder it leads to. The log is told of it, and
-    /// whether a link stands there now; of one not named whole it
+    /// and never the folder it leads to; a part that is one dot is
+    /// dropped so too, and one of two dots is kept as said. The log
+    /// is told of it, and where no link stands there now which of
+    /// three that is: nothing there, what is no link, or a place
+    /// the node can't look at, with why and, by why, what mends
+    /// it. Of one not named whole it
     /// is told that, and it is none. Each line is said once, as the
     /// node starts, which is the one time this is asked, and never
     /// at a measure, so none needs a pace.
@@ -70,15 +75,27 @@ impl HarnessFlags {
             "mycelium: {machine}'s node is told {} as the link its sessions' harness stands at",
             link.display()
         );
-        let stands = |found: std::fs::Metadata| found.file_type().is_symlink();
-        if link.symlink_metadata().is_ok_and(stands) {
-            tell!("{told}");
-        } else {
-            tell!(
-                "{told}, and no link stands there, so {machine} says nothing of what its \
-                 sessions start under until one does; lay the link, or tell the node another \
-                 by --harness-link or {HARNESS_LINK_SAID} in its unit"
-            );
+        let another = format!("by --harness-link or {HARNESS_LINK_SAID} in its unit");
+        let nothing = format!("so {machine} says nothing of what its sessions start under");
+        match link.symlink_metadata() {
+            Ok(found) if found.file_type().is_symlink() => tell!("{told}"),
+            Ok(_) => tell!(
+                "{told}, and what stands there is no link, {nothing} while it stands; tell \
+                 the node the link that leads to the harness's build, {another}"
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => tell!(
+                "{told}, and no link stands there, {nothing} until one does; lay the link, \
+                 or tell the node another {another}"
+            ),
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => tell!(
+                "{told}, which its node can't look at: {error}, {nothing} until it can; let \
+                 the node's account search the folders above the link, or tell the node \
+                 another {another}"
+            ),
+            Err(error) => tell!(
+                "{told}, which its node can't look at: {error}, {nothing} until it can; mend \
+                 the way to the link, or tell the node another {another}"
+            ),
         }
         Some(link)
     }

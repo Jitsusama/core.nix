@@ -90,9 +90,10 @@ The tests of what a machine says of itself past those in
   and is named by forty of 0-9 and a-f alone, and a file that stands
   is read before the name. The name is the link's own target's,
   never the end of a chain, and a folder in the link's place says
-  nothing. A file is read only by a way that stays in its build: a
-  link out of it, or to nowhere, says nothing and the log is told
-  which. A file that names no commit whole is no
+  nothing. A file is read only where its way ends at a file in its
+  build: one that ends outside it, or at a link to nowhere, says
+  nothing and the log is told which, with where it ends or which
+  link. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured. A record keeps such a word another
   node said and reads any other as none said, through a plain read

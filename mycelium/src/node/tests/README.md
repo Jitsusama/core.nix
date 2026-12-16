@@ -1141,7 +1141,7 @@ areas sharing one would hide one from a reader:
   hold are each refused saying why, a path by its place, and nothing
   is kept; and one the node's file can't take is refused, the
   arrangement it held standing.
-- `bid_asked.rs`: what a node keeps of a bid a surface asks at its
+- `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
   says it; a later one takes the place of the one held and is stamped
@@ -1149,7 +1149,11 @@ areas sharing one would hide one from a reader:
   surface in no word, an agent's, and one whose change or word a
   bidding can't hold are each refused saying why, and nothing is
   kept; and one the node's file can't take is refused, the bidding
-  it held standing.
+  it held standing. In its `heard.rs`, a bidding a link's end hands
+  the node: one from its own process or the end of its link with the
+  machine that made it is kept where it was bid later than the one
+  held, and any other, one in a name that is no machine's and one
+  that reads as no bidding are each refused saying why.
 - `business.rs`: what a node says it has on each machine it links
   itself. How many sessions it holds there, none whose end was heard;
   how many parked ones, said apart, so their room is none with

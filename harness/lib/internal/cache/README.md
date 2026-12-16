@@ -14,6 +14,9 @@ keeping an idle session's hour-long entry warm, for
 - **`calls.ts`**: whether a call is on, asked through `calls/`, for
   work that would cut into one, such as a warm's upload, counting one
   it can't tell as none.
+- **`retention.ts`**: the hour's retention a session asks for where
+  its environment names none, which `compaction-workflow` sets as it
+  loads.
 - **`warming-carry.ts`**: an idle session's warming as kept on disk
   while no pi runs it, which a pi host warms on while the session is
   parked, and the warms it sent for the session's next start to record.

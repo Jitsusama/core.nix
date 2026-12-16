@@ -60,6 +60,7 @@ import {
 	type Timed,
 	timedAct,
 } from "./timings.ts";
+import { waitingAlong } from "./waiting-along.ts";
 
 /** One line carrying the rest says, as `pi-carry` prints it. */
 export type RestLine =
@@ -133,6 +134,12 @@ export interface CarryingRest {
 	 * are read (looks-along.ts); its own unless a test names one.
 	 */
 	readonly looksFrom?: string;
+	/**
+	 * This machine's folder of what waits on the person, where each
+	 * quest's items are read (waiting-along.ts); its own unless a test
+	 * names one.
+	 */
+	readonly waitingFrom?: string;
 }
 
 /**
@@ -287,6 +294,8 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 					wants: readKept(session.id, carrying.wantsFrom),
 					// Its looks stand in this machine's folder whether a pi runs it.
 					looks: looksAlong(session.id, carrying.looksFrom),
+					// What it raised stands in its quest's file here the same.
+					waiting: waitingAlong(session.id, here.quest, carrying.waitingFrom),
 					largestFile: largest,
 					watch,
 				}),

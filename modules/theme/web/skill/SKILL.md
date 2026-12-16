@@ -90,7 +90,7 @@ says why it matters, the ask follows the standing line. The headings,
 read alone and in order, tell the same story, each a claim and none a
 topic, and each part opens on its point
 (`writing.md`, What a Page Must Do). Before anyone is shown the page,
-strangers read it once and a judge holds what they took to these three
+strangers read it once and judges hold what they took to these three
 lines (`cold-read.md`). A page that fails isn't shown, and is rewritten
 from the message down.
 

@@ -36,7 +36,6 @@ import {
 	secondsLeft,
 	type TreeLine,
 } from "./arrive-tree.ts";
-import { keepArrivedWants } from "./arrived-wants.ts";
 import { lacksScratchAlone, namedIn, owedFor, waitsUntil } from "./crossing.ts";
 import { notOwnEarlier, type Working } from "./earlier-tree.ts";
 import {
@@ -46,7 +45,6 @@ import {
 	readHandover,
 	underHome,
 } from "./handover.ts";
-import { keepArrivedLooks } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
 import type { CarriedNote } from "./notes.ts";
 import {
@@ -64,6 +62,7 @@ import {
 	severalAtOnce,
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import { keepArrivedStanding } from "./waiting-along.ts";
 
 /**
  * How long a done file is waited for: the share may land late. The
@@ -200,6 +199,8 @@ export interface Arriving extends Placing {
 	readonly wantsInto?: string;
 	/** This machine's looks folder (looks-along.ts); a test names one. */
 	readonly looksInto?: string;
+	/** Its folder of what waits (waiting-along.ts); a test names one. */
+	readonly waitingInto?: string;
 	/**
 	 * Hears why what the session waits on, or a look it has standing,
 	 * wasn't kept here. The arrival is whole without it, and says no
@@ -392,8 +393,7 @@ async function arriveTimed(
 	// Before its log is placed, so no start of it here finds them unkept;
 	// and only for the session asked to arrive, whose name the file takes.
 	if (asked) {
-		keepArrivedWants(handover, arriving.wantsInto, arriving.wantsLeft);
-		keepArrivedLooks(handover, arriving);
+		keepArrivedStanding(handover, arriving);
 	}
 	const placed = await watch.step("place", () =>
 		placeArrived(arriving, handover, sessionFile, brought, whole),

@@ -2040,18 +2040,22 @@ that file stands, forty of 0-9 and a-f and no more than a line's
 end after them, and otherwise from the last part of the link's own
 target, its first hop, where it is such a forty; the second is the
 link's own time, never its build's. The file is read through every
-hop of the link, and within the build only by a way that stays in
-it. `since` is absent where the link's time can't be read.
-`starts_under` itself is absent where no such link stands, where
-its build is gone, and where its build names no commit by its file
-or by its name; where the file names no commit whole, or a part of
-the way to it is a link that leads out of the build or nowhere,
-which the node's log is told as it is of the system's files; from a
-node built before the word; and where a node hears a word that
-names no commit whole. A reader takes its absence as not known. It
-is the machine's own word of itself, as `built_from` is. Where its
-node was told a link, it is the word of whoever may write that link
-or the build it leads to.
+hop of the link, and only where its way ends at a file in the build
+itself. `since` is absent where the link's time can't be read.
+`starts_under` itself is absent where no such link stands, be it
+that nothing stands there, that what does is no link, or that the
+node can't look at the place, which a node told a link says once as
+it starts and never at a measure; where its build is gone, and
+where its build names no commit by its file or by its name; where
+the file names no commit whole, or its way ends outside the build,
+or at a link that leads nowhere, or it can't be read, which the
+node's log is told as it is of the system's files; from a node
+built before the word; and where a node hears a word that names no
+commit whole. A reader takes its absence as not known. It is the
+machine's own word of itself, as `built_from` is. Where its node
+was told a link, it is the word of whoever may write that link, any
+link on the way from it to the build's file, the build, or a folder
+above one of them.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -8141,7 +8145,12 @@ the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
 ended has its later work here. Anything else fails saying which,
 `MACHINE can't say that arrival began no session: WHY`, and is no
-yes; a node that can't read what it keeps says no. It answers only
+yes; a node that can't read what it keeps says no. Of a hold that
+is the arrival's or names the session, WHY is `the hold ID here,
+running, is its arrival's or names it`, or `parked` for `running`
+where its holder is parked; a carry still waiting to see its start
+run reads a no that ends in the first as that the arrival still
+runs, and waits on (Carrying a Quest). It answers only
 the end of its link with `from`, by the proof a start that end
 relays is counted beside that machine's alone by (frame 8): a
 session's process can say a link's words at the socket, and what
