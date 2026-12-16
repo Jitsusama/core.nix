@@ -139,6 +139,16 @@ describe("one for every repository on a host that numbers its accounts", () => {
 		expect(arrangementFrom(listing(numbered()), OF)).toBeUndefined();
 	});
 
+	it("is not read at all for a change that says no number there", () => {
+		const unsaid = { ...OF, numbered: true };
+
+		expect(arrangementFrom(listing(every()), unsaid)).toBeUndefined();
+		expect(arrangementFrom(listing(numbered()), unsaid)).toBeUndefined();
+		expect(
+			arrangementFrom(listing(every(), pressed()), unsaid)?.repository,
+		).toBe("wren/oars");
+	});
+
 	it("gives way to one kept for the repository by the author's login", () => {
 		const ended = pressed({ state: "ended", at: "2026-12-15T19:00:00.000Z" });
 
