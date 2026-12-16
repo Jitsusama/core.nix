@@ -375,7 +375,7 @@ fn a_crash_says_whose_program_it_was() {
 fn a_line_says_whether_an_agents_command_wrote_it() {
     let from = |slice: &str| {
         let line = format!(
-            r#"{{"__REALTIME_TIMESTAMP":"1","PRIORITY":"3","SYSLOG_IDENTIFIER":"tec",
+            r#"{{"__REALTIME_TIMESTAMP":"1","PRIORITY":"3","SYSLOG_IDENTIFIER":"tex",
             "_SYSTEMD_CGROUP":"/user.slice/user-1000.slice/user@1000.service/{slice}",
             "MESSAGE":"could not reach the daemon"}}"#
         )

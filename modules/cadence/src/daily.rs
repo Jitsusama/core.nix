@@ -1101,8 +1101,8 @@ mod tests {
             "a coredumpctl that couldn't read was taken for no crash"
         );
         assert_eq!(
-            crashes_read(Ok(r#"[{"time":1,"exe":"/a/b/tec"}]"#.to_owned())),
-            Some(BTreeMap::from([("tec".to_owned(), 1)])),
+            crashes_read(Ok(r#"[{"time":1,"exe":"/a/b/tex"}]"#.to_owned())),
+            Some(BTreeMap::from([("tex".to_owned(), 1)])),
             "coredumpctl's answer wasn't counted by program"
         );
     }
@@ -1166,7 +1166,7 @@ mod tests {
         );
     }
 
-    /// A crash of tec found over the day to `DAY` and its fix said, then
+    /// A crash of tex found over the day to `DAY` and its fix said, then
     /// the day read again `after` seconds on, finding `again` over its
     /// day and `since` over the hours since the first read; the line as
     /// it stands after, and whether those hours were read.
@@ -1186,10 +1186,10 @@ mod tests {
         };
         let (owners, known) = (BTreeMap::new(), BTreeSet::new());
         let mut ledger = Vec::new();
-        let first = [crash(again, "a crash of tec, read over the day to 10:00")];
+        let first = [crash(again, "a crash of tex, read over the day to 10:00")];
         findings::update(&mut ledger, &day(DAY), &first, &owners, &known);
         ledger[0].fixed = Some("core #6000".to_owned());
-        let worse = vec![crash(again, "a crash of tec, read over the day to 13:00")];
+        let worse = vec![crash(again, "a crash of tex, read over the day to 13:00")];
         let mut read = false;
         let worse = found_since(&worse, &ledger, DAY + after, |from| {
             read = true;
@@ -1198,7 +1198,7 @@ mod tests {
             gap.from = from;
             gap.named.insert(
                 "crashes".to_owned(),
-                [("tec".to_owned(), since)].into_iter().collect(),
+                [("tex".to_owned(), since)].into_iter().collect(),
             );
             gap
         });
@@ -1208,7 +1208,7 @@ mod tests {
 
     #[test]
     fn a_run_again_the_same_evening_keeps_a_fix_unless_it_failed_since() {
-        let (kept, read) = read_again(3 * 3600, "crashes:tec", 0);
+        let (kept, read) = read_again(3 * 3600, "crashes:tex", 0);
         assert_eq!(
             (
                 kept.fixed.as_deref(),
@@ -1219,7 +1219,7 @@ mod tests {
             (
                 Some("core #6000"),
                 DAY,
-                "a crash of tec, read over the day to 10:00",
+                "a crash of tex, read over the day to 10:00",
                 true
             ),
             "a run again that evening, with no crash since, forgot the fix, put off its close \
@@ -1227,13 +1227,13 @@ mod tests {
         );
         // The day's count is the same, one, but the crash it holds is a new
         // one: the first slid out of the day as the day moved on.
-        let (slid, _) = read_again(3 * 3600, "crashes:tec", 1);
+        let (slid, _) = read_again(3 * 3600, "crashes:tex", 1);
         assert_eq!(
             (slid.fixed, slid.last_to),
             (None, DAY + 3 * 3600),
             "a crash since the last read, the day's count no higher, kept the fix"
         );
-        let (late, read) = read_again(13 * 3600, "crashes:tec", 0);
+        let (late, read) = read_again(13 * 3600, "crashes:tex", 0);
         assert_eq!(
             (late.fixed, read),
             (None, false),
@@ -1266,7 +1266,7 @@ mod tests {
         };
         let (owners, known) = (BTreeMap::new(), BTreeSet::new());
         let mut ledger = Vec::new();
-        let both = [finding("crashes:tec"), finding("failed:a.service")];
+        let both = [finding("crashes:tex"), finding("failed:a.service")];
         findings::update(&mut ledger, &day, &both, &owners, &known);
         // The hours since were read, once, from the day's end, so it's the
         // kinds they couldn't read that keep each finding (F170).
@@ -1288,7 +1288,7 @@ mod tests {
         let left: Vec<&str> = worse.iter().map(|f| f.key.as_str()).collect();
         assert_eq!(
             left,
-            ["crashes:tec", "failed:a.service"],
+            ["crashes:tex", "failed:a.service"],
             "a finding whose hours since couldn't be read was taken as not found again"
         );
     }
@@ -1315,7 +1315,7 @@ mod tests {
         findings::update(
             &mut ledger,
             &day(DAY),
-            &[crash("crashes:tec")],
+            &[crash("crashes:tex")],
             &owners,
             &known,
         );
@@ -1327,7 +1327,7 @@ mod tests {
             &owners,
             &known,
         );
-        let worse = vec![crash("crashes:tec"), crash("crashes:vim")];
+        let worse = vec![crash("crashes:tex"), crash("crashes:vim")];
         let mut reads = Vec::new();
         let worse = found_since(&worse, &ledger, DAY + 3 * 3600, |from| {
             reads.push(from);
@@ -1356,11 +1356,11 @@ mod tests {
         // would have the hours since read from then, and a crash in the
         // day go unsaid with its fix held (#6959's sixth round, F141).
         let crash = judge::Finding {
-            key: "crashes:tec".to_owned(),
+            key: "crashes:tex".to_owned(),
             bar: None,
             before: Some(0.0),
             now: 1.0,
-            words: "a crash of tec".to_owned(),
+            words: "a crash of tex".to_owned(),
         };
         let day = Day {
             date: "d1".to_owned(),
@@ -1399,8 +1399,8 @@ mod tests {
         assert_eq!(
             (kept(&owed), kept(&ahead)),
             (
-                vec!["crashes:tec".to_owned()],
-                vec!["crashes:tec".to_owned()]
+                vec!["crashes:tex".to_owned()],
+                vec!["crashes:tex".to_owned()]
             ),
             "a must's filing, or a read ahead of now, was taken as the crash's last read"
         );
@@ -1425,7 +1425,7 @@ mod tests {
             other("oom.machine", "kills went from 0 to 2"),
             other("flaky:vm-a", "a flaky test"),
             other("code.queued-on:a", "a queue"),
-            other("crashes:tec", "a crash of tec"),
+            other("crashes:tex", "a crash of tex"),
             other("unstamped:a.service", "a run of a.service unstamped"),
         ];
         on_machine(&mut worse, "host-a", 10 * DAY);
@@ -1447,7 +1447,7 @@ mod tests {
                 "kills went from 0 to 2",
                 "a flaky test",
                 "a queue",
-                format!("a crash of tec, read on host-a over the day to {ended}").as_str(),
+                format!("a crash of tex, read on host-a over the day to {ended}").as_str(),
                 format!("a run of a.service unstamped, read on host-a over the day to {ended}")
                     .as_str(),
             ],

@@ -626,7 +626,7 @@ mod tests {
     fn a_gone_owners_findings_go_to_the_watcher_until_it_answers_again() {
         let mut ledger = Vec::new();
         let unit = "failed:garbage-bound-mon-2af2dh.service";
-        let worse = [found("crashes:tec"), found("crashes:chrome"), found(unit)];
+        let worse = [found("crashes:tex"), found("crashes:chrome"), found(unit)];
         let known = holders::tests::known();
         // An address found from a unit's name is matched whatever its case.
         let gone: BTreeSet<String> = ["GONE01".to_owned(), "2af2dh".to_owned()].into();
@@ -677,10 +677,10 @@ mod tests {
     fn a_gone_owners_late_finding_under_a_blank_line_keeps_its_dates() {
         let mut ledger = Vec::new();
         let unit = "failed:garbage-bound-mon-2af2dh.service";
-        let worse = [found("crashes:tec:core"), found(unit)];
+        let worse = [found("crashes:tex:core"), found(unit)];
         let lines: BTreeMap<String, String> = [
             ("crashes", ""),
-            ("crashes:tec", "GONE01"),
+            ("crashes:tex", "GONE01"),
             ("failed:garbage-", ""),
         ]
         .map(|(k, v)| (k.to_owned(), v.to_owned()))

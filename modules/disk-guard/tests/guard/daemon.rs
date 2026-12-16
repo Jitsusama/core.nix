@@ -881,7 +881,7 @@ fn a_producer_that_ran_is_not_run_again_within_the_hour_even_by_the_next_guard()
     guard.step(&at(3600.0), &CALM).unwrap();
     assert_eq!((runs(), passes()), (1, 1));
     // News within the hour waits too, in its own pass or a pressed one: on
-    // a workstation tec's cache gained a build every 12 minutes or so, and
+    // a workstation one build cache gained a build every 12 minutes or so, and
     // most of the runs each set off freed nothing.
     fs::write(&watched, "a build").unwrap();
     // Past the rest that pass earned, and within the hour; past the band's

@@ -20,7 +20,7 @@ fn config() -> Config {
         "budgets": [
             {"name": "proxy", "label": "Your proxy cap", "kind": "cap",
              "whose": "employer", "default": true},
-            {"name": "delta", "label": "Delta team token", "kind": "team", "whose": "team"},
+            {"name": "delta", "label": "Ridge team token", "kind": "team", "whose": "team"},
             {"name": "cistern", "label": "Cistern team token", "kind": "team",
              "whose": "team"},
         ],

@@ -432,40 +432,40 @@ fn what_an_agents_command_said_is_kept_but_left_out_of_the_figure() {
 #[test]
 fn an_agents_abort_is_its_crash_once_and_a_refusal_counts() {
     let mut day = Day::new("2026-11-16");
-    // How tec aborted on 16 November: its own panic from agents' work,
+    // How tex aborted on 16 November: its own panic from agents' work,
     // then systemd-coredump's report of the crash, from outside it.
     day.take(&Entry {
         ran_in: Some("work-9-1.scope".to_owned()),
         agents: true,
-        ..entry("tec", 3, "thread 'main' panicked at src/version.rs:40:6")
+        ..entry("tex", 3, "thread 'main' panicked at src/version.rs:40:6")
     });
     day.take(&Entry {
-        crashed: Some("tec".to_owned()),
+        crashed: Some("tex".to_owned()),
         whose: Some(Whose::Agents),
         ..entry(
             "systemd-coredump",
             2,
-            "Process 1 (tec) of user 1000 dumped core.",
+            "Process 1 (tex) of user 1000 dumped core.",
         )
     });
-    day.take(&entry("tec", 3, "could not read the config"));
+    day.take(&entry("tex", 3, "could not read the config"));
     day.take(&Entry {
         agents: true,
         ..entry("sudo", 3, "pam_unix(sudo:auth): authentication failure")
     });
-    let tec = &day.things["tec"];
+    let tex = &day.things["tex"];
     assert_eq!(
         (
-            tec.crashes,
-            tec.traces,
-            tec.agents_errors,
-            tec.figured_errors()
+            tex.crashes,
+            tex.traces,
+            tex.agents_errors,
+            tex.figured_errors()
         ),
         (1, 0, 1, 1),
         "the crash and the agent's panic are each left out once; his own error counts"
     );
     assert_eq!(
-        (tec.badness().traces, tec.badness().lines),
+        (tex.badness().traces, tex.badness().lines),
         (0, 2),
         "an agent's panic ranks as neither a trace nor a line of his"
     );

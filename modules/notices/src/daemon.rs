@@ -1987,7 +1987,7 @@ mod tests {
         // 193 cards came from one Slack conversation on 2026-11-11, each a
         // card of its own (1JQPPC's wish 1).
         let first = state.notify(slack("[harbour] in #rain"), 1);
-        let other = state.notify(slack("[harbour] from Binks"), 2);
+        let other = state.notify(slack("[harbour] from Otter"), 2);
         let second = state.notify(slack("[harbour] in #rain"), 3);
         let third = state.notify(slack("[harbour] in #rain"), 4);
         // Another program saying the same words is another conversation.

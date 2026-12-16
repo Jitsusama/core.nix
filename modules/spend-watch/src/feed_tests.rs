@@ -39,7 +39,7 @@ fn a_window_is_named_as_the_contract_says() {
         "Five Hours",
         "Premium Day",
         "Forty-Five Hours",
-        "Delta's Week",
+        "Ridge's Week",
     ] {
         assert!(named(label).is_ok(), "{label}: {:?}", named(label));
     }

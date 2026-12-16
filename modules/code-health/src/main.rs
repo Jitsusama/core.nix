@@ -134,7 +134,7 @@ fn help() -> Help {
         "reads core at origin/main, for cadence",
     )
     .example(
-        "code-health --repo zone=~/world --ref zone=main --under zone=home/me",
+        "code-health --repo zone=~/wharf --ref zone=main --under zone=home/me",
         "reads one folder of a larger repository",
     )
     .example(

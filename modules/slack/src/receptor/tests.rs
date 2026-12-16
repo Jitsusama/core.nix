@@ -18,8 +18,8 @@ const DECLARED: &str = "work=Acme,shared;personal=jsama,SHARED";
 /// host and owner made up, as core must.
 const REVIEW_ASKED: &str = ":eyes: *<https://people.example/users/1|A Person>* \
      (<@W01|A Person>) requested your review\n\
-     *<https://code.example/acme/world/pull/2533597|some title>* \
-     (<https://code.example/acme/world/pull/2533597|acme/world#2533597>)";
+     *<https://code.example/acme/wharf/pull/2533597|some title>* \
+     (<https://code.example/acme/wharf/pull/2533597|acme/wharf#2533597>)";
 
 fn message(ts: &str, at: u64, text: &str) -> Raised {
     Raised {
@@ -107,7 +107,7 @@ fn a_review_request_in_a_dm_is_fed_to_the_cell_claiming_its_change() {
         "--owner",
         "acme",
         "--item",
-        "acme/world#2533597",
+        "acme/wharf#2533597",
     ];
     assert_eq!(
         words(&arguments),
@@ -140,12 +140,12 @@ fn nothing_a_message_says_is_an_argument() {
 
 #[test]
 fn the_change_is_taken_from_the_links_address_never_its_label() {
-    let text = "<https://code.example/acme/world/pull/12|acme/world#99> and \
-                <https://elsewhere.example/acme/world/pull/13|code.example/acme/world/pull/14>";
+    let text = "<https://code.example/acme/wharf/pull/12|acme/wharf#99> and \
+                <https://elsewhere.example/acme/wharf/pull/13|code.example/acme/wharf/pull/14>";
     let round = said(Asked::Ok, vec![message("1.000100", NOW, text)]);
     let hosts = Hosts::of("code.example");
     let owners = Owners::of(DECLARED, "work");
-    assert_eq!(asked(&round, &hosts, &owners), ["acme/world#12"]);
+    assert_eq!(asked(&round, &hosts, &owners), ["acme/wharf#12"]);
 }
 
 #[test]
@@ -166,42 +166,42 @@ fn an_owner_not_the_realms_is_named_nowhere() {
 fn only_a_pull_request_by_its_number_is_a_change() {
     let hosts = Hosts::of("code.example,github.com");
     for link in [
-        "https://code.example/acme/world/issues/3",
-        "https://code.example/acme/world/pull/0",
-        "https://code.example/acme/world/pull/03",
-        "https://code.example/acme/world/pull/+3",
-        "https://code.example/acme/world/pull/3/..",
-        "https://code.example/acme/world/pull/3/../4",
-        "https://code.example/acme/world/pull/3/files/more",
-        "https://code.example/acme/world/pull/3/commits/not-a-commit",
-        "https://code.example/acme/world/pull/3//",
-        "https://code.example/acme/world/pull/3/commits//",
-        "https://code.example/acme/-world/pull/3",
+        "https://code.example/acme/wharf/issues/3",
+        "https://code.example/acme/wharf/pull/0",
+        "https://code.example/acme/wharf/pull/03",
+        "https://code.example/acme/wharf/pull/+3",
+        "https://code.example/acme/wharf/pull/3/..",
+        "https://code.example/acme/wharf/pull/3/../4",
+        "https://code.example/acme/wharf/pull/3/files/more",
+        "https://code.example/acme/wharf/pull/3/commits/not-a-commit",
+        "https://code.example/acme/wharf/pull/3//",
+        "https://code.example/acme/wharf/pull/3/commits//",
+        "https://code.example/acme/-wharf/pull/3",
         "https://code.example/acme/../pull/3",
-        "https://code.example:8443/acme/world/pull/3",
-        "https://someone@code.example/acme/world/pull/3",
-        "http://code.example/acme/world/pull/3",
+        "https://code.example:8443/acme/wharf/pull/3",
+        "https://someone@code.example/acme/wharf/pull/3",
+        "http://code.example/acme/wharf/pull/3",
     ] {
         assert_eq!(spelled(link, &hosts), None, "{link} named a change");
     }
     assert_eq!(
         spelled(
-            "https://GitHub.com/acme/world/pull/3#issuecomment-1",
+            "https://GitHub.com/acme/wharf/pull/3#issuecomment-1",
             &hosts
         ),
-        Some("acme/world#3".to_owned())
+        Some("acme/wharf#3".to_owned())
     );
     for link in [
-        "https://code.example/acme/world/pull/3/",
-        "https://code.example/acme/world/pull/3/files",
-        "https://code.example/acme/world/pull/3/files/",
-        "https://code.example/acme/world/pull/3/checks",
-        "https://code.example/acme/world/pull/3/commits",
-        "https://code.example/acme/world/pull/3/commits/0a1b2c3d",
+        "https://code.example/acme/wharf/pull/3/",
+        "https://code.example/acme/wharf/pull/3/files",
+        "https://code.example/acme/wharf/pull/3/files/",
+        "https://code.example/acme/wharf/pull/3/checks",
+        "https://code.example/acme/wharf/pull/3/commits",
+        "https://code.example/acme/wharf/pull/3/commits/0a1b2c3d",
     ] {
         assert_eq!(
             spelled(link, &hosts),
-            Some("acme/world#3".to_owned()),
+            Some("acme/wharf#3".to_owned()),
             "{link}, one of the change's own tabs, didn't name it"
         );
     }
@@ -297,7 +297,7 @@ fn how_reading_for_cells_went_is_how_the_receptor_stands() {
     let named = words(&named);
     assert_eq!(
         (&named[7..17], &named[named.len() - 2..]),
-        (&ONE_COUNTED[7..], &["--item", "acme/world#2533597"][..]),
+        (&ONE_COUNTED[7..], &["--item", "acme/wharf#2533597"][..]),
         "the counts and the changes are still those of what waits on him, which the \
          round did read: {named:?}"
     );
@@ -390,7 +390,7 @@ fn a_round_slack_only_partly_answered_still_names_what_it_holds() {
     let words = words(&arguments);
     assert_eq!(
         words.last(),
-        Some(&"acme/world#2533597"),
+        Some(&"acme/wharf#2533597"),
         "a conversation too long to read whole mustn't hide the change: {words:?}"
     );
 }
@@ -408,7 +408,7 @@ fn part_round() -> Said {
 fn names_it(receptor: &Receptor, round: &Said) -> bool {
     let arguments = receptor.arguments(round, NOW, 7);
     let words = words(&arguments);
-    let named = words.last() == Some(&"acme/world#2533597");
+    let named = words.last() == Some(&"acme/wharf#2533597");
     assert!(
         named || words.len() == 17,
         "a round held back said more than its counts: {words:?}"
@@ -504,7 +504,7 @@ fn rounds_mycelium_refused_or_slack_couldnt_answer_dont_end_the_hold() {
 
 #[test]
 fn the_crowding_a_say_answers_is_never_of_a_round_held_back() {
-    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let link = |number: usize| format!("<https://code.example/acme/wharf/pull/{number}|x> ");
     let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
     let mut round = said(Asked::Ok, vec![message("1.000100", NOW, &text)]);
     round.whole = false;
@@ -525,7 +525,7 @@ fn the_crowding_a_say_answers_is_never_of_a_round_held_back() {
 
 #[test]
 fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
-    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let link = |number: usize| format!("<https://code.example/acme/wharf/pull/{number}|x> ");
     // Each change linked twice running, as a bot that links a change by its
     // title and its button does, so a cap counted before repeats are
     // dropped would name half as many.
@@ -540,7 +540,7 @@ fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
         &Owners::of(DECLARED, "work"),
     );
     let expected: Vec<String> = (1..=MOST_ITEMS)
-        .map(|number| format!("acme/world#{number}"))
+        .map(|number| format!("acme/wharf#{number}"))
         .collect();
     assert_eq!(
         named, expected,
@@ -550,7 +550,7 @@ fn at_most_the_most_changes_are_named_each_once_in_the_order_linked() {
 
 #[test]
 fn more_changes_than_are_named_are_said_as_crowded_and_repeats_are_not() {
-    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let link = |number: usize| format!("<https://code.example/acme/wharf/pull/{number}|x> ");
     let hosts = Hosts::of("code.example");
     let owners = Owners::of(DECLARED, "work");
     let crowded_by = |text: String| {
@@ -663,7 +663,7 @@ fn crowding_is_said_as_it_starts_and_again_only_once_it_has_ended() {
 
 #[test]
 fn a_round_naming_nothing_is_never_crowded() {
-    let link = |number: usize| format!("<https://code.example/acme/world/pull/{number}|x> ");
+    let link = |number: usize| format!("<https://code.example/acme/wharf/pull/{number}|x> ");
     let text: String = (1..=MOST_ITEMS + 1).map(link).collect();
     let crowded =
         |receptor: &Receptor, round: &Said| receptor.naming(round, told(round, NOW).state).1;

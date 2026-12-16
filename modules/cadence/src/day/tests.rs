@@ -78,7 +78,7 @@ fn the_launchers_figures_list_where_axes_reads_the_launcher() {
 
 #[test]
 fn crashes_are_counted_by_program() {
-    let json = r#"[{"time":1,"exe":"/nix/store/x-tec/bin/tec"},
+    let json = r#"[{"time":1,"exe":"/nix/store/x-tex/bin/tex"},
         {"time":2,"exe":"/a/b/biome"},{"time":3,"exe":"/c/biome"},{"time":4}]"#;
     let named = crashes(json);
     assert_eq!(

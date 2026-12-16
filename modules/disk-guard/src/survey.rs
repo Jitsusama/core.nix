@@ -481,7 +481,7 @@ const NEWS_REST: f64 = 3600.0;
 
 /// Whether a producer has news to run on: what it watches said something
 /// new, and it last ran `NEWS_REST` or more before `now`. On a workstation
-/// tec's cache gained a build every 12 minutes or so, and from 29 November
+/// one build cache gained a build every 12 minutes or so, and from 29 November
 /// to 6 December 638 of the 856 runs that set off freed nothing, at about
 /// a minute each, while its rule lets a build go only once it is a day
 /// old, so a run an hour later loses nothing. The hour holds in a pressed

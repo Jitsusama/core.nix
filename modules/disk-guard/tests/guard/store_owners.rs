@@ -123,8 +123,8 @@ fn a_roots_owner_is_the_quest_its_link_names_else_its_tree_else_its_folder() {
         ),
         // A folder deeper than five parts is cut there.
         (
-            "/home/u/.local/state/tec/cache/area/name/sha/0f".to_owned(),
-            folder("/home/u/.local/state/tec"),
+            "/home/u/.local/state/tex/cache/area/name/sha/0f".to_owned(),
+            folder("/home/u/.local/state/tex"),
         ),
         (
             "/home/u/.local/state/nix/profiles/profile-5-link".to_owned(),
