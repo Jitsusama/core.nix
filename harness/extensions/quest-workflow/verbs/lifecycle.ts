@@ -71,6 +71,7 @@ import {
 } from "../lookup.ts";
 import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
+import { splitAtBirth } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { askerAtBirth } from "./seal-asked.ts";
 
@@ -308,6 +309,7 @@ export async function create(
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
 		...askerAtBirth(ctx, state.questId),
+		...(await splitAtBirth(state.questId)),
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,
