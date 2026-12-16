@@ -1787,7 +1787,9 @@ A change found while hearing the other end is said at the next look:
   ended at an end and the other says it ended there too, or no longer
   names it, that end takes its own scratch away, as concluding did
   where the quest ended, then stops sharing it and isn't taken up
-  again, its record left as it is. Where the README that ended it is
+  again, its record left as it is, but for a quest shared again for
+  a machine that missed its end, below. Where the README that ended
+  it is
   one a worker given the quest to write wrote, taken as its writing
   is or merged with the one here, over a README here that didn't say
   the quest ended, the end stops
@@ -1877,7 +1879,39 @@ A change found while hearing the other end is said at the next look:
   lacked as it stopped sharing the quest: the version its README stood
   at then is kept in `<quest>.stopped` beside where its ledger was, and
   only a copy holding a change that version lacks, as one written since
-  does, brings the quest back. Kept with it are the machines that had
+  does, brings the quest back. An end that names the quest live with
+  a README that lacks a change the version kept holds has missed the
+  end, as a machine away while the quest ended has, since the share
+  stopped at the first machine's word. This machine then shares the
+  quest again, as ended, at its link's next look, its files started
+  from what was kept as a quest reopened here starts them, so the
+  README that ended it, the newer of the two, is taken there and
+  never sent back. The quest's ledger names the machine it is shared
+  for, as `ends_for`, and until that machine says the quest ended
+  there too or names it no more, no other link's look stops the
+  share: each passes the quest over and says nothing of it, so the
+  word of a machine that ended it long since stops no share before
+  the README has crossed. That machine, holding the README, takes
+  its own scratch away and stops as above, and so then does this
+  one. Where more than one machine missed the end, the ledger names
+  the first to name the quest live. Another that names it live while
+  that share stands is said the quest as any machine sharing it is,
+  takes the README over it, and stops; one that names it live still
+  once that share has stopped is owed the end in its turn, the quest
+  shared again for it as it next says it holds the quest. The log
+  says each quest as it is shared so: `QUEST has ended
+  here, and MACHINE names it live with a README that lacks a change
+  the one that ended it holds, so it is shared again from here, as
+  ended, until MACHINE has taken that README: no other machine's
+  word stops the share meanwhile`. A link shares eight quests so at
+  once and the next as one of those is shared no longer, so a
+  machine back after weeks that names hundreds has each record read
+  and said in its turn; one that can't be shared is said, and tried
+  again as that end next says it holds the quest. No quest a person
+  stopped sharing here is shared again so, nor one of which no
+  version was kept, nor any at a worker's word, and a machine let go
+  for good is owed no end. Kept with that version are the machines
+  that had
   said they held the README as it ended: a README of another hash from
   one of them, every change it counts that machine's own, is one it
   changed since, as a machine that stopped sharing the quest begins

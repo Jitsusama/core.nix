@@ -125,6 +125,7 @@ fn every_map(tag: &str) -> Ledger {
         aside: false,
         waits_for: None,
         ended_by: None,
+        ends_for: None,
         landed: keyed(tag, |held| Landed {
             hash: held.to_owned(),
             named: vec![held.len()],
