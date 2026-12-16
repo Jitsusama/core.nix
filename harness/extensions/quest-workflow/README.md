@@ -1069,7 +1069,14 @@ while it waits its turn leaves without running.
   its Journey line counts them ("Concluded the quest, with 2
   items of its plan reworded, not ticked."). A session's quest, and
   any quest where nothing shows the session's rows to the
-  person, seals as before.
+  person, seals as before. A conclude held with nothing open
+  but a merge that is not yet on their machines is kept beside
+  the hypha's record of what it proposed
+  (`../../lib/mesh/looks/awaited.ts`),
+  so its session need not wait to ask again: once it has gone
+  and the merge is delivered, the machine's turn at hyphae
+  nobody is on concludes it
+  (`../mesh-workflow/peer/delivery-closes.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows

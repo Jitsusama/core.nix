@@ -116,6 +116,41 @@ another in a circle.
   or a rebase a tool made and said on another machine is kept here
   once more, as merged with no session left
   (`lib/mesh/looks/left-quests.ts`).
+- `delivery-closes.ts`: the same turn concludes a hypha nobody is
+  on once what it merged is on the person's machines, so no
+  session stays to conclude it by hand and none is left open for
+  good. It asks the node once what each machine is built from and
+  holds a hypha against those builds once, by the functions the
+  seal reads with. A hypha is concluded only where no session is
+  heard on it on any machine, a parked one counting as on it;
+  this machine keeps its record of what it proposed, with a
+  landing and no change still to settle; a cell asked for it, or
+  the person did and a conclude of it was held by the merge
+  alone; nothing else is open on it and its record is whole; and
+  every landing is on every machine whose build holds its
+  repository, none of them undone on trunk. Its Journey says
+  which build delivered which change. One with something else
+  open, or with a landing undone, is left as it is, and the cell
+  that asked for it is told once, from the machine; the person
+  is told nothing. A node or a host that gives no answer
+  concludes nothing, and a hypha is tried three times against
+  the same builds before it waits for others. All of it is read
+  afresh just before the conclude, since the asks take a while.
+  No scratch folder is removed, and `reopen` takes the conclude
+  back, after which delivery never concludes that hypha again;
+  it is journalled as no session's, so no session's `undo`
+  takes it. A row an ended session held for the person's word
+  over that hypha's conclude or retire is taken out of its kept
+  rows, so no start raises one over a closed hypha. A hypha whose
+  held conclude the person answered "Keep It Open" is passed
+  over, whatever its session asked since: only a word of theirs
+  is newer than theirs. One for whose conclude a row was raised
+  is concluded only while that row stands unanswered. Still wrong: a machine of theirs that says no build
+  is not held against; a machine that is ended before
+  the update lands takes the record with it, so its hyphae stay
+  open; a revert that names no commit is not read; and a revert
+  of a revert still reads as undone
+  (`lib/mesh/looks/delivered.ts`).
 - `landing-heard.ts`: hearing that a change of the session's quest
   landed, said on any machine. Every landing a tool says is told to
   its repository's network (`../landing-notes.ts`), and a session
@@ -140,6 +175,8 @@ the name that holds each in code.
 | The machine's turn at the quests no session is left on | one in ten minutes, taken by one session | `LEFT_TURN_MS` | `lib/mesh/looks/left-quests.ts` |
 | A session whose turn reached no host leaving the turn to the others | twenty minutes | `SITS_OUT_MS` | `left-quests.ts` |
 | Quests whose hosts one such turn asks | five with a change due, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
+| Hyphae one such turn holds against the machines' builds | five, each once for the same builds | `MOST_HELD_A_TURN` | `delivery-closes.ts` |
+| Times a hypha is tried against the same builds with no answer | three | `MOST_TRIES_A_BUILD` | `lib/mesh/looks/delivered.ts` |
 | How long a quest with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
 | Pull requests one ask of GitHub names | fifty, in one query | `MOST_PULLS_ASKED` | `lib/mesh/looks/own-landed.ts` |
 | Changes on other hosts one ask reads | ten, a read each | `MOST_ASKED_ELSEWHERE` | `lib/mesh/looks/own-landed.ts` |
