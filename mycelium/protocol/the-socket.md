@@ -8172,7 +8172,10 @@ No hold whose holder runs, parked ones among them, is the hold
 one that does may run it yet, whichever ask of its start began it.
 Its record holds the session neither running nor parked to wake,
 no presence here does, and no pi host here woke it. No start of it
-waits its turn. And no session of that id was ever present here, by
+waits its turn, as the turns stand once the node has looked at them:
+a turn ends only as it is looked at, so one whose minute is up, or
+whose session is done with it, is no start that waits. And no
+session of that id was ever present here, by
 the presences it keeps, its record of sessions and its record of
 those that ended for good or left: one that ran here a while and
 ended has its later work here. Anything else fails saying which,
