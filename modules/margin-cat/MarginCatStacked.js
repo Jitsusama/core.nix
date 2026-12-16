@@ -193,19 +193,27 @@ function comesIn(from, at, holds) {
     return { way, side };
 }
 
-// A move between workspaces, `at.way` 1 to the one below and -1 to the
-// one above, from `from` on `at.was`'s tiles to its seat `to` on
-// `at.now`'s, as MarginCatPaths.js's moves() takes it. It's walked as
-// one screen; with nowhere to go yet it rides its window off the top, or
-// up off the bottom, on niri's spring. With no way it can find, it's
-// MarginCatPaths.js's move.
+// A move between workspaces, `at.way` how many down (1 to the one below)
+// or, under nought, up (-1 to the one above), from `from` on `at.was`'s
+// tiles to its seat `to` on `at.now`'s, as MarginCatPaths.js's moves()
+// takes it. It's walked as one screen; with nowhere to go yet it rides
+// its window off the top, or up off the bottom, on niri's spring. With
+// no way it can find, it's MarginCatPaths.js's move.
+//
+// A jump of several, by a workspace's number or a session picked, is
+// one slide of niri's past all between (its monitor.rs,
+// activate_workspace_with_anim_config), so the one it leaves goes that
+// many times as far in the same while, and it with it: a jump of three
+// taken as a move of one left it and what rode off going a third as
+// fast as their window, which read as held on the glass (Joel,
+// 2026-12-16: "stays fixed on the screen when moving workspaces").
 function moves(from, to, at) {
     const down = at.way > 0;
     if (at.way === 0 || at.was === undefined) {
         return Paths.moves(from, to, at);
     }
     const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
-    const lift = down ? apart(at) : -apart(at);
+    const lift = at.way * apart(at);
     // Told of the slide late by about `at.ahead`, it errs where an error
     // falls in the gap between the workspaces: down a frame further on, so
     // the window it stands on never rises over it, and up no further, as
@@ -255,8 +263,8 @@ function leftBy(route, t, at) {
         return null;
     }
     const gone = (off, one) =>
-        off - Math.sign(one.way) * apart(at) * MarginCat.slid(t + one.ran, spring);
-    return (at.before ?? []).reduce(gone, -Math.sign(route.way) * apart(at) * slid);
+        off - one.way * apart(at) * MarginCat.slid(t + one.ran, spring);
+    return (at.before ?? []).reduce(gone, -route.way * apart(at) * slid);
 }
 
 // The moves one begun `t` ms into the move `route` goes on from: those
@@ -271,7 +279,7 @@ function ranBefore(before, route, t) {
 // as `route`'s slide ends, as many of them up as down: what rode off
 // with it is home where it stood, not out of sight.
 function backHome(before, route) {
-    return before.reduce((net, one) => net + Math.sign(one.way), Math.sign(route.way)) === 0;
+    return before.reduce((net, one) => net + one.way, route.way) === 0;
 }
 
 // The quickest way down or up from `from` to `to`, each foot it can drop

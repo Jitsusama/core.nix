@@ -41,6 +41,7 @@ QtObject {
         swiped(expect);
         lifts(expect);
         leftBehind(expect);
+        jumps(expect);
         movedOff(expect);
         backOnIt(expect);
         carriedHereIt(expect);
@@ -651,6 +652,49 @@ QtObject {
             [home(0) === mid, home(120) > mid, Math.abs(home(slides - 20)) < 2, home(slides),
                 Stacked.backHome(on.before, back)],
             [true, true, true, null, true]);
+    }
+
+    // A jump of several workspaces, by a workspace's number or a session
+    // picked, is one slide of niri's past all between: the one it left
+    // goes that many times as far in the same while. It and what stood by
+    // it go as far, never a third as fast as their window, which read as
+    // held on the glass (Joel, 2026-12-16: "stays fixed on the screen when
+    // moving workspaces instead of staying fixed on the window").
+    function jumps(expect) {
+        const at = world({});
+        const slides = MarginCat.slides(at.spring);
+        const apart = Stacked.apart(at);
+        const from = { x: 312, y: 7 };
+        const seen = one => one.y + 8 > 0 && one.y < 800;
+        const times = [0, 40, 120, slides - 20];
+        // Three down and two up, each: where it rides on its window's own
+        // ground; where what stood by it is from it; how many frames of
+        // its walk off are anywhere but on its top, of how many; its seat.
+        const got = [3, -2].map(way => {
+            const rides = Stacked.moves(from, null, world({ way }));
+            const slid = t => way * apart * MarginCat.slid(t, at.spring);
+            const move = Stacked.moves({ x: 100, y: 7 }, { x: 900, y: 7 }, world({ way }));
+            const all = frames(move, 1000 / 120);
+            const left = all.findIndex(step => !seen(step));
+            const seated = Paths.frame(move, move.ends);
+            return {
+                ground: times.map(t => Math.round(Paths.frame(rides, t).y + slid(t))),
+                beside: times.map(t =>
+                    Math.round(Paths.frame(rides, t).y - Stacked.leftBy(rides, t, at))),
+                astray: [left > 0, all.slice(0, left).filter(step =>
+                    Math.abs(step.y + slid(step.t) - 7) > 1e-6).length],
+                seat: [seated.x, seated.y, seated.beat]
+            };
+        });
+        const both = one => [one, one];
+        expect("on a jump of several workspaces it stays on its window as far as niri slides it",
+            got.map(one => one.ground), both(times.map(() => from.y)));
+        expect("on a jump of several workspaces what stood by it keeps beside it all the way off",
+            got.map(one => one.beside), both(times.map(() => from.y)));
+        expect("on a jump of several workspaces it walks its top as that goes off the screen",
+            got.map(one => one.astray), both([true, 0]));
+        expect("on a jump of several workspaces it comes in over the one it went to",
+            got.map(one => one.seat), both([900, 7, "sits"]));
     }
 
     // Carried off the screen's side, then moved to the workspace below, it's

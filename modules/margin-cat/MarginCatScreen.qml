@@ -1150,9 +1150,10 @@ PanelWindow {
         goes(walker);
     }
 
-    // A move to the workspace `way` below (1) or above (-1): it rides the one it leaves off
-    // the top going down, or off the bottom going up, and its way to its new seat comes
-    // once niri says the new workspace's column (steer).
+    // A move `way` workspaces down (1 to the one below) or, under nought, up: it rides the
+    // one it leaves off the top going down, or off the bottom going up, as far as niri
+    // slides it, and its way to its new seat comes once niri says the new workspace's
+    // column (steer).
     function moveTo(way: int): void {
         landedOn = null;
         // Before its play is halted, which would fade what rides off; on
@@ -1290,7 +1291,8 @@ PanelWindow {
         // held as niri says the next in front were let go onto it.
         undrag();
         liftTold(Carried.liftLetGo(liftKept));
-        const way = Math.sign(space.idx - was.idx);
+        // How many down, since a jump by a workspace's number slides past all between.
+        const way = space.idx - was.idx;
         const kept = place === null ? "nowhere" : way === 0 ? "level"
             : window.scene.asleep ? "asleep" : Niri.overview ? "overview"
             : window.scene.shared ? "shared" : "";
