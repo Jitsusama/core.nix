@@ -115,6 +115,15 @@ describe("the heavy builders a machine's config tells", () => {
 			"tells more builders than a reading stays quick over",
 			many(9, (at) => ({ program: `forge${at}`, builds: ["make"] })),
 		],
+		// A reader goes by a program's one entry, so the second would be
+		// told and never read.
+		[
+			"tells one program twice",
+			[
+				{ program: "forge", builds: ["make"] },
+				{ program: "forge", environments: ["pitch"] },
+			],
+		],
 	])("are unread, as out of shape, where the list %s", (_how, builders) => {
 		expect(settledBy({ heavyBuilders: builders })).toEqual({
 			unread: { heavyBuilders: "shape" },

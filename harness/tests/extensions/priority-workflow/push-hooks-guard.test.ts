@@ -1,8 +1,9 @@
 /**
  * The priority workflow's guard on a push from a heavy checkout that
- * skips its pre-push hooks: refused in block mode, its default, waved
- * through when the person turns it off, and left alone on a machine
- * whose config tells no heavy checkout where it is pushed from.
+ * skips its pre-push hooks: refused in block mode, its default, and
+ * waved through when the person turns it off. The checkout here is the
+ * one the queue knew before a config told any (`guards-told.test.ts`
+ * holds a config that tells its own, and one that tells none).
  */
 
 import { homedir } from "node:os";

@@ -173,18 +173,18 @@ describe("the guard on a push past a heavy checkout's hooks", () => {
 		expect(await guard({})(push, KNOWN_TREE)).toMatchObject({ block: true });
 	});
 
-	it("asks no config of a command that pushes nothing", async () => {
-		let read = 0;
-		const handler = handlerOf((pi) =>
-			refuseSkippedPushHooks(pi, async () => {
-				read += 1;
-				return BEFORE_TOLD;
-			}),
-		);
+	// The command is read as the shell reads it, so no look at its
+	// letters stands before the config is asked.
+	it("refuses one spelt through a quote", async () => {
+		const handler = guard(PLACE);
 
-		await handler(bash("git status && ls"), KNOWN_TREE);
-		await handler(push, KNOWN_TREE);
-
-		expect(read).toBe(1);
+		for (const spelt of [
+			`git pu"sh" --no-verify origin x`,
+			"git pu''sh --no-verify origin x",
+		]) {
+			expect(await handler(bash(spelt), DEPOT), spelt).toMatchObject({
+				block: true,
+			});
+		}
 	});
 });

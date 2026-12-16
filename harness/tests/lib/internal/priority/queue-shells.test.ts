@@ -70,7 +70,8 @@ describe("the heavy work a shell's quoted words or a merge gate's check runs", (
 			"jobs-broker run -- ssh host bash -c 'tec build //a:b'",
 			"watch -n 60 'tec query //a/...'",
 		]) {
-			expect(kindOf(light), light).toBeUndefined();
+			// Read by the builder these name, or each passes unread.
+			expect(kindOf(light, there), light).toBeUndefined();
 		}
 	});
 

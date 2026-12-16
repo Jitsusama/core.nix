@@ -29,6 +29,7 @@ import {
 	whatOf,
 } from "../../../lib/internal/priority/queue.ts";
 import { scrubSecrets } from "../../../lib/internal/secrets/secrets.ts";
+import type { Heavy } from "../../../lib/internal/workplace/heavy.ts";
 import {
 	type LeaseEvent,
 	leaseSubject,
@@ -159,13 +160,16 @@ export type WaitingCall = readonly [toolCallId: string, jobId: string];
  * Heavy calls whose work is running, from `carried` on: the calls a
  * reload handed over from the runtime before, whose work runs on. The
  * jobs that only wait are kept in `waiting`, which the caller owns, so
- * a carry can read them.
+ * a carry can read them. `heavyNow` says the machine's heavy builders
+ * and checkouts as its config last told them, for a command taken up
+ * with no time to ask.
  */
 export function createHeavyCalls(
 	heavy: (event: LeaseEvent) => void,
 	why: (command: string, told: Told) => string = whatOf,
 	carried: readonly HeavyCall[] = [],
 	waiting: Map<string, string> = new Map(),
+	heavyNow: () => Heavy = () => ({}),
 ): HeavyCalls {
 	const calls = new Map<string, string>(carried);
 	// Each command running, until it answers or hands off.
@@ -229,10 +233,11 @@ export function createHeavyCalls(
 			ended(toolCallId);
 		},
 		takenUp(toolCallId, jobId, label) {
-			// Read with no word of the timed projects, which nothing here
-			// was handed: a timed run taken up is leased as work in the
-			// background, not by its kind.
-			if (ofKind(toolCallId, label) !== undefined) return;
+			// Read by the heavy builders and checkouts last told, as the
+			// command was when it was called, and with no word of the timed
+			// projects, which nothing here was handed: a timed run taken up
+			// is leased as work in the background, not by its kind.
+			if (ofKind(toolCallId, label, heavyNow()) !== undefined) return;
 			if (wholeWait(label)) waiting.set(toolCallId, bareJob(jobId));
 			else if (!waiting.has(toolCallId)) background(toolCallId, jobId, label);
 		},

@@ -198,15 +198,16 @@ export function apartFolders({ home, heavyCheckouts }: Homed): string[] {
 
 /**
  * The one repository a fetch of main is answered from: the git of the
- * heavy checkout that tells one, under `home`. Nothing where none
- * does, or more than one, since one fetch of main then says nothing
- * of another's.
+ * one heavy checkout, under `home`, where it tells one. Nothing where
+ * it tells none, and nothing where more than one checkout is told,
+ * with a git or without: a fetch of main is known by its command and
+ * not by its folder, so one in another checkout would be answered by
+ * this one's.
  */
 export function sharedGit({ home, heavyCheckouts }: Homed): string | undefined {
-	const gits = (heavyCheckouts ?? []).flatMap(({ home: folder, git }) =>
-		git === undefined ? [] : [join(home, folder, git)],
-	);
-	return gits.length === 1 ? gits[0] : undefined;
+	const [only, ...others] = heavyCheckouts ?? [];
+	if (only?.git === undefined || others.length > 0) return undefined;
+	return join(home, only.home, only.git);
 }
 
 /** Whether `path` is one of `folders` or under one. */

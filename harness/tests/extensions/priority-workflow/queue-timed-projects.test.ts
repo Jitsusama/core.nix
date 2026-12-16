@@ -15,9 +15,11 @@ import {
 	keepQueue,
 	type Machine,
 } from "../../../extensions/priority-workflow/index.ts";
-import type { ToldWorkplace } from "../../../lib/internal/priority/told-workplace.ts";
+import type {
+	Place,
+	ToldWorkplace,
+} from "../../../lib/internal/priority/told-workplace.ts";
 import { queuedCommand } from "../../../lib/internal/priority/turn.ts";
-import type { Workplace } from "../../../lib/internal/workplace/workplace.ts";
 import { ROOMY } from "../../lib/internal/priority/queue-folder.ts";
 
 type Handler = (event: unknown, ctx: unknown) => Promise<void>;
@@ -51,7 +53,7 @@ let root: string;
 let tideline: string;
 let handlers: Map<string, Handler>;
 /** What the machine's config tells now, and how often it was asked. */
-let config: { place: Workplace; read: number };
+let config: { place: Place; read: number };
 /** How often the machine's room was read. */
 let rooms: number;
 
@@ -199,4 +201,27 @@ it("hands the words to what asks whether a command sends its whole run", async (
 	queuedCommand("npm test", tideline);
 
 	expect(sends.far).toEqual([{ told: { timedProjects: ["tideline"] } }]);
+});
+
+// The same read tells the heavy builders and checkouts, and the
+// session's queue is handed both: a list dropped between the read and
+// the queue would give neither its turn, with nothing said.
+it("gives a turn to the builder and the checkout the config tells, at the next command", async () => {
+	vi.stubEnv("HOME", root);
+	const build = "forge make //a:b";
+	const walk = "git push origin x";
+	await fire("session_start", { reason: "startup" });
+	await runs("ls");
+	const toldNone = [queued(build), queued(walk)];
+
+	config.place = {
+		heavyBuilders: [{ program: "forge", builds: ["make"] }],
+		heavyCheckouts: [{ home: "tideline" }],
+	};
+	await runs("ls");
+
+	expect({ toldNone, told: [queued(build), queued(walk)] }).toEqual({
+		toldNone: [false, false],
+		told: [true, true],
+	});
 });

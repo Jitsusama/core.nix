@@ -175,14 +175,17 @@ function heavyBuildWithin(
 					// (round 000015 on #2768, B). A bwrap with no `--chdir` keeps
 					// where it stands. A relative folder a bwrap mounts from a
 					// folder in doubt may be anywhere, a heavy checkout too (round
-					// 000008 on #2776, C).
-					const moved = movedFolders(before, here, where.home).some(
-						(folder) =>
-							folder === UNKNOWN_FOLDER ||
-							(folder.endsWith(ANY_BELOW) && mayHoldHeavy(here, folder)) ||
-							inHeavy(movedTo(here, folder, where.home)) ||
-							namesHeavy(folder),
-					);
+					// 000008 on #2776, C). No folder is in doubt on a machine with
+					// no heavy checkout.
+					const moved =
+						folders.length > 0 &&
+						movedFolders(before, here, where.home).some(
+							(folder) =>
+								folder === UNKNOWN_FOLDER ||
+								(folder.endsWith(ANY_BELOW) && mayHoldHeavy(here, folder)) ||
+								inHeavy(movedTo(here, folder, where.home)) ||
+								namesHeavy(folder),
+						);
 					return { words, moved };
 				});
 			});

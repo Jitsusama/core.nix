@@ -259,14 +259,25 @@ function listIn<T>(
 }
 
 /**
+ * The builders `section` tells, no program told twice: a reader goes
+ * by a program's one entry, so a second would be told and never read.
+ */
+function buildersIn(
+	section: Record<string, unknown>,
+): KeyRead<readonly HeavyBuilder[]> {
+	const read = listIn(section, "heavyBuilders", isBuilder);
+	if (!read.ok || read.value === undefined) return read;
+	const programs = new Set(read.value.map(({ program }) => program));
+	return programs.size === read.value.length ? read : { ok: false };
+}
+
+/**
  * The heavy work `loaded` settles, each key on its own: told, untold,
  * or unread and how. An empty list is told: a place with no builder of
  * its own says so.
  */
 export function settledHeavy(loaded: ConfigLoadResult): SettledHeavy {
-	const builders = settledOne(loaded, (section) =>
-		listIn(section, "heavyBuilders", isBuilder),
-	);
+	const builders = settledOne(loaded, buildersIn);
 	const checkouts = settledOne(loaded, (section) =>
 		listIn(section, "heavyCheckouts", isCheckout),
 	);

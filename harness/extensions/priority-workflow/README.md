@@ -156,9 +156,12 @@ each). A builder is a program and what its verbs do: its `builds`
 wait a build's turn, its `builds` and `tests` are refused on the
 person's own machine, its `environments` build a dev environment, and
 its `evaluates` names a run of evaluation tests, held to their
-memory. A checkout is a folder of the home, with the one git its
+memory. A program is told once: a list naming one twice is out of
+shape. A checkout is a folder of the home, with the one git its
 trees share, the roots a search from which covers the whole of it,
 and where a machine that keeps it apart from the home has it. A
+fetch of main is answered by another's only where one checkout is
+told: with more, each fetch takes its own turn. A
 session reads both as it starts and again at each shell call, and
 carries them in its queueing beside the timed projects, and whatever
 reads a command step by step is handed them too. Handed none, a

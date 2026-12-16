@@ -144,9 +144,10 @@ function devEnvRun(
 	const rest = words.slice(1);
 	const name = nameOf(words[0]);
 	const verbs = name === undefined ? undefined : environments.get(name);
-	if (verbs !== undefined) return toldDevEnv(rest, verbs);
-	if (name === NIX) return nixDevEnv(rest);
-	return undefined;
+	// Nix's own are read whatever a config tells of a builder so named.
+	const told = verbs === undefined ? undefined : toldDevEnv(rest, verbs);
+	if (told !== undefined) return told;
+	return name === NIX ? nixDevEnv(rest) : undefined;
 }
 
 /**

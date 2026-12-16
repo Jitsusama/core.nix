@@ -355,6 +355,7 @@ describe("the kind of heavy work a command runs", () => {
 	});
 
 	it("reads the common forms of heavy work it missed", () => {
+		const told = { ...BEFORE_TOLD, home: "/home/j" };
 		// 7SU7HB's audit replayed these through kindOf on 23 October and
 		// each ran with no turn, a VM's driver among them.
 		for (const build of [
@@ -505,24 +506,29 @@ describe("the kind of heavy work a command runs", () => {
 			"nix-offload there --run -- find . -exec tec build {} +",
 			"nix-offload there --run -- find $(pwd) -exec tec build {} +",
 		]) {
-			expect(kindOf(light), light).toBeUndefined();
+			// Read by the builder these name, or each passes unread.
+			expect(kindOf(light, told), light).toBeUndefined();
 		}
 		// Lean 000004 on #2698, B: a step of words opening with tec is read
 		// once, not again from each.
 		const words = Array.from({ length: 20_000 }, () => "tech").join(" ");
 		const started = performance.now();
-		expect(kindOf(`mkdir ${words}`)).toBeUndefined();
+		expect(kindOf(`mkdir ${words}`, told)).toBeUndefined();
 		const dos = Array.from({ length: 20_000 }, () => "do").join(" ");
-		expect(kindOf(`${dos} tec build //a:b`)).toBeUndefined();
+		expect(kindOf(`${dos} tec build //a:b`, told)).toBeUndefined();
 		const many = (word: string) =>
 			Array.from({ length: 20_000 }, () => word).join(" ");
-		expect(kindOf(`cp ${many("$(x")} tec build //a:b`)).toBeUndefined();
-		expect(kindOf(`${many("a)")} tec build //a:b`)).toBeUndefined();
-		expect(kindOf(`nix shell ${many("x")} tec build //a:b`)).toBeUndefined();
+		expect(kindOf(`cp ${many("$(x")} tec build //a:b`, told)).toBeUndefined();
+		expect(kindOf(`${many("a)")} tec build //a:b`, told)).toBeUndefined();
+		expect(
+			kindOf(`nix shell ${many("x")} tec build //a:b`, told),
+		).toBeUndefined();
 		// Each command within is read to the step's end, so only so many are.
-		expect(kindOf(`cp ${many("$(nix shell")} tec build //a:b`)).toBeUndefined();
+		expect(
+			kindOf(`cp ${many("$(nix shell")} tec build //a:b`, told),
+		).toBeUndefined();
 		for (const wrapper of ["taskset", "chrt", "flock", "systemd-run"]) {
-			expect(kindOf(`${wrapper} ${many("--x")}`)).toBeUndefined();
+			expect(kindOf(`${wrapper} ${many("--x")}`, told)).toBeUndefined();
 		}
 		// About 0.6 s alone; 1.1 s beside 47 other files on a lent builder on
 		// 3 December. A reading that backtracks takes far longer.
@@ -532,7 +538,6 @@ describe("the kind of heavy work a command runs", () => {
 		// Lean 000026 on #2707, E: 32 commands within are read, and no more.
 		const within = (count: number) =>
 			Array.from({ length: count }, () => "$(ls x)").join(" ");
-		const told = { ...BEFORE_TOLD, home: "/home/j" };
 		expect(kindOf(`cp ${within(31)} $(tec build //a:b) out/`, told)).toBe(
 			"build",
 		);

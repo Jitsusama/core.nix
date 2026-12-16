@@ -104,6 +104,7 @@ import {
 } from "../../lib/internal/priority/send.ts";
 import { sharedGit } from "../../lib/internal/priority/told.ts";
 import {
+	heavyOf,
 	type ToldWorkplace,
 	toldWorkplace,
 } from "../../lib/internal/priority/told-workplace.ts";
@@ -134,8 +135,7 @@ import { refuseWorkOnOwnMachine } from "./own-machine.ts";
  * Refuse a push from a heavy checkout that skips its pre-push hooks,
  * on any platform, since the queue's own push hooks already spare a
  * push that holds no LFS file its scan. `place` is what this
- * machine's config tells, which says where its heavy checkouts are;
- * a push names git before the config is asked.
+ * machine's config tells, which says where its heavy checkouts are.
  */
 export function refuseSkippedPushHooks(
 	pi: Pick<ExtensionAPI, "on">,
@@ -144,10 +144,10 @@ export function refuseSkippedPushHooks(
 	declareGuards(GUARDS.worldPushHooks);
 	pi.on("tool_call", async (event, ctx) => {
 		if (!isToolCallEventType("bash", event)) return;
-		const command = event.input.command;
-		if (!/\bpush\b/u.test(command)) return;
+		// Asked of every command: a push can be spelt through a quote,
+		// which only the reading below sees through.
 		const { heavyCheckouts } = await place(ctx);
-		const reason = skippedHooksRefusal(command, {
+		const reason = skippedHooksRefusal(event.input.command, {
 			...(heavyCheckouts === undefined ? {} : { heavyCheckouts }),
 			cwd: ctx.cwd,
 			home: homedir(),
@@ -539,7 +539,10 @@ export function keepQueue(
 	// session starts and again before each shell call, so one set or
 	// mended since counts for that call. A command another tool runs is
 	// read by the lists as they then stand.
-	let heard: Told = {};
+	// Until the first read lands, the heavy work is as the queue knew it
+	// before a config told any, so a command queued in between is given
+	// its turn.
+	let heard: Told = heavyOf({});
 	const hearNow = async (ctx: AsideContext) => {
 		const { timedProjects, heavyBuilders, heavyCheckouts } = await told(ctx);
 		heard = {

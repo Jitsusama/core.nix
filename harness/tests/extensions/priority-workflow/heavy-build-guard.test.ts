@@ -4,7 +4,7 @@
  * other machine and on one told no machine of the person's own, and
  * waved through when the person turns it off. These configs tell no
  * heavy builder, so each is read as the queue knew them before
- * (`heavy-build-told.test.ts` holds a config that tells its own).
+ * (`guards-told.test.ts` holds a config that tells its own).
  */
 
 import { homedir } from "node:os";

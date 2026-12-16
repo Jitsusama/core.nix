@@ -18,6 +18,7 @@ import {
 } from "../../../../lib/internal/priority/heavy-walks.ts";
 import {
 	EVAL_TESTS_GIB,
+	heavyStepAt,
 	KIND_SAID,
 	kindOf,
 	leastGibOfCommand,
@@ -26,6 +27,7 @@ import {
 	walkOf,
 } from "../../../../lib/internal/priority/queue.ts";
 import { runsInCheckout } from "../../../../lib/internal/priority/queued-exec.ts";
+import { markedStepsOf } from "../../../../lib/internal/priority/step-variable.ts";
 import {
 	apartFolders,
 	atCheckoutRoot,
@@ -106,6 +108,44 @@ describe("a builder the config tells", () => {
 		["a run of a target ending otherwise", "forge run //a:grades2"],
 	])("takes no turn for %s: %s", (_what, command) => {
 		expect(kindOf(command, elsewhere)).toBeUndefined();
+	});
+
+	// The shape a config is read by takes a dot and a plus in a name
+	// (workplace/heavy.ts), and each word is put into a pattern, where
+	// either would stand for more than itself.
+	it("is read letter for letter, a dot and a plus as themselves", () => {
+		const dotted = {
+			home,
+			cwd: `${home}/src/tideline`,
+			heavyBuilders: [
+				{
+					program: "g++.12",
+					builds: ["all"],
+					evaluates: { verb: "run", target: ":a.b" },
+				},
+			],
+			heavyCheckouts: [{ home: "depot", roots: ["trees/*/w.k"] }],
+		};
+
+		expect(kindOf("g++.12 all", dotted)).toBe("build");
+		expect(kindOf("g++x12 all", dotted)).toBeUndefined();
+		expect(kindOf("ggg.12 all", dotted)).toBeUndefined();
+		expect(leastGibOfCommand("g++.12 run //x:a.b", dotted)).toBe(
+			EVAL_TESTS_GIB,
+		);
+		expect(leastGibOfCommand("g++.12 run //x:axb", dotted)).toBe(0);
+		expect(atCheckoutRoot(`${home}/depot/trees/fix/w.k`, dotted)).toBe(true);
+		expect(atCheckoutRoot(`${home}/depot/trees/fix/wxk`, dotted)).toBe(false);
+	});
+
+	// The queue names the step its heavy work runs in, as a variable
+	// said for that step is read by (cores-said.ts).
+	it("is the heavy step of a command that runs it", () => {
+		const command = "cd x && forge make //a:b";
+		const steps = markedStepsOf(command);
+
+		expect(heavyStepAt(steps, command, elsewhere)).toBe(1);
+		expect(heavyStepAt(steps, command, { home })).toBeUndefined();
 	});
 
 	it("holds its run of evaluation tests to their memory", () => {
@@ -259,16 +299,20 @@ describe("a checkout the config tells", () => {
 describe("the one repository a fetch of main is answered from", () => {
 	const annex = { home: "src/annex", git: ".git" };
 
-	it("is the git of the one checkout that tells one", () => {
+	it("is the git of the one checkout, where it tells one", () => {
 		expect(sharedGit(inDepot)).toBe(`${home}/depot/store`);
-		expect(
-			sharedGit({ home, heavyCheckouts: [DEPOT, { home: "src/annex" }] }),
-		).toBe(`${home}/depot/store`);
 	});
 
-	// One fetch of main says nothing of another repository's, so with
-	// two each fetch takes its own turn.
-	it("is none where no checkout tells a git, or more than one does", () => {
+	// A fetch of main is known by its command and not by its folder, so
+	// with two checkouts one's fetch would be answered by the other's:
+	// each takes its own turn, whether or not the second tells a git.
+	it("is none where no checkout tells a git, or more than one is told", () => {
+		expect(
+			sharedGit({ home, heavyCheckouts: [DEPOT, { home: "src/annex" }] }),
+		).toBeUndefined();
+		expect(
+			sharedGit({ home, heavyCheckouts: [{ home: "src/annex" }, DEPOT] }),
+		).toBeUndefined();
 		expect(sharedGit({ home })).toBeUndefined();
 		expect(sharedGit({ home, heavyCheckouts: [] })).toBeUndefined();
 		expect(
@@ -333,6 +377,25 @@ describe("a machine told no heavy work, or another place's", () => {
 		).toBe(false);
 		expect(
 			heavyBuildRefusal("nix build .#x", { ...where, ...own }),
+		).toBeUndefined();
+	});
+
+	// A folder only a wrapper's hidden options name is in doubt, and a
+	// doubt reads as a heavy checkout only where the machine has one.
+	it("reads no folder in doubt as a heavy checkout, told builders and no checkout", () => {
+		const doubted = "bwrap --args 3 nix build .#x 3<args.bin";
+		const where = { home, cwd: `${home}/notes`, ...own };
+
+		expect(
+			heavyBuildRefusal(doubted, { ...where, ...TOLD }),
+			"in doubt beside a checkout",
+		).toBeDefined();
+		expect(
+			heavyBuildRefusal(doubted, {
+				...where,
+				heavyBuilders: BUILDERS,
+				heavyCheckouts: [],
+			}),
 		).toBeUndefined();
 	});
 

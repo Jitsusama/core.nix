@@ -3,7 +3,8 @@
  * made it.
  *
  * Every tree of a heavy checkout is a worktree of one repository, the
- * git its config tells within its folder (told.ts's `sharedGit`), so a
+ * git its config tells within its folder (told.ts's `sharedGit`, which
+ * names none where a machine tells more than one checkout), so a
  * fetch of origin's main from any of them leaves the same `origin/main`,
  * and every commit it names, for all of them. A second fetch of main
  * still walks: from 4 to 5 November one started within two minutes of
