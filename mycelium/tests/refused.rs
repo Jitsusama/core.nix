@@ -1,7 +1,7 @@
-//! What stays of how `mycelium` says the refusal a command ends on:
-//! through a pipe its one line, as every program that reads it has
-//! it, and at a terminal every word of it in its order and the ending
-//! the same.
+//! How `mycelium` says the refusal a command ends on: through a pipe
+//! its one line, as every program that reads it has it, and at a
+//! terminal what was refused under the failed mark with the rest of
+//! the sentence under it, every word kept and the ending the same.
 
 use std::io::Read as _;
 use std::path::Path;
@@ -173,4 +173,57 @@ fn a_refusal_at_a_terminal_keeps_every_word_in_its_order() {
         said.contains(socket.as_str()),
         "{socket} is said whole: {said}"
     );
+}
+
+#[test]
+fn a_refusal_at_a_terminal_opens_on_what_was_refused_under_the_failed_mark() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let [longer, alone, wrongly] = refusals(folder.path());
+    let (_, said) = at_a_terminal(&longer.words, folder.path(), WIDE);
+    assert_eq!(
+        said.lines().next(),
+        Some("✕ nothing is held as nosuch"),
+        "what was refused stands alone on the first line: {said}"
+    );
+    for refusal in [alone, wrongly] {
+        let (_, said) = at_a_terminal(&refusal.words, folder.path(), WIDE);
+        assert_eq!(
+            said,
+            format!("✕ {}\n", refusal.sentence),
+            "a refusal that is one thing is said whole under the mark"
+        );
+    }
+}
+
+#[test]
+fn the_rest_of_a_refusal_stands_under_what_was_refused() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let [longer, ..] = refusals(folder.path());
+    let (_, said) = at_a_terminal(&longer.words, folder.path(), WIDE);
+    let (_, rest) = longer
+        .sentence
+        .split_once("; ")
+        .expect("a sentence that goes on");
+    assert_eq!(
+        said.lines().skip(1).collect::<Vec<_>>(),
+        [format!("  {rest}")],
+        "what follows is one line, two cells in: {said}"
+    );
+}
+
+#[test]
+fn a_refusal_at_a_narrow_terminal_wraps_within_it_under_its_own_words() {
+    let folder = tempfile::tempdir().expect("a folder");
+    let [longer, ..] = refusals(folder.path());
+    let (_, said) = at_a_terminal(&longer.words, folder.path(), NARROW);
+    let wider: Vec<&str> = said
+        .lines()
+        .filter(|line| line.chars().count() > usize::from(NARROW))
+        .collect();
+    assert!(wider.is_empty(), "no line runs past it: {wider:#?}");
+    assert!(
+        said.lines().skip(1).all(|line| line.starts_with("  ")),
+        "each line after the first is two cells in: {said}"
+    );
+    assert!(said.lines().count() > 2, "and it wraps: {said}");
 }

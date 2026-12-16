@@ -191,8 +191,9 @@ reader.
   next help to run; the same by each way it is asked; a command's own
   help laid as it was, and bare `mycelium` saying what it said
 - `refused.rs`: the refusal a command ends on, said through a pipe
-  as its one line, and at a terminal every word of it kept in its
-  order and the ending the same
+  as its one line and at a terminal as what was refused under the
+  failed mark with the rest of the sentence under it, wrapped within
+  a narrow one; every word kept in its order, and the ending the same
 - `here_marked.rs`: a node given `--here-mark` saying with its machine
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
