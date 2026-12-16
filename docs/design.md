@@ -3003,6 +3003,11 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   then Return went to a notice's sender before, so the habit sends
   nothing. An answer goes by one Return once he has moved onto it. A
   letter with no way in holds Return still and says why on the foot.
+  A letter that opens by itself, the one he stood on having left, holds
+  the Return pressed next, once, and says why on the foot, so a Return
+  meant for what left never goes into the next one's session or joins
+  its call (Joel, 2026-11-04, of a list that changed under his Return:
+  "it is quite dangerous"); any other key first, and Return acts.
 - **One press ends it and the next opens.** Answered, done or put off,
   a letter leaves and the next opens in its place; with none left For You
   opens and the foot says nothing more needs him. Super+N on a letter
