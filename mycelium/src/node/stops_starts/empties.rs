@@ -1,23 +1,22 @@
-//! How an armed node empties a machine its watch would empty, so that
-//! it may then stop it: it keeps new work off the machine, has the
-//! program that moves a machine's sessions carry those at rest onto
-//! another, and judges the machine left as any it would stop.
+//! How an armed node empties a machine it cordons, so that it may
+//! then stop it: it has the program that moves a machine's sessions
+//! carry those at rest onto another, and judges the machine left as
+//! any it would stop.
 //!
 //! A look says to empty a machine once one fewer has been held of it
-//! for twenty quiet minutes and it holds a session
+//! for twenty minutes and it holds a session
 //! ([`crate::balance::Would`]). An armed node that is the one to act
-//! then begins an emptying where the file root laid names the machine
+//! then cordons it, where the file root laid names the machine
 //! ([`super::armed`]) and a second file of root's, at [`EMPTIES_AT`],
 //! says the program that empties ([`Emptying`]): no such file, and
-//! the node empties nothing, whatever it may stop. Nor does a node
-//! that shares no quests, which has no folder an arrival is read
-//! back from. One emptying is under way at a time, and no
-//! machine is emptied again inside twenty minutes of its last
-//! emptying's end.
+//! the node cordons and empties nothing, whatever it may stop. Nor
+//! does a node that shares no quests, which has no folder an arrival
+//! is read back from. The emptying is begun at a later look, once
+//! the machine says no heavy run in hand ([`super::cordons`]). One
+//! emptying is under way at a time, and no machine is emptied again
+//! inside twenty minutes of its last emptying's end.
 //!
-//! The emptying is not the node's own carry. It keeps work off the
-//! machine, by a cordon in its own memory
-//! ([`super::super::demand::Demand::cordon`]), and runs the program
+//! The emptying is not the node's own carry. It runs the program
 //! with the machine left, one machine to land on ([`landings`]) and
 //! every session: the program asks each session's carry of this
 //! node, passes over one in a turn or one the person is at, and
@@ -28,9 +27,10 @@
 //! the machine is then judged at each look as any the node would
 //! stop, and stopped once nothing is there ([`Emptied`]): a session
 //! passed over, or a path the program says stayed there and may be
-//! needed ([`stayed`]), leaves it up and lifts the cordon, and so
-//! does a program that ends any other way. Any doubt leaves the
-//! machine up.
+//! needed ([`stayed`]), leaves it up, and so does a program that
+//! ends any other way. Any doubt leaves the machine up, and none of
+//! them lifts its cordon: it is emptied again while the watch holds
+//! one fewer, no sooner than twenty minutes on.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -67,9 +67,9 @@ const PATH_LONGEST: usize = 1024;
 pub(super) const EMPTIED_WITHIN: Duration = Duration::from_secs(2 * 60 * 60);
 
 /// How long a machine the program emptied is judged again, look
-/// after look, before the node gives it up and lifts its cordon: an
-/// hour and a half, since a carry the node handed on keeps both its
-/// machines for an hour.
+/// after look, before the node asks its stop no more and empties
+/// it anew: an hour and a half, since a carry the node handed on
+/// keeps both its machines for an hour.
 pub(super) const STOPPED_WITHIN: Duration = Duration::from_secs(90 * 60);
 
 /// How long after its emptying ended a machine is first asked
@@ -96,9 +96,9 @@ const STATE: &str = "empties";
 /// What a path that stayed is named among what keeps a machine up.
 pub(super) const STAYED_KEEPS: &str = "stayed";
 
-/// Why the node keeps work off a machine it empties, as the cordon
-/// and each carry say it.
-const WHY: &str = "its maker's node empties it to stop it";
+/// Why the node turns new work from a machine it empties, as the
+/// cordon and each carry say it.
+pub(super) const WHY: &str = "its maker's node empties it to stop it";
 
 /// How much of its processors a machine may spend and still be
 /// landed on: half, past which the program lands nothing there.
@@ -244,7 +244,7 @@ pub(super) fn stayed(folder: &Path, machine: &str) -> io::Result<usize> {
 /// The machines the program emptied that the node has yet to stop,
 /// each with what the arming file said of it and when it was
 /// emptied, in memory alone: a node that starts again has forgotten
-/// them with their cordons, and its watch names each anew.
+/// them with its cordons, and its watch names each anew.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Emptied(Arc<Mutex<BTreeMap<String, Instant>>>);
 
@@ -281,7 +281,7 @@ impl Emptied {
     /// Lets go, as of `now`, each machine kept that the node may stop
     /// no more, every one where it `may` stop none, and each emptied
     /// [`STOPPED_WITHIN`] ago or longer, answering their names: the
-    /// machines whose cordon is to be lifted.
+    /// machines it asks to stop no more.
     pub(super) fn lapsed(&self, may: Option<&May>, now: Instant) -> Vec<String> {
         let mut kept = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         let lapses = |machine: &String, emptied: &Instant| {
@@ -322,7 +322,7 @@ pub(super) enum Moved {
 
 impl Moved {
     /// What the node's log is told of `machine`'s emptying.
-    fn said(&self, machine: &str) -> String {
+    pub(super) fn said(&self, machine: &str) -> String {
         match self {
             Self::Emptied => format!(
                 "emptied {machine} by its look: the program moved or passed over each \
@@ -404,7 +404,7 @@ async fn run(
 
 /// A line of the day's file in `folder`, said `at`, kept as a look's
 /// is, and the node's log told where it isn't.
-async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
+pub(super) async fn kept(folder: PathBuf, at: String, line: serde_json::Value) {
     let kept = tokio::task::spawn_blocking(move || keep_as(&folder, &at, &line))
         .await
         .map_err(|error| error.to_string())
@@ -483,21 +483,29 @@ pub(super) struct Asked {
 
 impl<S: Store> Shared<S> {
     /// What a node that is armed no more lets go of: each machine it
-    /// emptied and has yet to stop takes work again.
+    /// emptied and has yet to stop, and each it cordons, which takes
+    /// work as any machine again and which its machine's record
+    /// says no more.
     pub(super) fn acts_no_more(&self, hands: &Hands) {
         self.stops_starts.arm(false);
-        for machine in hands.emptied.lapsed(None, Instant::now()) {
+        hands.emptied.lapsed(None, Instant::now());
+        for machine in self.demand.cordoned() {
             self.demand.uncordon(&machine);
-            said!("keeps work off {machine} no longer: it emptied it and is armed no more");
+            said!(
+                "cordons {machine} no longer, so it takes work as any machine again: this \
+                 node is armed no more"
+            );
         }
+        self.stops_starts.cordon(Vec::new());
     }
 
     /// The acts of one look of an armed node, by its `line`, on the
     /// machines it `may` stop: a machine it emptied is asked stopped
     /// before one its watch would stop, one asking at a time; and a
-    /// machine its watch would empty is emptied onto the first of
-    /// `lands` that is another, where root's file says how, one
-    /// emptying at a time. Each is begun here and ends by itself,
+    /// machine its watch would empty is cordoned, and emptied at a
+    /// later look onto the first of `lands` that is another, where
+    /// root's file says how, one emptying at a time
+    /// ([`Self::cordons_by`]). Each is begun here and ends by itself,
     /// its line kept in `folder`.
     pub(super) async fn acts_by(
         &self,
@@ -510,14 +518,11 @@ impl<S: Store> Shared<S> {
         self.stops_starts.arm(true);
         let now = Instant::now();
         for machine in hands.emptied.lapsed(Some(may), now) {
-            self.demand.uncordon(&machine);
-            said!("keeps work off {machine} no longer: it emptied it and didn't come to stop it");
-        }
-        if !line.acts {
-            return;
+            said!("asks no more to stop {machine}, which it emptied and didn't come to stop");
         }
         let outside = |machine: &str| may.get(machine).cloned().flatten();
         let waiting = (hands.emptied.waiting(may, now).into_iter())
+            .filter(|_| line.acts)
             .find(|one| hands.stopping.begin(one, now));
         if let Some(machine) = waiting {
             let asked = (machine.clone(), outside(&machine));
@@ -531,28 +536,25 @@ impl<S: Store> Shared<S> {
             let stopping = hands.stopping.clone();
             tokio::spawn((self.clone()).asks_stop(asked, stopping, folder.to_owned()));
         }
-        let Some(machine) = acts::due_to(line, may, Act::Empty) else {
-            return;
+        let empties =
+            !self.demand.cordoned().is_empty() || acts::due_to(line, may, Act::Empty).is_some();
+        let with = if line.acts && empties {
+            let read = tokio::task::spawn_blocking(|| emptying(Path::new(EMPTIES_AT)))
+                .await
+                .unwrap_or_else(|error| Emptying::Untaken(error.to_string()));
+            let (with, said) = hands.with(read, self.scratch.as_deref());
+            if let Some(said) = said {
+                said!("{said}");
+            }
+            with
+        } else {
+            None
         };
-        let read = tokio::task::spawn_blocking(|| emptying(Path::new(EMPTIES_AT)))
-            .await
-            .unwrap_or_else(|error| Emptying::Untaken(error.to_string()));
-        let (with, said) = hands.with(read, self.scratch.as_deref());
-        if let Some(said) = said {
-            said!("{said}");
+        let asked = (self.cordons_by(line, may, (lands, with), hands, folder)).await;
+        if let Some(asked) = asked {
+            let held = (hands.emptying.clone(), hands.emptied.clone());
+            tokio::spawn((self.clone()).asks_empty(asked, held, folder.to_owned()));
         }
-        let Some(with) = with.filter(|_| hands.emptying.begin(machine, now)) else {
-            return;
-        };
-        said!("empties {machine}, which its look would empty and root armed it for");
-        let asked = Asked {
-            machine: machine.to_owned(),
-            outside: outside(machine),
-            with,
-            to: lands.iter().find(|one| *one != machine).cloned(),
-        };
-        let held = (hands.emptying.clone(), hands.emptied.clone());
-        tokio::spawn((self.clone()).asks_empty(asked, held, folder.to_owned()));
     }
 
     /// Asks `machine`'s provider to stop it as any machine is
@@ -575,8 +577,8 @@ impl<S: Store> Shared<S> {
     }
 
     /// Empties the machine `asked` names: judged this node's to
-    /// stop, cordoned, and its sessions moved by the program, whose
-    /// state is kept under `folder`. As the program is begun a line
+    /// stop, and its sessions moved by the program, whose state is
+    /// kept under `folder`. As the program is begun a line
     /// of the day's file there says so, since it may run for hours
     /// and its end is kept only as it ends.
     async fn empties(&self, asked: &Asked, folder: &Path) -> Moved {
@@ -587,7 +589,6 @@ impl<S: Store> Shared<S> {
         let Some(to) = asked.to.as_deref() else {
             return Moved::NoLanding;
         };
-        self.demand.cordon(machine, WHY);
         let at = Timestamp::now().to_string();
         let line = serde_json::json!({
             "at": at,
@@ -606,9 +607,9 @@ impl<S: Store> Shared<S> {
 
     /// One emptying, begun by a look: made, its end told the node's
     /// log and kept as a line of the day's file in `folder`, the
-    /// machine kept in `emptied` where the program ended well and
-    /// its cordon lifted where it didn't, and its end laid in
-    /// `emptying` so the next may begin.
+    /// machine kept in `emptied` where the program ended well, and
+    /// its end laid in `emptying` so the next may begin. However it
+    /// ends, the machine's cordon stays as it was.
     pub(super) async fn asks_empty(
         self,
         asked: Asked,
@@ -619,8 +620,6 @@ impl<S: Store> Shared<S> {
         emptying.end(&asked.machine, Instant::now());
         if ended == Moved::Emptied {
             emptied.add(&asked.machine, Instant::now());
-        } else {
-            self.demand.uncordon(&asked.machine);
         }
         said!("{}", ended.said(&asked.machine));
         let at = Timestamp::now().to_string();
@@ -637,8 +636,9 @@ impl<S: Store> Shared<S> {
 
     /// One asking to stop `machine`, which the program emptied:
     /// made as any asking is, its end told and kept as one's is, and
-    /// the machine let go of `emptied`, its cordon lifted, unless
-    /// all that keeps it up passes of itself ([`PASSES`]).
+    /// the machine let go of `emptied` unless all that keeps it up
+    /// passes of itself ([`PASSES`]). Its cordon is lifted only
+    /// where it is stopped.
     pub(super) async fn stops_emptied(
         self,
         (machine, outside): (String, Option<Outside>),
@@ -654,6 +654,8 @@ impl<S: Store> Shared<S> {
             if keeps.iter().all(|one| PASSES.contains(&one.as_str())));
         if !waits {
             emptied.forget(&machine);
+        }
+        if ended == Ended::Stopped {
             self.demand.uncordon(&machine);
         }
         said!("{}", ended.said(&machine));

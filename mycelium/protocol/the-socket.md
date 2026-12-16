@@ -2147,8 +2147,21 @@ and met anew at its return. A
 node sees it only of a machine its own
 link reaches, since a machine's record is written by the end of the
 link with that machine and passed on by no third; so two such nodes
-with no link between them both act. One that names no instant is
-read as none said, and the reader's log is told,
+with no link between them both act. Beside `looked`, a node armed
+to empty machines says `cordons`, the names of the machines it
+means to empty, eight at the most and left out where there is
+none. A node that hears it gives a machine named there the taint
+`cordoned`, `prefer_not`, as it weighs the others of its realm,
+only where that machine's own record says under `made_by` that the
+sayer made it, a link spoke of the sayer since the hearing node
+began, and that node saw the sayer's `looked` change inside 180 s;
+so the word of a node that looks no more lapses three minutes on.
+It gives none to a machine that declares nothing, nor a second to
+one it gives the mark already. A name that is no text, or could be
+no machine's, is passed over, a reader takes eight, and a node
+from before the key reads `looked` and passes the rest over. One
+that names no instant is
+read as none said, whatever it cordons, and the reader's log is told,
 `accelerators` (each a `kind`, `gpu` or
 `npu`, and its `driver`; one of a kind a reader doesn't know is left
 out of what it reads, and a word that is no list, or a list holding
@@ -4235,7 +4248,9 @@ a node that reads it. A part's shape widens only once every node
 reads the wider one: a node of this build or later reading only the
 narrower reads the wider part strictly, so the machine is past it as
 above, while an older node reads it as its own build did. A machine
-carrying the taint `cordoned`, `prefer_not`, is one being emptied.
+carrying the taint `cordoned`, `prefer_not`, is one being emptied,
+or one its maker's node means to empty once it has no heavy run in
+hand.
 Besides weighing as any such taint does, the key orders machines
 ahead of headroom: of machines ranked alike by all above, meeting the
 same preferences and with kits as new, one cordoned goes after every
@@ -4261,13 +4276,18 @@ what was lent with it may be reached from no cloud machine. Work
 tolerating `cordoned` ranks it as any machine and stays where it was
 asked.
 The mark is advice to placement and no guard. A machine says it of
-itself among what it declares, or its maker's marks give it on the
-node that holds them and no other, so two nodes may order one
-machine differently; it holds nothing against a machine that
-misreports its kit, reach or room; and whoever may write what a
-machine declares of itself, or the marks its maker's node holds for
-it, turns new work from that machine while others fit, and eased
-sessions from it whether others fit or not. A maker's mark has no
+itself among what it declares, its maker's marks give it on the
+node that holds them and no other, or its maker's node says that
+it cordons it (`cordons` of `stops_and_starts`, above) and each
+node that believes that word gives it; so two nodes may order one
+machine differently, and the machine's own node, which reads no
+such word of itself, orders it as any. It holds nothing against a
+machine that misreports its kit, reach or room; and whoever may
+write what a machine declares of itself, the marks its maker's
+node holds for it, or the record of the machine it names as its
+maker, turns new work from that machine while others fit, and
+eased sessions from it whether others fit or not. A maker's mark
+has no
 time of its own to lapse at. One a make's line gives is held while
 its machine is booked: a node started again reads it again from
 its book of makes, and it goes when the machine is let go. One

@@ -54,7 +54,7 @@ impl Cordons {
         for (machine, why) in kept.iter() {
             tainted.entry(machine.clone()).or_default().push(Taint {
                 key: CORDONED.to_owned(),
-                effect: Effect::Never,
+                effect: Effect::PreferNot,
                 why: why.clone(),
             });
         }

@@ -325,8 +325,11 @@ impl Looking {
         let unknown_more = unknown.len().saturating_sub(NAMED_AT_MOST);
         unknown.truncate(NAMED_AT_MOST);
         self.watch.hold(&mut reading);
-        // A stand-in: no verdict is read as a turn yet.
-        let turned = matches!(None, Some(Verdict::OneMore | Verdict::AsIs));
+        let held = reading.pack.as_ref().and_then(|pack| pack.held.as_ref());
+        let turned = matches!(
+            held.and_then(|held| held.verdict),
+            Some(Verdict::OneMore | Verdict::AsIs)
+        );
         let line = Line {
             at: reading.at,
             machine: own.to_owned(),

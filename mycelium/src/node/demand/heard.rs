@@ -69,8 +69,39 @@ impl Heard {
         now: Instant,
         tainted: &mut Tainted,
     ) {
-        // A stand-in: no word is believed yet.
-        let _ = (&self.0, machines, &spoke, now, tainted, HEARD_WITHIN);
+        let mut met = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut before = std::mem::take(&mut *met);
+        for sayer in machines {
+            let Some(said) = &sayer.stops_and_starts else {
+                continue;
+            };
+            let changed = match before.remove(&sayer.name) {
+                Some(seen) if seen.looked == said.looked => seen.changed,
+                Some(_) => Some(now),
+                None => None,
+            };
+            let looked = said.looked;
+            met.insert(sayer.name.clone(), Met { looked, changed });
+            let looks = changed.is_some_and(|at| now.saturating_duration_since(at) < HEARD_WITHIN);
+            if !looks || said.cordons.is_empty() || !spoke(&sayer.name) {
+                continue;
+            }
+            let cordoned = |one: &&facts::Machine| {
+                said.cordons.contains(&one.name)
+                    && one.made_by.as_deref() == Some(sayer.name.as_str())
+                    && one.declared.is_some()
+            };
+            for one in machines.iter().filter(cordoned) {
+                let taints = tainted.entry(one.name.clone()).or_default();
+                if !taints.iter().any(|taint| taint.key == CORDONED) {
+                    taints.push(Taint {
+                        key: CORDONED.to_owned(),
+                        effect: Effect::PreferNot,
+                        why: format!("{}'s node, which made it, empties it", sayer.name),
+                    });
+                }
+            }
+        }
     }
 }
 

@@ -106,9 +106,13 @@ impl StopsAndStarts {
 /// could be no name is passed over, so a record passes on no words
 /// a machine chose but a name.
 fn cordons_said(said: &serde_json::Value) -> Vec<String> {
-    // A stand-in: none is read yet.
-    let _ = (said, names_a_machine(""));
-    Vec::new()
+    let named = said.get("cordons").and_then(serde_json::Value::as_array);
+    (named.into_iter().flatten())
+        .filter_map(serde_json::Value::as_str)
+        .filter(|name| names_a_machine(name))
+        .take(CORDONS_MOST)
+        .map(str::to_owned)
+        .collect()
 }
 
 /// The word as its record says it: when it looked under one key,
