@@ -1,0 +1,7 @@
+{
+	"name": "GATE_SAID_KEPT_DAYS",
+	"where": "scripts/gate-here.sh",
+	"number": 7,
+	"unit": "d",
+	"why": "The longest a check's log lies while a branch of its origin still names its commit unmerged: a refusal that old was judged against a main long gone, and asking again writes the file anew."
+}
