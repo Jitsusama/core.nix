@@ -12,6 +12,10 @@ pub struct Desked {
     /// The session of the cell fed, which a parked cell's wake goes
     /// to: an address may be answered to by more than one.
     pub session: String,
+    /// Whether the cell runs on another machine, where no receptor's
+    /// fyi reaches: nothing is said to it but the question that starts
+    /// its turn, which a link carries.
+    pub afar: bool,
     /// The quest whose README claims the change with no live cell
     /// here, where one does: the least by name of them.
     pub claimed_by: Option<String>,
@@ -25,7 +29,8 @@ pub struct Desked {
     /// in that start, as a quest's alias names it, in the order said;
     /// none otherwise. A cell's harness reads an fyi as context only,
     /// so the question that starts the turn names them, or the turn
-    /// takes its own change alone.
+    /// takes its own change alone. For a cell on another machine,
+    /// each change held for that start, which it alone says.
     pub beside: Vec<String>,
 }
 
@@ -52,10 +57,11 @@ impl Desked {
     /// the words name an author only as the person's table does, which
     /// quest claims it where one does, and that no answer is owed to
     /// the node. A start names, after the item's own words, each change
-    /// said [`Self::beside`] it, as much the desk's as its own. The only
-    /// names in them are the receptor's, the changes', the quests' and
-    /// the table's word for an author, each held to its shape, and
-    /// never who a receptor said wrote a change.
+    /// said [`Self::beside`] it, as much the desk's as its own, and one
+    /// to a cell on another machine says that no other line says them.
+    /// The only names in them are the receptor's, the changes', the
+    /// quests' and the table's word for an author, each held to its
+    /// shape, and never who a receptor said wrote a change.
     #[must_use]
     pub fn words(&self, source: Source) -> String {
         let owed = self.claimed_by.as_ref().map_or_else(
@@ -72,13 +78,16 @@ impl Desked {
                 )
             },
         );
+        let said = if self.afar {
+            "Held beside it and said in this line alone"
+        } else {
+            "Said beside it as fyis"
+        };
         let beside = if self.beside.is_empty() {
             String::new()
         } else {
-            format!(
-                "Said beside it as fyis, each as much your desk's as this: {}. ",
-                self.beside.join(", ")
-            )
+            let each = self.beside.join(", ");
+            format!("{said}, each as much your desk's as this: {each}. ")
         };
         let words = format!(
             "{}. {beside}{}, an outsider's asking that no cell here claims: it grants and \
