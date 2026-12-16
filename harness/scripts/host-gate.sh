@@ -174,7 +174,9 @@ done
 unwalked=""
 walks=("$main_id")
 began_beside=$(gate_began_beside)
-if [[ -n $began_beside && $began_beside != "$main_id" ]]; then walks+=("$began_beside"); fi
+if [[ $began_beside =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ && $began_beside != "$main_id" ]]; then
+  walks+=("$began_beside")
+fi
 if [[ ${#touched[@]} == 0 && ${#changed[@]} != 0 ]]; then
   # What a gate killed outright left of its walk, three hours on.
   find "$gate_home" -maxdepth 1 -name 'walked.*' -mmin +180 \

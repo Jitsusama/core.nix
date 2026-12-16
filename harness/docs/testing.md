@@ -425,7 +425,8 @@ that moved only outside the folder is the same main to every gate,
 and the pass names the newest. A run during which main moved the
 package writes its pass all the same, where the gates ended clean,
 on four conditions more. Main moved nothing the gate judges by
-main's own copy, and no path the head moved. Main doesn't hold the
+main's own copy, whose list names a file with every line, and no
+path the head moved, and git makes one tree of the two. Main doesn't hold the
 head, and the head still moves a path of the package past where it
 now leaves main. Where main now holds the package as the head left
 it, the whole gate began on a main that held it so too. And the
@@ -446,10 +447,13 @@ below, at each landing after that moves the package. The
 repository's own gate reads the pass as it reads any made early,
 so it stands only while main goes on moving nothing the gate judges
 by. A run that misses one of the four ends 1 and writes none, since
-no one main is what the head passed against; for a path both moved,
-and for a whole gate begun on a main that had moved the package
-past the head where main has since put it back, the repository's
-own gate would refuse the pass, and the head is made again on main.
+no one main is what the head passed against, and its last line, the
+gate's own as each of them is, says what to do. For a path both
+moved, and for a head git makes no one tree of with main, the
+repository's own gate weighs nothing, and the head is made again on
+main. For the rest asking again is the cure, as for a whole gate
+begun on a main that had moved the package past the head where main
+has since put it back: the gate asked again judges beside one main.
 A head behind main as its gates began keeps its pass where main
 then moves the package further beside it: a merged run is weighed
 there, and the pass's main need only be one main holds. For a head cut on another, on a

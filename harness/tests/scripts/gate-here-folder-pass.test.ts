@@ -150,6 +150,9 @@ function folderPass(PKG: string): void {
 	const refusal = (sha: string, before: string): string =>
 		`host-gate: ${sha} passed, but origin's main moved under ${PKG} while the gates ran (the folder as ${before} when the whole gate began, and as `;
 
+	/** What a refusal closes with where asking again would leave no pass the repository's own gate takes. */
+	const REBASE = `host-gate: origin's main moved a path of ${PKG} the commit moved too, or one git can't merge with it, which no merged run weighs. Rebase the branch on origin/main, push, and ask of the new head.`;
+
 	/** What a gate says of a pass that stands though main moved to `main`, and only to what `sha` holds. */
 	const standsOnWhatLanded = (main: string, sha: string): string =>
 		`host-gate: origin's main moved under ${PKG} while the gates ran, to ${main}, and only to what ${sha} holds there, so its pass is against the main the whole gate began on.\nhost-gate: that pass stands at the repository's own gate only while origin's main has moved nothing the gate judges by since the whole gate began.\n`;
@@ -357,6 +360,11 @@ function folderPass(PKG: string): void {
 			"# Nothing is judged by main's own copy.\n",
 			undefined,
 		],
+		[
+			"keeps a list of what its gate judges by with a line that names no file it holds",
+			`${PKG}/scripts/**\n${PKG}/lists/**\n`,
+			undefined,
+		],
 	])(
 		"ends 1, writing none, where main moved the package to what the head holds and %s",
 		async (_, list, landing) => {
@@ -523,6 +531,8 @@ function folderPass(PKG: string): void {
 
 		expect(answered.code, answered.said).toBe(1);
 		expect(answered.said).toContain(refusal(sha, before));
+		expect(answered.said).toContain("host-gate: ask again: ");
+		expect(answered.said).not.toContain(REBASE);
 		expect(existsSync(out), "a folder made for the pass").toBe(false);
 	});
 
@@ -569,17 +579,54 @@ function folderPass(PKG: string): void {
 	);
 
 	// For a path both moved the repository's own gate weighs nothing,
-	// merged run or none, and the head is made again on main: here the
-	// two wrote the file apart, so git can't merge them either, which
-	// only the first gate, long past, would have said.
-	it("ends 1, writing none and saying the head is made again on main, where origin's main moved, after the whole gate began, a path the head moved too", async () => {
+	// merged run or none, and for a head git can't merge it makes no
+	// tree to weigh: a file of the head's under a folder's name, where
+	// main put a file of that name, shares no path with it and merges
+	// no better. Only the first gate, long past, would have said
+	// either, and a kept run's result keeps a gate's own lines alone.
+	it.each([
+		["a path the head moved too", "lib/apart.ts", "lib/apart.ts"],
+		[
+			"a file by the name of a folder the head put a file in",
+			"lib/taken/in.ts",
+			"lib/taken",
+		],
+	])(
+		"ends 1, writing none and saying the head is made again on main, where origin's main moved, after the whole gate began, %s",
+		async (_, heads, mains) => {
+			const on = await machine();
+			const first = await packaged(on, LISTED);
+			const sha = await moved(on, `${PKG}/${heads}`);
+			const out = join(folder(made, "out"), "pass");
+			const gates = gatesReading(PKG);
+			const before = await began(on, gates.lent, sha);
+			await mainMoves(on, `${PKG}/${mains}`);
+
+			const answered = await answer(on, gates.host, sha, undefined, {
+				HARNESS_GATE_OUT: out,
+				HARNESS_GATE_WHOLE: `${sha} ${before} ${first}`,
+				HARNESS_GATE_HELD: "nothing",
+			});
+
+			expect(answered.code, answered.said).toBe(1);
+			expect(answered.said).toContain(refusal(sha, before));
+			expect(answered.said).toContain(REBASE);
+			expect(answered.said).not.toContain("ask again: ");
+			expect(existsSync(out), "a folder made for the pass").toBe(false);
+		},
+	);
+
+	// Git says a name holding a newline in quotes, which is no line to
+	// ask main by: such a head is left no pass, and asking again, on
+	// the main of now, leaves one.
+	it("ends 1, writing none and saying to ask again, where origin's main moved the package beside a head that moved a file whose name holds a newline", async () => {
 		const on = await machine();
 		const first = await packaged(on, LISTED);
-		const sha = await moved(on, `${PKG}/lib/apart.ts`);
+		const sha = await moved(on, `${PKG}/lib/two\nlines.ts`);
 		const out = join(folder(made, "out"), "pass");
 		const gates = gatesReading(PKG);
 		const before = await began(on, gates.lent, sha);
-		await mainMoves(on, `${PKG}/lib/apart.ts`);
+		await mainMoves(on, `${PKG}/lib/other.ts`);
 
 		const answered = await answer(on, gates.host, sha, undefined, {
 			HARNESS_GATE_OUT: out,
@@ -589,10 +636,8 @@ function folderPass(PKG: string): void {
 
 		expect(answered.code, answered.said).toBe(1);
 		expect(answered.said).toContain(refusal(sha, before));
-		expect(answered.said).toContain(
-			`It moved a path of ${PKG} the commit moved too, which no gate after the first judged and no merged run weighs, so asking again would leave no pass either. Rebase the branch on origin/main, push, and ask of the new head.`,
-		);
-		expect(answered.said).not.toContain("Ask again: ");
+		expect(answered.said).toContain("host-gate: ask again: ");
+		expect(answered.said).not.toContain(REBASE);
 		expect(existsSync(out), "a folder made for the pass").toBe(false);
 	});
 
@@ -600,19 +645,18 @@ function folderPass(PKG: string): void {
 	// main: a landing that has the host load one module fewer, undone
 	// after, would leave a pass naming the main of before over a module
 	// no host case ran. So the main the whole gate began on is walked
-	// too.
+	// too. The host's program is a judge of main's, so it is a module
+	// the program loads that stops loading the head's.
 	it("runs test:host for a module the host's program loaded on the main the whole gate began on, though origin's main has it load it no longer", async () => {
 		const on = await machine();
-		const first = await packaged(on, { [LIST]: `${PKG}/lists/**\n` });
-		const sha = await moved(on, `${PKG}/lib/loaded.ts`);
+		await packaged(on, { ...LISTED, "lib/deep.ts": "export {};\n" });
+		const loaded = `${PKG}/lib/loaded.ts`;
+		const first = await mainMoves(on, loaded, 'import "./deep.ts";\n');
+		const sha = await moved(on, `${PKG}/lib/deep.ts`);
 		const out = join(folder(made, "out"), "pass");
 		const gates = gatesReading(PKG);
 		const before = await began(on, gates.lent, sha);
-		const main = await mainMoves(
-			on,
-			`${PKG}/scripts/pi-host.ts`,
-			"export {};\n",
-		);
+		const main = await mainMoves(on, loaded, "export {};\n");
 
 		const answered = await answer(on, gates.host, sha, undefined, {
 			HARNESS_GATE_OUT: out,
@@ -669,7 +713,7 @@ function folderPass(PKG: string): void {
 		expect(answered.said).toContain(refusal(sha, before));
 		expect(answered.said).toContain(` at ${main} now), so no one main`);
 		expect(answered.said).toContain(
-			`Ask again: HARNESS_GATE_OUT=FOLDER bash ${gates.whole} ${sha}`,
+			`host-gate: ask again: HARNESS_GATE_OUT=FOLDER bash ${gates.whole} ${sha}`,
 		);
 		expect(existsSync(out), "a folder made for the pass").toBe(false);
 	});
