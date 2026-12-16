@@ -138,10 +138,12 @@ export function loneSudo(command: string): string[] | undefined {
 
 /**
  * What a call that begins with sudo and isn't a lone call is told, where
- * the machine's image lets sudo out of the fence.
+ * the machine's image lets sudo out of the fence: short, and ending on
+ * the way, since a session reads it in the middle of its work. Why only
+ * a lone call goes out is said once, at the top of this file.
  */
 export const SUDO_ALONE =
-	"This machine lets a sudo call out of the agent fence only when it is alone: `sudo` and its words, plain or quoted, with no pipe, redirect, second command, expansion, glob or second line, since whatever else the call held would run outside the fence too. Inside the fence sudo can't become root. Say the whole of it to sudo as one call, `sudo sh -c '...'` with the rest inside the single quotes, or write the steps to a script under $TMPDIR and run `sudo bash <script>`.";
+	"Only a `sudo` call on its own runs outside the fence here: no pipe, redirect, second command, expansion or second line. Say the whole of it as `sudo sh -c '...'`, or write a script under $TMPDIR and run `sudo bash <script>`.";
 
 /**
  * How a command that begins with sudo runs where `road` lets it out:
