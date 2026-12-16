@@ -20,6 +20,7 @@ import {
 	forgetStrains,
 	heardBy,
 	keepStrain,
+	MOST_FROM_ONE,
 	medianHeard,
 	notOffered,
 	OFFERED_UNDER,
@@ -156,13 +157,45 @@ describe("what a cell was put, weighed against the other cells", () => {
 			live,
 		);
 
-		expect(cell).toEqual({ heard: 0, by: 0, median: 1, cells: 0 });
+		expect(cell).toEqual({ heard: 0, spread: 0, by: 0, median: 1, cells: 0 });
+	});
+
+	it("counts for nobody what a node or the person said, which no cell's address signs", () => {
+		const cell = weighed(
+			[
+				sent("mycelium@osprey", ["@KESTRL"]),
+				sent("person", ["@KESTRL"]),
+				sent("mycelium@osprey", ["@TERN01"]),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toMatchObject({ heard: 0, by: 0, cells: 0 });
+	});
+
+	it("counts toward the bar no more of one sender's lines than a funnel's share", () => {
+		const cell = weighed(
+			[
+				...many(200, "OSPREY", "KESTRL"),
+				...many(2, "TERN01", "KESTRL"),
+				...many(MOST_FROM_ONE, "SKIFF1", "KESTRL"),
+			],
+			["KESTRL"],
+			live,
+		);
+
+		expect(cell).toMatchObject({
+			heard: 202 + MOST_FROM_ONE,
+			spread: 2 * MOST_FROM_ONE + 2,
+			by: 3,
+		});
 	});
 });
 
 describe("where a cell stands overloaded", () => {
-	const at = (heard: number, median: number, by = OVERLOADED_BY) => ({
-		heard,
+	const at = (spread: number, median: number, by = OVERLOADED_BY) => ({
+		spread,
 		median,
 		by,
 	});
@@ -193,6 +226,10 @@ describe("where a cell stands overloaded", () => {
 			standsOverloaded(at(OVERLOADED_FROM * 3, 1, OVERLOADED_BY - 1)),
 			"three times the floor from one sender too few",
 		).toBe(false);
+	});
+
+	it("takes a funnel's share to be the floor shared among the fewest senders", () => {
+		expect(MOST_FROM_ONE * OVERLOADED_BY).toBe(OVERLOADED_FROM);
 	});
 
 	it("eases only under half the floor", () => {

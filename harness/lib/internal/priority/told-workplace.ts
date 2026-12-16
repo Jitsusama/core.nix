@@ -95,8 +95,7 @@ function warningOf(settled: SettledWorkplace): string | undefined {
 		: `${said.join(" ")} \`quest config\` names the file.`;
 }
 
-const UNREFUSED =
-	"No World build and no elsewhere run is refused on this machine";
+const UNREFUSED = "No World build is refused on this machine";
 const WHOSE = "whether it is the person's own";
 const WHICH = "which projects are timed";
 

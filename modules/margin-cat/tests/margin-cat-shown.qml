@@ -5,6 +5,7 @@
 // modules/margin-cat's scripts beside this file and runs `qml -platform
 // offscreen margin-cat-shown.qml`.
 import QtQuick
+import "MarginCatPaths.js" as Paths
 import "MarginCatShown.js" as Shown
 
 QtObject {
@@ -68,6 +69,54 @@ QtObject {
             ["goes", "climbs", "goes"]);
         expect("with no walk, it went through none",
             [Shown.entered(null, 100), Shown.entered(undefined, 100)], [[], []]);
+        // Her puppy is told where she'll sit and how long till she does.
+        const walk = { to: { x: 704, y: 0 }, ends: 5300.4, beats: visit };
+        expect("as she sets off her plan says her seat to be and the ms till she sits on it",
+            [Shown.bound(walk, 0), Shown.bound(walk, 2000)],
+            [{ x: 704, y: 0, left: 5300 }, { x: 704, y: 0, left: 3300 }]);
+        expect("told of late, she sits that much sooner, as her frames are that far ahead",
+            Shown.bound(Object.assign({ ahead: 150 }, walk), 2000).left, 3150);
+        expect("a plan that's done, one with no seat and no plan at all say nothing",
+            [Shown.bound(walk, 5300.4), Shown.bound({ ends: 900 }, 0), Shown.bound(null, 0)],
+            [null, null, null]);
+        // And the tops her way crosses, for a puppy that follows her in sight
+        // (Joel, 2026-12-16 16:33Z: "the puppy, when moving across windows,
+        // needs to jump like the kitty instead of disappearing and reappearing").
+        const cols = [{ left: 32, right: 704, top: 32 }, { left: 736, right: 1408, top: 32 },
+            { left: 1440, right: 2112, top: 96 }];
+        const cat = { wide: 32, tall: 32, air: 0 };
+        const leg = (kind, from, to, y) => ({ kind, from: { x: from, y: y ?? 0 },
+            to: { x: to, y: y ?? 0 } });
+        const along = [leg("holds", 300, 300), leg("goes", 300, 672), leg("leaps", 672, 736),
+            leg("holds", 736, 736), leg("goes", 736, 1000)];
+        expect("along level tops and over the gap between, her plan says the tops it crosses",
+            Shown.tops({ beats: along }, cols, cat),
+            [{ left: 32, top: 32, width: 672 }, { left: 736, top: 32, width: 672 }]);
+        expect("a climb, a top at another height, a stand over no top and no plan say none",
+            [Shown.tops({ beats: along.concat([leg("climbs", 1000, 1000)]) }, cols, cat),
+                Shown.tops({ beats: [leg("goes", 1300, 1376), { kind: "leaps",
+                    from: { x: 1376, y: 0 }, to: { x: 1440, y: 64 } }] }, cols, cat),
+                Shown.tops({ beats: [leg("goes", 300, 500, 200)] }, cols, cat),
+                Shown.tops(null, cols, cat), Shown.tops({ beats: [] }, cols, cat)],
+            [null, null, null, null, null]);
+        // As her own planner lays a walk over a gap, and one down a column's side.
+        const tiles = [{ left: 16, top: 16, width: 600, height: 768, column: 0 },
+            { left: 632, top: 16, width: 600, height: 376, column: 1 },
+            { left: 632, top: 408, width: 600, height: 376, column: 1 }];
+        const small = { wide: 8, tall: 8, air: 1 };
+        const world = Object.assign({ cell: 1, ratio: 1, across: 1248, height: 800, facing: 1,
+            spring: { damping: 1, stiffness: 1600, epsilon: 0.001 }, now: tiles, pause: 0,
+            cols: Paths.columns(tiles, 0) }, small);
+        const planned = to => Shown.tops(Paths.walk({ x: 300, y: 7 }, to, world),
+            Paths.columns(tiles, 0), small);
+        expect("her planner's walk over a gap says both tops, and one down to a ledge says none",
+            [planned({ x: 900, y: 7 }), planned({ x: 900, y: 399 })],
+            [[{ left: 16, top: 16, width: 600 }, { left: 632, top: 16, width: 600 }], null]);
+        expect("every tile whole on the glass is said, down each stack, and one part off it isn't",
+            Shown.glass(Paths.columns(tiles.concat([
+                { left: 1248, top: 16, width: 600, height: 768, column: 2 }]), 0), 1440),
+            [{ left: 16, top: 16, width: 600 }, { left: 632, top: 16, width: 600 },
+                { left: 632, top: 408, width: 600 }]);
         expect("a play tells the beats it went through beside its frames",
             Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
                 .said.passed, whole);

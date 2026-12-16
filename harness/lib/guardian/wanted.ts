@@ -252,6 +252,12 @@ export interface HeldRow {
 	 * not that no line they typed asks for the act.
 	 */
 	readonly since?: string;
+	/**
+	 * Raise it in place of what the act is held as, inside the half
+	 * day, where its words differ and they have not left it: an act
+	 * whose row must say what the session last said of it.
+	 */
+	readonly replaces?: true;
 }
 
 /**
@@ -376,8 +382,9 @@ function raiseRow(
  * Keep the act `key`, said to the person as `what`, as held for
  * their word since `at`. Answers whether it is newly held, so the
  * caller tells them once: an act asked again while it waits is the
- * same wait, and one that waited half a day is asked anew. With a
- * `row` it is raised as one too, in place of any row it had.
+ * same wait, and one that waited half a day is asked anew, as is one
+ * whose `row` replaces it. With a `row` it is raised as one too, in
+ * place of any row it had.
  */
 export function noteWanted(
 	session: ExtensionContext,
@@ -388,7 +395,9 @@ export function noteWanted(
 ): boolean {
 	const state = wanted(session);
 	const held = state.held.get(key);
-	if (held !== undefined && held.at > at - HELD_FOR_MS) return false;
+	const anew =
+		row?.replaces === true && held?.left !== true && held?.what !== what;
+	if (held !== undefined && held.at > at - HELD_FOR_MS && !anew) return false;
 	held?.lower?.();
 	state.held.set(key, {
 		what,
