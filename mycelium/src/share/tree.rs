@@ -686,6 +686,8 @@ mod tests {
             "JOURNEY.md",
             "harness.log",
             "plans/PLAN-20261026-IZH11J.md",
+            "plans/RHIZ-20261026-IZH11J.md",
+            "plans/RHIZOME-20261026-IZH11J.md",
             "attachments/map.md",
             "plans/notes.md",
             ".quest.lock",
@@ -721,7 +723,8 @@ mod tests {
                 "README.md",
                 "attachments/map.md",
                 "harness.log",
-                "plans/PLAN-20261026-IZH11J.md"
+                "plans/PLAN-20261026-IZH11J.md",
+                "plans/RHIZ-20261026-IZH11J.md"
             ],
             "the record is its README, journey, log, documents and attachments"
         );
