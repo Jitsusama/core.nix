@@ -443,7 +443,9 @@ fn a_sprout_the_command_was_asked_for_says_so_and_one_agents_was_says_no_road() 
     hears_sprouted(&mut opened, Ok(by_command));
     let opens = "its cell opens once it's here";
     let by = "by the command, not through agents";
-    notes(&opened, &["sprouted on kestrel", by, opens]);
+    // The road is the working, said last: it is the part a narrow
+    // row sheds, and what he does next stays.
+    notes(&opened, &["sprouted on kestrel", opens, by]);
     // The daemon is the road it goes by where one listens, and
     // that says nothing more than where it started.
     runs(&mut opened, "Sprout mend it");
@@ -489,6 +491,57 @@ fn a_sprout_s_cell_opens_under_no_selection_or_list_nor_where_he_is_in_it() {
         &opened,
         &["sprouted on kestrel", "its cell opens once it's here"],
     );
+}
+
+#[test]
+fn a_started_cell_that_hasn_t_come_is_counted_then_said_once_and_never_opened_late() {
+    let (mut opened, heard) = on_the_gate_told("sprout-unseen");
+    runs(&mut opened, "Sprout mend it");
+    opened.window.clock = || NOW + 7;
+    hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+    notes(
+        &opened,
+        &["sprouted on kestrel", "its cell opens once it's here"],
+    );
+    // A second on, the note gives way to a count of how long its
+    // cell has been awaited, which no key of his takes down.
+    let second = Duration::from_secs(1);
+    let first = opened.window.awaited.ticks();
+    let first = first.expect("a cell awaited isn't counted on");
+    opened.window.hear(Told::Woke(first)).expect("it hears");
+    let awaited = "sprouted on kestrel \u{b7} its cell isn't here yet \u{b7} 1 s";
+    assert_eq!(under(&opened), awaited, "a second on");
+    let late = first + second * 178;
+    opened.window.hear(Told::Woke(late)).expect("it hears");
+    opened.type_in("jk");
+    let awaited = "sprouted on kestrel \u{b7} its cell isn't here yet \u{b7} 179 s";
+    assert_eq!(under(&opened), awaited, "under his keys");
+    assert_eq!(ends_told(&heard), [""; 0], "a wait said as an end");
+    // At three minutes it is said once that none came, with what
+    // opens it once one does, and it is counted no more.
+    opened.window.clock = || NOW + 187;
+    let bound = first + second * 179;
+    opened.window.hear(Told::Woke(bound)).expect("it hears");
+    let opens = ":e NEARBY opens it once it's here";
+    let none = "no cell after 180 s";
+    notes(&opened, &["sprouted on kestrel", none, opens]);
+    let ticks = opened.window.awaited.ticks();
+    assert_eq!(ticks, None, "still counted on past its bound");
+    let unseen = "MESSAGE=new work asked 187 s before started on kestrel: its cell hasn't come\n\
+         PRIORITY=6\nSYSLOG_IDENTIFIER=portal\nPORTAL_SPROUT_END=unseen\n\
+         PORTAL_SPROUT_SECONDS=187\nPORTAL_SPROUT_MACHINE=kestrel\n";
+    assert_eq!(ends_told(&heard), [unseen], "the journal's entry");
+    opened.type_in("jk");
+    assert_eq!(under(&opened), "", "the row under the line after");
+    // One that comes after that is said by its address and never
+    // opened under him, though he is where he asked it from.
+    opened.window.clock = || NOW + 400;
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+    assert_eq!(opened.asked(), [""; 0], "a late cell opened under him");
+    notes(&opened, &["sprouted NEARBY", ":e NEARBY opens it"]);
+    let said = ("said", "its address is said, nothing moved under him");
+    let told = ends_told(&heard);
+    assert_eq!(told, [came(400, "NEARBY", said)], "said when it came");
 }
 
 /// What the journal was told of how new work ended since it was
