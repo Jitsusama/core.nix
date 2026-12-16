@@ -33,13 +33,21 @@ pub fn evaluated() {
 
 /// Writes the letter that says a run has evaluated to the pipe at
 /// `pipe`, which is opened as it is found and never made: its reader
-/// made it and holds it open, so the opening waits on nobody. A pipe
-/// that can't be written costs the run nothing but its turn held to
-/// its end, which is said.
+/// made it and holds it open, so the opening waits on nobody. What is
+/// there and is no pipe is left unwritten, since the name comes from
+/// this run's starter and a file it names is not this run's to change.
+/// A pipe that can't be written costs the run nothing but its turn held
+/// to its end, which is said.
 fn told(pipe: &Path) {
-    let said = OpenOptions::new()
-        .write(true)
-        .open(pipe)
+    use std::os::unix::fs::FileTypeExt;
+    let said = std::fs::metadata(pipe)
+        .and_then(|found| {
+            if found.file_type().is_fifo() {
+                OpenOptions::new().write(true).open(pipe)
+            } else {
+                Err(std::io::Error::other("it is no pipe"))
+            }
+        })
         .and_then(|mut pipe| pipe.write_all(b"e"));
     if let Err(error) = said {
         eprintln!(
@@ -113,12 +121,27 @@ mod tests {
         let pipe = scratch.join("evaluated");
         told(&pipe);
         assert!(!pipe.exists(), "it made what it was to say so on");
+        // A plain file by that name is none of its own to write.
         std::fs::write(&pipe, "").unwrap();
         told(&pipe);
-        assert_eq!(
-            std::fs::read(&pipe).unwrap(),
-            b"e",
-            "the letter its reader takes"
-        );
+        assert_eq!(std::fs::read(&pipe).unwrap(), b"", "it wrote a file");
+        std::fs::remove_file(&pipe).unwrap();
+        // A pipe its reader holds open both ways, as nix-offload does:
+        // the opening and the letter wait on nobody, and the reader
+        // finds the one letter there.
+        let made = std::process::Command::new("mkfifo")
+            .arg(&*pipe)
+            .status()
+            .unwrap();
+        assert!(made.success(), "the reader's pipe");
+        let mut reader = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&pipe)
+            .unwrap();
+        told(&pipe);
+        let mut letter = [0_u8; 1];
+        std::io::Read::read_exact(&mut reader, &mut letter).unwrap();
+        assert_eq!(&letter, b"e", "the letter its reader takes");
     }
 }

@@ -571,22 +571,10 @@ fn a_run_that_may_move_is_told_a_full_builder_is_full() {
     );
 }
 
-/// Whether `ask` is so within 5 s, as that a turn was had: a child
-/// another test forks holds copies of the turns' files, and their
-/// locks, until it execs, so one given back may stay taken for that
-/// instant.
+/// Whether `ask` is so soon, as that a turn was had, by the one wait
+/// the unit tests share for a lock let go.
 fn given_back(ask: impl Fn() -> bool) -> bool {
-    let until = std::time::Instant::now() + Duration::from_secs(5);
-    loop {
-        if ask() {
-            return true;
-        }
-        if std::time::Instant::now() > until {
-            return false;
-        }
-        // Long enough for a forked child to reach its exec.
-        thread::sleep(Duration::from_millis(50));
-    }
+    crate::testing::soon(ask)
 }
 
 #[test]
