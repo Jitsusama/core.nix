@@ -60,6 +60,7 @@ import {
 	writeSync,
 } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
 import { isRecord } from "../record.ts";
 import type { Handover } from "./handover.ts";
@@ -166,9 +167,7 @@ export function partsNotLaid(handover: Handover): readonly Stayed[] {
 	if (!isRecord(scratch) || scratch.parts === undefined) return [];
 	const { parts } = scratch;
 	if (Array.isArray(parts) && parts.length === 0) return [];
-	const count = Array.isArray(parts) ? parts.length : undefined;
-	const counted =
-		count === undefined ? "parts" : `${count} part${count === 1 ? "" : "s"}`;
+	const counted = Array.isArray(parts) ? count(parts.length, "part") : "parts";
 	const why = `it went in ${counted}, which this machine's harness lays none of`;
 	return [{ path: "./", why }];
 }

@@ -206,7 +206,10 @@ describe("a folder a cache's tag marks, in a scratch a carry packs", () => {
 			"wt-target-2",
 			"z.md",
 		]);
-		expect(existsSync(join(at.scratch, "wt-target-2", "kept.txt"))).toBe(true);
+		expect(
+			existsSync(join(at.scratch, "wt-target-2", "kept.txt")),
+			"a folder whose name only opens as the cache's is laid",
+		).toBe(true);
 	});
 
 	it("still holds an entry of that folder to the archive's bounds", () => {

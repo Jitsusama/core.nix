@@ -35,7 +35,11 @@
  * arrivals and of workers' runs, Go's caches, its note of writes
  * outside the quest's trees, the parts of a carry under `bulk`) is no
  * session's, so it neither goes nor is named; anything else under
- * one of those names stays, and is.
+ * one of those names stays, and is. Under `bulk` nothing is named
+ * whatever it holds, a session's own folder of that name too: on
+ * 16 December 2026 none of 248 scratches on two cloud machines held
+ * one. Whoever takes a carry's parts away there takes files of a
+ * part's own name, never the folder whole.
  *
  * The machine it lands on judges every name again by these rules: the
  * archive is the leaving session's word, and a fenced command can

@@ -23,7 +23,11 @@ scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tagged.ts` for a folder of it that a cache's tag marks,
 left as made again, and the bytes such a folder holds,
 `scratch-keep.ts` for the list a session writes of what it keeps
-of the folders left so,
+of the folders left so (`KEEP`, right in its scratch, read to
+64 KiB and 256 lines, past either of which it keeps nothing; it
+takes a path out of «made again» alone, so a hidden name, a name
+for a secret, a link, a checkout and the harness's own names stay
+whatever it says),
 `above-left.ts`,
 `set-aside.ts`,
 `second-name.ts`,
