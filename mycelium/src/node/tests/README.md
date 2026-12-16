@@ -1995,3 +1995,7 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+
+- `send_read.rs`: a client's `Send` that names no program, written
+  and read in the bytes it always was, and one with a key the node
+  doesn't read answered as one without it.
