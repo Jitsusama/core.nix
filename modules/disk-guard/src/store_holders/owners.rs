@@ -55,7 +55,7 @@ fn of_an_id(part: &str, count: usize) -> bool {
 }
 
 /// Whether `part` is a quest's whole id, as `QEST-20261023-Y2YBTS`, or
-/// the same under `HYPH-`, as a hypha's id is read from 16 Dec 2026.
+/// the same under `HYPH-`, as a hypha's id is minted.
 fn quest(part: &str) -> bool {
     let Some((day, short)) = part
         .strip_prefix("QEST-")
