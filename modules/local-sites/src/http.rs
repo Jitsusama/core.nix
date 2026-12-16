@@ -197,7 +197,13 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
         }
     };
     if let Ok(socket) = tungstenite::accept_hdr(asker.stream, admitted) {
-        let opened = Opened { name, feed, barred };
+        let acting = door.origin();
+        let opened = Opened {
+            name,
+            feed,
+            barred,
+            acting,
+        };
         page::serve(socket, &opened, &server.upstreams);
     }
 }

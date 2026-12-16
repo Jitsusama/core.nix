@@ -92,6 +92,8 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
   });
   const counts = object(record, "counts");
   const standing = standingOf(record, receptor);
+  // A paused cell says so beside however it stands, and one a hold keeps stands as that alone.
+  const paused = !receptor && (record["paused"] === true || record["standing"] === "paused");
   // What a cell out of reach says beside its standing: since when, and whether it had parked.
   const since = text(record, "unreachable_since") ?? null;
   const out = { since, parked: record["parked"] === true };
@@ -111,6 +113,7 @@ function cellOf(record: Fields, address: string, stand: string | undefined): Cel
     cwd: text(record, "cwd") ?? null,
     usage: receptor ? null : usageOf(record),
     ...(standing === "unreached" ? { out } : {}),
+    ...(paused ? { paused } : {}),
   };
 }
 

@@ -15,8 +15,8 @@
 # only to its own pages. Under one name more, live.localhost, it serves
 # the mounts and the feeds alone, never a document or the home, so a page
 # there shares its origin with nothing a session wrote. Only such a page
-# may ask a feed to act, and only an act the feed names (acts); no feed
-# here names one yet. A browser can't say another page's origin, but any
+# may ask a feed to act, and only an act the feed names (acts); the node's
+# feed names six, for the map. A browser can't say another page's origin, but any
 # process on this machine that reaches the port can, so an act is as open
 # as the port is.
 #
@@ -574,8 +574,23 @@ in
       # reads (network-feed-passes-only-what-the-map-reads), never its
       # machines, its builders or its counts. No page reads a message, a
       # question waiting or a hold any more, and none of those is passed.
+      #
+      # The map acts too: from a cell it opens, a session can be paused and
+      # resumed, parked and woken, stopped and closed, as the launcher's
+      # row does each (modules/mycelium/site/acting.ts), and no words can
+      # be said to one yet. Each is the server's own steer, from Joel, for
+      # the address the page names, and only a page on the acting name may
+      # ask it.
       node = {
         socket = "mycelium/${realm}.sock";
+        acts = [
+          "pause"
+          "resume"
+          "park"
+          "wake"
+          "stop"
+          "close"
+        ];
         kinds = {
           forage.fields = [
             "cell"

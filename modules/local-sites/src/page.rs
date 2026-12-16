@@ -53,12 +53,43 @@ const ALREADY: &str = "already asked";
 const UNTAKEN: &str = "the node's socket didn't take the connection in five seconds";
 const SILENT: &str = "the node gave none in five seconds";
 
-/// One page's feed: its name, what it declares, and why its page may not
-/// act, in the words it is refused in, or none where it may (door.rs).
+/// One page's feed: its name, what it declares, why its page may not
+/// act, in the words it is refused in, or none where it may, and the
+/// origin of the pages that may, where the server has one (door.rs).
 pub struct Opened<'a> {
     pub name: &'a str,
     pub feed: &'a Feed,
     pub barred: Option<String>,
+    pub acting: Option<String>,
+}
+
+impl Opened<'_> {
+    /// What the page is answered when it says hello under `id`: the
+    /// feed's kinds, and the acts it may ask now, which are the feed's
+    /// where nothing bars the page and none where something does, so a
+    /// barred page reads as one of a feed that takes none. A page barred
+    /// from a feed that does take acts is told `acting` too, the origin
+    /// that may ask them, so it can go there.
+    fn hello(&self, id: &Value) -> Value {
+        let may = self.barred.is_none();
+        let acts: &[String] = if may { &self.feed.acts } else { &[] };
+        let mut said = json!({
+            "id": id,
+            "version": 1,
+            "domain": "local-sites",
+            "feed": self.name,
+            "kinds": self.feed.kinds.keys().collect::<Vec<_>>(),
+            "acts": acts,
+        });
+        let elsewhere = self
+            .acting
+            .as_ref()
+            .filter(|_| !may && !self.feed.acts.is_empty());
+        if let Some(acting) = elsewhere {
+            said["acting"] = json!(acting);
+        }
+        said
+    }
 }
 
 /// Serves one page's feed until it closes.
@@ -117,13 +148,7 @@ fn asked(
     let (name, feed) = (opened.name, opened.feed);
     match gate::pass(feed, opened.barred.as_deref(), line) {
         Passed::Refused(answer) => Some(answer),
-        Passed::Hello { id } => Some(json!({
-            "id": id,
-            "version": 1,
-            "domain": "local-sites",
-            "feed": name,
-            "kinds": feed.kinds.keys().collect::<Vec<_>>(),
-        })),
+        Passed::Hello { id } => Some(opened.hello(&id)),
         Passed::Unwatch { id } => {
             if let Some((kind, number)) = watches.remove(&id.to_string()) {
                 upstreams.unwatch(name, &kind, number);
