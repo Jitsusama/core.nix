@@ -505,7 +505,7 @@ async fn a_sprout_refused_for_the_id_its_quest_is_made_under_says_one_line_and_n
         let Answer::Refused(refused) = refusal else {
             panic!("it is refused by a code, saying {more}: {refusal:?}");
         };
-        assert_eq!(refused.code, crate::flow::Code::NotACell, "saying {more}");
+        assert_eq!(refused.code, flow::Code::NotACell, "saying {more}");
         assert!(
             refused.why.starts_with(opens),
             "its asker is told why, saying {more}: {}",
