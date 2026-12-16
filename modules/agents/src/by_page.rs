@@ -25,8 +25,16 @@ use crate::asker;
 /// `steer_of`, wants.rs's `answer_of`).
 #[must_use]
 pub fn words(said: &Value) -> bool {
-    let _ = said;
-    false
+    let says = |field: &str| {
+        said[field]
+            .as_str()
+            .is_some_and(|text| !text.trim().is_empty())
+    };
+    match said["ask"].as_str() {
+        Some("talk") => says("text"),
+        Some("answer") => said["value"].as_str().is_none_or(str::is_empty) && says("other"),
+        _ => false,
+    }
 }
 
 /// The surface a page's words are said to the node as pressed on: a
@@ -45,8 +53,23 @@ pub fn on(
     sites: impl FnOnce() -> Result<(), String>,
     journal: impl FnOnce(&'static str, &str),
 ) -> Option<&'static str> {
-    let _ = (said, sites, journal);
-    None
+    if !words(said) {
+        return None;
+    }
+    match sites() {
+        Ok(()) => Some(asker::PAGE),
+        Err(why) => {
+            if why != asker::NOT_THE_SITES && said["keyed"] != Value::Bool(true) {
+                let which = if said["ask"] == "talk" {
+                    "a talk"
+                } else {
+                    "an answer"
+                };
+                journal(which, &why);
+            }
+            None
+        }
+    }
 }
 
 /// What the journal says of words, `which` of a talk and an answer,
@@ -70,8 +93,10 @@ pub fn unmarked(which: &str, why: &str) -> String {
 /// asked: it is handed its session later naming none, as the launcher's
 /// kept answers are.
 #[must_use]
-pub fn answered(answer: Value, surface: Option<&str>) -> Value {
-    let _ = surface;
+pub fn answered(mut answer: Value, surface: Option<&str>) -> Value {
+    if surface == Some(asker::PAGE) && answer.get("kept").is_some() {
+        answer["surface"] = json!(asker::PAGE);
+    }
     answer
 }
 

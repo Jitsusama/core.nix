@@ -127,6 +127,15 @@ pub const PORTAL: &str = "portal";
 /// alone. Said of a talk and of an answer in words only (`by_page.rs`).
 pub const PAGE: &str = "page";
 
+/// The sites' server's unit, whose main process alone is taken for it.
+const SITES_UNIT: &str = "local-sites.service";
+
+/// The slice the sites' server's unit runs in, as its module gives it.
+const SITES_SLICE: &str = "background.slice";
+
+/// The name the sites' server's program goes by.
+const SITES_PROGRAM: &str = "local-sites";
+
 /// What [`the_sites`] says of a connection that isn't the sites'
 /// server's, which any program of the account's may be.
 pub const NOT_THE_SITES: &str = "it didn't come from the sites' server's main process";
@@ -177,8 +186,10 @@ pub fn the_shell(stream: &UnixStream) -> Result<(), String> {
 /// Why: [`NOT_THE_SITES`] where it is another program's, and else what
 /// kept it from being told, as [`the_shell`] says it.
 pub fn the_sites(stream: &UnixStream) -> Result<(), String> {
-    let _ = stream;
-    Err(NOT_THE_SITES.to_owned())
+    proved(stream, |seen, uid| {
+        let sites = is_the_sites(seen, uid, || main_pid_of(SITES_UNIT))?;
+        Ok(sites.then_some(()).ok_or(NOT_THE_SITES))
+    })
 }
 
 /// Whether the process at the other end of `stream` is a portal in a
@@ -339,8 +350,11 @@ pub fn is_the_sites(
     uid: u32,
     main_pid: impl FnOnce() -> io::Result<u32>,
 ) -> io::Result<bool> {
-    let _ = (seen, uid, main_pid);
-    Ok(false)
+    if !(of_the_sites(&seen.cgroup, uid) && the_sites_program(&seen.exe)) {
+        return Ok(false);
+    }
+    // 0 when the unit has no main process, which no peer's pid is.
+    Ok(main_pid()? == seen.pid)
 }
 
 /// How long the account's manager is waited on to name a unit's main
@@ -458,8 +472,7 @@ pub fn of_the_shell(cgroup: &str, uid: u32) -> bool {
 /// server's own unit under account `uid`, held as the shell's is
 /// ([`of_the_shell`]).
 pub fn of_the_sites(cgroup: &str, uid: u32) -> bool {
-    let _ = (cgroup, uid);
-    false
+    in_unit(cgroup, uid, SITES_SLICE, SITES_UNIT)
 }
 
 /// Whether `cgroup` is `unit` itself, in `slice` of account `uid`'s
@@ -492,8 +505,7 @@ pub fn the_portals_program(exe: &str) -> bool {
 /// program by its name, held as the portal's is
 /// ([`the_portals_program`]).
 pub fn the_sites_program(exe: &str) -> bool {
-    let _ = exe;
-    false
+    stores_program(exe) == Some(SITES_PROGRAM)
 }
 
 /// The name of the program `exe` is, where it is a file of the store
