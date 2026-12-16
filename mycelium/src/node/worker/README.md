@@ -27,9 +27,7 @@ What a session does with the hold it runs in:
 
 - `own.rs`, `own/`: name it, end it, name the program it starts
   with next or take that naming back, mark it parked, and read who
-  started it and the record its holder keeps of it. And, of a pi
-  host that asks, who is joined to a conversation it holds
-  (`own/joined.rs`).
+  started it and the record its holder keeps of it.
 - `stands.rs`: a session standing through its program's start-again.
 - `standing.rs`: how sessions stand here, as a worker asks it by
   their ids.
