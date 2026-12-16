@@ -21,8 +21,8 @@ type Said<'a> = (String, Option<&'a str>, Option<&'a str>);
 ///
 /// # Errors
 ///
-/// When it says no words, more than [`WORDS_MOST`] bytes of them, a
-/// cell that is none, a quest that is no id, or more taints or a
+/// When it says no words, more than [`WORDS_MOST`] bytes of them, an
+/// asker, a cell that is none, a quest that is no id, or more taints or a
 /// longer one than a sprout may name ([`keys_refused`]): in the
 /// words its asker hears, of which the log says its line
 /// ([`RefusedAt::said`]).
@@ -54,6 +54,15 @@ fn read<'a>(asked: &'a Sprouting, realm: &str) -> Result<Said<'a>, Refused> {
             realm
         );
         return Err((long, None));
+    }
+    // Who asks here is the hold's to prove, never a key's to say.
+    if asked.asker.is_some() {
+        let said = format!(
+            "a sprout at a worker socket names no asker, since the node here knows who asks \
+             by its hold, so nothing was started: ask again without it, as `mycelium --realm \
+             {realm} sprout -- WORDS`"
+        );
+        return Err((said, None));
     }
     // Told to the lane in a command it runs, so held to a cell's name.
     let from = asked.from.as_deref().map(origin_cell).transpose();

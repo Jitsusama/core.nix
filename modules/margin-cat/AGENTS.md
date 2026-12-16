@@ -1605,8 +1605,8 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   under a fifth of her length"
 - Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15
   degrees on from the one before"
-- Held by `margin-cat-journeys.qml`: "from the floor she climbs the window in view by either
-  edge of the screen"
+- Held by `margin-cat-journeys.qml`: "sprung up from the floor by the screen's edge her paws
+  are to her window"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
 - Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from

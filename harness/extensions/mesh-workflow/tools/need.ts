@@ -339,9 +339,21 @@ export async function needRead(
 			true,
 		);
 	}
+	// One shared word is what sends a need to a cell that doesn't hold it
+	// (116 of the 218 needs one machine found a cell for on 16 December
+	// 2026 were found so), and a record holds a need only where one
+	// passage says two of its things. So where one word alone found the
+	// cell and other words of the need found nobody, the asker also
+	// hears what the records hold, last, as a lost need's asker does.
+	const byOneWord = (found.by ?? []).length === 1 && unworked.length > 0;
+	const records = byOneWord ? await recorded() : "";
+	const alsoRecorded =
+		records === ""
+			? ""
+			: ` One word alone found that cell, so it may not hold this.${records}`;
 	return {
 		to: [found.fit, named.to].filter((one) => one !== "").join(", "),
-		note: `The need, about ${about}, went to ${found.fit}, which works on it; it was found along ${found.path.join(", then ")}.${unasked("sent")}${ended} ${SENT_ON_IF_NOT_ITS} ${NEED_GRANTS_NOTHING}`,
+		note: `The need, about ${about}, went to ${found.fit}, which works on it; it was found along ${found.path.join(", then ")}.${unasked("sent")}${ended} ${SENT_ON_IF_NOT_ITS} ${NEED_GRANTS_NOTHING}${alsoRecorded}`,
 		// Said in the words routing reads, each one word, so the cell's
 		// answer sends it on about the same; a text's are those kept.
 		need: {

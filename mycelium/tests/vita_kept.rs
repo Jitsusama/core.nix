@@ -313,6 +313,7 @@ fn kept(realm: &str, at: &str, well: &Value, unread: &[&str], took: u64, served:
     for group in [
         "cells",
         "ended",
+        "necromass",
         "questions",
         "needs",
         "overloaded",
@@ -405,7 +406,7 @@ fn a_day_is_counted_from_the_lines_kept_of_it() {
             "counted": {"slowest_ms": 4000, "past_bound": 2, "bound_ms": 2000},
             "served": {"slowest_ms": 2100, "past_bound": 1, "bound_ms": 2000, "unread": 2,
                        "stale": 1},
-            "numbers": {"of": 9, "read": 6, "unread": ["needs", "overloaded", "receptors"]},
+            "numbers": {"of": 10, "read": 7, "unread": ["needs", "overloaded", "receptors"]},
         }),
         "its own realm's lines of that day alone"
     );
@@ -445,6 +446,6 @@ fn a_person_reads_a_day_on_a_row_for_each_thing_counted() {
          counted    slowest 4 s · 2 past 2 s\n\
          served     slowest 2 s 100 ms · 1 past 2 s · 1 not the count last kept · \
          2 not served\n\
-         numbers    6 of 9 read · not read: needs, overload, receptors\n"
+         numbers    7 of 10 read · not read: needs, overload, receptors\n"
     );
 }

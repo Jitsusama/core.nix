@@ -3,6 +3,7 @@
 //! this node knows of it laid beside.
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use super::{Shared, json_of, millis_at, standing};
 use crate::daemon;
@@ -13,8 +14,9 @@ use crate::store::Store;
 /// the same says the same.
 #[derive(PartialEq)]
 pub(super) struct Shown {
-    /// The session, as its presence says it.
-    session: Session,
+    /// The session, as its presence says it: the one the node holds,
+    /// so one that stands is known for the same with none of it read.
+    session: Arc<Session>,
     /// When it was heard: now, where its time reads as none, so such a
     /// record is made again at each ask, as it always was.
     heard: i64,
@@ -38,7 +40,7 @@ fn session_record(shown: &Shown) -> (String, serde_json::Value) {
     #[cfg(test)]
     super::SESSIONS_MADE.set(super::SESSIONS_MADE.get() + 1);
     let kind = "session";
-    let mut fields = json_of(&shown.session);
+    let mut fields = json_of(&*shown.session);
     if let Some(fields) = fields.as_object_mut() {
         fields.insert("here".to_owned(), shown.here.into());
         if let Some(stands) = shown.standing {
@@ -69,7 +71,7 @@ impl<S: Store> Shared<S> {
     /// made.
     pub(super) fn session_records(&self) -> BTreeMap<String, daemon::Record> {
         let parked = self.parks_here();
-        let sessions = self.lock().state.sessions();
+        let sessions = self.lock().state.shared_sessions();
         let shown: Vec<(String, Shown)> = sessions
             .into_iter()
             .map(|session| {
