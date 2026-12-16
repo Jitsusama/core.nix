@@ -108,6 +108,7 @@ describe("the reply after the person wrote", () => {
 			{
 				raised: () => undefined,
 				endedByWord: () => undefined,
+				written: () => false,
 				standing: () => undefined,
 			} as never,
 			() => false,

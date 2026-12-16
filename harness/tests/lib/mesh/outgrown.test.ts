@@ -37,6 +37,8 @@ const calm: Outgrowth = {
 	planUnchecked: 0,
 	liveUnder: 0,
 	started: 0,
+	sought: 0,
+	soughtBy: 0,
 };
 
 const counted = (over: Partial<Outgrowth>): Outgrowth => ({ ...calm, ...over });
@@ -84,10 +86,33 @@ describe("the signs that a session's work has outgrown it", () => {
 		expect(signsOf(counted({ liveUnder }))).toEqual(signs);
 	});
 
+	// A desk that answers each ask as it comes has no question waiting
+	// and is a funnel all the same: what it spends is its turns.
+	it.each([
+		["fifteen from five cells", 15, 5, ["sought"]],
+		["forty from nine cells", 40, 9, ["sought"]],
+		["fifteen from four cells", 15, 4, []],
+		["fourteen from nine cells", 14, 9, []],
+		["a count the mesh did not give", undefined, undefined, []],
+	])(
+		"reads questions and findings put to it in the hour, %s",
+		(_what, sought, soughtBy, signs) => {
+			expect(signsOf(counted({ sought, soughtBy }))).toEqual(signs);
+		},
+	);
+
 	it("names each sign that holds, in one order", () => {
 		expect(
-			signsOf(counted({ compactions: 6, unanswered: 4, liveUnder: 12 })),
-		).toEqual(["summarizing", "waited-on", "delegating"]);
+			signsOf(
+				counted({
+					compactions: 6,
+					unanswered: 4,
+					liveUnder: 12,
+					sought: 20,
+					soughtBy: 6,
+				}),
+			),
+		).toEqual(["summarizing", "waited-on", "delegating", "sought"]);
 	});
 
 	it("reads a count that is no whole number as none", () => {
@@ -108,6 +133,8 @@ describe("what a session is told of work that has outgrown it", () => {
 				unanswered: 4,
 				planUnchecked: 12,
 				liveUnder: 2,
+				sought: 18,
+				soughtBy: 7,
 			}),
 		);
 
@@ -117,6 +144,7 @@ describe("what a session is told of work that has outgrown it", () => {
 			"Cells with a question put here in two hours and unanswered: 4.",
 			"This hypha's unchecked plan items: 12. Live hyphae under it: 2.",
 			"Cells this session started in the last day: 0.",
+			"Questions and findings put here by address in the last hour: 18, by 7 cells.",
 			RULE,
 		]);
 	});
@@ -129,12 +157,15 @@ describe("what a session is told of work that has outgrown it", () => {
 				landings: undefined,
 				planUnchecked: undefined,
 				liveUnder: undefined,
+				sought: undefined,
+				soughtBy: undefined,
 			}),
 		);
 
-		expect([said.split("\n")[1], said.split("\n")[3]]).toEqual([
+		expect(said.split("\n").filter((_line, at) => at % 2 === 1)).toEqual([
 			"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: not known.",
 			"This hypha's unchecked plan items: not known. Live hyphae under it: not known.",
+			"Questions and findings put here by address in the last hour: not known, by not known cells.",
 		]);
 	});
 
@@ -152,6 +183,7 @@ describe("what a session is told of work that has outgrown it", () => {
 			"Compactions this session's log holds in the last day: 4. This session extends no hypha, so no landing is counted.",
 			"Cells with a question put here in two hours and unanswered: 0.",
 			"Cells this session started in the last day: 0.",
+			"Questions and findings put here by address in the last hour: 0, by 0 cells.",
 			RULE,
 		]);
 	});
@@ -174,10 +206,26 @@ describe("what a session is told of work that has outgrown it", () => {
 				planUnchecked: most,
 				liveUnder: most,
 				started: most,
+				sought: most,
+				soughtBy: most,
 			}),
 		);
 
 		expect(said.length).toBeLessThanOrEqual(MOST_LETTERS);
+	});
+
+	// The block's length is fixed and every sentence must fit it, so a
+	// count no day reaches is said as the most one is said as. The line
+	// kept holds it whole.
+	it("says a count past six figures as six nines, and keeps it whole", () => {
+		const over = counted({ compactions: 1_000_000, sought: 2_000_000 });
+
+		expect(outgrownSaid(over)).toContain("in the last day: 999999. ");
+		expect(outgrownSaid(over)).toContain("the last hour: 999999, by 0");
+		expect(outgrownLine(over, SAID)).toMatchObject({
+			compactions: 1_000_000,
+			sought: 2_000_000,
+		});
 	});
 });
 
@@ -208,6 +256,8 @@ describe("the line a saying is kept as", () => {
 			plan_unchecked: 0,
 			live_under: 2,
 			started: 0,
+			sought: 0,
+			sought_by: 0,
 			signs: ["summarizing", "waited-on"],
 		});
 	});
@@ -217,13 +267,33 @@ describe("the line a saying is kept as", () => {
 			landings: undefined,
 			planUnchecked: undefined,
 			liveUnder: undefined,
+			sought: undefined,
+			soughtBy: undefined,
 		});
 
-		expect([kept.landings, kept.plan_unchecked, kept.live_under]).toEqual([
-			null,
-			null,
-			null,
-		]);
+		expect([
+			kept.landings,
+			kept.plan_unchecked,
+			kept.live_under,
+			kept.sought,
+			kept.sought_by,
+		]).toEqual([null, null, null, null, null]);
+	});
+
+	// A telling kept before the hour's asks were counted names neither,
+	// and a session told then is not told again for that alone.
+	it("is read back from a line kept before the hour's asks were counted, as not known", () => {
+		const {
+			sought: _sought,
+			sought_by: _by,
+			...before
+		} = line({ compactions: 5 });
+
+		expect(outgrownLineFrom(JSON.parse(JSON.stringify(before)))).toEqual({
+			...before,
+			sought: null,
+			sought_by: null,
+		});
 	});
 
 	it("is read back whole where it holds landings that were not known", () => {
@@ -248,6 +318,8 @@ describe("the line a saying is kept as", () => {
 		["a time with no zone", { at: "2026-12-16T12:00:00" }],
 		["a count below nought", { compactions: -1 }],
 		["a count that is words", { unanswered: "many" }],
+		["asks counted below nought", { sought: -1 }],
+		["askers that are words", { sought_by: "five" }],
 		["a sign no list holds", { signs: ["bored"] }],
 		["signs that are no list", { signs: "summarizing" }],
 		["an unknown said as words", { live_under: "unknown" }],

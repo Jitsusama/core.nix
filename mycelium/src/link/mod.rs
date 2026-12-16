@@ -1560,11 +1560,11 @@ async fn run_paced<S: Store>(
         opened = end.open(&mut writing) => opened,
         () = &mut superseded => Err(takeover::took_over(&other_machine)),
     };
-    // A link that fails as it opens leaves as one failing later does,
-    // keeping again what it took up of what waited, which it hasn't
-    // judged and the store no longer keeps.
+    // A link that fails as it opens leaves as one failing later does: it keeps what it
+    // holds back, and again what it took up of what waited, unjudged and in no store now.
     if let Err(error) = opened {
         end.keep_tally(&writing.tallied());
+        end.keep_held_back(true);
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);

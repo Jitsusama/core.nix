@@ -25,12 +25,16 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { tidyTree } from "../lib/internal/files/remove-tree.ts";
 import { unbuiltDependencies } from "../lib/internal/install/builds.ts";
-import { checkLoad, describeLoad } from "../lib/internal/reload/load-check.ts";
+import {
+	checkLoad,
+	checkoutPi,
+	describeLoad,
+} from "../lib/internal/reload/load-check.ts";
 
 /** What pi runs to install a git package's dependencies under pnpm. */
 const PI_GIT_INSTALL = [
@@ -40,16 +44,6 @@ const PI_GIT_INSTALL = [
 	"--config.strict-peer-dependencies=false",
 	"--config.strict-dep-builds=false",
 ];
-
-/** The pi entry script this checkout's devDependency provides. */
-function piEntry(root: string): string {
-	const dir = join(root, "node_modules", "@earendil-works", "pi-coding-agent");
-	const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-	const bin =
-		typeof manifest.bin === "string" ? manifest.bin : manifest.bin?.pi;
-	if (typeof bin !== "string") throw new Error(`${dir} names no pi binary`);
-	return join(dir, bin);
-}
 
 /** Copy what git would check out, tracked and new files alike, into `to`. */
 function copyCheckout(from: string, to: string): void {
@@ -91,7 +85,7 @@ async function main(): Promise<number> {
 	const args = process.argv.slice(2);
 	const production = args.includes("--production");
 	const root = resolve(args.find((arg) => !arg.startsWith("--")) ?? ".");
-	const pi = { node: process.execPath, entry: piEntry(root) };
+	const pi = checkoutPi(root);
 
 	if (!production) {
 		const report = await checkLoad(pi, root);

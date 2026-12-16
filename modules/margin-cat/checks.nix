@@ -29,8 +29,9 @@ onLinux {
   # tests/margin-cat-letters.qml holds them, and how it follows the cat
   # with them, as tests/margin-cat-rounds.qml holds it, and runs after it
   # in sight, as tests/margin-cat-follows.qml holds it, and leaps after it
-  # where its way climbs, as tests/margin-cat-leaps.qml holds it, in Qt's
-  # own engine.
+  # where its way climbs, as tests/margin-cat-leaps.qml holds it, and is
+  # alive at rest, as tests/margin-cat-rests.qml holds it, in Qt's own
+  # engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -53,6 +54,7 @@ onLinux {
           ./MarginCatPlays.js
           ./MarginCatPosed.js
           ./MarginCatPosts.js
+          ./MarginCatRests.js
           ./MarginCatPuppy.js
           ./MarginCatRounds.js
           ./MarginCatRoutes.js
@@ -77,6 +79,7 @@ onLinux {
           ./tests/margin-cat-one-screen.qml
           ./tests/margin-cat-pets.qml
           ./tests/margin-cat-puppy.qml
+          ./tests/margin-cat-rests.qml
           ./tests/margin-cat-rides.qml
           ./tests/margin-cat-rounds.qml
           ./tests/margin-cat-scenes.qml
