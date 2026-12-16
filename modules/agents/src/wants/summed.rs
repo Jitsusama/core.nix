@@ -3,13 +3,15 @@
 //! from one that only reads like it.
 
 use serde_json::Value;
+use std::borrow::Cow;
 
 /// A sum of all `wants`, an ask as its presence says it, says: its
 /// kind, its line and its whole question as its session wrote them,
 /// and everything it offers (the harness's `ask`: each answer with
 /// what follows it, the one recommended, whether his own words are
-/// taken, and a look's kind, target, title and carried text), sixteen
-/// hex digits and none of its letters. "" where it can't be written
+/// taken, and a look's kind, target, title and carried text, though
+/// not its kind of notice: `shown`), sixteen hex digits and none of
+/// its letters. "" where it can't be written
 /// out, which no reader takes for a sum, and where it says nothing
 /// (`says_nothing`). Such a want summed by its kind alone, so every
 /// one of a kind summed alike, and the shell, which takes an equal
@@ -55,6 +57,10 @@ pub(super) fn summed(wants: &Value) -> String {
         .map(|ask| {
             ask.iter()
                 .filter(|(part, _)| !unsummed(part))
+                .map(|(part, said)| match part.as_str() {
+                    "look" => (part, shown(said)),
+                    _ => (part, Cow::Borrowed(said)),
+                })
                 .collect::<Vec<_>>()
         })
         .filter(|parts| !own_words || !parts.is_empty());
@@ -63,6 +69,25 @@ pub(super) fn summed(wants: &Value) -> String {
         |_| String::new(),
         |written| format!("{:016x}", super::sum(&written)),
     )
+}
+
+/// A look as it is summed: all it says but its kind of notice
+/// (`noticeKind`), which says where his list files the look and not
+/// what it shows. The harness holds a look laid again under another
+/// kind to be the one he already has (its lib/mesh/presence-looks.ts,
+/// read at c047eed9, 2026-12-16), so summed with the rest a look he
+/// put off lost its putting off, and showed once more, when its
+/// session first said a kind. One that says none is summed as it
+/// stands, to the letter it was.
+fn shown(look: &Value) -> Cow<'_, Value> {
+    match look.as_object() {
+        Some(parts) if parts.contains_key("noticeKind") => {
+            let mut parts = parts.clone();
+            let _ = parts.remove("noticeKind");
+            Cow::Owned(Value::Object(parts))
+        }
+        _ => Cow::Borrowed(look),
+    }
 }
 
 /// Whether `wants` says nothing, as this daemon serves it: no word in
