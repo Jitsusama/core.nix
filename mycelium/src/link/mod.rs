@@ -7995,6 +7995,7 @@ fn refusal(reason: String) -> io::Error {
 mod tests {
     // The tests past this file's, by area, a file or a folder each.
     mod ahead_unsaid;
+    mod beside_one_node;
     mod catch_up_left;
     mod catch_up_week;
     mod chemosense;
