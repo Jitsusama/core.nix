@@ -15,6 +15,10 @@ What `../acts.rs` keeps apart from itself:
   told of the rows left out; and a row that can't be read at all, or
   is keyed by the name the library's reader of a value keeps to
   itself, costs the rows beside it nothing.
+- `names_hyphae.rs`: the cases of a row that names the hyphae its
+  act runs for: read as an act where each is a hypha's id, and run
+  for no one, its asker told what mends it, where it names none or
+  what is no id.
 - `unread.rs`: the rows of a declaration as the node reads them, the
   acts and each row left out for its seconds apart or for a key no
   row holds: the cause, the line the log keeps of it once for what

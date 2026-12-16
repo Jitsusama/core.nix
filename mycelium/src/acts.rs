@@ -33,6 +33,8 @@
 mod apart;
 #[cfg(test)]
 mod left_out;
+#[cfg(test)]
+mod names_hyphae;
 mod refused;
 mod unread;
 
