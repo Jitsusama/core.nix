@@ -11,6 +11,7 @@ import {
 	type NoScreenFacts,
 	settleNoScreenStart,
 	startWithNoScreen,
+	tenderArguments,
 } from "../../../../extensions/quest-workflow/starts/no-screen-start.ts";
 import {
 	type ControlCall,
@@ -246,6 +247,29 @@ describe("a start with no screen of pi's", () => {
 		expect(left).toEqual([
 			[join(runtime, "pi-host/work-background.sock"), OPENED],
 		]);
+	});
+
+	it("starts its tender told of its machine's node, where a realm is named", () => {
+		const socket = join(runtime, "pi-host/work-background.sock");
+
+		const named = tenderArguments(socket, OPENED, {
+			MYCELIUM_REALM: "work",
+			XDG_RUNTIME_DIR: runtime,
+		});
+		const unnamed = tenderArguments(socket, OPENED, {
+			MYCELIUM_REALM: "not a realm's name",
+			XDG_RUNTIME_DIR: runtime,
+		});
+
+		expect(named).toEqual([
+			"--socket",
+			socket,
+			"--session",
+			OPENED,
+			"--node",
+			join(runtime, "mycelium/work.sock"),
+		]);
+		expect(unnamed).toEqual(["--socket", socket, "--session", OPENED]);
 	});
 
 	it("drops the variable from a pi that kept its screen, so nothing it starts asks again", async () => {
