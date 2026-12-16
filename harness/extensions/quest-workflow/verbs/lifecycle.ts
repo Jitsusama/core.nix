@@ -78,7 +78,7 @@ import {
 } from "../lookup.ts";
 import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
-import { splitAtBirth } from "../sessions/split-at-birth.ts";
+import { splitAtBirth, splitWasSaid } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
 import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
@@ -305,7 +305,7 @@ export async function create(
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
 		...askerAtBirth(ctx, state.questId),
-		...(await splitAtBirth(state.questId, pi, ctx)),
+		...(await splitAtBirth(state.questId, ctx)),
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,
@@ -357,6 +357,7 @@ export async function create(
 	}
 	mkdirSync(dir, { recursive: true });
 	atomicWriteFile(path, body);
+	splitWasSaid(pi, said);
 	// The scaffold writes its first entry into the README, as core's
 	// does; move it to the Journey file so the quest is born in shape.
 	sweepJourney(dir);

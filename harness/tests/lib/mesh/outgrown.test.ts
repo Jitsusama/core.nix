@@ -310,16 +310,6 @@ describe("when a session is told again", () => {
 
 		expect(owed(both, later, false)).toBe("not told");
 	});
-
-	// Only the last telling is kept, so a sign that went and has come
-	// back is one the session was told of: it hears of it again at its
-	// next compaction, and not before.
-	it("is not told again of a sign that went and has come back since the last telling", () => {
-		const waited = line({ unanswered: 3 });
-		const again = line({ unanswered: 5 }, NOON + 5 * 60 * 60_000);
-
-		expect(owed(waited, again, false)).toBe("not told");
-	});
 });
 
 describe("the record of what sessions were told, and what they started", () => {

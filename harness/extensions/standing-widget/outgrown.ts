@@ -50,6 +50,7 @@ import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
 import {
 	carriedBy,
 	ROLLOVER_CARRY,
+	recordIndex,
 } from "../../lib/internal/session/rollover.ts";
 import { onTrunkSince, ownChanges } from "../../lib/mesh/looks/own-landed.ts";
 import { openOnQuest, questsListed } from "../../lib/mesh/open-on-quest.ts";
@@ -84,8 +85,20 @@ const SPROUT_TOOL = "mesh_sprout";
 /** What a roll's record keeps of this under. */
 const CARRY_NAME = "outgrown";
 
-/** Most earlier ids carried, which is more rolls than a day holds. */
-const IDS_KEPT = 8;
+/**
+ * The custom entry a rolled log keeps of the session that carried on
+ * in it: the first after the roll's record. A log forked from a
+ * rolled one copies the record and this with it, which names another.
+ */
+export const OWN_ROLL_ENTRY = "own-roll";
+
+/**
+ * Most ids kept. A log rolls only at a compaction, and one session had
+ * 49 of those on 16 December 2026, so this is more rolls than a day
+ * has held. Past it the oldest id's tellings and starts are read as
+ * another's: a session may then be told once more than it was owed.
+ */
+const IDS_KEPT = 64;
 
 /**
  * Most compactions carried: more than a day holds at one every ten
@@ -159,19 +172,43 @@ function carriedIn(entries: readonly unknown[]): Carried {
 }
 
 /**
+ * The session that carried on from the newest roll `entries` hold, as
+ * the first {@link OWN_ROLL_ENTRY} after that roll's record says, or
+ * nothing where none has said so or the log never rolled.
+ */
+function carriedOnIn(entries: readonly unknown[]): string | undefined {
+	const record = recordIndex(entries);
+	if (record < 0) return undefined;
+	for (const entry of entries.slice(record + 1)) {
+		if (!isRecord(entry) || entry.type !== "custom") continue;
+		if (entry.customType !== OWN_ROLL_ENTRY || !isRecord(entry.data)) continue;
+		const { session } = entry.data;
+		if (typeof session === "string") return session;
+	}
+	return undefined;
+}
+
+/**
  * What `session`'s branch `entries` hold: its log's compactions, each
  * once, with the ones a roll carried, and of the tellings and starts
  * only its own, under this id or one its log had before a roll, since
- * a log forked from another's holds that one's.
+ * a log forked from another's holds that one's. The ids a roll
+ * carried are its own only where the log says this session carried
+ * on from that roll: a fork of a rolled log holds the roll's record
+ * too. Its starts are counted once for each id that holds one, since
+ * a start asked again under its name is answered again.
  */
 export function loggedIn(entries: readonly unknown[], session: string): Logged {
 	const carried = carriedIn(entries);
+	const before = carriedOnIn(entries) === session ? carried.sessions : [];
 	const logged: Logged = {
-		sessions: [...new Set([session, ...carried.sessions])].slice(0, IDS_KEPT),
+		sessions: [...new Set([session, ...before])].slice(0, IDS_KEPT),
 		compactions: new Map(),
 		told: undefined,
 		starts: [],
 	};
+	/** When each start was first answered, by the id that holds it. */
+	const startedBy = new Map<string, number>();
 	const compacted = (id: unknown, when: unknown) => {
 		const at = timeOf(when);
 		if (typeof id === "string" && at !== undefined) {
@@ -193,9 +230,12 @@ export function loggedIn(entries: readonly unknown[], session: string): Logged {
 		}
 		const started = timeOf(data.at);
 		if (entry.customType === OWN_SPLIT_ENTRY && started !== undefined) {
-			logged.starts.push(started);
+			const held =
+				typeof data.held === "string" ? data.held : `no ${startedBy.size}`;
+			if (!startedBy.has(held)) startedBy.set(held, started);
 		}
 	}
+	logged.starts.push(...startedBy.values());
 	return logged;
 }
 
@@ -330,10 +370,9 @@ export async function outgrownAtStanding(
 		timer = setTimeout(() => resolve(undefined), wait);
 	});
 	const counted = tellingCounted(places, bus, session, logged, now, call);
-	// A count that fails after the call went on is nobody's to hear; one
-	// that fails in time is still thrown by the race below.
-	counted.catch(() => undefined);
 	try {
+		// The race hears the count either way, so one that fails after
+		// the call went on is nobody's to hear and nothing's to throw.
 		return await Promise.race([counted, late]);
 	} finally {
 		call.open = false;
@@ -389,13 +428,33 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 	 */
 	const loggedFor = (ctx: ExtensionContext, session: string): Logged => {
 		seen = ctx;
+		carriesOn(ctx);
 		const logged = loggedIn(ctx.sessionManager.getBranch(), session);
 		const here = toldHere?.session === session ? toldHere : undefined;
 		return { ...logged, told: here ?? logged.told };
 	};
 
+	/**
+	 * Say, once, that this session carried on from the roll its log
+	 * holds, where that roll carried ids and no session has said so:
+	 * as the session starts, and before its log is next read, since a
+	 * fork made of this log later must find another's id there.
+	 */
+	function carriesOn(ctx: ExtensionContext): void {
+		try {
+			const branch = ctx.sessionManager.getBranch();
+			if (carriedIn(branch).sessions.length === 0) return;
+			if (carriedOnIn(branch) !== undefined) return;
+			logs(OWN_ROLL_ENTRY, { session: ctx.sessionManager.getSessionId() });
+		} catch {
+			// A branch that can't be read says nothing of a roll: the
+			// session counts what is under its own id.
+		}
+	}
+
 	pi.on("session_start", async (_event, ctx) => {
 		seen = ctx;
+		carriesOn(ctx);
 	});
 
 	pi.on("session_compact", async (event, ctx) => {
@@ -406,8 +465,9 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 
 	// A log about to roll over names the ids this session has had and
 	// its day's compactions, read from the branch as the roll finds it.
-	pi.events?.on(ROLLOVER_CARRY, (data: unknown) => {
+	const unlistenCarry = pi.events?.on(ROLLOVER_CARRY, (data: unknown) => {
 		if (!seen || !isRecord(data) || !isRecord(data.carried)) return;
+		carriesOn(seen);
 		try {
 			const sessions = seen.sessionManager;
 			const carried = carriedFrom(
@@ -419,6 +479,9 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 			// A branch that can't be read now carries nothing, and the fresh
 			// log counts what it holds itself: the roll goes on.
 		}
+	});
+	pi.on("session_shutdown", async () => {
+		unlistenCarry?.();
 	});
 
 	/** The telling a `standing` call's answer ends with at `now`, or none. */

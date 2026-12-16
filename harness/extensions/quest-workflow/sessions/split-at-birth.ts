@@ -155,10 +155,11 @@ function saidBefore(ctx: ExtensionContext): boolean {
  * in a conversation a host runs, whose node speaks of the host's
  * start alone, and where the node names no cell or gives no answer:
  * the quest is made all the same, and a later one may still say it.
+ * Once the quest is written, {@link splitWasSaid} keeps that it was
+ * said.
  */
 export async function splitAtBirth(
 	loaded: string | null | undefined,
-	pi: ExtensionAPI,
 	ctx: ExtensionContext,
 	env: NodeJS.ProcessEnv = process.env,
 	presences: () => Promise<readonly Presence[]> = presencesHere,
@@ -167,7 +168,26 @@ export async function splitAtBirth(
 	const socket = workerSocket(env);
 	if (socket === undefined || saidBefore(ctx)) return {};
 	const started = await cellStartedOwn(socket);
-	if (started === undefined) return {};
-	pi.appendEntry(SPLIT_SAID_ENTRY, { cell: started.cell });
-	return splitSaid(started, presences);
+	return started === undefined ? {} : splitSaid(started, presences);
+}
+
+/**
+ * Keep in the session's log that the quest just written says `said`
+ * of the start's split, where it says a cell: only once it is
+ * written, since a create that was refused after the node answered
+ * said nothing, and the next quest is then the first.
+ */
+export function splitWasSaid(
+	pi: ExtensionAPI,
+	said: Readonly<Record<string, string>>,
+): void {
+	const cell = said[SPLIT_FROM];
+	if (cell === undefined) return;
+	try {
+		pi.appendEntry(SPLIT_SAID_ENTRY, { cell });
+	} catch {
+		// A log that can't be written keeps nothing: a later quest of
+		// this session would say the split again, and a count reads
+		// each pair of cell and time once.
+	}
 }

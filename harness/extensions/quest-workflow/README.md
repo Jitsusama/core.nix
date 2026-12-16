@@ -949,8 +949,9 @@ while it waits its turn leaves without running.
   from no record, so a start a lead asked for counts.
 
   Only the first: a `split-said` entry of the session's log keeps
-  that it was said, so a quest made once that one was let go
-  counts the start no second time. On a machine with both a seed
+  that it was said, written once the quest is, so a quest made
+  once that one was let go counts the start no second time and a
+  create that was refused leaves the next quest the first. On a machine with both a seed
   and a worker socket the node's word is written as the quest is
   made, and the seed's cell is kept only where the node named none.
 - A quest the person asked for closes with something open only

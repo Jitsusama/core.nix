@@ -14,6 +14,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	splitAtBirth,
+	splitWasSaid,
 	toldBefore,
 } from "../../../../extensions/quest-workflow/sessions/split-at-birth.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
@@ -152,6 +153,34 @@ describe("a quest made by a session a cell started", () => {
 		expect(splitFromIn(second)).toBeUndefined();
 		expect(saidIn(second, "split-at"), "one start, said once").toBeUndefined();
 		expect(heard.connections.length, "asked for the first alone").toBe(1);
+	});
+
+	// That it was said is kept once the quest is written: a create
+	// refused after the node answered said nothing to anybody.
+	it("says it again where the quest it was first said for was never written", async () => {
+		onARoom();
+		const heard = await node(() => [countedToward({ cell: "CELL42" })]);
+		const { pi, ctx } = session();
+		const first = await splitAtBirth(undefined, ctx);
+
+		const again = await splitAtBirth(undefined, ctx);
+		splitWasSaid(pi, again);
+		const after = await splitAtBirth(undefined, ctx);
+
+		expect([first, again, after]).toEqual([
+			{ "split-from": "CELL42", "split-at": "2026-12-16T05:52:09.928Z" },
+			{ "split-from": "CELL42", "split-at": "2026-12-16T05:52:09.928Z" },
+			{},
+		]);
+		expect(heard.connections.length, "asked until it was kept").toBe(2);
+	});
+
+	it("keeps nothing said where the quest says no cell it split from", async () => {
+		const { pi } = session();
+
+		splitWasSaid(pi, { budget: "calm" });
+
+		expect(pi.recorded.entries).toEqual([]);
 	});
 
 	it("says it for a later quest where the node named no cell for the first", async () => {
@@ -299,9 +328,9 @@ describe("a quest made by a session a cell started", () => {
 		await node(() => [countedToward({ cell: "CELL42" })]);
 		const unread = () => Promise.reject(new Error("no such folder"));
 
-		const { pi, ctx } = session();
+		const { ctx } = session();
 
-		const said = await splitAtBirth(undefined, pi, ctx, process.env, unread);
+		const said = await splitAtBirth(undefined, ctx, process.env, unread);
 
 		expect(said).toEqual({
 			"split-from": "CELL42",
@@ -317,8 +346,8 @@ describe("a quest made by a session a cell started", () => {
 		const leave = installHost({} as Parameters<typeof installHost>[0]);
 
 		try {
-			const { pi, ctx } = session();
-			expect(await splitAtBirth(undefined, pi, ctx)).toEqual({});
+			const { ctx } = session();
+			expect(await splitAtBirth(undefined, ctx)).toEqual({});
 			expect(heard.connections).toEqual([]);
 		} finally {
 			leave();

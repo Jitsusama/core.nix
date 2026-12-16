@@ -203,30 +203,38 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 
 	// An unreadable record is not a record of none: said as none, it
 	// would be the one case that holds the summarizing sign.
-	it("says landings it can't read as not known, and holds no sign by them", async () => {
-		landed(1, NOON - HOUR);
-		const [owner] = readdirSync(world.places.ownChanges);
-		const kept = join(world.places.ownChanges, owner ?? "");
-		const session = loaded();
-		await compacted(session, 3);
-		let calm: string | undefined;
-		let told: string | undefined;
-		// There, and not to be listed.
-		chmodSync(kept, 0);
-		try {
-			calm = await session.stands();
-			world.mesh = { cell: "YDS9X3", unanswered: ["A1", "B2", "C3"], waits: 0 };
-			told = await session.stands();
-		} finally {
-			chmodSync(kept, 0o700);
-		}
+	// Root lists a folder whatever its mode says.
+	it.skipIf(process.getuid?.() === 0)(
+		"says landings it can't read as not known, and holds no sign by them",
+		async () => {
+			landed(1, NOON - HOUR);
+			const [owner] = readdirSync(world.places.ownChanges);
+			const kept = join(world.places.ownChanges, owner ?? "");
+			const session = loaded();
+			await compacted(session, 3);
+			let calm: string | undefined;
+			let told: string | undefined;
+			// There, and not to be listed.
+			chmodSync(kept, 0);
+			try {
+				calm = await session.stands();
+				world.mesh = {
+					cell: "YDS9X3",
+					unanswered: ["A1", "B2", "C3"],
+					waits: 0,
+				};
+				told = await session.stands();
+			} finally {
+				chmodSync(kept, 0o700);
+			}
 
-		expect([calm, told?.split("\n")[1], recorded()[0]?.landings]).toEqual([
-			undefined,
-			"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: not known.",
-			null,
-		]);
-	});
+			expect([calm, told?.split("\n")[1], recorded()[0]?.landings]).toEqual([
+				undefined,
+				"Compactions this session's log holds in the last day: 3. Landings this hypha's record holds in that day: not known.",
+				null,
+			]);
+		},
+	);
 
 	it("is told again where a sign holds that did not when it was last told", async () => {
 		const session = loaded();
@@ -524,6 +532,23 @@ describe("a cell a session starts", () => {
 		expect(session.kept(OWN_SPLIT_ENTRY)).toEqual([]);
 	});
 
+	// A start asked again under its name is answered again, and the
+	// record keeps each answer: the session is told of one cell.
+	it("is counted once where its start was answered twice", async () => {
+		const session = loaded();
+		await compacted(session, 3);
+		const began = { sprouted: { machine: "kestrel", held: "ab12cd34" } };
+		await session.sprouts(began);
+		await session.sprouts(began);
+
+		const told = await session.stands();
+
+		expect([told?.split("\n")[4], recorded().length]).toEqual([
+			"Cells this session started with mesh_sprout in the last day: 1.",
+			3,
+		]);
+	});
+
 	// A node-placed start's answer is held to no shape before it gets
 	// here, and a line is counts, names and times.
 	it("keeps of where it began only what is shaped as a name", async () => {
@@ -532,16 +557,20 @@ describe("a cell a session starts", () => {
 		await session.sprouts({
 			started: { machine: "osprey\nkind: outgrown", held: "ef56ab78" },
 		});
+		await session.sprouts({
+			started: { machine: "osprey", held: "ef56ab78\nkind: outgrown" },
+		});
 
+		const split = {
+			kind: "split",
+			session: SESSION,
+			cell: "YDS9X3",
+			at: "2026-12-16T12:00:00.000Z",
+			told_at: null,
+		};
 		expect(recorded()).toEqual([
-			{
-				kind: "split",
-				session: SESSION,
-				cell: "YDS9X3",
-				at: "2026-12-16T12:00:00.000Z",
-				told_at: null,
-				held: "ef56ab78",
-			},
+			{ ...split, held: "ef56ab78" },
+			{ ...split, machine: "osprey" },
 		]);
 	});
 });

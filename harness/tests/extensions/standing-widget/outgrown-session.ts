@@ -35,6 +35,10 @@ type Handler = (event: unknown, ctx: unknown) => unknown;
 export const SESSION = "the-session";
 /** The id the session's log carries on under once it has rolled over. */
 export const ROLLED = "the-session-rolled";
+/** The id it carries on under once it has rolled over a second time. */
+export const AGAIN = "the-session-rolled-again";
+/** The id of a session whose log was forked from another's. */
+export const FORK = "a-fork";
 export const QUEST = "QEST-20261216-ABC123";
 export const NOON = Date.parse("2026-12-16T12:00:00Z");
 export const HOUR = 60 * 60_000;
@@ -115,7 +119,7 @@ export const bus = {
 		for (const hear of listening.get(channel) ?? []) hear(data);
 		if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
 		if (world.mesh === undefined) return;
-		if (data.session !== SESSION && data.session !== ROLLED) return;
+		if (![SESSION, ROLLED, AGAIN, FORK].includes(data.session)) return;
 		data.cell = world.mesh.cell;
 		data.unanswered = [...world.mesh.unanswered];
 		data.waits = world.mesh.waits;
@@ -196,13 +200,20 @@ export function loaded(start: unknown[] = [], id = SESSION) {
 		sent: session.sent,
 		/** The session's log, for a session that starts again on it. */
 		log: session.logged,
+		/** Every entry its branch holds now, for a log forked from it. */
+		branch: (): unknown[] => session.ctx.sessionManager.getBranch(),
+		/** Say `data` on the session's bus, as another extension would. */
+		emits: (channel: string, data: unknown) =>
+			session.pi.events.emit(channel, data),
+		/** The session starts on its log, as pi says when it has loaded one. */
+		begins: () => session.fire("session_start", { reason: "resume" }),
 		/**
 		 * The fresh log this one rolls over into now, as rollover-workflow
 		 * makes it: what each extension asks carried, then the entries a
 		 * rollover keeps of the session's branch, which ends in the
 		 * compaction it rolls at.
 		 */
-		rolls: (): Entry[] => {
+		rolls: (id = ROLLED): Entry[] => {
 			if (last === undefined) throw new Error("no compaction to roll at");
 			const keptFrom = `made-${++made}`;
 			const held: { id?: string }[] = [
@@ -225,7 +236,7 @@ export function loaded(start: unknown[] = [], id = SESSION) {
 				parentSession: "/logs/the-session.jsonl",
 				cwd: "/work",
 				carried: carry.carried,
-				id: ROLLED,
+				id,
 			});
 			if (rolled === undefined) throw new Error("nothing rolled over");
 			return [...rolled.entries];

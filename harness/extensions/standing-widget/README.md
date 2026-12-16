@@ -112,7 +112,9 @@ left Landed naming the change before.
     are said as not known and hold no sign. The second and third are
     other cells' to move, by putting a question or filing a quest
     under this one; cells are counted and not questions so that no
-    one cell brings the block about alone.
+    one cell brings the block about alone. A cell is the address a
+    question is signed with, so a peer that signs with two counts
+    as two.
   - It is told the first time a sign holds, again once the session
     has compacted since, and again where a sign holds that did not at
     the last telling; never because a count only grew, nor for a sign
@@ -159,9 +161,14 @@ left Landed naming the change before.
     both, each once. A rollover also carries on under a new id, so
     the roll is asked to carry the ids the session has had and its
     day's compactions: a rolled session's own tellings and starts
-    still count as its own, while a fork's log, which holds another
-    session's, is read as before. A session that rolled over before
-    it ran this counts only what its log still holds.
+    still count as its own. The session that carries on from a roll
+    says so once in the fresh log, as an `own-roll` entry, and only
+    that session takes the roll's ids for its own: a fork's log
+    holds another session's entries, a roll's record among them, and
+    is read as before. A session that rolled over before it ran this
+    counts only what its log still holds, and a line of the record
+    written before it says questions under `unanswered` and 0 for
+    landings it couldn't read.
 
 - A session at rest is told its flow (`flow.ts`), once it has been
   quiet for the stretch its mission sets with nothing holding it: a
