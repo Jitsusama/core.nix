@@ -206,9 +206,10 @@ loads the install and the install is `main`.
   parked, so its hold starts that command at once, on the laid
   harness.
   - It asks only where its launcher set `PI_ROOM_KEEPS_SESSIONS=1`,
-    which says the room keeps a seat's conversation across a start. A
-    room that doesn't would start it on an empty conversation, so
-    there the seat keeps the code it runs and says why once, in a
+    which says it keeps a session's conversation across a start. A
+    launcher that didn't say so as the session began may start it on an
+    empty conversation, so there it keeps the code it runs and says
+    that its machine's launcher did not say it, once, in a
     `reload-waiting` entry.
   - It asks only where its record lies directly in pi's sessions
     folder, which is the one folder a room's start made again reads.
