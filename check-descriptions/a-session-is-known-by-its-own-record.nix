@@ -85,5 +85,9 @@
   begins to and as it no longer does;
   and all a session asks that he hasn't put off is told, what rings for nothing with it,
   but one the daemon alone says is put off, and out of his reach only what it serves
-  answers of
+  answers of;
+  and what a session asked that the daemon serves as unheard is listed by its record alone,
+  among no session's and ringing nothing, but one it says is put off or serves no longer,
+  his answer to it asked kept of the daemon by its address and want, and what the daemon
+  answers given back
 ''

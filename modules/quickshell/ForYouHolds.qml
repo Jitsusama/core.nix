@@ -190,5 +190,14 @@ Singleton {
     // Counted with the rest before what he took out is taken off, which counts them.
     readonly property int beside: Sessions.running.concat(Sessions.parked)
         .reduce((sum, session) => sum + besideOf(session).length, 0)
-    readonly property int count: Holding.count(holds, out, beside)
+    // What sessions asked that the agents daemon keeps while each is unheard
+    // (Sessions.unheardAsks), each a row of its own in For You made of its record
+    // (launcher/Now.qml's unheardRow), so each counts as one: no session stands
+    // behind it to be among those wanting. Never one whose session still stands
+    // among those, as one riding its machine's redial does: that one's row is its
+    // session's, and one ask is one row and counted once.
+    readonly property var unheardAsks: (Sessions.unheardAsks ?? []).filter(record =>
+        !Sessions.wanting.some(session => String(session.address ?? "").toUpperCase()
+            === String(record.address).toUpperCase()))
+    readonly property int count: Holding.count(holds, out, beside + unheardAsks.length)
 }

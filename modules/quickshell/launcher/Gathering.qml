@@ -21,10 +21,17 @@ QtObject {
         Qt.callLater(gathering.takeInNow);
     }
 
-    // A search under way, a key's own, takes in all that's gathered, so none
-    // is left waiting after it.
-    function drop() {
-        gathering.due = null;
+    // A search under way takes in all that's gathered where it is a key's own
+    // (`own`), so none is left waiting after it. A list only said again in
+    // place, as a refresh's is, leaves it gathered: said in place, an answer
+    // come late goes in under what stood for it, and only taking it in lists
+    // it in its place's own order (Launcher.qml's moreFoundNow). A refresh
+    // made in the turn an answer came dropped it: "neap 13" typed in Agents
+    // kept Neap 12, gone, under the cursor and the cell asked for below it
+    // for as long as it stayed typed (a check on niri, 2026-12-15).
+    function searched(own) {
+        if (own)
+            gathering.due = null;
     }
 
     function takeInNow() {

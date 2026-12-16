@@ -1,9 +1,10 @@
 # Gemma 4 E4B, the small one of Google's Gemma 4 family (Apache 2.0),
 # as OpenVINO exported it with its weights in int4, the same files in
 # kind as the larger model's (summarizer.nix): 6.2 GB on disk against
-# its 14.6. call-transcripts picks a call's quotes with it where the
-# larger model has no memory to load into, so the summary comes the
-# same hour (modules/dictation/src/bin/call-transcripts/summarizer.rs).
+# its 14.6. call-transcripts picks a call's quotes with it unless a
+# machine names another model (nixos.nix), and beside a larger one
+# that a machine names, for the calls that one has no memory for or
+# fails (modules/dictation/src/bin/call-transcripts/summarizer.rs).
 #
 # Read on 15 December 2026 on one public meeting of 51 minutes, with
 # the larger model and Gemma 4 12B beside it, on a processor: each gave
@@ -12,8 +13,10 @@
 # product is for, who does what next), 11 of them the larger model's
 # own, and one rambling line; the 12B was no closer (9 of 26), took
 # twice as long and is 7.6 GB. Loaded, it took 7.1 GiB of the memory
-# free. Never read on Joel's calls, nor measured on the GPU: its first
-# load at home says both.
+# free. On the XPS 14's GPU that evening it summed one of Joel's
+# calls up in 82 seconds, loaded in 33 of them compiling first, with
+# memory's least free 508 MiB and his programs stalled 233 millionths
+# of a second. How good its picks are on his calls is not yet read.
 { fetchurl, linkFarm }:
 let
   revision = "c157bc8d31bae5041874d4378667bc19ae0ee5c6";

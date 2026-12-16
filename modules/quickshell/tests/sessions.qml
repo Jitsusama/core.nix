@@ -560,6 +560,7 @@ ShellRoot {
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLetsGoOfTheGone(bells);
+        unheardAsksAreHis(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
         // keys still as they began, so nothing after rings.
         Away.now = true;
@@ -2886,6 +2887,14 @@ ShellRoot {
                     "outrch OUTRCH approval-1"]),
                 JSON.stringify(notNowAsked));
             notNowHeard = notNowAsked.length;
+            // And his answer to what an unheard session asked, asked of
+            // the daemon once and answered as kept (unheardAsksAreHis).
+            expect("his answer to what an unheard session asked is asked kept of the daemon, "
+                + "and what it answers is given back",
+                JSON.stringify(answersAsked.map(one => [one.ask, one.address, one.want,
+                    one.value])) === '[["answer","MOVED1","question@2026-12-15T12:00:00.000Z",'
+                    + '"north"]]' && JSON.stringify(unheardKept) === '["MOVED1"]',
+                JSON.stringify([answersAsked, unheardKept]));
             // Had the daemon not been there to hear that, as it isn't
             // while it starts again, the ask is held as asked no longer
             // and nothing asks until the daemon says something: here its
@@ -2899,6 +2908,42 @@ ShellRoot {
             stage = "unheard";
             Sessions.wantsAsk("nobody", "NOBODY ask");
         }
+    }
+
+    // What a session asked while nothing hears that session is his by the
+    // daemon's record alone: listed while he hasn't put it off, ringing
+    // nothing, and his answer asked kept of the daemon by the session's
+    // address and the want it answers. What the daemon heard of it, and
+    // what it answered, is read where the last boot is put off, asked
+    // after this on the same socket.
+    property var unheardKept: []
+    function unheardAsksAreHis(bells) {
+        const since = "2026-12-15T12:00:00.000Z";
+        const moved = { key: "want:agents:MOVED1", kind: "want", address: "MOVED1",
+            title: "Moved", asked: "Which way?", wants: "question", said: "Which way?",
+            whole: "", withheld: false, since: since, known: "MOVED1 question-1", sum: "aa",
+            rings: false, putOff: false, unheard: true, also: [],
+            answers: { want: `question@${since}`, own: true, choices: [
+                { value: "north", label: "North", description: "", recommended: true }] } };
+        const told = one => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [one] }));
+        const listed = () => Sessions.unheardAsks.map(one => one.address).join(" ");
+        const before = bells();
+        const wantingWas = Sessions.wanting.length;
+        told(moved);
+        expect("what an unheard session asked is listed by its record, among no session's "
+            + "and ringing nothing",
+            listed() === "MOVED1" && Sessions.wanting.length === wantingWas
+                && bells() === before,
+            JSON.stringify([listed(), Sessions.wanting.length - wantingWas, bells() - before]));
+        told(Object.assign({}, moved, { putOff: true }));
+        expect("one the daemon says he put off is listed no more", listed() === "", listed());
+        told(moved);
+        Sessions.answerUnheard("MOVED1", { want: moved.answers.want, value: "north" },
+            answer => root.unheardKept = root.unheardKept.concat([answer?.kept ?? null]));
+        Sessions.wantsKind.said(JSON.stringify({ id: "all", changed: [], gone: [moved.key] }));
+        expect("and one the daemon serves no longer is gone from the list", listed() === "",
+            listed());
     }
 
     // The daemon's next words have the ask it didn't hear asked again.
@@ -5420,6 +5465,8 @@ ShellRoot {
     // the ask's name.
     property var notNowAsked: []
     onNotNowAskedChanged: Qt.callLater(check)
+    // Each answer the shell asked it to keep for a session nothing hears.
+    property var answersAsked: []
     // How many of those the daemon had heard as the forgetting stage read
     // them, so the stages after read only what came since: counted from
     // the file's start, each moved with every put-off a case above added.
@@ -5566,6 +5613,13 @@ ShellRoot {
                         root.notNowAsked = root.notNowAsked
                             .concat([`${ask.address} ${ask.known}`]);
                         said([{ id: ask.id, "not-now": ask.known }]);
+                        return;
+                    }
+                    // His answer to what an unheard session asked, kept as
+                    // the daemon answers one it keeps.
+                    if (ask.ask === "answer") {
+                        root.answersAsked = root.answersAsked.concat([ask]);
+                        said([{ id: ask.id, kept: ask.address }]);
                         return;
                     }
                     root.agentsAsked = root.agentsAsked.concat([ask]);
