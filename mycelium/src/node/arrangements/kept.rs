@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use jiff::{SignedDuration, Timestamp};
 use serde_json::Value;
@@ -71,7 +71,43 @@ pub struct Arrangements {
     said: watch::Sender<u64>,
 }
 
+/// Why an arrangement a link brought isn't kept. A stand-in until
+/// the change that follows says each in words.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unkept {
+    /// It says it was made too far past this node's clock.
+    Ahead,
+    /// As many as the node keeps are kept, and none is ended.
+    Crowded(usize),
+    /// The file can't take it, for the reason said.
+    Unwritten(String),
+}
+
+impl std::fmt::Display for Unkept {
+    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        todo!("the change that follows says why one a link brought isn't kept")
+    }
+}
+
 impl Arrangements {
+    /// A stand-in until the change that follows hands `tell` what
+    /// was made here.
+    #[must_use]
+    pub fn telling(self, _tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static) -> Self {
+        todo!("the change that follows hands a node's links what was made at it")
+    }
+
+    /// A stand-in until the change that follows keeps one a link
+    /// brought.
+    pub fn arranged(
+        &self,
+        _one: Arrangement,
+        _from: &str,
+        _now: Timestamp,
+    ) -> Result<Arrangement, Unkept> {
+        todo!("the change that follows keeps an arrangement a link brought")
+    }
+
     /// What `realm`'s own file beside `file` says was arranged, as
     /// [`Arrangements::at`] reads it: one realm's node never reads
     /// another's.

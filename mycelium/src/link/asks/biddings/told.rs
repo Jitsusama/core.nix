@@ -141,6 +141,12 @@ impl Asks {
             .send_modify(|woke| woke.told = Some(standing));
     }
 
+    /// A stand-in until the change that follows hands each link the
+    /// arrangements its node keeps.
+    pub fn arrangements_told(&self, _kept: Arc<Vec<Value>>) {
+        todo!("the change that follows tells a link's other end each arrangement")
+    }
+
     /// What the node last handed its links to tell.
     #[cfg(test)]
     pub(crate) fn biddings_handed(&self) -> Option<Arc<Vec<Value>>> {

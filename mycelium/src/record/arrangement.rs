@@ -68,6 +68,10 @@ pub struct Arrangement {
     pub surface: String,
     /// When they made it: since when it stands, or when it ended.
     pub at: Timestamp,
+    /// The machine that told it, where a link brought it. A stand-in
+    /// until the change that follows reads and writes it.
+    #[serde(skip)]
+    pub from: Option<String>,
 }
 
 /// What a person bids of a post in their name under an arrangement,
