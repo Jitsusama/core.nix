@@ -1,9 +1,11 @@
 # The constants named like a clock (_MS, _AN_HOUR, _A_DAY) that have no
 # row in data/clocks.json yet, as they stood on 16 December 2026: the file,
-# a space, the name. every-clock-has-its-row.test.ts holds the code to
-# this list, and the list only falls: a line goes when its constant gets
-# its row, moves, takes a new name or is gone, and a new constant gets a
-# row, never a line.
+# a space, the name, as LC_ALL=C sort orders them.
+# every-clock-has-its-row.test.ts holds the code to this list. The list
+# is meant only to fall: a line goes when its constant gets its row,
+# moves, takes a new name or is gone, which the rule holds, and a new
+# constant gets a row, never a line, which is a reviewer's to hold
+# until a gate sets this list against main's.
 extensions/advisor/index.ts REVIEW_TIMEOUT_MS
 extensions/ask-workflow/parking.ts ABSENCE_EVERY_MS
 extensions/ask-workflow/parking.ts PARK_AFTER_MS

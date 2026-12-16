@@ -20,34 +20,45 @@
  * not 360000; any other is said as its own number, its unit in words.
  * `SECOND_MS`, `MINUTE_MS`, `HOUR_MS`, `DAY_MS` and `WEEK_MS` bound
  * nothing and take no row: each is held to its unit. Nor does a name
- * ending `_PER_MS`, which converts a finer unit.
+ * ending `_PER_MS`, which converts a finer unit. A number said once
+ * and borrowed by name, from the file's top or by import from another
+ * file of the package, is read where it is borrowed, so one bound held
+ * to another says so in code and both rows follow.
  *
  * The clock-named constants that stood before this rule are listed in
- * `clocks-waiting.txt`, a file and a name a line. The list only falls: a
- * line whose constant has its row, moved, took a new name or is gone
- * fails until it is taken off, and a new constant gets a row, never a
- * line. Only code outside `tests/` is read, since a test's own waits
- * bound no session. What it doesn't hold: a bound named some other way,
- * which has a row only where somebody wrote one, and a number said in an
- * object, by a call or by an imported name, which the rule can't read.
+ * `clocks-waiting.txt`, a file and a name a line. The list is meant
+ * only to fall, and this holds half of that: a line whose constant has
+ * its row, moved, took a new name or is gone fails until it is taken
+ * off. A line added beside a new constant passes here, and is a
+ * reviewer's to refuse until a gate sets the list against main's. Only
+ * code outside `tests/` is read, since a test's own waits bound no
+ * session.
+ *
+ * What it doesn't hold: a bound named some other way, which has a row
+ * only where somebody wrote one, and whose row can leave with nothing
+ * said; a number said in an object, by a call or as a bigint, which
+ * the rule can't read; a constant made any way but `const`; and a
+ * row's why, which is prose nothing checks. `pnpm check` reaches this
+ * rule only through its own files, so after changing a clock run it by
+ * name; every gate runs it with the rest of `tests/package`.
  */
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 import { extensionOf, packageFiles } from "../code/package-files.ts";
-import { clockFaults, constantsSaid, namedLikeAClock } from "./clocks.ts";
+import { clockFaults, codeSaid, namedLikeAClock } from "./clocks.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 
 /** The table of clocks, paces and bounds. */
 const TABLE = join(ROOT, "data", "clocks.json");
 
-/** The list of clock-named constants still without a row, which only falls. */
+/** The list of clock-named constants still without a row. */
 const LIST = join(import.meta.dirname, "clocks-waiting.txt");
 
 /** The extensions of the files whose constants are read. */
-const READ = new Set(["ts", "mts", "mjs", "cjs", "js", "tsx"]);
+const READ = new Set(["ts", "mts", "mjs", "cjs", "js"]);
 
 /**
  * How long reading every code file may take. It takes a few seconds
@@ -55,15 +66,27 @@ const READ = new Set(["ts", "mts", "mjs", "cjs", "js", "tsx"]);
  */
 const WALK_MS = 300_000;
 
+/**
+ * Whether a file of the package is code whose constants are read: not a
+ * test, not a declaration, and nothing installed, which the list of
+ * files holds wherever git keeps none of the package.
+ */
+function isRead(file: string): boolean {
+	return (
+		READ.has(extensionOf(file)) &&
+		!file.startsWith("tests/") &&
+		!file.split("/").includes("node_modules") &&
+		!/\.d\.m?ts$/.test(file)
+	);
+}
+
 /** What every code file outside the tests says its constants are. */
-function treeSaid(): Map<string, Map<string, (number | undefined)[]>> {
-	const said = new Map<string, Map<string, (number | undefined)[]>>();
-	for (const file of packageFiles(ROOT)) {
-		if (file.startsWith("tests/") || /\.d\.m?ts$/.test(file)) continue;
-		if (!READ.has(extensionOf(file))) continue;
-		said.set(file, constantsSaid(readFileSync(join(ROOT, file), "utf8")));
+function treeSaid(): ReturnType<typeof codeSaid> {
+	const sources = new Map<string, string>();
+	for (const file of packageFiles(ROOT).filter(isRead)) {
+		sources.set(file, readFileSync(join(ROOT, file), "utf8"));
 	}
-	return said;
+	return codeSaid(sources);
 }
 
 /** The waiting list's lines that aren't comments or blank. */
@@ -74,11 +97,15 @@ function waitingLines(): string[] {
 		.filter((line) => line !== "" && !line.startsWith("#"));
 }
 
-/** What one planted file says, as the tree's would be. */
-function planted(
-	source: string,
-): Map<string, Map<string, (number | undefined)[]>> {
-	return new Map([["lib/a.ts", constantsSaid(source)]]);
+/** What planted files say, as the tree's would: `lib/a.ts` unless named. */
+function planted(source: string | Record<string, string>) {
+	const files = typeof source === "string" ? { "lib/a.ts": source } : source;
+	return codeSaid(new Map(Object.entries(files))).said;
+}
+
+/** The numbers one planted file's constants say, by name. */
+function read(source: string): Record<string, (number | undefined)[]> {
+	return Object.fromEntries(planted(source).get("lib/a.ts") ?? []);
 }
 
 /** A planted table of one row for `lib/a.ts`. */
@@ -89,35 +116,40 @@ function tableOf(name: string, number: number, unit: string): unknown {
 	};
 }
 
+/** A planted table of no rows. */
+const EMPTY = { version: 1, rows: [] };
+
 describe("the package's clocks, paces and bounds", () => {
 	// Read once for the cases that judge the tree.
-	let said = new Map<string, Map<string, (number | undefined)[]>>();
+	let tree: ReturnType<typeof codeSaid> = { said: new Map(), faults: [] };
 	beforeAll(() => {
-		said = treeSaid();
+		tree = treeSaid();
 	}, WALK_MS);
 
 	it("reads a constant's number from arithmetic, and none from anything else", () => {
-		const read = constantsSaid(`
-			// const COMMENTED_MS = 1;
-			const text = "const QUOTED_MS = 2;";
-			export const PLAIN_MS = 30_000;
-			const HOUR_MS = 60 * 60 * 1000;
-			const DAY_MS = 24 * HOUR_MS;
-			const SPREAD_MS: number = (DAY_MS - 2 * HOUR_MS) / 2;
-			const SHARE = 0.9 as const;
-			const BELOW = -1e3;
-			const CALLED_MS = Number(process.env.WAIT);
-			const BIG_MS = 5n;
-			const BORROWED_MS = 2 * ELSEWHERE_MS;
-			const ROUND_MS = AROUND_MS;
-			const AROUND_MS = ROUND_MS;
-			const KINDS_MS = { long: 5, short: 1 };
-			const lower = 4;
-			function inner() { const NESTED_MS = 7; const NESTED_MS_TOO = text; }
-		`);
 		expect(
-			Object.fromEntries(read),
-			"literals, separators, signs, brackets and the file's own names are read; a comment, a string, a call, a bigint, an unknown name, a loop, an object and a lower-case name are not",
+			read(`
+				// const COMMENTED_MS = 1;
+				const text = "const QUOTED_MS = 2;";
+				export const PLAIN_MS = 30_000;
+				const HOUR_MS = 60 * 60 * 1000;
+				const DAY_MS = 24 * HOUR_MS;
+				const SPREAD_MS: number = (DAY_MS - 2 * HOUR_MS) / 2;
+				const SHARE = 0.9 as const;
+				const BELOW = -1e3;
+				const SUMMED_MS = +5 + 2 ** 3;
+				const KEPT_MS = 250 satisfies number;
+				const CALLED_MS = Number(process.env.WAIT);
+				const BIG_MS = 5n;
+				const ENDLESS_MS = 1 / 0;
+				const BORROWED_MS = 2 * ELSEWHERE_MS;
+				const ROUND_MS = AROUND_MS;
+				const AROUND_MS = ROUND_MS;
+				const KINDS_MS = { long: 5, short: 1 };
+				const lower = 4;
+				let LOOSE_MS = 9;
+			`),
+			"literals, separators, signs, brackets and the file's own names are read; a comment, a string, a call, a bigint, no finite number, an unknown name, a loop, an object, a lower-case name and a let are not",
 		).toEqual({
 			PLAIN_MS: [30_000],
 			HOUR_MS: [3_600_000],
@@ -125,14 +157,15 @@ describe("the package's clocks, paces and bounds", () => {
 			SPREAD_MS: [39_600_000],
 			SHARE: [0.9],
 			BELOW: [-1000],
+			SUMMED_MS: [13],
+			KEPT_MS: [250],
 			CALLED_MS: [undefined],
 			BIG_MS: [undefined],
+			ENDLESS_MS: [undefined],
 			BORROWED_MS: [undefined],
 			ROUND_MS: [undefined],
 			AROUND_MS: [undefined],
 			KINDS_MS: [undefined],
-			NESTED_MS: [7],
-			NESTED_MS_TOO: [undefined],
 		});
 		expect(
 			[
@@ -147,22 +180,101 @@ describe("the package's clocks, paces and bounds", () => {
 		).toEqual(["WAITS_MS", "NEEDS_AN_HOUR", "STARTS_A_DAY"]);
 	});
 
+	it("follows a name to the file's top or an import, and never into a scope", () => {
+		expect(
+			read(`
+				import { STEP } from "./elsewhere.ts";
+				function first() { const STEP = 2; const EVERY_MS = 5; }
+				const EVERY_MS = 1000;
+				function second() {
+					const EVERY_MS = 10;
+					const MOST_MS = 3 * EVERY_MS;
+					const PLAIN_MS = 3 * 7;
+				}
+				const WAITS_MS = STEP * 1000;
+				export const TWICE_MS = 2 * EVERY_MS;
+			`),
+			"a name at the top means the top's constant, not a function's of that name declared before it; inside a function a name is not followed, though plain arithmetic is read; each place a name is declared is said",
+		).toEqual({
+			STEP: [2],
+			EVERY_MS: [5, 1000, 10],
+			MOST_MS: [undefined],
+			PLAIN_MS: [21],
+			WAITS_MS: [undefined],
+			TWICE_MS: [2000],
+		});
+		const said = planted({
+			"lib/mesh/start.ts": "export const STARTS_AN_HOUR = 3;",
+			"lib/units.mjs": "export const MINUTE_MS = 60_000; const HIDDEN = 1;",
+			"extensions/needs/carry.ts": `
+				import { STARTS_AN_HOUR as MOST } from "../../lib/mesh/start.ts";
+				import { MINUTE_MS, GONE_MS } from "../../lib/units.mjs";
+				import { OUTSIDE_MS } from "some-package";
+				import { AWAY_MS } from "./missing.ts";
+				export const NEEDS_AN_HOUR = MOST;
+				const WAITS_MS = 6 * MINUTE_MS;
+				const LOST_MS = GONE_MS + OUTSIDE_MS + AWAY_MS;
+			`,
+			"lib/round.ts": `
+				import { ROUND_MS } from "./round.ts";
+				export const ROUND_MS = ROUND_MS;
+			`,
+		});
+		expect(
+			Object.fromEntries(said.get("extensions/needs/carry.ts") ?? []),
+			"a name imported from a file of the package, under another name too, says that file's number; one from a package, a missing file or a name the file doesn't declare says none",
+		).toEqual({
+			NEEDS_AN_HOUR: [3],
+			WAITS_MS: [360_000],
+			LOST_MS: [undefined],
+		});
+		expect(
+			said.get("lib/round.ts")?.get("ROUND_MS"),
+			"a name borrowed from itself says no number",
+		).toEqual([undefined]);
+	});
+
+	it("names a file it can't read, and reads the rest", () => {
+		const code = codeSaid(
+			new Map([
+				["lib/a.ts", "const WAITS_MS = 5;"],
+				["lib/broken.ts", "const = ;"],
+			]),
+		);
+		expect([...code.said.keys()], "the file that parses is read").toEqual([
+			"lib/a.ts",
+		]);
+		expect(code.faults, "one fault, for the file that doesn't").toHaveLength(1);
+		expect(code.faults[0], "it names the file and what to do").toMatch(
+			/^lib\/broken\.ts can't be read as code \(.+\), so no constant of it is weighed: mend it, or teach the rule its syntax$/,
+		);
+	});
+
 	it("passes a row that says its constant's number, in the row's unit", () => {
 		const code = planted(
 			"const WAITS_MS = 6 * 60 * 1000; export const MOST_WORDS = 12;",
 		);
+		const long = planted("const KEPT_MS = 36 * 60 * 60 * 1000;");
 		expect(
 			[
 				...clockFaults(tableOf("WAITS_MS", 6, "min"), [], code),
 				...clockFaults(tableOf("WAITS_MS", 360, "s"), [], code),
 				...clockFaults(tableOf("WAITS_MS", 360_000, "ms"), [], code),
+				...clockFaults(tableOf("WAITS_MS", 0.1, "h"), [], code),
+				...clockFaults(tableOf("KEPT_MS", 1.5, "d"), [], long),
+				// 2.01 * 1000 is 2009.9999999999998 in floats.
+				...clockFaults(
+					tableOf("WAITS_MS", 2.01, "s"),
+					[],
+					planted("const WAITS_MS = 2010;"),
+				),
 				...clockFaults(
 					tableOf("MOST_WORDS", 12, "words"),
 					["lib/a.ts WAITS_MS"],
 					code,
 				),
 			],
-			"a time in any of its units, a count as itself, and a clock that waits",
+			"a time in each of its units, a part of one that floats lose a little of, a count as itself, and a clock that waits",
 		).toEqual([]);
 	});
 
@@ -175,6 +287,12 @@ describe("the package's clocks, paces and bounds", () => {
 			"lib/a.ts WAITS_MS says 10000 and its row in data/clocks.json says 3 s: change the row's number in the change that changes the constant, and its why with it",
 		]);
 		expect(
+			clockFaults(tableOf("WAITS_MS", 10, "h"), [], code),
+			"the right number in the wrong unit",
+		).toEqual([
+			"lib/a.ts WAITS_MS says 10000 and its row in data/clocks.json says 10 h: change the row's number in the change that changes the constant, and its why with it",
+		]);
+		expect(
 			clockFaults(
 				tableOf("MOST_WORDS", 8, "words"),
 				["lib/a.ts WAITS_MS"],
@@ -184,11 +302,40 @@ describe("the package's clocks, paces and bounds", () => {
 		).toEqual([
 			"lib/a.ts MOST_WORDS says 12 and its row in data/clocks.json says 8 words: change the row's number in the change that changes the constant, and its why with it",
 		]);
+		const row = { where: "lib/a.ts", why: "A planted row." };
 		expect(
-			clockFaults(tableOf("WAITS_MS", 10, "seconds"), [], code),
-			"a time said in words is read as no unit, never as the bare number",
+			clockFaults(
+				{
+					version: 1,
+					rows: [
+						{ ...row, name: "MOST_WORDS", number: 12, unit: "words" },
+						{ ...row, name: "WAITS_MS", number: 9, unit: "s" },
+					],
+				},
+				[],
+				code,
+			),
+			"a row after one that holds is judged too",
 		).toEqual([
-			'data/clocks.json says lib/a.ts WAITS_MS in "seconds", and a constant named _MS is said in one of ms, s, min, h, d',
+			"lib/a.ts WAITS_MS says 10000 and its row in data/clocks.json says 9 s: change the row's number in the change that changes the constant, and its why with it",
+		]);
+		for (const unit of ["seconds", "constructor"]) {
+			expect(
+				clockFaults(tableOf("WAITS_MS", 10, unit), [], code),
+				"a time said in words is read as no unit, never as the bare number",
+			).toEqual([
+				`data/clocks.json says lib/a.ts WAITS_MS in "${unit}", and a constant named _MS is said in one of ms, s, min, h, d`,
+			]);
+		}
+		expect(
+			clockFaults(
+				tableOf("EVERY_MS", 5, "ms"),
+				[],
+				planted("const EVERY_MS = 5; function f() { const EVERY_MS = 10; }"),
+			),
+			"a name declared twice is held to its row in both places",
+		).toEqual([
+			"lib/a.ts EVERY_MS says 10 and its row in data/clocks.json says 5 ms: change the row's number in the change that changes the constant, and its why with it",
 		]);
 	});
 
@@ -203,7 +350,7 @@ describe("the package's clocks, paces and bounds", () => {
 			clockFaults(tableOf("WAITS_MS", 3, "s"), [], new Map()),
 			"a file that is gone",
 		).toEqual([
-			"data/clocks.json has a row for lib/a.ts WAITS_MS, and the package has no code file lib/a.ts: say where the constant lives now, or take the row out with the constant",
+			"data/clocks.json has a row for lib/a.ts WAITS_MS, and the rule read no code file lib/a.ts: say where the constant lives now, or take the row out with the constant",
 		]);
 		expect(
 			clockFaults(
@@ -213,13 +360,14 @@ describe("the package's clocks, paces and bounds", () => {
 			),
 			"a number the rule can't read",
 		).toEqual([
-			"lib/a.ts WAITS_MS is set to something the rule can't read as a number: say it as arithmetic over numbers and the file's own constants",
+			"lib/a.ts WAITS_MS is set to something the rule can't read as a number: say it as arithmetic over numbers and constants named at a file's top, its own or one it imports by name",
 		]);
 		const row = { where: "lib/a.ts", unit: "s", why: "A planted row." };
 		const code = planted("const A_MS = 1000; const B_MS = 2000;");
 		expect(
 			clockFaults(
 				{
+					version: 1,
 					rows: [
 						{ ...row, name: "B_MS", number: 2 },
 						{ ...row, name: "A_MS", number: 1 },
@@ -231,25 +379,36 @@ describe("the package's clocks, paces and bounds", () => {
 			),
 			"rows unsorted, and one said twice",
 		).toEqual([
-			"data/clocks.json has the row for lib/a.ts A_MS out of order or twice: rows go by where, then name, once each",
-			"data/clocks.json has the row for lib/a.ts A_MS out of order or twice: rows go by where, then name, once each",
+			"data/clocks.json has the row for lib/a.ts A_MS out of order or twice: rows go by where, then name, each as LC_ALL=C sort orders it, once each",
+			"data/clocks.json has the row for lib/a.ts A_MS out of order or twice: rows go by where, then name, each as LC_ALL=C sort orders it, once each",
 		]);
 		expect(
-			clockFaults({ rows: [{ ...row, name: "A_MS" }, "B_MS"] }, [], code).slice(
-				0,
-				2,
-			),
-			"an entry missing a field, and one that is no object",
+			clockFaults(
+				{
+					version: 1,
+					rows: [
+						{ ...row, name: "A_MS" },
+						"B_MS",
+						{ ...row, name: "A_MS", number: 1, why: " " },
+					],
+				},
+				[],
+				code,
+			).slice(0, 3),
+			"an entry missing a field, one that is no object, and one whose why is blank",
 		).toEqual([
 			'data/clocks.json holds {"where":"lib/a.ts","unit":"s","why":"A planted row.","name":"A_MS"}, which is no row: say its name, where, number, unit and why',
 			'data/clocks.json holds "B_MS", which is no row: say its name, where, number, unit and why',
+			'data/clocks.json holds {"where":"lib/a.ts","unit":"s","why":" ","name":"A_MS","number":1}, which is no row: say its name, where, number, unit and why',
 		]);
-		expect(
-			clockFaults([], [], new Map()),
-			"a table that holds no rows at all",
-		).toEqual([
-			'data/clocks.json holds no list of rows: write it as { "version": 1, "rows": [...] }',
-		]);
+		for (const table of [[], { rows: [] }, { version: 2, rows: [] }]) {
+			expect(
+				clockFaults(table, [], new Map()),
+				"a table with no rows, no version or another version",
+			).toEqual([
+				'data/clocks.json is not a table this rule reads: write it as { "version": 1, "rows": [...] }',
+			]);
+		}
 	});
 
 	it("refuses a clock-named constant with neither a row nor a line", () => {
@@ -257,7 +416,7 @@ describe("the package's clocks, paces and bounds", () => {
 			"const WAITS_MS = 5; const NEEDS_AN_HOUR = 8; const STARTS_A_DAY = f();",
 		);
 		expect(
-			clockFaults({ rows: [] }, ["lib/a.ts NEEDS_AN_HOUR"], code),
+			clockFaults(EMPTY, ["lib/a.ts NEEDS_AN_HOUR"], code),
 			"each one not listed, readable or not",
 		).toEqual([
 			"lib/a.ts WAITS_MS is named like a clock and has no row: add one to data/clocks.json saying its number, unit and why",
@@ -265,7 +424,7 @@ describe("the package's clocks, paces and bounds", () => {
 		]);
 	});
 
-	it("refuses a waiting line that no longer waits, so the list only falls", () => {
+	it("refuses a waiting line that no longer waits", () => {
 		const code = planted("const WAITS_MS = 5000;");
 		expect(
 			clockFaults(tableOf("WAITS_MS", 5, "s"), ["lib/a.ts WAITS_MS"], code),
@@ -275,7 +434,7 @@ describe("the package's clocks, paces and bounds", () => {
 		]);
 		expect(
 			clockFaults(
-				{ rows: [] },
+				EMPTY,
 				["lib/a.ts GONE_MS", "lib/a.ts WAITS_MS", "lib/b.ts WAITS_MS"],
 				code,
 			),
@@ -285,21 +444,17 @@ describe("the package's clocks, paces and bounds", () => {
 			'tests/package/runtime/clocks-waiting.txt lists "lib/b.ts WAITS_MS", and no such constant waits there now: take the line off, and where the constant only moved or took a new name, give it its row',
 		]);
 		expect(
-			clockFaults(
-				{ rows: [] },
-				["lib/a.ts WAITS_MS", "lib/a.ts WAITS_MS"],
-				code,
-			),
+			clockFaults(EMPTY, ["lib/a.ts WAITS_MS", "lib/a.ts WAITS_MS"], code),
 			"a line said twice",
 		).toEqual([
-			'tests/package/runtime/clocks-waiting.txt has the line "lib/a.ts WAITS_MS" out of order or twice: lines are sorted, once each',
+			'tests/package/runtime/clocks-waiting.txt has the line "lib/a.ts WAITS_MS" out of order or twice: lines go as LC_ALL=C sort orders them, once each',
 		]);
 	});
 
 	it("holds a constant named as a unit to its unit, with no row", () => {
 		expect(
 			clockFaults(
-				{ rows: [] },
+				EMPTY,
 				[],
 				planted("const HOUR_MS = 60 * 60 * 1000; const DAY_MS = 24 * HOUR_MS;"),
 			),
@@ -307,7 +462,7 @@ describe("the package's clocks, paces and bounds", () => {
 		).toEqual([]);
 		expect(
 			clockFaults(
-				{ rows: [] },
+				EMPTY,
 				[],
 				planted("const MINUTE_MS = 6000; const WEEK_MS = week();"),
 			),
@@ -318,20 +473,38 @@ describe("the package's clocks, paces and bounds", () => {
 		]);
 	});
 
-	it("reads the package's code, so the case after this one judges something", () => {
-		const clocks = [...said.values()].flatMap((constants) =>
-			[...constants.keys()].filter(namedLikeAClock),
-		);
+	it("reads the package's code and nothing else", () => {
+		const files = [...tree.said.keys()];
 		expect(
-			clocks.length,
-			"the clock-named constants found in the code outside tests/",
-		).toBeGreaterThan(100);
+			["extensions/", "host/", "lib/", "scripts/"].filter((folder) =>
+				files.some((file) => file.startsWith(folder)),
+			),
+			"each folder of code is read",
+		).toEqual(["extensions/", "host/", "lib/", "scripts/"]);
+		expect(
+			files.some((file) => file.endsWith(".mjs")),
+			"a module written as .mjs is read with the .ts ones",
+		).toBe(true);
+		expect(
+			[
+				"lib/a.ts",
+				"scripts/pi-host.mjs",
+				"tests/lib/a.test.ts",
+				"lib/a.d.ts",
+				"lib/a.d.mts",
+				"node_modules/installed/index.ts",
+				"lib/node_modules/installed/index.mjs",
+				"lib/a.tsx",
+				"docs/a.md",
+			].filter(isRead),
+			"a test, a declaration, an installed package and what isn't read as code are passed by",
+		).toEqual(["lib/a.ts", "scripts/pi-host.mjs"]);
 	});
 
 	it("says each of its clocks in the table, or lists it as waiting", () => {
 		const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
 		expect(
-			clockFaults(table, waitingLines(), said),
+			[...tree.faults, ...clockFaults(table, waitingLines(), tree.said)],
 			"each line says what to do; a row is { name, where, number, unit, why } in data/clocks.json",
 		).toEqual([]);
 	});

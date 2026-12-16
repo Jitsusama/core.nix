@@ -11,8 +11,8 @@ one table.
 shrinks; `session-state-exempt.txt` lists those that are process
 infrastructure, with why.
 
-`clocks.ts` reads the number each constant of a file says and weighs
+`clocks.ts` reads the number each constant of the code says and weighs
 the code against `data/clocks.json`, the table
 `every-clock-has-its-row.test.ts` holds it to. `clocks-waiting.txt`
-lists the constants named like a clock that have no row yet, and only
-falls.
+lists the constants named like a clock that have no row yet. A line
+that no longer waits fails; a line added is a reviewer's to refuse.
