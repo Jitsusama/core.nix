@@ -356,7 +356,7 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 
 		expect(refusalOf(shot, keeping({ quest: undefined }))).toBe(
 			onlyHere(
-				"it is a picture no quest's record keeps, since this session is on no quest whose record could keep it",
+				"it is a picture no hypha's record keeps, since this session is on no quest whose record could keep it",
 			).replace("⊘ Nothing was added. ", ""),
 		);
 	});
@@ -369,7 +369,7 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 
 		expect(refusalOf(join(other, "shot.png"), how)).toBe(
 			onlyHere(
-				"it is a picture kept in another quest's record than this session's own",
+				"it is a picture kept in another hypha's record than this session's own",
 			).replace("⊘ Nothing was added. ", ""),
 		);
 	});
@@ -379,6 +379,9 @@ describe("a picture laid on a worker machine, asking nothing back", () => {
 		const how = keeping();
 
 		expect(refusalOf(blob, how)).toContain("the file is not text");
-		expect(existsSync(join(how.root, QUEST, "attachments"))).toBe(false);
+		expect(
+			existsSync(join(how.root, QUEST, "attachments")),
+			"and no copy of it was kept",
+		).toBe(false);
 	});
 });
