@@ -490,13 +490,17 @@ mod tests {
     // list, and a miss whose merged check names the key, open the hour
     // before, went unheld and was told fixed for good. The measure is
     // made there, unjudged, and the miss is held, uncounted (round
-    // 000572).
+    // 000572). The watch's last heartbeat stands too, sixteen minutes
+    // old at the read: a stopped watch leaves its status behind as it
+    // leaves its collection (round 000585, F10).
     #[test]
     fn a_stopped_watch_whose_last_file_held_no_rent_holds_a_miss_on_the_machines_list() {
         let text = miss("core #12241 machines-list-stale: a list over an hour old is a line");
         let merged = BTreeSet::from([change("core", 12241)]);
         let rentless = Some(r#"{"findings": []}"#);
-        let listed = crate::hour::measures::listed::listed(rentless, None, 0, "WCJQSG");
+        let now = 1_795_089_600;
+        let stopped = format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - 16 * 60);
+        let listed = crate::hour::measures::listed::listed(rentless, Some(&stopped), now, "WCJQSG");
         let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
         hour.extend(listed);
         held(&text, &mut hour, Some(last(&was_open())));
