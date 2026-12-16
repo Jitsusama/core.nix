@@ -368,22 +368,23 @@ to a pick is not listed as answering you):
     the first question, sent with the count you were shown, are
     never taken as answering the second; an answer that names no
     count still goes to whichever stands. Such words reach the
-    session as a line of yours all the same, with a note of what
-    became of the asking you wrote to. Where the same ask was
-    only said again, they mark it as any line of yours does, and
-    mark or end nothing beside it. Where the session asks
-    something else now, or nothing, they settle nothing it asks
-    now: no ask is marked or ended, and they are no typed line
-    and lift no pause. The session is told to take them as your
-    answer to the ask you wrote to, where that still has
-    something to act on, and as leave for nothing else, and to
-    say to you, in one sentence, that your line came for an
-    earlier ask and what it did with it. What can't be shown the
-    same is read as another: after the session starts again it
-    holds no line of an earlier asking, so words to one are
-    handed on as leave for nothing at all, though the ask may be
-    the one you saw. The reply to such a line is listed as an
-    answer only where nothing else of the session's stands.
+    session as a line of yours all the same, and the frame they
+    come under says what became of the asking you wrote to
+    (mesh-workflow's [Steer](../mesh-workflow/notes/steer.md)).
+    Where the same ask was only said again, they mark it as any
+    line of yours does, and mark or end nothing beside it. Where
+    the session asks something else now, or nothing, they settle
+    nothing it asks now: no ask is marked or ended, and they are
+    no typed line and lift no pause. The session is told to take
+    them as your answer to the ask you wrote to, where that
+    still has something to act on, and as leave for nothing
+    else, and to say to you, in one sentence, that your line
+    came for an earlier ask and what it did with it. What can't
+    be shown the same is read as another: a line too long for a
+    launcher to show whole, or an asking from before the session
+    last reloaded or started, whose line it no longer holds, so
+    words to one are handed on as leave for nothing at all,
+    though the ask may be the one you saw.
     The second question reaches you as a new ask does, whatever you put
     off of the first, and like any first ask it is sent back to
     its session once to be weighed before it does. "Another" is

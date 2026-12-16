@@ -145,7 +145,7 @@ export interface HereWants {
 	 * before their words arrived: the same ask said again is marked or
 	 * ended, and nothing beside it; another ask, or none, leaves all
 	 * that stands as it is, since a yes to one question settles no
-	 * other, and the session is told what they wrote to.
+	 * other.
 	 */
 	wrote(
 		at: number,
@@ -465,9 +465,9 @@ export function hereWants(
 	return {
 		wrote(at, awaited = true, toLook = false, to = undefined) {
 			// Written to an asking that gave way to another ask, or to
-			// none: they answer nothing asked now.
+			// none: they answer nothing asked now. The frame their words
+			// come under tells the session so (mesh-workflow's steer.ts).
 			if (to !== undefined && to.asking !== "again") {
-				wanting.earlier(to);
 				if (awaited) heard(answering, at);
 				return [];
 			}
@@ -496,7 +496,7 @@ export function hereWants(
 				// stands, marked, and the reply to the line settles it. A
 				// block ends at their line, as does an answer they had not
 				// read and a question a look asks.
-				const stands = kind === "question" && wanting.written(new Date(at), to);
+				const stands = kind === "question" && wanting.written(new Date(at));
 				if (!stands) wanting.endedByWord(kind, new Date(at));
 			}
 			if (awaited) heard(answering, at);

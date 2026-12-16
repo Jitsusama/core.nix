@@ -16,9 +16,11 @@
  * are handed on by the mesh too, saying what became of that asking
  * (lib/internal/session/askings.ts). Written to the same ask, said
  * again since, they are a typed line as any. Written to another ask,
- * or to none, they answer nothing the session asks now and are leave
- * for nothing: no typed line, so they say nothing of where the person
- * is, and nothing asked of them is taken back.
+ * or to none, or to what this harness can't read, they answer nothing
+ * the session asks now: no typed line, so they say nothing of where
+ * the person is, and nothing asked of them is taken back. The frame
+ * they come under tells the session what they were written to
+ * (mesh-workflow's steer.ts).
  *
  * An answer of their own to a look of the session's comes as an
  * extension's message too, and the mesh says that on the bus as

@@ -267,29 +267,48 @@ export function createSteerer(m: MeshState) {
 		to?: Earlier,
 	) => {
 		const talk = { text: words, from: one.from, now: one.now };
+		const framed = { ...one, ...talk, act: undefined };
+		// Counted: which of the three it was, and for which asking. Their
+		// words are handed on whether or not the count can be written.
+		const counted = () => {
+			if (to === undefined) return;
+			const { want, raised } = one;
+			try {
+				m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
+			} catch {
+				// A log that can't be written to costs a count, never the words.
+			}
+		};
 		// Words to an asking that gave way to another, or to none, answer
-		// nothing the session asks now: they are leave for nothing, and
-		// lift no pause of the person's.
-		if (to === undefined || to.asking === "again") {
-			m.pausing.talked(one.at, one.from);
+		// nothing the session asks now: they lift no pause of the
+		// person's, and the frame they come under says what they were
+		// written to and what is asked now in its place.
+		const answers = to === undefined || to.asking === "again";
+		const stands = to && !answers ? m.wanting.get(to.kind) : undefined;
+		const asks = stands?.ask === undefined ? undefined : stands.said;
+		const wrote = to === undefined ? undefined : { to, asks };
+		// A session they hold paused stays paused: handed over with no
+		// turn, to read once resumed, as another's words are, so no run
+		// starts only to be ended by the pause.
+		if (!answers && m.pausing.paused) {
+			const content = steerText(framed, { busy: false }, wrote);
+			m.pi.sendMessage(
+				{ customType: HELD_TALK, content, display: true },
+				{ triggerTurn: false },
+			);
+			counted();
+			return;
 		}
+		if (answers) m.pausing.talked(one.at, one.from);
 		const at = steerWrittenAt(one);
 		m.pi.events?.emit(PERSON_TALKED, {
 			intoRun: !idle,
 			...(at === undefined ? {} : { at }),
 			...(to === undefined ? {} : { earlier: to }),
 		});
-		// Counted: which of the three it was, and for which asking.
-		if (to !== undefined) {
-			const { want, raised } = one;
-			m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
-		}
 		const busy = steerDelivery(talk, idle) === "steer";
-		steered(
-			steerText({ ...one, ...talk, act: undefined }, { busy }),
-			idle,
-			talk,
-		);
+		steered(steerText(framed, { busy }, wrote), idle, talk);
+		counted();
 	};
 
 	/**

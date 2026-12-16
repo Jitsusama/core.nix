@@ -52,7 +52,10 @@ import {
 	isWakersAsk,
 	WAKERS_ASK,
 } from "../../../lib/internal/session/wakers.ts";
-import { onWants } from "../../../lib/internal/session/wants.ts";
+import {
+	onWants,
+	type WantEvent,
+} from "../../../lib/internal/session/wants.ts";
 import { onWaits } from "../../../lib/jobs/waits.ts";
 import { mentions } from "../../../lib/mesh/attention.ts";
 import { isCurrent } from "../../../lib/mesh/lease.ts";
@@ -199,6 +202,24 @@ export async function carryLooks(
 /** What refuses a park while a message heard is not yet handed over. */
 const STILL_HEARING = "a message it heard is not handed over yet";
 
+/**
+ * Hear a want of the session's said, changed or ended: what stands is
+ * kept for its presence, and each asking for the words a person may
+ * yet write to it (lib/internal/session/askings.ts).
+ */
+export function heardWant(m: MeshState, event: WantEvent): void {
+	m.askings.heard(event);
+	if (event.said === null) {
+		m.wanting.delete(event.kind);
+		m.peer?.settle(event.kind);
+		return;
+	}
+	const want = wantFrom(event);
+	if (!want) return;
+	m.wanting.set(want.kind, want);
+	m.peer?.want(want);
+}
+
 /** Hear what this session's other extensions say over the bus. */
 export function onBus(m: MeshState, f: Handing) {
 	// What this session waits on its person for, as the session says it
@@ -248,20 +269,7 @@ export function onBus(m: MeshState, f: Handing) {
 		});
 	}
 
-	if (m.pi.events) {
-		onWants(m.pi.events, (event) => {
-			m.askings.heard(event);
-			if (event.said === null) {
-				m.wanting.delete(event.kind);
-				m.peer?.settle(event.kind);
-				return;
-			}
-			const want = wantFrom(event);
-			if (!want) return;
-			m.wanting.set(want.kind, want);
-			m.peer?.want(want);
-		});
-	}
+	if (m.pi.events) onWants(m.pi.events, (event) => heardWant(m, event));
 
 	// Its strip, as whoever keeps it says it, held in its presence so
 	// where it stands is read there; kept until the peer is made, as its

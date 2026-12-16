@@ -15,8 +15,11 @@
  * stands (same-ask.ts): whatever can't be shown the same is another.
  *
  * The memory is of what the session's wants said, as they said it on
- * its bus, and lives no longer than its process: after a start the
- * askings from before it are unnamed, and read as another.
+ * its bus: a want's line, which is cut to a launcher's width. Two
+ * long asks can share all of a cut line, so a line that was cut shows
+ * nothing the same. It lives no longer than the extension that keeps
+ * it is loaded: after a reload or a start the askings from before it
+ * are unnamed, and read as another.
  */
 
 import { sameAsk } from "./same-ask.ts";
@@ -29,6 +32,9 @@ const LINE_KINDS: readonly string[] = ["question", "blocked"];
 
 /** How many askings are remembered, newest kept. */
 const MOST_ASKINGS = 32;
+
+/** Whether `line` is all of what was asked: a want's line cut short ends on the cut's mark. */
+const whole = (line: string): boolean => !line.endsWith("\u2026");
 
 /** What became of the asking the person's words were written to. */
 export interface Earlier {
@@ -122,6 +128,8 @@ export function createAskings(): Askings {
 				stands !== "no words" &&
 				stands.id === id &&
 				shown !== undefined &&
+				whole(shown.said) &&
+				whole(stands.said) &&
 				sameAsk(shown.said, stands.said);
 			if (same) return { asking: "again", kind };
 			// The asking that stands is no line it gave way to.
@@ -133,18 +141,22 @@ export function createAskings(): Askings {
 
 /**
  * What a talk said on a session's bus says of the asking its words
- * were written to, where it says one this harness knows; nothing for
- * a talk that names none, which was written to no asking that gave
- * way. The line is cut to what a want's line holds.
+ * were written to; nothing for a talk that names none, which was
+ * written to no asking that gave way. One it names in a way this
+ * harness can't read is another ask, unnamed: such words must never
+ * pass for a line written to what stands. The line is cut to what a
+ * want's line holds.
  */
 export function earlierIn(said: unknown): Earlier | undefined {
 	if (typeof said !== "object" || said === null) return undefined;
-	const { earlier } = said as { earlier?: unknown };
-	if (typeof earlier !== "object" || earlier === null) return undefined;
+	if (!("earlier" in said) || said.earlier === undefined) return undefined;
+	const unread: Earlier = { asking: "other", kind: "question" };
+	const { earlier } = said;
+	if (typeof earlier !== "object" || earlier === null) return unread;
 	const { asking, kind, was } = earlier as Record<string, unknown>;
 	const known = asking === "again" || asking === "other" || asking === "none";
 	if (!known || typeof kind !== "string" || !LINE_KINDS.includes(kind)) {
-		return undefined;
+		return unread;
 	}
 	const line = typeof was === "string" ? was.slice(0, SAID_CHARS) : undefined;
 	return {

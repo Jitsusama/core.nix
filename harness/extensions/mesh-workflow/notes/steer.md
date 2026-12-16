@@ -117,19 +117,40 @@ takes its words as before.
 The person's own words for a question or a block the session no
 longer says, or for a raising it has since replaced, are handed
 on the same way and never lost: the session asked again, or
-asked something else, before their answer arrived. The peer
-keeps what each asking of the session's said, its newest
-thirty-two, for as long as its process lives
+asked something else, before their answer arrived. The
+machine's daemon sends an answer with the raising it knows
+standing where the launcher named none, so this is the stretch
+in which its record trails the session. The peer keeps what
+each asking of the session's said, its newest thirty-two, for
+as long as the extension stays loaded
 ([`lib/internal/session/askings.ts`](../../../lib/internal/session/askings.ts)),
-and the talk said on the bus carries what became of the asking
-they wrote to (`earlier`): `again`, the same ask said again;
-`other`, another ask, or one that can't be shown the same, as
-after a start; or `none`, nothing of its kind. Only `again`
-lifts a pause of theirs, since words to another ask or to none
-are leave for nothing asked now. Each is written to the
-session's log as a `mesh-words-to-earlier-asking` entry with
-the want and the raising named, so the three can be counted.
-The talk is said taken in all three.
+and reads what became of the asking they wrote to: `again`, the
+same ask said again; `other`, another ask, or one that can't be
+shown the same; or `none`, nothing of its kind. `again` is said
+only where the line they were shown and the line that stands
+are each whole and one ask: a line cut to a launcher's width,
+an asking from before a reload or a start, and an ask that
+takes more than their words are all `other`.
+
+The frame over the words says which, in the one message the
+words come in. For `again` it adds that they were written to an
+earlier asking of the ask made now. For `other` and `none` it
+asks no answer to what stands: it names the line they wrote to
+and the line asked now, where the peer holds them, says their
+line is their answer to the earlier ask alone and leave for
+nothing asked now, or leave for nothing where no line of the
+earlier ask is held, and has the session tell them so in one
+sentence. A bracket in a quoted line is said as a parenthesis,
+so the frame closes once. The talk said on the bus carries the
+same (`earlier`), by which away mode marks and ends nothing for
+`other` and `none`. Only `again` lifts a pause of theirs: to a
+session they hold paused, words for another ask or for none are
+handed over with no turn, to read once resumed, and said as no
+talk on the bus. Each is written to the session's log as a
+`mesh-words-to-earlier-asking` entry with the want and the
+raising named, so the three can be counted; a log that can't be
+written costs the count and never the words. The talk is said
+taken in all three.
 
 A steer may instead carry an act ([A Steer's Acts](steer-acts.md)),
 and one act comes from elsewhere ([An Ordered Carry](ordered-carry.md)).
