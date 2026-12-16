@@ -5865,6 +5865,37 @@ ShellRoot {
                 && now.forYouBands.all.length === needsBefore,
             JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
         [theLauncher.said, theLauncher.saidLoose] = footGone;
+        // A question its session asks again says when it was first asked (the
+        // harness's firstSince): For You weighs it from then, whether the daemon
+        // keeps it unheard, its session is heard, or it stands beside that
+        // session's first, and names it by its new start still.
+        const firstAskedAt = "2026-12-12T03:00:00.000Z";
+        const askedAgainAt = "2026-12-12T03:50:00.000Z";
+        const againAsk = { address: "AGAIN", title: "Again", wants: "question",
+            known: "AGAIN question@3", said: "Which tide?", answers: null,
+            since: askedAgainAt, firstSince: firstAskedAt };
+        const againWeighed = () => JSON.stringify(now.forYouItems
+            .filter(item => String(item.is).startsWith("want:AGAIN:"))
+            .map(item => [item.is, item.thing.since]));
+        const againMeant = JSON.stringify(
+            [[`want:AGAIN:question:${askedAgainAt}`, firstAskedAt]]);
+        const wantingWas = Sessions.wanting;
+        Sessions.unheardAsks = [againAsk];
+        expect("an ask kept unheard that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.unheardAsks = [];
+        Sessions.wanting = [{ address: "AGAIN", title: "Again", presence: { wants: {
+            kind: "question", said: "Which tide?", since: askedAgainAt,
+            firstSince: firstAskedAt } } }];
+        expect("a heard session's ask that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.wanting = wantingWas;
+        const besideWas = [Sessions.running, Sessions.beside];
+        Sessions.running = [{ address: "AGAIN", title: "Again", presence: {} }];
+        Sessions.beside = { AGAIN: [Object.assign({ beside: true }, againAsk)] };
+        expect("an ask beside its session's first that was asked again is weighed from then",
+            againWeighed() === againMeant, againWeighed());
+        [Sessions.running, Sessions.beside] = besideWas;
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and
@@ -7573,17 +7604,21 @@ ShellRoot {
             [theLauncher.ledOn.length, pile.place === place, place.name, place.ask],
             [2, true, "Receipts Filed by Trip", "\u00b7 2 of 5"]);
         same("one saying what led to it says so in its head, and each answer what follows: "
-            + "after its name where that's a phrase, and at the side, whole and only there, "
-            + "where a row would cut it",
+            + "a note that stands on its row off the cursor too, and its drawer, which the "
+            + "launcher shows only where the row couldn't say the note whole",
             [second[0].name, place.letter().led, place.letter().left,
-                // Only a thing's drawer is drawn (Launcher.qml's detailed).
-                second.slice(1, 3).map(row => [row.name, row.side, row.note,
-                    row.thing === true ? row.drawer() : null])],
+                second.slice(1, 3).map(row => [row.name, row.side, row.note, row.noteStands,
+                    row.thing, row.drawer()]),
+                second.slice(3).map(row => [row.name, row.noteStands === true])],
             ["Which trip does one count in?",
                 "Eleven of March's receipts name two trips. I stopped at the first.", "",
-                [["The First Trip", "recommended", "it counts in that trip alone", null],
-                    ["Both Trips", "", "",
-                        { title: "Both Trips", body: bothLead, prose: true }]]]);
+                [["The First Trip", "recommended", "it counts in that trip alone", true, true,
+                    { title: "The First Trip", body: "it counts in that trip alone",
+                        prose: true }],
+                    ["Both Trips", "", bothLead, true, true,
+                        { title: "Both Trips", body: bothLead, prose: true }]],
+                [["Deal With It", false], ["In Your Own Words", false],
+                    ["Put It Off", false]]]);
         // The head says whether it had to cut what led to it, and only then does the
         // row saying what it is hold a drawer, those words whole in their paragraphs.
         const uncut = second[0].drawer();
@@ -7604,6 +7639,18 @@ ShellRoot {
         same("a want that says what led to it and what it holds up apart is read there",
             [place.letter().led, place.letter().stands],
             ["Eleven name two trips.", "holds up March's other 140 receipts"]);
+        // The options its parts list are its rows where it serves answers; one that
+        // serves none says them, and the one it would choose, under what led to it.
+        const listed = { ledTo: "Eleven name two trips.",
+            options: "the first trip; both trips", recommended: "the first trip" };
+        agents.wants = { WANTG: Object.assign({}, whole.WANTG, { parts: listed }) };
+        const served = place.letter().led;
+        agents.wants = { WANTG: { parts: listed } };
+        same("an ask serving no answers says its options and the one it would choose under "
+            + "what led to it; one serving them says them as its rows alone",
+            [served, place.letter().led],
+            ["Eleven name two trips.", "Eleven name two trips. Options: the first trip; both "
+                + "trips. I'd choose: the first trip."]);
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",

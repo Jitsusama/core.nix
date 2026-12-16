@@ -14,7 +14,12 @@ import { run } from "../../../exec/index.ts";
 import type { Change, ChangeState, RepoLocator } from "../../change.ts";
 import type { Check, CheckState, ChecksRollup } from "../../checks.ts";
 import type { ChangeFilter, ChangesFacet } from "../../provider.ts";
-import { GHOST, githubChange, ownerRepoFromKey } from "./claims.ts";
+import {
+	GHOST,
+	githubChange,
+	githubRepoKey,
+	ownerRepoFromKey,
+} from "./claims.ts";
 import { labelsAndAssignees } from "./fields.ts";
 import { landabilityFrom, QUEUE_QUERY, queueStateFrom } from "./queue.ts";
 
@@ -180,6 +185,13 @@ function rollUp(checks: Check[]): CheckState {
 	return "passing";
 }
 
+/**
+ * A pull request as a node's receptors name one: an owner's name as
+ * GitHub lets one be, a repository's, and a number.
+ */
+const UNIT =
+	/^changes\/github\.com\/([A-Za-z0-9][A-Za-z0-9-]{0,38})\/([A-Za-z0-9._-]{1,100})\/([1-9]\d{0,17})$/;
+
 /** Build the proposals facet. */
 export function githubChanges(exec: Exec): ChangesFacet {
 	async function json<T>(args: string[], what: string): Promise<T> {
@@ -262,6 +274,15 @@ export function githubChanges(exec: Exec): ChangesFacet {
 			return owned && /^\d+$/.test(ref.id)
 				? `changes/github.com/${owned.owner}/${owned.repo}/${ref.id}`
 				: undefined;
+		},
+
+		ofUnit(unit) {
+			const [, owner, repo, number] = UNIT.exec(unit) ?? [];
+			if (owner === undefined || repo === undefined || number === undefined)
+				return undefined;
+			// A name of dots alone is a folder's, never a repository's.
+			if (/^\.+$/.test(repo)) return undefined;
+			return githubChange({ key: githubRepoKey(owner, repo) }, number);
 		},
 
 		async diff(ref) {

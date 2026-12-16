@@ -110,22 +110,17 @@ fn left_out(panel: &Value) -> usize {
 
 /// The body of the panel a session says whole, a line each as it
 /// was written, less what a terminal would act on and what trails
-/// a line: none where it says no body of lines. A body past the
-/// most lines read, or one its session cut, says last how many
-/// lines aren't here.
-fn body(panel: &Value) -> Option<Vec<String>> {
+/// a line, with how many of its lines aren't here: those past the
+/// most read and those its session cut. None where it says no body
+/// of lines.
+fn body(panel: &Value) -> Option<(Vec<String>, usize)> {
     let said = panel["body"].as_array()?;
     let line = |said: &Value| Some(one_line(said.as_str()?).trim_end().to_owned());
     let lines: Option<Vec<String>> = said.iter().map(line).collect();
     let mut lines = lines?;
     let unread = lines.len().saturating_sub(BODY_MOST);
     lines.truncate(BODY_MOST);
-    match unread.saturating_add(left_out(panel)) {
-        0 => {}
-        1 => lines.push("1 more line was cut from this".to_owned()),
-        more => lines.push(format!("{more} more lines were cut from this")),
-    }
-    Some(lines)
+    Some((lines, unread.saturating_add(left_out(panel))))
 }
 
 /// The question the session `session` asks him, where it is one
@@ -153,7 +148,18 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
     let lines = asked.lines().filter(|_| whole);
     let worded = lines.map(|said| one_line(said).trim().to_owned());
     let worded = worded.filter(|said| !said.is_empty() && *said != title);
-    let told = body(panel).unwrap_or_else(|| worded.collect());
+    let (told, left) = body(panel).unwrap_or_else(|| (worded.collect(), 0));
+    let mut offers = Offers {
+        choices,
+        words: ask["allowOther"] == Value::Bool(true),
+        act: Some(GOES.to_owned()),
+        told,
+        names: Some(names),
+        left,
+    };
+    // Said last under what it tells, so no answer is picked over a
+    // body he takes for whole.
+    offers.told.extend(offers.cut());
     let at = cells::instant(wants["since"].as_str().unwrap_or(""));
     let waited = at.as_deref().and_then(|at| cells::waited(at, now));
     (!title.is_empty()).then(|| Look {
@@ -166,13 +172,7 @@ fn of(session: &Value, now: i64, (address, by): (String, String)) -> Option<Look
         text: None,
         cut: false,
         asks: true,
-        offers: Box::new(Offers {
-            choices,
-            words: ask["allowOther"] == Value::Bool(true),
-            act: Some(GOES.to_owned()),
-            told,
-            names: Some(names),
-        }),
+        offers: Box::new(offers),
         answer: None,
         ago: waited.unwrap_or_default(),
         at,
@@ -509,5 +509,24 @@ mod tests {
             2,
             "its body and cut aren't asked for"
         );
+    }
+
+    #[test]
+    fn a_panel_s_look_says_how_many_lines_aren_t_here() {
+        let mut session = asking(&json!({"choices": [{"value": "yes"}]}));
+        session["wants"]["panel"] = json!({"body": ["The tree is clean."]});
+        let left = |session: &Value| {
+            let look = of(session, NOW, cell()).expect("it asks a question");
+            look.offers.left
+        };
+        assert_eq!(left(&session), 0, "told whole");
+        session["wants"]["panel"]["cut"] = json!(3);
+        assert_eq!(left(&session), 3, "what its session left out");
+        let lines: Vec<String> = (0..2_040).map(|nth| format!("line {nth}")).collect();
+        session["wants"]["panel"] = json!({"body": lines, "cut": 2});
+        assert_eq!(left(&session), 42, "with what is past the most read");
+        // A question that says no panel left nothing out.
+        session["wants"]["panel"] = json!(null);
+        assert_eq!(left(&session), 0, "no panel said");
     }
 }

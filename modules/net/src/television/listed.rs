@@ -74,8 +74,9 @@ fn warms_for(stands: &Stands) -> Duration {
 /// Why the TV's apps weren't listed, `why` its last list said none, in
 /// words that agree with what its own page said: one saying it's on is
 /// tried again, as a wake would change nothing; one that isn't the TV is
-/// said so; one in standby or silent is offered its wake.
-fn unlisted(device: &Device, stands: Stands, why: &str) -> Failure {
+/// said so; one in standby or silent is offered its wake. An act whose
+/// TV's page said on says its silence so too.
+pub(super) fn unlisted(device: &Device, stands: Stands, why: &str) -> Failure {
     match stands {
         Stands::On => Failure::new(
             Exit::TryAgain,

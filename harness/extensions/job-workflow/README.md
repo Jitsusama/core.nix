@@ -325,10 +325,10 @@ when a reopen replaced that pi a minute later.
   for word of a sense (see [mesh-workflow](../mesh-workflow/)), a
   bash call that is only a timer (see
   [shell-workflow](../shell-workflow/#a-timer-goes-to-another-machine)),
-  and a watch for word of a change or a Slack thread
-  (`lib/mesh/unit-word.ts`). A watch of a change's checks is none
-  yet: it moves within its machine and holds a carry that leaves
-  it.
+  a watch for word of a change or a Slack thread
+  (`lib/mesh/unit-word.ts`), and a watch of a change's checks whose
+  backend finds the change from its name (see
+  [review-integration](../review-integration/#waiting-through-a-move)).
   An ordered carry to another machine leaves each in the
   `job-carried` entry it writes before the log is copied, unhanded,
   since its close stops the job here; the session's start where it

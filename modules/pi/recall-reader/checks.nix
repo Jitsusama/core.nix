@@ -14,17 +14,101 @@
 }:
 let
   inherit (pkgs) lib;
+  # A machine's account with `home` added to it.
+  given =
+    machine: home:
+    account (machine.extendModules { modules = [ { home-manager.users.someone = home; } ]; });
+  on = machine: settings: given machine { jitsusama.mycelium = settings; };
+  inRealm = {
+    realm = "home";
+  };
+  # The link a home lays to the reader among its packages, where its
+  # system lays them: none where it lays no link.
+  laid = home: lib.filter (build: (build.name or null) == "pi-recall-reader-laid") home.home.packages;
+  # Where the system lays that link for the account.
+  link = "/etc/profiles/per-user/someone/share/mycelium/readers/recalls";
 in
 onLinux {
   # The reader, as core builds it from the harness's source, run by the
-  # words a node is handed, loads and answers a search from a log.
-  pi-recall-reader-answers = pkgs.runCommandLocal "pi-recall-reader-answers" { } ''
-    ${lib.getExe pkgs.bash} ${./answers.sh} \
-      ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).words}
-    touch $out
-  '';
+  # words a node is handed, loads and answers a search from a log; and
+  # so does the link a home lays to it among its packages, gathered by
+  # the paths the system links as it gathers an account's, which a node
+  # handed the link runs.
+  pi-recall-reader-answers =
+    let
+      gathered = pkgs.buildEnv {
+        name = "pi-recall-reader-gathered";
+        paths = laid (on workstation inRealm);
+        inherit (workstation.config.environment) pathsToLink;
+      };
+    in
+    pkgs.runCommandLocal "pi-recall-reader-answers" { } ''
+      ${lib.getExe pkgs.bash} ${./answers.sh} \
+        ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).words}
+      ${lib.getExe pkgs.bash} ${./answers.sh} ${gathered}/share/mycelium/readers/recalls
+      touch $out
+    '';
 }
 // {
+  # A machine that says its node's reader itself says pi's by the link
+  # its system lays to it, one word that names no store path, so a
+  # change to the harness moves the reader and no word of the node: on
+  # Linux and on a Mac the home lays the link among its packages and
+  # `jitsusama.pi.recallReader` names where the system lays it, a
+  # machine handing its node that is warned of nothing and its node is
+  # started with it, and a home that can't ask its system lays none and
+  # is given the reader's own words, each path its store path.
+  pi-lays-its-reader-by-a-link =
+    let
+      inherit ((workstation.pkgs.callPackage ./package.nix { })) words;
+      offered = home: home.jitsusama.pi.recallReader;
+      # A machine in the realm that hands its node what pi offers.
+      handing =
+        machine:
+        given machine (
+          { config, ... }:
+          {
+            jitsusama.mycelium = inRealm // {
+              recallsWith = config.jitsusama.pi.recallReader;
+            };
+          }
+        );
+      # A Linux machine whose home asks its system nothing.
+      alone = account (
+        workstation.extendModules {
+          modules = [
+            { home-manager.users.someone.jitsusama.mycelium = inRealm; }
+            (
+              { config, ... }:
+              {
+                home-manager.extraSpecialArgs.osConfig = removeAttrs config [ "home-manager" ];
+              }
+            )
+          ];
+        }
+      );
+      warned = home: lib.filter (lib.hasInfix "recallsWith") home.warnings;
+      said = lib.escapeShellArg (builtins.toJSON [ link ]);
+    in
+    holds "pi-lays-its-reader-by-a-link"
+      "A home whose system links its account's packages, on Linux or on a Mac, doesn't lay a link to pi's reader of its sessions' logs among them or doesn't offer the path the system lays it at as the one word of jitsusama.pi.recallReader, a machine handing its node that word is warned of it or its node isn't started with it, or a home that can't ask its system lays a link or is offered other than the reader's own words by their store paths."
+      (
+        offered (on workstation inRealm) == [ link ]
+        && offered (on macWorkstation inRealm) == [ link ]
+        && lib.length (laid (on workstation inRealm)) == 1
+        && lib.length (laid (on macWorkstation inRealm)) == 1
+        && warned (handing workstation) == [ ]
+        && warned (handing macWorkstation) == [ ]
+        && lib.hasInfix " --recalls-with ${said} " (
+          toString (handing workstation).systemd.user.services.mycelium.Service.ExecStart
+        )
+        &&
+          lib.elem (builtins.toJSON [ link ])
+            (handing macWorkstation).launchd.agents.mycelium.config.ProgramArguments
+        && laid alone == [ ]
+        && offered alone == words
+      );
+
   # pi tells mycelium its reader on a Linux machine in a realm, each
   # path by its store path so the switch warns of nothing, and the home
   # realm's node is started with it; a machine's own word wins, none
@@ -32,14 +116,6 @@ onLinux {
   # names another mycelium for its nodes are told none.
   pi-hands-mycelium-its-reader =
     let
-      # A machine's account with `home` added to it.
-      given =
-        machine: home:
-        account (machine.extendModules { modules = [ { home-manager.users.someone = home; } ]; });
-      on = machine: settings: given machine { jitsusama.mycelium = settings; };
-      inRealm = {
-        realm = "home";
-      };
       inherit ((workstation.pkgs.callPackage ./package.nix { })) words;
       own = [ "${builtins.storeDir}/a-reader/bin/reader" ];
       # A Linux machine in the realm whose node is built from `input`.

@@ -27,6 +27,11 @@ in its own `tests`, under `tests/`, and:
   the time of the file they are held by, and which of a link's looks
   read the marks of who was given what: the first after a gift among
   them.
+- `given_kept.rs`: who was given what, read: a mark's bytes, the
+  machines that have a folder of marks and the names in one, each
+  kept between asks by the stamp the system gives it, one keeping a
+  state folder, so a look opens a mark or lists a folder only where
+  it moved.
 - `kept_word.rs`: what a worker says it holds of a quest, kept on its
   link to hear at a later look.
 - `made_here.rs`: the quests a worker machine keeps that nothing

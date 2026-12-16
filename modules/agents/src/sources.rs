@@ -430,6 +430,16 @@ impl Inputs {
     /// anyone: what a session wants that no record is made of (an
     /// action, a secret, its orchestrator's) may be a gate all the
     /// same, and a parked one is not woken by the daemon's word.
+    ///
+    /// An address heard without its ask is one whose session took the
+    /// ask back, or one he answered in its window, and the ask goes at
+    /// once. Not so where none of the sessions that stood under the
+    /// address as the ask was last made stands under it now: that
+    /// session ended and another began there, which says the ask again
+    /// only seconds on. That is said of the address once (`Heard::Anew`),
+    /// so its ask stands on his list, said unheard, for as long as one
+    /// whose session came back without it, and an answer the node took
+    /// for the session that ended is owed again.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
         let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
@@ -451,13 +461,47 @@ impl Inputs {
                 *stands = wants::kept::Heard::Held;
             }
         }
+        let mut saying: HashMap<String, Vec<String>> = HashMap::new();
+        for (key, one) in self.sessions.records() {
+            let one = Session(one);
+            if one.presence().is_some() {
+                let said = saying.entry(capitals(one.address())).or_default();
+                said.push(key.to_owned());
+            }
+        }
+        let asking: Vec<String> = made
+            .iter()
+            .filter_map(|record| record["address"].as_str())
+            .map(capitals)
+            .collect();
+        let anew: Vec<String> = self
+            .want_askers
+            .iter()
+            .filter(|(address, askers)| {
+                !asking.contains(address)
+                    && saying
+                        .get(*address)
+                        .is_some_and(|now| !askers.iter().any(|asker| now.contains(asker)))
+            })
+            .map(|(address, _)| address.clone())
+            .collect();
         let stands = |address: &str| {
+            if anew.iter().any(|one| one == address) {
+                return wants::kept::Heard::Anew;
+            }
             let stands = heard.get(address).copied();
             stands.unwrap_or(wants::kept::Heard::Unheard)
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
         }
+        self.want_askers = asking
+            .into_iter()
+            .filter_map(|address| {
+                let said = saying.remove(&address)?;
+                Some((address, said))
+            })
+            .collect();
         self.write_kept_wants(paths);
     }
 
@@ -1830,6 +1874,83 @@ pub(crate) mod tests {
             paths,
             (Instant::now(), ms),
         )
+    }
+
+    /// A session started anew under SKIFF's address, as the node says
+    /// one that asks him nothing yet.
+    fn skiff_anew() -> Value {
+        json!({"key": "session:b", "standing": "running",
+            "presence": {"addresses": ["SKIFF"]}})
+    }
+
+    /// What a session asks him stands, said unheard, where that session
+    /// ends and another begins under its address in the one hearing: the
+    /// address never goes unheard, and the new session says the ask
+    /// again only seconds on, so the ask left his list for those seconds
+    /// (a look of a session's, off it ten and twenty seconds as its
+    /// session began anew, 2026-12-16). It stands as long as one whose
+    /// session came back without it, and no longer; and the session
+    /// that asked, heard without it, still takes it off at once.
+    #[test]
+    fn what_a_session_asks_stands_while_another_begins_under_its_address() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-anew-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Value, ms: i64| {
+            heard_at(inputs, &paths, Heard::Sessions(said), ms)
+        };
+        let mut inputs = Inputs::default();
+        let _ = heard(&mut inputs, json!({"records": [skiff_asking()]}), NOON);
+        let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard(&mut inputs, anew, NOON + 1_000);
+        let stood = skiff_want(&inputs, NOON + 1_000);
+        assert_eq!(
+            stood
+                .as_ref()
+                .map(|stood| (&stood["unheard"], &stood["rings"])),
+            Some((&json!(true), &json!(false))),
+            "an ask whose session ended as another began under its address left his list, \
+             or isn't said unheard and silent: {stood:?}"
+        );
+        let within = NOON + 1_000 + wants::kept::BACK_FOR_MS - 1;
+        let _ = heard(&mut inputs, json!({"records": [skiff_anew()]}), within);
+        assert!(
+            skiff_want(&inputs, within).is_some(),
+            "the ask was let go before the new session had the time one back without it has"
+        );
+        let mut again = skiff_asking();
+        again["key"] = json!("session:b");
+        let _ = heard(&mut inputs, json!({"records": [again]}), within + 1);
+        let asked = skiff_want(&inputs, within + 1).expect("the ask the new session says again");
+        assert!(
+            asked["unheard"].is_null(),
+            "an ask its new session says again is still said unheard: {asked}"
+        );
+
+        let mut late = Inputs::default();
+        let _ = heard(&mut late, json!({"records": [skiff_asking()]}), NOON);
+        let anew = json!({"records": [skiff_anew()], "gone": ["session:a"]});
+        let _ = heard(&mut late, anew, NOON + 1_000);
+        let past = NOON + 1_000 + wants::kept::BACK_FOR_MS + 1;
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), NOON + 2_000);
+        let _ = heard(&mut late, json!({"records": [skiff_anew()]}), past + 1_000);
+        assert_eq!(
+            skiff_want(&late, past + 1_000),
+            None,
+            "an ask the new session never says again stood past the time one back without it has"
+        );
+
+        let mut same = Inputs::default();
+        let _ = heard(&mut same, json!({"records": [skiff_asking()]}), NOON);
+        let mut quiet = skiff_anew();
+        quiet["key"] = json!("session:a");
+        let _ = heard(&mut same, json!({"records": [quiet]}), NOON + 1_000);
+        let _ = fs::remove_dir_all(&folder);
+        assert_eq!(
+            skiff_want(&same, NOON + 1_000),
+            None,
+            "an ask its own session says no more, heard, stood on: he answered it there"
+        );
     }
 
     /// Put off while its session is unheard, an ask kept says so and is

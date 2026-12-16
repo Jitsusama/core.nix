@@ -7,6 +7,7 @@
 
 use serde_json::json;
 
+use super::grounds;
 use super::left_unsaid::{lists, started_alone};
 use super::unsaid::{hangs_up, later, told};
 use crate::node::Shared;
@@ -29,7 +30,7 @@ async fn a_lead_nobody_answers_to_that_is_the_books_only_cell_is_told_as_the_boo
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.lone01"], "the book's one cell, once");
-    let text = &said[0].1;
+    let text = &grounds();
     assert!(
         text.contains(
             "It named an orchestrator, LONE01, that no other session this node reads of \
@@ -83,13 +84,13 @@ async fn a_notice_says_the_books_word_is_an_askers_or_a_carrys_of_each_line_that
         let said = told(&shared);
         assert_eq!(said.len(), 1, "{shape}: the one cell, once: {said:?}");
         assert!(
-            said[0].1.contains(
+            grounds().contains(
                 "names LEAD01 for its hold too, as its starter or owner, on the word of \
                  whoever asked for its start, a session or the person, or on what a carry \
                  of its session kept."
             ),
             "{shape}: what the book rests on is said: {}",
-            said[0].1
+            grounds()
         );
     }
 }

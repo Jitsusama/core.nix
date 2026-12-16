@@ -40,6 +40,7 @@
 
 mod bounds;
 mod cells;
+mod crossed;
 mod day;
 mod hearing;
 mod home;
@@ -67,6 +68,17 @@ enum Past {
     /// The sizes after it are measured too, to read what else gives
     /// way above the count.
     Goes,
+}
+
+/// What a cell on a person's machine asks its watch for.
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Watches {
+    /// Every session with its messages, as each did before a watch
+    /// could ask for less.
+    Sessions,
+    /// Its messages alone, as a session by itself asks once its
+    /// harness says the word.
+    Messages,
 }
 
 /// What to measure.
@@ -103,6 +115,9 @@ struct Asked {
     /// none each keeps its watch alone, as a session by itself does.
     #[arg(long)]
     hosted: bool,
+    /// What each cell on the person's machine asks its watch for.
+    #[arg(long, value_enum, default_value_t = Watches::Sessions)]
+    watches: Watches,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
     readers: usize,
@@ -209,20 +224,45 @@ fn measured(
     let (spread, started) =
         spread::Spread::started(asked.folder.as_deref(), mycelium, cells.div_ceil(each))?;
     measures.extend(started);
+    let over = over_links(asked, mycelium, day, &spread, cells);
+    // A realm that could not be held, or lost a link, is gone with
+    // its homes once this returns: what its nodes said is kept first.
+    if let Some(out) = &asked.out
+        && (over.is_err() || spread.any_ended())
+    {
+        let folder = out.with_extension(format!("{cells}.logs"));
+        match spread.logs_kept(&folder) {
+            Ok(()) => println!("its nodes' logs are kept in {}", folder.display()),
+            Err(error) => println!("its nodes' logs are not kept, as {error}"),
+        }
+    }
+    measures.extend(over?);
+    measures.push(spread.stopped()?);
+    Ok(Step { cells, measures })
+}
+
+/// A spread realm's cells said to their workers, held by the person's
+/// node and then held under the day's traffic, its nodes left
+/// running.
+fn over_links(
+    asked: &Asked,
+    mycelium: &Path,
+    day: &Day,
+    spread: &spread::Spread,
+    cells: usize,
+) -> Result<Vec<Measure>, Box<dyn Error>> {
     let (mut realm, said) = cells::Realm::spread(spread.sockets(), cells)?;
-    measures.push(said);
-    measures.push(spread.held(cells)?);
+    let mut measures = vec![said, spread.held(cells)?];
     let person = Person {
         home: spread.home(),
         node: spread.person(),
-        others: Some(&spread),
+        others: Some(spread),
     };
     measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
     measures.extend(realm.measures());
+    measures.push(spread.told(cells));
     measures.push(spread.ended());
-    drop(realm);
-    measures.push(spread.stopped()?);
-    Ok(Step { cells, measures })
+    Ok(measures)
 }
 
 /// The person's node a realm is held under, and the nodes beside it
@@ -249,6 +289,7 @@ fn held(
     let (home, cells) = (person.home, realm.len());
     let mut measures = Vec::new();
     let start = Instant::now();
+    realm.asks_alone(asked.watches == Watches::Messages);
     let hearing =
         hearing::Hearing::begun(&home.socket(), realm, asked.readers, asked.hosted, start)?;
     measures.extend(hearing.opened(cells)?);
@@ -266,6 +307,7 @@ fn held(
     let others = person
         .others
         .map(|spread| spread.sampled_until(Arc::clone(&done)));
+    let crossing = person.others.map(|spread| spread.crossed(mycelium));
     let hold = Duration::from_secs(asked.hold);
     let played = day::played(realm, day, hold, start, &hearing);
     // What was written last is given a while to be heard before the
@@ -276,6 +318,10 @@ fn held(
         (played, lost)
     });
     done.store(true, Ordering::Relaxed);
+    if let (Some(spread), Some(before)) = (person.others, &crossing) {
+        let after = spread.crossed(mycelium);
+        measures.extend(crossed::measures(before, &after, spread.machines()));
+    }
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));

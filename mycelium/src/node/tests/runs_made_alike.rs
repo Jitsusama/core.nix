@@ -30,7 +30,7 @@ fn let_alike(machine: &str, script: &str) -> Run {
 }
 
 /// The lines of skiff's record of runs that say a run began.
-fn begun(link: &Shared<Memory>) -> Vec<Value> {
+pub(super) fn begun(link: &Shared<Memory>) -> Vec<Value> {
     let kept = fs::read_to_string(&link.runs.journal).expect("the record of runs");
     let lines = kept
         .lines()

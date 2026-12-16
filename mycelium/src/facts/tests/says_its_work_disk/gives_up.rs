@@ -28,7 +28,7 @@ thread_local! {
 /// failing already: a read that gives up ends, which a measure may
 /// take for a read that ended with no answer, and no case is to
 /// pass or fail by that.
-pub(super) struct Frees {
+pub(in crate::facts::tests) struct Frees {
     free: Option<Sender<()>>,
     ended: Receiver<()>,
     gave_up: Arc<AtomicBool>,
@@ -40,7 +40,7 @@ impl Frees {
     /// do with the read's answer is done, and a measure asked next
     /// finds the read ended. One whose thread hasn't ended within
     /// [`GIVES_UP`] fails its case here.
-    pub(super) fn ended(mut self) {
+    pub(in crate::facts::tests) fn ended(mut self) {
         drop(self.free.take());
         assert_eq!(
             self.ended.recv_timeout(GIVES_UP),
@@ -65,7 +65,7 @@ impl Drop for Frees {
 /// when it ends and as it fails. A wait that isn't freed within
 /// [`GIVES_UP`] gives up aloud, and what frees it says so as it is
 /// dropped.
-pub(super) fn until_freed() -> (Frees, impl FnOnce() + Send + 'static) {
+pub(in crate::facts::tests) fn until_freed() -> (Frees, impl FnOnce() + Send + 'static) {
     let (free, freed) = mpsc::channel::<()>();
     let (ends, ended) = mpsc::channel::<()>();
     let gave_up = Arc::new(AtomicBool::new(false));

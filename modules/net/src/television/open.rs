@@ -10,6 +10,9 @@
 //! has, so no other id reaches the TV. Its page is then read until it
 //! stands as asked: on screen once opened, no longer running or on screen
 //! once closed.
+//!
+//! Long because naming, proving, sending and settling are one act whose
+//! steps share its types and failures, read in the order they run.
 
 use std::io::ErrorKind;
 use std::net::IpAddr;
@@ -25,7 +28,8 @@ use super::super::{
     allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
 };
 use super::{
-    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
+    ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, found, known,
+    listed, plain_id, unlisted, url,
 };
 use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
@@ -140,8 +144,11 @@ enum Unacted {
     Away,
     /// No app was named.
     Unsaid,
-    /// The TV's page, asked twice, or every app's, went unanswered: why.
+    /// The TV's page, asked twice, went unanswered: why.
     Silent(String),
+    /// The TV's page said it's on, and it said nothing of any app it was
+    /// asked of: why, as one just woken does for up to a minute.
+    Quiet(String),
     /// The box at its address isn't the TV: what it answered, where that
     /// wasn't a page, or none, where its page doesn't give the hardware
     /// address eero lists the TV by.
@@ -189,6 +196,88 @@ fn named<'a>(apps: &'a [App], word: &str) -> Vec<&'a App> {
     apps.iter()
         .filter(|app| app.name.to_lowercase() == lower)
         .collect()
+}
+
+/// How long an act may wait on a TV saying nothing of its apps while its
+/// page says it's on, as one just woken does: chosen by who waits, not by
+/// what the record holds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Patience {
+    /// Someone at a terminal, shown the wait: up to `WARMS`, as the list.
+    Shown,
+    /// The daemon, acting under the TV's turn for a caller that stopped
+    /// waiting at five seconds: one list at most, so a press or standby
+    /// behind it waits seconds rather than a minute.
+    Turn,
+}
+
+impl Patience {
+    /// How long the list is asked again while the TV says nothing.
+    fn warms(self) -> Duration {
+        match self {
+            Patience::Shown => WARMS,
+            Patience::Turn => Duration::ZERO,
+        }
+    }
+}
+
+/// The apps an act looks among: the `heard` ids alone where a look heard
+/// the app and the TV says anything of them, as a row's act does in about
+/// a second; otherwise every app, as `list` asks them. A narrowed ask the
+/// TV said nothing to is listed after all, so one lost ask isn't taken
+/// for the TV's silence, and a TV just woken is waited on as its caller
+/// would.
+fn swept(
+    heard: &[String],
+    ask: impl FnOnce(&[&str]) -> Sweep,
+    list: impl FnOnce() -> Sweep,
+) -> Sweep {
+    if !heard.is_empty() {
+        let ids: Vec<&str> = heard.iter().map(String::as_str).collect();
+        let sweep = ask(&ids);
+        if sweep.silence(LISTED).is_none() {
+            return sweep;
+        }
+    }
+    list()
+}
+
+/// The ids to ask the TV of first for `word`, where the apps the house
+/// says `device` has name it: those, and every id `apps.txt` lists under
+/// the same name, as one of them may be the app running, in `apps.txt`'s
+/// order as a list asks them, so the first idle one taken is the same.
+/// An id the record holds that isn't plain is left out, as no id but a
+/// plain one reaches the TV's URL. None where the house names no such
+/// app, as before a look heard the apps. The word is matched by the
+/// names the house holds, which are `apps.txt`'s: a TV calling two apps
+/// by one name that `apps.txt` names apart is refused as several only
+/// where both are asked, as a list asks them.
+fn heard_ids(device: &Device, word: &str) -> Vec<String> {
+    let apps: Vec<App> = device
+        .television
+        .iter()
+        .flat_map(|said| &said.apps)
+        .filter(|app| plain_id(&app.id))
+        .map(|app| App {
+            id: app.id.clone(),
+            name: app.name.clone(),
+            running: false,
+            on_screen: false,
+        })
+        .collect();
+    let chosen: Vec<&str> = named(&apps, word)
+        .into_iter()
+        .map(|app| app.id.as_str())
+        .collect();
+    let names: Vec<&str> = chosen.iter().filter_map(|id| listed_as(id)).collect();
+    let alike = |id: &&str| listed_as(id).is_some_and(|name| names.contains(&name));
+    let mut ids: Vec<String> = known()
+        .filter(|id| plain_id(id) && (chosen.contains(id) || alike(id)))
+        .map(str::to_owned)
+        .collect();
+    let outside = chosen.iter().filter(|id| listed_as(id).is_none());
+    ids.extend(outside.map(|id| (*id).to_owned()));
+    ids
 }
 
 /// The name `apps.txt` lists the app `id` under, where it lists it.
@@ -325,7 +414,7 @@ fn acted(
     proven(asking.mac, &mut page)?;
     let sweep = sweep();
     if let Some(why) = sweep.silence(LISTED) {
-        return Err(Unacted::Silent(why));
+        return Err(Unacted::Quiet(why));
     }
     let app = match named(&sweep.apps, asking.app)[..] {
         [] => return Err(Unacted::Unnamed(unsure_of(&sweep, asking.app))),
@@ -498,14 +587,17 @@ fn settled(
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
 /// home, or away before the record says so, the box at the TV's address
-/// is sent nothing unless it gives the TV's own hardware address. It
-/// answers the app it acted on, so a caller needn't match the word again.
+/// is sent nothing unless it gives the TV's own hardware address. The
+/// apps a look heard that the word names are asked after first, where the
+/// record lists any (`heard_ids`), and every app otherwise, waited on as
+/// `patience` says. It answers the app it acted on, so a caller needn't
+/// match the word again.
 pub fn act(
     context: &Context,
     network: &Network,
     device: &Device,
-    act_word: &str,
-    word: &str,
+    (act_word, word): (&str, &str),
+    patience: Patience,
 ) -> Result<ScreenApp, Failure> {
     let act = Act::named(act_word).ok_or_else(|| unknown(device, act_word))?;
     // Said before what the TV's state is, as the caller's own mistake.
@@ -522,10 +614,21 @@ pub fn act(
     };
     let (agent, paging, at) = (agent(), paging(PAGED), samsung::url(&address.to_string()));
     let mut waiting = None;
+    let heard = heard_ids(device, word);
     let acted = acted(
         &asking,
         || page(&paging, &at),
-        || listed(context, device, &agent, address, WARMS),
+        || {
+            swept(
+                &heard,
+                |ids| {
+                    found(ids, Instant::now() + LISTED, |id| {
+                        asked(&agent, address, id)
+                    })
+                },
+                || listed(context, device, &agent, address, patience.warms()),
+            )
+        },
         |app, sending_act| {
             let doing = match sending_act {
                 Act::Open => "opening",
@@ -693,6 +796,7 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
         Unacted::Away => away(format!("{name} can't be asked")),
         Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
+        Unacted::Quiet(why) => unlisted(device, Stands::On, &why),
         Unacted::Stranger(what) => stranger(device, what),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(
