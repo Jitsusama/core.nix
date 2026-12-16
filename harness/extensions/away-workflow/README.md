@@ -345,17 +345,37 @@ to a pick is not listed as answering you):
     either, the ask is new. A word of yours while nothing stands
     ends the memory, and so does any other question the session
     asks, or a roll onto a fresh log.
-  - A question your words ended is remembered the same way and
-    within the same bounds, to another end. Asked again it is
-    raised anew and rings: your line took it off your list, so
-    it reaches you as any ask does, at most once for each line
-    you write. What it keeps is when it first stood, said beside
-    its new start as `firstSince`, so whatever orders your list
-    by how long each thing has waited can count from the first
-    asking. It is left out where the ask never stood before.
+  - A line of yours ends no question the session itself asked.
+    It marks the question as written to (`writtenTo`, when your
+    line came, said on the want and kept in the session's file),
+    and the reply to your line settles it. A reply that ends on
+    the same `Needs you:` line keeps the want it was, the mark
+    off: the same start, nothing raised anew, so nothing rings.
+    A reply that ends with no ask, on another ask or on
+    `Blocked:` ends it as of your line. A run that is stopped,
+    one that ends with no words and a session that starts again
+    take the mark off and leave the ask as it stood; a reload in
+    place keeps the mark for the run under way to settle. On 16
+    December a question with two choices left your list at a
+    line asking where things stood, and rang as new twenty-two
+    minutes on. A question a look asks, and an answer kept for
+    you to read, end at your line as before.
+  - A rewording of the ask you wrote to is another ask: it is
+    raised anew and rings, at most once for each line you write.
+    Within the hour and the bounds above it keeps when the ask
+    first stood, said beside its new start as `firstSince`, so
+    whatever orders your list by how long each thing has waited
+    can count from the first asking. It is left out where the
+    ask never stood before.
   - An ask taken for the one before is said in the session's log
     (`away-ask-asked-again`), with both lines and both times, so
-    a launcher that stayed quiet can be explained afterwards.
+    a launcher that stayed quiet can be explained afterwards. An
+    ask that stood through a line of yours is said there too:
+    when your line came, when the run it started ended (`kept`)
+    and what left the ask standing (`cause`: `reply`, `no words`,
+    `not judged` for a run stopped or one your absence judges,
+    or `start`), so how long such an ask then stood can be
+    counted.
   - Words of yours written while nothing stood, and taken after
     the ask was asked again, answer nothing: an ask asked again
     is answered only by what you write after that.
@@ -453,8 +473,9 @@ whether a line and a look ask one thing, so a run that lays a look
 and ends on a line asking something else lists that line only once
 the look is gone unanswered (`here.ts`).
 
-Your words from the launcher take these back as a typed line does,
-unless they were written before the want first stood.
+Your words from the launcher end a `Blocked:` and mark a question as
+a typed line does, unless they were written before the want first
+stood.
 The question and the `Blocked:` are written to a file of the
 session's own as they are said and as they end (`kept-wants.ts`,
 `wants/<session>.json` beside the machine's word), and a session

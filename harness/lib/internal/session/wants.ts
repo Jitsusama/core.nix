@@ -131,6 +131,12 @@ export type WantEvent =
 			 * reply said any under its mark (see `want-parts.ts`).
 			 */
 			readonly parts?: WantParts;
+			/**
+			 * When a line of the person's came for this ask, as an ISO
+			 * time: said from that line until the reply to it settles the
+			 * ask, and with nothing else of the want moved meanwhile.
+			 */
+			readonly writtenTo?: string;
 	  }
 	| { readonly kind: WantKind; readonly said: null };
 
@@ -141,6 +147,8 @@ export interface WantMore {
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
 	readonly ask?: AskedWant;
+	/** When the person wrote to it, where no reply has settled it since. */
+	readonly writtenTo?: string;
 }
 
 /**
@@ -563,7 +571,8 @@ export interface Wants {
 	 * covers a newer raising's choices (council 000014, B). Answers whether
 	 * it still stood to change; a copy from before raisings kept their
 	 * places has no such method. The parts `more` says replace the
-	 * raising's, so said with none it says none.
+	 * raising's, and so does when it was written to, so said with
+	 * none it says none.
 	 */
 	resay?(
 		lower: () => void,
@@ -624,6 +633,7 @@ interface Raising {
 	asked?: string;
 	/** What makes it whole, where its reply said any part. */
 	parts?: WantParts;
+	writtenTo?: string;
 	/** Made anew where its look changes in place, so it reads as changed. */
 	ask?: AskedWant;
 	/** Whether it is a call held while the person is away. */
@@ -667,16 +677,8 @@ function beganOf(want: Standing): string {
 	return want.anew ?? want.since;
 }
 
-/** What a standing want says now. */
-interface Said {
-	readonly said: string;
-	readonly asked?: string;
-	readonly parts?: WantParts;
-	readonly ask?: AskedWant;
-	readonly held?: boolean;
-	readonly answer?: boolean;
-	readonly raised?: number;
-}
+/** What a standing want says now, or said before a change: a raising's. */
+type Said = Readonly<Partial<Raising>>;
 
 /** Whether a raising is an answer to be read, which asks nothing. */
 function isAnswer(raising: Raising): boolean {
@@ -684,7 +686,7 @@ function isAnswer(raising: Raising): boolean {
 }
 
 /** What `want` says: its topmost raising, the last in its order. */
-function saidBy(want: Standing): Said | undefined {
+function saidBy(want: Standing): Raising | undefined {
 	return want.raisings.at(-1);
 }
 
@@ -694,6 +696,7 @@ function sameSaid(one: Said | undefined, other: Said | undefined): boolean {
 		one?.said === other?.said &&
 		one?.asked === other?.asked &&
 		sameParts(one?.parts, other?.parts) &&
+		one?.writtenTo === other?.writtenTo &&
 		(one?.held ?? false) === (other?.held ?? false) &&
 		(one?.answer ?? false) === (other?.answer ?? false) &&
 		one?.ask === other?.ask &&
@@ -804,6 +807,7 @@ export function createWants(from = Date.now()): Wants {
 			...(now.answer ? { answer: true as const } : {}),
 			...(want.first === undefined ? {} : { firstSince: want.first }),
 			...(now.parts === undefined ? {} : { parts: now.parts }),
+			...(now.writtenTo === undefined ? {} : { writtenTo: now.writtenTo }),
 		});
 	};
 	const end = (kind: WantKind) => {
@@ -857,6 +861,7 @@ export function createWants(from = Date.now()): Wants {
 			said: line,
 			...(whole === undefined ? {} : { asked: whole }),
 			...(parts === undefined ? {} : { parts }),
+			...(more?.writtenTo === undefined ? {} : { writtenTo: more.writtenTo }),
 			...(ask === undefined ? {} : { ask }),
 			held,
 			answer,
@@ -913,14 +918,9 @@ export function createWants(from = Date.now()): Wants {
 			const parts = partsIn(more);
 			if (parts === undefined) delete raising.parts;
 			else raising.parts = parts;
-			const now = saidBy(want);
-			if (
-				was.said !== now?.said ||
-				was.asked !== now?.asked ||
-				!sameParts(was.parts, now?.parts)
-			) {
-				sayStanding(kind, want);
-			}
+			if (more?.writtenTo === undefined) delete raising.writtenTo;
+			else raising.writtenTo = more.writtenTo;
+			if (!sameSaid(was, saidBy(want))) sayStanding(kind, want);
 			return true;
 		},
 		raise: (
