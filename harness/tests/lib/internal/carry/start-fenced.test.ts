@@ -6,13 +6,7 @@
  * real ones run in start-fenced-runs.test.ts.
  */
 
-import {
-	existsSync,
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
@@ -580,8 +574,9 @@ describe("the checkout a session was started in, where a fenced command can writ
 		expect(
 			await startTakenBy("s-1", tree, [], places, none, async () => runs),
 		).toBeUndefined();
-		expect(existsSync(join(tree, "draft.txt")), "and the checkout stands").toBe(
-			true,
-		);
+		expect(
+			readFileSync(join(tree, "draft.txt"), "utf8"),
+			"and the checkout stands",
+		).toBe("never added\n");
 	});
 });

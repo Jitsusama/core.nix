@@ -17,35 +17,22 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
-import { arrivalFolder, arrive } from "../../../lib/internal/carry/arrive.ts";
-import {
-	doneFileOf,
-	handoverOf,
-	readHandover,
-	underHome,
-} from "../../../lib/internal/carry/handover.ts";
-import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
-import { thisMachine } from "../../../lib/internal/machine/machine.ts";
-import { questsDir } from "../../../lib/internal/paths.ts";
-import { sessionRegistryDir } from "../../../lib/internal/quest/sessions/loaded.ts";
-import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
+import { arrivalFolder } from "../../../lib/internal/carry/arrive.ts";
+import { underHome } from "../../../lib/internal/carry/handover.ts";
 import type { Sandbox } from "../../../lib/internal/sandbox/sandbox.ts";
-import { treeRecordDir } from "../../../lib/internal/work-records.ts";
-import { fakeClock } from "../../lib/internal/carry/support/arriving.ts";
 import {
 	bareOrigin,
 	cloneAt,
 	commit,
-	exec,
 	folder,
-	removeAll,
 } from "../../lib/internal/carry/support/machines.ts";
 import { git } from "../../support/git-fixture.ts";
 import { loaded, session } from "./support/carrying.ts";
+import { carriedStart, treesOf } from "./support/carrying-start.ts";
 
 // The fence of every session here: its pi is inside a sandbox, so its
 // commands run as they are, and a carry has a fence to read in.
@@ -62,18 +49,12 @@ const QUEST = "QEST-20261216-FENCED";
 const SCRATCHES = join(".cache", "pi", "scratch");
 const ID = "s-fenced";
 
-const made: string[] = [];
+/** The one session these cases carry, and the folders they make. */
+const leaving = carriedStart(ID, QUEST);
+const { made } = leaving;
+
 afterEach(() => {
-	// A carried hold stays until its session's close lands.
-	closeLanded(ID);
-	for (const kept of [
-		sessionRegistryDir(),
-		treeRecordDir(),
-		questsDir(),
-		questWorkspacesRoot(),
-	])
-		rmSync(kept, { recursive: true, force: true });
-	removeAll(made);
+	leaving.cleared();
 	vi.unstubAllEnvs();
 });
 
@@ -101,12 +82,6 @@ function witnessedGit(): string {
 	vi.stubEnv("PI_SESSION_ID", "");
 	return log;
 }
-
-/** Where the work tool cuts its trees under `home`, on either machine. */
-const treesOf = (home: string) => join(home, "state", "work", "trees");
-
-/** This machine's handover folder for the hypha. */
-const handover = () => handoverOf(questWorkspacesRoot(), QUEST, thisMachine());
 
 /** The session's file, as pi keeps one, saying where it ran. */
 function fileOf(cwd: string): string {
@@ -156,26 +131,7 @@ async function carriedFrom(home: string, cwd: string) {
 	const gits = existsSync(log)
 		? readFileSync(log, "utf8").split("\n").filter(Boolean)
 		: [];
-	return { told, gits, done: readHandover(doneFileOf(handover(), ID)) };
-}
-
-/** The session's arrival on the machine whose home is `arriving`: whether it went through whole. */
-function arrivedAt(arriving: string): Promise<boolean> {
-	return arrive({
-		exec,
-		from: handover(),
-		session: ID,
-		home: arriving,
-		scratch: join(questWorkspacesRoot(), QUEST),
-		clock: fakeClock(),
-		say: () => {},
-		timed: () => undefined,
-		takeNotes: async (_quest, notes) => notes.length,
-		inUse: () => undefined,
-		sessions: folder(made, "store"),
-		trees: treesOf(arriving),
-		records: join(arriving, "state", "work", "cut"),
-	});
+	return { told, gits, done: leaving.done() };
 }
 
 /** What git says stands changed in `tree`, and the commit it is at. */
@@ -242,29 +198,16 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 			);
 
 			const arriving = folder(made, "arriving");
-			expect(await arrivedAt(arriving), "the arrival goes through whole").toBe(
-				true,
-			);
+			expect(
+				await leaving.arrivedAt(arriving),
+				"the arrival goes through whole",
+			).toBe(true);
 			const placed = underHome(named?.path ?? "", arriving);
-			expect(await git(placed, "rev-parse", "HEAD"), "its commit came").toBe(
-				head,
-			);
-			expect(
-				await git(placed, "rev-parse", "--abbrev-ref", "HEAD"),
-				"on its branch",
-			).toBe("topic");
-			expect(
-				readFileSync(join(placed, "README.md"), "utf8"),
-				"with its change never committed",
-			).toBe("changed, never committed\n");
-			expect(
-				readFileSync(join(placed, "draft.txt"), "utf8"),
-				"and its file never added",
-			).toBe("never added\n");
+			await leaving.cameAsLeft(placed, head);
 			expect(
 				done === undefined
 					? undefined
-					: arrivalFolder(done, arriving, join(questWorkspacesRoot(), QUEST)),
+					: arrivalFolder(done, arriving, leaving.scratch()),
 				"and the session starts in it",
 			).toBe(placed);
 		},

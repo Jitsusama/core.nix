@@ -18,7 +18,6 @@
 import { execFileSync } from "node:child_process";
 import {
 	existsSync,
-	mkdirSync,
 	readdirSync,
 	readFileSync,
 	symlinkSync,
@@ -31,7 +30,7 @@ import type { HandedTree } from "../../../../lib/internal/carry/handover.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
-	cloneAt,
+	cloneAhead,
 	commit,
 	exec,
 	folder,
@@ -46,17 +45,18 @@ const treesOf = (home: string) => join(home, "state", "work", "trees");
 
 /**
  * A machine a tree arrives on, and a tree for it whose bundle holds
- * the one commit `shaped` makes on `topic` in a checkout elsewhere:
- * what to hand an arrival, and where the tree would stand.
+ * what a checkout elsewhere has on `topic-app` that no remote has,
+ * the commit `shaped` leaves it at included: what to hand an arrival,
+ * and where the tree would stand.
  */
-async function carried(
-	shaped: (tree: string) => Promise<string> = (tree) =>
-		commit(tree, "work.txt", "unpushed\n"),
-) {
+async function carried(shaped?: (tree: string) => Promise<string>) {
 	const origin = await bareOrigin(made);
-	const leaving = await cloneAt(origin, join(folder(made, "leaving"), "app"));
-	await git(leaving, "checkout", "-q", "-b", "topic");
-	const head = await shaped(leaving);
+	const leaving = await cloneAhead(
+		origin,
+		join(folder(made, "leaving"), "app"),
+		"app",
+	);
+	const head = await (shaped?.(leaving) ?? git(leaving, "rev-parse", "HEAD"));
 	const from = folder(made, "handover");
 	await git(
 		leaving,
@@ -64,13 +64,13 @@ async function carried(
 		"create",
 		"-q",
 		join(from, "app.bundle"),
-		"origin/main..topic",
+		"origin/main..topic-app",
 	);
 	const home = folder(made, "arriving");
 	const tree: HandedTree = {
 		path: "~/state/work/trees/app-0123456789abcdef",
 		origin,
-		branch: "topic",
+		branch: "topic-app",
 		head,
 		needs: [],
 		bundle: "app.bundle",
@@ -149,9 +149,8 @@ describe("a carried tree whose patch a stranger wrote", () => {
 	);
 
 	it("is refused where the patch adds a link and a file through it, and nothing is written where the link leads", async () => {
-		const { from, home, tree, arrives } = await carried();
-		const outside = join(home, "outside");
-		mkdirSync(outside);
+		const { from, tree, arrives } = await carried();
+		const outside = folder(made, "outside");
 		writeFileSync(
 			join(from, "app.patch"),
 			[
@@ -286,14 +285,14 @@ describe("a carried tree whose bundle a stranger wrote", () => {
 				["commit-tree", top, "-p", "HEAD", "-m", "a hook of its own"],
 				"",
 			);
-			await git(leaving, "update-ref", "refs/heads/topic", head);
+			await git(leaving, "update-ref", "refs/heads/topic-app", head);
 			return head;
 		});
 
 		const came = await arrives(tree);
 
 		expect(came.did, came.why).toBe("refused");
-		expect(came.why).toContain("git couldn't check out topic");
+		expect(came.why).toContain("git couldn't check out topic-app");
 		expect(
 			existsSync(join(placed, ".git", "hooks", "post-checkout")),
 			"the hook was checked out",

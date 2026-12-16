@@ -20,6 +20,7 @@ import {
 } from "../../../../lib/internal/carry/start-fenced.ts";
 import { startGoing } from "../../../../lib/internal/carry/start-placed.ts";
 import { startTakenBy } from "../../../../lib/internal/carry/start-taken.ts";
+import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
 import {
 	type Sandbox,
 	sandboxFor,
@@ -28,8 +29,8 @@ import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	bareOrigin,
-	cloneAt,
-	commit,
+	cloneAhead,
+	cloneIgnoringLogs,
 	exec,
 	folder,
 	removeAll,
@@ -65,9 +66,8 @@ const LAID = laidHere();
 async function started(drawn: Sandbox = INSIDE) {
 	const home = folder(made, "home");
 	const origin = await bareOrigin(made);
-	const tree = await cloneAt(origin, join(home, "projects", "app"));
-	await git(tree, "checkout", "-q", "-b", "topic");
-	const head = await commit(tree, "work.txt", "unpushed\n");
+	const tree = await cloneAhead(origin, join(home, "projects", "app"), "app");
+	const head = await git(tree, "rev-parse", "HEAD");
 	writeFileSync(join(tree, "README.md"), "changed, never committed\n");
 	writeFileSync(join(tree, "draft.txt"), "never added\n");
 	const runs = await fencedFor(
@@ -114,17 +114,16 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 			tree: {
 				path: "~/projects/app",
 				origin,
-				branch: "topic",
+				branch: "topic-app",
 				head,
 				needs: expect.any(Array),
 				bundle: "app-1234.bundle",
 				patch: "app-1234.patch",
 			},
 		});
-		const there = await cloneAt(origin, join(folder(made, "there"), "app"));
 		const heads = await exec("git", [
 			"-C",
-			there,
+			await bareOrigin(made),
 			"bundle",
 			"list-heads",
 			join(into, "app-1234.bundle"),
@@ -132,7 +131,7 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 		expect(
 			heads.stdout,
 			"the bundle holds its branch at that commit",
-		).toContain(`${head} refs/heads/topic`);
+		).toContain(`${head} refs/heads/topic-app`);
 		const patch = readFileSync(join(into, "app-1234.patch"), "utf8");
 		expect(patch, "its change").toContain("+changed, never committed");
 		expect(patch, "and its file never added").toContain("+never added");
@@ -184,6 +183,40 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 			"and nowhere else",
 		).toEqual(new Set(["s-fenced"]));
 	}, 120_000);
+
+	// The note of what a carry leaves reads each tree that goes, and
+	// git started in this one as the person would start what it names.
+	it("starts no git of the carry's own to list what git ignores in it, and says nothing was listed of it", async () => {
+		const { tree } = await started();
+		const { tree: beside } = await cloneIgnoringLogs(made, "lib");
+		writeFileSync(join(beside, "run.log"), "x\n");
+		const gits: string[] = [];
+		const witnessed: Exec = (program, args) => {
+			gits.push(args.join(" "));
+			return exec(program, args);
+		};
+
+		const said = await whatStaysUnsaid({
+			exec: witnessed,
+			trees: [tree, beside],
+			to: "skiff",
+			here: "kestrel",
+			folder: tree,
+			loose: async () => 0,
+			start: { folder: tree, fenced: {} },
+		});
+
+		expect(
+			gits.filter((words) => words.includes(tree)),
+			"git started in it",
+		).toEqual([]);
+		expect(said).toContain(
+			`- ${tree}: git couldn't list what it ignores there: a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted`,
+		);
+		expect(said, "the tree beside it is read as ever").toContain(
+			`- ${beside}: 1 path git ignores: "run.log"`,
+		);
+	});
 });
 
 // The road most sessions take on Linux: the fence's own wrap around
@@ -210,7 +243,7 @@ describe.skipIf(LAID === undefined)(
 			expect(packed, "its pack").toMatchObject({
 				kind: "carried",
 				tree: {
-					branch: "topic",
+					branch: "topic-app",
 					head,
 					bundle: "app.bundle",
 					patch: "app.patch",
