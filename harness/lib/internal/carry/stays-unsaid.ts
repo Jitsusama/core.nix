@@ -300,7 +300,7 @@ export async function whatStaysUnsaid(
 						leaving.scratch.folder,
 						leaving.scratch.quest,
 						leaving.trees,
-						leaving.scratch.tmpGoes,
+						leaving.scratch,
 					),
 	});
 }

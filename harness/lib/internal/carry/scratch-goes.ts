@@ -21,12 +21,18 @@
  *   says is made again;
  * - a folder a cache's tag marks, whatever it is named, which is
  *   made again too (scratch-tagged.ts);
- * - a hidden name, and a git checkout, by the `.git` it holds: a file
- *   nobody sees and a checkout's hooks are how a laid file is run
- *   later without anyone asking;
+ * - a hidden name right in the scratch, and a git checkout, by the
+ *   `.git` it holds: a file nobody sees and a checkout's hooks are
+ *   how a laid file is run later without anyone asking. Below the
+ *   top a hidden name goes as any other does, for a machine whose
+ *   harness lays one, and goes last (scratch-going.ts): a copy of a
+ *   source tree is not whole without its `.gitignore`, and the
+ *   scratch is one session's on both machines. What git reads as
+ *   its own folder stays wherever it lies ({@link isGits});
  * - a file named for a secret, by the names a node refuses to hand a
- *   worker ({@link namesASecret}): an archive shows a node one name,
- *   its own, so what it holds is judged here;
+ *   worker and the hidden names that commonly hold a sign-in
+ *   ({@link namesASecret}): an archive shows a node one name, its
+ *   own, so what it holds is judged here;
  * - a link, a pipe, a socket or a device, which in the quest's
  *   temporary folder is a run's leaving and not needed
  *   ({@link isTmpLeaving});
@@ -254,11 +260,41 @@ const SECRET_WORDS = ["token", "tokens", "credential", "credentials"];
 const CARRIED_ENDS = [".bundle", ".patch", ".jsonl", ".done.json"];
 
 /**
+ * The hidden names that commonly hold a sign-in: a tool's settings
+ * with its token in them, or the folder a tool keeps its keys in.
+ */
+const SIGN_INS = [
+	".netrc",
+	".npmrc",
+	".yarnrc",
+	".yarnrc.yml",
+	".pypirc",
+	".envrc",
+	".pgpass",
+	".my.cnf",
+	".htpasswd",
+	".dockercfg",
+	".boto",
+	".s3cfg",
+	".terraformrc",
+	".aws",
+	".azure",
+	".ssh",
+	".docker",
+	".kube",
+	".gnupg",
+];
+
+/** A file of a program's environment, whatever follows its name. */
+const ENV_FILE = /^\.env([._-].*)?$/;
+
+/**
  * Whether a file or folder named `name` holds a secret, as its name
  * says: a harness's login, a private key, a certificate's or a TPM's
- * key, a netrc, or one with the word token or credentials in its
- * name that doesn't end as a carry's own files do. These are the
- * names a node refuses to hand a worker.
+ * key, one with the word token or credentials in its name that
+ * doesn't end as a carry's own files do, which are the names a node
+ * refuses to hand a worker; or a hidden name that commonly holds a
+ * sign-in, a file of a program's environment among them.
  */
 export function namesASecret(name: string): boolean {
 	const lower = name.toLowerCase();
@@ -272,9 +308,38 @@ export function namesASecret(name: string): boolean {
 		privateKey ||
 		KEY_ENDS.some(ends) ||
 		lower === "auth.json" ||
-		lower === ".netrc" ||
+		SIGN_INS.includes(lower) ||
+		ENV_FILE.test(lower) ||
 		(worded && !CARRIED_ENDS.some(ends))
 	);
+}
+
+/**
+ * What of a scratch goes only for a machine whose harness lays it,
+ * as that machine's own word says (arrival-takes.ts).
+ */
+export interface AlsoGoes {
+	/** Whether it lays the quest's temporary folder. */
+	readonly tmpGoes?: boolean | undefined;
+	/** Whether it lays a hidden name below a scratch's top. */
+	readonly hiddenGoes?: boolean | undefined;
+}
+
+/** What a machine that judges an archive's paths lays: both. */
+const LAID: AlsoGoes = { tmpGoes: true, hiddenGoes: true };
+
+/** `.git`, and what a disk that drops a name's last dots reads as it. */
+const GITS = /^\.git[. ]*$/;
+
+/**
+ * Whether some disk reads `name` as git's own folder or file: `.git`
+ * in whatever case, past the characters outside ASCII a Mac's disk
+ * passes over in a name and the dots and spaces another drops from
+ * its end. Under that name lie a checkout's hooks and settings,
+ * which git runs unasked.
+ */
+export function isGits(name: string): boolean {
+	return GITS.test(name.toLowerCase().replace(/[^ -~]/g, ""));
 }
 
 /**
@@ -282,18 +347,20 @@ export function namesASecret(name: string): boolean {
  * lies right in the scratch; nothing where its name keeps it from
  * nothing. Its session's list takes a path it names out of the
  * names made again and no others (scratch-keep.ts), which `kept`
- * says of this one. The quest's temporary folder stays by its name
- * unless `tmpGoes` says the machine it goes to lays it.
+ * says of this one. The quest's temporary folder, and a hidden name
+ * below the top, stay by their names unless `lays` says the machine
+ * it goes to lays them.
  */
 export function staysByName(
 	name: string,
 	top: boolean,
 	kept = false,
-	tmpGoes = false,
+	lays: AlsoGoes = {},
 ): string | undefined {
 	const lower = name.toLowerCase();
-	if (name.startsWith(".")) return WHY.hidden;
-	if (!kept && !tmpGoes && top && lower === TMP) return WHY.tmp;
+	const hidden = name.startsWith(".") && (top || lays.hiddenGoes !== true);
+	if (hidden || isGits(name)) return WHY.hidden;
+	if (!kept && lays.tmpGoes !== true && top && lower === TMP) return WHY.tmp;
 	if (!kept && (BUILT.includes(lower) || NIX_LINK.test(lower))) {
 		return WHY.built;
 	}
@@ -307,16 +374,22 @@ export function staysByName(
  * to the harness's own, and a path from the root, one that climbs
  * and one with an empty name in it are refused. A path its session's
  * list names, as `kept` says, is held to all but the names made
- * again. The quest's temporary folder is laid as any other.
+ * again. The quest's temporary folder is laid as any other, and so
+ * is a hidden name below the top: a machine that packs asks by
+ * what `lays` says the machine it goes to lays.
  */
-export function whyNotLaid(path: string, kept = false): string | undefined {
+export function whyNotLaid(
+	path: string,
+	kept = false,
+	lays: AlsoGoes = LAID,
+): string | undefined {
 	const parts = path.split("/");
 	for (const [at, part] of parts.entries()) {
 		if (part === "") return "a path from the root, or with an empty name";
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
 		if (at === 1 && isTmpOwn(`${parts[0]}/${part}`)) return WHY.kept;
-		const stays = staysByName(part, at === 0, kept, true);
+		const stays = staysByName(part, at === 0, kept, lays);
 		if (stays !== undefined) return stays;
 	}
 	return undefined;

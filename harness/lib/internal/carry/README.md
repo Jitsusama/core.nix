@@ -32,7 +32,12 @@ scrubbed, stay whichever machine it goes to. That word reaches
 a carry only in the order that asked it, from the landing room's
 declared line, so a room's line is written again from
 `pi-carry takes` once its harness lays the folder, and a carry
-asked by hand, which holds no such word, never takes it,
+asked by hand, which holds no such word, never takes it. A hidden
+name below a scratch's top goes by a word of the same line
+(`scratchHidden`) and the same road, after all else, the temporary
+folder too; one right in the scratch, what git reads as its own
+folder in any spelling and a name that commonly holds a sign-in
+(`.env`, `.npmrc`, `.aws`) stay whichever machine it goes to,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
@@ -48,9 +53,9 @@ left as made again, and the bytes such a folder holds,
 of the folders left so (`KEEP`, right in its scratch, read to
 64 KiB and 256 lines, past either of which it keeps nothing and
 stays itself, named and needed, as each line that is no path is
-named; it takes a path out of «made again» alone, so a hidden name,
-a name for a secret, a link, a checkout and the harness's own names
-stay whatever it says; the bytes a walk read are the ones packed,
+named; it takes a path out of «made again» alone, so a hidden name
+where one stays, a name for a secret, a link, a checkout and the
+harness's own names stay whatever it says; the bytes a walk read are the ones packed,
 first in the archive, and what it took out of a folder left goes
 last) and of what it leaves (`LEAVE`, beside it and read as it is;
 a path it names stays with all it holds whatever `KEEP` says, named

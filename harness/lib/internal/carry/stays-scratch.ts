@@ -23,9 +23,9 @@
 
 import { lstatSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { scratchTmpSaid } from "./arrival-takes.ts";
+import { scratchHiddenSaid, scratchTmpSaid } from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
-import { isTmpOwn } from "./scratch-goes.ts";
+import { type AlsoGoes, isTmpOwn } from "./scratch-goes.ts";
 import { staysOf } from "./scratch-packed.ts";
 
 /** How many of a scratch's entries are named; the rest are counted. */
@@ -60,11 +60,9 @@ export interface ScratchUnlisted {
 }
 
 /** A quest's scratch folder here, as a carry is told of it. */
-export interface ScratchHere {
+export interface ScratchHere extends AlsoGoes {
 	readonly quest: string;
 	readonly folder: string;
-	/** Whether the machine the carry goes to lays its temporary folder. */
-	readonly tmpGoes?: boolean | undefined;
 }
 
 /**
@@ -81,28 +79,30 @@ export function scratchOf(
 		quest,
 		folder: join(workspaces, quest),
 		tmpGoes: scratchTmpSaid(takes),
+		hiddenGoes: scratchHiddenSaid(takes),
 	};
 }
 
 /**
  * What of the scratch folder at `folder`, of `quest`, stays when a
- * carry of the trees at `taken` packs the rest, its temporary folder
- * too where `tmpGoes`; nothing where nothing stays, or no scratch is
- * there.
+ * carry of the trees at `taken` packs the rest, with what `lays`
+ * says the machine it goes to lays; nothing where nothing stays, or
+ * no scratch is there.
  */
 export async function scratchIn(
 	folder: string,
 	quest: string,
 	taken: readonly string[],
-	tmpGoes = false,
+	lays: AlsoGoes = {},
 ): Promise<ScratchThere | ScratchUnlisted | undefined> {
+	const tmpGoes = lays.tmpGoes === true;
 	try {
 		const at = lstatSync(folder, { throwIfNoEntry: false });
 		if (at?.isSymbolicLink()) return { quest, folder, unread: A_LINK };
 		if (at?.isDirectory() === false) {
 			return { quest, folder, unread: NO_FOLDER };
 		}
-		const stays = (await staysOf(folder, taken, tmpGoes)) ?? [];
+		const stays = (await staysOf(folder, taken, lays)) ?? [];
 		const tmp = tmpGoes ? 0 : heldIn(join(folder, TMP));
 		const names = stays
 			.map((one) => one.path)

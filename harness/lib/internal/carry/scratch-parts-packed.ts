@@ -57,11 +57,16 @@ import {
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
 import { errnoOf } from "../files/errno.ts";
-import { scratchPartsSaid, scratchTmpSaid } from "./arrival-takes.ts";
+import {
+	scratchHiddenSaid,
+	scratchPartsSaid,
+	scratchTmpSaid,
+} from "./arrival-takes.ts";
 import { messageOf } from "./message.ts";
 import type { Going as GoingTo } from "./room-takes.ts";
 import { unread } from "./scratch-folders.ts";
 import {
+	type AlsoGoes,
 	BOUNDS,
 	type Bounds,
 	BULK,
@@ -91,14 +96,12 @@ import { WEIGHED_FOR_MS, WEIGHED_MOST } from "./scratch-tagged.ts";
 import { BLOCK, endOfArchive, headerOf, paddingAfter } from "./scratch-tar.ts";
 
 /** What the machine a carry goes to lays of its scratch. */
-export interface Lays {
+export interface Lays extends AlsoGoes {
 	/**
 	 * The machine the carry leaves, by name, where it may pack its
 	 * scratch in parts; left out, or nothing, where it may not.
 	 */
 	readonly parts?: string | undefined;
-	/** Whether it lays the quest's temporary folder, which then goes. */
-	readonly tmpGoes?: boolean | undefined;
 }
 
 /** What of a carry the packing of its scratch reads. */
@@ -199,7 +202,8 @@ const LIMITS: Limits = {
  * its node's order says its bulk road reaches the machine it goes
  * to and that machine's own word says its arrival lays parts;
  * neither word stands in for the other. The quest's temporary
- * folder: where that machine's own word says its arrival lays it.
+ * folder, and a hidden name below the top: where that machine's own
+ * word says its arrival lays each.
  */
 export function laysFor(going: GoingTo, machine: string): Lays {
 	return {
@@ -207,6 +211,7 @@ export function laysFor(going: GoingTo, machine: string): Lays {
 			? { parts: machine }
 			: {}),
 		...(scratchTmpSaid(going.takes) ? { tmpGoes: true } : {}),
+		...(scratchHiddenSaid(going.takes) ? { hiddenGoes: true } : {}),
 	};
 }
 
@@ -231,11 +236,13 @@ export async function packedWhole(
 	const { scratch, parts: machine } = carrying;
 	const session = carrying.session.id;
 	const tmpGoes = carrying.tmpGoes === true;
-	const lays = { bounds: held.one, tmpGoes };
+	const hiddenGoes = carrying.hiddenGoes === true;
+	const lays = { bounds: held.one, tmpGoes, hiddenGoes };
 	const one = await packedBeside(scratch, into, session, went, left, lays);
 	if (scratch === undefined || machine === undefined) return one;
 	if (one === undefined || !stayedForSize(one.said, held.one)) return one;
-	const packing = { scratch, into: "", name: "", taken: went, left, tmpGoes };
+	const walk = { scratch, into: "", name: "", taken: went, left };
+	const packing = { ...walk, tmpGoes, hiddenGoes };
 	const names = { folder: partsFolderOf(scratch, machine), session, machine };
 	let wrote = await inParts(packing, names, held);
 	if (tmpGoes && typeof wrote === "string") {

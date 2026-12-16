@@ -49,6 +49,7 @@ import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
 import { apartOf, entriesOf, unread, whyNoFolder } from "./scratch-folders.ts";
 import {
+	type AlsoGoes,
 	BOUNDS,
 	type Bounds,
 	isHarnessOwn,
@@ -111,7 +112,7 @@ export interface ScratchPacked extends StayedSaid {
 }
 
 /** What packing a scratch needs. */
-export interface Packing {
+export interface Packing extends AlsoGoes {
 	/** The quest's scratch folder. */
 	readonly scratch: string;
 	/** The folder the archive is written in. */
@@ -134,8 +135,6 @@ export interface Packing {
 	readonly apart?: string;
 	/** The bounds it is held to; {@link BOUNDS} unless a test names its own. */
 	readonly bounds?: Bounds;
-	/** Whether the machine it goes to lays the quest's temporary folder. */
-	readonly tmpGoes?: boolean;
 }
 
 /** The name of the archive of `session`'s scratch, beside its done file. */
@@ -157,8 +156,9 @@ export function scratchArchiveOf(session: string): string {
  * a tree over, and whether its work went is the carry's to say. A
  * tree of `left` that is gone from the scratch counts for nothing
  * either way: a scratch holding no more than its name held nothing.
- * The quest's temporary folder goes where `tmpGoes` says the machine
- * it goes to lays it.
+ * The quest's temporary folder, and a hidden name below the top, go
+ * where `tmpGoes` and `hiddenGoes` say the machine it goes to lays
+ * them.
  */
 export async function packedBeside(
 	scratch: string | undefined,
@@ -169,14 +169,16 @@ export async function packedBeside(
 	{
 		bounds = BOUNDS,
 		tmpGoes = false,
-	}: Pick<Packing, "bounds" | "tmpGoes"> = {},
+		hiddenGoes = false,
+	}: Pick<Packing, "bounds" | keyof AlsoGoes> = {},
 ): Promise<
 	| { readonly said: ScratchPacked; readonly placed: readonly string[] }
 	| undefined
 > {
 	if (scratch === undefined) return undefined;
 	const name = scratchArchiveOf(session);
-	const packing = { scratch, into, name, taken, left, bounds, tmpGoes };
+	const lays = { tmpGoes, hiddenGoes };
+	const packing = { scratch, into, name, taken, left, bounds, ...lays };
 	const said = await packScratch(packing);
 	if (said === undefined) {
 		const within = join(scratch, sep);
@@ -253,9 +255,9 @@ export async function packScratch(
 export async function staysOf(
 	scratch: string,
 	taken: readonly string[],
-	tmpGoes = false,
+	lays: AlsoGoes = {},
 ): Promise<readonly Stayed[] | undefined> {
-	const packing = { scratch, taken, into: "", name: "", tmpGoes };
+	const packing = { ...lays, scratch, taken, into: "", name: "" };
 	return (await planned(packing, BOUNDS))?.stayed;
 }
 
@@ -408,8 +410,7 @@ async function gathered(
 		}
 		if (await isIdleTmp(from.scratch, entry)) continue;
 		const twice = apart?.held.has(entry.name.toLowerCase()) === true;
-		const lays = packing.tmpGoes === true;
-		if (twice && staysByName(entry.name, true, false, lays) === undefined) {
+		if (twice && staysByName(entry.name, true, false, packing) === undefined) {
 			stayed.push({ path: whole, why: WHY.twice });
 			continue;
 		}
@@ -468,7 +469,7 @@ async function walked(
 	}
 	const kept = walk.keep.holds(path);
 	const why =
-		staysByName(entry.name, under === "", kept, packing.tmpGoes === true) ??
+		staysByName(entry.name, under === "", kept, packing) ??
 		(await staysAs(entry, { at, path, kept }, bounds));
 	if (typeof why === "string") {
 		const made = isMadeAgain(
@@ -597,7 +598,7 @@ async function keptUnder(
 		if (!walk.stayed.some(said)) walk.stayed.push(one);
 	};
 	for (const line of walk.keep.under(path)) {
-		const kept = await keptAt(packing.scratch, path, line);
+		const kept = await keptAt(packing.scratch, path, line, packing);
 		if (kept === undefined || "why" in kept) {
 			say(kept ?? { path: line, why: NOT_THERE, needed: false });
 			continue;

@@ -31,7 +31,11 @@
  * the quest's temporary folder: a pi-carry older than the key ends
  * its laying at the first such path, so a machine a session leaves
  * packs that folder only for one that says so
- * ({@link scratchTmpSaid}). Whatever else the
+ * ({@link scratchTmpSaid}). And `scratchHidden`, that an arrival
+ * here lays a hidden name below a scratch's top: a pi-carry older
+ * than the key ends its laying at the first, so a machine a session
+ * leaves packs one only for a machine that says so
+ * ({@link scratchHiddenSaid}). Whatever else the
  * line holds is passed over, so a later pi-carry may say more. A
  * reader vouches for nothing it can't read: a word of another number,
  * one that is no such line, and one longer than any pi-carry prints
@@ -74,6 +78,7 @@ export function takesSaid(disk?: Pick<RoomDisk, "isFolder">): string {
 		wants: true,
 		scratchParts: true,
 		scratchTmp: true,
+		scratchHidden: true,
 	});
 }
 
@@ -123,6 +128,15 @@ export function scratchPartsSaid(said: string | undefined): boolean {
  */
 export function scratchTmpSaid(said: string | undefined): boolean {
 	return saysSo(said, "scratchTmp");
+}
+
+/**
+ * Whether `said`, a room's word as an order holds it, says its
+ * arrival lays a hidden name below a scratch's top, read as
+ * {@link scratchPartsSaid} reads its own.
+ */
+export function scratchHiddenSaid(said: string | undefined): boolean {
+	return saysSo(said, "scratchHidden");
 }
 
 /** Whether `said` is a line this reader reads that holds `key` as true. */

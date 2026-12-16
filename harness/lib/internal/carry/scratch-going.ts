@@ -13,7 +13,10 @@
  *   ends its laying at the first such path, lays all the rest;
  * - the quest's temporary folder goes after that, and where the
  *   archive's bytes run out its files are the first to stay, the
- *   largest first, before any file of the rest is.
+ *   largest first, before any file of the rest is;
+ * - a path with a hidden name in it goes after all of those, since
+ *   a harness from before such a name was laid ends its laying at
+ *   the first.
  */
 
 import { type Bounds, type Stayed, WHY } from "./scratch-goes.ts";
@@ -87,12 +90,19 @@ export function withinBytes(
 	return going.filter((one) => !out.has(one));
 }
 
+/** A path with a hidden name in it, at whatever depth. */
+const HIDDEN = /(^|\/)\./;
+
 /**
  * `within` in the order it is written: what needed no list, then
  * what a list took out of a folder left, then the quest's temporary
- * folder, each as the walk met it.
+ * folder, then every path with a hidden name in it, each as the
+ * walk met it.
  */
 export function inOrder(within: readonly Going[]): Going[] {
-	const rank = (one: Going) => (inTmp(one.path) ? 2 : one.kept ? 1 : 0);
-	return [0, 1, 2].flatMap((at) => within.filter((one) => rank(one) === at));
+	const rank = (one: Going) => {
+		if (HIDDEN.test(one.path)) return 3;
+		return inTmp(one.path) ? 2 : one.kept ? 1 : 0;
+	};
+	return [0, 1, 2, 3].flatMap((at) => within.filter((one) => rank(one) === at));
 }
