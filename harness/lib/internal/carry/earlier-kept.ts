@@ -20,7 +20,17 @@
  * it, the machine can't say, or its git moved since it was listed;
  * and past its days while a living hypha lists the tree at the place
  * it was put aside from, which is the carried session's own tree by
- * then.
+ * then. A hypha's record spells a tree by its links or as they lead,
+ * and a home as `~`, so its place is read both as it is spelled and
+ * where it really stands, against the room's trees read both ways:
+ * a match either way keeps.
+ *
+ * A folder an arrival moved that turned out not to be its tree, and
+ * couldn't be moved back, lies there under the same name and goes as
+ * an earlier tree does. What it costs is that such a folder, which
+ * may be another session's work, is told to the person with no days
+ * said: it takes a fenced command winning a race and a rename back
+ * failing.
  *
  * It is removed through the folder for trees put aside held open, by
  * its one name in it, so a link put above that folder since leads
@@ -30,6 +40,7 @@
  */
 
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { treeMovedAt } from "../../core/work/in-use.ts";
 import type { KeptWork } from "../../core/work/kept-work/goes.ts";
@@ -54,6 +65,39 @@ export interface EarlierKeptAsk {
 	) => Promise<ReadonlySet<string> | undefined>;
 	/** Where open files are named, or null for a system that names none. */
 	readonly open?: string | null;
+}
+
+/** Where `path` really stands, or `path` itself where that can't be asked. */
+function realOf(path: string): string {
+	try {
+		return realpathSync(path);
+	} catch {
+		// Gone or shut: it is known as it is spelled.
+		return path;
+	}
+}
+
+/** `path` as a hypha's record spells it, a home's `~` spelled out. */
+function spelledOut(path: string): string {
+	return path === "~" || path.startsWith("~/")
+		? join(homedir(), path.slice(1))
+		: path;
+}
+
+/**
+ * Whether `tree`, as a hypha lists it, lies at `place` among the
+ * room's `trees`, read as each is spelled and where each really
+ * stands. A place is said as putting aside wrote it, so a path is
+ * compared written the same way and none is parted at a plus its own
+ * name holds.
+ */
+function liesAt(trees: string, tree: string, place: string): boolean {
+	const spelled = spelledOut(tree);
+	return [trees, realOf(trees)].some((root) =>
+		[spelled, realOf(spelled)].some(
+			(at) => relative(root, at).split(sep).join("+") === place,
+		),
+	);
 }
 
 /** Whether `path` is a folder, not a link to one. */
@@ -130,15 +174,9 @@ export function earlierTreesKept(ask: EarlierKeptAsk): KeptWork[] {
 				kind: "tree",
 				name: path,
 				madeAt,
-				// Its place is said as putting aside wrote it, so a path is
-				// compared written the same way and none is parted at a
-				// plus its own name holds.
 				...(trees === undefined
 					? {}
-					: {
-							keptFrom: (tree: string) =>
-								relative(trees, tree).split(sep).join("+") === place,
-						}),
+					: { keptFrom: (tree: string) => liesAt(trees, tree, place) }),
 				staysFor: () => staysFor(ask, path, madeAt),
 				take: () => take(ask, name),
 			},
