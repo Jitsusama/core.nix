@@ -35,6 +35,9 @@ const MINUTE = 60_000;
 const COMMIT = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
 const PULL = "https://github.com/acme/widgets/pull/51";
 
+/** Why a session asks for their word. */
+const WHY = "its machine takes an update tonight";
+
 aHomeEachCase("quest-undelivered-");
 
 let root: string;
@@ -97,7 +100,8 @@ const quest = async (mergedAt: number, shown = true) => {
 		base: "main",
 		readAt: NOON,
 	});
-	const concludes = () => act({ action: "conclude", id });
+	// It says why, which is what raises its row.
+	const concludes = () => act({ action: "conclude", id, reason: WHY });
 	return { state, concludes, row };
 };
 
@@ -111,7 +115,9 @@ describe("concluding a quest of theirs that merged a change", () => {
 		expect(held).toMatchObject({ ok: false });
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
+			said: expect.stringContaining(
+				"Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51); its ses",
+			),
 		});
 	});
 

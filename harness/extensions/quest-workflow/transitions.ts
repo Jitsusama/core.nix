@@ -93,6 +93,7 @@ import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
 import {
 	changesAskedAtSeal,
+	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
 	undeliveredAtSeal,
@@ -578,7 +579,13 @@ async function dispatch(
 			return (
 				sealHeld(state, ctx, params.action, params, undelivered, askedAt) ??
 				saidWithSeal(
-					await concludeOrRetire(state, params.action, params, signal),
+					await concludeOrRetire(
+						state,
+						params.action,
+						params,
+						signal,
+						rewordedAtSeal(state, ctx, params.action, params),
+					),
 					undelivered,
 				)
 			);

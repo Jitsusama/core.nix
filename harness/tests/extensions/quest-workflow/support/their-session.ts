@@ -51,6 +51,7 @@ export function theirSession(
 		cwd: root,
 		hasUI: false,
 		sessionManager,
+		ui: { notify: () => undefined },
 	} as unknown as Parameters<typeof handle>[2];
 	const state = createQuestState({ questsRoot: join(root, "quests") });
 	const { row, picks } = rowsHeard(shown);
@@ -64,5 +65,5 @@ export function theirSession(
 		raiseKeptRows(ctx);
 		return next;
 	};
-	return { state, act, row, picks, heard, startsAgain };
+	return { state, ctx, act, row, picks, heard, startsAgain };
 }

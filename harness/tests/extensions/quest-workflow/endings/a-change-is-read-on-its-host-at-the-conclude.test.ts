@@ -47,6 +47,18 @@ import { type Asked, theirSession } from "../support/their-session.ts";
 const MINUTE = 60_000;
 const COMMIT = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
 
+/** Why a session asks for their word. */
+const WHY = "its change waits on another's review";
+
+/**
+ * A row's line that opens with `words`: the reason follows them, and
+ * the line is cut to its width.
+ */
+const opening = (words: string) =>
+	expect.stringMatching(
+		new RegExp(`^${words.replace(/[()]/gu, "\\$&")}[;…]`, "u"),
+	);
+
 /** A pull request's page in a made-up repository. */
 const pull = (number: number) =>
 	`https://github.com/acme/widgets/pull/${number}`;
@@ -134,7 +146,8 @@ const quest = async (pulls: Readonly<Record<number, PullState>> | "down") => {
 			readAt: Date.now() - 5 * MINUTE,
 		});
 	const concludes = (over: Partial<Asked> = {}) =>
-		act({ action: "conclude", id, ...over });
+		// It says why, which is what raises its row.
+		act({ action: "conclude", id, reason: WHY, ...over });
 	const standing = (url: string) =>
 		ownChanges(kept, id).find((one) => one.url === url)?.stands?.state;
 	return {
@@ -203,7 +216,9 @@ describe("concluding a quest of theirs whose change merged since it was last rea
 
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
+			said: opening(
+				"Held for your word: concluding the quest Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
+			),
 		});
 	});
 });
@@ -218,7 +233,9 @@ describe("concluding a quest of theirs with a change that holds it", () => {
 		expect(held).toMatchObject({ ok: false });
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 open change it proposed (widgets#51)",
+			said: opening(
+				"Held for your word: concluding the quest Calm Water, with 1 open change it proposed (widgets#51)",
+			),
 		});
 	});
 
@@ -231,7 +248,9 @@ describe("concluding a quest of theirs with a change that holds it", () => {
 		expect(held).toMatchObject({ ok: false });
 		expect(state.questStatus).toBe("active");
 		expect(row()).toMatchObject({
-			said: "Held for your word: concluding the quest Calm Water, with 1 change it proposed whose host gave no answer (widgets#51)",
+			said: opening(
+				"Held for your word: concluding the quest Calm Water, with 1 change it proposed whose host gave no answer (widgets#51)",
+			),
 		});
 	});
 
