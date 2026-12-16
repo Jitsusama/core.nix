@@ -2544,7 +2544,7 @@ async function takeIdleProvided(
 			? { sessions: [...tree.sessions] }
 			: {}),
 		commit,
-		why: `unasked for ${hours} h while its session stayed open${said}`,
+		why: `unasked for ${hours} h while its session stayed open`,
 	};
 	// Who works in it is read again just before the mark, since the takes
 	// before it may have taken minutes. A reading that can't say keeps it.
@@ -2589,7 +2589,9 @@ async function takeIdleProvided(
 	// next the same way. One it left standing whole rests instead.
 	const refusedBefore = outcome.refused.length;
 	const stood = outcome.kept.length;
-	await releaseMarked(deps, lock, tree, provider, outcome, taken);
+	// Said with what let it go, where a claim that kept it does no more.
+	const told = said === "" ? taken : { ...taken, why: `${taken.why}${said}` };
+	await releaseMarked(deps, lock, tree, provider, outcome, told);
 	const standing = outcome.kept[stood];
 	if (standing !== undefined) rests(standing.why);
 	return outcome.refused.length === refusedBefore;
