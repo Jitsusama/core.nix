@@ -570,7 +570,6 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
-        elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
         file-preview = pkgs.callPackage ../../modules/open-with/file-preview.nix { };
         firmware-errors = pkgs.callPackage ../../modules/firmware-errors/package.nix { };
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };

@@ -1641,13 +1641,19 @@ weren't carried on.
 
 A machine may declare one unit its sessions leave by (`leaves_by`,
 The Socket). A program in that unit, typing the carry with `--why`
-where the quest's one session stands on that machine and `to` is a
-machine made for agents, has that machine's own node carry it: the
-node tells the session an ordered carry under its own name,
-`node@<machine>`, the reason opening `asked by <unit> on <machine>:`,
-keeps it with `askedBy`, and carries it on, answering step `handed`
-as a worker machine's node does where a program on its maker asks.
-The session is judged as one an orchestrator orders carried is, and
+where the quest's sessions stand on that machine and `to` is a
+machine made for agents, has that machine's own node carry them
+together: the node tells each session an ordered carry under its
+own name, `node@<machine>`, the reason opening `asked by <unit> on
+<machine>:`, keeps each with `askedBy` in a line of its own, and
+carries them on as one carry, answering step `handed` with each
+address as a worker machine's node does where a program on its
+maker asks. Every session of the quest there is judged first, with
+nothing written, and one that stays keeps them all there, in its
+own words; where one can't be told once another was, those told
+are carried on and the answer says which went and which stays
+(The Socket, `"CarryAsked"`).
+Each session is judged as one an orchestrator orders carried is, and
 its quest holds a turn of the pair of machines as a carry between
 two machines made for agents does. It stays, told nothing, where
 its presence says the person wrote in it inside a day (`spoken_at`),

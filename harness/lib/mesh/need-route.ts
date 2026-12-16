@@ -63,6 +63,7 @@ import { appendFile, mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { isRecord } from "../internal/record.ts";
 import { isAddress } from "./address.ts";
+import { MOST_NOT_MINE } from "./need-onward.ts";
 import { listAt, TIE_HALF_LIFE_MS } from "./node.ts";
 import { MOST_SUBJECTS } from "./subjects.ts";
 
@@ -115,10 +116,18 @@ export interface NeedAsked {
 	 * as the fit and the walk sets out from all of them; never kept.
 	 */
 	readonly selves?: readonly string[];
+	/**
+	 * The cells this need already reached that said it is no work of
+	 * theirs (need-onward.ts): none is taken again, though each may be
+	 * found through, and once `MOST_NOT_MINE` said so no cell is, since
+	 * it is sent to no more. Kept as `notMine`.
+	 */
+	readonly passed?: readonly string[];
 }
 
 /** A need with where it went, as the scale run's judge reads it. */
-export interface NeedRecord extends Omit<NeedAsked, "fromText" | "selves"> {
+export interface NeedRecord
+	extends Omit<NeedAsked, "fromText" | "selves" | "passed"> {
 	/** Every cell after the asker, the fit last; empty when already held. */
 	readonly path: readonly string[];
 	/** The cell that works on it, or nothing for a need counted lost. */
@@ -156,6 +165,18 @@ export interface NeedRecord extends Omit<NeedAsked, "fromText" | "selves"> {
 	 * need was lost with no live cell found, or held by its asker.
 	 */
 	readonly by?: readonly string[];
+	/**
+	 * The cells it reached before this line that each said it is no
+	 * work of theirs, first to last, so the measure tells a need nobody
+	 * took from one never sent; left out for a need on its first way.
+	 */
+	readonly notMine?: readonly string[];
+	/**
+	 * Set where it went straight to the cell one of those named as
+	 * holding it, by no word of routing, so the measure tells a need a
+	 * cell placed from one the words did.
+	 */
+	readonly named?: true;
 	/**
 	 * `worker` where it was routed at the door a worker machine's node
 	 * serves its sessions, which lists the realm's cells and hubs whole
@@ -709,8 +730,16 @@ function routeAs(
 	const stopper = reach.stopped ?? (() => false);
 	const stops = (address: string) => !selves.has(address) && stopper(address);
 	const present = (address: string) => live(address) || address === back;
+	// A cell that said the need is none of its own is there, so it is
+	// neither taken nor named as ended; once enough said so, none is.
+	const tried = said.passed ?? [];
+	const spent = tried.length >= MOST_NOT_MINE;
+	const passes = (address: string) => spent || tried.includes(address);
 	const takes = (address: string) =>
-		!selves.has(address) && present(address) && !stops(address);
+		!selves.has(address) &&
+		present(address) &&
+		!stops(address) &&
+		!passes(address);
 	const ended = (address: string) =>
 		!selves.has(address) && !present(address) && !stops(address);
 	// A need goes to its fit alone, so a cell it is found through never
@@ -757,13 +786,27 @@ function routeAs(
 	// work on leg 27.
 	const worksOnWord = (address: string, word: string) =>
 		holds(address, word) && !holdsOtherNumber(address, word);
+	// A word only cells that turned the need away work on is no longer
+	// one it can go by, so it isn't kept: a need every holder turned
+	// away then keeps none, and reads as one no cell works on.
+	const turnedAway = (address: string) =>
+		!selves.has(address) &&
+		present(address) &&
+		!stops(address) &&
+		passes(address);
 	const asked = {
 		...said,
 		words: keptWords(said, reach.foragers, {
 			standing: (address) => takes(address) || ended(address),
 			self: (address) => selves.has(address),
 			otherNumber: holdsOtherNumber,
-		}),
+		}).filter(
+			(word) =>
+				tried.length === 0 ||
+				reach.foragers.some(
+					({ address }) => worksOnWord(address, word) && !turnedAway(address),
+				),
+		),
 	};
 	// By the word each was passed over for: every word's finds are looked
 	// at before one is taken, and a found need names only the cells passed
@@ -786,6 +829,7 @@ function routeAs(
 		cells: reach.foragers.length,
 		...(named.size > 0 ? { ended: [...named] } : {}),
 		...(refusing.size > 0 ? { stopped: [...refusing] } : {}),
+		...(tried.length > 0 ? { notMine: [...tried] } : {}),
 	});
 	const ownWord = (word: string) =>
 		[...selves].some((self) => worksOnWord(self, word));
@@ -1302,12 +1346,20 @@ function chainTo(
  * `before`, leaving anything else in the folder.
  */
 export function forgetNeeds(dir: string, before: number): void {
-	const folder = join(dir, "needs");
+	forgetDayFiles(join(dir, "needs"), before);
+}
+
+/**
+ * Lets go of the files in `folder` named for a UTC day that ended
+ * whole before `before`, leaving anything else there: how the needs'
+ * files and the files of the cells they started are both let go.
+ */
+export function forgetDayFiles(folder: string, before: number): void {
 	let files: string[];
 	try {
 		files = readdirSync(folder);
 	} catch {
-		// No needs kept yet: nothing to let go of.
+		// Nothing kept there yet: nothing to let go of.
 		return;
 	}
 	for (const file of files) {
@@ -1441,7 +1493,9 @@ export async function needAt(
  * in memory, so a reload between the two changes nothing; the day before's
  * file is read too when the window reaches back past UTC midnight. A need
  * with no words any cell works on is kept each time, since nothing tells
- * one such ask from another. Two sends of one ask at the same moment may
+ * one such ask from another, and so is one sent on past a cell that
+ * said it is none of its own, which is the same need's next step and
+ * never its asker asking again. Two sends of one ask at the same moment may
  * both be kept, since the read and the append aren't one step: that costs
  * the measure a line.
  */
@@ -1453,8 +1507,10 @@ export async function keepNeedOnce(
 		needsFile(dir, record.at - NEED_AGAIN_MS),
 		needsFile(dir, record.at),
 	]);
-	for (const file of files) {
-		if (await keptAlready(file, record)) return;
+	if (record.notMine === undefined) {
+		for (const file of files) {
+			if (await keptAlready(file, record)) return;
+		}
 	}
 	await keepNeed(dir, record);
 }

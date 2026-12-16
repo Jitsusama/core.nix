@@ -29,7 +29,8 @@ A Mac takes it by importing `darwinModules.mycelium-keeps-up` beside
 - `jitsusama.mycelium-keeps-up.input`, the input of its own flake its
   node is built from, which it pins for the node alone;
 - `jitsusama.update-to-main.follows.<input>` with `asked = true`, the
-  repository and its signers, and its primary user among `askers`.
+  repository and its signers, and its primary user among `askers`. A
+  machine that leaves either out doesn't evaluate.
 
 The lock's pin of that input is then only the floor. update-to-main
 builds the input at a commit an ask names only where the commit is on its
@@ -44,11 +45,21 @@ pin ([machines]).
 four jobs of four cores; a pass is asked of update-to-main once nobody
 has touched the Mac for two minutes; a red is built once more at the
 next look, at whatever the green then is, and two reds running are kept,
-with the failed tests' names, and told. An ask update-to-main ends badly
-is asked once more, then kept and told. It builds nothing within six
-hours of its last pass, its last move or its last red kept, on battery,
-with less than 30,720 MiB free under `/nix` or a memory level under 25,
-while a cargo runs or while another build holds its lock.
+with the failed tests' names, and told. What passed is asked for at a
+later look whatever the green then is, with nothing built again. An ask
+update-to-main refuses or doesn't answer started nothing, and is asked
+again at each look; one that fails is a switch that went back, so it is
+asked once more, then kept and told. It builds nothing within six hours
+of its last pass, its last move or its last red kept, at a green behind
+the commit it last asked for, on battery, with less than 30,720 MiB free
+under `/nix` or a memory level under 25, while a cargo runs or while
+another build holds its lock.
+
+What it tells goes to the command the machine names, within a minute,
+and what that answers is kept beside the build's words. The telling is
+judged by how the command ends, so a machine names one that ends
+unsuccessfully where nothing was sent; `mycelium send` alone ends well
+whatever its node answers.
 
 The jobs and cores are all that bound the build. Nix's daemon runs it,
 at the daemon's own priority, so neither `nice` nor launchd's background
@@ -68,7 +79,10 @@ is kept, and nothing of it is read.
 ## How a Person Holds It
 
 `touch ~/.local/state/mycelium/keeps-up/held` holds every look until the
-file is removed. `update-to-main pause` does not: the look's ask is a
+file is removed, and the ask of a look it is laid under: a look reads it
+as it opens, before it asks and each time it reads who is at the Mac. A
+build already running runs on, and what it passes is asked for once the
+file is gone. `update-to-main pause` does not: the look's ask is a
 person's as update-to-main reads it, and a pause refuses only the
 follower's. A hold on a commit (`update-to-main hold COMMIT`) refuses
 this ask as it does any.
@@ -84,8 +98,12 @@ green passed that didn't or lay a file there that git would run:
   began with and the failed tests' names), each `asked`, each `waits`,
   once while it is the last, each `red` kept and each ask `refused`
   twice;
-- `logs/<commit>.<try>.log` and `logs/<commit>.ask.<try>.log`, the
-  build's words and update-to-main's, for thirty days;
+- `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log` and
+  `logs/<commit>.tell.log`, the build's words, update-to-main's and the
+  telling's answer, for thirty days;
+- `cache`, Nix's cache for the build alone: the account's own is one a
+  fenced command writes, and a flake or an evaluation laid there could
+  have another check read in this one's place;
 - `asked`, `passed`, `red`, `refused` and `waits`, a line each, which the
   next look reads;
 - `main.git`, the commits of the remote's main, about 50 MB.
@@ -110,16 +128,25 @@ The look takes it from a holder the system says is no process, and from
 any lock older than the three hours a build may run, and removes it only
 while it still holds the look's own words. Two that find one dead
 holder's lock in the same instant can both take it; the look's wait for
-any cargo already running is what stands behind that.
+any cargo already running is what stands behind that. A lock whose
+folder is a link is never made, since it would be made and removed
+wherever the link names.
 
-What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`.
+What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`,
+each line under the time it was said.
 
 ## What It Doesn't Do
 
-It tells nobody that it waits: a Mac on battery for a week, or one a
-fenced command holds by laying a lock or naming a process cargo, says so
-only in its record. It holds no build for a call: update-to-main refuses
-the ask during one, and the build runs beside it. It never asks again
+It tells nobody that it waits: a Mac on battery for a week, one a
+fenced command holds by laying a lock or naming a process cargo, or one
+whose every ask update-to-main refuses, says so only in its record. It
+judges no signature: it builds any commit the remote's main holds, and
+whoever can put a commit there can as well have the host sign a merge of
+it, so the signature is left to update-to-main, before anything is
+switched to. It doesn't keep the Mac awake: one that sleeps under a
+build goes on with it as it wakes. It holds no build for a call:
+update-to-main refuses the ask during one, and the build runs beside it,
+its pass asked for at each look after. It never asks again
 for a green it asked for, so a node a person moved back by hand stays
 until the green moves. Its ask is a person's as update-to-main reads it,
 so the switch itself doesn't wait for quiet a second time: the two
@@ -127,8 +154,9 @@ minutes are read as the ask is made, and a switch that takes ten minutes
 to build may land under someone who came back. A check that fails for
 the network's sake counts as a red, twice, as a failed test does. It
 moves forward only: a green that passes here and yet breaks the node is
-left only by a newer one. And no
-check here builds mycelium on a Mac or asks an update: the first Mac
-that takes it is where a look is read whole.
+left only by a newer one. And no check here builds mycelium on a Mac,
+asks an update or runs macOS's own `find`, `ln` and `readlink`, which
+the lock rests on: the first Mac that takes it is where a look is read
+whole.
 
 [machines]: ../../docs/machines.md
