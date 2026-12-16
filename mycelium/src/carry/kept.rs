@@ -38,7 +38,9 @@ use crate::record::Session;
 
 mod lines;
 use lines::lines_kept;
+mod trimmed;
 pub use lines::{cut_short, lines_of};
+pub use trimmed::{Trimmed, read_counting, trim};
 mod untold;
 pub use untold::{Untold, untold};
 

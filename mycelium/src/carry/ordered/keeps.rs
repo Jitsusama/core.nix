@@ -4,8 +4,23 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write as _};
 use std::path::Path;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::Value;
+
+/// The one lock each line kept in a record of carries is written
+/// under ([`holding`]).
+static KEEPING: Mutex<()> = Mutex::new(());
+
+/// Holds the lock every line kept in a record of carries is written
+/// under, until what it gives is dropped: for a trim, which writes
+/// the record again beside itself and moves that into its place, so
+/// a line added meanwhile would go to the file moved away and be
+/// lost with it. Every writer of a record is a task of its node, so
+/// a lock in the node's process holds them all.
+pub(in crate::carry) fn holding() -> MutexGuard<'static, ()> {
+    KEEPING.lock().unwrap_or_else(PoisonError::into_inner)
+}
 
 /// The mode a record of carries is made with ([`keep`]): its own
 /// account's to read and write, and no other's.
@@ -63,6 +78,7 @@ pub(in crate::carry) fn keep_as_it_stands(file: &Path, line: &Value) -> io::Resu
 /// shut for its own account alone where `own_alone`.
 fn kept_in(file: &Path, line: &Value, own_alone: bool) -> io::Result<()> {
     use std::os::unix::fs::OpenOptionsExt as _;
+    let _keeping = holding();
     if let Some(folder) = file.parent() {
         fs::create_dir_all(folder)?;
     }

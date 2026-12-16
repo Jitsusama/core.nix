@@ -37,14 +37,32 @@ pub fn cut_short(file: &mut File) -> io::Result<bool> {
 /// Each whole line `file` keeps that reads, in order; none where the
 /// file isn't there.
 pub(super) fn lines_kept(file: &Path) -> io::Result<Vec<Value>> {
-    let bytes = match fs::read(file) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(error),
-    };
+    Ok(that_read(&held(file)?))
+}
+
+/// What `file` holds, byte for byte; nothing where the file isn't
+/// there.
+pub(super) fn held(file: &Path) -> io::Result<Vec<u8>> {
+    match fs::read(file) {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Vec::new()),
+        held => held,
+    }
+}
+
+/// Each whole line of `bytes` that reads, in order.
+pub(super) fn that_read(bytes: &[u8]) -> Vec<Value> {
     // A line torn by a write cut short is passed over, though it end part
     // way into a letter.
-    Ok(lines_of(&bytes)
+    lines_of(bytes)
         .filter_map(|line| serde_json::from_str(line).ok())
-        .collect())
+        .collect()
+}
+
+/// Each line of `bytes` as it was written, in order, whether or not
+/// it reads: a last one no newline ends is a line, and nothing after
+/// the last newline is none.
+pub(super) fn written(bytes: &[u8]) -> Vec<&[u8]> {
+    let mut lines: Vec<&[u8]> = bytes.split(|byte| *byte == b'\n').collect();
+    lines.pop_if(|last| last.is_empty());
+    lines
 }
