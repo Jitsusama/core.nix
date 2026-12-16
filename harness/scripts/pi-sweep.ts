@@ -72,7 +72,10 @@
  * and a take that fails leaves its mark stopped, for the next sweep or
  * ask to finish before anybody has the tree again; the unit's own two
  * hours end a take that never settles, leaving the mark stopped too. Trees from
- * a provider loaded nowhere here are kept.
+ * a provider loaded nowhere here are kept. Pacing its removals, it is
+ * also the sweep that takes back the trees set aside whole once they
+ * are past their days, where a host's only counts them
+ * (extensions/work-integration/sweep-set-aside.ts).
  *
  * It writes its sweep's line to the sweep's log, as a host's does, and
  * says each sweep that had its turn in its unit's journal, in one line

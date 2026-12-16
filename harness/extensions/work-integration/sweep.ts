@@ -74,6 +74,7 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { setAsideSaid } from "./sweep-set-aside.ts";
 import { type ParkedPassed, parkedSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
@@ -383,6 +384,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let taken: string[] = [];
 	let branchesGone: string[] = [];
 	let asides: SweptAside[] = [];
+	// What the journal hears of the trees set aside whole (sweep-set-aside.ts).
+	let setAsideTold: string[] = [];
 	let end: SweepEnd = "failed";
 	let swept: SweepOutcome | undefined;
 	// Who claims what, as this run was answered, for the file of its keeps.
@@ -489,6 +492,17 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			return "rested";
 		}
 		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
+		// Counted by every run that had its turn, and taken only by one
+		// that paces its removals and stood down for nothing.
+		if (outcome.skipped === undefined) {
+			const aside = await setAsideSaid(
+				asks.betweenIdleTakes !== undefined &&
+					outcome.stoodDownFor === undefined,
+				asks.standsDownFor,
+			);
+			line = { ...line, ...aside.line };
+			setAsideTold = aside.told;
+		}
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder
@@ -549,6 +563,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 					...(keptMostFor === undefined ? {} : { keptMostFor }),
 				}),
 			);
+			for (const one of setAsideTold) asks.told?.(one);
 		} catch {
 			// A journal that takes no line: the log holds it, and the holders
 			// are still told what was taken.

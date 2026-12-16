@@ -518,6 +518,38 @@ runs git in a tree set aside, nor should a person: a command in
 the sandbox may have written the settings and hooks git, or a
 repository inside it, would run.
 
+Every sweep that has its turn counts the trees set aside in its
+line, under `setAside`: how many `folders`, their `files` and
+their `mb`, and the `days` one stands. A sweep that paces its
+removals also takes one back once nothing has been written in it
+for those days and nothing works in it, by a read that runs no git
+(`lib/core/work/set-aside/`). A cut writes a tree's `.git` first,
+and that file, kept as `.git-was`, dates the checkout: a file
+written within two minutes of it is the checkout's writing, and
+one written later is a checkout's only where the repository the
+tree was cut from holds its blob, found in its loose objects and
+pack indexes. A file that is neither is moved out, under its own
+path, to `work/stranded-kept/` in a folder of the tree's name,
+beside a copy of its `.git-was`; the line names the first twenty
+by path and counts the rest (`took`, with `keptOut`), and then the
+rest of the tree goes. What is moved out is counted in every line
+after and never taken. A tree that can't be read so stays whole,
+the line saying why (`kept`): one with no `.git-was` file, one
+that still holds a `.git`, one that is or holds a repository of
+its own, one something works in, and every one where the machine
+can't say. A build's output written after the checkout is no
+checkout's by this read, so it is moved out, not removed.
+
+The same line names, under `unknownFolders`, each folder in the
+work state folder, or beside the trees where a room keeps them
+apart, that the harness never wrote, with its `files` and `mb`,
+and takes nothing of it: on 26 November a session moved a tree of
+6,122 MiB into a folder of its own naming there, and no sweep said
+so for twenty days. Each is walked to 20,000 entries and no
+further, and past them is marked `more`. The names the harness
+does write there are the rows of `lib/core/work/work-names.ts`,
+and a writer that makes a new folder adds its row.
+
 ## Trees Whose Sessions Have Ended
 
 When a session starts in a pi host, the records of the trees it holds
@@ -623,11 +655,15 @@ it loads, a host's sweep is as it was.
 The numbers these newer rules go by are rows of one table
 (`lib/core/work/sweep-numbers.ts`):
 
-| Row                     | Number | What it bounds                                     |
-| ----------------------- | ------ | -------------------------------------------------- |
-| `parkedFolderDays`      | 7      | Days a parked session's folder keeps its tree      |
-| `hostPacedTakes`        | 5      | Tries a run of a host's sweep at work or no remote |
-| `hostPacedPauseSeconds` | 2      | Seconds a host's own sweep waits between two takes |
+| Row                     | Number | What it bounds                                      |
+| ----------------------- | ------ | --------------------------------------------------- |
+| `parkedFolderDays`      | 7      | Days a parked session's folder keeps its tree       |
+| `hostPacedTakes`        | 5      | Tries a run of a host's sweep at work or no remote  |
+| `hostPacedPauseSeconds` | 2      | Seconds a host's own sweep waits between two takes  |
+| `setAsideDays`          | 7      | Days a tree set aside stands, from its newest write |
+| `checkoutMinutes`       | 2      | Minutes past its start a file is its checkout's     |
+| `keptOutPathsSaid`      | 20     | Paths moved out of one tree that a line names       |
+| `unknownFolderEntries`  | 20,000 | Entries walked to count a folder not the harness's  |
 
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was
