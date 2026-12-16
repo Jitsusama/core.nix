@@ -33,3 +33,4 @@ Its pages, one for each subject, read in this order:
   - [A Session's Agent](protocol/coming-next/a-sessions-agent.md)
   - [The Person's Answer](protocol/coming-next/the-persons-answer.md)
   - [An Ask That Outlasts Its Session](protocol/coming-next/an-ask-that-outlasts-its-session.md)
+  - [An Approval From a Surface](protocol/coming-next/an-approval-from-a-surface.md)

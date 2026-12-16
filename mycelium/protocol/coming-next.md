@@ -50,3 +50,10 @@ Each lands behind a seam above, or as a seam of its own:
   the person, and hands the answer to the session, or to the next
   that says its quest ([An Ask That Outlasts Its
   Session](coming-next/an-ask-that-outlasts-its-session.md#an-ask-that-outlasts-its-session)).
+- **An approval from a surface:** a yes to what a session may not
+  grant itself was given at the session's own terminal, which a
+  session whose agent draws nothing doesn't have; next, a surface
+  gives it on three terms: it is the person's, it is a yes to all
+  they were shown, and it names the raising of the ask it answers
+  ([An Approval From a
+  Surface](coming-next/an-approval-from-a-surface.md#an-approval-from-a-surface)).
