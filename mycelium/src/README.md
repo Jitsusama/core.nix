@@ -35,6 +35,7 @@ reader finds the file before reading any.
   are handed them.
 - `busy.rs`, `disk.rs`, `room.rs`, `within.rs`, `reach.rs`,
   `own_health.rs`: one measured fact each.
+- `itself.rs`: a node counting what it itself takes of its machine.
 - `awake.rs`, `handover.rs`: a machine kept awake, and one leaving.
 - `unlike.rs`: what a machine refused a session because it runs on a
   worker machine, that one on a machine made for the person is given:
