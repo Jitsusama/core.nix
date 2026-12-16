@@ -250,6 +250,16 @@ fn first_asked(record: &Value) -> Option<&str> {
         .or_else(|| record["since"].as_str())
 }
 
+/// Takes from a record kept that a line of his reached its session
+/// (`writtenTo`): the mark is the session's to say while it runs his
+/// words, and one parked or unheard runs none, so kept it held the
+/// ask out of his pile for as long as the park.
+fn unwritten(record: &mut Value) {
+    if let Some(said) = record.as_object_mut() {
+        let _ = said.remove("writtenTo");
+    }
+}
+
 /// The id a record's want is known to its session by, its kind and
 /// its start as the record says them.
 fn id(record: &Value) -> String {
@@ -824,7 +834,9 @@ impl Kept {
                 record["rings"] = json!(false);
                 for beside in record["also"].as_array_mut().into_iter().flatten() {
                     beside["rings"] = json!(false);
+                    unwritten(beside);
                 }
+                unwritten(&mut record);
                 all.push(record);
             }
         }

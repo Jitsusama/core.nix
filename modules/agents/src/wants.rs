@@ -947,11 +947,25 @@ fn first_since(wants: &Value) -> Option<&str> {
     (wants["kind"] == "question" && earlier).then_some(first)
 }
 
+/// When a line of Joel's own reached a question's session, where the
+/// session says one came and its reply hasn't settled the ask yet (the
+/// harness's `writtenTo`): a time, as text. Anything else under that
+/// name says nothing, and none is read on another kind, for the reason
+/// `first_since` gives: what is served here keeps an ask out of his
+/// pile.
+fn written_to(wants: &Value) -> Option<&str> {
+    let came = wants["writtenTo"].as_str()?;
+    clock::ms_of(&json!(came))?;
+    (wants["kind"] == "question").then_some(came)
+}
+
 /// What one want asks, as its session's record and each thing beside it
 /// (`also`) say it: its own kind and words, as the bell's notice says
 /// them, since the presence may let them go before this does; since
 /// when, and since when it was first asked where that is earlier
-/// (`firstSince`, there only then); the answers it offers; the parts
+/// (`firstSince`, there only then); when a line of his own reached its
+/// session, until the reply settles it (`writtenTo`, there only
+/// then); the answers it offers; the parts
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
@@ -980,6 +994,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     });
     if let Some(first) = first_since(wants) {
         record["firstSince"] = json!(first);
+    }
+    if let Some(came) = written_to(wants) {
+        record["writtenTo"] = json!(came);
     }
     if let Some(parts) = parts::parts(wants) {
         record["parts"] = parts;
