@@ -14,7 +14,8 @@
   being to him and chiming, though not once notices are held; and a
   conversation's next notice stands for one for him it took the place of unread, from when that
   one came, as it does for one whose answer came after; and each says which of Joel's four kinds
-  it is, by how it stands to him or by what its sender says of the machine, held or not, the
+  it is, by how it stands to him or by what its sender says of the machine, held or not, a
+  meeting's needing him only where it says he's in it with others and it has begun, the
   heaviest of those a conversation's notice took the place of unread; and his names and the
   channels that tell him every message are what the program's daemon read that he set there,
   beside what the machine gives, a refusal, an answer with no name or silence being no reading
