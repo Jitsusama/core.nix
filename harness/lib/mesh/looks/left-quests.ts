@@ -22,17 +22,25 @@
  * in the rotation while a change it put up in the last thirty days is
  * not yet merged onto trunk or closed, or one found on trunk is still
  * to be judged; a quest's folder nothing was written in for thirty
- * days isn't opened at all. Judging asks no host, so every quest in
- * the rotation is judged each turn.
+ * days isn't opened at all. A quest with nothing due to ask takes
+ * none of a turn's five places. Judging asks no host, so every quest
+ * in the rotation is judged each turn.
  *
  * Only a quest no session of which is heard on any machine is taken,
  * a parked one counting as none, since a parked session reads
  * nothing. Its landing is kept straight into the machine's history,
  * under no session's name and by the change and the commit it landed
- * as, so two machines that both read one merge keep one landing. It
- * is marked as kept with no session left, apart from a merge a
- * session made and told nothing of, and where nobody left a line for
- * it, it says only that and how it is undone.
+ * as, so a reader that folds two machines' histories by key shows one
+ * landing where both read the merge. It is marked as kept with no
+ * session left, apart from a merge a session made and told nothing
+ * of, and where nobody left a line for it, it says only that and how
+ * it is undone.
+ *
+ * What it can't tell: a session two links away is heard with no word
+ * of its quest, so a quest whose only session is there reads as left;
+ * and a merge a tool made and said on another machine as a squash or
+ * a rebase is in no history here, so it is kept here once more, as
+ * merged with no session left.
  */
 
 import {
@@ -48,7 +56,7 @@ import { landingFrom } from "../../internal/session/landings.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
 import { type KeptLanding, kept } from "../landing-history.ts";
 import { ownerFolder, proposedKey, questsKept } from "./own-changes.ts";
-import { type OwnChange, ownChanges } from "./own-landed.ts";
+import { dueToAsk, type OwnChange, ownChanges } from "./own-landed.ts";
 import { awaitsJudging, type SaidLanding } from "./untold.ts";
 
 /** How often, at most, a machine takes a turn at its left quests. */
@@ -89,22 +97,40 @@ function turnTakenAt(dir: string, name: string, now: number): number {
 	return at > now ? 0 : at;
 }
 
+/** The marks of the turns taken, as the folder of every quest's record holds them. */
+function turnMarks(dir: string): string[] {
+	try {
+		return readdirSync(dir).filter((name) => TURN.test(name));
+	} catch {
+		// No record yet on this machine: no turn was taken.
+		return [];
+	}
+}
+
 /**
- * Take this machine's turn at its left quests, when none was taken
- * within {@link LEFT_TURN_MS}: answers whether this session takes it.
- * The mark is made new or not at all, so of the sessions looking in
- * one ten minutes only one takes it; two looking within a second of
- * each other across the boundary of two can both, which costs one
- * turn more.
+ * Whether this machine's turn at its left quests is due at `now`:
+ * none was taken within {@link LEFT_TURN_MS}. It takes nothing, so a
+ * session can look before it reads who is there.
+ */
+export function leftTurnDue(dir: string, now: number): boolean {
+	return !turnMarks(dir).some(
+		(name) => now - turnTakenAt(dir, name, now) < LEFT_TURN_MS,
+	);
+}
+
+/**
+ * Take this machine's turn at its left quests, when it is due
+ * ({@link leftTurnDue}): answers whether this session takes it. The
+ * mark is made new or not at all, so of the sessions looking in one
+ * ten minutes only one takes it; two looking within a second of each
+ * other across the boundary of two can both, which costs one turn
+ * more.
  */
 export function takeLeftTurn(dir: string, now: number): boolean {
 	try {
+		if (!leftTurnDue(dir, now)) return false;
 		mkdirSync(dir, { recursive: true });
-		const marks = readdirSync(dir).filter((name) => TURN.test(name));
-		const held = marks.some(
-			(name) => now - turnTakenAt(dir, name, now) < LEFT_TURN_MS,
-		);
-		if (held) return false;
+		const marks = turnMarks(dir);
 		const mine = `.left-turn-${Math.floor(now / LEFT_TURN_MS)}`;
 		writeFileSync(join(dir, mine), `${now}\n`, { flag: "wx" });
 		for (const name of marks) {
@@ -155,6 +181,14 @@ export interface LeftQuest {
 	readonly quest: string;
 	/** When the net last asked its hosts about it, or 0 where it never did. */
 	readonly askedAt: number;
+	/** Its changes, as read when the rotation was made. */
+	readonly changes: readonly OwnChange[];
+}
+
+/** Whether any of `changes` is due to be asked of its host at `now`. */
+export function leftDue(changes: readonly OwnChange[], now: number): boolean {
+	const due = dueToAsk(changes, now);
+	return due.pulls.length > 0 || due.elsewhere.length > 0;
 }
 
 /** When the net last asked about the quest whose record `folder` keeps. */
@@ -177,7 +211,8 @@ export function keepLeftAsked(dir: string, quest: string, now: number): void {
  * The quests in the rotation at `now`, the one asked longest ago
  * first: each keeps a record here, is not among `live` (the quests a
  * session is heard on, on any machine) and has a change still asked
- * about ({@link stillAsked}).
+ * about ({@link stillAsked}). A quest whose record can't be read now
+ * is passed over, and the others still come.
  */
 export function leftQuests(
 	dir: string,
@@ -189,8 +224,15 @@ export function leftQuests(
 		.flatMap((quest) => {
 			const folder = ownerFolder(dir, quest);
 			if (now - writtenAt(folder) > LEFT_ASKED_FOR_MS) return [];
-			const asked = ownChanges(dir, quest).some((one) => stillAsked(one, now));
-			return asked ? [{ quest, askedAt: askedAt(folder) }] : [];
+			try {
+				const changes = ownChanges(dir, quest);
+				return changes.some((one) => stillAsked(one, now))
+					? [{ quest, askedAt: askedAt(folder), changes }]
+					: [];
+			} catch {
+				// Its record unreadable now: read again next turn.
+				return [];
+			}
 		})
 		.sort((a, b) => a.askedAt - b.askedAt || a.quest.localeCompare(b.quest));
 }
@@ -212,8 +254,9 @@ export function leftLine(commit: string | undefined): string {
  * no session's name, by the change and the commit it landed as, as
  * the quest's that proposed it. `said` is what the net judged
  * (untold.ts): one with a line a session that ended kept says that
- * line; one said untold says {@link leftLine} and is no longer
- * `untold`, unless it went by the fault road, which a session took.
+ * line; one said untold, or kept with no line, says {@link leftLine}
+ * and is not `untold`, unless it went by the fault road, which a
+ * session took.
  */
 export function keptOfLeft(
 	said: SaidLanding,
@@ -221,10 +264,10 @@ export function keptOfLeft(
 	whose: { readonly quest: string; readonly machine: string },
 ): KeptLanding {
 	const { untold, ...plain } = said;
-	const telling =
-		untold && !said.byFault
-			? { ...plain, person: leftLine(said.commit) }
-			: said;
+	const line = untold ? "" : (plain.person?.trim() ?? "");
+	const telling = said.byFault
+		? said
+		: { ...plain, person: line || leftLine(said.commit) };
 	const landing = landingFrom(telling, at);
 	return {
 		...kept(landing, { session: "", ...whose }, () => whose.quest),

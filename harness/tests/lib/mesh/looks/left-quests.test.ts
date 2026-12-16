@@ -22,6 +22,7 @@ import {
 	LEFT_TURN_MS,
 	leftLine,
 	leftQuests,
+	leftTurnDue,
 	takeLeftTurn,
 } from "../../../../lib/mesh/looks/left-quests.ts";
 import {
@@ -93,6 +94,26 @@ describe("the machine's turn at its left quests", () => {
 			takeLeftTurn(dir, NOON + LEFT_TURN_MS + 1_000),
 			"two seconds after a turn, in the next ten minutes",
 		).toBe(false);
+	});
+
+	it("is due until it is taken, and takes nothing by being looked at", () => {
+		expect(leftTurnDue(dir, NOON), "before any turn").toBe(true);
+		expect(leftTurnDue(dir, NOON), "looked at twice").toBe(true);
+		takeLeftTurn(dir, NOON);
+
+		expect(leftTurnDue(dir, NOON + 1), "once taken").toBe(false);
+	});
+
+	// A mark dated ahead reads as long ago, so the turn looks due; only
+	// the mark being made new or not at all keeps a second session out.
+	it("goes to one session alone where two find it due in the same ten minutes", () => {
+		writeFileSync(
+			join(dir, `.left-turn-${NOON / LEFT_TURN_MS}`),
+			`${NOON + DAY}\n`,
+		);
+
+		expect(leftTurnDue(dir, NOON + 1), "it looks due").toBe(true);
+		expect(takeLeftTurn(dir, NOON + 1), "its mark is another's").toBe(false);
 	});
 
 	it("is not held for good by a mark a clock set back left ahead of now", () => {
@@ -235,6 +256,13 @@ describe("the landing of a left quest's change", () => {
 			machine: "skiff",
 			noSession: true,
 		});
+	});
+
+	it("says no session was left where the one that ended kept no line for it", () => {
+		const landing = keptOfLeft({ ...said, noticeKind: "none" }, NOON, whose);
+
+		expect(landing.person).toBe(leftLine(COMMIT));
+		expect(landing.noticeKind).toBe("none");
 	});
 
 	it("keeps the line and the kind a session that ended left for it", () => {

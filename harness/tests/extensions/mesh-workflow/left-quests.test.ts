@@ -5,7 +5,7 @@
  * the quest is heard anywhere.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,9 +13,11 @@ import {
 	forgetLeftTurns,
 	type Heard,
 	type LeftTurn,
+	SITS_OUT_MS,
 	takeLeftQuests,
 	takeLeftQuestsFrom,
 } from "../../../extensions/mesh-workflow/peer/left-quests.ts";
+import { landingFrom } from "../../../lib/internal/session/landings.ts";
 import {
 	keepQueuedIn,
 	queuedFile,
@@ -23,6 +25,8 @@ import {
 } from "../../../lib/internal/session/queued-notes.ts";
 import {
 	type KeptLanding,
+	keepLanding,
+	kept,
 	LANDING_HISTORY_FILE,
 } from "../../../lib/mesh/landing-history.ts";
 import {
@@ -34,7 +38,11 @@ import {
 	keepProposed,
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
-import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
+import {
+	keepStands,
+	keepUnanswered,
+	ownChanges,
+} from "../../../lib/mesh/looks/own-landed.ts";
 
 const NOON = Date.parse("2026-12-16T12:00:00Z");
 const MINUTE = 60_000;
@@ -178,14 +186,42 @@ describe("a change of a quest with no session left, found on trunk", () => {
 		]);
 	});
 
-	it("touches nothing of the session whose clock took the turn", async () => {
+	// The asks are stood in for here, so what is shown is the judging
+	// and the keeping: they reach for nothing of the session's.
+	it("is judged and kept with no bus and no message of the session that took the turn", async () => {
 		onTrunk(1);
 		const { turn, touched } = turning();
 
 		await takeLeftQuests(turn);
 
 		expect(landings()).toHaveLength(1);
-		expect(touched, "no bus, no message, no command of its own").toEqual([]);
+		expect(touched, "nothing of its session was reached for").toEqual([]);
+	});
+
+	it("is not kept again where a session's merge already said it landed", async () => {
+		onTrunk(1);
+		const said = landingFrom(
+			{ ref: "sprockets#1", what: "Turn Sprocket 1", url: `${pull(1)}/` },
+			NOON - 19 * MINUTE,
+		);
+		await keepLanding(history, kept(said, { session: WAS_ON }), NOON);
+
+		await takeLeftQuests(turning().turn);
+
+		expect(landings().map((one) => one.session)).toEqual([WAS_ON]);
+		expect(judged(1)).toEqual({ v: 1, how: "said", at: NOON, left: true });
+	});
+
+	it("is judged again next turn where its landing couldn't be written", async () => {
+		onTrunk(1);
+		mkdirSync(join(history, LANDING_HISTORY_FILE), { recursive: true });
+
+		await takeLeftQuests(turning().turn);
+		expect(judged(1), "no judgement without its landing").toBeUndefined();
+		rmSync(join(history, LANDING_HISTORY_FILE), { recursive: true });
+		await takeLeftQuests(turning([TAKERS], NOON + LEFT_TURN_MS).turn);
+
+		expect(landings().map((one) => one.ref)).toEqual(["sprockets#1"]);
 	});
 
 	it("is kept once, however many turns follow", async () => {
@@ -219,6 +255,28 @@ describe("a change of a quest with no session left, found on trunk", () => {
 		expect(landing?.noticeKind).toBe("interest");
 		expect(landing?.noSession, "kept with no session left").toBe(true);
 		expect(queuedIn(queuedFile(WAS_ON))).toEqual([]);
+	});
+
+	it("says that line too where the session that kept it is parked", async () => {
+		onTrunk(1);
+		keepQueuedIn(queuedFile(WAS_ON), [NOTE]);
+		const parked: Heard = { session: WAS_ON, quest: quest(1), state: "parked" };
+
+		await takeLeftQuests(turning([TAKERS, parked]).turn);
+
+		expect(landings().map((one) => one.person)).toEqual([
+			"Try turning one by hand.",
+		]);
+	});
+
+	it("says no session was left where the note that was kept has no line", async () => {
+		onTrunk(1);
+		const { person: _none, ...bare } = NOTE;
+		keepQueuedIn(queuedFile(WAS_ON), [bare]);
+
+		await takeLeftQuests(turning().turn);
+
+		expect(landings().map((one) => one.person)).toEqual([leftLine(COMMIT)]);
 	});
 
 	it("is left to a session of another quest that still keeps a note of it", async () => {
@@ -273,14 +331,57 @@ describe("which quests the machine's turn takes", () => {
 		).toEqual([quest(1), quest(2)]);
 	});
 
-	it("takes nothing where the listing doesn't hold the session that asks", async () => {
+	it("passes over a quest a session owns or has loaded, though its presence names none", async () => {
 		onTrunk(1);
-		const { turn, asked } = turning([]);
+		onTrunk(2);
+		const owner: Heard = {
+			session: WAS_ON,
+			owns: [quest(1), "acme/sprockets"],
+		};
+		const loaded: Heard = { session: "01b2c350-3a39-75c3-91f3-00000000000b" };
+		const { turn } = turning([TAKERS, owner, loaded]);
 
-		await takeLeftQuests(turn);
+		await takeLeftQuests({
+			...turn,
+			questHere: (session) =>
+				session === loaded.session ? quest(2) : undefined,
+		});
 
-		expect(asked).toEqual([]);
 		expect(landings()).toEqual([]);
+	});
+
+	it("takes nothing, and spends no turn, where the listing doesn't hold the session that asks", async () => {
+		onTrunk(1);
+		const other: Heard = { session: WAS_ON, quest: "QEST-20261210-OTHER1" };
+		const blind = turning([other]);
+		const soon = turning([TAKERS], NOON + MINUTE);
+
+		expect(
+			await takeLeftQuests(blind.turn),
+			"no turn was taken",
+		).toBeUndefined();
+		await takeLeftQuests(soon.turn);
+
+		expect(blind.asked).toEqual([]);
+		expect(
+			landings().map((one) => one.ref),
+			"said a minute on",
+		).toEqual(["sprockets#1"]);
+	});
+
+	it("gives none of a turn's five places to a quest with nothing due", async () => {
+		for (const n of [1, 2, 3, 4, 5, 6]) putUp(n);
+		const [waiting] = ownChanges(dir, quest(1));
+		if (waiting === undefined) throw new Error("the change is not kept");
+		keepUnanswered(waiting, NOON - MINUTE, "its host gave no answer");
+		const { turn, asked } = turning();
+
+		expect(await takeLeftQuests(turn)).toEqual({
+			asked: [2, 3, 4, 5, 6].map(quest),
+			answered: false,
+		});
+
+		expect(asked).toEqual([2, 3, 4, 5, 6].map(quest));
 	});
 
 	it("asks the hosts of five a turn, the one asked longest ago first", async () => {
@@ -322,9 +423,11 @@ describe("a session's looks clock", () => {
 	const mesh = () => ({
 		pi: {},
 		paths: { looks: join(root, "mesh", "looks"), mesh: history },
-		presences: { listed: async () => [TAKERS] },
+		presences: { listed: async () => [HEARD] },
 	});
 	type Mesh = Parameters<typeof takeLeftQuestsFrom>[0];
+	/** The taker's presence, as far as the machine's count of who is there reads one. */
+	const HEARD = { ...TAKERS, addresses: ["TAKER1"] };
 
 	it("takes the turn with this machine's record, landings and listing", async () => {
 		const turns: LeftTurn[] = [];
@@ -334,6 +437,7 @@ describe("a session's looks clock", () => {
 			TAKER,
 			async (turn) => {
 				turns.push(turn);
+				return undefined;
 			},
 			NOON,
 		);
@@ -346,29 +450,34 @@ describe("a session's looks clock", () => {
 				now,
 			]),
 		).toEqual([[dir, history, TAKER, NOON]]);
-		expect(await turns[0]?.heard()).toEqual([TAKERS]);
+		expect(await turns[0]?.heard(), "those the machine says are there").toEqual(
+			[HEARD],
+		);
 	});
 
-	it("looks once a minute for all the sessions of one host", async () => {
+	it("leaves the turn to the others for twenty minutes once its own reached no host", async () => {
 		let looked = 0;
-		const look = (at: number) =>
+		const look = (at: number, answered: boolean) => {
 			takeLeftQuestsFrom(
 				mesh() as unknown as Mesh,
 				TAKER,
 				async () => {
 					looked++;
+					return { asked: [quest(1)], answered };
 				},
 				at,
 			);
+			return new Promise((done) => setImmediate(done));
+		};
 
-		look(NOON);
-		await Promise.resolve();
-		look(NOON + 1_000);
-		await Promise.resolve();
-		expect(looked, "a second session of the host, a second later").toBe(1);
-		look(NOON + MINUTE);
+		await look(NOON, true);
+		await look(NOON + MINUTE, false);
+		expect(looked, "a turn that was answered holds nothing back").toBe(2);
+		await look(NOON + MINUTE + SITS_OUT_MS - 1, true);
+		expect(looked, "inside the twenty minutes").toBe(2);
+		await look(NOON + MINUTE + SITS_OUT_MS, true);
 
-		expect(looked, "a minute on").toBe(2);
+		expect(looked, "twenty minutes on").toBe(3);
 	});
 
 	it("does nothing on a machine that keeps no looks", () => {
@@ -379,6 +488,7 @@ describe("a session's looks clock", () => {
 			TAKER,
 			async () => {
 				looked++;
+				return undefined;
 			},
 			NOON,
 		);

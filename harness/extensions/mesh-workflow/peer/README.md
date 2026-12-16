@@ -74,19 +74,26 @@ another in a circle.
 - `left-quests.ts`: the same read and the same judging for a quest
   no session is left on, which would otherwise be read by nobody.
   One session takes the machine's turn each ten minutes from its
-  looks clock, asks the hosts of at most five such quests, the one
-  asked longest ago first, and judges what each has on trunk. It
-  takes only a quest no session is heard on, on any machine, a
-  parked one counting as none, and only while a change the quest
-  put up in the last thirty days is neither merged onto trunk nor
-  closed. A landing nobody said is kept straight into the machine's
-  history under no session's name, marked `noSession`, with the
-  line a session that ended kept of it or else one saying no
-  session was left and how it is undone. Nothing is said on the
-  asking session's bus or in its conversation, and nothing is told
-  to the repository's network. A merge found past its day is kept
-  as judged old by this read, so those can be counted, and said
-  nowhere (`lib/mesh/looks/left-quests.ts`).
+  looks clock, once it has read who is there, asks the hosts of at
+  most five such quests with a change due, the one asked longest
+  ago first, and judges what each has on trunk. It takes only a
+  quest no session that still runs is on, on any machine, a parked
+  one counting as none, and only while a change the quest put up
+  in the last thirty days is neither merged onto trunk nor closed.
+  A landing nobody said is kept straight into the machine's
+  history under no session's name, marked `noSession`, before its
+  judgement is, with the line a session that ended or parked kept
+  of it or else one saying no session was left and how it is
+  undone. Nothing is said on the asking session's bus or in its
+  conversation, and nothing is told to the repository's network. A
+  merge found past its day is kept as judged old by this read, so
+  those can be counted, and said nowhere. A session whose turn
+  reached no host leaves the next ones to the others. Still wrong:
+  a session two links away is heard with no word of its quest, so
+  a quest whose only session is there reads as left; and a squash
+  or a rebase a tool made and said on another machine is kept here
+  once more, as merged with no session left
+  (`lib/mesh/looks/left-quests.ts`).
 - `landing-heard.ts`: hearing that a change of the session's quest
   landed, said on any machine. Every landing a tool says is told to
   its repository's network (`../landing-notes.ts`), and a session
@@ -109,8 +116,8 @@ the name that holds each in code.
 | What | Bound | Name | In |
 |---|---|---|---|
 | The machine's turn at the quests no session is left on | one in ten minutes, taken by one session | `LEFT_TURN_MS` | `lib/mesh/looks/left-quests.ts` |
-| A host's sessions looking whether that turn is due | once a minute a host, however many sessions it runs | `LOOK_EVERY_MS` | `left-quests.ts` |
-| Quests whose hosts one such turn asks | five, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
+| A session whose turn reached no host leaving the turn to the others | twenty minutes | `SITS_OUT_MS` | `left-quests.ts` |
+| Quests whose hosts one such turn asks | five with a change due, the one asked longest ago first | `LEFT_QUESTS_A_TURN` | `lib/mesh/looks/left-quests.ts` |
 | How long a quest with no session is asked about | while a change it put up in the last thirty days is neither merged onto trunk nor closed | `LEFT_ASKED_FOR_MS` | `lib/mesh/looks/left-quests.ts` |
 | Pull requests one ask of GitHub names | fifty, in one query | `MOST_PULLS_ASKED` | `lib/mesh/looks/own-landed.ts` |
 | Changes on other hosts one ask reads | ten, a read each | `MOST_ASKED_ELSEWHERE` | `lib/mesh/looks/own-landed.ts` |

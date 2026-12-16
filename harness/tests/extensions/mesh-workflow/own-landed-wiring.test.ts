@@ -163,7 +163,11 @@ describe("a change of a quest no session is left on, found merged", () => {
 		const theirs = "https://github.com/acme/widgets/pull/2";
 		keepProposed(ownChangesBeside(looks), left, [theirs]);
 		const { m } = mesh("MERGED");
-		const heard = { listed: async () => [{ session: "two", quest: QUEST }] };
+		const heard = {
+			listed: async () => [
+				{ session: "two", quest: QUEST, addresses: ["TWO222"] },
+			],
+		};
 		const said: Landing[] = [];
 		onLanded(m.pi.events, (one) => said.push(one));
 

@@ -2,7 +2,7 @@
  * The machine's turn at the quests no session is left on: asking
  * their changes' hosts how each stands and keeping the landing of one
  * found on trunk that nobody said (lib/mesh/looks/left-quests.ts says
- * why, and what bounds it).
+ * why, what bounds it and what it can't tell).
  *
  * It runs from the looks clock of whichever session takes the turn,
  * in code alone: it reads the hosts and writes the record and the
@@ -16,12 +16,18 @@ import {
 	dropNote,
 	noteOf,
 } from "../../../lib/internal/session/queued-notes.ts";
+import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { keepLanding, landingKept } from "../../../lib/mesh/landing-history.ts";
+import { census } from "../../../lib/mesh/liveness.ts";
 import {
 	keepLeftAsked,
 	keptOfLeft,
 	LEFT_QUESTS_A_TURN,
+	LEFT_TURN_MS,
+	type LeftQuest,
+	leftDue,
 	leftQuests,
+	leftTurnDue,
 	takeLeftTurn,
 } from "../../../lib/mesh/looks/left-quests.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
@@ -42,8 +48,9 @@ import {
 	type OwnAsk,
 } from "./own-landed.ts";
 
-/** What a turn reads of a session heard on the mesh. */
-export type Heard = Pick<Presence, "session" | "quest" | "ended" | "state">;
+/** What a turn reads of a session that is there. */
+export type Heard = Pick<Presence, "session" | "ended" | "state"> &
+	Partial<Pick<Presence, "quest" | "owns">>;
 
 /** One turn at the machine's left quests. */
 export interface LeftTurn {
@@ -54,8 +61,10 @@ export interface LeftTurn {
 	readonly history: string;
 	/** The session whose clock takes the turn. */
 	readonly session: string;
-	/** Every session heard on the mesh, on this machine and the others. */
+	/** Every session that is there, on this machine and the others. */
 	readonly heard: () => Promise<readonly Heard[]>;
+	/** The quest a session of this machine has loaded, as its own record says. */
+	readonly questHere?: (session: string) => string | undefined;
 	readonly now?: number;
 	/** This machine's name; the node's record of it, unless a test says. */
 	readonly machine?: string;
@@ -65,28 +74,52 @@ export interface LeftTurn {
 	readonly labelOf?: (url: string) => string | undefined;
 }
 
+/** What a turn that was taken did. */
+export interface LeftTook {
+	/** The quests whose hosts it asked. */
+	readonly asked: readonly string[];
+	/** Whether any host said how a change stands. */
+	readonly answered: boolean;
+}
+
 /** Who is there, as a turn needs it: the quests with a session, and the sessions. */
 interface There {
 	readonly quests: ReadonlySet<string>;
 	readonly sessions: ReadonlySet<string>;
 }
 
+/** A quest's id, as a presence's list of what it owns holds one. */
+const QUEST = /^QEST-\d{8}-[A-Z0-9]+$/;
+
 /**
- * Who is heard on the mesh, or nothing where the listing doesn't hold
- * the session that asks: a listing that misses its own reader can't
- * be trusted to say a quest has nobody left.
+ * The quests a session is on: the one its presence names, any it
+ * owns, which an older presence says in place of naming one, and the
+ * one its own record on this machine names, which stands where its
+ * presence couldn't read the quest's folder.
+ */
+function questsOf(one: Heard, turn: LeftTurn): string[] {
+	const here = turn.questHere?.(one.session);
+	return [
+		...(one.quest ? [one.quest] : []),
+		...(one.owns ?? []).filter((owned) => QUEST.test(owned)),
+		...(here ? [here] : []),
+	];
+}
+
+/**
+ * Who is there, or nothing where the listing doesn't hold the session
+ * that asks: a listing that misses its own reader can't be trusted to
+ * say a quest has nobody. A parked session reads nothing and says
+ * nothing until it is woken, so it counts as nobody, for its quest
+ * and for a note it kept of queueing a change.
  */
 async function there(turn: LeftTurn): Promise<There | undefined> {
-	const all = (await turn.heard()).filter((one) => one.ended === undefined);
+	const all = (await turn.heard()).filter(
+		(one) => one.ended === undefined && one.state !== "parked",
+	);
 	if (!all.some((one) => one.session === turn.session)) return undefined;
 	return {
-		// A parked session reads nothing until it is woken, so its quest
-		// has nobody reading for it.
-		quests: new Set(
-			all
-				.filter((one) => one.state !== "parked")
-				.flatMap((one) => one.quest ?? []),
-		),
+		quests: new Set(all.flatMap((one) => questsOf(one, turn))),
 		sessions: new Set(all.map((one) => one.session)),
 	};
 }
@@ -118,39 +151,44 @@ async function judgeLeft(
 		now,
 	);
 	if ("leave" in verdict) return;
-	// Kept before the landing is, and by one session alone, so a
-	// landing is never kept twice; one lost between the two is not said.
+	if (verdict.landing !== undefined) {
+		// The landing before the judgement: it is kept by its change and
+		// commit, so one written twice is one landing, where a judgement
+		// kept first would lose for good a landing that then failed to
+		// write. It landed when it merged, not when it was found.
+		await keepLanding(
+			turn.history,
+			keptOfLeft(verdict.landing, change.stands.mergedAt ?? now, {
+				quest,
+				machine: turn.machine ?? thisMachine(),
+			}),
+			now,
+		);
+	}
 	if (!keepJudged(change.file, verdict.judged, now, true)) return;
-	if (verdict.landing === undefined) return;
 	if (verdict.judged === "kept" && note !== undefined) {
 		dropNote(note.file, note.note.change.label);
 	}
-	// It landed when it merged, not when it was found.
-	await keepLanding(
-		turn.history,
-		keptOfLeft(verdict.landing, change.stands.mergedAt ?? now, {
-			quest,
-			machine: turn.machine ?? thisMachine(),
-		}),
-		now,
-	);
 }
 
 /**
- * Take the machine's turn at its left quests, where it is due and
- * this session's to take: ask the hosts of the few asked longest ago,
- * then judge what every one of them has on trunk.
+ * Ask the hosts of the few quests asked longest ago that have a
+ * change due: answers which were asked. One whose record can't be
+ * written now is passed over, and the next still asked.
  */
-export async function takeLeftQuests(turn: LeftTurn): Promise<void> {
-	const now = turn.now ?? Date.now();
-	try {
-		if (!takeLeftTurn(turn.dir, now)) return;
-		const who = await there(turn);
-		if (who === undefined) return;
-		const left = leftQuests(turn.dir, who.quests, now);
-		const asking = turn.asking ?? askAboutOwnChanges;
-		for (const { quest } of left.slice(0, LEFT_QUESTS_A_TURN)) {
+async function askLeft(
+	turn: LeftTurn,
+	left: readonly LeftQuest[],
+	now: number,
+): Promise<string[]> {
+	const asking = turn.asking ?? askAboutOwnChanges;
+	const asked: string[] = [];
+	for (const { quest, changes } of left) {
+		if (asked.length === LEFT_QUESTS_A_TURN) break;
+		if (!leftDue(changes, now)) continue;
+		try {
 			keepLeftAsked(turn.dir, quest, now);
+			asked.push(quest);
 			await asking({
 				pi: turn.pi,
 				dir: turn.dir,
@@ -159,63 +197,108 @@ export async function takeLeftQuests(turn: LeftTurn): Promise<void> {
 				now,
 				whoeversTurn: true,
 			});
+		} catch {
+			// Its record unwritable now: the next quest is still asked.
 		}
-		for (const { quest } of left) {
-			for (const change of toJudge(ownChanges(turn.dir, quest), now)) {
-				await judgeLeft(turn, quest, change, who.sessions, now);
+	}
+	return asked;
+}
+
+/**
+ * Take the machine's turn at its left quests, where it is due and
+ * this session can say who is there: ask the hosts of the few asked
+ * longest ago, then judge what every one of them has on trunk.
+ * Answers what it did, or nothing where it took no turn.
+ */
+export async function takeLeftQuests(
+	turn: LeftTurn,
+): Promise<LeftTook | undefined> {
+	const now = turn.now ?? Date.now();
+	try {
+		// Who is there is read before the turn is taken, so a session that
+		// can't say spends no turn of the machine's.
+		if (!leftTurnDue(turn.dir, now)) return undefined;
+		const who = await there(turn);
+		if (who === undefined || !takeLeftTurn(turn.dir, now)) return undefined;
+		const left = leftQuests(turn.dir, who.quests, now);
+		const asked = await askLeft(turn, left, now);
+		// Read again, since the asks took a while: a quest a session came
+		// to meanwhile is that session's to judge.
+		const still = (await there(turn)) ?? who;
+		let answered = false;
+		for (const one of left) {
+			if (still.quests.has(one.quest)) continue;
+			try {
+				const changes = asked.includes(one.quest)
+					? ownChanges(turn.dir, one.quest)
+					: one.changes;
+				answered ||= changes.some((change) => change.stands?.readAt === now);
+				for (const change of toJudge(changes, now)) {
+					await judgeLeft(turn, one.quest, change, still.sessions, now);
+				}
+			} catch {
+				// Its record or the history unreadable now: judged next turn.
 			}
 		}
+		return { asked, answered };
 	} catch {
-		// The record, the listing or the history unreadable now: the next
-		// turn reads them again.
+		// The record or the listing unreadable now: the next turn reads
+		// them again.
+		return undefined;
 	}
 }
 
-/** How often, at most, the sessions of one host look whether a turn is due. */
-const LOOK_EVERY_MS = 60_000;
+/**
+ * How long a session whose turn got no answer from any host leaves
+ * the turn to the others. The session whose clock first finds a turn
+ * due tends to be the one that took the last, so one that can't
+ * reach the hosts would otherwise hold the net off for the machine.
+ */
+export const SITS_OUT_MS = 2 * LEFT_TURN_MS;
 
 /**
- * This host's place in the turns: whether a turn of its runs, and
- * when it next looks. A host runs every conversation's clock in one
- * process, so they share it, and a host of twenty looks once a minute
- * rather than twenty times.
+ * Until when the sessions this copy of the module serves sit out.
+ * It is kept here and not with a session because it says only that
+ * this process's last turn reached no host, which is as true for the
+ * next session it serves.
  */
-const HOST = { taking: false, looksAt: 0 };
+const SAT_OUT = { until: 0 };
 
-/** Forget this host's place in the turns, between tests. */
+/** Forget that a turn here reached no host, between tests. */
 export function forgetLeftTurns(): void {
-	HOST.taking = false;
-	HOST.looksAt = 0;
+	SAT_OUT.until = 0;
 }
 
 /**
  * Look whether the machine's turn at its left quests is due, from a
  * session's looks clock, where this machine keeps what its quests
- * proposed. A turn still running when the next look is due is left
- * to finish.
+ * proposed, and take it. A turn still running at the next look holds
+ * the machine's mark, so that look takes none.
  */
 export function takeLeftQuestsFrom(
 	m: Pick<MeshState, "pi" | "paths" | "presences">,
 	session: string,
-	taking: (turn: LeftTurn) => Promise<void> = takeLeftQuests,
+	taking: (turn: LeftTurn) => Promise<LeftTook | undefined> = takeLeftQuests,
 	now: number = Date.now(),
 ): void {
-	if (!m.paths.looks) return;
-	if (HOST.taking || now < HOST.looksAt) return;
-	HOST.taking = true;
-	HOST.looksAt = now + LOOK_EVERY_MS;
+	if (!m.paths.looks || now < SAT_OUT.until) return;
 	void taking({
 		pi: m.pi,
 		dir: ownChangesBeside(m.paths.looks),
 		history: m.paths.mesh,
 		session,
-		heard: () => m.presences.listed(),
+		// Asked of the machine, so a session that died without ending
+		// doesn't keep its quest read as having somebody.
+		heard: async () => (await census(await m.presences.listed())).present,
+		questHere: (one) => loadedQuest(one, m.paths.sessions),
 		now,
 	})
+		.then((took) => {
+			if (took && took.asked.length > 0 && !took.answered) {
+				SAT_OUT.until = now + SITS_OUT_MS;
+			}
+		})
 		.catch(() => {
 			// A turn keeps its own failures; one thrown past it is the next's.
-		})
-		.then(() => {
-			HOST.taking = false;
 		});
 }
