@@ -22,6 +22,16 @@ fn short_of(machine: &str, sessions: usize, readings: usize) -> Pack {
     }
 }
 
+/// What a watch says after ten lines that hold one fewer of skiff,
+/// which holds two sessions, then `line`, then twenty-one more that
+/// hold it.
+fn said_around(line: Pack) -> Vec<Option<Would>> {
+    let mut lines = vec![fewer("skiff", 2); 10];
+    lines.push(line);
+    lines.extend(vec![fewer("skiff", 2); 21]);
+    said(&lines)
+}
+
 /// What a watch says after a line read at each of `minutes` after
 /// noon, each holding one fewer of skiff, which holds no session,
 /// but the one read ten minutes after, which is short of readings.
@@ -159,5 +169,100 @@ fn a_look_passed_over_still_says_who_may_go_abreast() {
         }),
         "the count began again at the look passed over, or tern, which that look said \
          couldn't go with the two, is named"
+    );
+}
+
+// What a watch holds nothing of for any other reason begins the
+// count again as it did: a watch that spares one fewer has its
+// readings, and a look that says another thing of its own minute
+// says the machine may not go.
+#[test]
+fn a_look_that_holds_nothing_for_another_reason_begins_the_count_again() {
+    let short = || short_of("skiff", 2, 1);
+    let new = VerdictHeld {
+        taken: Some(3),
+        ..short().held.expect("a watch")
+    };
+    let lines = [
+        ("spared with its readings whole", short_of("skiff", 2, 8)),
+        (
+            "by a watch new to its run",
+            Pack {
+                held: Some(new),
+                ..short()
+            },
+        ),
+        (
+            "saying one more",
+            Pack {
+                verdict: Some(Verdict::OneMore),
+                ..short()
+            },
+        ),
+        (
+            "saying they stay as they are",
+            Pack {
+                verdict: Some(Verdict::AsIs),
+                ..short()
+            },
+        ),
+        (
+            "saying no verdict",
+            Pack {
+                verdict: None,
+                ..short()
+            },
+        ),
+        ("naming another machine", short_of("tern", 2, 1)),
+        ("with no session on the machine", short_of("skiff", 0, 1)),
+        (
+            "of a part short of what it holds",
+            Pack {
+                short: true,
+                ..short()
+            },
+        ),
+        (
+            "that keeps the machine",
+            Pack {
+                kept: vec!["skiff".to_owned()],
+                ..short()
+            },
+        ),
+        (
+            "with no watch",
+            Pack {
+                held: None,
+                ..short()
+            },
+        ),
+    ];
+    for (which, line) in lines {
+        let said = said_around(line);
+        assert_eq!(
+            (&said[20], &said[31]),
+            (&None, &Some(would(Act::Empty, Some("skiff"), 11))),
+            "a look {which} was passed over, or the count didn't begin again after it"
+        );
+    }
+}
+
+// A machine with no session and work in hand is neither to stop nor
+// to empty, so a look that says so of it is passed over no more than
+// one that holds it is counted.
+#[test]
+fn a_look_short_of_readings_with_work_in_hand_begins_the_count_again() {
+    let mut at_work = short_of("skiff", 0, 1);
+    if let Some(emptiest) = at_work.emptiest.as_mut() {
+        emptiest.cores_taken = 1.0;
+    }
+    let mut lines = vec![fewer("skiff", 0); 10];
+    lines.push(at_work);
+    lines.extend(vec![fewer("skiff", 0); 21]);
+    let said = said(&lines);
+    assert_eq!(
+        (&said[20], &said[31]),
+        (&None, &Some(would(Act::Stop, Some("skiff"), 11))),
+        "a look that said the machine had work in hand was passed over"
     );
 }
