@@ -17,8 +17,10 @@ node serves no socket and ends refused (77), told to set
 `$XDG_RUNTIME_DIR` to a folder only its account enters, and a command
 looks for no node and ends so too, told to set it to the folder its
 node serves in or to name the socket with `--socket`. A command that
-names its socket asks that one, and the sessions held are then still
-looked for under the shared folder, which is known.
+names its socket asks that one, and takes the folder that socket lies
+in for the one every realm's node serves in: the sessions held and
+the other realms' sockets are looked for beside it, and nothing in
+the shared folder.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
