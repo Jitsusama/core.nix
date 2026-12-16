@@ -1308,7 +1308,7 @@ the letters lie for among them (docs/design.md, The Next Letter).
   and he sits at ease"
 - Held by `margin-cat-letters.qml`: "the ledge is laid beside her once she sits at her seat"
 - Held by `margin-cat-letters.qml`: "with no edge to stand on it's gone with her"
-- Held by `margin-cat-letters.qml`: "the ground itself gone from under it, all of it is gone
+- Held by `margin-cat-rounds.qml`: "the ground itself gone from under it, all of it is gone
   at once; he keeps count"
 - Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, it lies
   beside her there"
@@ -1459,29 +1459,29 @@ Whether the trot looks right now, his eye says on his own screen.
   closes it to her side"
 - Held by `margin-cat-letters.qml`: "his last dealt with, the letter is gone and he takes his
   bag and trots out"
-- Held by `margin-cat-letters.qml`: "she leaves her seat: the pile goes into his bag, and he
+- Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag, and he
   takes it up and stands"
-- Held by `margin-cat-letters.qml`: "she leaves as he holds one out: the pile goes into the
+- Held by `margin-cat-rounds.qml`: "she leaves as he holds one out: the pile goes into the
   bag as he sits holding it"
-- Held by `margin-cat-letters.qml`: "he shrugs his bag on with that letter in his jaws, and
+- Held by `margin-cat-rounds.qml`: "he shrugs his bag on with that letter in his jaws, and
   stands with both"
-- Held by `margin-cat-letters.qml`: "he goes after her with it in his jaws, by either end,
+- Held by `margin-cat-rounds.qml`: "he goes after her with it in his jaws, by either end,
   and he's seen it once gone"
-- Held by `margin-cat-letters.qml`: "along her top he walks to her with it in his jaws,
+- Held by `margin-cat-rounds.qml`: "along her top he walks to her with it in his jaws,
   turned about with both"
 - Held by `margin-cat-letters.qml`: "come by her other side, he turns to her with his bag on
   and the letter in his jaws"
-- Held by `margin-cat-letters.qml`: "the outermost goes in first, and the one after it only
+- Held by `margin-cat-rounds.qml`: "the outermost goes in first, and the one after it only
   once that meets the lip"
 - Held by `margin-cat-letters.qml`: "he sets off only once she's off his top: past an end,
   off its line, sat elsewhere"
-- Held by `margin-cat-letters.qml`: "she left by her other side: he trots after her, out past
+- Held by `margin-cat-rounds.qml`: "she left by her other side: he trots after her, out past
   the end on that side"
-- Held by `margin-cat-letters.qml`: "where she sits next he comes by the end she came from
+- Held by `margin-cat-rounds.qml`: "where she sits next he comes by the end she came from
   and lays out what he's seen"
-- Held by `margin-cat-letters.qml`: "a showing is cut short only where he rests, and planned
+- Held by `margin-cat-rounds.qml`: "a showing is cut short only where he rests, and planned
   on from there"
-- Held by `margin-cat-letters.qml`: "cut as he packs or as he lays out again, he keeps count
+- Held by `margin-cat-rounds.qml`: "cut as he packs or as he lays out again, he keeps count
   of what he's seen laid"
 - Held by `margin-cat-letters.qml`: "drawn where she sat before, the ledge keeps the column
   it lay on, not her new one"
@@ -1490,15 +1490,15 @@ Whether the trot looks right now, his eye says on his own screen.
 - Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose, or as it
   holds the flap"
 - Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
-- Held by `margin-cat-letters.qml`: "his trot keeps its beat where two paces meet: three
+- Held by `margin-cat-rounds.qml`: "his trot keeps its beat where two paces meet: three
   frames a drawing, then four"
-- Held by `margin-cat-letters.qml`: "no way in is over five seconds there, by the pile's end
+- Held by `margin-cat-rounds.qml`: "no way in is over five seconds there, by the pile's end
   or the one she came by"
-- Held by `margin-cat-letters.qml`: "far off he goes at her chase's pace, further off he
+- Held by `margin-cat-rounds.qml`: "far off he goes at her chase's pace, further off he
   bolts: no way there over six"
-- Held by `margin-cat-letters.qml`: "past 240 pixels he gallops, his four drawings in turn,
+- Held by `margin-cat-rounds.qml`: "past 240 pixels he gallops, his four drawings in turn,
   to his trot from the last"
-- Held by `margin-cat-letters.qml`: "a wide top's middle he gallops, off in its first
+- Held by `margin-cat-rounds.qml`: "a wide top's middle he gallops, off in its first
   drawing and down from its last"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
   back leave it lying"
@@ -1525,13 +1525,13 @@ Whether the trot looks right now, his eye says on his own screen.
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
   crosses; it goes and comes by the ends of her tops, behind the one read its way is
   given through (`MarginCatRounds.js`'s `way`).
-- Held by `margin-cat-letters.qml`: "her seat moved along his top, he stands where he stood,
+- Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood,
   counted from her new seat"
-- Held by `margin-cat-letters.qml`: "he walks to her along it with his bag on, and lays out
+- Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on, and lays out
   again what he's seen laid"
-- Held by `margin-cat-letters.qml`: "he never goes out behind an end of her top on his way:
+- Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way:
   only from where he stood"
-- Held by `margin-cat-letters.qml`: "between two stands no stride is skipped, none shown
+- Held by `margin-cat-rounds.qml`: "between two stands no stride is skipped, none shown
   under two frames or over five"
 - Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his
   jaws already as he comes in"
