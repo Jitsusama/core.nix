@@ -74,8 +74,50 @@ struct Entry {
 /// isn't a list within its bounds. Of two entries by one key the
 /// first stands.
 pub(super) fn read(file: &Path, declarers: &[u32], now: Timestamp) -> Vec<Arrangement> {
-    // A stand-in, so the cases build and are red for want of the read.
-    todo!("read {} for {declarers:?} at {now}", file.display())
+    let said = match text_of(file, declarers) {
+        Ok(None) => return Vec::new(),
+        Ok(Some(text)) => listed(&text),
+        Err(why) => Err(why),
+    };
+    let said = match said {
+        Ok(said) => said,
+        Err(why) => {
+            said!(
+                "{} isn't taken as root's list of arrangements ({why}); it declares \
+                 nothing, and each one an earlier list declared is ended",
+                file.display()
+            );
+            return Vec::new();
+        }
+    };
+    let mut declared: BTreeMap<Key, Arrangement> = BTreeMap::new();
+    let mut left = Vec::new();
+    for (place, entry) in (1_usize..).zip(&said) {
+        match arrangement(entry.get(), now) {
+            Some(one) if !declared.contains_key(&one.key()) => {
+                declared.insert(one.key(), one);
+            }
+            _ => left.push(place.to_string()),
+        }
+    }
+    if !left.is_empty() {
+        said!(
+            "{}: {} of its entries read as no arrangement and are left out, covering \
+             nothing: entries {}, counted from one",
+            file.display(),
+            left.len(),
+            left.join(", ")
+        );
+    }
+    if !declared.is_empty() {
+        said!(
+            "{}, root's list, declares {} arrangements, which this node keeps as the \
+             person's with no press of theirs",
+            file.display(),
+            declared.len()
+        );
+    }
+    declared.into_values().collect()
 }
 
 /// Says in the log that the list at `file` is read by nothing, where

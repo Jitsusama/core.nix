@@ -24,8 +24,8 @@ impl Arrangements {
     /// ([`Self::declared`]).
     #[must_use]
     pub fn declaring(self, declared: Vec<Arrangement>, now: Timestamp) -> Self {
-        // A stand-in, so the cases build and are red for want of it.
-        todo!("keep {} declared at {now}", declared.len())
+        self.declared(declared, now);
+        self
     }
 
     /// Keeps each of `declared`, the list's entries as arrangements,
