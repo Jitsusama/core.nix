@@ -91,7 +91,7 @@ import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
-import { sameRun } from "./presence-run.ts";
+import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
@@ -636,6 +636,8 @@ export function localPeer(at: Surroundings): Peer {
 	// Judged anew by each start, from its window and its log.
 	let ownWindow = false;
 	let parked = false;
+	// When its run began, read once: the same at every write after.
+	const began = beganKept(before, at, now());
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
 	// The file its holder wakes it on, while it's parked.
@@ -905,6 +907,7 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && parked ? { paused: true as const } : {}),
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
+			began,
 			...(ended ? { ended } : {}),
 			...(busy && since ? { since } : {}),
 			changed,

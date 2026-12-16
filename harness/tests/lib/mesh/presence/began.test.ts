@@ -3,33 +3,26 @@
  * read as the run begins, the same at every later write and through a
  * reload, and another once the session begins again.
  */
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { localPeer } from "../../../../lib/mesh/peer.ts";
 import { presenceFrom } from "../../../../lib/mesh/presence.ts";
 import { runSaid } from "../../../../lib/mesh/presence-run.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { presence, session, surroundingsAt } from "./support/presences.ts";
 
 const NOON = Date.parse("2026-12-16T12:00:00.250Z");
 const MINUTE = 60_000;
 
-let root: string;
+const root = scratchFolder("mesh-began-");
 let clock: number;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "mesh-began-"));
 	clock = NOON;
-});
-
-afterEach(() => {
-	rmSync(root, { recursive: true, force: true });
 });
 
 describe("when its run began, as this session's peer says it", () => {
 	const here = () => ({
-		...surroundingsAt(root),
+		...surroundingsAt(root()),
 		owner: { pid: 4100, startedAt: 1000 },
 		now: () => clock,
 	});
