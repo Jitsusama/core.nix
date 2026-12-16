@@ -14,6 +14,7 @@ a module of `tests.rs` that shares its helpers:
   request each name their most tokens, end their stream and count their
   cache's tokens in their own way, and each is settled to what its
   answer says it used, never under it.
+- `families/`: its tests past those, one file to an area.
 - `feeding.rs`: the tokens fed beside a lend. Each is minted when none is
   held or the one held runs short, fed only while its own `exp` says it
   stands, and written on a worker for its folder's group alone.
