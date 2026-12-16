@@ -128,7 +128,10 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 			),
 		]);
 		expect(heard[0]).toContain(
-			`by its done file, and nothing lays one that comes later".`,
+			`by its done file, and where it lands later the session's pi lays it as its next run begins".`,
+		);
+		expect(heard[0]).toContain(
+			"An archive that lands later is laid as a run of this session next begins, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.",
 		);
 	});
 
