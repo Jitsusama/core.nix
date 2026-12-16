@@ -4210,14 +4210,29 @@ What each studio round settled, newest first, with the reason.
   drawings with its jaws never letting go, so the letter is in sight
   from the moment the puppy is and held out inside two seconds of its
   getting there; the rest of the pile comes out of the bag by itself
-  behind it, as one more letter already did while it held one out. It
-  comes so only by the pile's end, facing her, since nothing draws it
-  turning about with both a bag and a letter; by her other side, or with
-  its bag on beside her already, that letter is the first thing out of
-  the bag. Not done: to another window the pile still goes for the time
-  it packs, goes and comes, and the letter waited on for as long as the
-  puppy is out of sight; next it keeps that letter in its jaws as it
-  packs and goes.
+  behind it, as one more letter already did while it held one out. Not
+  done: to another window the pile still goes for the time it packs,
+  goes and comes.
+
+- **The letter somebody waits on never leaves the puppy's jaws**
+  (2026-12-16, of Joel's words, 2026-12-14: "i need to have some
+  indication that something needs me"). As she left her seat it put
+  that letter back in the bag with the rest, so the one thing on the
+  ledge that says somebody waits was out of sight for the whole pack, go
+  and come, some ten seconds at every change of window. Now it keeps it:
+  the pile goes into the bag by itself as it sits holding the letter
+  out, the mirror of the letters that come out of the bag while it holds
+  one, and the one more time a letter moves with no nose on it or on the
+  flap; it shrugs the bag on over its shoulder as it shrugs it off, its
+  jaws never letting go; and it goes out, comes in and walks along her
+  top with both, in strides and a gallop drawn for that. Where its way
+  wants it turned about, it turns as it does with a letter alone, square
+  on to him with the letter laid over it, its bag at its hip. So that
+  letter is out of his sight only while the puppy is, between her old
+  top's end and her new one's. Answered while it stands with it, the
+  letter is gone from its jaws at once, as any letter dealt with goes.
+  Where it has no way in to be seen on, her top ending short of the
+  bag's place, the letter is the first thing out of the bag instead.
 
 - **The puppy has things of its own to do, and gallops its far way**
   (2026-12-16, of Joel's words, 2026-12-15 19:39Z: "i want more attention

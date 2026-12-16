@@ -52,8 +52,10 @@ const DRAWN = {
     bagNoses: ["puppyCrouchingA", "puppyCrouchingB", "puppyCrouchingC"],
     shoulders: ["puppyShoulderingA", "puppyShoulderingB"],
     bears: strides("puppyBearing"),
+    rushes: ["puppyRushingA", "puppyRushingB", "puppyRushingC", "puppyRushingD"],
     unslings: ["puppyUnslingingA", "puppyUnslingingB"],
     abouts: "puppyPostingAbout",
+    bearsAbout: "puppyBearingAbout",
     bag: "mailbag"
 };
 
@@ -149,6 +151,16 @@ function copied(stands) {
     };
 }
 
+// How the ledge `stands` once it's laid at her new seat along the top the
+// puppy stands on with its bag on (Letters.onward): on that `side` of
+// her, no gesture under way, the puppy where it's counted from there (its
+// `x` and the way it `faces`), and the letter in its jaws there with it.
+function relaid(stands, side, puppy) {
+    return Object.assign(copied(stands), { side, beat: "",
+        puppy: Object.assign({}, stands.puppy, puppy),
+        held: stands.held === null ? null : jaws(puppy.x, CARRIED, puppy.faces) });
+}
+
 // How many letters are on the ledge, lying or in its jaws.
 function count(stands) {
     return stands.lie.length + (stands.held === null ? 0 : 1);
@@ -190,9 +202,10 @@ function fronts(x) {
 }
 
 // The letter in the jaws of a puppy striding in `pose` at `x`, a row lower
-// in the two strides its trunk dips in.
+// in the two strides its trunk dips in, and in its gallop stretched out.
+const DIPPED = /(AOn|COn|RushingB)$/;
 function borne(pose, x, faces) {
-    return jaws(x, pose.endsWith("AOn") || pose.endsWith("COn") ? DIPS : CARRIED, faces);
+    return jaws(x, DIPPED.test(pose) ? DIPS : CARRIED, faces);
 }
 
 // It steps to `x` beside the pile the way it faces, or backwards where

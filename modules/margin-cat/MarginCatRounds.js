@@ -24,11 +24,10 @@ const LONGEST = 5000;
 // LONGEST. An end that's `closed`, the corner's clear line and no end of
 // her top (Letters.laid), it never goes by, however long the other way.
 // Facing away from her at the bag's place, it stands short of it by its
-// turn. It goes in its bag's `gait`, its trot with the bag on unless said,
-// and that one gallops far off.
-function way(to, along, inward, gait) {
-    const paced = { gait: gait ?? Mail.DRAWN.posts, gallops: gait ? null : Mail.DRAWN.gallops,
-        stops: inward, slowdown: to.slow };
+// turn. It goes in its trot with the bag on and gallops far off, in the
+// drawings with a letter in its jaws too where it `bears` one.
+function way(to, along, inward, bears) {
+    const paced = Object.assign(gaited(bears), { stops: inward, slowdown: to.slow });
     const by = far => {
         const away = inward ? far < Mail.NOSES : far > Mail.NOSES;
         const near = away ? Mail.NOSES - Mail.TURNS : Mail.NOSES;
@@ -42,22 +41,47 @@ function way(to, along, inward, gait) {
     return to.closed.ends || Trots.lasts(across) <= LONGEST * to.slow ? across : beside;
 }
 
+// The drawings it goes in with its bag on, as Trots.way takes them: its
+// trot, and its gallop far off; or, as it `bears` a letter in its jaws
+// too, those drawn with both.
+function gaited(bears) {
+    return bears ? { gait: Mail.DRAWN.bears, gallops: Mail.DRAWN.rushes }
+        : { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops };
+}
+
+// It stands with its bag on at `x`, facing as said, the letter it bears
+// in its jaws there with it.
+function stood(to, x, faces) {
+    const bears = to.now.held !== null;
+    to.now.puppy = Mail.posed((bears ? Mail.DRAWN.bears : Mail.DRAWN.posts)[Trots.STOOD], x,
+        "laden", faces);
+    to.now.held = bears ? Mail.jaws(x, Mail.CARRIED, faces) : null;
+}
+
 // It turns about with its bag on, where it stands: through the one
-// drawing between, the way it faced and then the other.
+// drawing between, the way it faced and then the other; the letter in
+// its jaws is laid square on over it as it turns, as it is in the turn
+// it makes with a letter alone (Mail.turns).
 function about(to) {
     const { x, faces } = to.now.puppy;
-    Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.abouts, x + faces, "laden", faces) });
-    Mail.show(to, Mail.HELD.settles, "turns",
-        { puppy: Mail.posed(Mail.DRAWN.abouts, x + (Mail.TURNS - 1) * faces, "laden", -faces) });
-    to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], x + Mail.TURNS * faces, "laden",
-        -faces);
+    const bears = to.now.held !== null;
+    const pose = bears ? Mail.DRAWN.bearsAbout : Mail.DRAWN.abouts;
+    for (const [at, facing] of [[x + faces, faces], [x + (Mail.TURNS - 1) * faces, -faces]]) {
+        Mail.show(to, Mail.HELD.settles, "turns", { puppy: Mail.posed(pose, at, "laden", facing),
+            held: bears ? Mail.fronts(at) : null });
+    }
+    stood(to, x + Mail.TURNS * faces, -faces);
 }
 
 // It sets its bag down before it, where the bag stays: swung off its
 // flank, lowered by the strap in its mouth, and let go, the bag its own
-// drawing only from there.
+// drawing only from there; or, a letter in its jaws, shrugged off
+// (shrugs()).
 function unloads(to) {
+    if (to.now.held !== null) {
+        shrugs(to);
+        return;
+    }
     const [lifted, swung] = Mail.DRAWN.shoulders;
     Mail.show(to, Mail.HELD.shoulders[1], "unloads", { puppy: Mail.posed(swung, Mail.NOSES) });
     Mail.show(to, Mail.HELD.shoulders[0], "unloads", { puppy: Mail.posed(lifted, Mail.NOSES) });
@@ -69,61 +93,57 @@ function unloads(to) {
 // where the script may stop: it sets off after her only once she's off
 // its top. Stood so it has `seen` that many letters laid out, said in the
 // drawing it may stop at, since a showing cut there stands as that says.
+// With a letter in its jaws it shrugs the bag on over its shoulder, its
+// jaws never let go (shrugs(), backwards), and that letter isn't among
+// those `seen`: it's in sight yet.
 function loads(to, seen) {
     Mail.rises(to, "loads");
     Mail.walks(to, Mail.NOSES, "loads");
-    const [lifted, swung] = Mail.DRAWN.shoulders;
+    const bears = to.now.held !== null;
+    const [lifted, swung] = bears ? Mail.DRAWN.unslings.slice().reverse() : Mail.DRAWN.shoulders;
     Mail.show(to, Mail.HELD.shoulders[0], "loads",
         { puppy: Mail.posed(lifted, Mail.NOSES), bag: null });
     Mail.show(to, Mail.HELD.shoulders[1], "loads", { puppy: Mail.posed(swung, Mail.NOSES) });
-    Mail.show(to, Mail.HELD.stands, "loads",
-        { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden"), seen });
+    stood(to, Mail.NOSES, -1);
+    Mail.show(to, Mail.HELD.stands, "loads", { seen });
     to.steps[to.steps.length - 1].rest = true;
 }
 
-// It comes with the letter somebody waits on in its jaws already, so that
-// one is off the ledge no longer than its way in (Joel, 2026-12-14: "i
-// need to have some indication that something needs me"): by the pile's
-// end, facing her, and at the bag's place it stands a moment and shrugs
-// the bag off its shoulder to the ground before it, its jaws never let
-// go. False where it has no such way in, the pile's end the corner's line
-// or past her top's end: no drawing turns it about with both.
-function bears(to) {
-    const steps = way(to, 1, true, Mail.DRAWN.bears);
-    if (steps.length === 0 || steps[steps.length - 1].facing > 0) {
-        return false;
-    }
-    to.now.puppy = Mail.posed(Mail.DRAWN.bears[Trots.STOOD], Mail.NOSES, "laden");
-    to.now.held = Mail.jaws(Mail.NOSES, Mail.CARRIED);
-    to.steps.push({ ms: Trots.lasts(steps), beat: "comes", way: steps, bears: true,
-        stands: Mail.copied(to.now), rest: false });
+// Stood with its bag on and a letter in its jaws at the bag's place,
+// facing her, it shrugs the bag off its shoulder to the ground before
+// it, its jaws never let go, and stands with the letter, the bag its own
+// drawing from there.
+function shrugs(to) {
     const [tipped, down] = Mail.DRAWN.unslings;
-    Mail.show(to, Mail.HELD.stands, "unloads", {});
     Mail.show(to, Mail.HELD.shoulders[1], "unloads", { puppy: Mail.posed(tipped, Mail.NOSES) });
     Mail.show(to, Mail.HELD.shoulders[0], "unloads", { puppy: Mail.posed(down, Mail.NOSES) });
     Mail.show(to, Mail.HELD.stands, "unloads",
         { puppy: Mail.posed(Mail.DRAWN.carries[Trots.STOOD], Mail.NOSES), bag: Letters.BAG });
-    return true;
 }
 
+// It comes with the letter somebody waits on in its jaws already, so that
+// one is off the ledge no longer than its way in (Joel, 2026-12-14: "i
+// need to have some indication that something needs me"). Where it has
+// no way in, her top ending short of the bag's place, it has none to be
+// seen holding it on, and that letter comes out of the bag (Posts.tends).
 // It comes: along her top from behind an end of it (way()) with the bag
 // on, to the bag's place, where it turns to her if it came from her other
-// side, and sets the bag down; with somebody `waited` on, holding that
-// letter already where it can (bears()).
+// side, stands a moment, and sets the bag down.
 function comes(to, along, waited) {
-    if (waited && bears(to)) {
-        return;
-    }
-    const steps = way(to, along, true);
+    const steps = way(to, along, true, waited);
     const faces = steps.length > 0 ? steps[steps.length - 1].facing : -1;
-    to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD],
-        faces > 0 ? Mail.NOSES - Mail.TURNS : Mail.NOSES, "laden", faces);
+    const bears = waited && steps.length > 0;
+    to.now.held = bears ? Mail.jaws(Mail.NOSES, Mail.CARRIED) : null;
+    stood(to, faces > 0 ? Mail.NOSES - Mail.TURNS : Mail.NOSES, faces);
     if (steps.length > 0) {
-        to.steps.push({ ms: Trots.lasts(steps), beat: "comes", way: steps,
+        to.steps.push({ ms: Trots.lasts(steps), beat: "comes", way: steps, bears,
             stands: Mail.copied(to.now), rest: false });
     }
     if (faces > 0) {
         about(to);
+    }
+    if (bears) {
+        Mail.show(to, Mail.HELD.stands, "unloads", {});
     }
     unloads(to);
 }
@@ -134,18 +154,18 @@ function comes(to, along, waited) {
 // where that's behind it, and turned to her at the end where its way was
 // out from her. It stands there a moment, where the script may stop, so
 // a seat that moves again as it trots is followed from there, the bag
-// on yet.
+// on yet; and the letter it bears in its jaws goes with it all the way.
 function follows(to) {
     const before = to.steps.length;
-    const paced = { gait: Mail.DRAWN.posts, gallops: Mail.DRAWN.gallops, starts: true,
-        stops: true, slowdown: to.slow };
+    const bears = to.now.held !== null;
+    const paced = Object.assign(gaited(bears), { starts: true, stops: true, slowdown: to.slow });
     const trots = out => {
         const steps = Trots.way(to.now.puppy.x, out, paced);
         if (steps.length === 0) {
             return;
         }
-        to.now.puppy = Mail.posed(Mail.DRAWN.posts[Trots.STOOD], out, "laden", steps[0].facing);
-        to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps,
+        stood(to, out, steps[0].facing);
+        to.steps.push({ ms: Trots.lasts(steps), beat: "follows", way: steps, bears,
             stands: Mail.copied(to.now), rest: false });
     };
     const { x, faces } = to.now.puppy;
@@ -162,22 +182,25 @@ function follows(to) {
         trots(Mail.NOSES);
     }
     if (to.steps.length > before) {
-        Mail.show(to, Mail.HELD.stands, "follows",
-            { puppy: Mail.posed(Mail.DRAWN.posts[Trots.STOOD], Mail.NOSES, "laden") });
+        stood(to, Mail.NOSES, -1);
+        Mail.show(to, Mail.HELD.stands, "follows", {});
         to.steps[to.steps.length - 1].rest = true;
     }
 }
 
 // It goes, its bag on: out along her top past an end of it (way()),
-// turned from her first where that end is behind it.
+// turned from her first where that end is behind it, the letter it bears
+// in its jaws with it, which is one more he has `seen` once it's out of
+// sight.
 function goes(to, along) {
-    const steps = way(to, along, false);
+    const bears = to.now.held !== null;
+    const steps = way(to, along, false, bears);
     if (steps.length > 0) {
         if (steps[0].facing > 0) {
             about(to);
         }
-        to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps,
+        to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears,
             stands: Mail.copied(to.now), rest: false });
     }
-    to.now.puppy = null;
+    Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
 }

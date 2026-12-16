@@ -1368,17 +1368,24 @@ over seven seconds. With somebody waiting it comes in with that letter in
 its jaws already, its bag on, shrugs the bag off its shoulder to the ground
 before it with its jaws never letting go, and sits up holding the letter
 out inside two seconds of getting there; the others come out of the bag by
-themselves as it holds it. Where it has no way in by the pile's end, or
-its bag is on beside her already, that letter is the first thing out of
+themselves as it holds it. Come by her other side, it turns to her at the
+bag's place with both, square on to him a moment, the letter laid over it.
+Where it has no way in, her top ending short of the bag's place, or its bag
+is on beside her with no letter held, that letter is the first thing out of
 the bag. It backs no more than eight pixels: for a longer way it turns about
 through its sit and trots forwards. A letter he reads or answers is gone
 at once, the one in the puppy's jaws back into the bag, and one gesture of
 its nose closes the pile up to her side, once its jaws are free. With no
 letter left it takes its bag up and trots out by the pile's end.
 
-When she leaves her seat for another window it packs up: the letter it
-held back in the bag, the pile slid in under the lip one letter after
-another, the bag taken up by its strap. It stands with the bag on until
+When she leaves her seat for another window it packs up: the pile slid in
+under the lip one letter after another, the bag taken up by its strap. The
+letter somebody waits on stays in its jaws (Joel, 2026-12-14: "i need to
+have some indication that something needs me"): the pile goes into the bag
+by itself as it sits holding that letter out, it shrugs the bag on over its
+shoulder with its jaws never letting go, and it goes, comes and walks along
+her top with both, so that letter is out of his sight only for as long as
+the puppy is. It stands with the bag on until
 she's off its top, so it never passes her, and goes out by the end on the
 side she left by. At her new top it comes in by the end on the side she
 came from, once she has sat, passing behind her where the pile lies on her
@@ -1404,8 +1411,8 @@ pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
 pixels from one frame to the next, its trot's drawing turning every three
 or four frames, and a letter moves only in its jaws, by its nose, or as its nose
-holds the bag's flap up, but for those that come out of the bag while it
-holds another out. Further off than that it goes at her
+holds the bag's flap up, but for those that go into the bag or come out of
+it while it holds another out. Further off than that it goes at her
 chase's pace, four pixels a frame, and past 480 pixels at ten, so no way
 in is over five seconds on his laptop's top, or six across his monitor's.
 At those two paces it gallops, in the four drawings the theme has of it
@@ -1452,8 +1459,18 @@ Whether the trot looks right now, his eye says on his own screen.
   closes it to her side"
 - Held by `margin-cat-letters.qml`: "his last dealt with, the letter is gone and he takes his
   bag and trots out"
-- Held by `margin-cat-letters.qml`: "the letter he held goes back in the bag, the pile after
-  it, and he takes it up"
+- Held by `margin-cat-letters.qml`: "she leaves her seat: the pile goes into his bag, and he
+  takes it up and stands"
+- Held by `margin-cat-letters.qml`: "she leaves as he holds one out: the pile goes into the
+  bag as he sits holding it"
+- Held by `margin-cat-letters.qml`: "he shrugs his bag on with that letter in his jaws, and
+  stands with both"
+- Held by `margin-cat-letters.qml`: "he goes after her with it in his jaws, by either end,
+  and he's seen it once gone"
+- Held by `margin-cat-letters.qml`: "along her top he walks to her with it in his jaws,
+  turned about with both"
+- Held by `margin-cat-letters.qml`: "come by her other side, he turns to her with his bag on
+  and the letter in his jaws"
 - Held by `margin-cat-letters.qml`: "the outermost goes in first, and the one after it only
   once that meets the lip"
 - Held by `margin-cat-letters.qml`: "he sets off only once she's off his top: past an end,
@@ -1523,20 +1540,15 @@ Whether the trot looks right now, his eye says on his own screen.
 - Held by `margin-cat-letters.qml`: "once he's in, it's held out inside two seconds, however
   many more are in his bag"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
-  the ledge while it packs, goes out, comes in and lays out again, some ten seconds, and
-  the letter somebody waits on for as long as the puppy is out of sight with it. Next: it
-  keeps that letter in its jaws as it packs, goes and walks along her top too; the theme
-  has drawn the bag going on with a letter held (`puppyUnslingingB`, then
-  `puppyUnslingingA`), and not yet its turn about with both.
+  the ledge while it packs, goes out, comes in and lays out again, some ten seconds. The
+  letter somebody waits on is in its jaws all that time, and out of his sight only while
+  the puppy is, between her old top's end and her new one's.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.
-- Owed since 2026-12-16: a gallop with a letter in its jaws as well as its bag on, for its
-  far way in with somebody waiting; the theme has drawn none, and its trot's drawings turn
-  by the clock there until then.
 - Owed since 2026-12-15: his own eye on his own screen, at 1.5 and at 2, for "animation
   speeds feel right" and "insanely polished and joyous"; the round has been judged only
   as strips of every drawing in order, drawn from the scripts and the theme's rows.

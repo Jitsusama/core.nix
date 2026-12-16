@@ -42,8 +42,7 @@ const LEAVES = (STOOD + 1) % STRIDES;
 // keep him eleven. So past FURTHER it bolts, ten pixels a frame, which is under seven
 // of the laptop's to the eye, quickening over QUICKENS: six seconds from the end of
 // that widest top. At those paces it gallops (galloped()), in the four drawings the
-// theme has of it with its bag on; with a letter in its jaws too it has none, and its
-// trot's drawings turn by the clock there, far from the pile as they are.
+// theme has of it with its bag on, or with a letter in its jaws too.
 const NEAR = 12;
 const EASE = 16;
 const FAR = 240;

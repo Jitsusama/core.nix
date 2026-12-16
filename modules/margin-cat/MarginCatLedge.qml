@@ -205,8 +205,7 @@ Item {
         if (onward !== null && lay.laid !== null && packed) {
             drawnAt = lay.laid;
             drawnOn = column;
-            stood(Object.assign(Mail.copied(stands), { side: onward.side, beat: "",
-                puppy: Object.assign({}, stands.puppy, onward.puppy) }));
+            stood(Mail.relaid(stands, onward.side, onward.puppy));
             lay.here = true;
         }
         if (!lay.here && JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))

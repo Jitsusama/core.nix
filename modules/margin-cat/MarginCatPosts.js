@@ -72,17 +72,29 @@ function slides(to, drawings, beat) {
 
 // It packs up: the letter it held out back in the bag, the pile slid in
 // after it, and the bag taken up. It keeps count of what it packed that
-// he has `seen` laid, to lay out again where she sits next.
-function packs(to, seen) {
-    if (to.now.held !== null) {
+// he has `seen` laid, to lay out again where she sits next. Where it
+// `keeps` the letter it holds out, somebody waiting on it yet as she
+// leaves her seat, that letter stays in its jaws (Joel, 2026-12-14: "i
+// need to have some indication that something needs me"): the pile goes
+// into the bag by itself as it sits holding it, as letters come out of
+// one (slips()), and it takes the bag up with that letter held.
+function packs(to, seen, keeps) {
+    const held = to.now.held !== null;
+    const kept = held && keeps && to.now.puppy.set === "offering";
+    if (held && !kept) {
         Mail.tucks(to);
     }
-    if (to.now.lie.length > 0) {
+    if (to.now.lie.length > 0 && kept) {
+        stows(to.now.lie).forEach((lie, at, all) => {
+            Mail.show(to, Mail.HELD.slides, "packs",
+                { lie, shut: at === all.length - 1 ? null : Letters.LIP });
+        });
+    } else if (to.now.lie.length > 0) {
         Mail.rises(to, "packs");
         Mail.walks(to, Mail.NOSES, "packs");
         slides(to, stows(to.now.lie), "packs");
     }
-    Rounds.loads(to, seen);
+    Rounds.loads(to, seen - Mail.count(to.now));
 }
 
 // It leaves a ledge it's on, as `wanted` (shows()): with nothing left for
@@ -90,6 +102,9 @@ function packs(to, seen) {
 // back in the bag, takes the bag up and goes by the pile's end; and
 // as she leaves her seat it packs up, stands with its bag on until she's
 // off its top, and goes after her, by the end on the side she left by.
+// The letter it holds out goes with her in its jaws; with nothing left
+// for him that one is gone too, from its jaws where it stood with its
+// bag on already.
 function leaves(to, wanted) {
     const { now } = to;
     const seen = wanted.laid ? 0 : Mail.count(now);
@@ -97,7 +112,10 @@ function leaves(to, wanted) {
         now.lie = [];
     }
     if (now.puppy.set !== "laden") {
-        packs(to, seen);
+        packs(to, seen, !wanted.laid);
+    } else if (wanted.laid && now.held !== null) {
+        Mail.show(to, Mail.HELD.stands, "loads", { held: null, puppy: Mail.posed(
+            Mail.DRAWN.posts[Trots.STOOD], now.puppy.x, "laden", now.puppy.faces) });
     }
     if (wanted.laid) {
         now.seen = 0;
