@@ -19,7 +19,9 @@
 use std::path::Path;
 
 use super::super::super::outcome::{self, Outcome};
-use super::{Given, exited, holding_in};
+use super::super::twice::keeps_twice;
+use super::super::{Ending, Holding};
+use super::{Given, SystemJournal, exited, holding_in, shown};
 
 /// What the file kept of the hold `id` in `dir` says, key by key.
 fn kept_as_said(dir: &Path, id: &str) -> serde_json::Value {
@@ -41,12 +43,23 @@ fn ended_with_three() -> Outcome {
 /// program's end, waiting on `read` where it waits for the program's
 /// last output.
 async fn kept_twice_in(dir: &Path, ended: Outcome, read: impl Future<Output = ()>) {
-    drop(read);
-    panic!(
-        "a holder keeps the end of {} in {} twice in no place a case can wait inside",
-        ended.id,
-        dir.display()
-    );
+    let command = ["sh".to_owned()];
+    let (environment, journal) = (Given(Vec::new()), SystemJournal::at(&dir.join("journal")));
+    let holding = Holding {
+        dir,
+        realm: "harbour",
+        id: "trial1",
+        command: &command,
+        through: &[],
+        folder: dir,
+        environment: &environment,
+        journal: &journal,
+        ending: Ending::Unsignalled,
+        node: None,
+        never_joined: false,
+        timed: None,
+    };
+    keeps_twice(&holding, ended, &shown(), read).await;
 }
 
 // A reader that finds a kept end between the two takes its tail for
