@@ -525,7 +525,14 @@ async function biddenFor(
 					biddenBy(
 						bidding,
 						draft !== undefined &&
-							pressLetsGo(reads.branch, change, bidding.at, draft, writtenAt),
+							pressLetsGo(
+								reads.branch,
+								change,
+								bidding.at,
+								draft,
+								writtenAt,
+								bidding.showing,
+							),
 					),
 				);
 	if (bid !== undefined) return { bidden: bid };

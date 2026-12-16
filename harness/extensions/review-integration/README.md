@@ -137,9 +137,14 @@ machines need to be treated the same").
   says `decline` holds them too, and tells the session to write for
   the person alone.
 - A bidding that says `post` lets go one thing, once: a
-  `review_draft` publish of the draft they were shown before they
-  pressed, item for item, with its verdict and summary, none added
-  and none taken away (`lib/core/review/posting/shown.ts`). A
+  `review_draft` publish of the draft their press was made on,
+  item for item, with its verdict and summary, none added and none
+  taken away (`lib/core/review/posting/shown.ts`). The press says
+  which: the row's choices carry one mark of what the row shows,
+  `showing`, their node keeps it with the bidding, and the draft
+  of that mark goes and no other. A bidding that names none, from
+  a launcher or a node before the mark, is read by its time, as
+  the newest draft shown before they pressed. A
   publish it lets go keeps what was left of the draft once it
   ended, and the press then lets that remainder go and nothing
   else, so the rest of a review that landed in part still goes and
@@ -206,7 +211,8 @@ folder, which a fenced session's commands can't write, and is
 taken away thirty days on.
 The row's words and its two choices, Post It and Don't Post It, are
 the harness's own, and each choice carries what a press on it bids
-of the change; the person's surface asks that of their node and
+of the change and the mark of the review the row shows; the
+person's surface asks that of their node and
 then tells the session, which publishes again and is let go by the
 gate's own read of the node. Nothing the session is told opens the
 gate. One row stands for a change, the same review is shown once
@@ -223,13 +229,17 @@ session there reads nothing said and lays no row. No link carries
 an arrangement, so a worker machine's node keeps none. Nothing asks
 a node to keep either say yet: the launcher's press is not built,
 and a node drops the bid from a want's choice until its own change
-carries it. A press is read as made after a showing by two
-machines' clocks, the node's that kept the press and the session's
-that dated the showing; where they disagree by more than the time
-they took to press, the review is shown again, once; where the
-session's clock runs behind, a draft changed and shown again just
-after a press can read as shown before it, since a press names its
-change and not the showing it was made on. A line is read as
+carries it. A press that names no showing, which every press is
+until their launcher and their node both carry the mark, is read
+as made after a showing by two machines' clocks, the node's that
+kept the press and the session's that dated the showing; where
+they disagree by more than the time they took to press, the
+review is shown again, once; where the session's clock runs
+behind, a draft changed and shown again just after such a press
+can read as shown before it. A row laid by a harness that says
+the mark, pressed at a launcher from before it, keeps no bidding:
+that launcher can't read the bid and refuses the pick. A line is
+read as
 typed after a hold by the same two clocks. The later line, the
 showing and what a press's publish left are read from the
 session's own log, which the session's shell can write, as whether

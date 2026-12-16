@@ -38,6 +38,9 @@ import { bound } from "./support/looks.ts";
 
 const CHANGE = "https://harbour.example/wren/oars/pull/12";
 
+/** The mark of what the row shows, which each press on it carries. */
+const SHOWING = "5".repeat(64);
+
 const review = (over: Partial<HeldReview> = {}): HeldReview => ({
 	change: CHANGE,
 	label: "wren/oars#12",
@@ -46,12 +49,13 @@ const review = (over: Partial<HeldReview> = {}): HeldReview => ({
 	verdict: "request-changes",
 	remarks: 2,
 	held: "unexpected",
+	showing: SHOWING,
 	...over,
 });
 
 const BIDS = [
-	{ change: CHANGE, mode: "post" },
-	{ change: CHANGE, mode: "decline" },
+	{ change: CHANGE, mode: "post", showing: SHOWING },
+	{ change: CHANGE, mode: "decline", showing: SHOWING },
 ];
 
 let dir: string;

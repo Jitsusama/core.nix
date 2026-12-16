@@ -52,6 +52,8 @@ export interface HeldReview {
 	readonly remarks: number;
 	/** Why it is held: they asked to see it first, or asked for none. */
 	readonly held: "asked" | "unexpected";
+	/** The mark of what the row shows, which a press on it carries. */
+	readonly showing: string;
 }
 
 /** What became of the row: laid, or why not. */

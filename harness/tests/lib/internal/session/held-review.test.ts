@@ -23,6 +23,7 @@ const REVIEW: HeldReview = {
 	verdict: "comment",
 	remarks: 2,
 	held: "unexpected",
+	showing: "a".repeat(64),
 };
 
 /** A session's context, of which an ask carries only the reference. */

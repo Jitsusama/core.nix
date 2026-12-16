@@ -24,6 +24,7 @@ const REVIEW: HeldReview = {
 	file: "/nowhere/review.md",
 	remarks: 2,
 	held: "unexpected",
+	showing: "a".repeat(64),
 };
 
 /** Ask `session` to show the review, and say whether anything took the ask. */

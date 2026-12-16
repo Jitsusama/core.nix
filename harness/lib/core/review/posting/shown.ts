@@ -19,6 +19,14 @@
  * a review that landed in part still goes, and once nothing is left
  * the press lets nothing more go, however long the bidding stands.
  *
+ * Which showing a press was made on is said by the press itself where
+ * it can be: a row's choices carry one mark of what the row shows
+ * ({@link showingMark}), their node keeps it with the bidding, and
+ * the press then lets go the draft of that mark and no other. A
+ * bidding that carries none, from a launcher or a node before the
+ * mark, is read by its time: the newest showing before it, which is
+ * two machines' clocks.
+ *
  * Nothing is held to the change's head, which its author moves: a
  * draft held to one read as changed with not a word of it different
  * (lib/core/review/posting/as-shown.ts).
@@ -59,6 +67,21 @@ export function showingOf(change: string, draft: Marked): Showing {
 		...(draft.verdict === undefined ? {} : { verdict: draft.verdict }),
 		summary: markOf(draft.summary ?? ""),
 	};
+}
+
+/**
+ * One mark of the whole of `shown`, which a press on its row carries
+ * to the person's node and back: sixty-four hex letters that change
+ * with its change, any item, its verdict or its summary, and not
+ * with the order of its items.
+ */
+export function showingMark(shown: Showing): string {
+	return markOf([
+		shown.change,
+		[...shown.items].sort(),
+		shown.verdict ?? null,
+		shown.summary,
+	]);
 }
 
 /** Whether `one` and `other` show the same review, item for item. */
@@ -146,6 +169,20 @@ export function shownIn(
 	return undefined;
 }
 
+/** The newest showing of `change` the log `branch` holds whose mark is `mark`. */
+function markedIn(
+	branch: readonly unknown[],
+	change: string,
+	mark: string,
+): Showing | undefined {
+	for (const entry of kept(branch, SHOWN_ENTRY)) {
+		if (!isRecord(entry) || !isShowing(entry.data)) continue;
+		if (entry.data.change !== change) continue;
+		if (showingMark(entry.data) === mark) return entry.data;
+	}
+	return undefined;
+}
+
 /** What the newest publish the press made at `pressed` let go left. */
 function leftBy(
 	branch: readonly unknown[],
@@ -169,8 +206,10 @@ function leftBy(
 /**
  * Whether a press made at `pressed` lets `draft`, a review of
  * `change`, go, by what the log `branch` keeps: it is the draft the
- * newest showing before the press showed, or, once a publish went by
- * that press, what that publish left; and it sends something.
+ * press was made on, or, once a publish went by that press, what
+ * that publish left; and it sends something. The draft it was made
+ * on is the showing of `mark` where the press carries one, and the
+ * newest showing before the press where it carries none.
  */
 export function pressLetsGo(
 	branch: readonly unknown[],
@@ -178,9 +217,13 @@ export function pressLetsGo(
 	pressed: number,
 	draft: Marked,
 	writtenAt: (entry: unknown) => number | undefined,
+	mark?: string,
 ): boolean {
-	const shown = shownIn(branch, change, writtenAt, (at) => at < pressed);
+	const shown =
+		mark === undefined
+			? shownIn(branch, change, writtenAt, (at) => at < pressed)?.showing
+			: markedIn(branch, change, mark);
 	if (shown === undefined) return false;
-	const owed = leftBy(branch, change, pressed) ?? shown.showing;
+	const owed = leftBy(branch, change, pressed) ?? shown;
 	return sends(owed) && sameShowing(owed, showingOf(change, draft));
 }
