@@ -3954,6 +3954,48 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A conversation knocks once while its letter lies unread**
+  (2026-12-16). Two people writing direct messages in runs made ten
+  knocks in eighteen minutes on Joel's laptop that afternoon, twelve
+  from one of them in ninety minutes. He had said the sound is the
+  only way he notices, and also that his computer dings at him
+  instead of bringing him to what he needs to interact with, and that
+  multiples of one thing stall him. A conversation already had one
+  card and one letter however many messages came; it now has one
+  knock as well. The notices daemon marks when a conversation
+  knocked (`knockedAt`), and a notice that takes the place of one
+  still unread carries the mark, a post that isn't to him too. One
+  judged to knock while the mark stands makes no sound: it's to him
+  all the same, its kind and its card unchanged, and it lies for him
+  from its own coming, so his letter is laid as it was before. Once
+  he reads the conversation's notice, here or in its program, the
+  mark goes with it and the next message knocks anew. The first of
+  a conversation always knocks, as does one after notices were held
+  for none of the run before it, and a thread he follows that only
+  lay knocks at the first message to him. His safe word's stop and
+  a critical notice always knock. An answer from the program's
+  daemon that makes one to him after the fact goes by the same
+  rule, and where the notice that took its place already knocks,
+  that one isn't raised to knock again. The journal says each
+  notice kept quiet so, by its number and the minutes since its
+  conversation knocked, so a day's shows how long letters lay while
+  messages came in silence. A mark of its own, rather than reading
+  it off whether the open notice chimes or stands for another: a
+  reply that lay with no sound stands for itself too, and by that
+  reading the first mention after it would have been silent. A
+  meeting's telling keeps no mark, since yesterday's notice of a
+  meeting lies unread under today's of the same name; its start is
+  held to one knock by the minutes since, as before. Known wrong:
+  a conversation is its program and its notice's title, so in a
+  channel, or a group's direct message, a second person is silent
+  while the first's lies unread, where a direct message from
+  another person always knocks; read is what the daemon is told,
+  so one he read on his phone knocks again only once the program's
+  daemon says so, a round later; and the daemon doesn't hear a
+  call, only a shared screen, so a knock a call swallowed counts as
+  the conversation's knock and the run after the call is silent
+  until he reads, which is why this waits to land behind the
+  shell's one knock at a call's end.
 - **The knock's line says what it's for, and what knocks is held by
   a check** (2026-12-16, mending what the reviews of the meeting's
   knock and of the ask for quiet channels left for the shell). The
