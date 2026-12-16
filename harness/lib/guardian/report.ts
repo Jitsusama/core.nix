@@ -103,7 +103,7 @@ export function reportGuard(report: GuardReport): void {
 }
 
 /** Said on a session's bus for each report its sink took. */
-const GUARD_REPORTED = "guard:reported:v1";
+const GUARD_REPORTED = "session:guard-report:v1";
 
 /**
  * Say `report` on the session's bus, for an extension that counts

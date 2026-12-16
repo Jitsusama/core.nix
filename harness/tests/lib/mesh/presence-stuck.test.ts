@@ -71,7 +71,7 @@ describe("the stuck word a session says in its presence", () => {
 
 		expect(STUCK_OF_MOST).toBe(120);
 		expect([...(said ?? "")]).toHaveLength(STUCK_OF_MOST);
-		expect(said?.endsWith("...")).toBe(true);
+		expect(said).toMatch(/\.\.\.$/);
 		expect(
 			stuckToSay({
 				why: "turn-failed",
@@ -152,11 +152,10 @@ describe("the stuck word a session holds", () => {
 		const held = stuckHeld();
 		expect(held.said(false)).toEqual({});
 
-		expect(held.told({ why: "job-late", since: SINCE, of: "a build" })).toBe(
-			true,
-		);
+		const build = { why: "job-late", since: SINCE, of: "a build" };
+		expect(held.told(build), "a first word moves it").toBe(true);
 		expect(held.said(false).stuck?.why).toBe("job-late");
-		expect(held.told(undefined)).toBe(true);
+		expect(held.told(undefined), "none moves it").toBe(true);
 		expect(held.said(false)).toEqual({});
 	});
 
@@ -165,17 +164,13 @@ describe("the stuck word a session holds", () => {
 		const held = stuckHeld();
 		held.told({ why: "job-late", since: SINCE, of: "a build" });
 
-		expect(held.told({ why: "job-late", since: SINCE, of: "a build" })).toBe(
-			false,
-		);
-		expect(
-			held.told({ why: "job-late", since: SINCE + 1, of: "a build" }),
-		).toBe(true);
-		expect(held.told({ why: "job-late", since: SINCE + 1, of: "a test" })).toBe(
-			true,
-		);
-		expect(held.told(undefined)).toBe(true);
-		expect(held.told(undefined)).toBe(false);
+		const same = { why: "job-late", since: SINCE, of: "a build" };
+		const later = { ...same, since: SINCE + 1 };
+		expect(held.told(same), "the same word").toBe(false);
+		expect(held.told(later), "a later since").toBe(true);
+		expect(held.told({ ...later, of: "a test" }), "another line").toBe(true);
+		expect(held.told(undefined), "none after one").toBe(true);
+		expect(held.told(undefined), "none after none").toBe(false);
 	});
 
 	it("says none while its session is quiet, and the same word after", () => {

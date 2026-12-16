@@ -4,9 +4,12 @@
  * it moves.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { REFUSED_IN_A_ROW } from "../../../lib/mesh/own-stuck.ts";
-import { noNode, ownPresence, startSession } from "./support/mesh.ts";
+import { noNode, ownPresence, session, startSession } from "./support/mesh.ts";
+
+/** How often the session of a test that waits on its clock looks again. */
+const LOOK_MS = 20;
 
 /** A run's last answer, as pi says a model call that failed. */
 const failedAnswer = {
@@ -69,7 +72,7 @@ describe("a session's own stuck word, as its extension says it", () => {
 		await fire("agent_start");
 		for (let n = 0; n < REFUSED_IN_A_ROW; n++) {
 			await fire("tool_execution_start", { toolName: "bash", args: {} });
-			emit("guard:reported:v1", refusal);
+			emit("session:guard-report:v1", refusal);
 			await fire("tool_execution_end", { toolName: "bash", isError: true });
 		}
 		const said = ownPresence()?.stuck;
@@ -85,12 +88,43 @@ describe("a session's own stuck word, as its extension says it", () => {
 		expect(ownPresence()).not.toHaveProperty("stuck");
 	});
 
+	// Nothing happens in the session as a limit passes: only its clock
+	// tells it, at the pace it looks again.
+	it("says a job past its limit on its clock, and takes it back when the job ends", async () => {
+		const { emit } = await startSession(
+			noNode(),
+			{},
+			[],
+			undefined,
+			undefined,
+			undefined,
+			LOOK_MS,
+		);
+		const until = new Date(Date.now() - 60_000).toISOString();
+		emit("jobs:waits:v1", {
+			session,
+			waits: [{ job: "j1", label: "nix build .#check", until }],
+		});
+
+		await vi.waitFor(() =>
+			expect(ownPresence()?.stuck).toEqual({
+				why: "job-late",
+				since: Date.parse(until),
+				by: "session",
+				of: "nix build .#check",
+			}),
+		);
+		emit("jobs:waits:v1", { session, waits: [] });
+
+		await vi.waitFor(() => expect(ownPresence()).not.toHaveProperty("stuck"));
+	});
+
 	it("counts no report but a refusal", async () => {
 		const { fire, emit } = await startSession(noNode());
 		await fire("agent_start");
 		for (let n = 0; n < REFUSED_IN_A_ROW; n++) {
 			await fire("tool_execution_start", { toolName: "bash", args: {} });
-			emit("guard:reported:v1", { ...refusal, kind: "shown" });
+			emit("session:guard-report:v1", { ...refusal, kind: "shown" });
 			await fire("tool_execution_end", { toolName: "bash", isError: false });
 		}
 

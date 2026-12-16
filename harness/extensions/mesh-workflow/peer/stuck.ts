@@ -2,7 +2,8 @@
  * A peer saying its own stuck word: what its session's runs, its
  * guards, its questions, its jobs and its person's absence tell the
  * watch (lib/mesh/own-stuck.ts), weighed as a run starts and settles,
- * as refused calls end and each time the session looks again.
+ * as refused calls end and on a clock of its own, since a question
+ * out, a job past its limit and a silent step are told by time alone.
  */
 
 import type {
@@ -27,12 +28,14 @@ interface StuckOn {
 	readonly awaiting: Pick<Awaiting, "silent">;
 	/** Prompts open for the person. */
 	readonly prompts: number;
+	/** How often the session looks again, which this weighs at. */
+	readonly lookAgainMs: number;
 }
 
 /**
  * What follows this peer's session for what holds it, told of each
- * event by the handler that hears it (runs.ts, heavy.ts, and the look
- * clock of start-hearing.ts), and says so in its presence. `state` gives the peer's state, which is made after
+ * event by the handler that hears it (runs.ts, heavy.ts,
+ * start-hearing.ts), and says so in its presence. `state` gives the peer's state, which is made after
  * this is.
  */
 export function createStuckSaying(
@@ -40,6 +43,7 @@ export function createStuckSaying(
 	state: () => StuckOn,
 ) {
 	let watch = createStuckWatch(Date.now());
+	let clock: ReturnType<typeof setInterval> | undefined;
 	const weigh = () => {
 		const m = state();
 		const peer = m.peer;
@@ -78,12 +82,21 @@ export function createStuckSaying(
 		});
 	}
 	return {
-		/** The session started: what an earlier one knew is none of its. */
+		/**
+		 * The session started: what an earlier one knew is none of its,
+		 * and it is weighed at the pace the session looks again.
+		 */
 		started() {
 			watch = createStuckWatch(Date.now());
+			clearInterval(clock);
+			clock = setInterval(weigh, state().lookAgainMs);
+			clock.unref?.();
 		},
-		/** Weigh what holds the session now, and say what moved. */
-		weigh,
+		/** The session is shutting down: nothing weighs it more. */
+		stopped() {
+			clearInterval(clock);
+			clock = undefined;
+		},
 		runBegan() {
 			watch.runBegan(Date.now());
 			weigh();

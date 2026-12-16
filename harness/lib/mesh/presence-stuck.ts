@@ -45,8 +45,8 @@ export const STUCK_OF_MOST = 120;
 /** What `cutWhole` ends a cut line with, counted within the most. */
 const CUT_MARK = "...";
 
-/** The latest instant a date holds, in milliseconds. */
-const LAST_MS = 8.64e15;
+/** The latest instant a date holds, in milliseconds since the epoch. */
+const LAST_INSTANT = 8.64e15;
 
 /** That a session is stuck, as its own presence says it. */
 export interface Stuck {
@@ -90,7 +90,7 @@ function held(value: unknown, hide: boolean): Stuck | undefined {
 	if (!isRecord(value) || !isWhy(value.why)) return undefined;
 	const since =
 		typeof value.since === "number" ? Math.floor(value.since) : Number.NaN;
-	if (!(since >= 0 && since <= LAST_MS)) return undefined;
+	if (!(since >= 0 && since <= LAST_INSTANT)) return undefined;
 	const of = lineOf(value.of, hide);
 	return { why: value.why, since, by: "session", ...(of ? { of } : {}) };
 }
