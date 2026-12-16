@@ -721,9 +721,13 @@ mod tests {
         assert_eq!(judged, left, "judged again while held");
         assert!(!state.told(later, Some(true), 32), "told twice over");
         // One that came held too read as no reply, so nothing guards
-        // it: it's raised with no sound and no letter, off the screen.
+        // it: it's raised with no sound and no letter, off the screen,
+        // which is held here as it is and not as it should be: the
+        // shell is told a raise that nothing shows or sounds for.
         state.holding.mark(&[later], true, None, 35);
         let both = state.notify(quiet("Grace: the thaw is on"), 40);
+        let came = state.holding.get(both).expect("held");
+        assert_eq!((came.followed, came.resting), (false, true), "came unheld");
         assert!(state.told(both, Some(true), 41), "held at both ends");
         let held = state.holding.get(both).expect("held");
         let judged = (held.followed, held.chimes, held.resting, held.raised_at);
@@ -732,6 +736,8 @@ mod tests {
         // through is a post to him as any is: it knocks, its card up.
         state.holding.mark(&[both], true, None, 45);
         let early = state.notify(quiet("Grace: the thaw is off"), 50);
+        let came = state.holding.get(early).expect("held");
+        assert_eq!((came.followed, came.resting), (false, true), "came unheld");
         state.sharing = false;
         assert!(state.told(early, Some(true), 51), "let through since");
         let held = state.holding.get(early).expect("held");
