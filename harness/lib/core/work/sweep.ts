@@ -11,7 +11,9 @@
  *
  * It is narrower than reclaim on purpose. A worktree the broker has no
  * record of may be anybody's, and a record that names nobody can't say
- * it is spent, so neither is touched. A tree's branch stays, so cutting
+ * it is spent, so neither is touched as ended: one naming no holder
+ * goes only by the idle rules, which judge a tree by its use
+ * (`sweep-idle.ts`). A tree's branch stays, so cutting
  * the tree again at the same branch puts a session back where it left
  * off, unless origin's trunk holds every commit on it: then there is
  * nothing to come back to, and it goes with its config section, as it
@@ -94,6 +96,7 @@ import {
 	type IdleWorktree,
 	lastUsed,
 	mainCheckoutOf,
+	namesNoHolder,
 	nothingButItsBranch,
 	stillNothingOnlyHere,
 } from "./sweep-idle.ts";
@@ -3015,6 +3018,8 @@ async function sweepRepository(
 			{
 				claimed: (path) => spendable.has(resolved(path)),
 				kept: (path) => !ours.has(resolved(path)) || heavy.has(resolved(path)),
+				// Only a pin its reflog shows the snapshot never left.
+				pinnedAt: (path) => pins.get(resolved(path)),
 				rank: held.rank,
 				statusExec,
 			},
@@ -3357,6 +3362,9 @@ async function sweepRepository(
 					facts,
 				),
 			{
+				...(offer.deletedAt === undefined
+					? {}
+					: { deletedAt: offer.deletedAt }),
 				unread: () => unread,
 				left: () => left,
 				why: () =>
@@ -3469,6 +3477,17 @@ async function remoteHolding(
 }
 
 /**
+ * How an idle tree was held while it stood unused, for the line that
+ * says why it went: by a session still open, or by a record naming no
+ * holder, which nothing could ever read as ended.
+ */
+function heldAs(tree: HeldTree): string {
+	return namesNoHolder(tree)
+		? ", its record naming no holder"
+		: " while its session stayed open";
+}
+
+/**
  * Take a snapshot a live session holds and nothing has used since
  * `idle.usedAt`, as {@link takeBack} does, unless a session asks for it
  * meanwhile. Logged with its sessions and commit, so the session that
@@ -3488,7 +3507,7 @@ async function takeIdle(
 	const sessions = tree.sessions?.length
 		? { sessions: [...tree.sessions] }
 		: {};
-	const why = `unused for ${hours} h while its session stayed open`;
+	const why = `unused for ${hours} h${heldAs(tree)}`;
 	let unread = false;
 	await takeBack(
 		deps,
@@ -3525,7 +3544,7 @@ async function takeIdle(
 				// hundreds of takes never lists the records folder for one.
 				tree.identity.key,
 			),
-		{ unread: () => unread },
+		{ unread: () => unread, deletedAt: commit },
 	);
 }
 
@@ -3550,7 +3569,7 @@ async function takeIdleWorktree(
 	if (main === undefined) return;
 	const hours = Math.floor((now - usedAt) / 3_600_000);
 	const sessions = [...(tree.sessions ?? [])];
-	const why = `unused for ${hours} h while its session stayed open, its branch ${remote === undefined ? "kept in its checkout, which no remote holds" : `on ${remote}`}`;
+	const why = `unused for ${hours} h${heldAs(tree)}, its branch ${remote === undefined ? "kept in its checkout, which no remote holds" : `on ${remote}`}`;
 	const taken = outcome.taken.length;
 	let unread = false;
 	// The note goes in first, so a sweep cut off mid-take leaves the branch
@@ -3640,6 +3659,11 @@ async function takeBack(
 		left?: () => boolean;
 		/** Why the guard kept it, when it read a reason of its own. */
 		why?: () => string | undefined;
+		/**
+		 * The commit a snapshot was pinned at, where files deleted and not
+		 * staged don't keep it while it still sits there (`whyGitKeeps`).
+		 */
+		deletedAt?: string;
 		/**
 		 * Set for a tree kept for `why`, work only it holds: that work is
 		 * put aside whole once the tree is moved, in git's status' place,
@@ -3743,7 +3767,7 @@ async function takeBack(
 					}));
 	const kept =
 		put === undefined
-			? await whyGitKeeps(deps.exec, moved.aside)
+			? await whyGitKeeps(deps.exec, moved.aside, how.deletedAt)
 			: "kept" in put
 				? `${how.aside?.why}${NOT_ASIDE}${put.kept}`
 				: undefined;

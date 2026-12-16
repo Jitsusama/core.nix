@@ -7,10 +7,12 @@
  */
 
 import { execFile } from "node:child_process";
-import { chmodSync, existsSync, readdirSync } from "node:fs";
-import { writeFile } from "node:fs/promises";
+import { chmodSync, existsSync, readdirSync, realpathSync } from "node:fs";
+import { rm, writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
+import { createGitHistory } from "../../../lib/core/work/history.ts";
 import { reclaimTrees } from "../../../lib/core/work/reclaim.ts";
+import { orphanedTrees } from "../../../lib/core/work/tidy.ts";
 import { disposeRepo, freshRepo, git } from "../../support/git-fixture.ts";
 
 const exec = (command: string, args: readonly string[]) =>
@@ -42,6 +44,79 @@ async function repoWithTree(
 	await git(local, "worktree", "add", "-q", tree, name);
 	return { local, tree };
 }
+
+/**
+ * A repo with a snapshot detached at a commit that holds one file,
+ * which is then deleted from the snapshot and not staged.
+ */
+async function repoWithEmptiedSnapshot(): Promise<{
+	local: string;
+	tree: string;
+	commit: string;
+}> {
+	const local = await freshRepo("reclaim");
+	dirs.push(local);
+	await writeFile(`${local}/test_module.js`, "// tracked\n");
+	await git(local, "add", "test_module.js");
+	await git(local, "commit", "-q", "-m", "a fixture");
+	const commit = (await git(local, "rev-parse", "HEAD")).trim();
+	const tree = `${realpathSync(local)}/.wt/read`;
+	await git(local, "worktree", "add", "-q", "--detach", tree, commit);
+	await rm(`${tree}/test_module.js`);
+	return { local, tree, commit };
+}
+
+describe("taking back a snapshot whose only changes are files deleted and not staged", () => {
+	it("is offered where its pin is known, and taken though git would refuse", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		const history = createGitHistory({ exec });
+		const planned = async (pinnedAt?: (path: string) => string | undefined) =>
+			orphanedTrees({
+				mainPath: realpathSync(local),
+				worktrees: await history.worktrees(local, "main", {
+					...(pinnedAt ? { pinnedAt } : {}),
+				}),
+				remembered: [],
+			});
+
+		expect((await planned()).reclaimable, "with no pin known").toEqual([]);
+		const plan = await planned((path) => (path === tree ? commit : undefined));
+		expect(plan.reclaimable).toEqual([{ path: tree, deletedAt: commit }]);
+
+		const outcome = await reclaimTrees(
+			{ exec, mainPath: local },
+			plan.reclaimable,
+		);
+
+		expect(outcome.trees).toEqual([{ kind: "reclaimed", path: tree }]);
+		expect(existsSync(tree), `${tree} is reclaimed`).toBe(false);
+	});
+
+	it("is left to git's refusal once it holds more than those deletions", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		await writeFile(`${tree}/notes.txt`, "written since it was offered");
+
+		const outcome = await reclaimTrees({ exec, mainPath: local }, [
+			{ path: tree, deletedAt: commit },
+		]);
+
+		expect(outcome.trees[0]?.kind).toBe("refused");
+		expect(existsSync(`${tree}/notes.txt`), "its file is kept").toBe(true);
+	});
+
+	it("is never offered of a tree on a branch", async () => {
+		const { local, tree, commit } = await repoWithEmptiedSnapshot();
+		await git(tree, "switch", "-q", "-c", "on-a-branch");
+
+		const trees = await createGitHistory({ exec }).worktrees(local, "main", {
+			pinnedAt: () => commit,
+		});
+
+		expect(trees.find((one) => one.path === tree)).toMatchObject({
+			dirty: true,
+		});
+	});
+});
 
 describe("taking back a tree nothing owns", () => {
 	it("removes the directory and leaves the branch behind", async () => {

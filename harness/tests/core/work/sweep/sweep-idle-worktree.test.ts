@@ -484,6 +484,31 @@ describe("taking the worktrees a live session left clean and pushed", () => {
 		expect(existsSync(tree), `the tree is kept: ${tree}`).toBe(true);
 	});
 
+	it("takes one whose record names no holder, its branch holding all it has, saying so", async () => {
+		// No holder and no session: a record from before the broker stamped
+		// either, which read as held for good and which nothing took.
+		const setup = await setUp();
+		const { tree, commit } = await pushedAndLeft(setup, "unowned", IDLE);
+		const record = setup.memory.recall().find((one) => one.path === tree);
+		if (record === undefined) throw new Error(`${tree} has no record`);
+		setup.memory.remember({ ...record, owners: [] });
+		await leaveAlone(setup, tree, IDLE, []);
+
+		const outcome = await sweepWhileOpen(setup);
+
+		expect(outcome.taken).toEqual([
+			{
+				path: tree,
+				branch: "unowned",
+				commit,
+				remote: "origin/unowned",
+				why: "unused for 24 h, its record naming no holder, its branch on origin/unowned",
+			},
+		]);
+		expect(existsSync(tree), `${tree} is still there`).toBe(false);
+		expect(await branchAt(setup.main, "unowned"), "its branch").toBe(commit);
+	});
+
 	it("keeps one holding an ignored file, and takes one holding only ignored folders and links", async () => {
 		const setup = await setUp();
 		const secret = await pushedAndLeft(setup, "secret", IDLE);
