@@ -5,8 +5,21 @@
 //! Each is judged here by what the machine tells of the process that
 //! asks ([`Processes::tell`]), and refused in words that end the same
 //! way whoever asks, so a caller reads one refusal and not three.
+//!
+//! One asker is refused that its forebears tell as the person's: a
+//! process in a service a command had the person's manager start
+//! ([`commanded`]). The manager starts such a service itself, so no
+//! pi stands above its processes, and a session starts one for any
+//! run that must outlive it. A scope a command started keeps the
+//! forebears of what runs in it, as a terminal's does, and a service
+//! the machine declares is the person's, as a launcher's is, so
+//! neither is refused. Like every telling here this fences habit: a
+//! process of the account can write a unit the manager then reads as
+//! declared.
 
-use super::{Processes, Told};
+use std::fs;
+
+use super::{Processes, Told, unit};
 
 /// How a refusal of what only the person's own login `does` ends
 /// ([`persons_own`]).
@@ -54,13 +67,78 @@ pub fn persons_own_or_agents(
         return Err((unnamed(does), false));
     };
     match processes.tell(pid) {
-        Told::Person => Ok(()),
+        Told::Person => match commanded(pid, processes) {
+            Some(unit) => Err((
+                format!("{}, {only}. {ASK_AS_ITSELF}", a_commands(&unit)),
+                true,
+            )),
+            None => Ok(()),
+        },
         Told::Agent(unit) => Err((an_agents(&unit, does), true)),
         Told::Untold | Told::Unasked => Err((
             format!("nothing could be read of the process that asks, {only}"),
             false,
         )),
     }
+}
+
+/// Whether an asker `seen` to be the person's own, or not, may
+/// speak as the person where it is process `pid`: as it was seen,
+/// but for one in a service a command started ([`commanded`]).
+///
+/// # Errors
+///
+/// When it was seen the person's and runs in such a service.
+pub(super) fn speaks(seen: bool, pid: i32, processes: &Processes) -> Result<bool, String> {
+    match commanded(pid, processes).filter(|_| seen) {
+        Some(unit) => Err(format!(
+            "{}, so it can't speak as the person: only the person's own login says what \
+             they say. Say it from the session itself, in its own name",
+            a_commands(&unit)
+        )),
+        None => Ok(seen),
+    }
+}
+
+/// The service process `pid` runs in, where a command had the
+/// person's service manager start it: named by the process's
+/// control group ([`unit::service`]) and kept where that manager
+/// keeps what a command has it start
+/// ([`unit::started_by_a_command`]), under the folder of what stands
+/// while the machine runs, beside the folder of its processes. None
+/// of any other process, and none on a machine that reads no
+/// control groups.
+fn commanded(pid: i32, processes: &Processes) -> Option<String> {
+    let Processes::Folder(procs) = processes else {
+        return None;
+    };
+    let groups = fs::read_to_string(procs.join(pid.to_string()).join("cgroup")).ok()?;
+    let (user, unit) = groups.lines().find_map(unit::service)?;
+    let run = procs.parent()?.join("run");
+    unit::started_by_a_command(&run, user, unit).then(|| unit.to_owned())
+}
+
+/// What a refusal of what only the person's own login does ends on
+/// where a service a command started asks it: what its asker can do.
+const ASK_AS_ITSELF: &str = "Ask it from the session itself, which is judged as the agent it is";
+
+/// The most letters of a unit's name a refusal says, so that one
+/// stays under 240 at the longest thing asked whatever the unit is
+/// named.
+const NAMED_TO: usize = 40;
+
+/// How a refusal of an ask from `unit`, a service a command started,
+/// begins ([`commanded`]): by the unit's name, plain, cut at
+/// [`NAMED_TO`] letters with the cut marked.
+fn a_commands(unit: &str) -> String {
+    let plain = unit.escape_debug().to_string();
+    let named: String = plain.chars().take(NAMED_TO).collect();
+    let cut = if named.len() < plain.len() {
+        "\u{2026}"
+    } else {
+        ""
+    };
+    format!("this asks from {named}{cut}, a unit a command started")
 }
 
 /// What an ask from the agents' unit `unit` of what only the person's
