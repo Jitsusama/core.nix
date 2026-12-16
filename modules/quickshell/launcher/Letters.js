@@ -104,7 +104,8 @@ function takenHolds() {
 // (`heard.list`, Agents.qml's answeredTo) is to that very ask, as TalkAnswers.js's
 // sameAsk tells it, stands answered, which it does once the node has put it in the
 // session's inbox, isn't one its session took nothing of, and is yet to be taken or was
-// first heard taken (`heard.took`, when, by the talk it named) inside TAKEN_HOLDS_MS. So the ask leaves the pile at the node's word and never at his
+// first heard taken (`heard.took`, when, by the talk it named) inside TAKEN_HOLDS_MS.
+// So the ask leaves the pile at the node's word and never at his
 // Return (E6N55C, 2026-12-16: "at the node's word that his answer is in the session's
 // inbox, not at his Return; a failed send leaves the card with why on the foot"),
 // whichever row or place gave the answer, and is back where its session took nothing
