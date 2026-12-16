@@ -245,8 +245,10 @@ pub struct Passed {
 /// harness that came to name openers by a record isn't said as one
 /// that named none. The openers cadence knows are names, so among
 /// openers as many looks give, a name is said ahead of a null or a
-/// number. The two are worked out in one place, so the looks that
-/// are counted together by their words are all a name or all none.
+/// number. The two are worked out in one place, and a name is said
+/// after `the name`, which the words of no kind begin with, so the
+/// looks that are counted together by their words are all a name or
+/// all none.
 fn opener_said(opener: &Value) -> (bool, String) {
     let none = |said: &str| (false, said.to_owned());
     match opener {
@@ -264,12 +266,6 @@ fn opener_said(opener: &Value) -> (bool, String) {
 /// given first, before it counts the rest.
 const OPENERS_NAMED: usize = 3;
 
-/// What follows the count of the openers the line doesn't name: where
-/// each look passed over is listed whole, its opener with it. The
-/// line gives no word and no look of those openers, and one of them
-/// can be a later harness's, which is cadence's to learn.
-const LISTED: &str = ", each look listed whole by cadence landed --format json";
-
 /// What the line of looks passed over ends with, however it says
 /// them, since no count of files tells which of the two is so: any
 /// session can write the folder, and as many files as it likes. What
@@ -284,8 +280,17 @@ const LISTED: &str = ", each look listed whole by cadence landed --format json";
 /// away from his screen, and learning a wrong one would miscount. It
 /// is a sentence of its own, since the openers before it are set
 /// apart by the mark that would else begin it.
+///
+/// Its last sentence says where every look is given, in every form
+/// of the line: the line names one look of each opener it names and
+/// none of an opener it only counts, each word of a file cut short,
+/// and the look to start from can be another. What the command
+/// gives is what it passes over as it is run, of every session, so a
+/// look that has left the days read since the hour isn't among them.
 const TO_DO: &str = ". An opener the harness's source writes is cadence's to learn, and a \
-    file that gives any other names the session to ask whether it wrote it";
+    file that gives any other names the session to ask whether it wrote it. For each \
+    look it passes over when it is run, cadence landed --format json gives the id, the \
+    session and the opener as the file holds them";
 
 /// One opener the looks passed over give, as their line counts it.
 struct Given<'a> {
@@ -387,12 +392,13 @@ fn given(passed: &[Passed]) -> Vec<Given<'_>> {
 /// each to start from: the journal is what is left of the hour once
 /// the looks have gone. Where they give more openers than it names,
 /// which are named and which only counted moves as a count moves by
-/// one, up or down. One look more of an opener only counted names it
-/// and leaves the last named out. One look fewer of an opener named,
-/// as when a look leaves the days read, can leave that one out, the
-/// one said first among them. One that gives way is counted, with
-/// the looks that give it, and the line says where each look is
-/// listed whole ([`LISTED`]), since it gives none to start from.
+/// one, up or down. One look more of an opener only counted can name
+/// it and leave the last named out. One look fewer of an opener
+/// named, as when a look leaves the days read, can leave that one
+/// out, the one said first among them. One that gives way is
+/// counted, with the looks that give it, and the line gives none of
+/// its looks to start from, which is why it ends by saying where
+/// every look is given ([`TO_DO`]).
 ///
 /// That is as far as it holds, and no order of saying them holds
 /// further. A look's id, its opener and the session it is said to be
@@ -411,7 +417,8 @@ fn given(passed: &[Passed]) -> Vec<Given<'_>> {
 /// that sorts ahead is said ahead of a harness's name, so a
 /// harness's is among those only counted. The line is a warning
 /// nothing is counted by, a look it names a place to start, and a
-/// script is given each look whole.
+/// script is given each look's id, session and opener as its file
+/// holds them.
 #[must_use]
 pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
     let given = given(passed);
@@ -435,11 +442,9 @@ pub fn passed_over(list: &Path, passed: &[Passed]) -> Option<String> {
             let left: usize = rest.iter().map(|given| given.looks).sum();
             match rest.len() {
                 0 => {}
-                1 => named.push(format!(
-                    "and 1 more opener, given by {left} of the looks{LISTED}"
-                )),
+                1 => named.push(format!("and 1 more opener, given by {left} of the looks")),
                 more => named.push(format!(
-                    "and {more} more openers, given by {left} of the looks{LISTED}"
+                    "and {more} more openers, given by {left} of the looks"
                 )),
             }
             format!(

@@ -233,13 +233,16 @@ holding a space, as one broken across two lines does, is counted too.
   Where the looks give three openers or fewer each is said with its count, so none is
   said one hour and gone the next as a count moves. Where they give more, which three are
   named moves as a count moves by one, up or down: one look more of an opener only counted
-  leaves the third named out, and one look fewer of any of the three, as when a look
+  can leave the third named out, and one look fewer of any of the three, as when a look
   leaves the days read, can leave that one out, the first said among them. One that gives
-  way is counted with its looks, and the line says that `cadence landed --format json`
-  lists each look whole. The two don't read the same looks: the hour reads those of
-  sessions with no work named for them and `cadence landed` those of every session, each
-  at its own moment, so with more than three openers the two can name different ones at
-  once with nothing wrong in either. It is a warning and no count rests on it: a look's
+  way is counted with its looks. In every form the line ends by saying that
+  `cadence landed --format json` gives, for each look it passes over when it is run, the
+  id, the session and the opener as the file holds them. The two don't read the same
+  looks: the hour reads those of sessions with no work named for them and
+  `cadence landed` those of every session, each at its own moment, so the two can say
+  different counts, openers and first looks at once with nothing wrong in either, and a
+  look the hour said can be gone when the command is run. It is a warning and no count
+  rests on it: a look's
   id, its opener and its session are its file's words, and whoever writes the folder can
   write as many files as it likes. It can outvote the rest. It can give an opener said as
   a harness's is, with an id that sorts first, and be counted among the harness's looks

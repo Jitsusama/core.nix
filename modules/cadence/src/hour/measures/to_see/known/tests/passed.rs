@@ -13,10 +13,9 @@ use super::{landing, never, ten};
 
 /// What the line ends with, however it says the looks.
 const ENDS: &str = ". An opener the harness's source writes is cadence's to learn, and a \
-    file that gives any other names the session to ask whether it wrote it";
-
-/// What follows the count of the openers the line doesn't name.
-const LISTED: &str = ", each look listed whole by cadence landed --format json";
+    file that gives any other names the session to ask whether it wrote it. For each \
+    look it passes over when it is run, cadence landed --format json gives the id, the \
+    session and the opener as the file holds them";
 
 /// The look `look` of `by`, passed over for what its file gives as
 /// the `opener`.
@@ -175,12 +174,11 @@ fn more_openers_than_the_line_names_are_counted_with_their_looks_and_each_kept_a
         said(&each),
         format!(
             "5, their files giving 5 openers: {named}; and 2 more openers, given by 2 of \
-             the looks{LISTED}{ENDS}"
+             the looks{ENDS}"
         ),
         "more openers than the line names were all named, or the rest weren't counted \
-         as openers with how many looks give them and where each look is listed, or \
-         one opener's words ran into the next's, or a name wasn't said ahead of what \
-         is no name"
+         as openers with how many looks give them, or one opener's words ran into \
+         the next's, or a name wasn't said ahead of what is no name"
     );
     // One more than it names is counted as one, and as many as it
     // names leaves none to count.
@@ -189,7 +187,7 @@ fn more_openers_than_the_line_names_are_counted_with_their_looks_and_each_kept_a
         [
             format!(
                 "4, their files giving 4 openers: {named}; and 1 more opener, given by 1 \
-                 of the looks{LISTED}{ENDS}"
+                 of the looks{ENDS}"
             ),
             format!(
                 "3, their files giving 3 openers: the name z, given by 1 of the looks, the \
@@ -218,23 +216,25 @@ fn more_openers_than_the_line_names_are_counted_with_their_looks_and_each_kept_a
 
 #[test]
 fn openers_are_said_in_one_order_whatever_order_their_looks_come_in() {
-    // Three openers, a name, an empty name and a record, given by
-    // two looks, one and three: each is said with its count, the most
-    // given first, in every order the looks can be handed over in.
+    // Three openers two looks give each, a record and two names, so
+    // nothing but the order among openers as many give sets them out:
+    // the names ahead of the record, and by their words. Each is said
+    // with its first look by id, in every rotation of the looks and
+    // each of those turned back.
     let record = json!({"kind": "press"});
     let looks = [
-        passed("a", "GATE01", json!("press")),
-        passed("b", "GATE01", json!("press")),
-        passed("c", "GATE01", json!("")),
-        passed("d", "GATE01", record.clone()),
-        passed("e", "GATE01", record.clone()),
-        passed("f", "GATE01", record),
+        passed("a", "GATE01", record.clone()),
+        passed("b", "GATE01", record),
+        passed("c", "GATE01", json!("walk")),
+        passed("d", "GATE01", json!("walk")),
+        passed("e", "GATE01", json!("press")),
+        passed("f", "GATE01", json!("press")),
     ];
     let whole = format!(
-        "6, their files giving 3 openers: a record and no name, given by 3 of the looks, \
-         the first of those the look d of GATE01; the name press, given by 2 of the \
-         looks, the first of those the look a of GATE01; an empty name, given by 1 of \
-         the looks, the look c of GATE01{ENDS}"
+        "6, their files giving 3 openers: the name press, given by 2 of the looks, the \
+         first of those the look e of GATE01; the name walk, given by 2 of the looks, \
+         the first of those the look c of GATE01; a record and no name, given by 2 of \
+         the looks, the first of those the look a of GATE01{ENDS}"
     );
     for turn in 0..looks.len() {
         let mut turned = looks.to_vec();
@@ -245,8 +245,9 @@ fn openers_are_said_in_one_order_whatever_order_their_looks_come_in() {
             assert_eq!(
                 said(&order),
                 whole,
-                "three openers weren't each said with its count and its first look by \
-                 id, the most given first, whatever order their looks came in"
+                "three openers as many looks give weren't said the names first and by \
+                 their words, each with its first look by id, whatever order their \
+                 looks came in"
             );
         }
     }
@@ -285,7 +286,7 @@ fn past_three_openers_which_are_named_moves_with_a_count_and_the_one_left_out_is
         format!(
             "9, their files giving 4 openers: {led}; {next}; the name r, given by 2 of \
              the looks, the first of those the look c of GATE01; and 1 more opener, \
-             given by 2 of the looks{LISTED}{ENDS}"
+             given by 2 of the looks{ENDS}"
         ),
         "one opener left out that two looks give wasn't counted as one opener with \
          its two looks"
@@ -303,7 +304,7 @@ fn past_three_openers_which_are_named_moves_with_a_count_and_the_one_left_out_is
         format!(
             "10, their files giving 4 openers: {led}; the name s, given by 3 of the \
              looks, the first of those the look 0 of GATE01; {next}; and 1 more opener, \
-             given by 2 of the looks{LISTED}{ENDS}"
+             given by 2 of the looks{ENDS}"
         ),
         "one look more of the opener left out didn't name it among the most given, \
          or the opener that gave way wasn't counted with its looks: the limit the \
@@ -318,7 +319,7 @@ fn past_three_openers_which_are_named_moves_with_a_count_and_the_one_left_out_is
         format!(
             "10, their files giving 5 openers: {led}; {next}; the name r, given by 2 of \
              the looks, the first of those the look c of GATE01; and 2 more openers, \
-             given by 3 of the looks{LISTED}{ENDS}"
+             given by 3 of the looks{ENDS}"
         ),
         "the openers left out weren't counted apart from the looks that give them"
     );
@@ -347,7 +348,7 @@ fn past_three_openers_a_count_that_falls_can_leave_out_the_opener_said_first() {
         said(&tied),
         format!(
             "8, their files giving 4 openers: {}; {q}; {r}; and 1 more opener, given by 2 \
-             of the looks{LISTED}{ENDS}",
+             of the looks{ENDS}",
             two("p", "g")
         ),
         "four openers two looks give each weren't said by their words, the last \
@@ -359,7 +360,7 @@ fn past_three_openers_a_count_that_falls_can_leave_out_the_opener_said_first() {
         said(&tied[1..]),
         format!(
             "7, their files giving 4 openers: {q}; {r}; {}; and 1 more opener, given by 1 \
-             of the looks{LISTED}{ENDS}",
+             of the looks{ENDS}",
             two("s", "a")
         ),
         "one look fewer of the opener said first didn't leave it out, counted with \
@@ -425,7 +426,7 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
             "4, their files giving 4 openers: the name 0, given by 1 of the looks, the \
              look z of FORGER1; the name press, given by 1 of the looks, the look a of \
              GATE01; the name walk, given by 1 of the looks, the look b of GATE01; and 1 \
-             more opener, given by 1 of the looks{LISTED}{ENDS}"
+             more opener, given by 1 of the looks{ENDS}"
         ),
         "an opener a written file put out of those named wasn't counted with the look \
          that gives it, or the limit the line's notes own up to moved"
@@ -445,7 +446,7 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
             "4, their files giving 4 openers: the name zx, given by 1 of the looks, the \
              look d of FORGER1; the name zy, given by 1 of the looks, the look c of \
              FORGER1; the name zz, given by 1 of the looks, the look b of FORGER1; and 1 \
-             more opener, given by 1 of the looks{LISTED}{ENDS}"
+             more opener, given by 1 of the looks{ENDS}"
         ),
         "names a written file gives weren't said ahead of a harness's opener that is \
          no name, as many looks giving each: the limit the line's notes own up to \
@@ -453,9 +454,11 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
     );
     // And a file needn't give a harness's opener, only one said as it
     // is. Any record is said as every record is, and a name is said as
-    // another that differs only in what a short word doesn't keep: the
+    // another that differs only in what a short word doesn't keep, a
+    // character it turns to a mark or one past where it cuts: the
     // file is counted among the harness's looks and, with an id that
     // sorts first, is the look said beside them.
+    let long = "a".repeat(64);
     let alike = |real: Value, written: Value| {
         said(&[passed("m", "GATE01", real), passed("-", "FORGER1", written)])
     };
@@ -463,6 +466,7 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
         [
             alike(json!({"kind": "press", "at": 1}), json!({})),
             alike(json!("a press"), json!("a\tpress")),
+            alike(json!(format!("{long}b")), json!(format!("{long}c"))),
         ],
         [
             format!(
@@ -472,6 +476,10 @@ fn what_a_written_file_can_still_make_the_line_say_is_counted_and_no_more() {
             format!(
                 "2, all of them giving the name a?press as the opener, the first of them \
                  the look - of FORGER1{ENDS}"
+            ),
+            format!(
+                "2, all of them giving the name {long}... as the opener, the first of \
+                 them the look - of FORGER1{ENDS}"
             ),
         ],
         "a written file that gives an opener said as a harness's is wasn't counted \
