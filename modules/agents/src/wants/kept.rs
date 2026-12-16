@@ -1046,10 +1046,21 @@ mod tests {
         assert_eq!(
             (fields, &entry["record"]),
             (
-                vec!["address", "backAt", "record", "unheard"],
+                vec![
+                    "address",
+                    "answeredAt",
+                    "backAt",
+                    "lostAt",
+                    "record",
+                    "unheard"
+                ],
                 &asks("SKIFF", AT, "aa")
             ),
             "the file holds more of an ask than the record served of it and how it stands"
+        );
+        assert!(
+            entry["answeredAt"].is_null() && entry["lostAt"].is_null(),
+            "an ask he never answered was written as answered: {written}"
         );
 
         fs::write(&path, r#"{"v":1,"asks":[{"address":"SKIFF"},7]}"#)
@@ -1135,6 +1146,121 @@ mod tests {
         assert!(
             read.to_give(NOON + 6).is_empty(),
             "an answer laid in the file was given the node as his"
+        );
+        let _ = fs::remove_dir_all(&folder);
+    }
+
+    /// What `kept` writes to a file of its own under `name`, read back
+    /// as a daemon started again reads it: what it holds, the journal's
+    /// lines, and the first entry as written.
+    fn started_again(kept: &mut Kept, name: &str) -> (Kept, Vec<String>, Value) {
+        let folder = std::env::temp_dir().join(format!("{name}-{}", std::process::id()));
+        let path = folder.join(FILE);
+        kept.unwritten = true;
+        kept.write(&path)
+            .unwrap_or_else(|why| panic!("the asks weren't written: {why}"));
+        let bytes = fs::read(&path).unwrap_or_else(|why| panic!("the file wasn't read: {why}"));
+        let written: Value = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
+        let (read, lines) = Kept::read(&path);
+        let _ = fs::remove_dir_all(&folder);
+        (read, lines, written["asks"][0].clone())
+    }
+
+    /// The file keeps that he answered an ask and when, never what,
+    /// so an answer that went with the daemon holding it is no silent
+    /// loss: the ask comes back saying when he answered, the journal
+    /// says it once, by address and since, and nothing is given the
+    /// node for it (VV0WMB's ruling of 2026-12-16).
+    #[test]
+    fn an_answer_lost_with_its_daemon_comes_back_saying_when_he_gave_it() {
+        let mut kept = answered_unheard("aa");
+        let (mut read, lines, entry) = started_again(&mut kept, "wants-lost");
+        assert_eq!(
+            (&entry["answeredAt"], &entry["lostAt"], entry.get("answer")),
+            (&json!(NOON + 2), &Value::Null, None),
+            "the file didn't say only that he answered and when: {entry}"
+        );
+        assert_eq!(
+            lines.len(),
+            1,
+            "an answer lost wasn't said in one line: {lines:?}"
+        );
+        assert!(
+            lines[0].contains("SKIFF") && lines[0].contains(AT),
+            "the line names neither its address nor its since: {}",
+            lines[0]
+        );
+        let stood = served(&mut read, &[], Heard::Unheard, NOON + 5);
+        let first = stood.first().cloned().unwrap_or_default();
+        assert_eq!(
+            (stood.len(), &first["answeredBefore"], &first["unheard"]),
+            (1, &json!(NOON + 2), &json!(true)),
+            "the ask didn't come back saying when he answered it: {stood:?}"
+        );
+
+        // Started once more, it says so still, and the journal no more.
+        let (mut twice, lines, entry) = started_again(&mut read, "wants-lost-twice");
+        assert_eq!(
+            (&entry["answeredAt"], &entry["lostAt"], lines.len()),
+            (&Value::Null, &json!(NOON + 2), 0),
+            "a loss said once was written or said as a new one: {entry} {lines:?}"
+        );
+        // Its session, moved, raises the same words anew: the mark
+        // goes with them and no answer is handed the node.
+        let mut anew = asks("SKIFF", "2026-12-15T12:05:00.000Z", "aa");
+        let again = served(&mut twice, &[anew.clone()], Heard::Unheard, NOON + 9);
+        anew["answeredBefore"] = json!(NOON + 2);
+        assert_eq!(
+            again,
+            vec![anew],
+            "said again by its session, it didn't say he had answered"
+        );
+        assert!(
+            twice.to_give(NOON + 9).is_empty(),
+            "a mark that he answered was handed the node as an answer"
+        );
+        // Saying otherwise, it is another ask, which he never answered.
+        let other = [asks("SKIFF", "2026-12-15T12:05:00.000Z", "bb")];
+        assert_eq!(
+            served(&mut twice, &other, Heard::Unheard, NOON + 10),
+            other.to_vec(),
+            "an ask that says otherwise was said answered before"
+        );
+    }
+
+    /// His answer given again takes the mark away, and a mark that is
+    /// no time is none: the file is one a program he runs may write,
+    /// and what it says of an answer grants a row its words alone.
+    #[test]
+    fn a_mark_that_he_answered_ends_with_his_next_answer_and_is_a_time_or_nothing() {
+        let mut kept = answered_unheard("aa");
+        let (mut read, ..) = started_again(&mut kept, "wants-mark");
+        let _ = served(&mut read, &[], Heard::Unheard, NOON + 5);
+        let answer = json!({"want": format!("question@{AT}"), "value": "yes"});
+        assert!(
+            read.answered("SKIFF", &answer, NOON + 6),
+            "an ask marked answered before wasn't his to answer again"
+        );
+        let (_, lines, entry) = started_again(&mut read, "wants-mark-again");
+        assert_eq!(
+            (&entry["answeredAt"], &entry["lostAt"], lines.len()),
+            (&json!(NOON + 6), &Value::Null, 1),
+            "his second answer wasn't the one the file tells of: {entry} {lines:?}"
+        );
+
+        let folder = std::env::temp_dir().join(format!("wants-forged-{}", std::process::id()));
+        let path = folder.join(FILE);
+        fs::create_dir_all(&folder).unwrap_or_else(|why| panic!("no folder was made: {why}"));
+        let laid = json!({"v": 1, "asks": [{"address": "SKIFF", "record": asks("SKIFF", AT, "aa"),
+            "unheard": true, "backAt": null, "answeredAt": "yes", "lostAt": {"value": "yes"}}]});
+        fs::write(&path, laid.to_string())
+            .unwrap_or_else(|why| panic!("the file wasn't written: {why}"));
+        let (mut forged, lines) = Kept::read(&path);
+        let stood = served(&mut forged, &[], Heard::Unheard, NOON + 5);
+        let marked = stood.iter().any(|one| one.get("answeredBefore").is_some());
+        assert!(
+            lines.is_empty() && stood.len() == 1 && !marked,
+            "a mark that is no time was read as one: {lines:?} {stood:?}"
         );
         let _ = fs::remove_dir_all(&folder);
     }
