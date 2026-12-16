@@ -436,6 +436,23 @@ describe("a carry run once its session is told what it leaves here", () => {
 		expect(told).toEqual([]);
 	});
 
+	it("says the carry didn't go where it throws after a note its caller wrote of the move, and names no note of what stays", async () => {
+		const told: string[] = [];
+
+		await expect(
+			toldWhatStays(
+				{ ...(await leavingEnv()), trees: [] },
+				(text) => void told.push(text),
+				() => Promise.reject(new Error("a tree was refused")),
+				true,
+			),
+		).rejects.toThrow("a tree was refused");
+
+		expect(told).toEqual([
+			"[Automated message, no human input: a carry didn't go.] The carry to skiff didn't go, so this session is still on odysseus. Any note of that carry above speaks of a move that didn't happen.",
+		]);
+	});
+
 	it("throws what the carry threw where taking its note back throws too", async () => {
 		let notes = 0;
 
