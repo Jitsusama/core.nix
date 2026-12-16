@@ -540,6 +540,10 @@ mod tests {
 
     // The clock a measure reads by is the kernel's of how long the
     // machine has been up: it reads past nought and never goes back.
+    // The case after this one asks both and more. This one stays
+    // since it asks nothing of /proc/uptime: where that file is not
+    // the kernel's own the next is red and this one green, which
+    // lays the red to the place and not to the clock.
     #[test]
     fn the_clock_a_measure_reads_by_goes_on_and_is_past_nought() {
         let first = up();
@@ -559,6 +563,17 @@ mod tests {
     // or one that stood still would not count it, and both readings
     // lie between what /proc/uptime said before them and after, as
     // the wall's clock would not.
+    //
+    // It takes /proc/uptime to be the kernel's own. In a container
+    // under LXC or Incus, lxcfs lays one there that counts from
+    // the container's start, which the kernel's clock doesn't, and
+    // the case is red there with nothing wrong in the clock. Nor
+    // does it tell the clock that goes on through sleep (Boottime)
+    // from the one that stops for it (Monotonic) but on a machine
+    // that has slept since it booted, where /proc/uptime is ahead
+    // of the second by that sleep: on any other the two read
+    // alike, and the machines that build this don't sleep, so that
+    // the span is counted through sleep is asked of none of them.
     #[test]
     fn the_clock_counts_a_wait_and_reads_as_the_kernels_time_since_boot() {
         let uptime = || {
@@ -636,12 +651,16 @@ mod tests {
     // A supply that says no kind, as one whose folder went away
     // between the listing and the reading of its files, was caught
     // as it came or went: it is said as it was found, this once,
-    // and the listing isn't kept.
+    // and the listing isn't kept. One whose scope says it is a
+    // peripheral's own is no other: its scope makes up for a file
+    // past reading, never for no kind, so with it alone left the
+    // listing still isn't kept.
     #[test]
     fn a_supply_that_says_no_kind_is_said_once_and_the_listing_is_not_kept() {
         let sys = tempfile::tempdir().expect("a folder");
         battery(sys.path(), "80");
         supply(sys.path(), "usb-c", &[]);
+        supply(sys.path(), "hid-mouse", &[("scope", "Device")]);
         let kept = KeptFor::new(KEPT);
         let own = |at: Duration| {
             let supplies = supplies_by(&kept, sys.path(), || at)?;
@@ -650,14 +669,27 @@ mod tests {
         };
         assert_eq!(
             own(Duration::ZERO),
-            Some((2, Some(80))),
-            "both are listed, the battery with its charge"
+            Some((3, Some(80))),
+            "all three are listed, the battery with its charge"
         );
         battery(sys.path(), "70");
         assert_eq!(
             own(Duration::ZERO),
-            Some((2, Some(70))),
+            Some((3, Some(70))),
             "a measure at the same instant reads again, since a supply of no kind kept nothing"
+        );
+        fs::remove_dir(sys.path().join("usb-c")).expect("the supply of no scope is taken away");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(70))),
+            "with that one gone the battery and the peripheral's supply of no kind are listed"
+        );
+        battery(sys.path(), "60");
+        assert_eq!(
+            own(Duration::ZERO),
+            Some((2, Some(60))),
+            "a peripheral's supply of no kind, the one left, kept nothing either: its scope \
+             makes up for a file past reading, not for no kind"
         );
     }
 
