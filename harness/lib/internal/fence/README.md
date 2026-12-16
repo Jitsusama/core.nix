@@ -209,10 +209,11 @@ would miss what another binds over it.
   claims: proven fenced (NoNewPrivs, mounts of its own, and nothing
   the fence hides in sight), claimed by its environment while it runs
   nothing and seen fenced in the last day, or unfenced
-  (`pi-fence census`). Where the machine's image lets sudo out
-  (`fence-sudo.ts`), a session that asks the fence and runs only sudo
-  calls, each under a sudo root runs, is counted on that road instead,
-  and holds. Each says whether the fence's first stage
+  (`pi-fence census`). Where sudo's road out stands on the machine
+  (`fence-sudo.ts`), a session that asks the fence by name and runs
+  only sudo calls, each under the relay the fence starts for one, is
+  counted on that road instead, and holds; sudo reached any other
+  way is a command unfenced. Each says whether the fence's first stage
   takes it, and why not, so `pi-fence census --stage` judges and
   exits on those alone and counts the rest unjudged by why: the
   stage takes no terminal's pi or the attended host's, nor a subagent
@@ -338,14 +339,28 @@ would miss what another binds over it.
   the one list a host pins by and a plain pi asks of a tree an
   agent cut before it trusts it.
 - **`fence-sudo.ts`**: sudo's road out of the fence, on a machine
-  whose image lays `/etc/pi-fence/sudo-allowed`, a regular file root
-  owns: a fenced session's lone sudo call, `sudo` and its plain or
-  quoted words, runs outside as the system's own setuid sudo with the
-  words quoted again, and a call that begins with sudo and holds more
-  is refused, saying how to say it as one. Only a session's own bash
-  takes it: never a strict session, a language server's fence or a
-  command fenced for a caller outside pi. Where the file isn't,
-  nothing changes. The census counts the sessions it sees there.
+  whose image lays `/etc/pi-fence/sudo-allowed`: a regular file root
+  owns, laid as a file and never a link, in folders only root can
+  change. Inside the fence sudo can't become root, since bubblewrap
+  sets no-new-privileges, so a fenced session's lone sudo call,
+  `sudo` and its plain or quoted words, runs outside as the system's
+  own setuid sudo with the words quoted again, in an environment of
+  its own with the system's `PATH`, since sudo looks its command up
+  there and the session's holds folders a fenced command can write.
+  A call that begins with sudo and holds more is refused, saying how
+  to say it as one, since whatever else it held would run outside
+  the fence too, as the session's own account. It runs under a relay
+  in a session of its own, which has root kill the call when the
+  shell above it dies, since a stop acts as the session's account
+  and can't signal root's program; what that program moved to a
+  session of its own outlives the stop. Only a session's own bash
+  takes the road: never a strict session, a language server's fence,
+  a command fenced for a caller outside pi or a fence drawn from a
+  `PI_SANDBOX` that names no sandbox. Where the file isn't, or the
+  system lacks one of the road's programs, nothing changes. What
+  goes out reaches root, so text that steers a fenced session there
+  reaches root in one call: that is what the image's author chooses
+  by laying the file. The census counts the sessions it sees there.
 - **`offload-exemption.ts`**: the fence's one exemption, a
   `nix-offload there` call let out to run as the person: what may go
   out, and the environment and git it is given there, through

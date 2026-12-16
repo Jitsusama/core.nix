@@ -1131,7 +1131,9 @@ export function wrapFor(
 			return (command) => {
 				// A session's lone sudo call, where the machine's image lets it
 				// out; a language server runs no one's ask, so takes no road.
-				const sudo = served ? undefined : sudoOutside(command, sandbox.sudo);
+				const sudo = served
+					? undefined
+					: sudoOutside(command, sandbox.sudo, { home, env: place.env });
 				if (sudo !== undefined) {
 					return "text" in sudo ? sudo.text : refused(sudo.refused);
 				}

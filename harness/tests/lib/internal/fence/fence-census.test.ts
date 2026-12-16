@@ -38,6 +38,7 @@ import {
 } from "../../../../lib/internal/fence/fence-gcloud-ssh.ts";
 import { FENCE_HIDDEN } from "../../../../lib/internal/fence/fence-hidden.ts";
 import { joinEveryone } from "../../../../lib/internal/fence/fence-stage.ts";
+import { SUDO_RELAY_MARK } from "../../../../lib/internal/fence/fence-sudo.ts";
 import { KEEPING_STUB } from "../../../../lib/internal/shell/kept.ts";
 import type { Presence } from "../../../../lib/mesh/presence.ts";
 import { sessionHost } from "../../../support/session-host.ts";
@@ -105,12 +106,7 @@ interface Laid {
 	readonly tty?: number;
 	readonly exe?: string;
 	readonly root?: View;
-	/** The account it runs as, the worker's unless given: 0 is root. */
-	readonly uid?: number;
 }
-
-/** The account every session here runs as. */
-const WORKER = 1001;
 
 let root = "";
 let proc = "";
@@ -161,7 +157,6 @@ function lay(process: Laid): void {
 	const folder = join(proc, String(process.pid));
 	mkdirSync(join(folder, "ns"), { recursive: true });
 	const ticks = process.startTicks ?? 1000;
-	const uid = process.uid ?? WORKER;
 	const fields: Record<number, string> = {
 		0: String(process.parent),
 		3: String(process.tty ?? 0),
@@ -175,7 +170,7 @@ function lay(process: Laid): void {
 	if (process.noNewPrivs !== undefined) {
 		writeFileSync(
 			join(folder, "status"),
-			`Name:\t${process.name}\nUid:\t${uid}\t${uid}\t${uid}\t${uid}\nNoNewPrivs:\t${process.noNewPrivs}\n`,
+			`Name:\t${process.name}\nNoNewPrivs:\t${process.noNewPrivs}\n`,
 		);
 	}
 	if (process.mounts !== undefined) {
@@ -1334,19 +1329,48 @@ describe("the fence's census", () => {
 	});
 
 	describe("where the machine's image lets sudo out of the fence", () => {
-		/** The place, on a machine whose image allows it. */
+		/** The place, on a machine where sudo's road stands. */
 		const allowing = (presences: readonly Presence[]): CensusPlace => ({
 			...place(presences),
 			sudoAllowed: true,
 		});
 
-		/**
-		 * A lone sudo call under a keeper: root's sudo, whose namespaces
-		 * and root the worker can't read, and the program it runs as root.
-		 */
-		function sudoCall(pid: number, parent: number, name = "sudo"): void {
-			lay({ pid, parent, name, noNewPrivs: 0, uid: 0 });
-			lay({ pid: pid + 1, parent: pid, name: "sleep", noNewPrivs: 0, uid: 0 });
+		/** The words the fence starts its relay with, for `sudo sleep 60`. */
+		const RELAY = [
+			BASH,
+			"-c",
+			`${SUDO_RELAY_MARK}\nwait`,
+			"_",
+			BASH,
+			"/run/wrappers/bin/sudo",
+			"sleep",
+			"60",
+		];
+
+		/** The relay: the worker's own shell, on the machine as it is. */
+		function relay(pid: number, parent: number): void {
+			lay({
+				pid,
+				parent,
+				name: "bash",
+				mounts: MACHINE,
+				noNewPrivs: 0,
+				env: {},
+				argv: RELAY,
+				root: "machine",
+			});
+		}
+
+		/** Root's sudo and the program it runs, whose namespaces the worker can't read. */
+		function rootsSudo(pid: number, parent: number): void {
+			lay({ pid, parent, name: "sudo", noNewPrivs: 0 });
+			lay({ pid: pid + 1, parent: pid, name: "sleep", noNewPrivs: 0 });
+		}
+
+		/** A lone sudo call as the fence lets it out: its relay, sudo, the program. */
+		function sudoCall(pid: number, parent: number): void {
+			relay(pid, parent);
+			rootsSudo(pid + 1, pid);
 		}
 
 		it("counts a fenced session's sudo call on a road of its own, and holds", () => {
@@ -1363,12 +1387,21 @@ describe("the fence's census", () => {
 			expect(census.sightings, "it was kept as seen fenced").toEqual({});
 			expect(censusText(census).split("\n")).toEqual([
 				"1 live session: 0 proven fenced, 0 claimed, 0 unfenced, 1 on sudo's road out of the fence",
-				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 105",
+				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 106",
 				"",
 			]);
 		});
 
-		it("says the count where no session runs sudo, and nothing of it where the image doesn't allow it", () => {
+		it("counts the relay itself there, before sudo starts under it and as it is stopped", () => {
+			idlePi(100, "fence");
+			keeper(102, 100, ONE);
+			relay(104, 102);
+			const census = fenceCensus(allowing([presence(ONE, 100)]));
+
+			expect(census.rows.map((row) => row.judged)).toEqual(["sudo"]);
+		});
+
+		it("says the count where no session runs sudo, and nothing of it where the road doesn't stand", () => {
 			piWithCommand(100, ONE, "fenced");
 			const presences = [presence(ONE, 100)];
 			expect(censusText(fenceCensus(allowing(presences)))).toBe(
@@ -1379,14 +1412,14 @@ describe("the fence's census", () => {
 			);
 		});
 
-		it("finds the same call unfenced where the image doesn't allow it", () => {
+		it("finds the same call unfenced where the road doesn't stand", () => {
 			idlePi(100, "fence");
 			keeper(102, 100, ONE);
 			sudoCall(104, 102);
 			const census = fenceCensus(place([presence(ONE, 100)]));
 
 			expect(census.rows.map((row) => [row.judged, row.why])).toEqual([
-				["unfenced", "a command runs unfenced: sleep, pid 105"],
+				["unfenced", "a command runs unfenced: sleep, pid 106"],
 			]);
 			expect(censusHolds(census)).toBe(false);
 		});
@@ -1394,6 +1427,7 @@ describe("the fence's census", () => {
 		it.each([
 			["strict", "strict"],
 			["no fence", "off"],
+			["a sandbox by no name there is, read as the fence", "STRICT"],
 		])("finds it unfenced in a session that asks %s", (_, sandbox) => {
 			idlePi(100, sandbox);
 			keeper(102, 100, ONE);
@@ -1404,23 +1438,32 @@ describe("the fence's census", () => {
 			expect(censusHolds(census)).toBe(false);
 		});
 
-		it("finds root's program unfenced when it isn't sudo that runs it", () => {
+		it("finds a sudo unfenced that a command reached with no relay, as one the fence failed to hold would", () => {
 			idlePi(100, "fence");
 			keeper(102, 100, ONE);
-			sudoCall(104, 102, "su");
+			rootsSudo(104, 102);
 			const census = fenceCensus(allowing([presence(ONE, 100)]));
 
-			expect(census.rows.map((row) => row.judged)).toEqual(["unfenced"]);
+			expect(census.rows.map((row) => [row.judged, row.why])).toEqual([
+				["unfenced", "a command runs unfenced: sleep, pid 105"],
+			]);
+			expect(censusHolds(census)).toBe(false);
 		});
 
-		it("finds a program unfenced that only names itself sudo, run as the worker", () => {
-			underKeeper({
-				name: "sudo",
+		it("finds a sudo unfenced under a program of the worker's own that runs unfenced", () => {
+			idlePi(100, "fence");
+			keeper(102, 100, ONE);
+			lay({
+				pid: 104,
+				parent: 102,
+				name: "make",
 				mounts: MACHINE,
 				noNewPrivs: 0,
 				env: {},
+				argv: ["make", "install"],
 				root: "machine",
 			});
+			rootsSudo(105, 104);
 			const census = fenceCensus(allowing([presence(ONE, 100)]));
 
 			expect(census.rows.map((row) => row.judged)).toEqual(["unfenced"]);
@@ -1438,7 +1481,7 @@ describe("the fence's census", () => {
 			expect(censusText(census).split("\n")).toEqual([
 				"1 live session: 0 proven fenced, 0 claimed, 1 unfenced, 0 on sudo's road out of the fence",
 				"unfenced  111111: a command runs unfenced: sleep, pid 104",
-				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 113",
+				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 114",
 				"",
 			]);
 		});
@@ -1454,7 +1497,7 @@ describe("the fence's census", () => {
 			expect(Object.keys(census.sightings)).toEqual([ONE]);
 			expect(censusText(census).split("\n")).toEqual([
 				"1 live session: 1 proven fenced, 0 claimed, 0 unfenced, 0 on sudo's road out of the fence",
-				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 113",
+				"sudo  111111: a command runs outside the fence as root, by sudo, which this machine's image allows: sleep, pid 114",
 				"",
 			]);
 		});

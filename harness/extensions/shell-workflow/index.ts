@@ -61,7 +61,7 @@ import { settleStage } from "../../lib/internal/fence/fence-stage.ts";
 import {
 	SUDO_SAID,
 	sessionsSudo,
-	sudoAllowed,
+	sudoStands,
 } from "../../lib/internal/fence/fence-sudo.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import {
@@ -299,7 +299,11 @@ export default function shellWorkflow(pi: ExtensionAPI) {
 				? [
 						"Commands run in the agent fence: their own processes only, no display, compositor, session or system bus, sound, keyring, password, clipboard or SSH agent, settings and startup files (~/.config, shell rc files, ~/.ssh, ~/.pi/agent) read-only, and Nix as an untrusted user. The work, the network and the environment are as they were. A `nix-offload there ...` call on its own, with nothing chained on, runs outside the fence. A refusal there is the fence, not a fault: do the work another way (commit and push with the work tool), or say what needs the person.",
 						...(sandbox.note ? [sandbox.note] : []),
-						...(sudoAllowed() ? [SUDO_SAID] : []),
+						// Asked of the road this bash holds, so a session with none,
+						// or on a machine that lacks one of its programs, is told of none.
+						...(sandbox.sudo !== undefined && sudoStands(sandbox.sudo)
+							? [SUDO_SAID]
+							: []),
 						...(hasJobsBroker()
 							? [
 									"Inside the agent fence the cgroup tree is read-only and systemctl and systemd-run can't reach the account's systemd. For how a unit stands, run `jobs-broker status UNIT...` rather than `systemctl --user status`; for a command that wants a scope of its own, run `jobs-broker run -- COMMAND` rather than `systemd-run --user --scope`.",

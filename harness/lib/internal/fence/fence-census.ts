@@ -43,14 +43,15 @@
  *
  * On a machine whose image lets a fenced session's sudo out of the fence
  * (`fence-sudo.ts`), a lone sudo call is counted on a road of its own
- * rather than as unfenced: an end of a command at or under a sudo that
- * root runs, in a session that asks the fence. A fenced command can't
- * make such a process, since no-new-privileges keeps it from becoming
- * root and a user namespace's root is its own account here, so a name
- * alone never passes for it. A session seen only there holds, though it
- * is neither proven nor kept as seen fenced; a strict session, one that
- * asks no fence and every machine without the image's word are judged as
- * before, where root's program under a command is a command unfenced.
+ * rather than as unfenced: the relay the fence runs such a call under,
+ * told by the words it was started with, and everything below it, in a
+ * session that asks the fence by name. Only the fence starts that
+ * relay, and only for a call it let out, so a command that reaches sudo
+ * any other way, as one the fence failed to hold would, is a command
+ * unfenced as before. A session seen only there holds, though it is
+ * neither proven nor kept as seen fenced; a strict session, one that
+ * asks no fence or whose `PI_SANDBOX` names none, and every machine
+ * without the road are judged as before.
  */
 
 import { readdirSync, readFileSync, readlinkSync, statSync } from "node:fs";
@@ -69,6 +70,7 @@ import {
 	type LeftOut,
 	leftOutUnder,
 } from "./fence-stage.ts";
+import { sudoRelay } from "./fence-sudo.ts";
 
 /** Where the census reads the machine from; tests give their own. */
 export interface CensusPlace {
@@ -97,9 +99,9 @@ export interface CensusPlace {
 	 */
 	readonly hidden: readonly string[];
 	/**
-	 * Whether the machine's image lets a fenced session's sudo out of the
-	 * fence (`sudoAllowed`). Handed, never read here, and taken as no
-	 * where it isn't said.
+	 * Whether sudo's road out of the fence stands on the machine: its
+	 * image allows it and it has the road's programs (`sudoStands`).
+	 * Handed, never read here, and taken as no where it isn't said.
 	 */
 	readonly sudoAllowed?: boolean;
 }
@@ -164,7 +166,7 @@ export interface Census {
 	readonly sightings: Readonly<Record<string, number>>;
 	/** When it ran, in ms. */
 	readonly now: number;
-	/** Whether the machine's image lets a fenced session's sudo out. */
+	/** Whether sudo's road out of the fence stands on the machine. */
 	readonly sudoAllowed?: boolean;
 	/**
 	 * Once narrowed to the stage (`stageCensus`), the live sessions it
@@ -181,8 +183,6 @@ interface Process {
 	readonly startTicks?: number;
 	/** Its controlling terminal's device, 0 where it has none. */
 	readonly tty?: number;
-	/** The account it acts as, 0 for root, or nothing where its status can't be read. */
-	readonly uid?: number;
 	/** Its NoNewPrivs flag, or nothing where its status can't be read. */
 	readonly noNewPrivs?: boolean;
 	/** Its mount namespace, or nothing where the link can't be read. */
@@ -350,11 +350,12 @@ function judged(
 	const running = commands
 		.flatMap((command) => endsOf(command, children, place))
 		.filter((end) => oldEnough(end, startingTicks));
-	// Only a session that asks the fence, on a machine whose image says
-	// so, has a road for sudo: anywhere else root's program is unfenced.
+	// Only a session that asks the fence by name, on a machine where the
+	// road stands, has one for sudo: anywhere else its relay is a
+	// command like any other.
 	const road =
-		place.sudoAllowed === true && asks?.kind === "fence"
-			? new Set(commands.flatMap((command) => underSudo(command, children)))
+		place.sudoAllowed === true && asks?.kind === "fence" && !asks.unnamed
+			? new Set(commands.flatMap((command) => onSudosRoad(command, children)))
 			: new Set<number>();
 	const ends = running.filter((end) => !road.has(end.pid));
 	const out = running.find((end) => road.has(end.pid));
@@ -424,6 +425,11 @@ interface Asks {
 	/** Whether its pi lifted `PI_SANDBOX=fence` from itself. */
 	readonly lifted: boolean;
 	/**
+	 * Whether its `PI_SANDBOX` named no sandbox and was read as the
+	 * fence, which is handed no road for sudo (`sessionsSudo`).
+	 */
+	readonly unnamed: boolean;
+	/**
 	 * Why the stage leaves it out, or nothing where it takes it or it
 	 * asks a fence of its own.
 	 */
@@ -467,9 +473,9 @@ function askedOf(
 	// the fence from itself (fence-lifted.ts), so the census lifts it too.
 	const lifted = liftFence(env);
 	const outside = leftOutUnder(env, argv, place.stage, host, onTerminal);
-	const asked = askedSandbox(env, SANDBOX_NAMES, (each) =>
+	const { name: asked, note } = askedSandbox(env, SANDBOX_NAMES, (each) =>
 		inFirstStageUnder(each, argv, place.stage, startedIn),
-	).name;
+	);
 	const kind: FenceKind =
 		asked === STRICT ? "strict" : asked === undefined ? "none" : "fence";
 	// A session the stage takes is staged even set off, so its way back
@@ -478,6 +484,7 @@ function askedOf(
 		env,
 		kind,
 		lifted,
+		unnamed: note !== undefined,
 		...(outside === undefined || kind !== "none" ? {} : { outside }),
 	};
 }
@@ -529,19 +536,13 @@ function endsOf(
 	);
 }
 
-/** Root, as a process's status names the account it acts as. */
-const ROOT = 0;
-
-/** What a sudo call's first process is named, the program root runs it as. */
-const SUDO = "sudo";
-
 /**
- * The pids of a command's tree that sit at or under a sudo root runs:
- * the first process on each way down that acts as root, when it is
- * sudo, and everything it started. Root's program under anything else
- * is none of them, and neither is a program that only names itself sudo.
+ * The pids of a command's tree on sudo's road: each relay the fence
+ * runs a lone sudo call under (`sudoRelay`), and everything below it,
+ * which is sudo and what sudo started. Sudo under anything else is
+ * none of them, whoever runs it.
  */
-function underSudo(
+function onSudosRoad(
 	command: Process,
 	children: ReadonlyMap<number, readonly Process[]>,
 ): number[] {
@@ -549,10 +550,10 @@ function underSudo(
 		each.pid,
 		...(children.get(each.pid) ?? []).flatMap(all),
 	];
-	const below = (each: Process): number[] => {
-		if (each.uid === ROOT) return each.name === SUDO ? all(each) : [];
-		return (children.get(each.pid) ?? []).flatMap(below);
-	};
+	const below = (each: Process): number[] =>
+		sudoRelay(each.argv)
+			? all(each)
+			: (children.get(each.pid) ?? []).flatMap(below);
 	return below(command);
 }
 
@@ -726,8 +727,6 @@ function processAt(folder: string, pid: number): Process | undefined {
 	const tty = Number(fields[4]);
 	const status = readText(join(folder, "status")) ?? "";
 	const flag = /^NoNewPrivs:\s*(\d)/m.exec(status)?.[1];
-	// The second of its four ids: the account it acts as now.
-	const uid = /^Uid:\s*\d+\s+(\d+)/m.exec(status)?.[1];
 	const mounts = readLink(join(folder, "ns/mnt"));
 	const exe = readLink(join(folder, "exe"));
 	const startTicks = ticksOfStat(stat);
@@ -737,7 +736,6 @@ function processAt(folder: string, pid: number): Process | undefined {
 		name: stat.slice(stat.indexOf("(") + 1, stat.lastIndexOf(")")),
 		...(startTicks === undefined ? {} : { startTicks }),
 		...(Number.isInteger(tty) ? { tty } : {}),
-		...(uid === undefined ? {} : { uid: Number(uid) }),
 		...(flag === undefined ? {} : { noNewPrivs: flag === "1" }),
 		...(mounts === undefined ? {} : { mounts }),
 		...(exe === undefined ? {} : { exe }),
