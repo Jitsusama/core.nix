@@ -662,7 +662,6 @@ fn serve(args: Args) -> Result<(), Failure> {
     // What the poll and Let Them Start last told of agents' starts, so
     // each tells only what moved since either.
     let starts_told = Arc::new(starts_stopped::Told::new(to.clone()));
-    let starts_said = words.starts.clone();
     let routes = Routes::default();
     let landings = Landings::default();
     let wants = Wants::default();
@@ -685,7 +684,7 @@ fn serve(args: Args) -> Result<(), Failure> {
         args.node.clone(),
         keeping.clone(),
         to.clone(),
-        (Arc::clone(&starts_told), starts_said),
+        (Arc::clone(&starts_told), words.starts.clone()),
         Presses::by_the_shell(pressed),
         args.void.clone(),
     );

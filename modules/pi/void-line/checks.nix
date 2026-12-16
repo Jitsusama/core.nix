@@ -14,7 +14,7 @@ in
 onLinux {
   # The door, as core builds it from the harness's source, run by the
   # words the daemon is handed, loads, writes a line down and answers.
-  pi-void-line-answers = pkgs.runCommandLocal "pi-void-line-answers" { } ''
+  pi-void-door-answers = pkgs.runCommandLocal "pi-void-door-answers" { } ''
     ${lib.getExe pkgs.bash} ${./answers.sh} \
       ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).words}
     touch $out
