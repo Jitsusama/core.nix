@@ -65,7 +65,35 @@ fn a_run_saying_where_it_was_asked_reads_and_writes_as_said() {
     );
 }
 
-// KP0L6A's ruling (915bf27f), 16 December 2026, on a run at a commit:
+#[test]
+fn a_run_says_a_link_proved_it_only_where_one_did() {
+    let said = r#"{"Run":{"work":{},"command":["true"],"from":"tern"}}"#;
+    let Request::Run(run) = serde_json::from_str::<Request>(said).expect("a run reads") else {
+        panic!("a run: {said}");
+    };
+    assert!(
+        !run.proven,
+        "a run saying nothing of it is proven by no link"
+    );
+    assert!(
+        !serde_json::to_string(&run)
+            .expect("a run writes")
+            .contains("proven"),
+        "and says nothing of it, as nodes before it wrote runs"
+    );
+    let proven = Run {
+        proven: true,
+        ..run
+    };
+    let written = serde_json::to_string(&proven).expect("a run writes");
+    assert!(written.contains(r#""proven":true"#), "{written}");
+    assert_eq!(
+        serde_json::from_str::<Run>(&written).expect("it reads back"),
+        proven
+    );
+}
+
+// KP0L6A's ruling (915bf27f) on a run at a commit:
 // its word carries its command, so a node from before the word reads
 // a run that names none and runs nothing, where one that read the
 // command beside it would run it with no commit laid.
