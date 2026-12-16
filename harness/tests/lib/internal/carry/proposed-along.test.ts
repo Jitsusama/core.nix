@@ -495,7 +495,7 @@ describe("the changes a carried session's quest put up, where it lands", () => {
 		keepArrivedProposed(handover({}), arriving);
 		keepArrivedProposed(handover({ quest: "all of them" }), arriving);
 
-		expect(existsSync(record)).toBe(false);
+		expect(existsSync(record), "no record was made").toBe(false);
 		expect(left).toEqual([]);
 	});
 

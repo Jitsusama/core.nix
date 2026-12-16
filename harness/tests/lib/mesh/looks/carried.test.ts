@@ -4,11 +4,16 @@
  * machine left said, when it merged.
  */
 
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { carriedOf, keepCarried } from "../../../../lib/mesh/looks/carried.ts";
+import {
+	cameBy,
+	carriedOf,
+	keepCarried,
+	NEVER_ARRIVED,
+} from "../../../../lib/mesh/looks/carried.ts";
 
 const made: string[] = [];
 afterEach(() => {
@@ -31,7 +36,10 @@ describe("the mark of a change a carry brought", () => {
 	it("says when it arrived, and when it merged where that is no later", () => {
 		const file = changeFile();
 
-		expect(keepCarried(file, ARRIVED_AT, ARRIVED_AT - 5)).toBe(true);
+		expect(
+			keepCarried(file, ARRIVED_AT, ARRIVED_AT - 5),
+			"this call wrote it",
+		).toBe(true);
 
 		expect(carriedOf(file)).toEqual({ at: ARRIVED_AT, merged: ARRIVED_AT - 5 });
 	});
@@ -44,7 +52,10 @@ describe("the mark of a change a carry brought", () => {
 		const file = changeFile();
 		keepCarried(file, ARRIVED_AT);
 
-		expect(keepCarried(file, ARRIVED_AT + 1, 7)).toBe(false);
+		expect(
+			keepCarried(file, ARRIVED_AT + 1, 7),
+			"a second call wrote none",
+		).toBe(false);
 
 		expect(carriedOf(file)).toEqual({ at: ARRIVED_AT });
 	});
@@ -67,11 +78,30 @@ describe("the mark of a change a carry brought", () => {
 		["no record", "[]"],
 		["without when it arrived", '{"v":1}'],
 		["arrived at no time", '{"v":1,"at":-3}'],
-	])("reads as none where it is %s", (_, bytes) => {
-		const file = changeFile();
-		writeFileSync(file.replace(/\.json$/, ".carried"), bytes);
+	])(
+		"reads as carried and never arrived where it is %s, so nothing of its change is said",
+		(_, bytes) => {
+			const file = changeFile();
+			writeFileSync(file.replace(/\.json$/, ".carried"), bytes);
 
-		expect(carriedOf(file)).toBeUndefined();
+			expect(carriedOf(file)).toEqual({ at: NEVER_ARRIVED });
+			expect(cameBy(file)).toEqual({ carriedAt: NEVER_ARRIVED });
+		},
+	);
+
+	it("reads as carried and never arrived where something that is no file stands in its place", () => {
+		const file = changeFile();
+		mkdirSync(file.replace(/\.json$/, ".carried"));
+
+		expect(carriedOf(file)).toEqual({ at: NEVER_ARRIVED });
+	});
+
+	it("is written where its record has no folder yet, before any change is", () => {
+		const file = join(changeFile(), "..", "a-quest", "0123456789abcdef.json");
+
+		expect(keepCarried(file, ARRIVED_AT), "this call wrote it").toBe(true);
+
+		expect(carriedOf(file)).toEqual({ at: ARRIVED_AT });
 	});
 
 	it("reads a merge time written later than its arrival as none given", () => {
