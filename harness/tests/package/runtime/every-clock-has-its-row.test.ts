@@ -1,7 +1,7 @@
 /**
  * Every clock, pace and bound the package's code keeps has its row in
- * one table, `data/clocks.json`, and the row says the number the code
- * says.
+ * one table, a file a row under `data/clocks/`, and the row says the
+ * number the code says.
  *
  * How long something waits, how often it looks and how many it lets
  * through decide what a session does when nobody is watching, and each
@@ -26,6 +26,16 @@
  * to another says so in code and both rows follow. A script's
  * constant is read too, where it is `NAME=digits` at the left margin of
  * a `.sh` or `.bash` file, so a row for one is held as any other is.
+ *
+ * A row is a file of its own, named for its code file and its constant
+ * (`lib/mesh/a.ts` and `WAITS_MS` make `data/clocks/lib+mesh+a.ts+WAITS_MS.json`),
+ * so two changes that each add a clock share no path and git joins
+ * them by itself. The table began as one sorted array in
+ * `data/clocks.json`, and on 16 December 2026 one row landing there
+ * sent nine changes waiting at the gate back to their writers, each
+ * for a row of its own added at the same line. The rows that file still
+ * holds are read with the files, by where and then name, and a clock
+ * said in both fails.
  *
  * The clock-named constants that stood before this rule are listed in
  * `clocks-waiting.txt`, a file and a name a line. The list is meant
@@ -55,8 +65,11 @@ import { clockFaults, codeSaid, namedLikeAClock } from "./clocks.ts";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 
-/** The table of clocks, paces and bounds. */
+/** The rows of the table not yet in files of their own. */
 const TABLE = join(ROOT, "data", "clocks.json");
+
+/** The folder of the table's rows, a file each, from the package's top. */
+const ROWS = "data/clocks/";
 
 /** The list of clock-named constants still without a row. */
 const LIST = join(import.meta.dirname, "clocks-waiting.txt");
@@ -91,6 +104,26 @@ function treeSaid(): ReturnType<typeof codeSaid> {
 		sources.set(file, readFileSync(join(ROOT, file), "utf8"));
 	}
 	return codeSaid(sources);
+}
+
+/**
+ * What each file of the table's rows holds, by its path: what it parses
+ * to, or its text where it is no JSON, which is then no row.
+ */
+function rowFiles(): Map<string, unknown> {
+	const files = new Map<string, unknown>();
+	for (const file of packageFiles(ROOT)) {
+		if (!file.startsWith(ROWS) || extensionOf(file) !== "json") continue;
+		const text = readFileSync(join(ROOT, file), "utf8");
+		try {
+			const held: unknown = JSON.parse(text);
+			files.set(file, held);
+		} catch {
+			// No JSON is no row, and the rule says so of the file by its text.
+			files.set(file, text);
+		}
+	}
+	return files;
 }
 
 /** The waiting list's lines that aren't comments or blank. */
@@ -423,9 +456,86 @@ describe("the package's clocks, paces and bounds", () => {
 			clockFaults(EMPTY, ["lib/a.ts NEEDS_AN_HOUR"], code),
 			"each one not listed, readable or not",
 		).toEqual([
-			"lib/a.ts WAITS_MS is named like a clock and has no row: add one to data/clocks.json saying its number, unit and why",
-			"lib/a.ts STARTS_A_DAY is named like a clock and has no row: add one to data/clocks.json saying its number, unit and why",
+			"lib/a.ts WAITS_MS is named like a clock and has no row: add the file data/clocks/lib+a.ts+WAITS_MS.json saying its name, where, number, unit and why",
+			"lib/a.ts STARTS_A_DAY is named like a clock and has no row: add the file data/clocks/lib+a.ts+STARTS_A_DAY.json saying its name, where, number, unit and why",
 		]);
+	});
+
+	it("reads a row from a file of its own, named for its code file and its constant", () => {
+		const code = planted({
+			"lib/mesh/a.ts": "export const WAITS_MS = 10_000;",
+		});
+		const row = (number: number) => ({
+			name: "WAITS_MS",
+			where: "lib/mesh/a.ts",
+			number,
+			unit: "s",
+			why: "A planted row.",
+		});
+		const at = "data/clocks/lib+mesh+a.ts+WAITS_MS.json";
+		expect(
+			clockFaults(EMPTY, [], code, new Map([[at, row(10)]])),
+			"a file that says the constant's number is its row",
+		).toEqual([]);
+		expect(
+			clockFaults(
+				EMPTY,
+				["lib/mesh/a.ts WAITS_MS"],
+				code,
+				new Map([[at, row(10)]]),
+			),
+			"and its line no longer waits",
+		).toEqual([
+			'tests/package/runtime/clocks-waiting.txt still lists "lib/mesh/a.ts WAITS_MS", which has its row now: take the line off',
+		]);
+		expect(
+			clockFaults(EMPTY, [], code, new Map([[at, row(9)]])),
+			"a file that says another number is named in the fault",
+		).toEqual([
+			`lib/mesh/a.ts WAITS_MS says 10000 and its row in ${at} says 9 s: change the row's number in the change that changes the constant, and its why with it`,
+		]);
+		expect(
+			clockFaults(
+				EMPTY,
+				[],
+				code,
+				new Map([["data/clocks/waits.json", row(10)]]),
+			),
+			"a file named another way is told its name, and still stands as the row",
+		).toEqual([
+			`data/clocks/waits.json holds the row for lib/mesh/a.ts WAITS_MS, and a row's file is named for its code file and its constant: name it ${at}`,
+		]);
+		expect(
+			clockFaults(
+				EMPTY,
+				[],
+				code,
+				new Map<string, unknown>([
+					[at, { ...row(10), why: "" }],
+					["data/clocks/torn.json", '{ "name": '],
+				]),
+			),
+			"a file that is no row, or no JSON, is said, and its clock still wants a row",
+		).toEqual([
+			`${at} holds {"name":"WAITS_MS","where":"lib/mesh/a.ts","number":10,"unit":"s","why":""}, which is no row: say its name, where, number, unit and why`,
+			'data/clocks/torn.json holds "{ \\"name\\": ", which is no row: say its name, where, number, unit and why',
+			`lib/mesh/a.ts WAITS_MS is named like a clock and has no row: add the file ${at} saying its name, where, number, unit and why`,
+		]);
+		expect(
+			clockFaults(
+				{ version: 1, rows: [row(10)] },
+				[],
+				code,
+				new Map([[at, row(10)]]),
+			),
+			"a clock said in the old table and in a file is said once too often",
+		).toEqual([
+			`lib/mesh/a.ts WAITS_MS has a row in data/clocks.json and another in ${at}: a clock has one row, so take one of the two out`,
+		]);
+		expect(
+			clockFaults({ version: 1, rows: [row(10)] }, [], code),
+			"a row the old table still holds stands as it did",
+		).toEqual([]);
 	});
 
 	it("takes a line that names one constant by its folder, and no more than one", () => {
@@ -547,7 +657,7 @@ describe("the package's clocks, paces and bounds", () => {
 			clockFaults(EMPTY, [], planted({ "scripts/a.bash": "WAIT_MS=500\n" })),
 			"a script's constant named like a clock wants its row as any other does",
 		).toEqual([
-			"scripts/a.bash WAIT_MS is named like a clock and has no row: add one to data/clocks.json saying its number, unit and why",
+			"scripts/a.bash WAIT_MS is named like a clock and has no row: add the file data/clocks/scripts+a.bash+WAIT_MS.json saying its name, where, number, unit and why",
 		]);
 	});
 
@@ -606,8 +716,11 @@ describe("the package's clocks, paces and bounds", () => {
 	it("says each of its clocks in the table, or lists it as waiting", () => {
 		const table: unknown = JSON.parse(readFileSync(TABLE, "utf8"));
 		expect(
-			[...tree.faults, ...clockFaults(table, waitingLines(), tree.said)],
-			"each line says what to do; a row is { name, where, number, unit, why } in data/clocks.json",
+			[
+				...tree.faults,
+				...clockFaults(table, waitingLines(), tree.said, rowFiles()),
+			],
+			"each line says what to do; a row is { name, where, number, unit, why } in a file of its own under data/clocks/",
 		).toEqual([]);
 	});
 });
