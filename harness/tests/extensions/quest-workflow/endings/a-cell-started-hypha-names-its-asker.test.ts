@@ -1,7 +1,7 @@
 /**
  * The first hypha a session makes names the cell that asked the
- * session's start as its asker, where its node says a cell alone
- * asked it.
+ * session's start as its asker, where its node says a cell asked it
+ * and may not say the person did.
  *
  * A hypha that names no asker is read as the person's, and one of
  * theirs closes with something open only on their word. A session a
@@ -15,7 +15,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askedAloneAtBirth } from "../../../../extensions/quest-workflow/sessions/asked-alone-at-birth.ts";
+import { cellAskedAtBirth } from "../../../../extensions/quest-workflow/sessions/cell-asked-at-birth.ts";
 import { installHost } from "../../../../lib/core/session/index.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
@@ -59,13 +59,13 @@ const askerIn = (path: string) =>
 /** The words a start hands a session, which are whoever started pi's. */
 const STARTED_WITH = "You are started for one small head.";
 
-aHomeEachCase("asked-alone-");
+aHomeEachCase("cell-asked-");
 useStandInNode();
 
 let root: string;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "asked-alone-hyphae-"));
+	root = mkdtempSync(join(tmpdir(), "cell-asked-hyphae-"));
 	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
 });
 
@@ -97,7 +97,7 @@ const session = (lines: readonly string[] = [STARTED_WITH]) => {
 const asks = (heard: Awaited<ReturnType<typeof node>>) =>
 	heard.connections.length;
 
-describe("the first hypha made by a session a cell alone started", () => {
+describe("the first hypha made by a session a cell started", () => {
 	it("names that cell as its asker", async () => {
 		await node(() => [cellAsked()]);
 
@@ -106,12 +106,31 @@ describe("the first hypha made by a session a cell alone started", () => {
 		expect(askerIn(readme)).toBe("CELL42");
 	});
 
-	it("names it by the address of its session where the cell has no hypha's", async () => {
+	it("names it by the address of its session where the cell has no hypha's, in the letters a presence goes by", async () => {
 		await node(() => [cellAsked("7f3a9c2e")]);
 
 		const readme = await session().makes("Calm Water");
 
-		expect(askerIn(readme)).toBe("7f3a9c2e");
+		expect(askerIn(readme)).toBe("7F3A9C2E");
+	});
+
+	// Behind says whose voice a post may carry, not who asked for the
+	// work: the cell that asked holds its delivery on its own hypha.
+	it("names the cell also where it said the person was behind it", async () => {
+		await node(() => [cellAsked("CELL42", { behind: true })]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
+	});
+
+	it("names the cell where the node that counted the start says a cell asked it", async () => {
+		const asked = { ...PERSONS, by: { cell: "CELL42" } };
+		await node(() => [cellAsked("CELL42", { asked })]);
+
+		const readme = await session().makes("Calm Water");
+
+		expect(askerIn(readme)).toBe("CELL42");
 	});
 
 	it("concludes on the session's word with an item of its plan unchecked, and raises no row", async () => {
@@ -164,8 +183,16 @@ describe("a hypha made where the person may have asked for it", () => {
 	it.each([
 		["the person asked the start", cellAsked("CELL42", { asked: PERSONS })],
 		[
-			"the asking cell said the person was behind it",
-			cellAsked("CELL42", { behind: true }),
+			"the person asked a start nobody attends",
+			cellAsked("CELL42", { asked: PERSONS, unattended: true }),
+		],
+		[
+			"the person asked the start, in words it can't read whole",
+			cellAsked("CELL42", { asked: { by: "person", surface: "a new one" } }),
+		],
+		[
+			"who asked the start, in a shape it can't read",
+			cellAsked("CELL42", { asked: "someone", unattended: true }),
 		],
 		["the start was counted toward nobody", NOBODYS],
 		["it refuses the ask", '{"Err":"not an ask of the worker socket"}'],
@@ -215,7 +242,7 @@ describe("a hypha made where the person may have asked for it", () => {
 		const leave = installHost({} as Parameters<typeof installHost>[0]);
 
 		try {
-			expect(await askedAloneAtBirth()).toBeUndefined();
+			expect(await cellAskedAtBirth()).toBeUndefined();
 			expect(asks(heard)).toBe(0);
 		} finally {
 			leave();

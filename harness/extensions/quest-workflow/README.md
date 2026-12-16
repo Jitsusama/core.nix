@@ -974,12 +974,15 @@ while it waits its turn leaves without running.
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
   else the address of the quest that session is on, else the
-  cell its node says asked the session's start with nobody behind
-  it (`sessions/asked-alone-at-birth.ts`), else nothing. The cell
-  is named by its hypha's address, or by its session's own where
-  it has no hypha: that one ends with its session, and reads as
-  an asker that ended once the session's presence names its end
-  (`lib/mesh/own-flow.ts`).
+  cell its node says asked the session's start
+  (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
+  named also where it said the person was behind it, which says
+  whose voice a post may carry and not who asked for the work,
+  and never where the node may say the person asked the start.
+  It is named by its hypha's address, or by its session's own
+  where it has no hypha: that one ends with its session, and
+  reads as an asker that ended once the session's presence names
+  its end (`lib/mesh/own-flow.ts`).
   A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its

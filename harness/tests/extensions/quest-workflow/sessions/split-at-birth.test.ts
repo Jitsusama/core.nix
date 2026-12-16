@@ -103,7 +103,7 @@ describe("a quest made by a session a cell started", () => {
 
 		expect(splitFromIn(readme)).toBe("CELL42");
 		// Asked twice, each on a connection of its own: of the cell it
-		// split from, and of who asked for it (asked-alone-at-birth.ts).
+		// split from, and of who asked for it (cell-asked-at-birth.ts).
 		expect(heard.connections.map((on) => on.said)).toEqual([
 			[{ StartedOwn: {} }],
 			[{ StartedOwn: {} }],
