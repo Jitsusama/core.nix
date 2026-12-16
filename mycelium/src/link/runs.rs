@@ -233,10 +233,11 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
-    use crate::placement::Work;
+    use crate::placement::{Need, Work};
 
     // Followup 535: the asker reads a run's refusal as its own node's, so
-    // the room's must say it was the room's.
+    // the room's must say it was the room's. The end that hands a run
+    // on pins it to its machine, so it goes to the node as it came.
     #[tokio::test]
     async fn a_run_its_node_refuses_names_the_machine_that_refused() {
         let dir = tempfile::tempdir().expect("a temporary folder");
@@ -256,7 +257,7 @@ mod tests {
             asked
         });
         let work = Work {
-            needs: Vec::new(),
+            needs: vec![Need::Machine("osprey".to_owned())],
             prefers: Vec::new(),
             tolerates: Vec::new(),
             may_wait: false,
@@ -283,7 +284,7 @@ mod tests {
         let asked = refusing.await.expect("the node answers");
         assert!(
             asked.is_ok_and(|line| line.is_some_and(|line| line.contains("\"osprey\""))),
-            "the run is pinned to the machine it was asked of"
+            "the run goes to the node pinned to the machine it was asked of"
         );
         let Ok(RunSaid::Ran(7, Ran::Failed(why))) = said.try_recv() else {
             panic!("the refusal is said as the run's end");
