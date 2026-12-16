@@ -7,8 +7,10 @@
  * rewrites, the always-on context each repository pays for, the tools
  * that failed most and how much of the quest files sessions read. Then
  * come the turns that made one tool call, a row a day for the week,
- * each tool declared against whether it was called that day, and what
- * each line said into the void cost to route. Its
+ * each tool declared against whether it was called that day, what
+ * each line said into the void cost to route, and what each quest
+ * spent in seven days against what it landed that is live
+ * (missions.ts). Its
  * sensor counts the refusals, guard blocks and habits that recurred
  * over the last seven days, day by day, so a harness change shows as
  * a bend in the days after it lands rather than a week later. A
@@ -55,6 +57,7 @@ import {
 import { stateDir } from "../lib/internal/paths.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
+import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
@@ -132,6 +135,7 @@ export async function measure(opts: {
 	let oneCall: string;
 	let declared: string;
 	let theVoid: string;
+	let missions: string;
 	let start: number;
 	let from: string;
 	let to: string;
@@ -146,6 +150,7 @@ export async function measure(opts: {
 		oneCall = formatOneCall(await oneCallTurns(query, opts.now));
 		declared = formatDeclaredCalled(await declaredCalled(query, opts.now));
 		theVoid = formatVoidCost(await voidCost(voidDay, query, opts.now));
+		missions = await missionsSection(query, opts.now, opts.top ?? 12);
 		start = Date.parse(input.period.from);
 		from = input.period.from.slice(0, 10);
 		to = input.period.to.slice(0, 10);
@@ -178,6 +183,8 @@ export async function measure(opts: {
 		declared.trimEnd(),
 		"",
 		theVoid.trimEnd(),
+		"",
+		missions.trimEnd(),
 		"",
 		sensed.trimEnd(),
 		"",
