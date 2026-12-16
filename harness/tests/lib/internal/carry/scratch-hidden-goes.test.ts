@@ -130,6 +130,29 @@ describe("a hidden name below a scratch's top, for a machine that lays it", () =
 		]);
 	});
 
+	it("is taken out of a folder left by a list that names it, and laid where it lands", async () => {
+		const at = places();
+		wrote(at.scratch, "KEEP", "target/.cargo/config.toml\n.hidden\n");
+		wrote(at.scratch, "target/.cargo/config.toml", "[build]\n");
+		wrote(at.scratch, "target/debug/app", "the binary\n");
+		wrote(at.scratch, ".hidden", "unseen\n");
+
+		expect(await packed(at)).toMatchObject({
+			files: 2,
+			stayed: [
+				{ path: ".hidden", ...HIDDEN },
+				{ path: "target/", why: "build output", needed: false },
+			],
+			stayedNeeded: 1,
+		});
+		expect(pathsIn(at)).toEqual(["KEEP", "target/.cargo/config.toml"]);
+		const { laid, there } = laidElsewhere(at);
+		expect(laid).toMatchObject({ laid: true, files: 2, stayed: [] });
+		expect(
+			readFileSync(join(there.scratch, "target/.cargo/config.toml"), "utf8"),
+		).toBe("[build]\n");
+	});
+
 	it("stays right in the quest's folder apart, and goes below it", async () => {
 		const at = places();
 		const apart = join(at.into, "cache", "QEST-20261216-HIDDEN");
@@ -165,33 +188,36 @@ describe("a hidden name that stays wherever it lies", () => {
 		["lab/home/.kube/config", "lab/home/.kube/"],
 		["lab/home/.gnupg/pubring.kbx", "lab/home/.gnupg/"],
 		["lab/home/.azure/accessTokens.json", "lab/home/.azure/"],
-	])("%s, named for a sign-in, is not packed and not laid", async (file, named) => {
-		const at = places();
-		wrote(at.scratch, file, "what signs in\n");
-		wrote(at.scratch, "lab/.gitignore", "out/\n");
+	])(
+		"%s, named for a sign-in, is not packed and not laid",
+		async (file, named) => {
+			const at = places();
+			wrote(at.scratch, file, "what signs in\n");
+			wrote(at.scratch, "lab/.gitignore", "out/\n");
 
-		expect(await packed(at)).toMatchObject({
-			files: 1,
-			stayed: [{ path: named, ...SECRET }],
-			stayedNeeded: 1,
-		});
-		expect(pathsIn(at).filter((path) => /(^|\/)\./.test(path))).toEqual([
-			"lab/.gitignore",
-		]);
+			expect(await packed(at)).toMatchObject({
+				files: 1,
+				stayed: [{ path: named, ...SECRET }],
+				stayedNeeded: 1,
+			});
+			expect(pathsIn(at).filter((path) => /(^|\/)\./.test(path))).toEqual([
+				"lab/.gitignore",
+			]);
 
-		const there = places("there");
-		const archive = archiveOf(join(there.into, NAME), [
-			{ path: "first.md", holds: "1\n" },
-			{ path: file, holds: "what signs in\n" },
-		]);
-		expect(
-			layScratch({ archive, scratch: there.scratch, now: NOW }),
-		).toMatchObject({
-			laid: false,
-			files: 1,
-			stayed: [{ why: expect.stringMatching(/named for a secret/) }],
-		});
-	});
+			const there = places("there");
+			const archive = archiveOf(join(there.into, NAME), [
+				{ path: "first.md", holds: "1\n" },
+				{ path: file, holds: "what signs in\n" },
+			]);
+			expect(
+				layScratch({ archive, scratch: there.scratch, now: NOW }),
+			).toMatchObject({
+				laid: false,
+				files: 1,
+				stayed: [{ why: expect.stringMatching(/named for a secret/) }],
+			});
+		},
+	);
 
 	it.each([
 		["git's own folder", "lab/.git/hooks/post-merge"],
@@ -200,22 +226,25 @@ describe("a hidden name that stays wherever it lies", () => {
 		["git's folder as a Mac's disk reads it", "lab/.g\u200cit/config"],
 		["git's folder as a disk that drops a last dot reads it", "lab/.git./x"],
 		["right in the scratch", ".gitignore"],
-	])("an archive's path under %s is not laid, nor anything after it", (_, path) => {
-		const there = places("there");
-		const archive = archiveOf(join(there.into, NAME), [
-			{ path: "first.md", holds: "1\n" },
-			{ path, holds: "run me\n" },
-			{ path: "after.md", holds: "2\n" },
-		]);
+	])(
+		"an archive's path under %s is not laid, nor anything after it",
+		(_, path) => {
+			const there = places("there");
+			const archive = archiveOf(join(there.into, NAME), [
+				{ path: "first.md", holds: "1\n" },
+				{ path, holds: "run me\n" },
+				{ path: "after.md", holds: "2\n" },
+			]);
 
-		expect(
-			layScratch({ archive, scratch: there.scratch, now: NOW }),
-		).toMatchObject({
-			laid: false,
-			files: 1,
-			stayed: [{ why: expect.stringMatching(/a hidden name/) }],
-		});
-	});
+			expect(
+				layScratch({ archive, scratch: there.scratch, now: NOW }),
+			).toMatchObject({
+				laid: false,
+				files: 1,
+				stayed: [{ why: expect.stringMatching(/a hidden name/) }],
+			});
+		},
+	);
 
 	it("stays as git's own where a walk meets it spelled another way, with all it holds", async () => {
 		const at = places();
