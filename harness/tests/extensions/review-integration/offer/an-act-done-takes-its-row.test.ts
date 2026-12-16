@@ -2,76 +2,61 @@
  * An act that goes through takes down the row that asked for it.
  *
  * On 16 December an edit of a change's description was held for
- * Joel's word because the change's host failed to say who was signed
- * in. A later edit went through as his own, and the row stood on for
- * an hour, asking his yes for an act already done: nothing lowered
- * it, and its session had no call that did. A row is kept through a
- * start of its session too, so it would have come back at each one.
+ * Joel's word because the change did not read as his own. A later
+ * edit went through as his own, and the row stood on for an hour,
+ * asking his yes for an act already done: nothing lowered it, and
+ * its session had no call that did. A row is kept through a start of
+ * its session too, so it would have come back at each one. Here the
+ * change is one another account of his wrote, held until his list of
+ * accounts names it.
  */
 
-import { describe, expect, it } from "vitest";
-import { answered, link } from "../../support/asked-review.ts";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+import { packageConfigPath } from "../../../../lib/internal/paths.ts";
+import { session } from "../../support/asked-review.ts";
 import {
 	aHomeEachCase,
 	processEnds,
 	rowsHeard,
 } from "../../support/held-rows.ts";
-import {
-	activate,
-	type ExecAnswers,
-	HEADLESS,
-	toolNamed,
-} from "../../support/review-extension.ts";
+import { HEADLESS } from "../../support/review-extension.ts";
 
 aHomeEachCase("act-done-");
+afterEach(() => rmSync(packageConfigPath(), { force: true }));
 
-const WONT_SAY = { code: 1, stderr: "gh: Service Unavailable (HTTP 503)" };
-const SAYS_JOEL = { stdout: JSON.stringify({ login: "joel", name: "Joel" }) };
-
-/** The person's own open change `pull`, as its host answers it. */
-const own = (pull: number): ExecAnswers =>
-	Object.fromEntries(
-		Object.entries(answered(pull)).map(([at, read]) => [
-			at,
-			{ stdout: read.stdout.replace('"login":"morgan"', '"login":"joel"') },
-		]),
+/** List morgan as an account of the person's own, as they would. */
+const listsMorgan = () => {
+	mkdirSync(dirname(packageConfigPath()), { recursive: true });
+	writeFileSync(
+		packageConfigPath(),
+		JSON.stringify({ sections: { review: { posting: { own: ["morgan"] } } } }),
 	);
+};
 
 /**
- * A started session over the person's own change `pull`, with no
- * window, whose host says who is signed in as `who` answers, which a
- * case may change; and the row it says.
+ * A started session with no window over morgan's change `pull`, and
+ * the row it says.
  */
-const over = async (pull: number, who: object) => {
-	const answers: ExecAnswers = { ...own(pull), "api user": who };
-	const stub = activate(answers);
+const over = async (pull: number) => {
+	const made = session([pull]);
 	const { row } = rowsHeard();
-	await stub.lifecycle.get("session_start")?.(
+	await made.stub.lifecycle.get("session_start")?.(
 		{ type: "session_start", reason: "startup" },
 		HEADLESS,
 	);
-	const offer = async (action: string) => {
-		const answer = (await toolNamed(stub, "review_offer").execute(
-			"x",
-			{ change: link(pull), action },
-			undefined,
-			undefined,
-			HEADLESS,
-		)) as { content: { text: string }[] };
-		return answer.content.map((part) => part.text).join("\n");
-	};
-	const hostSays = (now: object) => {
-		answers["api user"] = now;
-	};
-	return { offer, row, hostSays };
+	const offer = (action: string) =>
+		made.call("review_offer", pull, { action }, HEADLESS);
+	return { offer, row };
 };
 
 describe("a row held for the person's word, once its act goes through", () => {
 	it("is taken down, since it asks a yes for an act done", async () => {
-		const { offer, row, hostSays } = await over(71, WONT_SAY);
+		const { offer, row } = await over(71);
 		await offer("close");
 		const held = row()?.said;
-		hostSays(SAYS_JOEL);
+		listsMorgan();
 
 		const done = await offer("close");
 
@@ -81,22 +66,22 @@ describe("a row held for the person's word, once its act goes through", () => {
 	});
 
 	it("is raised by no start after it", async () => {
-		const first = await over(72, WONT_SAY);
+		const first = await over(72);
 		await first.offer("close");
-		first.hostSays(SAYS_JOEL);
+		listsMorgan();
 		await first.offer("close");
 		processEnds();
 
-		const { row } = await over(72, SAYS_JOEL);
+		const { row } = await over(72);
 
 		expect(row(), "a start raised it again").toBeUndefined();
 	});
 
 	it("leaves standing the row of another act on the change", async () => {
-		const { offer, row, hostSays } = await over(73, WONT_SAY);
+		const { offer, row } = await over(73);
 		await offer("merge");
 		await offer("close");
-		hostSays(SAYS_JOEL);
+		listsMorgan();
 
 		await offer("close");
 
