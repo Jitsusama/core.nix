@@ -68,7 +68,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
-| `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
+| `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)) |
@@ -715,11 +715,14 @@ characters; the `ask` it may be answered by, in the harness's names:
 `choices`, 16 at most, each a `value` of at most 200 characters and,
 where it says them, a `label` and a `description`, each cut to 200,
 and what picking it bids of a post in the person's name, a `bid` of
-exactly a `change`, held as a bidding's is, and a `mode`, `post`,
+exactly a `change`, held as a bidding's is, a `mode`, `post`,
 `show` or `decline` ([Biddings](the-socket/biddings.md#biddings)),
+and, where the choice is offered on one, the `showing` a pick bids
+on, 64 lowercase hex letters as a bidding's is,
 kept whole or left out with its choice standing, which the node
 carries and bids nothing by (from 16 December 2026; a node from
-before leaves it out);
+before leaves it out, and one from before `showing` leaves out a
+`bid` that names one);
 then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says

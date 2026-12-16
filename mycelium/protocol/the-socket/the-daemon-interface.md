@@ -354,9 +354,10 @@ is lost under another. One that can't be opened, or moved, is left
 as it is and never written, so what forms is kept only while the
 node runs. The `bidding` kind holds each bidding standing
 ([Biddings](biddings.md#biddings)), keyed by its change and its
-person as one JSON list's text: the bidding's six fields, heard at
-its `at`. A reader finds a change's by its `change` and `person`
-fields and parses no key. The `arrangement` kind holds each
+person as one JSON list's text: the bidding's six fields and its
+`showing` where it names one, heard at its `at`. A reader finds a
+change's by its `change` and `person` fields and parses no key. The
+`arrangement` kind holds each
 arrangement kept, ended ones among them
 ([Arrangements](arrangements.md#arrangements)), keyed by its person
 and its host, author and repository in small ASCII letters as one
