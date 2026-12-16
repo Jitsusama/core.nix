@@ -268,11 +268,13 @@ fn landed(checkout: &str, commit: &str) -> Done {
 
 /// One PUT by curl, its config (URL included) on curl's stdin, and the
 /// status it was answered with. What curl says on failing is kept back,
-/// since it can quote the URL.
+/// since it can quote the URL. Its first word has curl read no file of
+/// the account's own, whose lines could trace the URL to a file or send
+/// it by a proxy.
 fn put(config: &str) -> Result<u16, Failure> {
     let curl = program("GCP_IMAGE_CURL", "curl");
     let mut running = Command::new(&curl)
-        .args(["--config", "-"])
+        .args(["-q", "--config", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

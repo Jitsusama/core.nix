@@ -1,12 +1,22 @@
 # The checks of gcp-image, which checks.nix gathers with every other
 # folder's; its opening comment says what each kind of check proves.
 {
+  bareNixos,
+  holds,
+  lib,
   onLinux,
   passesClippy,
   pkgs,
+  self,
   ...
 }:
 let
+  # What the output a repository built on core reads gives of a machine
+  # built as a Compute Engine image, nixpkgs' own.
+  published = self.lib.gcpImagePublished {
+    machine = bareNixos [ ./as-compute-image.nix ];
+    prefix = "made-gcp-machine-node-";
+  };
   built = pkgs.callPackage ./program.nix {
     prefix = "made-gcp-machine-node-";
     landedAs = "landed";
@@ -47,6 +57,22 @@ onLinux {
         ${pkgs.lib.getExe pkgs.bash} ${./the-image-hashes-are-of-its-one-tarball.sh} ${./image-hashes.sh}
         touch $out
       '';
+
+  # What core.lib.gcpImagePublished gives of a machine is what gcp-image
+  # takes: a name of the prefix and twelve of the image's build's own
+  # letters, and one line of that name, the image's build and its hashes'
+  # build, as plain words that bring no build with them.
+  a-published-gcp-image-is-named-by-its-build =
+    holds "a-published-gcp-image-is-named-by-its-build"
+      "core.lib.gcpImagePublished names an image ${published.name} and publishes ${published.publish}, not the prefix with twelve letters of the image's build, then that build and its hashes' build as plain words"
+      (
+        builtins.match "made-gcp-machine-node-[0-9a-z]{12}" published.name != null
+        && lib.hasInfix (lib.removePrefix "made-gcp-machine-node-" published.name) published.image.drvPath
+        && builtins.getContext published.publish == { }
+        &&
+          published.publish
+          == builtins.unsafeDiscardStringContext "${published.name} ${published.image.drvPath} ${published.hashes.drvPath}"
+      );
 
   # gcp-image as program.nix builds it knows its prefix and its log's
   # field: a sign of a name under another prefix is refused by name,
