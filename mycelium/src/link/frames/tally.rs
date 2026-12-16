@@ -225,7 +225,8 @@ impl Tally {
     /// links: every quest either names keeps its name, since a sum is
     /// read once and never kept. A quest one of them counts among its
     /// `others` stays there, so a sum's figure for a quest is short by
-    /// what the links that don't name it shared of it.
+    /// what the links that don't name it shared of it. What a link
+    /// received is its own, and a sum says none of it.
     pub fn add(&mut self, other: &Self) {
         for (kind, count) in &other.kinds {
             add(&mut self.kinds, kind, *count);
@@ -242,10 +243,9 @@ impl Tally {
             *summed = summed.and(*shared);
         }
         self.others = self.others.and(other.others);
-        // Those that counted it, summed: none only where neither did.
-        let both = self.received.unwrap_or(0);
-        let both = both.saturating_add(other.received.unwrap_or(0));
-        self.received = self.received.or(other.received).map(|_| both);
+        // A sum says none received: nothing reads one, and a node
+        // sums its own links', leaving it out where one counts none.
+        self.received = None;
     }
 
     /// Every kind's count together.
