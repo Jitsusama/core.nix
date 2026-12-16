@@ -180,11 +180,23 @@ describe("a line nothing claims", () => {
 		expect(dayFile()).toBe("- 14:05 weather has no drawer → ?\n");
 	});
 
-	it("is sent to nobody", async () => {
+	it("is sent to nobody, and kept with his words until its cell starts", async () => {
 		await say("weather has no drawer");
 
 		expect(sent).toEqual([]);
-		expect(events()).toEqual([]);
+		expect(events()).toEqual([
+			{
+				line: KEY,
+				event: "unheld",
+				tried: ["the words alone"],
+				near: [],
+				at: "14:05",
+				words: "weather has no drawer",
+				since: AT,
+				ms: 400,
+				by: "line",
+			},
+		]);
 	});
 
 	it("says the cells found near it by a guess, and sends them nothing", async () => {
@@ -269,7 +281,7 @@ describe("a cell started for a line", () => {
 			who: "Oars counted",
 			ms: 6200,
 		});
-		expect(events()).toEqual([
+		expect(events().slice(1)).toEqual([
 			{
 				line: KEY,
 				event: "spawned",
@@ -342,7 +354,7 @@ describe("a start that failed", () => {
 			line: KEY,
 			why: "no machine took it: say it again in a minute",
 		});
-		expect(events()[0]).toMatchObject({
+		expect(events()[1]).toMatchObject({
 			line: KEY,
 			event: "unstarted",
 			why: "no machine took it: say it again in a minute",

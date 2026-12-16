@@ -49,7 +49,13 @@ export interface Written {
 /** What the program writes of a line beside what the void's session did. */
 export interface EventOf {
 	readonly line: string;
-	readonly event: "routed" | "spawned" | "unstarted" | "replied" | "undone";
+	readonly event:
+		| "routed"
+		| "unheld"
+		| "spawned"
+		| "unstarted"
+		| "replied"
+		| "undone";
 	readonly at: string;
 	readonly [field: string]: unknown;
 }

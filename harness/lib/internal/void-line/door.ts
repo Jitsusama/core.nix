@@ -182,6 +182,30 @@ function waited(
 	return { since, ms: Math.max(0, door.now() - since), by: "line" };
 }
 
+/**
+ * A line no live cell claims, kept as such with his words, so the
+ * record holds it from his Return though its cell is still to start.
+ */
+function unheld(
+	door: Door,
+	line: { key: string; words: string; at: number },
+	found: Claimed,
+): Answer {
+	const near = found.near ?? [];
+	keep(door.dir, {
+		line: line.key,
+		event: "unheld",
+		tried: found.tried,
+		near,
+		at: timeOf(new Date(door.now())),
+		words: line.words,
+		...waited(door, line.at),
+	});
+	return {
+		void: { went: "unheld", line: line.key, tried: found.tried, near },
+	};
+}
+
 async function say(
 	said: { text: string; at: number; hears: string },
 	door: Door,
@@ -199,14 +223,11 @@ async function say(
 		// Words holding a carried line's own marks are never carried, since
 		// a reader would see the frame close early: they start a cell,
 		// which is handed them whole with no frame.
-		return {
-			void: {
-				went: "unheld",
-				line: kept.key,
-				tried: ["nothing, since the words hold a carried line's own marks"],
-				near: [],
-			},
-		};
+		return unheld(
+			door,
+			{ key: kept.key, words, at: said.at },
+			{ tried: ["nothing, since the words hold a carried line's own marks"] },
+		);
 	}
 	let found: Claimed;
 	try {
@@ -218,14 +239,7 @@ async function say(
 	}
 	const { claim } = found;
 	if (claim === undefined) {
-		return {
-			void: {
-				went: "unheld",
-				line: kept.key,
-				tried: found.tried,
-				near: found.near ?? [],
-			},
-		};
+		return unheld(door, { key: kept.key, words, at: said.at }, found);
 	}
 	let sent: Sent;
 	try {
