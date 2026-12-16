@@ -109,7 +109,7 @@ function unseen(why: string): string {
 
 /** What a refusal that gave no why is told to do, since none else says. */
 const NO_WHY_GIVEN =
-	" Tell your orchestrator, as a finding, that a secret ask was refused with no reason given.";
+	" Send as a finding to need (mesh_send to: need, about: secret asks) that a secret ask was refused with no reason given.";
 
 /** A refusal a session holds itself to: what was asked, and when. */
 interface NoKept {

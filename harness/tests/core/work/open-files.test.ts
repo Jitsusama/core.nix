@@ -99,6 +99,28 @@ describe("what lsof lists for the sweep", () => {
 		});
 	});
 
+	it("can't say when the listing spells the asker's own folder another way than the asker does", async () => {
+		const read = async (cwd: string | undefined) =>
+			listedOpenFiles(answering({ stdout: WHOLE, stderr: "" }), {
+				...LISTER,
+				cwd,
+			});
+
+		// A tree is matched to the listing by spelling, so a listing that
+		// spells even the asker's folder differently proves nothing free.
+		expect({
+			same: await read("/Users/joel"),
+			otherCase: await read("/users/joel"),
+			escaped: await read("/Users/joël"),
+			unknown: await read(undefined),
+		}).toEqual({
+			same: WHOLE,
+			otherCase: undefined,
+			escaped: undefined,
+			unknown: WHOLE,
+		});
+	});
+
 	it("can't say when a listing that ended well warned, was empty or left out the asker", async () => {
 		const answers = {
 			warned: { stdout: WHOLE, stderr: "lsof: WARNING: can't stat()\n" },
