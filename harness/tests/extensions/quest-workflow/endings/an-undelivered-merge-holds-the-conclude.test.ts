@@ -65,15 +65,16 @@ const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
  * main at `mergedAt`, numbered from 51.
  */
 const quest = async (mergedAt: number, shown = true, changes = 1) => {
-	const { state, ctx, act, row } = theirSession(
+	const { state, ctx, act, row, picks } = theirSession(
 		place.root(),
 		["make it so"],
 		shown,
 	);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
+	const kept = ownChangesBeside(stateDir("looks"));
 	for (let number = 51; number < 51 + changes; number += 1) {
-		keepStanding(ownChangesBeside(stateDir("looks")), id, pull(number), {
+		keepStanding(kept, id, pull(number), {
 			state: "merged",
 			mergedAt,
 			onTrunk: true,
@@ -86,16 +87,13 @@ const quest = async (mergedAt: number, shown = true, changes = 1) => {
 		act({ action: "conclude", id, ...(reason ? { reason } : {}) });
 	const retires = () =>
 		act({ action: "retire", id, reason: "no longer wanted" });
-	/** Give it a plan whose work is `items`, and answer how to write it anew. */
-	const plans = async (...items: string[]) => {
-		await act({ action: "think", kind: "plan", note: "scope" });
-		await act({ action: "draft", title: "The plan" });
-		const path = state.documentPath ?? "";
-		const write = (...lines: string[]) =>
-			writeFileSync(path, `# The plan\n\n## Work\n${lines.join("\n")}\n`);
-		write(...items);
-		return write;
-	};
+	/**
+	 * Keep that it proposed the widgets' change 70, last read on its
+	 * host as `stood`: one read open holds the conclude beside the
+	 * merge, since nothing here answers for its host.
+	 */
+	const proposed = (stood: "open" | "closed") =>
+		keepStanding(kept, id, pull(70), { state: stood, readAt: NOON });
 	/** Have its record say a cell asked for it, and not the person. */
 	const becomesACells = () => {
 		const readme = join(state.questDir ?? "", "README.md");
@@ -104,10 +102,19 @@ const quest = async (mergedAt: number, shown = true, changes = 1) => {
 			readFileSync(readme, "utf8").replace(/^asker: .*$/mu, "asker: K7RNQD"),
 		);
 	};
-	return { state, ctx, concludes, retires, plans, becomesACells, row };
+	return {
+		state,
+		ctx,
+		concludes,
+		retires,
+		proposed,
+		becomesACells,
+		row,
+		picks,
+	};
 };
 
-describe("concluding a hypha of theirs where a merge not on their machine is all that is open", () => {
+describe("concluding a hypha of theirs that merged a change, with nothing else open", () => {
 	it("is refused to its session alone, naming the change and the machine, though it gives a reason", async () => {
 		await kestrelHolds(NOON - 5 * MINUTE);
 		const { state, concludes, row } = await quest(NOON - MINUTE);
@@ -121,7 +128,7 @@ describe("concluding a hypha of theirs where a merge not on their machine is all
 			"No row is raised for the person and nothing is asked of them",
 		);
 		expect(held).toContain(
-			"conclude by the same call once each change is on every machine named with it, which needs no word of theirs",
+			"conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.",
 		);
 		expect(held, "it was told a reason would ask them").not.toContain("reason");
 		expect(row(), "a row was raised over a merge").toBeUndefined();
@@ -152,22 +159,17 @@ describe("concluding a hypha of theirs where a merge not on their machine is all
 		);
 	});
 
-	it("concludes on a yes they type in its window, with no row raised", async () => {
+	it("is not taken by a yes they type in its window, which was asked nothing", async () => {
 		await kestrelHolds(NOON - 5 * MINUTE);
-		const { state, ctx, concludes, row } = await quest(NOON - MINUTE);
+		const { state, ctx, concludes } = await quest(NOON - MINUTE);
 		(ctx as { hasUI: boolean }).hasUI = true;
-		await concludes();
+		expect(await concludes()).toMatchObject({ ok: false });
+		const typed = { text: "yes", at: Date.now() };
 
-		answerWanted(
-			ctx,
-			true,
-			{ text: "yes, conclude it", at: Date.now() },
-			false,
-		);
+		answerWanted(ctx, true, typed, false);
 
-		expect(await concludes()).toMatchObject({ ok: true });
-		expect(state.questStatus).toBe("concluded");
-		expect(row(), "a row was raised over a merge").toBeUndefined();
+		expect(await concludes()).toMatchObject({ ok: false });
+		expect(state.questStatus).toBe("active");
 	});
 
 	it("concludes on no word of theirs once their machine's build holds the merge", async () => {
@@ -197,14 +199,14 @@ describe("concluding a hypha of theirs where a merge not on their machine is all
 describe("concluding a hypha of theirs with more open than its merge", () => {
 	it("is held on a row where it gives a reason, which says both", async () => {
 		await kestrelHolds(NOON - 5 * MINUTE);
-		const { state, concludes, plans, row } = await quest(NOON - MINUTE);
-		await plans("- [ ] open item");
+		const { state, concludes, proposed, row } = await quest(NOON - MINUTE);
+		proposed("open");
 
 		const held = refusal(await concludes());
 
 		expect(held).toContain("The conclude is held on a row in their launcher");
 		expect(row()?.asked).toContain(
-			`with 1 item of its plan unchecked and 1 change merged and not yet on kestrel (widgets#51); its session says: ${WHY}.`,
+			`with 1 change it proposed whose host gave no answer (widgets#70) and 1 change merged and not yet on kestrel (widgets#51); its session says: ${WHY}.`,
 		);
 		expect(state.questStatus).toBe("active");
 	});
@@ -213,11 +215,11 @@ describe("concluding a hypha of theirs with more open than its merge", () => {
 describe("a row that stands from before, over a hypha of theirs", () => {
 	it("is lowered by a conclude that finds its merge alone still open", async () => {
 		await kestrelHolds(NOON - 5 * MINUTE);
-		const { state, concludes, plans, row } = await quest(NOON - MINUTE);
-		const write = await plans("- [ ] open item");
+		const { state, concludes, proposed, row } = await quest(NOON - MINUTE);
+		proposed("open");
 		await concludes();
 		expect(row(), "no row stood to be lowered").toBeDefined();
-		write("- [x] open item");
+		proposed("closed");
 
 		const held = refusal(await concludes());
 
@@ -238,11 +240,40 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(row(), "a retire's row stood on over a merge").toBeUndefined();
 	});
 
+	it("stays answered where they kept the hypha open, and is not raised again inside the half day", async () => {
+		await kestrelHolds(NOON - 5 * MINUTE);
+		const { concludes, proposed, row, picks } = await quest(NOON - MINUTE);
+		proposed("open");
+		await concludes();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		proposed("closed");
+		expect(refusal(await concludes())).toContain("all that is open of it is");
+		proposed("open");
+
+		const held = refusal(await concludes("it waits on a vendor"));
+
+		expect(held).toContain("Keep It Open");
+		expect(row(), "they were asked again inside the half day").toBeUndefined();
+	});
+
+	it("stays answered the same where they kept it open at a retire", async () => {
+		await kestrelHolds(NOON - 5 * MINUTE);
+		const { retires, concludes, row, picks } = await quest(NOON - MINUTE);
+		await retires();
+		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		expect(refusal(await concludes())).toContain("all that is open of it is");
+
+		const held = refusal(await retires());
+
+		expect(held).toContain("Keep It Open");
+		expect(row(), "they were asked again inside the half day").toBeUndefined();
+	});
+
 	it("is lowered by a conclude that goes on since a cell asked for the hypha", async () => {
-		const { state, concludes, plans, becomesACells, row } = await quest(
+		const { state, concludes, proposed, becomesACells, row } = await quest(
 			NOON - MINUTE,
 		);
-		await plans("- [ ] open item");
+		proposed("open");
 		await concludes();
 		expect(row(), "no row stood to be lowered").toBeDefined();
 		becomesACells();

@@ -971,9 +971,10 @@ while it waits its turn leaves without running.
   without, since no word of theirs puts a change on a machine,
   and five such rows rang on 16 December: the session alone is
   told each change and the machine it is not on, and that the
-  same call concludes the hypha once they are there. Such a
-  call lowers a row that stood from before, as does any seal
-  that goes on, a cell's hypha among them. A
+  same call concludes the hypha once they are there; no yes
+  typed in its window takes it. Such a call lowers a row that
+  stood from before, unless they answered it Keep It Open, as
+  does any seal that goes on, a cell's hypha among them. A
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,

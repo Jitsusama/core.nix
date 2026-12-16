@@ -66,9 +66,12 @@
  * never theirs: no word of theirs puts a change on a machine. So no
  * row is raised for it, with a reason or without; the session is told
  * each change and the machine it is not on, and that the same call
- * concludes the hypha once they are there. A row that stood from
- * before is lowered by such a call, as it is by any seal that goes
- * on, a cell's hypha among them.
+ * concludes the hypha once they are there. A yes typed in its window
+ * takes no such conclude either: the session is told to ask nothing,
+ * so a yes there would be their word for something else. A row that
+ * stood from before is lowered by such a call, unless they answered
+ * it by keeping the hypha open, which stays their answer; and by any
+ * seal that goes on, a cell's hypha among them.
  *
  * What this does not stop yet: a quest that a session closes by id
  * without having it loaded, as another session's sweep does.
@@ -390,9 +393,10 @@ export function saidWithSeal(
  * A conclude that gives no reason raises no row, and is told how
  * to ask for one. Where what it merged that is undelivered is all
  * that is open, no row is raised with a reason either: the session
- * is told each change and the machine it is not on. A seal that goes
- * on, and a conclude so told, lower each row of the hypha's that
- * stood from before.
+ * is told each change and the machine it is not on, and no yes typed
+ * in its window takes it. A seal that goes on, and a conclude so
+ * told, lower each row of the hypha's that stood from before, but a
+ * conclude so told leaves one they answered by keeping it open.
  */
 export function sealHeld(
 	state: QuestState,
@@ -421,6 +425,10 @@ export function sealHeld(
 	const beside = (whom: string) =>
 		action === "conclude" ? openOn(state, quest, whom, askedAt) : [];
 	const open = (whom: string) => [...beside(whom), ...notOnSaid(notOn)];
+	// Read once: whether anything is open beside what it merged that is
+	// undelivered, and so whether that is all that is.
+	const noneBeside = beside("the person").length === 0;
+	const mergeAlone = action === "conclude" && noneBeside && notOn.length > 0;
 	// The seal goes on, so a row raised while it was held goes, the
 	// other act's with it: the hypha closes on no word of theirs, and
 	// no row is left standing over one that is closed.
@@ -429,7 +437,7 @@ export function sealHeld(
 		dropWanted(session, other);
 		return undefined;
 	};
-	if (action === "conclude" && open("the person").length === 0) {
+	if (action === "conclude" && noneBeside && notOn.length === 0) {
 		return goesOn();
 	}
 	if (noPersonHere() || !wantsShown()) return goesOn();
@@ -447,27 +455,18 @@ export function sealHeld(
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
-	if (action === "conclude" && beside("the person").length === 0) {
+	if (mergeAlone) {
 		// All that is open is what it merged that is not on a machine of
-		// the person's, which no word of theirs delivers: no row is raised
-		// and nothing rings, and a row that stood from before goes. Where
-		// they answered such a row with a no, that stays their answer.
-		dropWanted(session, other);
-		if (!leftOnItsRow(session, key)) {
-			dropWanted(session, key);
-			// A yes they type where a window stands still takes it.
-			if (session.hasUI === true) {
-				noteWanted(
-					session,
-					key,
-					`concluding ${named}, with ${with_("you")}`,
-					Date.now(),
-				);
-			}
+		// the person's, which no word of theirs delivers: no row is raised,
+		// nothing rings and nothing is held for a yes typed in a window,
+		// and a row that stood from before goes. One they answered by
+		// keeping the hypha open is left: that stays their answer.
+		for (const act of [key, other]) {
+			if (!leftOnItsRow(session, act)) dropWanted(session, act);
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
 		return refuse(
-			`The person asked for ${named}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call once each change is on every machine named with it, which needs no word of theirs.`,
+			`The person asked for ${named}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
