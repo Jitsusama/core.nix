@@ -12,7 +12,9 @@
 //! sounds is then what it would have sounded were its card shown, so
 //! taking the card away takes no bell with it. Each is judged one of
 //! Joel's four kinds too, which For You's menus place it by: what it is,
-//! whatever of it was shown or sounded.
+//! whatever of it was shown or sounded. Long because nearly two thirds
+//! of it is its cases, a row for each sender, urgency and standing a
+//! notice is judged by, beside the one judging they hold to.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

@@ -418,8 +418,27 @@ mod tests {
             assert_eq!((kept.notice_kind, kept.read), (None, true), "{later}");
         }
         // The kinds stand in the order of how much each asks of him.
-        assert!(Kind::NoReaction < Kind::Interest && Kind::Interest < Kind::Important);
-        assert!(Kind::Important < Kind::Needs && None < Some(Kind::NoReaction));
+        let mut kinds = [
+            Kind::Needs,
+            Kind::NoReaction,
+            Kind::Important,
+            Kind::Interest,
+        ]
+        .map(Some);
+        kinds.sort();
+        let ordered = [
+            Kind::NoReaction,
+            Kind::Interest,
+            Kind::Important,
+            Kind::Needs,
+        ]
+        .map(Some);
+        assert_eq!(kinds, ordered, "the kinds' order");
+        assert_eq!(
+            None.max(Some(Kind::NoReaction)),
+            Some(Kind::NoReaction),
+            "none said"
+        );
     }
 
     fn hinted(cell: &str) -> Notice {
