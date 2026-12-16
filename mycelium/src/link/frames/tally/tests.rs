@@ -496,8 +496,16 @@ fn a_tally_counts_each_kinds_frames_and_bytes_and_their_whole() {
 const ENDS_WITHIN: Duration = Duration::from_secs(30);
 
 /// What a link run here reads of: each of its reads as written, one
-/// a read, and its end after the last.
-struct Reads(VecDeque<io::Result<Vec<u8>>>);
+/// a read, and after the last its end, or no more for as long as
+/// the link runs where it `stands`. A read that fails leaves its
+/// bytes in what it was given to fill, as a way that broke part of
+/// the way through a read may.
+struct Reads {
+    /// The reads to come.
+    reads: VecDeque<io::Result<Vec<u8>>>,
+    /// Whether the link stands once they are read, hearing no more.
+    stands: bool,
+}
 
 impl AsyncRead for Reads {
     fn poll_read(
@@ -505,16 +513,21 @@ impl AsyncRead for Reads {
         _: &mut Context<'_>,
         buffer: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
-        match self.0.pop_front() {
+        match self.reads.pop_front() {
             Some(Ok(mut bytes)) => {
                 let rest = bytes.split_off(bytes.len().min(buffer.remaining()));
                 buffer.put_slice(&bytes);
                 if !rest.is_empty() {
-                    self.0.push_front(Ok(rest));
+                    self.reads.push_front(Ok(rest));
                 }
                 Poll::Ready(Ok(()))
             }
-            Some(Err(error)) => Poll::Ready(Err(error)),
+            Some(Err(error)) => {
+                buffer.put_slice(b"lost");
+                Poll::Ready(Err(error))
+            }
+            // Woken by nothing: the far end says no more.
+            None if self.stands => Poll::Pending,
             None => Poll::Ready(Ok(())),
         }
     }
@@ -531,14 +544,16 @@ fn hello_line() -> Vec<u8> {
     line
 }
 
-/// What skiff's end of a link with kestrel keeps as received once it
-/// has read `reads`, each one read, and the link has ended: the word
-/// its store keeps, as written.
-async fn received(reads: Vec<io::Result<Vec<u8>>>) -> serde_json::Value {
-    let skiff = Memory::default();
+/// Skiff's end of a link with kestrel over `skiff`, which reads
+/// `reads`, each one read, and then ends, or stands where `stands`.
+async fn link(skiff: Memory, reads: Vec<io::Result<Vec<u8>>>, stands: bool) -> io::Result<()> {
+    let reads = Reads {
+        reads: reads.into(),
+        stands,
+    };
     let connection = Connection {
         keep: Box::new(()),
-        reading: Box::new(Reads(reads.into())),
+        reading: Box::new(reads),
         writing: Box::new(tokio::io::sink()),
         said: None,
         releases: false,
@@ -555,11 +570,23 @@ async fn received(reads: Vec<io::Result<Vec<u8>>>) -> serde_json::Value {
         name: "work".to_owned(),
         machine: "skiff".to_owned(),
     };
-    let link = run(skiff.clone(), &here, connection, None, None);
-    let ended = tokio::time::timeout(ENDS_WITHIN, link).await;
-    assert!(ended.is_ok(), "the link never ended");
-    let kept = skiff.tally("kestrel").expect("the link kept a tally");
+    run(skiff, &here, connection, None, None).await.map(|_| ())
+}
+
+/// What `skiff` keeps its link with kestrel to have received, as
+/// its store's word of it is written: null where it keeps none.
+fn kept_received(skiff: &Memory) -> serde_json::Value {
+    let kept = skiff.tally("kestrel");
     serde_json::to_value(&kept).expect("a tally writes")["received"].clone()
+}
+
+/// What skiff's end of a link with kestrel keeps as received once it
+/// has read `reads`, each one read, and the link has ended.
+async fn received(reads: Vec<io::Result<Vec<u8>>>) -> serde_json::Value {
+    let skiff = Memory::default();
+    let ended = tokio::time::timeout(ENDS_WITHIN, link(skiff.clone(), reads, false)).await;
+    assert!(ended.is_ok(), "the link never ended");
+    kept_received(&skiff)
 }
 
 // A machine's record says what its node's links received, and nothing
@@ -588,7 +615,8 @@ async fn two_lines_that_came_in_one_read_are_both_counted() {
     );
 }
 
-// A read that fails brought nothing, so it counts nothing, and what
+// A read that fails brought nothing the link can read, so it counts
+// nothing, whatever it left in what it was given to fill, and what
 // came before it stays counted.
 #[tokio::test]
 async fn a_read_that_fails_counts_nothing() {
@@ -615,27 +643,61 @@ async fn a_line_the_links_end_cut_short_is_counted_as_far_as_it_came() {
     );
 }
 
-// Health sums a realm's links, and a node sums its own: what two
-// tallies received is summed with the rest, and one kept before a
-// link counted it says none, never nought.
+// A link that stands keeps its tally each minute, and a node reads
+// that keep and no other of it for as long as the link is up: so
+// the minute's keep says what the link has received so far, while
+// the link still runs.
+#[tokio::test(start_paused = true)]
+async fn a_link_that_stands_says_what_it_received_at_its_minutes_keep() {
+    let skiff = Memory::default();
+    let hello = hello_line();
+    let stands = link(skiff.clone(), vec![Ok(hello.clone())], true);
+    let kept = async {
+        while kept_received(&skiff).is_null() {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+        }
+    };
+    tokio::select! {
+        ended = stands => panic!("the link ended before its keep: {ended:?}"),
+        kept = tokio::time::timeout(crate::link::KEEP_EVERY * 3, kept) => {
+            assert!(kept.is_ok(), "the link kept no tally in three of its keeps");
+        }
+    }
+    assert_eq!(
+        kept_received(&skiff),
+        json!(hello.len()),
+        "the hello's line, kept while the link stands"
+    );
+}
+
+// A tally read keeps what its link received and writes it again,
+// and one kept before a link counted it says none, never nought.
+// Health sums the tallies of a realm's links and says nothing of
+// what they received, so a sum says none: a node sums that itself,
+// leaving it out where a link counts none.
 #[test]
-fn tallies_summed_say_what_both_received_and_an_older_one_says_none() {
+fn a_tally_keeps_what_its_link_received_and_a_sum_of_tallies_says_none() {
     let read = |tally: serde_json::Value| -> Tally {
         serde_json::from_value(tally).expect("a tally reads")
     };
     let written = |tally: &Tally| serde_json::to_value(tally).expect("a tally writes");
-    let older = read(json!({"since": 3, "kinds": {}}));
-    let mut summed = read(json!({"since": 1, "kinds": {}, "received": 5}));
-    summed.add(&read(json!({"since": 2, "kinds": {}, "received": 7})));
-    summed.add(&older);
+    let counted = read(json!({"since": 1, "kinds": {}, "received": 5}));
     assert_eq!(
-        written(&summed)["received"],
-        json!(12),
-        "what the two that counted it received"
+        written(&counted)["received"],
+        json!(5),
+        "what it received, written as it was read"
     );
+    let older = read(json!({"since": 3, "kinds": {}}));
     assert_eq!(
         written(&older).get("received"),
         None,
         "a tally kept before it was counted says none"
+    );
+    let mut summed = counted;
+    summed.add(&read(json!({"since": 2, "kinds": {}, "received": 7})));
+    assert_eq!(
+        written(&summed).get("received"),
+        None,
+        "a sum of tallies says none received"
     );
 }
