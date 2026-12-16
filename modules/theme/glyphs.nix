@@ -2352,6 +2352,40 @@ in
     means = "the margin's puppy, in one of its own poses";
     pixels = animals.puppyBounding;
   };
+  # His jump over the gap between two tops with his bag on, as hers is drawn: stretched
+  # rising, tucked over the top, reaching as he comes down (Joel, 2026-12-16 16:33Z: "the
+  # puppy, when moving across windows, needs to jump like the kitty instead of
+  # disappearing and reappearing"). He rises in his gallop's first drawing, his hind legs
+  # driving; these are the two after it. Tucked, all four legs are folded under him and
+  # his bag has floated a row off his back; reaching, his fore legs are out and down for
+  # the far top, his hind legs trail level behind, and his bag's top is a row behind him.
+  # His head keeps its place through all three, so only the arc he's lifted by moves it.
+  puppyPostingTucked = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingTucked;
+  };
+  puppyPostingReaching = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyPostingReaching;
+  };
+  # The same two with a letter in his jaws too, its top edge at row 18 as in his gallop's
+  # first; his head is up under the bag here, so tucked the bag keeps its place.
+  puppyBearingTucked = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingTucked;
+  };
+  puppyBearingReaching = {
+    glyph = nerd "f0a43";
+    console = "d";
+    means = "the margin's puppy, in one of its own poses";
+    pixels = animals.puppyBearingReaching;
+  };
   # A letter lying on the window's top edge beside the cat, one for each
   # thing that's for Joel (Joel, 2026-12-14, of the letters, the puppy
   # and the corner's things: "i actually like that quite a bit more than
