@@ -35,6 +35,7 @@ parts live; it does not name every file.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
+| `src/walked.rs`, `walked/records.rs`, `walked/bulk.rs` | a disk with no trees, counted by walking its classes' roots |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
@@ -2088,7 +2089,8 @@ parts live; it does not name every file.
   machine's guard counts a Btrfs disk from its own trees
   (`BTRFS_IOC_TREE_SEARCH_V2`, which asks for root): every subvolume's
   files' runs, each placed in the class whose root lies nearest above the
-  file and tallied once. A run only one place names is its own, what
+  file and tallied once. A disk that keeps no such trees, as a Mac's, is
+  counted as «A Disk Counted by Walking» says. A run only one place names is its own, what
   deleting it gives back; one another names too is shared. What two
   classes share is counted once as shared between classes, so the
   classes' own, that and what isn't counted sum to the data stored. Data
@@ -4009,5 +4011,36 @@ where the charger has just gone, and the guard acts on a charger plugged in one 
 later than it reads. A reading that alternates at every look stays as it was first taken.
 `src/moments.rs` holds what a look takes of the power, `src/linux.rs` the reading, and
 `src/serve.rs` the loop that keeps it.
+
+## A Disk Counted by Walking
+
+A Btrfs disk is counted by its trees, which say what every subvolume holds alone and what it
+shares. A Mac's disk keeps no trees a count could read, so there `sudo disk-guard account --count`
+walks each class's roots a folder at a time and lays every file's bytes to the class whose root
+is nearest above it. `src/walked.rs` holds the walk, `src/walked/bulk.rs` a Mac's reading of a
+folder and `src/walked/records.rs` how that answer is parsed. A Mac's guard counts only when
+asked.
+
+- **What a file takes.** One call to macOS answers for many entries of a folder: what each file
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
+  says. No file is opened or read, and no folder is opened through a link.
+- **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
+  whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
+  their names' order and a folder's entries in theirs, so it is the same copy every time. A file
+  of several names is counted at the first.
+- **What the figures mean.** A class holds what the walk met, once. Bytes a file shares with a
+  clone under no root are counted too, and what deleting a class would give back isn't said: the
+  count's first note says so every time. Nothing is said as shared, within a class or between
+  classes.
+- **What can't be read.** A root the walk can't open, or that is a link or reached through one,
+  is named in a note with why, and a class
+  none of whose roots was read is left out, so its bytes stay in what no class counted and never
+  read as nothing. What can't be read beneath a root is counted and the first named: its class
+  holds more than is said. A root that isn't there holds nothing.
+- **Where it stops.** At another class's root, which is walked for its own class; at another
+  filesystem, whose bytes are another disk's; and 256 folders down.
+
+For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
+given and the roots read.
 
 [1]: ../disk-account/AGENTS.md
