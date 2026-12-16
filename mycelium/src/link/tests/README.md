@@ -354,7 +354,9 @@ module:
   before that name peers alone, by address or by a peer's own
   group, each going once a session there says the name, and
   nothing that names another group, nobody or what can't be
-  judged.
+  judged. And that a worker's first link that ends before a
+  catch-up of its own leaves those lines to the link after, which
+  sends them once a session there says the name.
 - `parks_ended.rs`: a park of this machine's own that names no wake,
   told ended once the hold it parked in has ended and it has written
   nothing since, its last word saying no park, and told so where
