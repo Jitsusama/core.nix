@@ -3869,6 +3869,38 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A meeting he's in with others knocks as it starts** (2026-12-16,
+  under the same word of Joel's as the entries below: "let's build
+  it and iterate as we go along"; the page he'd read says the
+  calendar rings "when a meeting with others is starting, which is
+  new"). A meeting made no sound, so one he'd said yes to began
+  with people waiting and nothing but a card to say so. The notices
+  daemon now marks the calendar's notice `chimes` where it's what
+  needs him by the entry below, one he's in with others that has
+  begun, and its card would show: the mark a message to him
+  carries, so the shell builds nothing and sounds it where it
+  sounds every knock (`Knocks.qml`), the same soft knock, held by
+  what holds any, Do Not Disturb, his being away, the lock, and
+  never while a call is on, once for a burst. A sound of its own
+  would be a new option and a kind of knock; none was asked for. A
+  reminder knocks for nothing, nor does an invitation he hasn't
+  answered or a block he holds alone. The shell knocks as a card
+  first shows and as one is raised, and a reminder still open is
+  said again in place and raised at the meeting's start, so there
+  the mark is judged again from the new words, for the calendar's
+  notice alone: every other sender's said again in place knocks as
+  it was first judged, as before. A later saying in place, its
+  words counting on, isn't raised, so the start knocks once. Known
+  wrong: every wrong the entry below says of which meeting is told
+  is a wrong of the knock too, so one he said yes to that starts
+  with an unanswered invitation, or up to five minutes after
+  another, may not knock, and one Calendar's own page in the
+  browser told him of first never does; a yes he gives once it has
+  begun turns the notice to what needs him and doesn't knock, since
+  nothing raises it; any call on holds it, not only the meeting's
+  own, and where the calls program can't tell whether one is on it
+  knocks; and that the shell knocks for a raise is read, not run by
+  a check, as it was for Slack's.
 - **A meeting's notice says which of his four kinds it is**
   (2026-12-16, under the same word of Joel's as the entries below:
   "let's build it and iterate as we go along"). The entry below on
@@ -3894,8 +3926,8 @@ What each studio round settled, newest first, with the reason.
   The notice's words now come after `--`, so a meeting named with a
   dash first is read as its name and can't say a hint over the
   piece's own. A calendar notice that says neither hint as a yes or
-  a no, and a call's, still say no kind. No sound moves: a meeting
-  starting rings nothing yet. Known wrong: the notice tells of the
+  a no, and a call's, still say no kind. No sound moved with this:
+  the entry above gives the start its knock. Known wrong: the notice tells of the
   first meeting to start, so one he said yes to that starts with an
   invitation left unanswered, or up to five minutes after it, is
   told as that invitation and is important, or not told at all once
