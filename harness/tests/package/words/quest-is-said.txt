@@ -151,7 +151,6 @@ lib/internal/fence/fence-hidden-broad.ts 2
 lib/internal/guardian/guards.ts 6
 lib/internal/pineapple/cover.ts 2
 lib/internal/pineapple/park.ts 1
-lib/internal/pineapple/writes.ts 1
 lib/internal/priority/elsewhere-here.ts 2
 lib/internal/priority/told-workplace.ts 1
 lib/internal/quest/creation/scaffold.ts 2
