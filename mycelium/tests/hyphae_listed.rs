@@ -588,3 +588,12 @@ fn the_list_s_help_says_the_ended_in_the_pairs_words_and_whose_words_each_reader
         "and it says whose words a terminal and a pipe get: {helped}"
     );
 }
+
+#[test]
+fn a_word_after_hyphae_that_names_no_command_is_refused_and_lists_nothing() {
+    let (code, listed, said) = piped(&RECORDS, &["lst"]);
+
+    assert_eq!(code, Some(64), "a word mistyped is misuse: {said}");
+    assert_eq!(listed, "", "and nothing is listed in its place");
+    assert!(said.contains("'lst'"), "it names the word: {said}");
+}
