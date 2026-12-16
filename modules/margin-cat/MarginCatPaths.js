@@ -185,20 +185,20 @@ function follows(way, stops, now) {
 // the first, lowering herself in her stride, then tips and dives head first in the second.
 // Across a gap to a side she goes up she's stretched for two thirds of the way and rears to
 // it as she reaches it; to one level with her she leaps as a thing thrown goes where there's
-// room over her (`cols`, Ways.across); and in her stride with no crouch (along()).
+// room over her (`cols`, Ways.across); and in her stride with no crouch (along()). Right under
+// a side, as she is come along the floor, she turns to its window before she crouches, so she
+// springs up paws to it and never at the screen's edge behind her (Joel, 2026-12-16).
 function ontoSide(way, stop, { climbs = 0, heads = 0, cols }) {
     const over = stop.how === "over";
     const level = heads === 0;
     const clung = way.turn === 0 ? null : { facing: way.facing, turn: way.turn };
-    const faces = Math.sign(stop.x - way.x) || (clung ? clung.turn : way.facing);
+    const faces = Math.sign(stop.x - way.x) || (clung ? clung.turn : -stop.side);
     const bounds = !clung && !over && way.facing === faces && strides(way);
-    if (!clung && !over && !bounds) {
-        way.facing = faces;
-        holds(way, "crouches", MarginCat.CROUCHES);
-    } else if (!clung && way.facing !== faces) {
+    if (!clung && way.facing !== faces) {
         way.facing = faces;
         holds(way, "turns", MarginCat.TURNS);
-    } else if (!over && !bounds) {
+    }
+    if (!over && !bounds) {
         holds(way, "crouches", MarginCat.CROUCHES);
     }
     Ways.clings(way, stop.side, heads || Math.sign(climbs) || (over ? 1 : -1));
