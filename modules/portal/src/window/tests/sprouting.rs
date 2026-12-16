@@ -549,6 +549,39 @@ fn a_started_cell_that_hasn_t_come_is_counted_then_said_once_and_never_opened_la
     assert_eq!(told, [came(400, "NEARBY", said)], "said when it came");
 }
 
+#[test]
+fn a_cell_awaited_is_counted_no_more_once_here_and_one_with_no_address_is_said_listed() {
+    let (mut opened, _heard) = on_the_gate_told("sprout-awaited");
+    runs(&mut opened, "Sprout mend it");
+    hears_sprouted(&mut opened, Ok(started(Some("nearby"))));
+    let first = opened.window.awaited.ticks();
+    let first = first.expect("a cell awaited isn't counted on");
+    opened.window.hear(Told::Woke(first)).expect("it hears");
+    let awaited = "sprouted on kestrel \u{b7} its cell isn't here yet \u{b7} 1 s";
+    assert_eq!(under(&opened), awaited, "a second on");
+    // Its cell here, the row says it's awaited no more, that second.
+    node_says(&mut opened, &[says("NEARBY", "lanes Are Woven", "quiet")]);
+    let after = under(&opened);
+    let awaits = after.contains("isn't here yet");
+    assert!(!awaits, "a cell that is here is still awaited: {after}");
+    let ticks = opened.window.awaited.ticks();
+    assert_eq!(ticks, None, "still counted on once it is here");
+    // One the node gave no address is said, at its bound, to be
+    // listed once it is here: there is no name to give `:e`.
+    asked_for_and_shown(&mut opened, "NEARBY");
+    runs(&mut opened, "b 1");
+    asked_for_and_shown(&mut opened, "GATE01");
+    runs(&mut opened, "Sprout mend it");
+    hears_sprouted(&mut opened, Ok(started(None)));
+    let first = opened.window.awaited.ticks();
+    let first = first.expect("a cell with no address isn't counted on");
+    let bound = first + Duration::from_secs(179);
+    opened.window.hear(Told::Woke(bound)).expect("it hears");
+    let none = "no cell after 180 s";
+    let listed = "it's listed once it's here";
+    notes(&opened, &["sprouted on kestrel", none, listed]);
+}
+
 /// What the journal was told of how new work ended since it was
 /// last read, an entry each, whole.
 fn ends_told(heard: &UnixDatagram) -> Vec<String> {
