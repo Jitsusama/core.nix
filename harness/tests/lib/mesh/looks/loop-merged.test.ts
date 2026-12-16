@@ -21,6 +21,7 @@ import {
 	type Stands,
 	standsFrom,
 } from "../../../../lib/mesh/looks/own-landed.ts";
+import { standsSaid } from "../../../../lib/mesh/looks/stands-kept.ts";
 import {
 	judge,
 	type Landed,
@@ -323,6 +324,14 @@ describe("GitHub's word of who wrote a change", () => {
 
 		expect(stands).not.toHaveProperty("author");
 		expect(stands).not.toHaveProperty("authorSignedIn");
+	});
+
+	// What another machine wrote of a change is text a reader can't
+	// trust: who was signed in there is that machine's to know.
+	it("takes no word from another machine's file that the writer is signed in here", () => {
+		const said = { state: "merged", readAt: NOON, author: "acme" };
+
+		expect(standsSaid({ ...said, authorSignedIn: true })).toEqual(said);
 	});
 
 	it("reads the writer back from the change's file as it was kept", () => {
