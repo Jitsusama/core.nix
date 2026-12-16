@@ -44,7 +44,6 @@
 
 import { sweepUnwritten } from "../../lib/internal/files/swept-daily.ts";
 import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
-import type { Earlier } from "../../lib/internal/session/askings.ts";
 import {
 	isKept,
 	KEPT_FOR_MS,
@@ -191,11 +190,8 @@ export interface KeptStore {
 	): void;
 	/** An ask was taken for the one its session took back: for its log. */
 	askedAgain?(again: AskedAgain): void;
-	/**
-	 * A line of its person's came while `ask` stood, or was written
-	 * `to` an asking that gave way: for the session to be told.
-	 */
-	written?(ask: string | undefined, to?: Earlier): void;
+	/** A line of its person's came while `ask` stood: for the session to be told. */
+	written?(ask: string): void;
 	/** A question was folded under a look, or said beside some: for its log. */
 	folded?(fold: Folded): void;
 }
@@ -267,16 +263,9 @@ export interface KeptWants extends OwnWants {
 	 * of the first line. Answers whether a question of the session's
 	 * own stood to be marked: never an answer kept to be read, which
 	 * their line ends, nor a question a look asks, whose row is the
-	 * look's. `to` says their line was written to an earlier asking of
-	 * it, for the session to be told so.
+	 * look's.
 	 */
-	written(at: Date, to?: Earlier): boolean;
-	/**
-	 * Tell the session a line of its person's was written `to` an
-	 * asking that gave way to another ask, or to none: nothing is
-	 * marked, and what stands of that kind is named beside it.
-	 */
-	earlier(to: Earlier): void;
+	written(at: Date): boolean;
 	/**
 	 * Take the mark off the question their line was written to, since
 	 * the run that line started ended with no reply to settle it: the
@@ -711,23 +700,18 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			}
 			if (ended || forgot) save();
 		},
-		written(at, to = undefined) {
+		written(at) {
 			session();
 			const kept = held.get("question");
 			const theirs = kept?.answered !== true && kept?.look === undefined;
 			if (kept === undefined || !theirs) return false;
-			store.written?.(kept.said, to);
+			store.written?.(kept.said);
 			if (kept.writtenTo !== undefined) return true;
 			const next = { ...kept, writtenTo: at.toISOString() };
 			held.set("question", next);
 			sayKept(next);
 			save();
 			return true;
-		},
-		earlier(to) {
-			session();
-			const kept = held.get(to.kind);
-			store.written?.(kept?.answered ? undefined : kept?.said, to);
 		},
 		unwritten(cause, now = new Date(), parts = undefined) {
 			session();

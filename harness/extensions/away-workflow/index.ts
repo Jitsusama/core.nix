@@ -263,7 +263,7 @@ export default function awayWorkflow(pi: ExtensionAPI) {
 		// can be explained afterwards.
 		askedAgain: (again) => pi.appendEntry(ASKED_AGAIN_ENTRY, again),
 		// Said with their line, in the turn that answers it (written-to.ts).
-		written: (ask, to) => tellWritten(pi, latest, ask, to),
+		written: (ask) => tellWritten(pi, latest, ask),
 		// A question kept under a look, or said beside some (folded.ts).
 		folded: (fold) => pi.appendEntry(FOLDED_ENTRY, fold),
 	});

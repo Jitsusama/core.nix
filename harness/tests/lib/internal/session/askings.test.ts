@@ -86,14 +86,37 @@ describe("the asking an answer was written to, once it gave way", () => {
 		expect(askings.of(ID, 1)).toMatchObject({ asking: "other" });
 	});
 
-	it("is another ask where what stands takes no words of theirs: a reply kept to be read, or a look's choices", () => {
-		const read = { kind: "question", since: SINCE, said: FIRST, answer: true };
-		const picks = { ...asks(FIRST, 4), ask: { choices: [], raised: 4 } };
+	// Each asks in the first's very words and under its want, so only
+	// what it offers for an answer tells it from the same ask said again.
+	it.each([
+		["a reply kept to be read", { answer: true }],
+		["choices to pick from", { ask: { choices: [{ value: "yes" }] } }],
+		["a look's ask", { ask: { look: { kind: "page", target: "a" } } }],
+		["an ask that takes no words", { ask: { allowOther: false } }],
+	])(
+		"is another ask where what stands takes no words of theirs alone: %s",
+		(_what, over) => {
+			const said = asks(FIRST, 4) as Extract<WantEvent, { since: string }>;
+			const ask = { ...said.ask, ...("ask" in over ? over.ask : {}) };
+			const now = { ...said, ...over, ask } as WantEvent;
 
-		for (const now of [read, picks] as WantEvent[]) {
-			const askings = heard(asks(FIRST, 1), now);
-			expect(askings.of(ID, 1)).toMatchObject({ asking: "other" });
-		}
+			expect(heard(asks(FIRST, 1), now).of(ID, 1)).toMatchObject({
+				asking: "other",
+			});
+			expect(
+				heard(asks(FIRST, 1), said).of(ID, 1),
+				"the same but for it",
+			).toEqual({ asking: "again", kind: "question" });
+		},
+	);
+
+	// A want's line is cut to a launcher's width, and two long asks can
+	// share all of the cut: a yes to the first must never mark the second.
+	it("is another ask where either line was cut short, though the cut lines read the same", () => {
+		const cut = `${"Needs you: shall I merge the widgets change, ".repeat(3)}\u2026`;
+		const askings = heard(asks(cut, 1), asks(cut, 4));
+
+		expect(askings.of(ID, 1)).toMatchObject({ asking: "other" });
 	});
 
 	it("reads a run ended blocked as it reads a question, each by its own kind", () => {
@@ -144,16 +167,22 @@ describe("what a talk says of the asking its words were written to", () => {
 	it.each([
 		["says none", { at: SINCE }],
 		["is no talk", "words"],
-		[
-			"names an asking nobody says",
-			{ earlier: { asking: "same", kind: "question" } },
-		],
-		[
-			"names a kind that asks by no line",
-			{ earlier: { asking: "none", kind: "approval" } },
-		],
 	])("reads none where it %s", (_where, said) => {
 		expect(earlierIn(said)).toBeUndefined();
+	});
+
+	// Words that say they were written to an earlier asking must never
+	// pass for a line written to what stands, however badly they say it.
+	it.each([
+		["names an asking nobody says", { asking: "same", kind: "question" }],
+		["names a kind that asks by no line", { asking: "none", kind: "approval" }],
+		["says it in no shape this reads", "again"],
+		["says it as nothing", null],
+	])("reads another ask, unnamed, where it %s", (_where, earlier) => {
+		expect(earlierIn({ at: SINCE, earlier })).toEqual({
+			asking: "other",
+			kind: "question",
+		});
 	});
 
 	it("keeps of the line no more than a want's line holds, and none that is no words", () => {
