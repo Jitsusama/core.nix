@@ -382,3 +382,85 @@ async fn an_end_whose_connection_then_says_another_session_stands_its_minute() {
         "the session it says now stands"
     );
 }
+
+// What a last word is not. A session that hangs up saying no end
+// took nothing back, so its presence goes as its connection closes,
+// as it did: no machine is to read it as living a minute longer.
+#[tokio::test]
+async fn a_session_that_hangs_up_saying_no_end_is_let_go_as_it_closes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = reads::worker_below(dir.path(), None, None);
+    let holdings = Holdings::default();
+    let present = connects(&skiff, &holdings, Some(500));
+    let answer = present.be(presence(SESSION, ADDRESS));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    present.leave();
+    assert!(
+        !stands(&skiff.store, SESSION),
+        "its presence goes with its connection"
+    );
+}
+
+// Nor is the end of a session that left for a carry: the machine it
+// went to speaks for it, and a presence standing here would be read
+// beside that machine's. One whose done file says it left, and one
+// this node's carries say was carried from here, go as they close.
+#[tokio::test]
+async fn the_end_of_a_session_that_left_for_a_carry_is_let_go_as_it_closes() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = super::restarts::carrying_worker_machine(dir.path());
+    let hold = skiff.held.join("5e551011.json");
+    let holdings = Holdings::default();
+    let present = connects(&skiff, &holdings, Some(500));
+    let answer = present.be(presence(SESSION, ADDRESS));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    super::restarts::left_for_a_carry(&skiff, SESSION, 0);
+    let answer = present.be(ended(SESSION, ADDRESS));
+    assert!(answer.is_ok(), "it says it ended: {answer:?}");
+    assert!(says_ended(&skiff.store, SESSION), "its end is written");
+    fs::remove_file(&hold).expect("the hold's record is taken away");
+    present.leave();
+    assert!(
+        !stands(&skiff.store, SESSION),
+        "one whose done file says it left goes as it closes"
+    );
+
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = super::carried::carrying_worker_machine(dir.path());
+    let hold = skiff.held.join("5e551011.json");
+    let holdings = Holdings::default();
+    let present = connects(&skiff, &holdings, Some(500));
+    let answer = present.be(presence(SESSION, ADDRESS));
+    assert!(answer.is_ok(), "it is present: {answer:?}");
+    super::carried::carried(&skiff, SESSION, 0);
+    skiff.read_sessions();
+    fs::remove_file(&hold).expect("the hold's record is taken away");
+    let answer = present.be(ended(SESSION, ADDRESS));
+    assert!(answer.is_ok(), "it says it ended: {answer:?}");
+    assert!(says_ended(&skiff.store, SESSION), "its end is written");
+    present.leave();
+    assert!(
+        !stands(&skiff.store, SESSION),
+        "one this node's carries say was carried goes as it closes"
+    );
+}
+
+// The session a hold starts next answers to the address of the one
+// that ended in it, and presents as the node writes that one's end.
+// It is taken, as it was while that end went with its writing.
+#[tokio::test]
+async fn the_next_session_of_an_address_presents_in_the_hold_the_last_ended_in() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = reads::worker_machine(dir.path(), None);
+    let hold = skiff.held.join("5e551011.json");
+    records(&hold, "command", json!(["pi", "--session", SESSION]));
+    let holdings = Holdings::default();
+    says_its_end(&skiff, &holdings).leave();
+    let next = connects(&skiff, &holdings, Some(500));
+    let answer = next.be(presence("09w2", ADDRESS));
+    assert!(answer.is_ok(), "the next session is present: {answer:?}");
+    assert!(
+        lives_to_a_link(&skiff.store, "09w2"),
+        "and stands as the hold's session"
+    );
+}

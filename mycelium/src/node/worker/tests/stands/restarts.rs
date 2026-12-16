@@ -473,7 +473,7 @@ async fn an_end_said_where_no_hold_starts_its_session_again_is_written_as_it_is_
 
 /// A worker machine in `dir` that shares a scratch, where its
 /// sessions hand over what a carry takes.
-fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
+pub(super) fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
     let mut shared = machine(dir);
     shared.scratch = Some(dir.join("scratch"));
     shared
@@ -482,7 +482,7 @@ fn carrying_worker_machine(dir: &Path) -> Shared<Memory> {
 /// Writes the done file by which `session`, of the quest its
 /// presence names, says it left for a carry `minutes` ago, as a
 /// session told to carry does before it ends.
-fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
+pub(super) fn left_for_a_carry(shared: &Shared<Memory>, session: &str, minutes: i64) {
     let scratch = shared.scratch.as_ref().expect("it shares a scratch");
     let quest = presence(session, "3WRKR5")["quest"]
         .as_str()
