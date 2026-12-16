@@ -188,11 +188,15 @@ reader.
   account, and removing it unread anywhere else, its log saying why
   and never the key
 - `helped.rs`: `mycelium --help` setting the command's commands under
-  headings that name what each set holds, a line to each and none
-  past eighty columns at a terminal with the width, within sixty
-  through a pipe and within a narrower terminal, and closing on the
-  next help to run; the same by each way it is asked; a command's own
-  help laid as it was, and bare `mycelium` saying what it said
+  headings that name what each set holds, none under a heading that
+  names nothing, a line to each and none past eighty columns at a
+  terminal with the width, within sixty through a pipe and within a
+  narrower terminal; every help opening with the line to type and
+  what it is for, its example ahead of its options, what it says at
+  length under them with no word gone, and closing on the next help
+  to run; the options every command takes listed at the root alone;
+  the same by each way it is asked, a group named alone getting the
+  same; and bare `mycelium` saying what it said
 - `refused.rs`: the refusal a command ends on, said through a pipe
   as its one line and at a terminal as what was refused under the
   failed mark with the rest of the sentence under it, wrapped within
@@ -201,6 +205,12 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `harness_judged/`: what the cases of `harness_told.rs` judge a real
+  node by, with the cases that hold it: which lines of a node's
+  journal say a reading of its link wasn't done in time, a case that
+  judged nothing run anew until it judges or failed once its runs
+  and its wait are out, and an asking of a node ended where the node
+  doesn't answer, its end of the socket seen to hang up.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -223,12 +233,16 @@ reader.
   reached said as one taken, a measure saying why. The node of each
   such case waits one second of the real clock for its look and one
   for each measure's reading of the link, and a machine too busy
-  for either reds no case and passes none: a node whose look was
-  given no answer is started anew, within the half minute a start
-  has, and a case whose node says a reading wasn't done in time
-  judged nothing, so it is run anew, failing only where every run
-  in half a minute was so; the node's lines of such a reading are
-  counted by no case
+  for either passes no case unjudged: a node whose look was given
+  no answer is started anew, for as long as a start has, and a
+  case, or each part of one that starts more nodes than one, whose
+  node says a reading wasn't done in time judged nothing, so it is
+  run anew, and fails, saying why and from which line it was
+  judged, only where three runs and half a minute judged nothing,
+  which cases of their own hold; the node's lines of such a reading
+  are counted by no case, and a case holds which lines those are;
+  an asking of a node is ended where the node hasn't answered in
+  half a minute, and its case fails with that node's journal
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
@@ -843,6 +857,9 @@ reader.
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
   kept, and the numbers never read
+- `vita_asked/`: `mycelium vita` as its own process, asked of a node
+  at a socket with its state under a temporary home, that `vita.rs`
+  and `vita_kept.rs` share
 - `vita_node/`: a stand-in answering as a node does, each kind with
   the records a test gives it, that `vita.rs` and `vita_kept.rs`
   share
@@ -888,14 +905,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
-- `idle_written.rs`: six of the numbers the page of ending an idle
+- `idle_written.rs`: seven of the numbers the page of ending an idle
   cell says a node holds, laid there by hand, each read against the
-  constant the crate names it by (`idle_bounds`): how long a session
-  sits idle before its cells are told, how long from a store's
-  opening another account's lease no copy is kept of reads as work,
-  how long a message is kept, how often the messages are tidied, how
-  many a node holds in memory and how long a tie of talk lives. It is
-  apart from `written.rs`, which is full, and runs where that file
-  does (`mycelium-says-its-pages`)
+  constant the crate names it by (`idle_bounds`): how often a node
+  looks for idle sessions, how long one sits idle before its cells are
+  told, how long from a store's opening another account's lease no
+  copy is kept of reads as work, how long a message is kept, how often
+  the messages are tidied, how many a node holds in memory and how
+  long a tie of talk lives. It is apart from `written.rs`, which is
+  full, and runs where that file does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database

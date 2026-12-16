@@ -127,3 +127,15 @@ address to a cell past a bar is still read whole, and its
 sender is told that the cell has been sent more this hour
 than lets it work, since only its senders can spare it that.
 No message is sent back for a shed one.
+
+### Reading a Day
+
+`scripts/cell-load.ts` reads a UTC day back from the session
+logs on the machine it runs on: per cell and hour, the day's
+worst ten cell-hours, and four counts to read each day: the
+most messages one cell heard in an hour, the cell-hours over a
+bar, the messages handed over that bear on nothing the cell
+holds, and the share of all talk the busiest five cells carry.
+With `--realm` it reads the same day from every presence this
+machine holds instead, so cells on other machines are counted
+too, by what each said of its own day.

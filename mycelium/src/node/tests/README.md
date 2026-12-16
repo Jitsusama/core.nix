@@ -243,6 +243,8 @@ areas sharing one would hide one from a reader:
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
   lane elsewhere held as an id a hold here bears is told by no id.
+  `told_idle/minute.rs` holds the minute's work to ask for the
+  telling and a running node's loop to run it at its next minute.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
@@ -1141,7 +1143,11 @@ areas sharing one would hide one from a reader:
   plain word, is dropped, the log saying why, and the steer told
   without it; a wake, which leaves no line, is answered none; and
   a steer that is refused has the line of its surface said all the
-  same.
+  same. One that says the person typed its words bears that word as
+  the node lays it, where the node saw the person's own login ask;
+  said by an asker it didn't see so, of a steer that does an act or
+  names another writer, or as anything but `true`, it is refused
+  whole, in words that end on the way round, and nothing written.
 - `arrange_asked.rs`: what a node keeps of an arrangement a surface
   asks at its socket. One asked at a surface the node proves is kept
   and answered as kept, the node writing who arranges and when, and
@@ -1935,4 +1941,9 @@ areas sharing one would hide one from a reader:
   another machine too, the hold found of it kept. Any other word
   moved, and a session come or ended, judges whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once.
+  A judgement lists what is held once. A word only a session's own
+  cell reads (its step, its footer, what it has used), said or taken
+  back, makes no model again: that cell alone says it, heard when
+  its session said it, and every other record is the one it was. A
+  word the networks read beside it, and a word of a session that
+  shares its address, make the model as they always did.

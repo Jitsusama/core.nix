@@ -538,10 +538,10 @@ and no drawing of its visit has it square on to him.
 Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
 drawing held and then swapped for the next. Now it's brought from each into the next, as he
 asked of everything on 14 Dec ("things don't ever just pop into view, I want them to be
-brought in"): down into the bow through two drawings, wagging in it, up through a stand to
-sit, looking up after her as she hops, then up, turned about in a drawing of its own shown
-each way, and off. By her no drawing of it shows a third of a second, and none under two
-frames.
+brought in"): down into the bow through two drawings, wagging in it, up from it three
+quarters round to sit, looking up after her as she hops, then up, turned about through
+its head square on, and off, never stood side on between (16 Dec: "natural flow"). Her
+eyes go to it as it nears her, and after it a while as it goes.
 
 Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies disappearing at a window
 edge instead of a screen edge". At play it never comes out of open desktop at her top's
@@ -1349,8 +1349,9 @@ Its motion is held to a bar. No pose changes without a drawing between,
 every drawing holds a whole number of the display's frames at the theme's
 pace, beside the pile nothing moves over two pixels from one drawing to
 the next, on its way within 240 pixels of the pile nothing moves over two
-pixels from one frame to the next, its trot's drawing turning every three
-or four frames, and a letter moves only in its jaws, by its nose, or under
+pixels from one frame to the next but in the air (its drop, its spring,
+its bound), its trot's drawing turning every three or four frames,
+and a letter moves only in its jaws, by its nose, or under
 its lowered head at its bag, but for those that go into the bag or come
 out of it while it holds another, inside a third of a second of a
 movement of its own.
@@ -1361,6 +1362,9 @@ it, and her yarn lying where it comes to lie fades.
 
 - Held by `margin-cat-letters.qml`: "nothing appears: he comes along her top from behind its
   end, facing her"
+- Held by `margin-cat-rounds.qml`: "near the screen's edge, he bounds in over the gap between"
+- Held by `margin-cat-rounds.qml`: "he drops in from over the screen's top, gathering speed"
+- Held by `margin-cat-rounds.qml`: "he springs out there: a gather, then up"
 - Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out
   under his head, nudged; he sits"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws, seen
@@ -1448,8 +1452,7 @@ it, and her yarn lying where it comes to lie fades.
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
-  crosses; it goes and comes by the ends of her tops, behind the one read its way is
-  given through (`MarginCatRounds.js`'s `way`).
+  crosses; it goes and comes by her tops' ends (`MarginCatRounds.js`'s `way`).
 - Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood,
   counted from her new seat"
 - Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on, and lays out
@@ -1468,7 +1471,8 @@ it, and her yarn lying where it comes to lie fades.
   many more are in his bag"
 - Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
-  the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
+  the ledge while it packs, goes out, comes in and lays out again: twelve or thirteen
+  seconds, nine with a letter held out.
 - Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
   out of the bag under a head that holds one drawing, no tug on them; the spill and the
   whisk-in have no paw or tug on them; it hides its bag as it packs.
@@ -1573,11 +1577,10 @@ How each of these is drawn is in `README.md`, Her Corners, Her Step Down and Her
   a gap taller than she is, she still leaps onto level. Whether her step down and her reach
   up look right to him he says on his laptop.
 - Owed since 2026-12-15: "i hate how he just appears when the kitty picks a spot, and he
-  just starees at me" and "he should have like a mailbag and follow after the kitty": the
-  puppy now trots in wearing his mailbag, sets it down, and packs it and follows her when
-  she goes, and has things of his own to do while he waits, turned from him (a look up at
-  her, a scratch, lying down), which The Puppy Brings the Letters, and Her Play Stays
-  holds. What's left is his word on his laptop that it no longer just appears or stares.
+  just starees at me": with the mail he now comes over the screen's edge or drops in from
+  over its top, never out of bare desktop at her window's corner, and waits turned from
+  him. Left: a case of the view drawing him past her top only then, and his word on his
+  laptop.
 - Owed since 2026-12-15: whether her corners look right to him he says on his laptop.
 
 ### What He Saw on 16 December: Nine Things

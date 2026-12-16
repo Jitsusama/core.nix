@@ -1304,13 +1304,16 @@ that sat square to him while somebody waited: "he just starees at me").
 Nothing on the ledge appears (Joel, 2026-12-14: "I want to make sure that
 things don't ever just pop into view, I want them to be brought in"; and
 2026-12-15, of the puppy rising from behind the windows' edge: "i hate
-how he just appears when the kitty picks a spot"). The puppy trots in
-along her window's top from behind an end of it with the bag on, sets it
-down, takes a letter out in its jaws, lowers it, backs off and nudges it
-with its nose to her side or under the pile's outer edge ("i like the
-puppy nudging the lteters in, i don't want them looking like they will
-topple though"). Of several it lays all but the last out of the bag in
-one go, so once it's in he never waits over seven seconds for a count.
+how he just appears when the kitty picks a spot"). The puppy comes from
+off the screen with the bag on, never out of bare desktop at her
+window's corner: over the screen's edge where her window's top ends near
+it, down from over the screen's top where it doesn't. It trots along her
+top to where the bag goes, sets it down, takes a letter out in its jaws,
+lowers it, backs off and nudges it with its nose to her side or under
+the pile's outer edge ("i like the puppy nudging the lteters in, i don't
+want them looking like they will topple though"). Of several it lays all
+but the last out of the bag in one go, so once it's in he never waits
+over seven seconds for a count.
 With somebody waiting it comes in with that letter in its jaws already,
 shrugs the bag off its shoulder before it and sits up holding the letter
 out, the others coming out of the bag by themselves as it holds it. A letter
@@ -2994,8 +2997,8 @@ launcher's own.
   path keeps, nor the count, whose room the head keeps whatever the
   path's length. Under the head's hairline and over the
   rows, in the card itself, stands what led to it in its source's own
-  words, on the names' column at Words, three lines at the most, or
-  plainly that its session left that out, in the launcher's voice (Joel,
+  words, on the names' column at Words, whole wherever its card can
+  hold it, or plainly that its session left that out, in the launcher's voice (Joel,
   2026-12-11: "the iteeem tells me nothing about what they are wanting to
   let me know"). Under those words one line at Note says how it stands:
   what it holds up at the left, or that its own work waits where that
@@ -3006,13 +3009,22 @@ launcher's own.
   and in no drawer so that it stays as he moves onto an answer, where a
   drawer goes with the row it belongs to (Joel, 2026-12-14: "it is also
   super important if I am given a choice dialog that I have the context
-  needed to handle it in that dialog"). It takes its height from the
-  rows' room and never hides a row for it: with more rows than its three
-  lines leave room for it gives its lines back, down to one over how it
-  stands, so Put It Off is never a scroll away until a thing has four
-  answers. Words past its lines are cut at a whole word, an ellipsis
-  after it, and only then does the row saying what it is hold a drawer,
-  those words whole in their paragraphs. No part names the thing again
+  needed to handle it in that dialog"). Room for it is found in one
+  order (E6N55C, 2026-12-16: "what led to the question is never cut
+  below three lines, and the question and every answer are on the glass
+  without a scroll for up to four answers"). A card that holds its words
+  and all its rows at the height it opened at stands as it opened. One
+  that doesn't stands taller by what is missing, as tall as its screen
+  lets a card be, before anything is cut; it's the one place whose card
+  isn't home's height, and it's laid once as the letter opens and never
+  moves while he's on that letter. Where the screen's room ends first,
+  an ask's rows after its answers, Deal With It and Put It Off, go
+  below the fold, the last first, the card standing at whole rows. Only
+  then are its words cut, to the lines its question and answers leave
+  them and never under three, at a whole word with an ellipsis after
+  it, and only then does the row saying what it is hold a drawer, those
+  words whole in their paragraphs. On a screen too small even for three
+  lines over them the lines stay and an answer scrolls. No part names the thing again
   or says nobody: a part it doesn't have isn't said, and nothing is said
   twice, so the row saying what it is has nothing after its line.
   The first row is what it is, its line, the card's one strong, and it
@@ -3030,7 +3042,15 @@ launcher's own.
   more, as the card cuts what led to it, and is in its drawer once he's
   on it, whole and nothing else, while what led to them stays above. Where
   a session serves no answers but lists its options, those and the one
-  it would choose are said under what led to it, as it labelled them.
+  it would choose are said under what led to it, as it labelled them:
+  the one it would choose first, half a line under what led to it, since
+  it's the thing he may just agree to (E6N55C, 2026-12-16: "«I'd choose:
+  …» stands FIRST, right under what led to it, then «Options:»"), then
+  the options' label half a line under the choice, so the choice stands
+  alone, and each option on a line of its own where its session parts
+  them with a semicolon: begun with a capital, without the semicolon, a
+  wrapped one hung by a rung so it doesn't blur into the next, with no
+  mark.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,
@@ -4477,6 +4497,31 @@ What each studio round settled, newest first, with the reason.
   and once sat it wags and looks up at her. Nine drawings between, its
   haunches half down, half risen with a letter, three quarters round and
   its tail swung over at a stop, are the theme's own since the same day.
+
+- **The puppy comes from off the screen, never out of bare desktop**
+  (2026-12-16, at Joel's word of 2026-12-15: "i hate how he just appears
+  when the kitty picks a spot"). It trotted in from behind the end of her
+  window's top, which on his laptop is 32 pixels short of the screen's
+  edge, so it came out of nothing at her window's corner. Where her top
+  reaches the screen's edge it trots from behind that, as before. Where
+  her top ends within a width and a half of the puppy's from the edge it
+  starts past the screen's edge and bounds over the gap in its gallop's
+  stretched-out drawing, lifted a quarter of its height at the middle, and
+  comes down through the gallop's landing and gather, so no drawing is
+  skipped. Anywhere else it drops in from over the screen's top, as her
+  yarn does, gathering speed, never over 0.6 seconds however far, lands
+  in a squash, settles with one wag and trots to her; it lands no further
+  than two of its widths from where its bag goes, so a drop makes no
+  coming a long one. It goes the same ways, by a gather and a spring,
+  never a fade. Only the puppy and the letter in its jaws are drawn past
+  her top, and only then. A drop was chosen over a longer walk from the
+  far edge because the walk across bare desktop is the thing he saw. It
+  comes along her top when that's quick and from above when it isn't:
+  from the far end of a wide top its trot made a coming 9.2 seconds, so
+  wherever the way along would take over 2.9 it drops in, and no coming
+  is over 8.5. Its bound goes three pixels a frame, since at the two
+  nothing passes beside the pile it hung in one drawing for 0.4 seconds;
+  a body in the air isn't beside the pile.
 
 - **Nothing at the top of the screen waits for his keys** (2026-12-14,
   about 19:53Z, at Joel's word once the letters were on his laptop: "I
