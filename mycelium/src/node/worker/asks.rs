@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::holding::Told;
-use super::{carry, hyphae, lend, own, run, sensed, share, sprout};
+use super::{carry, hyphae, lend, own, run, sensed, share, sprout, unlike};
 use crate::group::Pattern;
 use crate::node::typed_said;
 use crate::wire::Started;
@@ -143,6 +143,10 @@ pub(super) enum Asked {
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
     Glimpse(crate::node::glimpse::Asked),
+    /// A refusal its own harness made because its machine is a
+    /// worker's, by its kind's name, on the connection that holds its
+    /// presence ([`unlike::Saying`]).
+    Unlike(unlike::Saying),
     /// The messages its session hears ([`Holding::hears`]), on a
     /// connection of its own.
     ///
@@ -249,6 +253,11 @@ pub(super) enum Said {
     Stands(BTreeMap<String, crate::wire::Stands>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
+    /// The refusal its harness said is counted, under its kind's name.
+    Counted { kind: &'static str },
+    /// The refusal its harness said is dropped: its hold has had that
+    /// kind counted `most` times this UTC day, the most one hold may.
+    Uncounted { kind: &'static str, most: u64 },
 }
 
 /// A worker socket, as a line of the node's log names it.

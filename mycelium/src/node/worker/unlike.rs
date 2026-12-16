@@ -1,12 +1,102 @@
 //! What this node's worker socket counts as a difference between a
 //! worker's session and one on a machine made for the person
 //! ([`crate::unlike`]): each such refusal counted in the file of the
-//! node's realm, and which kind a machine named and refused is.
+//! node's realm, which kind a machine named and refused is, and the
+//! ask a session's harness says one of its own refusals by
+//! ([`Saying`]), held to a bound for each hold ([`Says`]).
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
 
 use super::super::Shared;
+use super::asks::{Reply, Said};
 use super::sprout::Asks;
 use crate::store::Store;
-use crate::unlike::Kind;
+use crate::unlike::{BAR, Kind};
+
+/// How many times a UTC day one hold's sessions have a kind counted
+/// by saying it: one under the bar, so a kind passes its bar only
+/// where more than one hold met it, and a harness that says one over
+/// and over starts no need by itself. Past it a saying is dropped
+/// and answered so.
+pub(super) const SAID_MOST: u64 = BAR - 1;
+
+/// How much of a name that is no kind's a refusal says back.
+const NAME_SHOWN: usize = 64;
+
+/// A refusal a session's own harness made because its machine is a
+/// worker's, said by its kind's name and nothing else: a key beside
+/// it reads as no ask, so no word a session wrote rides a count.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Saying {
+    /// The kind's name, one of those [`Kind::said`] takes.
+    kind: String,
+}
+
+/// How often each hold has said each kind on the UTC day it last
+/// said one, kept in this node's memory alone: a node that starts
+/// again counts each hold from nothing, which lets a hold be counted
+/// [`SAID_MOST`] times more that day and no more.
+#[derive(Default)]
+pub(super) struct Says {
+    day: i64,
+    said: BTreeMap<(String, Kind), u64>,
+}
+
+impl Says {
+    /// Whether `hold`'s saying of `kind` at `now`, in seconds, is one
+    /// of its first [`SAID_MOST`] of the UTC day, noting it where it
+    /// is. A day that began since the last drops every count before.
+    pub(super) fn takes(&mut self, hold: &str, kind: Kind, now: i64) -> bool {
+        let day = now.div_euclid(86_400);
+        if day != self.day {
+            (self.day, self.said) = (day, BTreeMap::new());
+        }
+        let said = self.said.entry((hold.to_owned(), kind)).or_default();
+        let takes = *said < SAID_MOST;
+        *said += u64::from(takes);
+        takes
+    }
+}
+
+/// The answer to `saying`, of a session in `hold` present as `by`:
+/// counted as any refusal of its kind where `takes` says its hold is
+/// within its bound, dropped and said so past it.
+///
+/// # Errors
+///
+/// Where it names no kind a session's harness refuses, in words that
+/// name those it may.
+pub(super) fn said<S: Store>(
+    shared: &Shared<S>,
+    saying: &Saying,
+    by: Option<&str>,
+    takes: impl FnOnce(Kind) -> bool,
+) -> Reply {
+    let Some(kind) = Kind::said(&saying.kind) else {
+        let shown: String = saying.kind.chars().take(NAME_SHOWN).collect();
+        let named = Kind::ALL.map(Kind::name);
+        let harness: Vec<&str> = (named.into_iter())
+            .filter(|name| Kind::said(name).is_some())
+            .collect();
+        return Err(format!(
+            "{shown:?} is no refusal a session's harness makes, and every other is counted \
+             where this node makes it: say one of {}",
+            harness.join(", ")
+        ));
+    };
+    let name = kind.name();
+    if !takes(kind) {
+        return Ok(Said::Uncounted {
+            kind: name,
+            most: SAID_MOST,
+        });
+    }
+    counted(shared, kind, by);
+    Ok(Said::Counted { kind: name })
+}
 
 /// Counts a refusal of `kind`, made because its asker is a worker's
 /// session, `by` where the refusal knows its name, as one a session on
@@ -27,20 +117,6 @@ impl From<Asks> for Kind {
             Asks::Sprout => Self::SproutThere,
             Asks::Run => Self::RunThere,
         }
-    }
-}
-
-/// How often each hold has said each kind today: a stand-in, so the
-/// case below reads against the node as it is.
-#[cfg(test)]
-#[derive(Default)]
-struct Says;
-
-#[cfg(test)]
-impl Says {
-    /// Whether a hold's saying of a kind at a second is counted.
-    fn takes(&mut self, _hold: &str, _kind: Kind, _now: i64) -> bool {
-        todo!()
     }
 }
 
