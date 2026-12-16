@@ -578,7 +578,8 @@ next run, and no tree's own name can pass for one half removed. So
 nothing a checkout didn't write is removed, and the line says what
 stands moved out (`keptOut`: its `folders`, its `files` and `mb`
 by the record each take writes beside the folder it filled, and
-`oldestDays`); no sweep takes that. A tree that can't be read so
+`oldestDays`); that goes thirty days on, as below. A tree that
+can't be read so
 stays whole, the line saying why (`kept`, its first twenty, and
 `keptMore`): one with no `.git-was` file, one that still holds a
 `.git`, one that is or holds a repository of its own, one whose
@@ -1571,10 +1572,51 @@ index, the tree and the record back, saying the tree as kept. A
 copy of the index found with no note keeps the tree, never written
 over.
 
-Left as they are: nothing removes a ref under `refs/pi-aside/`, so
-each stays until someone deletes it; a session that later resumes
-on a tree taken so is not told the ref; and a host's own sweep,
-which paces nothing, keeps such trees as before.
+Work kept so goes in its turn (`lib/core/work/kept-work/`,
+`sweep-kept-work.ts`). A ref under `refs/pi-aside/`, and a folder
+moved out of a tree set aside to `stranded-kept/`, is kept thirty
+days from its making: the moment a ref's own name carries, the
+newest write of a folder or of its record. The sweeper outside
+every host then takes it, five a run and the oldest first, pausing
+before each as before an idle take, in a run that had its turn and
+before it ends the owner rows. One stays past its days while a
+hypha it was kept for has a living session on this machine, by the
+reading the sessionless rule goes by
+(`extensions/quest-workflow/sessions/living-hyphae.ts`): a ref by
+the hyphae its commit's record says claimed the tree, a folder by
+a living hypha listing a tree of its name. It stays too where that
+reading isn't whole, where a record says the tree was claimed and
+names none of its hyphae or more than it lists, where its making can't be
+dated, and, for a folder, while the tree it came out of still
+stands set aside or something works in it. One whose record names
+nobody goes by its days alone. A ref is deleted only while it
+names the commit that was read; the commit then stands until that
+repository's own collection prunes it, and after that nothing
+brings the work back. So each taking is a line of the runner's
+journal and of `sweep.log` (`keptWork`), naming the ref with its
+repository and its whole commit, or the folder with its files and
+size, and a line says how many stand, how many are past their
+days and why each that stays does. A machine's first run of the
+rule takes nothing: it names each thing that would go, the first
+five in the journal and up to two hundred in `sweep.log`
+(`keptWork.listed`), leaves a mark beside the notes, and the run
+after takes them.
+
+The refs lie in the repositories, and a sweep reads only those
+whose trees ended that run. So each putting aside notes its
+checkout under `aside-refs/` in the work state folder, and the
+refs made before the notes were are found once from `sweep.log`,
+which names the checkout of every one (`asideIn`). A note goes
+with its checkout, or once its repository holds no such ref; a
+repository git couldn't list, or one the fence's guard won't run
+git in, is said and judged by no run until it can be.
+
+Left as they are: a ref in a repository no note and no line of the
+log names is never found, so it stays until someone deletes it; a
+machine whose `sweep.log` went with its lane finds only the refs
+put aside since; a session that later resumes on a tree taken so
+is not told the ref; and a host's own sweep, which paces nothing,
+keeps such trees as before and takes no kept work.
 
 A session that joins a snapshot as a sweep takes it finds it gone
 once its own claim is written, and cuts it afresh.

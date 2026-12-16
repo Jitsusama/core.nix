@@ -26,6 +26,10 @@
  *   keep it;
  * - a thing its lister says something works in stays this run.
  *
+ * A run told it only lists takes nothing: it names each thing that
+ * would go, so a machine's first run of the rule says what it is
+ * about to lose a run before any of it goes.
+ *
  * One run takes {@link SWEEP_NUMBERS.keptWorkTakes} at most, the
  * oldest first, and says each by name, with its size and commit where
  * it has them: the journal's line is the only word left of it. Which
@@ -86,6 +90,8 @@ export interface KeptWorkAsk {
 	readonly days?: number;
 	/** The most one run takes; the table's where none is given. */
 	readonly takes?: number;
+	/** Set to have the run name what would go and take none of it. */
+	readonly lists?: boolean;
 	/** Why the run takes nothing more, asked before each take. */
 	standsDownFor?(): string | undefined;
 	/** The pause a paced run makes before each take. */
@@ -112,6 +118,10 @@ export interface KeptWorkSaid {
 	/** How many are past their days. */
 	due: number;
 	took: TookKept[];
+	/** On a run that only lists: those that would go, the oldest first. */
+	listed?: TookKept[];
+	/** How many more would go than `listed` names. */
+	listedMore?: number;
 	/** Those past their days that stay all the same, and why: the first of them. */
 	kept: { name: string; why: string }[];
 	/** How many more stay than `kept` names. */
@@ -126,6 +136,9 @@ export interface KeptWorkSaid {
 
 /** The most things a line names as staying. */
 const KEPT_SAID = 5;
+
+/** The most things a run that only lists names. */
+const LISTED_SAID = 200;
 
 /**
  * Why the thing stays for a hypha that lives, by what `read` says, or
@@ -188,6 +201,16 @@ export async function keptWorkGoes(ask: KeptWorkAsk): Promise<KeptWorkSaid> {
 	if ("unread" in read) said.unread = oneLine(read.unread);
 	let stays = 0;
 	let left = 0;
+	let wouldGo = 0;
+	const sayOf = (thing: KeptWork): TookKept => ({
+		kind: thing.kind,
+		name: oneLine(thing.name),
+		days: Math.floor(age(thing) / DAY),
+		...(thing.commit === undefined ? {} : { commit: thing.commit }),
+		...(thing.files === undefined ? {} : { files: thing.files }),
+		...(thing.bytes === undefined ? {} : { bytes: thing.bytes }),
+	});
+	if (ask.lists) said.listed = [];
 	const keep = (thing: KeptWork, why: string) => {
 		stays += 1;
 		if (said.kept.length < KEPT_SAID) {
@@ -198,6 +221,11 @@ export async function keptWorkGoes(ask: KeptWorkAsk): Promise<KeptWorkSaid> {
 		const lives = livesFor(thing, read);
 		if (lives !== undefined) {
 			keep(thing, lives);
+			continue;
+		}
+		if (said.listed !== undefined) {
+			wouldGo += 1;
+			if (said.listed.length < LISTED_SAID) said.listed.push(sayOf(thing));
 			continue;
 		}
 		if (said.stoodDownFor !== undefined || said.took.length === most) {
@@ -223,14 +251,10 @@ export async function keptWorkGoes(ask: KeptWorkAsk): Promise<KeptWorkSaid> {
 			keep(thing, `it wouldn't go (${why})`);
 			continue;
 		}
-		said.took.push({
-			kind: thing.kind,
-			name: oneLine(thing.name),
-			days: Math.floor(age(thing) / DAY),
-			...(thing.commit === undefined ? {} : { commit: thing.commit }),
-			...(thing.files === undefined ? {} : { files: thing.files }),
-			...(thing.bytes === undefined ? {} : { bytes: thing.bytes }),
-		});
+		said.took.push(sayOf(thing));
+	}
+	if (said.listed !== undefined && wouldGo > said.listed.length) {
+		said.listedMore = wouldGo - said.listed.length;
 	}
 	if (stays > said.kept.length) said.keptMore = stays - said.kept.length;
 	if (left > 0) said.left = left;

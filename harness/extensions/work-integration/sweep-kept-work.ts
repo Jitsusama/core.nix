@@ -12,12 +12,18 @@
  * its size where it has that: once it is gone the line is the only
  * word left of it.
  *
+ * A machine's first run of it takes nothing. It names each thing
+ * that would go, the first few in the journal and each in the log,
+ * and leaves a mark beside the notes; the run after takes them. A
+ * mark that can't be written has the next run list again.
+ *
  * Only the sweeper outside every host runs it, since only that one
  * paces what it removes, and only in a run that had its turn. A
  * failure here fails no run: the sweep before it is whole, nothing
  * went that shouldn't, and a run after this one asks again.
  */
 
+import { lstatSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Exec } from "../../lib/core/exec/index.ts";
 import {
@@ -65,6 +71,12 @@ export interface KeptWorkRun {
 /** A mebibyte, in bytes. */
 const MIB = 1024 * 1024;
 
+/** The file, beside the notes, whose standing says this machine's first run was made. */
+const LISTED = ".listed";
+
+/** The most things a first run's journal line names; the log names each. */
+const LISTED_SAID = 5;
+
 /**
  * Note each checkout in `asides` as one whose repository holds a ref
  * under `refs/pi-aside/`, as a sweep says where the work of the trees
@@ -97,6 +109,12 @@ function tookLine(took: TookKept, days: number): string {
 	return `took the ${took.kind} ${took.name}${at}${held}: it was kept for a session that ended, ${took.days} days ago, which is past the ${days} days such work is kept, and no hypha it was kept for has a living session here`;
 }
 
+/** A thing a first run found, as its line names it. */
+function listedOne(one: TookKept): string {
+	const at = one.commit === undefined ? "" : `, at ${one.commit}`;
+	return `the ${one.kind} ${one.name}${at}, kept ${one.days} days`;
+}
+
 /** What stands and what stays, as the journal says it in one line. */
 function standsLine(said: KeptWorkSaid): string {
 	const parts = [
@@ -108,6 +126,13 @@ function standsLine(said: KeptWorkSaid): string {
 	if (said.kept.length > 0) {
 		parts.push(
 			`${said.kept.length + (said.keptMore ?? 0)} past it ${said.kept.length + (said.keptMore ?? 0) === 1 ? "stays" : "stay"} (${said.kept.map((one) => `${one.name}: ${one.why}`).join("; ")}${more})`,
+		);
+	}
+	if (said.listed !== undefined && said.listed.length > 0) {
+		const unnamed = said.listed.length - LISTED_SAID + (said.listedMore ?? 0);
+		parts.push(
+			`this machine's first run of the rule takes none and names what would go, each in sweep.log: ${said.listed.slice(0, LISTED_SAID).map(listedOne).join("; ")}${unnamed > 0 ? `; and ${unnamed} more` : ""}`,
+			"a run after this one takes them",
 		);
 	}
 	if (said.left !== undefined) {
@@ -141,9 +166,12 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 			keptOut: join(dirname(trees), KEPT_OUT),
 			busyAmong: useSigns().busyAmong,
 		});
+		const mark = join(notes, LISTED);
+		const first = lstatSync(mark, { throwIfNoEntry: false })?.isFile() !== true;
 		const said = await keptWorkGoes({
 			things: [...refs.things, ...folders],
 			living: run.living,
+			...(first ? { lists: true } : {}),
 			...(run.now === undefined ? {} : { now: run.now }),
 			...(run.between ? { between: run.between } : {}),
 			...(run.standsDownFor ? { standsDownFor: run.standsDownFor } : {}),
@@ -161,6 +189,19 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 				...(refs.unread.length > 0 ? { keptWorkUnread: refs.unread } : {}),
 				...(fromLog === undefined ? {} : { keptWorkNotedFromLog: fromLog }),
 			});
+		}
+		if (first) {
+			try {
+				mkdirSync(notes, { recursive: true });
+				writeFileSync(mark, "", { flag: "wx" });
+			} catch (error) {
+				const why = oneLine(
+					error instanceof Error ? error.message : String(error),
+				);
+				lines.push(
+					`couldn't mark this machine's first run of the rule as made (${why}), so the run after this one lists again and takes none`,
+				);
+			}
 		}
 	} catch (error) {
 		const why = oneLine(error instanceof Error ? error.message : String(error));

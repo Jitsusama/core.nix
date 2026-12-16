@@ -13,7 +13,9 @@ hypha it was kept for has a living session on this machine, and
 where that can't be read whole. Nothing taken here can be put back:
 a ref's commit stands in its repository only until git's own
 collection prunes it. So each taking is said in the sweep's log and
-its runner's journal by name, with the commit or the size it had.
+its runner's journal by name, with the commit or the size it had,
+and a machine's first run takes nothing: it names what would go,
+and the run after takes it.
 
 - `goes.ts`: the rule: which things are past their days, what keeps
   one all the same, how many a run takes, and what it says of each.
