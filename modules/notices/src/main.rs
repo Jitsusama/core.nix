@@ -554,12 +554,16 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
             // word of a sender's: the history has its channel, so a
             // channel that should be one he reads every message of
             // shows by how many of the first are its. They count such
-            // posts, not knocks: one that came while notices were held
-            // is said too, and sounded nothing.
+            // posts and replies, not knocks: one that came while notices
+            // were held is said too, and sounded nothing.
             match answer {
-                posted::Answer::Named => eprintln!(
+                posted::Answer::Named(true) => eprintln!(
                     "notices: notice {id} was a post that names Joel in a way its words \
                      don't show, so it's to him"
+                ),
+                posted::Answer::Named(false) => eprintln!(
+                    "notices: notice {id} was a reply in a thread that names Joel in a way \
+                     its words don't show, so it's to him"
                 ),
                 posted::Answer::Post(true) => eprintln!(
                     "notices: notice {id} was a post in a channel Joel doesn't read every \

@@ -332,11 +332,12 @@ impl State {
         to.is_some_and(|to| self.stands(id, to, now))
     }
 
-    /// Its sender's daemon answered for one asked of, or didn't: a post
-    /// said to name him is judged as `named` does, and any other answer
-    /// or none as `told` does, never both. Answers whether it changed.
+    /// Its sender's daemon answered for one asked of, or didn't: one
+    /// said to name him, a post or a thread's reply, is judged as
+    /// `named` does, and any other answer or none as `told` does, never
+    /// both. Answers whether it changed.
     pub fn answered(&mut self, id: u32, answer: Answer, now: i64) -> bool {
-        if answer == Answer::Named {
+        if let Answer::Named(_) = answer {
             self.named(id, now)
         } else {
             self.told(id, answer.post(), now)
@@ -358,11 +359,12 @@ impl State {
         posted::STANDS
     }
 
-    /// Its sender's daemon said one asked of was a post that names Joel
-    /// in the program's own markup, as by a group he's in, which its
-    /// words may not show. It's to him wherever it came, in a channel he
-    /// reads every message of too, where a post is otherwise one of the
-    /// many; judged so again and raised as `told` does. Answers whether
+    /// Its sender's daemon said one asked of was a post, or a reply in
+    /// a thread, that names Joel in the program's own markup, as by a
+    /// group he's in, which its words may not show. It's to him wherever
+    /// it came, in a channel he reads every message of too, where a post
+    /// is otherwise one of the many and a reply one kept with no sound;
+    /// judged so again and raised as `told` does. Answers whether
     /// it changed.
     pub fn named(&mut self, id: u32, now: i64) -> bool {
         let asked = self.holding.get(id);
@@ -735,7 +737,7 @@ mod tests {
         assert!(!state.answered(id, Answer::Post(true), 11), "a post moved");
         assert_eq!(kind(&state, id), Some(Kind::Interest), "one of the many");
         assert!(
-            state.answered(id, Answer::Named, 12),
+            state.answered(id, Answer::Named(true), 12),
             "one naming him didn't"
         );
         let held = state.holding.get(id).expect("held");
@@ -752,15 +754,52 @@ mod tests {
         let reply = state.notify(quiet, 30);
         assert!(state.named(reply, 31), "a quiet channel's stayed a reply");
         assert_eq!(kind(&state, reply), Some(Kind::Needs), "to him");
+        // A reply in a thread he follows lies with no sound, said only a
+        // reply, and knocks once its daemon finds it names him.
+        let follows = Sent {
+            summary: "[work] in #threads".into(),
+            ..busy("Grace: @devs can you look?")
+        };
+        let followed = state.notify(follows, 40);
+        assert!(
+            !state.answered(followed, Answer::Post(false), 41),
+            "a reply moved"
+        );
+        let held = state.holding.get(followed).expect("held");
+        let lying = (held.chimes, held.followed, held.notice_kind);
+        assert_eq!(lying, (false, true, Some(Kind::Important)), "a reply");
+        assert!(
+            state.answered(followed, Answer::Named(false), 42),
+            "a reply naming him didn't move"
+        );
+        let held = state.holding.get(followed).expect("held");
+        let judged = (held.chimes, held.followed, held.notice_kind);
+        assert_eq!(judged, (true, false, Some(Kind::Needs)), "a reply to him");
     }
 
     #[test]
     fn what_a_daemon_read_that_he_set_is_judged_by_and_stands_while_it_cant_say() {
         let mut state = asked_of("set");
-        let read: Set =
-            serde_json::from_value(json!({"names": ["Ada L"], "everyMessage": ["quiet"]}))
-                .expect("it reads");
+        let direct = |from: &str| Sent {
+            summary: format!("[work] from {from}"),
+            ..busy("shipped")
+        };
+        let unlearned = state.notify(direct("Deploys"), 5);
+        assert_eq!(
+            kind(&state, unlearned),
+            Some(Kind::Needs),
+            "a bot not known"
+        );
+        // Read, so the next from it takes no kind from this one.
+        state.holding.mark(&[unlearned], true, None, 5);
+        let said = json!({"names": ["Ada L"], "everyMessage": ["quiet"], "bots": ["Deploys"]});
+        let read: Set = serde_json::from_value(said).expect("it reads");
         assert_eq!(state.set("slack", Some(read)), posted::STANDS, "a reading");
+        // A bot its daemon learned is one of the many, and a person isn't.
+        let learned = state.notify(direct("Deploys"), 6);
+        assert_eq!(kind(&state, learned), Some(Kind::Interest), "a bot learned");
+        let person = state.notify(direct("Grace"), 7);
+        assert_eq!(kind(&state, person), Some(Kind::Needs), "a person");
         let quiet = || Sent {
             summary: "[work] in #quiet".into(),
             ..busy("Grace: lunch?")
