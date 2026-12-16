@@ -234,7 +234,7 @@ export function locate(
 	}
 	const lines = hits.map(
 		(h) =>
-			`${h.matchKind}: ${h.questId} ${h.questTitle ?? ""}`.trimEnd() +
+			`${h.matchKind === "quest" ? "hypha" : h.matchKind}: ${h.questId} ${h.questTitle ?? ""}`.trimEnd() +
 			(h.detail ? ` (${h.detail})` : ""),
 	);
 	return ok(lines.join("\n"), { hits });
