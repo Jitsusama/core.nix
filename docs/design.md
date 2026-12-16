@@ -3021,10 +3021,16 @@ launcher's own.
   1, 2, 3 and a count reaches the row drawn with it. Under it stand what
   ends it, the rows the thing has in For You or in Now: the answers, the
   recommended one first and said so in words, then Deal With It, then
-  Put It Off. An answer says what follows it: after its name where
-  that's a phrase a row can say, 48 characters at the most, and else in
-  its drawer, whole and nothing else, so moving down the answers he
-  reads where each leads at the side while what led to them stays above.
+  Put It Off. An answer says what follows it after its name, muted, on
+  every row at once and not only under the cursor, so he compares where
+  each leads from the question (Joel, 2026-12-14: "the context needed to
+  handle it in that dialog"). It's the one note in the launcher that
+  stands off the cursor, and the one that wears an ellipsis: one its row
+  can't say whole is cut there at a whole word, the mark saying there's
+  more, as the card cuts what led to it, and is in its drawer once he's
+  on it, whole and nothing else, while what led to them stays above. Where
+  a session serves no answers but lists its options, those and the one
+  it would choose are said under what led to it, as it labelled them.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,

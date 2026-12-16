@@ -389,6 +389,7 @@ impl<S: Store> End<S> {
                     ask: id,
                     asked: which.entries,
                     asker: which.asker,
+                    looser: which.looser,
                 };
                 (asks, Response::Entering { machine })
             }

@@ -72,6 +72,57 @@ machine keeps, and how many of them came after their maker was told
 its work had outgrown one cell (`scripts/splits-on-sign.ts`, which
 prints the same for any day with `--day`).
 
+## What the Spend Delivered
+
+Joel, 12 November: "is every dollar giving me value." 16 December:
+"every time i try we make tiny progress and then burn tokens on not
+delivering anything." The ledger knew what each quest cost and the
+record of what each quest proposed knew what it merged; nothing set
+one against the other, or said whether a merge had reached a machine
+he works at.
+
+`spend` with `missions` sets them side by side, a row a quest with
+spend in the last seven days: its dollars in this machine's logs, its
+dollars as sessions on other machines said them, and the changes it
+landed in the same seven days by how far each has come. The quests
+with nothing live come first, the one that spent most first.
+
+A landing is **live** when it merged onto trunk no later than the
+newest point of trunk held by the commit a machine is built from. A
+machine whose configuration says that commit tells its node, and the
+node tells every machine (`lib/mesh/built-from.ts`); GitHub's compare
+of the trunk with the commit says which point of trunk it holds and
+when that was made, asked once a commit and kept
+(`lib/mesh/looks/trunk-held.ts`). A landing after that point is
+**merged, not live**. Anything else is **not known**, never not live:
+a change in a repository no machine is built from, a host that gave no
+time, a node that didn't answer.
+
+The report says what it can't see rather than leaving a row to read as
+whole:
+
+- Spend on other machines is each session's own count, as it said it
+  on the mesh.
+- The record of what a quest proposed is kept on the machine its
+  sessions ran on when they proposed, and no carry takes it along. A
+  row whose quest has spend said from other machines, or whose
+  sessions called the proposing tool here while this machine keeps no
+  change of theirs, reads "in part": it may have landed more than it
+  says. The head counts the rows this machine's record is the whole of.
+- A merge later undone by another reads as live once the machine holds
+  both, and a machine's system holding a merge is not every program on
+  it running it: a session runs the harness it started with.
+
+It asks GitHub how the pull requests of those quests stand where this
+machine has not read them or read them as open, four asks at the most,
+since a quest whose sessions have ended has nobody asking any more.
+
+The daily measure prints the same rows as a section and keeps them as
+data, a file a UTC day in the state directory's `missions/`
+(`scripts/missions.ts`): what the rows came to, what live was held
+against and every row, for a surface to show and for one day to be
+held against the next.
+
 ## Disk Is a Cost Too
 
 `spend` with `disk` reports what each quest holds on disk, heaviest
@@ -445,6 +496,10 @@ dependency, and it is DuckDB doing the retrospecting either way.
   which measures and decides what could go.
 - `resources.ts`: the per-turn resource figures and their report, over
   `lib/internal/spend/resources.ts`, which reads the kernel's counters.
+- `missions.ts`: the missions' rows and how they read, pure;
+  `missions-input.ts` gathers them from the ledger (the three
+  `missions-*.sql`), the record of what each quest proposed and what
+  the machines are built from, over `lib/mesh/looks/reach.ts`.
 
 The store, the turn and session types live in `agentic-harness.core`'s
 `observability` module, since a billable turn is not a pi-specific idea.

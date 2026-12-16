@@ -171,21 +171,10 @@ function listed(from, rows) {
     return rows.filter(row => row !== way && !String(row.key ?? "").startsWith(CELL));
 }
 
-// The most letters of what follows an answer that are said after its
-// name, on its row: a phrase, as "it counts in that trip alone" is.
-// Longer words a row would cut, so they're said at the side instead.
-const PHRASE = 48;
-
-// Where an answer says what `follows` it: after its name (`note`) where
-// that's a phrase the row holds whole, and else at the side, whole
-// (`aside`), and then not after its name too, so he reads where each
-// answer leads as he moves down them and none is cut or said twice
-// (E6N55C, 2026-12-16: "on an answer's row the drawer says what follows
-// that answer, whole, and nothing else"; "where an answer has no more to
-// say than its row, no drawer").
-function followsSaid(follows) {
-    const said = String(follows ?? "").replace(BLANKS, " ").trim();
-    return said.length <= PHRASE ? { note: said, aside: "" } : { note: "", aside: said };
+// Words on one line, as a row says them after a name: what follows an
+// answer, which its session may have written over several.
+function oneLine(words) {
+    return String(words ?? "").replace(BLANKS, " ").trim();
 }
 
 // What led to an ask, out of its `whole` question: everything it says but
@@ -289,6 +278,25 @@ function headSaid(letter, said, since) {
 function headSays(head) {
     return [head?.led, head?.left, head?.stands, head?.when]
         .some(part => String(part ?? "") !== "");
+}
+
+// A sentence's end with a full stop after it, as a part that ends its
+// own sentence makes of the words that end it for one that doesn't.
+const ENDED_TWICE = /([.!?\u2026])\.$/;
+
+// What led to an ask with, under it, the options its session listed and
+// the one it would choose, each a paragraph under the label its session
+// wrote it by (`tells`), a sentence each so the head reads them on in
+// one run. They're `apart` only for an ask that serves no answers to
+// choose among: one that does says them as its rows, where each is his
+// to press.
+function ledWith(led, apart, tells) {
+    const labelled = (words, part) => {
+        const told = String(part ?? "").trim();
+        return told === "" ? "" : filled(words, { part: told }).replace(ENDED_TWICE, "$1");
+    };
+    return [String(led ?? "").trim(), labelled(tells.options, apart?.options),
+        labelled(tells.chooses, apart?.recommended)].filter(part => part !== "").join("\n\n");
 }
 
 // What a letter says in place of what led to it, where its source left

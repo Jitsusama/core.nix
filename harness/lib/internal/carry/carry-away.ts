@@ -88,6 +88,7 @@ import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
+import { treesLeftBy } from "./trees-left.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
@@ -302,6 +303,7 @@ async function carryAll(
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
 		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
+		...(await treesLeftBy(exec, trees, home)),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),
@@ -515,8 +517,9 @@ export async function carryQuestTrees(
 			watch.fail("tree");
 			return { trees: [...last, ...heldBackWith(first.path, paths, [])] };
 		}
+		const aside = ownSettingsAsideOnRoom(exec, room);
 		const trees = await stageTrees(
-			ownSettingsAsideOnRoom(exec, room),
+			aside,
 			paths,
 			stage.folder,
 			home,
@@ -541,6 +544,7 @@ export async function carryQuestTrees(
 			await watch.step("place", () => stage.place(filesOf(trees), earlier));
 			return { trees };
 		}
+		const left = await treesLeftBy(aside, trees, home);
 		// Sized where they are staged, before placing moves them.
 		const sizes = sizesIn(stage.folder, filesOf(trees));
 		// Placing is the done step's, so its time and any failure land there.
@@ -553,6 +557,7 @@ export async function carryQuestTrees(
 					cwd: "~",
 					trees: handed,
 					at: writtenAt(),
+					...left,
 					...sizes,
 				}),
 			);
