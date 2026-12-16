@@ -5834,6 +5834,37 @@ ShellRoot {
                 && now.forYouBands.all.length === needsBefore,
             JSON.stringify([goneRow()?.key, ForYouHolds.count - countBefore]));
         [theLauncher.said, theLauncher.saidLoose] = footGone;
+        // A question its session asks again says when it was first asked (the
+        // harness's firstSince): For You weighs it from then, whether the daemon
+        // keeps it unheard, its session is heard, or it stands beside that
+        // session's first, and names it by its new start still.
+        const firstAskedAt = "2026-12-12T03:00:00.000Z";
+        const askedAgainAt = "2026-12-12T03:50:00.000Z";
+        const againAsk = { address: "AGAIN", title: "Again", wants: "question",
+            known: "AGAIN question@3", said: "Which tide?", answers: null,
+            since: askedAgainAt, firstSince: firstAskedAt };
+        const againWeighed = () => JSON.stringify(now.forYouItems
+            .filter(item => String(item.is).startsWith("want:AGAIN:"))
+            .map(item => [item.is, item.thing.since]));
+        const againMeant = JSON.stringify(
+            [[`want:AGAIN:question:${askedAgainAt}`, firstAskedAt]]);
+        const wantingWas = Sessions.wanting;
+        Sessions.unheardAsks = [againAsk];
+        expect("an ask kept unheard that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.unheardAsks = [];
+        Sessions.wanting = [{ address: "AGAIN", title: "Again", presence: { wants: {
+            kind: "question", said: "Which tide?", since: askedAgainAt,
+            firstSince: firstAskedAt } } }];
+        expect("a heard session's ask that was asked again is weighed from its first asking",
+            againWeighed() === againMeant, againWeighed());
+        Sessions.wanting = wantingWas;
+        const besideWas = [Sessions.running, Sessions.beside];
+        Sessions.running = [{ address: "AGAIN", title: "Again", presence: {} }];
+        Sessions.beside = { AGAIN: [Object.assign({ beside: true }, againAsk)] };
+        expect("an ask beside its session's first that was asked again is weighed from then",
+            againWeighed() === againMeant, againWeighed());
+        [Sessions.running, Sessions.beside] = besideWas;
         // What a session asks beside its first is a row of its own under its session's
         // heading, saying that ask's line, and its acts name that ask alone: a session
         // that asked a question while another ask of its own stood rang for it and
