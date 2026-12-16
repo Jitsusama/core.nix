@@ -66,7 +66,7 @@ function when(at) {
 // to go (E6N55C, 2026-12-15: "people wait on him there"), then the one
 // that has waited longest, one saying no time after every one that does,
 // and those alike in the order they came. An ask he has answered
-// (`answered`, answeredBy's) is none of it, though its session asks still.
+// (`answered`, withSession's) is none of it, though its session asks still.
 function pile(things) {
     const named = {};
     const once = (things ?? []).filter(thing => {
