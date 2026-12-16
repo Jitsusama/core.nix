@@ -17,6 +17,7 @@ import {
 	tenders,
 } from "../../../host/service/tended.ts";
 import type { RosterEntry } from "../../../lib/core/session/roster.ts";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 
 const a = "a0000000-0000-4000-8000-000000000001";
 const b = "b0000000-0000-4000-8000-000000000002";
@@ -185,7 +186,7 @@ describe("a tender on the host's socket", () => {
 
 	/** Ask to tend `sessionId`, answering each line the host sends, as it comes. */
 	function tend(sessionId: string) {
-		const socket = createConnection(path);
+		const socket = createConnection(socketName(path));
 		sockets.push(socket);
 		const lines: unknown[] = [];
 		const waiting: Array<() => void> = [];

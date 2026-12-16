@@ -33,14 +33,18 @@
  * a quit typed there (SIGINT, SIGQUIT) is answered with a line saying
  * so, since a stray key must not close a session for good.
  *
- * Plain JavaScript on node's own modules, so it starts without the
- * package's loader and stays small: it is all a hold with no screen
- * keeps in memory.
+ * Plain JavaScript on node's own modules and the one file that names a
+ * socket, so it starts without the package's loader and stays small:
+ * it is all a hold with no screen keeps in memory. Node reads that
+ * file's types away as it loads it, and is started told not to warn
+ * that the package names no module type.
  *
- *   node tender.mjs --socket PATH --session ID [--node PATH]
+ *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON tender.mjs \
+ *     --socket PATH --session ID [--node PATH]
  */
 import { randomInt, randomUUID } from "node:crypto";
 import { createConnection } from "node:net";
+import { socketName } from "../../lib/internal/socket-name.ts";
 
 /** The first wait before a host that didn't answer is asked again. */
 const ASKS_AGAIN_FIRST_MS = 200;
@@ -84,10 +88,12 @@ function flag(argv, name) {
 /**
  * Connect to the host at `path`, send `request`, and hand each line it
  * sends to `heard.line`, read as JSON; `heard.closed` is called once,
- * when the connection has closed, whatever closed it.
+ * when the connection has closed, whatever closed it. The socket is
+ * reached by its short name, worked out at each call, since whatever
+ * clears a runtime folder may take the link a long path is named by.
  */
-function connect(path, request, heard) {
-	const socket = createConnection(path);
+function reach(path, request, heard) {
+	const socket = createConnection(socketName(path));
 	let kept = "";
 	socket.setEncoding("utf8");
 	socket.on("connect", () => socket.write(`${JSON.stringify(request)}\n`));
@@ -118,7 +124,7 @@ function connect(path, request, heard) {
 function ask(path, request) {
 	return new Promise((resolve, reject) => {
 		let answered = false;
-		const socket = connect(path, request, {
+		const socket = reach(path, request, {
 			line(value) {
 				if (answered) return;
 				answered = true;
@@ -159,7 +165,7 @@ function tellNode(path, tending, say) {
 		clearTimeout(again);
 		let keptAt;
 		let refused = false;
-		const socket = connect(
+		const socket = reach(
 			path,
 			{ Tends: { session: tending() } },
 			{
@@ -236,7 +242,7 @@ function tend(path, session, nodePath) {
 
 	function dial() {
 		let answered = false;
-		const socket = connect(
+		const socket = reach(
 			path,
 			{ v: 1, id: randomUUID(), op: "tend", sessionId: tending },
 			{

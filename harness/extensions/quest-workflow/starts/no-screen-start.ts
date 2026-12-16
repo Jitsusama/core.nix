@@ -254,6 +254,13 @@ const TENDER = fileURLToPath(
 	new URL("../../../host/tender/tender.mjs", import.meta.url),
 );
 
+/**
+ * What node is told as it starts the tender: the tender reads the one
+ * typed file that names a socket, and node would say in the hold that
+ * the package names no module type for it.
+ */
+const TENDER_QUIET = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
+
 /** Why this process can't become the tender, or nothing when it can. */
 function irreplaceable(): string | undefined {
 	if (process.execve === undefined) return "this node has no execve";
@@ -296,7 +303,7 @@ export function tenderArguments(
  */
 function leaveTender(socket: string, sessionId: string): void {
 	process.once("exit", () => {
-		const argv = [TENDER, ...tenderArguments(socket, sessionId)];
+		const argv = [TENDER_QUIET, TENDER, ...tenderArguments(socket, sessionId)];
 		const { NODE_OPTIONS: _, ...env } = process.env;
 		// Node calls execve experimental and would print so in the hold.
 		process.removeAllListeners("warning");

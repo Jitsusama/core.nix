@@ -12,6 +12,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { until } from "../../support/until.ts";
 import { itOnlyOn } from "../end-to-end/support/only-on.mts";
 
@@ -89,7 +90,9 @@ beforeEach(async () => {
 			for (const wake of waiting.splice(0)) wake();
 		});
 	});
-	await new Promise<void>((listening) => server.listen(path, listening));
+	await new Promise<void>((listening) =>
+		server.listen(socketName(path), listening),
+	);
 	nodePath = join(dir, "node.sock");
 	told = [];
 	node = createServer((socket) => {
@@ -104,7 +107,9 @@ beforeEach(async () => {
 			}
 		});
 	});
-	await new Promise<void>((listening) => node.listen(nodePath, listening));
+	await new Promise<void>((listening) =>
+		node.listen(socketName(nodePath), listening),
+	);
 });
 afterEach(async () => {
 	tender?.kill("SIGKILL");
@@ -125,7 +130,15 @@ function tending(
 ): Promise<number | null> {
 	const child = spawn(
 		process.execPath,
-		[TENDER, "--socket", path, "--session", sessionId, ...more],
+		[
+			"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+			TENDER,
+			"--socket",
+			path,
+			"--session",
+			sessionId,
+			...more,
+		],
 		{ stdio: ["ignore", "pipe", "pipe"] },
 	);
 	tender = child;
