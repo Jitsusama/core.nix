@@ -48,10 +48,12 @@ describe("whether a message owes its sender an answer", () => {
 		);
 	});
 
+	// HBZALA, 16 December: a name is only what its sender wrote, so one
+	// shaped as a node's says nothing of who asked.
 	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(
-		"doesn't as one its machine's node signed as %s, which no cell goes by",
+		"does as one merely signed %s, a node's name any sender can write",
 		(from) => {
-			expect(owesAnswer(question({ from })), from).toBe(false);
+			expect(owesAnswer(question({ from })), from).toBe(true);
 		},
 	);
 
