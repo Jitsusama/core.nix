@@ -11,6 +11,13 @@ keeps one connection to the host (../service/tended.ts) and ends when
 the session does. The hold then lives as long as the session, and
 stopping the hold closes the session.
 
+The session's process is its host's, so nothing the node reads says
+which hold it is in. The tender tells its machine's node, on a second
+connection it keeps, and tells it again whenever the node closes that
+one (mycelium's PROTOCOL.md, A Session's Tender). That word ends
+nothing: where the node refuses it or isn't there, the session runs on
+and only reads as held by no hold.
+
 - tender.mjs: the tender. Plain JavaScript on node's own modules, with
   no import from the package, so it starts without the package's loader
   and holds little memory: one of these runs for every session with no

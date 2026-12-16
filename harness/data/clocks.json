@@ -44,6 +44,41 @@
 			"why": "How long the tender of a hold that was stopped keeps asking a host to close its session before it ends anyway, saying the session is left to its host. It bounds how long a hold's stop can take; past it, a session whose host was down runs on with no hold once that host is back."
 		},
 		{
+			"name": "KEPT_LONG_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 45,
+			"unit": "s",
+			"why": "How long a mycelium node must have kept a tender's word before the tender's next wait, once the node closes it, is TOLD_AGAIN_FIRST_MS again. A node that takes the word and closes it sooner is failing as it starts, so the waits go on doubling; one that kept it this long was running, and its next start is told soon."
+		},
+		{
+			"name": "REFUSED_AGAIN_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 300,
+			"unit": "s",
+			"why": "How long after a mycelium node refused a tender's word the tender says it again. A refusal is the node's judgement of the hold, which changes only when the hold or the node's code does, so asking sooner buys nothing; asking this often lets a node updated since take the word without the hold starting again."
+		},
+		{
+			"name": "SPREAD_MOST_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 1,
+			"unit": "s",
+			"why": "The bound under which each tender draws, once as it starts, how long it puts off every telling of its node. A node that starts again closes every tender's word at once, so without it every hold with no screen on a machine would dial the new node in the same instant."
+		},
+		{
+			"name": "TOLD_AGAIN_FIRST_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 1,
+			"unit": "s",
+			"why": "The first wait before a tender whose mycelium node closed its word, or wasn't there, tells it again. A node restarting is back in seconds, and until it is told the session's hold is unnamed, so the first telling comes soon; each wait after it is twice the last up to TOLD_AGAIN_MOST_MS."
+		},
+		{
+			"name": "TOLD_AGAIN_MOST_MS",
+			"where": "host/tender/tender.mjs",
+			"number": 30,
+			"unit": "s",
+			"why": "The longest a tender waits between two tellings of a mycelium node that isn't there. It tells for as long as its hold lives, so this is what each session with no screen costs a machine whose node is down: one connect every thirty seconds."
+		},
+		{
 			"name": "COPY_LEFT_MS",
 			"where": "lib/core/web/cookies/extract.ts",
 			"number": 1,

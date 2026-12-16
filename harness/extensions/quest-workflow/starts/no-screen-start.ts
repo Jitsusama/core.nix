@@ -55,6 +55,7 @@ import {
 	controlRequest,
 	hostProtocol,
 } from "../../../lib/mesh/host-control.ts";
+import { nodeSocket } from "../../../lib/mesh/node.ts";
 import { isThinkingLevel } from "../../../lib/thinking/index.ts";
 import { type ControlCall, OPEN_PATIENCE_MS } from "../verbs/spawn-host.ts";
 import { flagValue, modelOf } from "./launched-spawn.ts";
@@ -267,13 +268,35 @@ function irreplaceable(): string | undefined {
 }
 
 /**
+ * What the tender of `sessionId` at the host on `socket` is started
+ * with: the host's socket, the session, and this machine's node's
+ * socket where `env` names a realm, so the tender tells the node which
+ * session its hold tends. With no realm the node is told nothing, and
+ * names no hold for the session.
+ */
+export function tenderArguments(
+	socket: string,
+	sessionId: string,
+	env: NodeJS.ProcessEnv = process.env,
+): string[] {
+	const node = nodeSocket(env);
+	return [
+		"--socket",
+		socket,
+		"--session",
+		sessionId,
+		...(node === undefined ? [] : ["--node", node]),
+	];
+}
+
+/**
  * End this pi and leave the tender of `sessionId` in its place: the
  * same process where it can be replaced, and otherwise its child, held
  * until the tender ends, so the hold is never without one.
  */
 function leaveTender(socket: string, sessionId: string): void {
 	process.once("exit", () => {
-		const argv = [TENDER, "--socket", socket, "--session", sessionId];
+		const argv = [TENDER, ...tenderArguments(socket, sessionId)];
 		const { NODE_OPTIONS: _, ...env } = process.env;
 		// Node calls execve experimental and would print so in the hold.
 		process.removeAllListeners("warning");
