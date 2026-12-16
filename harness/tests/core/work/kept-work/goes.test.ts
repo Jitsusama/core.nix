@@ -63,6 +63,52 @@ it("takes what is past its days, and keeps what is under them", async () => {
 	expect([old.gone, young.gone]).toEqual([true, false]);
 });
 
+it("names what would go and takes none of it on a run that only lists", async () => {
+	const old = kept("old", 31, { commit: "c".repeat(40) });
+	const older = kept("older", 45);
+	const lived = kept("lived", 40, { hyphae: ["QEST-1-AAAAAA"] });
+
+	const said = await keptWorkGoes({
+		things: [old, older, lived, kept("young", 2)],
+		living: () => ({ living: [{ id: "QEST-1-AAAAAA", trees: [] }] }),
+		now: NOW,
+		lists: true,
+	});
+
+	expect(said).toEqual({
+		stands: 4,
+		days: SWEEP_NUMBERS.keptWorkDays,
+		due: 3,
+		took: [],
+		listed: [
+			{ kind: "ref", name: "older", days: 45 },
+			{ kind: "ref", name: "old", days: 31, commit: "c".repeat(40) },
+		],
+		kept: [
+			{
+				name: "lived",
+				why: "QEST-1-AAAAAA, which it was kept for, has a living session",
+			},
+		],
+	});
+	expect([old.gone, older.gone, lived.gone]).toEqual([false, false, false]);
+});
+
+it("names the first two hundred a listing run found and counts the rest", async () => {
+	const many = Array.from({ length: 203 }, (_, at) => kept(`r${at}`, 31 + at));
+
+	const said = await keptWorkGoes({
+		things: many,
+		living: () => NONE,
+		now: NOW,
+		lists: true,
+	});
+
+	expect(said.listed).toHaveLength(200);
+	expect(said.listedMore).toBe(3);
+	expect(many.filter((one) => one.gone)).toEqual([]);
+});
+
 it("reads which hyphae live only where something is past its days", async () => {
 	let asked = 0;
 

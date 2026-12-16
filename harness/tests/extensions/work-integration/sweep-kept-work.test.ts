@@ -103,7 +103,16 @@ function movedOut(name: string, days: number): string {
 	return folder;
 }
 
-const run = (
+/** A run on a machine whose first run, which only lists, is behind it. */
+const run = async (
+	more: Partial<Parameters<typeof takeKeptWorkAndLog>[0]> = {},
+): Promise<string[]> => {
+	mkdirSync(join(state, "aside-refs"), { recursive: true });
+	writeFileSync(join(state, "aside-refs", ".listed"), "");
+	return firstRun(more);
+};
+
+const firstRun = (
 	more: Partial<Parameters<typeof takeKeptWorkAndLog>[0]> = {},
 ): Promise<string[]> =>
 	takeKeptWorkAndLog({
@@ -143,6 +152,56 @@ it("takes a ref and a folder past their days, and says each whole", async () => 
 			keptWorkNotedFromLog: 0,
 		},
 	]);
+});
+
+it("takes nothing on a machine's first run: it names each thing that would go, in its journal and its log, and the run after takes them", async () => {
+	const old = await putAside("skiff", DAYS + 4);
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	noteAsides([{ checkout: main }], state);
+	const ref = `refs/pi-aside/${stampOf(DAYS + 4)}-skiff-0a1b2c3d`;
+
+	const lines = await firstRun();
+
+	expect(lines).toEqual([
+		`2 pieces of work kept for ended sessions stand, each kept ${DAYS} days from its making; 2 past that; 0 taken this run; this machine's first run of the rule takes none and names what would go, each in sweep.log: the ref ${ref} in ${main}, at ${old}, kept ${DAYS + 4} days; the folder ${folder}, kept ${DAYS + 2} days; a run after this one takes them`,
+	]);
+	expect(logged).toEqual([
+		{
+			keptWork: expect.objectContaining({
+				took: [],
+				listed: [
+					expect.objectContaining({ name: `${ref} in ${main}`, commit: old }),
+					expect.objectContaining({ name: folder }),
+				],
+			}),
+			keptWorkNotedFromLog: 0,
+		},
+	]);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
+
+	const next = await firstRun();
+
+	expect(next.slice(0, 2).map((line) => line.slice(0, 13))).toEqual([
+		"took the ref ",
+		"took the fold",
+	]);
+	expect(existsSync(folder), `${folder} is gone`).toBe(false);
+});
+
+it("lists again where its first run couldn't be marked done, and says so", async () => {
+	const folder = movedOut("osprey-0a1b2c3d", DAYS + 2);
+	// A folder where the mark's file would stand.
+	mkdirSync(join(state, "aside-refs", ".listed"), { recursive: true });
+
+	const lines = await firstRun();
+	const again = await firstRun();
+
+	expect(lines).toHaveLength(2);
+	expect(lines[1]).toMatch(
+		/^couldn't mark this machine's first run of the rule as made \(.+\), so the run after this one lists again and takes none$/,
+	);
+	expect(again).toEqual(lines);
+	expect(existsSync(folder), `${folder} stands`).toBe(true);
 });
 
 it("keeps what a living hypha's tree is named as, and says why", async () => {
