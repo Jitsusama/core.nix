@@ -64,6 +64,8 @@ mod asking;
 use asking::Asked;
 #[path = "main/began.rs"]
 mod began;
+#[path = "main/sprout_drawn.rs"]
+mod sprout_drawn;
 use began::{began_elsewhere, started_said};
 #[path = "main/sharing.rs"]
 mod sharing;
@@ -309,6 +311,10 @@ enum Action {
         /// itself for `--why`.
         #[arg(long, requires = "why")]
         itself: bool,
+        /// Carries its sessions though nothing shows them to be the
+        /// realm's work, which only the person's own login may say.
+        #[arg(long, conflicts_with = "why")]
+        though_unshown: bool,
     },
     /// Prints every session the node knows of.
     ///
@@ -4108,6 +4114,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             to,
             why,
             itself,
+            though_unshown,
         } => {
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
@@ -4131,20 +4138,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
-            let asked = match (why.as_deref(), itself) {
-                (None, _) => carry::Asked::Person,
-                (Some(why), false) => carry::Asked::Ordered(why),
-                (Some(why), true) => carry::Asked::Itself {
-                    session: session.as_deref().ok_or_else(|| {
-                        io::Error::new(
-                            io::ErrorKind::InvalidInput,
-                            "a session carries itself from its own pi, which names it in \
-                             PI_SESSION_ID",
-                        )
-                    })?,
-                    why,
-                },
-            };
+            let said = (why.as_deref(), itself, though_unshown);
+            let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
@@ -4177,7 +4172,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Say(said) => receptor_said(said, realm),
+            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
@@ -8305,7 +8300,7 @@ fn sprout(
     use std::io::IsTerminal as _;
     // A quest named is held to a quest's id here, and the taints it
     // tolerates to what a sprout may name, before either socket is asked.
-    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0) {
+    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0, below.is_some()) {
         return quest_refused(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
@@ -8318,31 +8313,18 @@ fn sprout(
     if asked.once.is_some() {
         return Err(sprouting::once_names_none());
     }
+    let _saying = sprout_drawn::begun(asked.output.json());
     let cwd = std::env::current_dir()?;
     let folder = match asked
         .folder
+        .clone()
         .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
         Some(Err(twice)) => return refusing(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
-    let mut sprouting = Sprout {
-        words: asked.words,
-        folder,
-        from: asked.from,
-        on: asked.on,
-        needs: asked.needs,
-        tolerates: asked.tolerates.clone(),
-        cwd: Some(cwd.clone()),
-        model: asked.model,
-        typed: sprouting::typed_as_fits(asked.typed.as_deref()),
-        behind: asked.behind,
-        quest: asked.quest,
-        unattended: asked.unattended.into(),
-        once: None,
-        surface: None,
-    };
+    let mut sprouting = asked.asks(folder, &cwd);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.
@@ -8372,7 +8354,7 @@ fn sprout(
     // Said before it asks, since the node answers only once a session
     // of the start is present, or says why none is: minutes, where a
     // machine cuts a tree first.
-    tell!("mycelium sprout: asking the node, which answers once a session of it is present");
+    sprout_drawn::asking();
     let mut answer = sprout_asked(socket, sprouting)?;
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
@@ -8394,7 +8376,7 @@ fn sprout(
         }
         let reply = Client::connect(socket)?.ask(&Request::Start(then))?;
         for said in left_out.told(&reply) {
-            tell!("mycelium sprout: {said}");
+            sprout_drawn::note(&said);
         }
         answer = reply.into();
     }
@@ -8410,18 +8392,15 @@ fn sprout(
         }
     };
     if let Some(elsewhere) = began_elsewhere(&folders, &started) {
-        tell!("mycelium sprout: {elsewhere}");
+        sprout_drawn::note(&elsewhere);
     }
     if let Some(told) = sprout::begins_told(&started.folder, zone) {
-        tell!("mycelium sprout: {told}");
+        sprout_drawn::note(&told);
     }
-    tell!("mycelium sprout: {}", started_said(&started, &here));
+    sprout_drawn::started(&started_said(&started, &here));
     // Last, and before a join takes the terminal: what the portal
     // opens it by.
-    tell!(
-        "mycelium sprout: {}",
-        opened_by(started.address.as_deref(), by)
-    );
+    sprout_drawn::opened(&opened_by(started.address.as_deref(), by));
     if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
         join_started(&started.attach)
             .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
@@ -8570,11 +8549,10 @@ fn taken_as(asked: &mut Sprout, took: Option<&str>) {
         return;
     };
     if let Some(said) = asked.folder.replace(PathBuf::from(took)) {
-        tell!(
-            "mycelium sprout: no place is named {}, so it begins in {took}, the one place that \
-             ends as it does",
+        sprout_drawn::note(&format!(
+            "no place is named {}, so it begins in {took}, the one place that ends as it does",
             said.display()
-        );
+        ));
     }
 }
 
@@ -8612,20 +8590,20 @@ fn with_none(
     }
     if let Some(named) = asked.folder.as_deref() {
         let said = sprout::spelled_unhoused(named, cwd, home, &sprout::ThisDisk)?;
-        tell!(
-            "mycelium sprout: no checkout here fetches from {said}, so it is asked to begin \
-             with none, in a folder of its own, its session told to clone it"
-        );
+        sprout_drawn::note(&format!(
+            "no checkout here fetches from {said}, so it is asked to begin with none, in a \
+             folder of its own, its session told to clone it"
+        ));
         return Some(said);
     }
     match sprout::unhoused(&sprout::Seed::of(&asked.words), home, &sprout::ThisDisk) {
-        Some(led_to) => tell!(
-            "mycelium sprout: no checkout here is of {led_to}, where its link leads, so it \
-             begins with none, in a folder of its own"
-        ),
-        None => tell!(
-            "mycelium sprout: it names no place and was asked from no repository, so it \
-             begins with none, in a folder of its own"
+        Some(led_to) => sprout_drawn::note(&format!(
+            "no checkout here is of {led_to}, where its link leads, so it begins with none, \
+             in a folder of its own"
+        )),
+        None => sprout_drawn::note(
+            "it names no place and was asked from no repository, so it begins with none, in \
+             a folder of its own",
         ),
     }
     let said = Sprout {
@@ -11192,7 +11170,7 @@ fn answered_below(
 fn sprout_asked(socket: &Path, mut asked: Sprout) -> io::Result<Answer> {
     let mut answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     while let Some(without) = sprouting::before_word(&mut asked, &answer) {
-        tell!("mycelium sprout: {without}");
+        sprout_drawn::note(&without);
         answer = Client::connect(socket)?.answer(&Request::Sprout(asked.clone()))?;
     }
     Ok(answer)

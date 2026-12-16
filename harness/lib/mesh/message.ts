@@ -22,12 +22,22 @@ import { type Omni, omniFrom } from "./omni.ts";
  * - question: wants an answer.
  * - finding: something learned about what another peer owns.
  * - fyi: context only.
- * - pivot: change what you are doing. Only an orchestrator sends one, to
- *   the sessions it orchestrates. Each takes it up without answering,
- *   since its read marker shows it has it, and asks its orchestrator a
- *   question re the pivot only when it can't take it up.
+ * - pivot: change what you are doing, as a quest marked an orchestrator
+ *   said it to the sessions below it. No session sends one (see
+ *   `SENT_INTENTS`); it is read still, from a session on an install
+ *   that sends one and from the end of a session another ordered
+ *   (extensions/mesh-workflow/tools/end.ts), until both are gone.
  */
 export const INTENTS = ["hold", "question", "finding", "fyi", "pivot"] as const;
+
+/**
+ * What a session may ask of the peers it sends to: every intent but a
+ * pivot, which was one session changing what others do on the word of a
+ * mark on its quest. From 15 to 16 December two were sent on one
+ * machine, both carrying the person's own words; a question by address
+ * starts the same turn, and a finding quoting him says the same.
+ */
+export const SENT_INTENTS = ["hold", "question", "finding", "fyi"] as const;
 
 export type Intent = (typeof INTENTS)[number];
 

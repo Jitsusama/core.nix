@@ -3,6 +3,7 @@
  * glances, one line each.
  */
 
+import { saidByNode } from "../../lib/mesh/address.ts";
 import { homeOf } from "../../lib/mesh/group.ts";
 import {
 	clock,
@@ -284,6 +285,16 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 };
 
 /**
+ * What a question a machine's node signed asks of its reader, in the
+ * place of what a peer's asks. A node asks only to start a turn, as it
+ * wakes a parked session whose sense moved, and nobody reads what is
+ * said back to its name: told to answer its sender, a session woken so
+ * on 16 December 2026 sent its answer to a group of 66 peers.
+ */
+const NODE_WAKE =
+	"A node's word: the question from a machine's node was said to start your turn, and the node reads no answer, so send it none. Act on what it says, then carry on with what you were doing.";
+
+/**
  * What a delivery records, so a reload knows which glances it carried
  * and what the peer's limits had counted (see lib/mesh/damping.ts).
  */
@@ -362,10 +373,13 @@ const opened = (opening: string) =>
 		.map((word) => [...word].map(literal).join(`${BLANK}*`))
 		.join(`${BLANK}+`);
 
-/** How each intent's own sentence opens, as far as its colon. */
-const ASKED = INTENTS.map((intent) =>
-	opened(ASKS[intent].slice(0, ASKS[intent].indexOf(":") + 1)),
-).join("|");
+/**
+ * How each intent's own sentence opens, as far as its colon, and the
+ * sentence said of a node's question, which stands where theirs do.
+ */
+const ASKED = [...INTENTS.map((intent) => ASKS[intent]), NODE_WAKE]
+	.map((asks) => opened(asks.slice(0, asks.indexOf(":") + 1)))
+	.join("|");
 
 /** How a hold's end closes where its holder said it was over. */
 const CARRY_ON = "Carry on with what it held up";
@@ -470,9 +484,17 @@ export function noted(
 				: "";
 		return `Mesh message [${shortId(message)}] (${message.intent}) from ${sender(message)} to ${message.to.join(", ")} at ${clock(message)}${thread}:\n\n${signal}${inItsWords(message.text)}${crossed}${need}`;
 	});
-	const asks = INTENTS.filter((intent) =>
-		messages.some((message) => message.intent === intent),
-	).map((intent) => ASKS[intent]);
+	const asks = INTENTS.flatMap((intent) => {
+		const said = messages.filter((message) => message.intent === intent);
+		if (intent !== "question") return said.length > 0 ? [ASKS[intent]] : [];
+		// A node's question is said apart from a peer's: it owes no answer.
+		return [
+			...(said.some((message) => !saidByNode(message.from))
+				? [ASKS.question]
+				: []),
+			...(said.some((message) => saidByNode(message.from)) ? [NODE_WAKE] : []),
+		];
+	});
 	return [
 		...each,
 		asks.join(" "),

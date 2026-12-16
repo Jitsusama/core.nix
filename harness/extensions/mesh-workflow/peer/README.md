@@ -75,7 +75,9 @@ another in a circle.
   any road is heard: at each tick of the looks clock, a change found
   on trunk ten minutes or more that nobody said landed is said
   landed by the session that found it, once. It is said with the
-  line a session that ended kept of queueing it, or else as
+  line a session that ended kept of queueing it, with the line a
+  keeper's loop copied into the merge commit from its writer
+  (`lib/internal/session/handed-landing.ts`), or else as
   `untold`, with what undoes it and no word of what changes for the
   person, and the session is told with its next turn so its reply
   can say what the merger didn't. Nothing is said of a merge a

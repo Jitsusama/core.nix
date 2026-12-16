@@ -46,7 +46,7 @@ pub const KIND: &str = "receptor";
 pub const OUTSIDE: &str = "outside";
 
 /// How many of its rounds a receptor may miss before it reads `failing`.
-const LATE_AFTER_ROUNDS: u32 = 3;
+pub(crate) const LATE_AFTER_ROUNDS: u32 = 3;
 
 /// The longest round a receptor may say it reads on: a day.
 const LONGEST_ROUND_SECS: u32 = 86_400;

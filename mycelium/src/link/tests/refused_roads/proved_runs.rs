@@ -11,7 +11,7 @@ use super::*;
 /// How kestrel, a machine of the person's as skiff is, is linked to
 /// skiff as it asks skiff a run.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Linked {
+pub(super) enum Linked {
     /// kestrel dialled skiff, let in by a key pinned to its name.
     ByKey,
     /// skiff dialled it by a line of its SSH file that a hand wrote,
@@ -32,6 +32,14 @@ enum Linked {
     /// skiff dialled it by a line of the file written from the ways
     /// it holds, which names nothing for that line.
     ByAWaysLine,
+    /// skiff dialled it over SSH by a word of its own start, over no
+    /// line of a file, and that word is the name kestrel.
+    ByItsName,
+    /// As `ByItsName`, that word being the name osprey.
+    ByAnothersName,
+    /// As `ByItsName`, by the dial held to a file of keys, whose far
+    /// end is the machine that keeps copies.
+    ByItsNameHeldToKeys,
 }
 
 /// What skiff answers a run kestrel asks it over a link as `linked`
@@ -39,6 +47,63 @@ enum Linked {
 /// handed, which that node refuses. The run says of itself that a
 /// link proved it and that skiff's maker asks, as a far end may.
 async fn run_asked_by_kestrel(linked: Linked) -> (String, Vec<Run>) {
+    let said = json!({"work": {}, "command": ["true"], "made": true, "proven": true});
+    let (why, handed, _) = run_kestrel_says(linked, said).await;
+    (why, handed)
+}
+
+/// As [`run_asked_by_kestrel`], of the run kestrel says as `said`,
+/// with what skiff's end said of that run as it went, ahead of why
+/// it failed.
+pub(super) async fn run_kestrel_says(linked: Linked, said: Value) -> (String, Vec<Run>, Vec<Ran>) {
+    let asked = Frame::Run {
+        ask: 1,
+        run: serde_json::from_value(said).expect("a run"),
+    };
+    let asked = format!("{}\n", serde_json::to_string(&asked).expect("a frame"));
+    let failed = |frame: &Frame| {
+        matches!(
+            frame,
+            Frame::Ran {
+                ran: Ran::Failed(_),
+                ..
+            }
+        )
+    };
+    let (mut heard, handed) = kestrel_asks(linked, &asked, failed).await;
+    let Some(Frame::Ran {
+        ran: Ran::Failed(why),
+        ..
+    }) = heard.pop()
+    else {
+        panic!("{linked:?}: heard_until ends on the run's failing");
+    };
+    let handed = handed
+        .into_iter()
+        .filter_map(|request| match request {
+            crate::wire::Request::Run(run) => Some(run),
+            _ => None,
+        })
+        .collect();
+    let went = heard
+        .into_iter()
+        .filter_map(|frame| match frame {
+            Frame::Ran { ran, .. } => Some(ran),
+            _ => None,
+        })
+        .collect();
+    (why, handed, went)
+}
+
+/// What skiff's end says to kestrel, linked as `linked` says, once
+/// kestrel has said `asked`, a frame's line, behind its hello: each
+/// frame until one `ends` is true of, that one last. And each ask
+/// skiff's node was handed, which that node refuses.
+pub(super) async fn kestrel_asks(
+    linked: Linked,
+    asked: &str,
+    ends: impl Fn(&Frame) -> bool,
+) -> (Vec<Frame>, Vec<crate::wire::Request>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let starting = steering(dir.path());
     let (_node, mut handed) = keeping_node(&starting.node);
@@ -70,6 +135,24 @@ async fn run_asked_by_kestrel(linked: Linked) -> (String, Vec<Run>) {
                 lined: Some(dial::Lined::unnamed_of_ways()),
                 ..dialled_by_a_line(end)
             },
+            Linked::ByItsName | Linked::ByAnothersName | Linked::ByItsNameHeldToKeys => {
+                let word = if linked == Linked::ByAnothersName {
+                    "osprey"
+                } else {
+                    "kestrel"
+                };
+                let held = linked == Linked::ByItsNameHeldToKeys;
+                let keeps_copies = held.then(|| dial::Held {
+                    keys: PathBuf::from("/keys/known"),
+                    name: "kestrel".to_owned(),
+                });
+                Connection {
+                    reached: Some(word.to_owned()),
+                    worker: held,
+                    keeps_copies,
+                    ..end
+                }
+            }
         };
         let (store, shares, starting) = (Memory::default(), Some(shares), Some(starting));
         if linked == Linked::ByKey {
@@ -85,56 +168,36 @@ async fn run_asked_by_kestrel(linked: Linked) -> (String, Vec<Run>) {
         messages: Vec::new(),
         living: Some(Vec::new()),
     };
-    let said = json!({"work": {}, "command": ["true"], "made": true, "proven": true});
-    let asked = Frame::Run {
-        ask: 1,
-        run: serde_json::from_value(said).expect("a run"),
-    };
-    let opening = [Frame::Hello(realm("kestrel").hello()), have, asked];
+    let opening = [Frame::Hello(realm("kestrel").hello()), have];
     says(&mut far_writing, &opening).await;
-    let failed = |frame: &Frame| {
-        matches!(
-            frame,
-            Frame::Ran {
-                ran: Ran::Failed(_),
-                ..
-            }
-        )
-    };
-    let mut heard = heard_until(&mut lines, failed).await;
-    let Some(Frame::Ran {
-        ran: Ran::Failed(why),
-        ..
-    }) = heard.pop()
-    else {
-        panic!("{linked:?}: heard_until ends on the run's failing");
-    };
-    // A run handed on fails only once the node answered it, so all
-    // the node was asked is heard by now.
-    let handed = std::iter::from_fn(|| handed.try_recv().ok())
-        .filter_map(|request| match request {
-            crate::wire::Request::Run(run) => Some(run),
-            _ => None,
-        })
-        .collect();
-    (why, handed)
+    (far_writing.write_all(asked.as_bytes()).await).expect("kestrel asks");
+    let heard = heard_until(&mut lines, ends).await;
+    // An ask handed on is answered only once the node answered it,
+    // so all the node was asked is heard by now.
+    let handed = std::iter::from_fn(|| handed.try_recv().ok()).collect();
+    (heard, handed)
 }
+
+/// What skiff says ahead of how a run it refuses for want of proof
+/// is asked so that it is taken.
+pub(super) const ONLY: &str = "skiff runs only what is asked over a link that proved who asks, \
+                               by a key pinned to its name or by skiff's own dial of a line of \
+                               its SSH file, which this one didn't: ";
 
 /// Of each run of `handed`: the machine it is said to come from, who
 /// it is said to be asked by, and whether it is marked as one a
 /// link's end proved or as its maker's.
-fn as_handed(handed: &[Run]) -> Vec<(Option<&str>, Option<By>, bool, bool)> {
+pub(super) fn as_handed(handed: &[Run]) -> Vec<(Option<&str>, Option<By>, bool, bool)> {
     handed
         .iter()
         .map(|run| (run.from.as_deref(), run.by, run.proven, run.made))
         .collect()
 }
 
-// What stood before a link this node dialled could prove who asks a
-// run (KP0L6A 7d8a55e4, 16 December 2026), and stands after: a run
-// asked over a link a key proved goes to this machine's node, as the
-// other machine's and marked by nothing; and over a link that proved
-// nothing its node is asked nothing.
+// What a link this node dialled proves of who asks a run changes
+// none of this: a run asked over a link a key proved goes to this
+// machine's node, as the other machine's and marked by nothing; and
+// over a link that proved nothing its node is asked nothing.
 #[tokio::test]
 async fn a_run_goes_to_the_node_over_a_link_a_key_proved_and_over_none_that_proved_nothing() {
     let (why, handed) = run_asked_by_kestrel(Linked::ByKey).await;
@@ -159,10 +222,9 @@ async fn a_run_goes_to_the_node_over_a_link_a_key_proved_and_over_none_that_prov
     }
 }
 
-// Of two machines only one dials, and a run was handed on only
-// where a key proved who asked: so one of the person's two machines
-// refused the other's run seconds after its own run there was taken,
-// since it was the one that had dialled (16 December 2026). A line
+// Of two machines only one dials. Were a run handed on only where
+// a key proves who asks, the machine that dialled would refuse the
+// other's run, seconds after its own run there is taken. A line
 // of this node's own SSH file proves the machine it reaches as a key
 // coming in does, so a run asked over it goes to the node too: also
 // where its file names the line another machine, since a hand's line
@@ -194,9 +256,6 @@ async fn a_run_asked_of_the_machine_that_dialled_by_a_line_of_its_ssh_file_goes_
 // it is taken, or what a ways-written line's far end waits on.
 #[tokio::test]
 async fn a_run_refused_for_want_of_proof_says_what_proves_a_link_and_ends_on_a_way() {
-    const ONLY: &str = "skiff runs only what is asked over a link that proved who asks, by a key \
-                        pinned to its name or by skiff's own dial of a line of its SSH file, \
-                        which this one didn't: ";
     let linked_so = format!("{ONLY}ask from a machine linked so");
     for linked in [Linked::Unkeyed, Linked::ByAProgram, Linked::ByAPlace] {
         let (why, _) = run_asked_by_kestrel(linked).await;

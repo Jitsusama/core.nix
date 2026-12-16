@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::holding::Told;
-use super::{carry, hyphae, lend, own, run, sensed, share, sprout, unlike};
+use super::{carry, hyphae, lend, own, receptor_said, run, sensed, share, sprout, unlike};
 use crate::group::Pattern;
 use crate::node::typed_said;
 use crate::wire::Started;
@@ -115,6 +115,10 @@ pub(super) enum Asked {
     /// own that more of the same may follow, taken only by a node
     /// started to ([`sensed`]).
     Found(sensed::Found),
+    /// How a room's reader stands as a source's receptor, as the first
+    /// and only ask of a connection of its own, taken only by a node
+    /// started to take what it found ([`receptor_said`]).
+    ReceptorSays(receptor_said::Says),
     /// What the cell at an address was told of what it senses, as the first
     /// and only ask of a connection of its own, for the hold that runs it.
     Sensed(sensed::Read),
@@ -142,6 +146,10 @@ pub(super) enum Asked {
     /// own: a page of their index, one's record, or one document of one
     /// ([`hyphae`]).
     Hyphae(hyphae::Asking),
+    /// Which of this node's quests say a need's words, for a process
+    /// in a hold that reads the realm, as the first and only ask of a
+    /// connection of its own ([`hyphae::chemosense`]).
+    Chemosense(crate::wire::Chemosense),
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
@@ -295,6 +303,9 @@ pub(super) enum Said {
     /// One quest's record, and the document asked for of it, if one
     /// was: sent whole, or kept and why.
     Hypha(hyphae::One),
+    /// Which quests say the words asked, each machine with what its
+    /// node said, as the node's own socket says it.
+    Chemosense(crate::wire::Chemosensed),
     /// The cover, each unit as written, and nothing of which cell wants one.
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
@@ -306,6 +317,9 @@ pub(super) enum Said {
     /// The refusal its harness said is dropped: its hold has had that
     /// kind counted `most` times this UTC day, the most one hold may.
     Uncounted { kind: &'static str, most: u64 },
+    /// The receptor's record is written as its reader said it stands.
+    #[serde(rename = "ReceptorSaid")]
+    Receptor,
 }
 
 /// A worker socket, as a line of the node's log names it.

@@ -10,7 +10,7 @@
 use std::io::{self, BufRead, BufReader, Read, Write};
 use std::os::unix::net::UnixStream;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Child, Stdio};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -30,6 +30,26 @@ const ASK_WITHIN: Duration = Duration::from_secs(120);
 /// How long a view of the command waits on each read of the node's
 /// answer before it gives up, in milliseconds (`src/main.rs`).
 const VIEW_READS_WITHIN: f64 = 4000.0;
+
+/// How long a view waits, and why, where nothing else is said of it.
+const READS: (f64, &str) = (
+    VIEW_READS_WITHIN,
+    "the command gives up on a read of the node's answer after 4 s (src/main.rs); \
+     a person feels the wait from about one",
+);
+
+/// How long the swarm's health may take to say, counted afresh or as
+/// last kept, and why.
+const COUNT: (f64, &str) = (
+    2000.0,
+    "a count of the swarm's health, and the node's answer with the one kept, are held \
+     to 2 s (src/vita/day.rs)",
+);
+
+/// How long the first count a follower keeps is waited on before the
+/// views are asked: a count afresh is given four seconds by its
+/// command, and a follower that got none keeps the minute as unread.
+const FIRST_COUNT_WITHIN: Duration = Duration::from_secs(30);
 
 /// A megabyte of a million bytes in mebibytes, which the limits on a
 /// line are said in.
@@ -62,8 +82,45 @@ struct Rounds {
     failed: Option<String>,
 }
 
+/// `mycelium vita --follow` running against a home's node, as the
+/// service of every machine in a realm does: a count each minute,
+/// kept for the node to serve. Ended as this drops.
+struct Follower(Child);
+
+impl Follower {
+    /// Starts one in `home` and waits for the first count it keeps,
+    /// no longer than a count afresh may take or until `done`.
+    fn started(home: &Home, mycelium: &Path, done: &AtomicBool) -> io::Result<Self> {
+        let child = home
+            .command(mycelium, &["vita", "--follow", "-o", "json"])
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()?;
+        let begun = Instant::now();
+        let kept = home.count_kept();
+        while !kept.exists()
+            && begun.elapsed() < FIRST_COUNT_WITHIN
+            && !done.load(Ordering::Relaxed)
+        {
+            thread::sleep(Duration::from_millis(100));
+        }
+        Ok(Self(child))
+    }
+}
+
+impl Drop for Follower {
+    fn drop(&mut self) {
+        // A follower that has ended already can't be killed, and one
+        // that can't be waited on is the system's to reap: either way
+        // nothing more is measured of it.
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+
 /// Asks every view and every ask of the node in `home`, a round each
-/// minute, until `done`, and says what each came to.
+/// minute, until `done`, and says what each came to. The swarm's
+/// health is followed meanwhile, so the node has a count kept to say.
 pub fn asked_until(
     home: &Home,
     mycelium: &Path,
@@ -71,27 +128,36 @@ pub fn asked_until(
     cell: &str,
     done: &AtomicBool,
 ) -> Vec<Measure> {
-    let views: [(&str, Vec<&str>); 12] = [
-        ("networks", vec!["networks"]),
-        ("networks NAME", vec!["networks", network]),
-        ("networks --cells", vec!["networks", "--cells"]),
-        ("cells", vec!["cells"]),
-        ("cells NAME", vec!["cells", cell]),
-        ("swarm", vec!["swarm"]),
-        ("sessions", vec!["sessions"]),
-        ("health", vec!["health"]),
-        ("balance", vec!["balance"]),
-        ("forage", vec!["forage"]),
-        ("unanswered", vec!["unanswered"]),
-        ("hyphae list", vec!["hyphae", "list"]),
+    let views: [(&str, Vec<&str>, (f64, &str)); 14] = [
+        ("networks", vec!["networks"], READS),
+        ("networks NAME", vec!["networks", network], READS),
+        ("networks --cells", vec!["networks", "--cells"], READS),
+        ("cells", vec!["cells"], READS),
+        ("cells NAME", vec!["cells", cell], READS),
+        ("swarm", vec!["swarm"], READS),
+        ("sessions", vec!["sessions"], READS),
+        ("health", vec!["health"], READS),
+        ("balance", vec!["balance"], READS),
+        ("forage", vec!["forage"], READS),
+        ("unanswered", vec!["unanswered"], READS),
+        ("hyphae list", vec!["hyphae", "list"], READS),
+        ("vita -o json", vec!["vita", "-o", "json"], COUNT),
+        (
+            "vita --kept -o json",
+            vec!["vita", "--kept", "-o", "json"],
+            COUNT,
+        ),
     ];
+    // A follower that can't be started leaves the node no count to
+    // say, which the view of the count kept then says in its words.
+    let _follower = Follower::started(home, mycelium, done).ok();
     let asks = asks();
     let mut viewed: Vec<Rounds> = views.iter().map(|_| Rounds::default()).collect();
     let mut asked: Vec<Rounds> = asks.iter().map(|_| Rounds::default()).collect();
     let socket = home.socket();
     loop {
         let round = Instant::now();
-        for ((_, words), rounds) in views.iter().zip(&mut viewed) {
+        for ((_, words, _), rounds) in views.iter().zip(&mut viewed) {
             match viewed_once(home, mycelium, words) {
                 Ok((ms, printed, peak)) => {
                     rounds.each.push(ms);
@@ -118,13 +184,38 @@ pub fn asked_until(
         }
     }
     let mut measures = Vec::new();
-    for ((name, _), rounds) in views.iter().zip(&mut viewed) {
-        measures.extend(view_measures(name, rounds));
+    for ((name, _, within), rounds) in views.iter().zip(&mut viewed) {
+        measures.extend(view_measures(name, *within, rounds));
     }
     for (ask, rounds) in asks.iter().zip(&mut asked) {
         measures.extend(ask_measures(ask, rounds));
     }
+    measures.push(count_kept(home));
     measures
+}
+
+/// Whether the count the follower last kept in `home` holds numbers:
+/// a minute the node gave it no count is kept as one with none
+/// (`src/vita/followed.rs`), which the node then serves as fast as any
+/// and which says nothing of the swarm.
+fn count_kept(home: &Home) -> Measure {
+    let kept = std::fs::read(home.count_kept())
+        .map_err(|error| format!("no count was kept ({error})"))
+        .and_then(|said| {
+            serde_json::from_slice::<Value>(&said)
+                .map_err(|error| format!("the count kept is no JSON ({error})"))
+        });
+    let unread = match &kept {
+        Ok(count) => count["unread"].as_str().map(str::to_owned),
+        Err(why) => Some(why.clone()),
+    };
+    let none = f64::from(u8::from(unread.is_some()));
+    Measure::said("views", "the count last kept, with no numbers", none, "")
+        .within(
+            0.0,
+            "a count kept with no numbers says nothing of the swarm, however fast it is said",
+        )
+        .noted(first_line(&unread.unwrap_or_default()))
 }
 
 /// The asks made of the node in the daemon interface, each as its
@@ -208,9 +299,8 @@ fn asks() -> Vec<Ask> {
     ]
 }
 
-/// One view's rounds as measures: the command itself gives up on a
-/// read of four seconds, and a person feels the wait from about one.
-fn view_measures(name: &str, rounds: &mut Rounds) -> Vec<Measure> {
+/// One view's rounds as measures, its slowest held to `within`.
+fn view_measures(name: &str, within: (f64, &'static str), rounds: &mut Rounds) -> Vec<Measure> {
     rounds.each.sort_by(f64::total_cmp);
     let slowest = match &rounds.failed {
         Some(why) => Measure::said("views", format!("mycelium {name}, failed"), 1.0, "")
@@ -225,11 +315,7 @@ fn view_measures(name: &str, rounds: &mut Rounds) -> Vec<Measure> {
             bounds::at(&rounds.each, 1000),
             "ms",
         )
-        .within(
-            VIEW_READS_WITHIN,
-            "the command gives up on a read of the node's answer after 4 s (src/main.rs); \
-             a person feels the wait from about one",
-        ),
+        .within(within.0, within.1),
     };
     vec![
         Measure::said(

@@ -397,7 +397,7 @@ reader.
   `holds self end` where one is named, as on a room, asking that
   socket once to end the hold its asker runs in and the node nothing
 - `one_line/`: what a command asked for JSON printed, read as the one
-  line it is, that `hyphae.rs` and `vita.rs` share
+  line it is, that `hyphae.rs`, `vita.rs` and `vita_humus.rs` share
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine
@@ -594,8 +594,8 @@ reader.
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
 - `socket_home/`: a temporary home with the path in it where a
-  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs` and
-  `vita_kept.rs` share
+  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs`,
+  `vita_humus.rs` and `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
@@ -662,6 +662,12 @@ reader.
   typed too asked without each in turn, the command saying each
   once; and any other refusal, or that one of an ask that never said
   the word, asked no second time
+- `sprouted_drawn.rs`: what `mycelium sprout` says as it starts a
+  session, through a pipe each line after the command's name and at
+  a terminal where it started under the done mark with what opens it
+  under that, the line to type alone and whole; the line that says
+  it is asking giving way to what came of it, every word kept in its
+  order, and the ending the same
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
@@ -795,8 +801,8 @@ reader.
   ROOM CELL` reaching the room by the way its node says, SSH or a
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
-  ended and all it showed there, that `helped.rs`, `refused.rs` and
-  `tabled.rs` share
+  ended and all it showed there, that `helped.rs`, `refused.rs`,
+  `sprouted_drawn.rs` and `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
@@ -842,8 +848,9 @@ reader.
   hold's own program only while that hold counts a terminal
 - `vita.rs`: `mycelium vita` asking a stand-in node once, each kind
   narrowed to the fields it reads, and saying the swarm's health as
-  one count: how its cells stand, a stuck one as stuck; the day's
-  ends by how; the questions, the talk, the receptors, what is for
+  one count: how its cells stand, a stuck one as stuck, and one out
+  of reach under three minutes as lately so and nothing wrong; the
+  day's ends by how; the questions, the talk, the receptors, what is for
   the person and what landed, each with when it was read; a kind the
   node doesn't hold, and what no record says, unread with why and
   never none; well only where nothing that can be wrong is and all
@@ -857,12 +864,18 @@ reader.
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
   kept, and the numbers never read
+- `vita_humus.rs`: `mycelium vita` counting the sessions that ended
+  in the last day across the realm from the humus, by how each
+  ended in the mycelium's words, each session once by its last
+  line; a humus named read in place of the one beside its state;
+  a machine that keeps none saying so; the row a person reads; and
+  a follower keeping the same in each count
 - `vita_asked/`: `mycelium vita` as its own process, asked of a node
-  at a socket with its state under a temporary home, that `vita.rs`
-  and `vita_kept.rs` share
+  at a socket with its state under a temporary home, that `vita.rs`,
+  `vita_humus.rs` and `vita_kept.rs` share
 - `vita_node/`: a stand-in answering as a node does, each kind with
-  the records a test gives it, that `vita.rs` and `vita_kept.rs`
-  share
+  the records a test gives it, that `vita.rs`, `vita_humus.rs` and
+  `vita_kept.rs` share
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
   joined to its hold, waiting again as the last goes, ending its

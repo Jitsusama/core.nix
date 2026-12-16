@@ -135,6 +135,17 @@ export function noteQueued(
 }
 
 /**
+ * Forget the note of a change this session merged itself after
+ * handing its line to another, so its landing isn't said again from
+ * the note.
+ */
+export function forgetQueued(change: ChangeRef): void {
+	const noted = queuedHere();
+	const others = noted.filter((one) => one.change.label !== change.label);
+	if (others.length < noted.length) keep(others);
+}
+
+/**
  * Look at each queued change that is `due` once: say landed what merged
  * and closed what closed, let go what has waited past
  * {@link QUEUED_FOR_MS}, and keep the rest. A change that can't be read

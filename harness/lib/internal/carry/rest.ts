@@ -52,6 +52,7 @@ import { folderNamed } from "./held-once.ts";
 import { SHARE_TAKES, ZIPPED } from "./log-copy.ts";
 import { looksAlong } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
+import { proposedAlong } from "./proposed-along.ts";
 import type { QuestHere } from "./quest-here.ts";
 import type { RoomTrees } from "./room-git.ts";
 import {
@@ -296,6 +297,8 @@ export async function carryRest(carrying: CarryingRest): Promise<boolean> {
 					looks: looksAlong(session.id, carrying.looksFrom),
 					// What it raised stands in its quest's file here the same.
 					waiting: waitingAlong(session.id, here.quest, carrying.waitingFrom),
+					// What its quest put up is kept beside the looks the same.
+					proposed: proposedAlong(session.id, here.quest, carrying.looksFrom),
 					largestFile: largest,
 					watch,
 				}),

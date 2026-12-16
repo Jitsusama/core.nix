@@ -929,10 +929,10 @@ impl Sensing {
         Arc::clone(&self.serves_more)
     }
 
-    /// As it is, its tray taken up as it rested in `folder`, the
-    /// receptors' folder, and resting there from now on.
+    /// As it is, its tray and the day's feedings taken up as they rested
+    /// in and beside `folder`, the receptors' folder, and kept there on.
     pub(super) fn resting_in(mut self, folder: Option<&Path>) -> Self {
-        (self.tray, self.unrested) = Tray::at(folder);
+        ((self.tray, self.unrested), self.tied) = (Tray::at(folder), Tied::beside(folder));
         self
     }
 
