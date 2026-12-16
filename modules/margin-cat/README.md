@@ -219,6 +219,14 @@ its head goes on round the way it's going, each 70 ms, 310 ms from its
 sit to its first stride. Its head is square on to him for 140 ms of
 that, passing, and it's never sat so.
 
+All its way in and all its way off she sat looking straight out past it,
+so it came and went looked at by nobody. Her eyes go to it now for the
+last second and a half of its way in, before her ear flicks as it stops;
+and they follow it through its turn and a second and a half of its way
+off, then she looks out front again (`MarginCatPuppy.followed`). Only
+her eyes move, in the two drawings she glances along her ledge in, so
+it's small: whether it reads at his laptop's size is his to say.
+
 Until 2026-12-16 it came out from behind the end of her room and went
 back behind it, which on a top that ends out in the screen was a puppy
 cut off in open desktop (Joel, 06:19Z: "i see things like balls and
