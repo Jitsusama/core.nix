@@ -3813,19 +3813,27 @@ What each studio round settled, newest first, with the reason.
   now fails the whole read, since a list short of a channel he reads
   every message of would knock at its every post; one Slack says is
   gone is left out, and so is a group's direct message, which is to
-  him whatever he set for it. Two things ride with it that the
+  him whatever he set for it. A post that names him in Slack's own
+  markup is to him wherever it came: asked of a channel's notice,
+  Slack's daemon says `named` beside `post` where the post's text
+  holds his id or the id of a group he's in, which it reads with his
+  settings an hour apart, and the notices daemon then has the notice
+  to him, in a channel he reads every message of too, where a post
+  was one of the many. A group's handle, which the notice shows as a
+  word no list holds and Slack hands this sign-in for no group, is so
+  told by the group's id. Two things ride with it that the
   entries below left: a notice of fewer than 40 letters is a post
   only where it's the whole of one, so a reply that opens as a nearby
   post does no longer knocks; and what the notices daemon asks of
   Slack keeps one wait together when Slack asks for one, said once,
   where each ask went on through it. Known wrong: a bot's direct
   message is still told by the machine's list; a group's handle in a
-  thread's reply, or in a channel he reads every message of, still
-  isn't told, and Slack hands this sign-in no group's handle, so
-  it's to be told by the group's id in the post's own text; until
-  the first read after a start only the machine's lists hold; and a
-  channel renamed is known by its old name until the daemon starts
-  again.
+  thread's reply still isn't told, since only a channel's posts are
+  read for it; until the first read after a start only the machine's
+  lists hold and a post names him by its words alone; where Slack
+  won't list the groups, a post names him by his own id alone, and
+  the journal says so each hour it's asked; and a channel renamed is
+  known by its old name until the daemon starts again.
 
 - **Each notice says which of his four kinds it is** (2026-12-15, so
   For You can open on four menus, Needs You, Important, Might
