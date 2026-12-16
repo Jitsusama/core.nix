@@ -1,7 +1,8 @@
 //! A client's `Send` as it is read and written on the socket where
 //! it names no program: in the bytes every client and node out
-//! writes and reads, and answered alike whatever key the node
-//! doesn't read lies beside the ones it does.
+//! writes and reads, answered alike whatever key the node doesn't
+//! read lies beside the ones it does, and refused in the words it
+//! was where it can't be read.
 
 use super::told_lost::started;
 use super::*;
@@ -82,4 +83,30 @@ async fn a_send_with_a_key_the_node_doesnt_read_is_answered_as_one_without_it() 
     assert_eq!(sent.rest.get("colour"), None, "the key isn't handed on");
     let body = store.message(&sent.id).expect("the line is in the store");
     assert_eq!(body.get("colour"), None, "nor kept: {body}");
+}
+
+// A send that can't be read is no send, and whoever wrote it reads
+// why: a key said twice, one left out, one of the wrong kind. Where
+// in the line the reading stopped is no part of that, so the words
+// before it are what is held.
+#[test]
+fn a_send_that_cant_be_read_is_refused_in_the_words_it_was() {
+    for (send, why) in [
+        (
+            r#"{"Send":{"from":"OAR001","groups":["peer.tern01"],"text":"a","text":"b"}}"#,
+            "duplicate field `text`",
+        ),
+        (
+            r#"{"Send":{"from":"OAR001","groups":["peer.tern01"]}}"#,
+            "missing field `text`",
+        ),
+        (
+            r#"{"Send":{"from":"OAR001","groups":7,"text":"a"}}"#,
+            "invalid type: integer `7`, expected a sequence",
+        ),
+    ] {
+        let refused = serde_json::from_str::<Request>(send).expect_err("it is no send");
+        let said = refused.to_string();
+        assert_eq!(said.split(" at line ").next(), Some(why), "{send}: {said}");
+    }
 }

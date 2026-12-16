@@ -1995,7 +1995,6 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
-
 - `program.rs`: a line a program of this machine says that is no
   session. A worker's node says it under its own name, each `-` of
   the machine an `_`, with the program's label under `program`,
@@ -2005,5 +2004,6 @@ areas sharing one would hide one from a reader:
   line that names a sender and one for another realm, at the
   node's socket too, are each refused whole with nothing kept.
 - `send_read.rs`: a client's `Send` that names no program, written
-  and read in the bytes it always was, and one with a key the node
-  doesn't read answered as one without it.
+  and read in the bytes it always was, one with a key the node
+  doesn't read answered as one without it, and one that can't be
+  read refused in the words it was.
