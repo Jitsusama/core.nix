@@ -12,6 +12,7 @@
  *   node scripts/pi-carry.ts settle <quest> --session <id>
  *   node scripts/pi-carry.ts begins --session <id>
  *   node scripts/pi-carry.ts takes
+ *   node scripts/pi-carry.ts left [--session <id>]
  *
  * The first, run on the machine the quest leaves once its steered
  * sessions have carried their own, carries the rest into the quest's
@@ -152,6 +153,7 @@ import {
 	CARRY_HELP,
 	NO_BEGINNING,
 } from "../lib/internal/carry/help.ts";
+import { leftAsked } from "../lib/internal/carry/left.ts";
 import {
 	keepingLooks,
 	logInUseAmong,
@@ -267,6 +269,7 @@ if (positionals[0] === "takes") {
 	process.stdout.write(`${takesSaid()}\n`);
 	process.exit(0);
 }
+if (positionals[0] === "left") process.exit(leftAsked(positionals, values));
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
@@ -284,12 +287,10 @@ if (positionals[0] === "begins") {
 	const begins = beginsOf(sessionsDir(homedir()), session);
 	if (begins === undefined) process.exit(0);
 	if ("why" in begins) {
-		console.log(
-			JSON.stringify({
-				kind: "failed",
-				why: `No start made again is led to ${session}: ${begins.why}.`,
-			}),
-		);
+		say({
+			kind: "failed",
+			why: `No start made again is led to ${session}: ${begins.why}.`,
+		});
 		process.exit(NO_BEGINNING);
 	}
 	process.stdout.write(`${begins.folder}\n`);

@@ -183,22 +183,27 @@ function sessionOf(name: string): string | undefined {
  * by the session each is of, and whether `folder` could be listed.
  * Only a plain file is one, and only a folder that is no link is
  * looked in. Of two logs named for one session the one named for the
- * later time is its log, wherever each lies.
+ * later time is its log, wherever each lies. A folder that is there
+ * and can't be listed is added to `unlisted`, for an asker that says
+ * so rather than read its logs as none.
  */
 function logsIn(
 	folder: string,
 	deeper: boolean,
 	by: Map<string, string>,
+	unlisted?: string[],
 ): boolean {
 	let held: Dirent[];
 	try {
 		held = readdirSync(folder, { withFileTypes: true });
-	} catch {
+	} catch (error) {
+		const code = (error as NodeJS.ErrnoException).code;
+		if (code !== "ENOENT") unlisted?.push(folder);
 		return false;
 	}
 	for (const entry of held) {
 		if (entry.isDirectory() && deeper)
-			logsIn(join(folder, entry.name), false, by);
+			logsIn(join(folder, entry.name), false, by, unlisted);
 		const session = sessionOf(entry.name);
 		if (!entry.isFile() || session === undefined) continue;
 		const had = by.get(session);
@@ -214,9 +219,22 @@ function logsIn(
  * can't be listed.
  */
 export function logOf(folder: string, session: string): string | undefined {
+	return logsBelow(folder).logs.get(session);
+}
+
+/**
+ * Every log pi keeps in `folder` and in the folders it holds, by the
+ * session each is of, and each folder among them that is there and
+ * couldn't be listed, whose logs are so not among them.
+ */
+export function logsBelow(folder: string): {
+	readonly logs: ReadonlyMap<string, string>;
+	readonly unlisted: readonly string[];
+} {
 	const logs = new Map<string, string>();
-	logsIn(folder, true, logs);
-	return logs.get(session);
+	const unlisted: string[] = [];
+	logsIn(folder, true, logs, unlisted);
+	return { logs, unlisted };
 }
 
 /**
