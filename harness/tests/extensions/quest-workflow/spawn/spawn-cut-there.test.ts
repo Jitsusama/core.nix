@@ -150,11 +150,11 @@ describe("the files a share's line names as cut there", () => {
 			stderr: "mycelium: no link reaches tern\n",
 		}));
 		const toRead = shareThrough(async (_program, args) =>
-			args.includes("--seat")
+			args.includes("--for-a-session") || args.includes("--seat")
 				? {
 						code: 64,
 						stdout: "",
-						stderr: "error: unexpected argument '--seat' found\n",
+						stderr: `error: unexpected argument '${args.at(-1)}' found\n`,
 					}
 				: { code: 0, stdout: line({ held: true }), stderr: "" },
 		);
