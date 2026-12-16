@@ -20,7 +20,11 @@ The tests of what a machine says of itself past those in
   unplaced. A measure says the runs its placer has sent to no door
   yet, their cores and the longest wait, with when the placer said
   it, from the file the placer keeps beside the queue's record, and
-  passes over whatever else that file holds. A placer holding
+  passes over whatever else that file holds. Where the file says
+  both how many machines its own count says its runs need and how
+  many it lists, the measure says how many it is short by, nought
+  where it lists enough, and nothing of that where either is
+  missing or no whole number. A placer holding
   nothing says none waiting, which is another word than none said:
   a machine with no such file says nothing. A file past reading, in
   another shape, an hour old or dated ahead of two clocks' drift
