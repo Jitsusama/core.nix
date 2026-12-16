@@ -432,8 +432,8 @@ QtObject {
             ["    property var searchedThrough: null\n",
                 "        return searchedThrough?.searchState() ?? null;\n"].filter(line =>
                 !Beside.text(Qt.resolvedUrl("source-Provider.txt")).includes(line)), []);
-        const searching = ["Applications", "Capture", "Code", "Emoji", "Hyphae", "Tabs"];
-        expect("Programs, Taken, Code, Emoji, Hyphae and Tabs each name the rows they search by",
+        const searching = ["Applications", "Capture", "Code", "Emoji", "Quests", "Tabs"];
+        expect("Programs, Taken, Code, Emoji, Quests and Tabs each name the rows they search by",
             searching.filter(name => {
                 const source = Beside.text(Qt.resolvedUrl(`source-${name}.txt`));
                 return !source.includes("ready.search(")
