@@ -191,6 +191,42 @@ describe("the host's settings", () => {
 		).not.toContain("LAUNCHER_GATEWAY");
 	});
 
+	// A key written as a pair or a list where a name goes is no text, and
+	// no part of it is said either: a cut of a key is still most of one.
+	it("quotes no part of an entry that isn't text, nor of one that is", async () => {
+		const { said } = await read({
+			keyVariables: [
+				{ LAUNCHER_KEY: "paired-0123456789" },
+				["listed-9876543210"],
+				"spaced 5550001111",
+			],
+			launchSettingsVariable: ["listed-4442223333"],
+		});
+		expect(said).toHaveLength(4);
+		const all = said.join("\n");
+		for (const part of ["paired", "0123", "listed", "9876", "4442"])
+			expect(all).not.toContain(part);
+		for (const part of ["spaced", "5550", "LAUNCHER_KEY"])
+			expect(all).not.toContain(part);
+	});
+
+	// The place is the reader's own count down their file, so an entry
+	// the host passes over without a word still counts toward it.
+	it("says a refused entry's place past the harness's own and a name written twice", async () => {
+		const { settings, said } = await read({
+			keyVariables: [
+				"PI_PROXY_API_KEY",
+				"LAUNCHER_KEY",
+				"LAUNCHER_KEY",
+				"not a name",
+			],
+		});
+		expect(settings.keyVariables).toEqual(["LAUNCHER_KEY"]);
+		expect(said).toEqual([
+			expect.stringContaining("names, as entry 4 of keyVariables, one that"),
+		]);
+	});
+
 	it("names each key variable once, and leaves out the harness's own without a word", async () => {
 		const { settings, said } = await read({
 			keyVariables: ["LAUNCHER_KEY", "PI_PROXY_API_KEY", "LAUNCHER_KEY"],
