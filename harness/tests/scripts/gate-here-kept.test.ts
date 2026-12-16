@@ -27,12 +27,10 @@ import { afterEach, describe, expect, it } from "vitest";
 import { removeAll } from "../lib/internal/carry/support/machines.ts";
 import { git } from "../support/git-fixture.ts";
 // Imported only to be named, so `--changed` runs this file when a script
-// it runs changes alone; it runs them from their paths below.
+// it runs changes alone; it runs them from their paths below. The check
+// a commit carries is named by the room's own file, which commits it.
 import "../../scripts/gate-here.sh";
 import "../../scripts/lent-check-gate.sh";
-// The check a gate runs on a room is the commit's own, which each case
-// commits a stand-in for.
-import "../../scripts/lent-check-run.sh";
 import { scriptsAtTop } from "./support/gate-folder.ts";
 import {
 	answer,
