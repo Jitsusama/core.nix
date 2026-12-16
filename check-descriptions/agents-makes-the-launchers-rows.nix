@@ -261,7 +261,10 @@
   for the watch, and the cell runs on the watch's own machine and began, by its
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such
-  a cell's own page saying none of each span where the sum counts it nothing, a
+  a cell's own page saying none of each span where the sum counts it nothing, what
+  a cell's own quest delivered said under its spend from the daily measure's newest
+  file of today or yesterday, its counts only of a quest read whole and the unread
+  mark with why of every other, a
   cell on its own quest read by that quest where spend-watch's book by quest names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying

@@ -1091,6 +1091,65 @@
       "name": "Quest Id"
     },
     {
+      "id": "agents:delivered",
+      "in": "agents",
+      "name": "Delivered",
+      "said": {
+        "asOf": "the last seven days, as of {day}",
+        "change": "{ref} \u00b7 {title}",
+        "live": "{count} live",
+        "merged": "{count} merged, not live",
+        "more": "{count} more",
+        "noMeasure": "no daily measure of today or yesterday was read",
+        "noneLive": "none live",
+        "notOwn": "counted only for a cell on its own quest",
+        "open": "{count} open",
+        "unknown": "{count} merged where no machine's build could be read",
+        "unnamed": "the daily measure says nothing of this quest",
+        "unread": "{count} proposed and not read from their host yet"
+      }
+    },
+    {
+      "id": "agents:delivered:live",
+      "in": "agents:delivered",
+      "name": "Live"
+    },
+    {
+      "id": "agents:delivered:merged",
+      "in": "agents:delivered",
+      "name": "Merged, Not Live"
+    },
+    {
+      "id": "agents:delivered:unknown",
+      "in": "agents:delivered",
+      "name": "Merged, Not Known"
+    },
+    {
+      "id": "agents:delivered:rest",
+      "in": "agents:delivered",
+      "name": "Not Named"
+    },
+    {
+      "id": "agents:delivered:open",
+      "in": "agents:delivered",
+      "name": "Open Changes"
+    },
+    {
+      "id": "agents:delivered:unknown-count",
+      "in": "agents:delivered",
+      "name": "Not Known"
+    },
+    {
+      "id": "agents:delivered:unread",
+      "in": "agents:delivered",
+      "name": "Not Read Yet"
+    },
+    {
+      "id": "agents:delivered:span",
+      "in": "agents:delivered",
+      "name": "Counted Over"
+    },
+    {
       "id": "agents:starts-in",
       "in": "agents",
       "name": "Starts In"

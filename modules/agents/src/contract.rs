@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use crate::delivered::Kept;
 use crate::desk::Desk;
 use crate::heads::{Headline, Stands};
 use crate::inputs::Inputs;
@@ -142,6 +143,11 @@ fn inputs_of(realm: &Value) -> Inputs {
         restore: realm.get("restore").cloned(),
         spend: realm.get("spend").cloned(),
         budgets: realm.get("budgets").cloned(),
+        missions: realm
+            .get("missions")
+            .cloned()
+            .map(Kept::saying)
+            .unwrap_or_default(),
         // Heard at the moment the contract's rows are made at.
         heard_at: realm["now"].as_i64().unwrap_or(0),
         ..Inputs::default()

@@ -822,6 +822,27 @@ On a cell's page as the daemon makes it today:
   machine whose logs weren't brought, may have rebuilt unseen. It
   says nothing while the screen is shared.
 - Since and A Turn say "…".
+- Delivered, the last figure under AI Spend (`spend:delivered`), says
+  what the cell's own quest delivered as the harness's daily measure
+  last wrote it: "2 live · 1 merged, not live · 1 open", the merged
+  and the open only where there are any, and "none live" where
+  nothing is. The measure writes one file a UTC day in the folder
+  `missions` of the harness's state; the newest of today's and
+  yesterday's is read, of its second version alone (`v` is 2 and each
+  `at` is milliseconds), as a cell's page is made and again only once
+  it is written. A quest's row there lists its changes under `live`,
+  `merged` and `unknown`, each with a `ref`, an `at` and, where its
+  host gave one, a `title`, and counts those `open` and `unread`. The
+  counts are said only where the row says `whole`; short of that the
+  figure says "…". Its drawer names twelve changes at the most, the
+  newest first, each by its state (Live; Merged, Not Live; Merged, Not
+  Known), then how many it didn't name, those open, what isn't known
+  and the days counted ("the last seven days, as of 2026-12-14"). A
+  title is a host's words: it is held to one line and to eighty
+  letters. The figure stands on every cell's page: with no file of
+  those two days, a file that leaves the quest out, or a cell on
+  another's quest or none, it says "…" and its drawer says which. It
+  says no amount, so it stands while the screen is shared.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
