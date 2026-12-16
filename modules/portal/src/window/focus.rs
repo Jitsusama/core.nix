@@ -396,6 +396,29 @@ mod tests {
     }
 
     #[test]
+    fn the_journal_is_owed_the_keys_only_as_they_change_hands_from_where_a_window_began() {
+        let now = Instant::now();
+        // A window begins with the keys where its terminal is taken
+        // to have them, and owes the journal nothing of that.
+        let mut front = Focus::taken(now);
+        assert!(
+            !front.moved(),
+            "a window in front owed the keys it began with"
+        );
+        let mut left = Focus::left(now);
+        assert!(
+            !left.moved(),
+            "a window left owed the keys it began without"
+        );
+        left.heard(true, now);
+        assert!(left.moved(), "the keys coming weren't owed");
+        assert!(!left.moved(), "the keys coming were owed twice");
+        left.heard(false, now);
+        assert!(left.moved(), "the keys going weren't owed");
+        assert!(!left.moved(), "the keys going were owed twice");
+    }
+
+    #[test]
     fn a_cell_shown_in_another_s_place_is_told_though_it_asked_before_it_was_looked_at() {
         let mut focus = Focus::taken(Instant::now());
         assert_eq!(focus.owes(1, true), Some(true), "the first not told");
