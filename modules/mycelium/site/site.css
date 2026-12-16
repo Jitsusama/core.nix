@@ -384,7 +384,7 @@ kbd {
    are counts in its own ink, since each cell says how it stands by its
    mark's ring and each machine by its row. What leads somewhere and wears
    no key is told from the words beside it by a hair under it. */
-.foot .trouble {
+.foot :is(.trouble, .looks) {
   text-decoration: underline;
   text-decoration-color: color-mix(in oklab, currentcolor 45%, transparent);
   text-underline-offset: 0.2em;
