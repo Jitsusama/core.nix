@@ -3901,7 +3901,11 @@ Provider {
     // session comes back, and says at its side that its session isn't
     // heard. Inside, each answer the record offers, whose Return has the
     // daemon keep it for when the session says the ask again, the foot
-    // saying so; In Your Own Words where it takes them; and Put It Off.
+    // saying so; In Your Own Words where it takes them, which the line a
+    // reply ends on does though it offers no answers, the daemon serving
+    // it so while unheard (wants/kept.rs's own_words), and whose prompt
+    // says where his words go, so typing there never reads as typing into
+    // nothing; and Put It Off.
     // It has no Deal With It, Talk or Go To, each needing a session to
     // reach. The row leaves as the daemon keeps his answer, and is kept
     // while its record reads the same.
@@ -3956,7 +3960,7 @@ Provider {
         const inside = () => (answers === null ? [] : answers.choices.map(choice)).concat(
             answers?.own ? [thing(Object.assign(waitingVerb("own"), {
                 key: `verb:on:waiting:own:${key}`,
-                ask: Words.of("verb:on:waiting:own").ask ?? "",
+                ask: said.ownWordsKept ?? "",
                 chip: title,
                 refusesWalks: true,
                 given: words => {
