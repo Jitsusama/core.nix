@@ -408,7 +408,15 @@ more, and the gate names and keeps each case that passed only then
 builder's run ask each case once. A run that is stopped removes its
 checkout and
 scratch, and one killed outright has them swept by a later run, three
-hours on. That is all it holds against a session: on a room today a
+hours on, with the list of changed paths and the copy it judged. What
+a run said goes the same way, at a later run and by no timer: a
+refusal names its file, so it is kept while a branch of origin's still
+names the commit and main doesn't hold it, seven days at the longest
+(`GATE_SAID_KEPT_DAYS`), and never taken in its first three hours. So
+`here/` holds the last three hours' runs and the heads still standing
+unmerged. The gate's store beside it holds origin's history once, as
+any clone does, and grows only as the repository does.
+That is all it holds against a session: on a room today a
 session runs as the account the gate runs as, with no fence between
 them, so one can write the gate's store and reach into a run under way,
 and the head's own code runs there as that account. A check run on a

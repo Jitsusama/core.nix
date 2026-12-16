@@ -54,7 +54,16 @@ gate_tools_here() {
 
 # How long a run's checkout and scratch may lie before another run takes
 # them for left behind: past twice the 90 minutes a room's gate is given.
+# What a run said is left that long too, whatever became of its commit,
+# since the run that wrote it, or the kept run that started it
+# (hgate-run.sh), reads it as it ends.
 GATE_LEFT_AFTER_MINUTES=180
+
+# How many days what a run here said lies at the longest, where a
+# branch of origin's still names its commit and main doesn't hold it: a
+# refusal that old was made against a main long gone, and asking again
+# writes the file anew.
+GATE_SAID_KEPT_DAYS=7
 
 # The checkout and scratch of the run under way, for gate_here_clear.
 gate_here_tree=""
@@ -76,18 +85,90 @@ gate_here_clear() {
   gate_here_scratch=""
 }
 
-# Removes what a run killed outright left: each checkout under the
-# gate's home and each scratch under /tmp older than
-# GATE_LEFT_AFTER_MINUTES, which no run under way is.
+# Removes what a run killed outright left: each checkout, each list of
+# changed paths (lent-check-gate.sh and host-gate.sh) and each copy
+# merge-gate.sh judges under the gate's home, and each scratch under
+# /tmp, older than GATE_LEFT_AFTER_MINUTES, which no run under way is.
+# Then what the runs here said that no gate's word still needs
+# (gate_said_sweep).
 gate_here_sweep() {
   local each
   command -v find > /dev/null || return 0
   while IFS= read -r -d '' each; do
     chmod -R u+w "$each" 2> /dev/null || true
     rm -rf "$each" 2> /dev/null || true
-  done < <(find "$gate_home" /tmp -maxdepth 1 -user "$(id -u)" \
-    \( -path "$gate_home/tree.*" -o -path '/tmp/gate.*' \) \
+  done < <(find "$gate_home" "$gate_home/scratch" /tmp -maxdepth 1 -user "$(id -u)" \
+    \( -path "$gate_home/tree.*" -o -path "$gate_home/listed.*" \
+    -o -path "$gate_home/scratch/merge-gate.*" -o -path '/tmp/gate.*' \) \
     -mmin "+$GATE_LEFT_AFTER_MINUTES" -print0 2> /dev/null)
+  gate_said_sweep || true
+}
+
+# The files under gate_said last written more than $1 minutes ago that a
+# gate wrote: one named for a commit's whole id, then its check. Each
+# ends in a NUL. Anything else lying there is somebody else's, and stays.
+gate_said_older() {
+  local each name
+  while IFS= read -r -d '' each; do
+    name=${each##*/}
+    if [[ ${name%%.*} =~ ^([0-9a-f]{40}|[0-9a-f]{64})$ ]]; then printf '%s\0' "$each"; fi
+  done < <(find "$gate_said" -maxdepth 1 -type f -name '*.log' -mmin "+$1" -print0 2> /dev/null)
+}
+
+# Removes what the runs here said, a file for each commit and check,
+# once no gate's word still needs it. Until 16 December 2026 nothing
+# took one away: a room five days old held 233, and a busy one wrote
+# 11 MB in six hours. A refusal names its file as where the rest of
+# what the check said is, so one is kept while that word may still be
+# read: while a branch of origin's names the commit and main doesn't
+# hold it. One goes once the commit has landed, once its branch has
+# moved to another head or gone, or at GATE_SAID_KEPT_DAYS, whichever
+# comes first, and none before GATE_LEFT_AFTER_MINUTES, while a run
+# under way may read its own. So the folder holds the last three
+# hours' runs, and beyond them at most a week of the heads still
+# standing unmerged on a branch.
+#
+# It is the gate's own next run that takes them, no timer: a room that
+# runs no more gates writes no more files. Origin is asked once for its
+# branches, as gate_objects asks it for main, and only where a file is
+# old enough to go; where it can't say, or says none, no commit is
+# known moved and only the days count. Landed is read from the store,
+# off the main this gate judges against: the commits main gained in a
+# day more than the days kept, by their own dates, so a commit dated
+# older than that reads as not landed and its file lies out its days.
+# That read of main names its commits and judges no head, so
+# judged-by-main.txt owes it no line.
+gate_said_sweep() {
+  local each id url named tips landed="" standing aged=() ids=()
+  local since="$((GATE_SAID_KEPT_DAYS + 1)).days.ago"
+  while IFS= read -r -d '' each; do
+    rm -f "$each" 2> /dev/null || true
+  done < <(gate_said_older "$((GATE_SAID_KEPT_DAYS * 24 * 60))")
+  while IFS= read -r -d '' each; do
+    aged+=("$each")
+    id=${each##*/}
+    ids+=("${id%%.*}")
+  done < <(gate_said_older "$GATE_LEFT_AFTER_MINUTES")
+  [[ ${#aged[@]} -gt 0 ]] || return 0
+  url=$(git remote get-url origin 2> /dev/null) || return 0
+  named=$(signing_in ls-remote "$url" 'refs/heads/*' 2> /dev/null) || return 0
+  tips=$(awk '$2 ~ /^refs\/heads\// && $1 ~ /^[0-9a-f]+$/ { print $1 }' <<< "$named") || return 0
+  [[ -n $tips ]] || return 0
+  if [[ -n ${asked_main:-} ]]; then
+    landed=$(stored rev-list --since="$since" "$asked_main" 2> /dev/null) || landed=""
+  fi
+  # The commits among them that a branch still names and main doesn't
+  # hold. A main that gained none in those days is a list of one empty
+  # line, which no commit's id is.
+  standing=$(grep -xF -f <(printf '%s\n' "${ids[@]}") <<< "$tips" |
+    grep -vxF -f <(printf '%s\n' "$landed")) || standing=""
+  for each in "${aged[@]}"; do
+    id=${each##*/}
+    id=${id%%.*}
+    if [[ $'\n'$standing$'\n' != *$'\n'$id$'\n'* ]]; then
+      rm -f "$each" 2> /dev/null || true
+    fi
+  done
 }
 
 # gate_here LOG WORDS...: runs WORDS in a checkout of head_id cut from
