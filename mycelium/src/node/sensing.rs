@@ -1817,6 +1817,7 @@ mod tests {
     mod left_out;
     mod marked;
     mod parked;
+    mod sensed_by;
     mod table_again;
     mod waited;
     mod waits;
