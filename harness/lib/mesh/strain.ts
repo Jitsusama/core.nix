@@ -58,6 +58,14 @@ export const OVERLOADED_TIMES = 4;
  */
 export const OVERLOADED_BY = 5;
 
+/**
+ * How many messages a session is put after it starts before it reads
+ * the hour before: a quarter of the bar, which is the most a cell is
+ * meant to be put in an hour. A session put fewer lists no folder, so
+ * the many quiet cells pay nothing for the few loud ones.
+ */
+export const HOUR_READ_FROM = OVERLOADED_FROM / OVERLOADED_TIMES;
+
 /** How far back what a cell was put is counted. */
 export const HEARD_WINDOW_MS = 60 * 60_000;
 

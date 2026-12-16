@@ -14,9 +14,10 @@ one need, with no turn of its model and nobody's word
   the other live cells was put. A message to a group counts for
   nobody, and nor does one naming more than five cells, one that
   crossed from another realm or one under a receptor's name. A cell
-  that stood eases under 30. A session counts from the hour before
-  it started, read once at its first message, since a new harness
-  starts it again several times an hour. The
+  that stood eases under 30. A session put 15 messages since
+  it started reads the hour before it started once and counts that
+  too, since a new harness starts it again several times an hour; a
+  session put fewer reads nothing. The
   count kept as messages arrive only says when to look; the judging
   reads the hour's messages the mesh still holds at its top, so a
   session that started again judges by the same count, and judges

@@ -1,9 +1,9 @@
 /**
  * A cell's own overload put as a need (lib/mesh/strain.ts says why):
- * what is put to this peer by address is counted as it is heard, from
- * the hour before the session started on, and once the count passes
- * the bar the hour's messages are read once to judge it against the
- * median cell. A peer that stands overloaded
+ * what is put to this peer by address is counted as it is heard, with
+ * the hour before the session started once it is put a quarter of the
+ * bar, and once the count passes the bar the hour's messages are read
+ * once to judge it against the median cell. A peer that stands overloaded
  * puts one need a day about what it works on, past itself, by the
  * road mesh_send's `need` takes (need.ts): to a cell that works on
  * some of it, found from this peer's own ties, or to a cell started
@@ -29,6 +29,7 @@ import { keptNeedStarts } from "../../../lib/mesh/need-start.ts";
 import {
 	easedFrom,
 	HEARD_WINDOW_MS,
+	HOUR_READ_FROM,
 	isPutToCell,
 	keepStrain,
 	OVERLOADED_FROM,
@@ -106,6 +107,7 @@ export function strainHearer(
 	const count = (message: Message): void => {
 		stamps.set(message.id, Date.parse(message.at));
 	};
+	const began = now();
 	// Whether the hour before this session started has been counted. A
 	// new harness is laid several times an hour and each lay starts the
 	// session again, so a count that began at nothing each time would
@@ -124,7 +126,9 @@ export function strainHearer(
 			if (!within) stamps.delete(id);
 		}
 		if (judging || moment < next) return;
-		if (!seeded) {
+		// A session an hour old has heard its whole hour itself.
+		if (moment - began >= HEARD_WINDOW_MS) seeded = true;
+		if (!seeded && stamps.size >= HOUR_READ_FROM) {
 			judging = true;
 			void hourRead(at, moment)
 				.then((messages) => {

@@ -24,6 +24,7 @@ import {
 	needPutIn,
 } from "../../../lib/mesh/need-onward.ts";
 import {
+	HOUR_READ_FROM,
 	keepStrain,
 	OVERLOADED_FROM,
 	overloadedKey,
@@ -279,7 +280,7 @@ describe("a session put more by address in an hour than a cell can take", () => 
 });
 
 describe("a session that starts again in the middle of a loud hour", () => {
-	it("counts what it was put before it started, and puts its need at the next message", async () => {
+	it("counts what it was put before it started, once it is put a quarter of the bar", async () => {
 		onItsQuest();
 		peer("session-c", ["5HJZ8Z"], []);
 		const env = await node([asker, NEAR], [tiedTo("5HJZ8Z")]);
@@ -288,7 +289,7 @@ describe("a session that starts again in the middle of a loud hour", () => {
 		// a new harness starts a session again several times an hour, and
 		// a count that began at nothing each time would never reach the bar.
 		let read = "";
-		for (let at = 1; at < OVERLOADED_FROM; at++) {
+		for (let at = 1; at <= OVERLOADED_FROM - HOUR_READ_FROM; at++) {
 			read = fromElsewhere({
 				to: ["@7M6JKG"],
 				from: FIVE[at % FIVE.length] ?? "WCJQSG",
@@ -301,7 +302,7 @@ describe("a session that starts again in the middle of a loud hour", () => {
 		);
 		await startSession(env);
 
-		await putTo(1);
+		await putTo(HOUR_READ_FROM);
 
 		await until("the need is put", () => ownSent().length === 1);
 		expect(ownSent()[0]?.text).toContain(
