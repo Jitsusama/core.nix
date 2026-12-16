@@ -137,7 +137,8 @@ describe("a scratch past one archive's bounds, on a carry that may pack parts", 
 		expect(readFileSync(join(landing, "labs", "b.bin"), "utf8")).toBe(
 			"b".repeat(3000),
 		);
-		expect(readdirSync(landing).sort()).toEqual(["labs", "notes.md"]);
+		expect(readdirSync(landing).sort()).toEqual(["bulk", "labs", "notes.md"]);
+		expect(readdirSync(from), "the parts, laid and taken away").toEqual([]);
 	});
 
 	it("closes a part at its entries, and gives a file larger than a part one of its own", async () => {
