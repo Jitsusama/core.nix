@@ -209,8 +209,10 @@ reader.
   node by, with the cases that hold it: which lines of a node's
   journal say a reading of its link wasn't done in time, a case that
   judged nothing run anew until it judges or failed once its runs
-  and its wait are out, and an asking of a node ended where the node
-  doesn't answer, its end of the socket seen to hang up.
+  and its wait are out, an asking of a node ended where the node
+  doesn't answer or as its case lets it go, its end of the socket
+  seen to hang up, and that socket telling half a line from a whole
+  one.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes

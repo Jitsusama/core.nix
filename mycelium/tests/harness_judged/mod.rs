@@ -2,8 +2,9 @@
 //! the cases that hold it: which lines of a node's journal say a
 //! reading of its link wasn't done in time, a case that judged
 //! nothing run anew until it judges or failed once its runs and its
-//! wait are out, and an asking of a node ended where the node
-//! doesn't answer.
+//! wait are out, an asking of a node ended where the node doesn't
+//! answer or as its case lets it go, and what the socket that
+//! stands in for a node gone deaf tells of an asking.
 
 use std::fs;
 use std::os::unix::fs::DirBuilderExt;
@@ -68,17 +69,101 @@ impl Asking {
     }
 
     /// What it prints, or none where it hadn't ended `within`: it
-    /// is then ended here, so an asking no node answers stands in
-    /// a case's way no longer than that.
+    /// is then ended as it is let go here (its `Drop`), so an
+    /// asking no node answers stands in a case's way no longer
+    /// than that.
     pub fn printed(mut self, within: Duration) -> Option<Vec<u8>> {
-        let Ok(all) = self.prints.recv_timeout(within) else {
-            self.runs.kill().expect("the asking is ended");
-            self.runs.wait().expect("and is seen to end");
-            return None;
-        };
+        let all = self.prints.recv_timeout(within).ok()?;
         self.runs.wait().expect("the asking ends");
         Some(all.expect("what it printed is read whole"))
     }
+}
+
+// An asking let go is ended with it, however its case ends: one
+// that fails before it reads what its asking printed leaves no
+// asking behind it, and one whose wait is out ([`Asking::printed`])
+// is ended here and nowhere else.
+impl Drop for Asking {
+    fn drop(&mut self) {
+        // One that can't be told to stop is not waited for, which
+        // would have its case wait as long as it runs: an asking
+        // nothing answers never ends by itself.
+        if self.runs.kill().is_ok() {
+            let _ = self.runs.wait();
+        }
+    }
+}
+
+/// A socket where a node's would be under `home`, that takes one
+/// asking in and never answers it. What it tells: first whether
+/// the asking said a whole line of what it asks, then whether it
+/// hung up, which an asking does only as its process ends. It
+/// reads for no longer than a start has, so an asking that never
+/// hangs up is told as one and hangs no run. That tells an asking
+/// ended from one left running only while an asking waits for its
+/// answer longer than a start has: `mycelium machine` waits with no
+/// bound (`Client::connect` in `src/client.rs`), and the day it is
+/// given one shorter than that it hangs up by itself, so the cases
+/// here that ask whether it was ended need another witness. Why it
+/// tells a no is said where a failed case's reader sees it.
+fn deaf(home: &Path) -> mpsc::Receiver<bool> {
+    let folder = home.join("r").join("mycelium");
+    let mut private = fs::DirBuilder::new();
+    private.recursive(true).mode(0o700);
+    private.create(&folder).expect("made");
+    let deaf = std::os::unix::net::UnixListener::bind(folder.join("work.sock"));
+    let deaf = deaf.expect("a socket that never answers");
+    let (telling, told) = mpsc::channel();
+    std::thread::spawn(move || tells(&deaf, &telling));
+    told
+}
+
+/// What [`deaf`]'s socket tells of the one asking it takes in.
+fn tells(deaf: &std::os::unix::net::UnixListener, telling: &mpsc::Sender<bool>) {
+    use std::io::{BufRead, Read};
+    let taken = deaf.accept().and_then(|(asking, _)| {
+        asking.set_read_timeout(Some(PATIENCE))?;
+        let mut asking = std::io::BufReader::new(asking);
+        let mut asked = String::new();
+        asking.read_line(&mut asked)?;
+        Ok((asking, asked))
+    });
+    let whole = match &taken {
+        Ok((_, asked)) if asked.ends_with('\n') => true,
+        Ok((_, asked)) => {
+            eprintln!("a socket that never answers was said no whole line: {asked:?}");
+            false
+        }
+        Err(error) => {
+            eprintln!("a socket that never answers took no line of an asking in: {error}");
+            false
+        }
+    };
+    let _ = telling.send(whole);
+    let hung_up = match taken.map(|(mut asking, _)| asking.read_to_end(&mut Vec::new())) {
+        Ok(Ok(_)) => true,
+        Ok(Err(error)) => {
+            eprintln!("a socket that never answers saw no asking hang up: {error}");
+            false
+        }
+        Err(_) => false,
+    };
+    let _ = telling.send(hung_up);
+}
+
+/// An asking of the node under `home` that has reached a socket
+/// that never answers it ([`deaf`]) and said a whole line of what
+/// it asks, with what that socket tells next: whether the asking
+/// hung up.
+fn unanswered(home: &Path) -> (Asking, mpsc::Receiver<bool>) {
+    let told = deaf(home);
+    let asking = Asking::of(home);
+    assert_eq!(
+        told.recv_timeout(PATIENCE * 2),
+        Ok(true),
+        "the asking reaches the socket and says a whole line of what it asks"
+    );
+    (asking, told)
 }
 
 // An asking no node answers is ended once its wait is out and said
@@ -86,40 +171,19 @@ impl Asking {
 // holds its run no longer: a socket that takes the asking in and
 // never answers it stands where a node's would. No clock decides
 // it: the asking is waited for until it has reached the socket and
-// said what it asks, however busy the machine, and only then given
-// a wait, of nothing, since nothing answers however long it is. The
+// said a whole line of what it asks, however busy the machine, and
+// only then given a wait, of nothing, since nothing answers however
+// long it is. The
 // socket's own end then reads until the asking hangs up, which it
 // does only as its process ends; an asking still there after as
-// long as a start has is let go, so one whose wait or whose ending
-// was lost fails this case and hangs no run.
+// long as a start has is let go, so one whose wait was lost, or
+// that wasn't ended as it was let go, fails this case and hangs no
+// run. What ends it is its `Drop`, as in the case below: this one
+// holds that a wait run out is said as none.
 #[test]
 fn an_asking_no_node_answers_is_ended_once_its_wait_is_out() {
-    use std::io::{BufRead, Read};
     let home = tempfile::tempdir().expect("a home");
-    let folder = home.path().join("r").join("mycelium");
-    let mut private = fs::DirBuilder::new();
-    private.recursive(true).mode(0o700);
-    private.create(&folder).expect("made");
-    let deaf = std::os::unix::net::UnixListener::bind(folder.join("work.sock"));
-    let deaf = deaf.expect("a socket that never answers");
-    let (telling, told) = mpsc::channel();
-    std::thread::spawn(move || {
-        let taken = deaf.accept().and_then(|(asking, _)| {
-            asking.set_read_timeout(Some(PATIENCE))?;
-            let mut asking = std::io::BufReader::new(asking);
-            asking.read_line(&mut String::new())?;
-            Ok(asking)
-        });
-        let _ = telling.send(taken.is_ok());
-        let hung_up = taken.and_then(|mut asking| asking.read_to_end(&mut Vec::new()));
-        let _ = telling.send(hung_up.is_ok());
-    });
-    let asking = Asking::of(home.path());
-    assert_eq!(
-        told.recv_timeout(PATIENCE * 2),
-        Ok(true),
-        "the asking reaches the socket and says what it asks"
-    );
+    let (asking, told) = unanswered(home.path());
     assert_eq!(
         asking.printed(Duration::ZERO),
         None,
@@ -129,6 +193,44 @@ fn an_asking_no_node_answers_is_ended_once_its_wait_is_out() {
         told.recv_timeout(PATIENCE * 2),
         Ok(true),
         "and its process was ended, so its end of the socket hung up"
+    );
+}
+
+// An asking let go unread is ended with it: a case that fails
+// before it reads what its asking printed leaves none behind. The
+// socket's own end tells it as in the case above, reading until the
+// asking hangs up, which it does only as its process ends.
+#[test]
+fn an_asking_let_go_unread_is_ended_with_it() {
+    let home = tempfile::tempdir().expect("a home");
+    let (asking, told) = unanswered(home.path());
+    drop(asking);
+    assert_eq!(
+        told.recv_timeout(PATIENCE * 2),
+        Ok(true),
+        "and its process was ended as it was let go, so its end of the socket hung up"
+    );
+}
+
+// The socket that never answers tells an asking that said a whole
+// line of what it asks from one that didn't: one that says half a
+// line and hangs up is told as no whole line, so a case that waits
+// on that word is held by an asking that asked, not by one that
+// reached the socket and ended. What it tells next isn't asked
+// here: a Mac refuses a socket its wait once the far end is closed.
+#[test]
+fn a_socket_that_never_answers_tells_half_a_line_from_a_whole_one() {
+    use std::io::Write;
+    let home = tempfile::tempdir().expect("a home");
+    let told = deaf(home.path());
+    let socket = home.path().join("r").join("mycelium").join("work.sock");
+    let mut asking = std::os::unix::net::UnixStream::connect(socket).expect("reached");
+    asking.write_all(b"{\"half").expect("half a line is said");
+    drop(asking);
+    assert_eq!(
+        told.recv_timeout(PATIENCE * 2),
+        Ok(false),
+        "half a line and a hang-up is no whole line of what an asking asks"
     );
 }
 
@@ -212,12 +314,13 @@ fn a_line_of_a_links_late_reading_is_told_by_how_the_node_opens_its_links_name()
 // A case that judged nothing is run anew until it judges, past its
 // three runs while its wait lasts, and one that judges is run no
 // more: a body that judges only at its fifth run is run five times,
-// each of its four runs anew said.
+// each of its four runs anew said. Its wait is a day, which no run
+// outlasts, so no clock decides how many runs it has.
 #[test]
 fn a_case_that_judged_nothing_is_run_anew_until_it_judges() {
     let (runs, said) = (std::cell::Cell::new(0), std::cell::RefCell::new(Vec::new()));
     let says = |words: &str| said.borrow_mut().push(words.to_owned());
-    judged_within("a case", PATIENCE, says, || {
+    judged_within("a case", Duration::from_secs(86_400), says, || {
         runs.set(runs.get() + 1);
         (runs.get() > RUNS + 1).then_some(())
     });
@@ -233,21 +336,30 @@ fn a_case_that_judged_nothing_is_run_anew_until_it_judges() {
     );
 }
 
-// A case that never judges is passed by nothing: with no wait left
-// it fails once it has had its three runs, saying how many it had.
-// One run past them fails it in other words, so a case let run for
-// ever fails here and hangs no run.
+// A case that never judges is passed by nothing: its wait out, it
+// fails once it has had its three runs, saying how many it had.
+// The wait is one over all its runs, begun before the first: the
+// first run here outlasts it, so a wait begun anew at each run
+// would have the case run a fourth time. One run past its three
+// fails it in other words, so that, and a case let run for ever,
+// fails here and hangs no run.
 #[test]
 #[should_panic(expected = "a case judged nothing in 3 runs: at each a reading of its node's link")]
 fn a_case_that_never_judges_fails_once_its_runs_and_its_wait_are_out() {
     let runs = std::cell::Cell::new(0);
+    let wait = Duration::from_millis(20);
     judged_within(
         "a case",
-        Duration::ZERO,
+        wait,
         |_| (),
         || {
             runs.set(runs.get() + 1);
             assert!(runs.get() <= RUNS, "it was run past the runs it has");
+            if runs.get() == 1 {
+                // The case's whole wait passes here, so it is out
+                // before its second run begins.
+                std::thread::sleep(wait);
+            }
             None
         },
     );
