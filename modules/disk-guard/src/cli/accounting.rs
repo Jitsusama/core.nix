@@ -252,8 +252,14 @@ fn counted(
     classes: &std::collections::BTreeMap<String, crate::config::Class>,
     path: &Path,
 ) -> std::io::Result<Option<crate::accounting::Counted>> {
-    let on = std::os::fd::OwnedFd::from(std::fs::File::open(path)?);
-    crate::walked::disk(&on, path, classes, &[], "the machine's guard", &|| false)
+    use rustix::fs::OFlags;
+    // The whole path, since the count keeps it to be found again from
+    // anywhere. Opened to be asked about and never read, so without
+    // waiting: a pipe's open would wait for a writer.
+    let real = std::fs::canonicalize(path)?;
+    let how = OFlags::RDONLY | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let on = rustix::fs::open(&real, how, rustix::fs::Mode::empty())?;
+    crate::walked::disk(&on, &real, classes, &[], "the machine's guard", &|| false)
 }
 
 /// A class's row: its name, what only it holds, what it shares and
@@ -300,7 +306,14 @@ fn counted_said(account: &Account) -> Vec<String> {
         let uncounted = "The machine's guard hasn't counted this disk's classes: it counts a \
                          Btrfs disk by night once its machine declares classes, and root can \
                          ask with --count.";
-        return account.pool.iter().map(|_| uncounted.to_owned()).collect();
+        // A count set aside is said in the place of one made.
+        let aside = account.notes.iter().map(|note| format!("{note}."));
+        return account
+            .pool
+            .iter()
+            .map(|_| uncounted.to_owned())
+            .chain(aside)
+            .collect();
     };
     // A wall clock's seconds fit; one that doesn't names no time.
     let at = i64::try_from(crate::units::whole(at)).unwrap_or(i64::MAX);

@@ -56,6 +56,11 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
     let counted =
         disk_guard::walked::disk(&opened(&dir), &dir, &classes, &[], "this case", &|| false);
     let counted = counted.unwrap().unwrap();
+    assert_eq!(
+        counted.walked_of.as_deref(),
+        Some(dir.as_path()),
+        "the count doesn't keep the path it was asked of, to be found again by"
+    );
     let took = |path: &Path| fs::metadata(path).unwrap().blocks() * 512;
     let (whole, own) = (took(&first.join("inner/file")), took(&second.join("own")));
     let held: Vec<_> = counted

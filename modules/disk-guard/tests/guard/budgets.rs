@@ -276,7 +276,7 @@ fn a_budget_is_said_as_what_it_is_on_what_that_holds_what_it_may_and_how_far_pas
 
 #[cfg(target_os = "linux")]
 mod said {
-    use crate::accounting::{GIB, counted_on};
+    use crate::accounting::{GIB, counted};
     use crate::cli::{Machine, write_file};
     use serde_json::Value;
     use std::fs;
@@ -288,8 +288,9 @@ mod said {
     /// beside the kibibyte free that leaves it healthy.
     fn held_to(budgets: &str, used: &str) -> Machine {
         let machine = Machine::new();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
-        let mut counted = counted_on(&machine.root, 1_796_850_000.0);
+        let mut counted = counted(disk, 1_796_850_000.0);
         let mut scratch = crate::accounting::trees(3);
         "scratch".clone_into(&mut scratch.name);
         for item in &mut scratch.items {
@@ -408,11 +409,11 @@ mod said {
             8,
             "and no row for a largest that is listed: {out}"
         );
+        assert_eq!(said[1].len(), 4, "past the guard's budget: {out}");
         // What isn't counted is the disk this case runs on less what
-        // the count holds, so whether it is past its kibibyte is the
-        // machine's to say: the five above are past on any.
-        let past = said.iter().filter(|row| row.len() == 4).count();
-        assert!((5..=6).contains(&past), "{past} rows are past: {out}");
+        // the count holds, so whether that is past its kibibyte is
+        // the machine's to say; the five the case makes are past on any.
+        let past = 5 + usize::from(said[7].len() == 4);
         let counted = format!("{past} hold more than their machine says they may.");
         for said in [
             "MAY HOLD",

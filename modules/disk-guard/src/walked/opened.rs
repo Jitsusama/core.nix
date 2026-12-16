@@ -150,5 +150,6 @@ pub fn disk(
         disk_read: None,
         kept_bytes: 0,
         notes,
+        walked_of: Some(path.to_path_buf()),
     }))
 }

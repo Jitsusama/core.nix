@@ -168,16 +168,6 @@ pub(crate) fn trees(trees: u64) -> Class {
     }
 }
 
-/// A count of the disk `root` is on, ended at `at`, with `root` among
-/// its work trees' roots: a count kept of a disk that isn't Btrfs is
-/// said only where a root of a class it counted lies on that disk, and
-/// a case's own folder is on whatever disk its machine gives it.
-pub(crate) fn counted_on(root: &Path, at: f64) -> Counted {
-    let mut counted = counted(disk_guard::pool::pool(root).unwrap(), at);
-    counted.classes[0].roots.push(root.to_path_buf());
-    counted
-}
-
 /// A count of the disk numbered `disk`, ended at `at`.
 pub(crate) fn counted(disk: u64, at: f64) -> Counted {
     Counted {
@@ -193,6 +183,7 @@ pub(crate) fn counted(disk: u64, at: f64) -> Counted {
         disk_read: Some(4096),
         kept_bytes: 2_000,
         notes: Vec::new(),
+        walked_of: None,
     }
 }
 
@@ -475,14 +466,15 @@ mod said {
         // Another disk's count, kept first, which this one's account
         // never says: taking the first kept would say it.
         super::keep(state, super::counted(disk ^ 1, 1_796_849_999.0)).unwrap();
-        super::keep(state, super::counted_on(&machine.root, 1_796_850_000.0)).unwrap();
+        super::keep(state, super::counted(disk, 1_796_850_000.0)).unwrap();
     }
 
     #[test]
     fn swap_files_the_count_placed_are_said_once_and_as_the_count_found_them() {
         let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
-        let mut counted = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut counted = super::counted(disk, 1_796_850_000.0);
         counted.classes.push(super::Class {
             name: disk_guard::accounting::SWAP.to_owned(),
             own: 3 * super::GIB,
@@ -529,6 +521,7 @@ mod said {
     #[test]
     fn an_account_says_what_is_kept_and_read_by_nothing_only_where_its_count_does() {
         let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
         let at = machine.root.display().to_string();
         let answered = |counted: super::Counted| {
@@ -540,7 +533,7 @@ mod said {
             let said: Value = serde_json::from_str(&json).unwrap();
             (words, said)
         };
-        let (words, said) = answered(super::counted_on(&machine.root, 1_796_850_000.0));
+        let (words, said) = answered(super::counted(disk, 1_796_850_000.0));
         let key = "kept_unread_bytes";
         let gib = super::GIB;
         assert_eq!(said[key], 9 * gib, "of the disk: {said}");
@@ -572,7 +565,7 @@ mod said {
         assert!(!flat.contains(untrue), "{untrue:?} is said: {words}");
         // As a guard from before it read them kept its count, and as a
         // count of a disk of fresh files says.
-        let mut before = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut before = super::counted(disk, 1_796_850_000.0);
         before.unread = None;
         before.classes[0].unread = None;
         for item in &mut before.classes[0].items {
@@ -590,7 +583,7 @@ mod said {
             );
         }
         assert!(!words.contains("read by nothing"), "{words}");
-        let mut fresh = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut fresh = super::counted(disk, 1_796_850_000.0);
         fresh.unread = Some(0);
         let (words, said) = answered(fresh);
         assert_eq!(said[key], 0, "none kept is said as none: {said}");
@@ -603,8 +596,9 @@ mod said {
     #[test]
     fn an_account_in_words_says_what_the_count_said_of_the_declaration() {
         let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
-        let mut counted = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut counted = super::counted(disk, 1_796_850_000.0);
         counted.notes = vec!["/home/u/trees is reached through a link".to_owned()];
         super::keep(&machine.env.system_state, counted).unwrap();
         let (code, out, err) = machine.run(&format!("account {}", machine.root.display()));
@@ -616,10 +610,11 @@ mod said {
     #[test]
     fn an_account_in_words_lists_the_largest_of_each_class_and_how_many_more() {
         let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
         // A small class kept before the large one, so the order said
         // isn't the order kept.
-        let mut counted = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut counted = super::counted(disk, 1_796_850_000.0);
         let caches = super::Class {
             name: "caches".to_owned(),
             own: super::GIB,
@@ -652,11 +647,12 @@ mod said {
     #[test]
     fn a_name_that_would_drive_the_terminal_is_said_without_what_drives_it() {
         let machine = swapping();
+        let disk = disk_guard::pool::pool(&machine.root).unwrap();
         fs::create_dir_all(&machine.env.system_state).unwrap();
         // Any account may make a folder in a root counted each apart, and name it as it
         // likes: here to clear the screen of whoever reads the account.
         let named = "tree\u{1b}[2J\u{7}-1";
-        let mut counted = super::counted_on(&machine.root, 1_796_850_000.0);
+        let mut counted = super::counted(disk, 1_796_850_000.0);
         counted.classes[0].items[0].name = named.to_owned();
         super::keep(&machine.env.system_state, counted).unwrap();
         let at = machine.root.display();
