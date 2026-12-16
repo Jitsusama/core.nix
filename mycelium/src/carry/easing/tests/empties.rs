@@ -28,6 +28,7 @@ mod kept;
 mod nearly_full;
 mod set_apart;
 mod settles;
+mod takes_none;
 
 /// A worker as a node that holds it lent knows it, at processor
 /// pressure `cpu`: saying it takes carries and that a carried session
@@ -258,7 +259,7 @@ fn only_the_cordons_mark_tells_a_machine_to_empty_whatever_its_effect() {
 fn a_session_would_go_only_to_a_named_worker_not_full_where_one_carried_starts() {
     let nowhere = stays(
         "s1",
-        "no machine skiff's node may carry to has room by facts fresh enough to place by",
+        "no machine skiff's node may carry to has space by facts fresh enough to place by",
     );
     assert_eq!(
         said_of_one_beside(worker("tern", 86.0)),
@@ -267,7 +268,12 @@ fn a_session_would_go_only_to_a_named_worker_not_full_where_one_carried_starts()
     );
     assert_eq!(
         said_of_one_beside(worker("wren", 4.6)),
-        nowhere,
+        stays(
+            "s1",
+            "skiff's node may carry to no machine it hears of: a carry goes only to one \
+             that says what it is, and is the person's own or a worker that says it takes \
+             carries and that this node names to ease onto"
+        ),
         "skiff's node names no wren"
     );
     let mut stale = worker("tern", 4.6);

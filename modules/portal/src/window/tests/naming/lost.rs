@@ -5,7 +5,10 @@
 
 use super::super::ending::two_builds;
 use super::super::*;
-use super::{WAITING, its_join_ends, journalled, types_on_with_its_wait_over, until_its_join_ends};
+use super::{
+    WAITING, has_lasted, its_join_ends, journalled, types_on_with_its_wait_over,
+    until_its_join_ends,
+};
 
 mod kept;
 
@@ -139,7 +142,7 @@ fn a_join_that_had_run_and_fails_under_a_lone_buffer_is_made_again_where_it_was(
     assert_eq!(woken_at(&mut opened, early), None, "it ended once joined");
     notes(&opened, &["the join to Gate on a Room ended", AGAIN]);
     // The join made again has lasted: nothing else moved under him.
-    let lasted = ended + Duration::from_secs(13);
+    let lasted = has_lasted(early, 10);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
     notes(&opened, &["joined Gate on a Room again"]);
     let made = journalled(&heard);
@@ -587,13 +590,14 @@ fn a_node_that_says_nothing_joins_the_cell_of_a_join_lost_is_asked_again() {
     assert_eq!(asks, None, "the wait for a join ended the window");
     assert_eq!(opened.asked(), ["join GATE01"], "its cell wasn't asked for");
     opened.hears_refused("GATE01");
-    let asks = woken_at(&mut opened, ended + Duration::from_secs(2));
+    let again = ended + Duration::from_secs(2);
+    let asks = woken_at(&mut opened, again);
     assert_eq!(asks, None, "a node's one refusal ended the window");
     assert_eq!(opened.asked(), ["join GATE01"], "it wasn't asked for again");
     // Words that join it come after all.
     opened.hears_joined("GATE01", "echo the gate anew; sleep 30");
     opened.until("the gate anew");
-    let lasted = ended + Duration::from_secs(13);
+    let lasted = has_lasted(again, 10);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once joined");
     notes(&opened, &["joined Gate on a Room again"]);
 }

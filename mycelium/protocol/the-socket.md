@@ -2043,9 +2043,10 @@ link's own time, never its build's. The file is read through every
 hop of the link, and only where its way ends at a file in the build
 itself. `since` is absent where the link's time can't be read.
 `starts_under` itself is absent where no such link stands, be it
-that nothing stands there, that what does is no link, or that the
-node can't look at the place, which a node told a link says once as
-it starts and never at a measure; where its build is gone, and
+that nothing stands there, that what does is no link, that the link
+leads to nothing that stands, or that the node can't look at the
+place, which a node told a link says once as it starts and never at
+a measure; where its build is gone, and
 where its build names no commit by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the

@@ -31,6 +31,7 @@ import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	ownChangesBeside,
 	ownerFolder,
+	proposingQuest,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import {
 	type Due,
@@ -47,11 +48,13 @@ import {
 } from "../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
+	keepByFault,
 	keepJudged,
 	type Landed,
 	refOf,
 	toJudge,
 	untoldTelling,
+	wentByFault,
 } from "../../../lib/mesh/looks/untold.ts";
 import { hostedChangeOf } from "./looks.ts";
 import type { MeshState } from "./mesh.ts";
@@ -263,6 +266,17 @@ function hostedLabelOf(url: string): string | undefined {
 }
 
 /**
+ * How long a change left to a running session's note is passed over
+ * before it is judged again. That session settles its note every
+ * five minutes, and each judging reads the machine's landings and
+ * every session's notes, so a change so left isn't read each tick.
+ */
+export const LEFT_FOR_MS = 5 * 60_000;
+
+/** When each change so left is next judged, by the file that keeps it. */
+const LEFT_UNTIL = new Map<string, number>();
+
+/**
  * Judge one change found on trunk, and say its landing where nobody
  * did: with the line a session that ended kept of it, whose note then
  * goes, or as untold, of which this session is told with its next
@@ -280,12 +294,17 @@ async function judgeLanded(
 		change,
 		{
 			said: await landingKept(pass.history, change.url, refOf(change, label)),
+			byFault: wentByFault(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},
 		now,
 	);
-	if ("leave" in verdict) return;
+	if ("leave" in verdict) {
+		LEFT_UNTIL.set(change.file, now + LEFT_FOR_MS);
+		return;
+	}
+	LEFT_UNTIL.delete(change.file);
 	// Kept before anything is said, and by one session alone, so a
 	// landing is never said twice; one lost between the two is not said.
 	if (!keepJudged(change.file, verdict.judged, now)) return;
@@ -313,12 +332,39 @@ async function judgeLanded(
 export async function sayUntold(pass: UntoldPass): Promise<void> {
 	const now = pass.now ?? Date.now();
 	try {
-		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now);
+		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now).filter(
+			(change) => (LEFT_UNTIL.get(change.file) ?? 0) <= now,
+		);
 		if (waiting.length === 0) return;
 		const live = await pass.live();
 		for (const change of waiting) await judgeLanded(pass, change, live, now);
 	} catch {
 		// The record or the history unreadable now: judged on a later pass.
+	}
+}
+
+/**
+ * Mark the change a merge in the shell is being let through for, after
+ * the tool's merge of it failed, so the net says it untold by fault:
+ * beside the record of the one quest that proposed it, where one did.
+ */
+export function keepFaultRoad(
+	m: Pick<MeshState, "paths">,
+	pull: {
+		readonly owner: string;
+		readonly repo: string;
+		readonly number: number;
+	},
+	now: number = Date.now(),
+): void {
+	if (!m.paths.looks) return;
+	const dir = ownChangesBeside(m.paths.looks);
+	const url = `https://github.com/${pull.owner}/${pull.repo}/pull/${pull.number}`;
+	try {
+		const quest = proposingQuest(dir, url);
+		if (quest) keepByFault(ownChanges(dir, quest), url, now);
+	} catch {
+		// The record unreadable now: said untold all the same.
 	}
 }
 

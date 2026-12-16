@@ -488,6 +488,13 @@ fn changed(meta: &fs::Metadata) -> f64 {
         .max(crate::units::wall(meta.ctime(), meta.ctime_nsec()))
 }
 
+/// When the entry at `path` itself last changed, in wall seconds, as one
+/// look at it says, reading nothing beneath it; none where it can't be
+/// looked at.
+pub fn changed_at(path: &Path) -> Option<f64> {
+    fs::symlink_metadata(path).ok().map(|meta| changed(&meta))
+}
+
 /// How long what a quest at work left beside its `tmp/` must go unwritten,
 /// in awake seconds, before it's offered: the plan's shortest window for
 /// one.

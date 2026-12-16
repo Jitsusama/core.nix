@@ -200,10 +200,11 @@ reader.
   the harness that link leads to is named by, since the link's own
   time; the flag's link read over the one its unit said; a link
   not named whole from the root said once; a link said with a slash
-  after it read as the link; and a link taken said once as the node
-  starts, with what its keeper can do where none stands there, and
-  read once it is laid; a folder there said as no link, and a place
-  the node can't look at said so with the error's own words
+  or a one-dot part after it read as the link; and a link taken said
+  once as the node starts, with what its keeper can do where none
+  stands there or it leads to nothing, and read once it or its build
+  is laid; a folder there said as no link, and a place the node
+  can't look at said so with the error's own words
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it

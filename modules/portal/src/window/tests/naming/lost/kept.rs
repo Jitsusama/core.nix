@@ -3,7 +3,7 @@
 //! unsent where the wait ends with none.
 
 use super::super::super::*;
-use super::super::{WAITING, its_join_ends, journalled, until_its_join_ends};
+use super::super::{WAITING, has_lasted, its_join_ends, journalled, until_its_join_ends};
 use super::{
     AGAIN, alone_on_a_gate_that_ends_with, its_join_is_lost, joined_by_a_way_that_shows_nothing,
 };
@@ -126,7 +126,7 @@ fn what_a_wait_keeps_is_sent_once_its_session_shows_again() {
         "what was kept and sent was journalled as {said:?}"
     );
     // The session began again as any does, and nothing is kept on.
-    let lasted = soon + Duration::from_secs(2);
+    let lasted = has_lasted(soon, 2);
     assert_eq!(woken_at(&mut opened, lasted), None, "it ended once begun");
     notes(&opened, &["Rooms Link to Rooms began again"]);
     opened.type_in("x");

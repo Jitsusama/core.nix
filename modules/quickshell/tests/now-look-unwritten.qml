@@ -122,9 +122,12 @@ ShellRoot {
         return JSON.stringify(now.looks.waiting.map(one => one.file));
     }
 
-    // Clears the look of `id` through its row's own act.
+    // Clears the look of `id` through its row's own act, in To Look At,
+    // which stands in For You's Might Interest You.
     function clear(id) {
-        const row = now.waiting.verbs().find(each => each.key
+        const menu = now.waiting.verbs().find(each => each.key
+            === "on:waitingOnYou:menu:interest");
+        const row = menu?.verbs().find(each => each.key
             === "on:waitingOnYou:kind:look")?.verbs()?.find(each => each.key === `on:look:${id}`);
         const clearing = (row?.verbs?.() ?? []).find(each => each.key
             === `verb:on:look:clear:${id}`);
