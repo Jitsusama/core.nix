@@ -26815,6 +26815,8 @@ mod tests {
     mod moved_alone;
     // And what a telling of a presence costs, by what it moved.
     mod words_passed;
+    // And that a reader of the sessions is handed those held.
+    mod held_shared;
     // And what its log is told of a mission that is not kept.
     mod missions_told;
     // And what a shut launcher's watch hears of a session that works.

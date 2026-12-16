@@ -15,6 +15,12 @@ use crate::wire::Event;
 /// with room to spare.
 pub const KEPT_MESSAGES: usize = 50_000;
 
+#[cfg(test)]
+thread_local! {
+    /// How many sessions this thread copied whole to hand out.
+    pub(crate) static COPIED: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 /// The sessions and messages one node holds.
 #[derive(Debug, Default)]
 pub struct State {
@@ -32,6 +38,8 @@ pub struct State {
 impl State {
     /// Every session, by id.
     pub fn sessions(&self) -> Vec<Session> {
+        #[cfg(test)]
+        COPIED.set(COPIED.get() + self.sessions.len());
         self.sessions.values().cloned().collect()
     }
 

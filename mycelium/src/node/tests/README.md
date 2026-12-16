@@ -1956,3 +1956,9 @@ areas sharing one would hide one from a reader:
   machine that declares no worker or that made one still standing,
   one to the whole machine and one said while the presences read
   short each go as any line does.
+- `held_shared.rs`: what reading the sessions costs the node. The
+  kinds a session's word wakes (its own, the teams, the events, the
+  cells, the networks, the networks of ties and the carries), the
+  cells' forages, the book's word of who started a hold, whether
+  this machine holds work and where each session runs are each read
+  of the sessions the node holds, with no session copied.
