@@ -2230,7 +2230,7 @@ is when the placer said it; `runs`, how many; `cores`, their cores,
 each run as the placer counts it at a door, summed; and
 `longest_seconds`, how long the one that has waited longest has
 waited. The node reads them each time it measures its machine, from
-`mycelium/unplaced.json` in its data home, beside the queue's record
+`unplaced.json` in mycelium's folder of its data home, beside the record
 a door keeps there: one JSON object that says `"v": 1`, `at`, the
 second the placer laid it, counted from 1970, `runs`, `cores` and
 `longestSeconds`, each a whole number, with any other key passed
