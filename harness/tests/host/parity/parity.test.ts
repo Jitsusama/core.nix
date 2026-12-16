@@ -29,6 +29,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
+import { OLD_TOOL } from "../../../lib/core/quest/said.ts";
 import { hostPiFor } from "../end-to-end/support/host-pi.ts";
 import { compareRecordings, expectedOfTheHost } from "./compare.ts";
 import { SCENARIOS, type Scenario } from "./mock-provider.ts";
@@ -90,10 +91,18 @@ function didItsPart(recording: Recording, scenario: Scenario): void {
 	}
 	const tools = declared(recording);
 	expect(tools, "the provider was told of the read tool").toContain("read");
+	// The hypha tool still answers to the name it had, active and told
+	// to no provider, so a resumed session's call finds it.
+	const active: unknown[] = Array.isArray(registry?.active)
+		? registry.active
+		: [];
+	expect(active, "the name the hypha tool had is still taken").toContain(
+		OLD_TOOL,
+	);
 	expect(
 		[...tools].sort(),
-		"the provider was told of exactly the active tools",
-	).toEqual(Array.isArray(registry?.active) ? [...registry.active].sort() : []);
+		"the provider was told of exactly the active tools, but the one hidden",
+	).toEqual(active.filter((name) => name !== OLD_TOOL).sort());
 	const settled = eventsOf(recording, "agent_settled").at(-1);
 	if (scenario === "abort") {
 		expect(settled?.aborted, "the run was aborted").toBe(true);

@@ -39,10 +39,14 @@ let
   # one the machine names for its nodes (`nodeFrom`).
   coresOwn = cfg.nodeFrom == null;
   # Where a path the reader's words name is one no session can write:
-  # the store, and the system a switch built, which is a link into it.
+  # the store, the system a switch built, which is a link into it, and
+  # the accounts' packages as the system lays them, links into it that
+  # only root repoints, by which a reader follows each switch and moves
+  # no word of the node (../kits/given.nix reads the way there).
   kept = [
     "${builtins.storeDir}/"
     "/run/current-system/"
+    "/etc/profiles/per-user/"
   ];
   # Whether a path lies outside both, or climbs out of where it opens.
   strays =
@@ -106,6 +110,7 @@ in
       + ", outside ${builtins.storeDir} and /run/current-system. The node runs the reader "
       + "outside any session's fence, so a file a fenced command can write there is one "
       + "that command can have the node run. Name each path by its store path, as the "
-      + "harness package's own reader is."
+      + "harness package's own reader is, or by the link the system lays to it under "
+      + "/etc/profiles/per-user, which is let by as the store is."
     );
 }
