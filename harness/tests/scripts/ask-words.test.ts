@@ -55,13 +55,17 @@ describe("whatHeDid", () => {
 
 describe("saysNotHisToAnswer", () => {
 	it("holds for a line that says he should not have been asked", () => {
-		expect(saysNotHisToAnswer("why are you asking me?")).toBe(true);
+		expect(
+			saysNotHisToAnswer("why are you asking me?"),
+			"a line asking why he is asked says it is not his to answer",
+		).toBe(true);
 	});
 
 	it("does not hold for an instruction that only reads so after an ask", () => {
-		expect(saysNotHisToAnswer("dig into the code and figure this out")).toBe(
-			false,
-		);
+		expect(
+			saysNotHisToAnswer("dig into the code and figure this out"),
+			"an instruction alone does not say he should not have been asked",
+		).toBe(false);
 	});
 });
 

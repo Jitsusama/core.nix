@@ -3013,7 +3013,7 @@ describe("a run that ends on an ask nothing says yet", () => {
 		await pi.fire("input", { text: "the first", source: "interactive" });
 		await pi.runEnds("Done that.\n\nNeeds you: may I merge it.");
 
-		expect(pi.jobs[0]?.withdrawn).toBe(true);
+		expect(pi.jobs[0]).toMatchObject({ withdrawn: true });
 		expect(pi.jobs).toHaveLength(2);
 	});
 

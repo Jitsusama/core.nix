@@ -39,7 +39,7 @@ describe("an ask nothing says to its person yet", () => {
 		expect(beforeAsking("it is a release: may I deploy.", memory)).toBe(
 			undefined,
 		);
-		expect(memory.sentBack).toBe(false);
+		expect(memory).toEqual({ sentBack: false });
 	});
 
 	it("sends back the ask after that one", () => {
@@ -54,7 +54,7 @@ describe("an ask nothing says to its person yet", () => {
 		const memory = freshSettleFirst();
 
 		expect(beforeAsking(undefined, memory)).toBe(undefined);
-		expect(memory.sentBack).toBe(false);
+		expect(memory).toEqual({ sentBack: false });
 	});
 
 	it("cuts a long line short", () => {
