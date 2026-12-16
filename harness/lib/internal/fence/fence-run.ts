@@ -84,6 +84,11 @@ import {
 import { repositoryHomes } from "./fence-home.ts";
 import { layNest, NEST_JOURNAL_FD } from "./fence-nest.ts";
 import { agentsNixDoor, noNixDoorBecause } from "./fence-nix-door.ts";
+import {
+	macNodeFolders,
+	type NodeFolders,
+	nodeFoldersToKeep,
+} from "./fence-node-folders.ts";
 import { fenceNpmrc } from "./fence-npmrc.ts";
 import type { OwnFolders } from "./fence-own.ts";
 import { fenceRuntimeDir } from "./fence-runtime-dir.ts";
@@ -157,8 +162,8 @@ and npm's settings without tokens; it writes there only
 its folder. Outside the home it reads and writes what the
 account can, /tmp and the Mac's temporary folder among
 them, but for what the fence hides and the code caches
-it keeps read-only there, and writes no program folder
-outside its own.
+and the node's socket folders it keeps read-only there,
+and writes no program folder outside its own.
 
 Options:
   --folder DIR   where it runs and may write, the working
@@ -344,6 +349,12 @@ export interface FenceRunPlace {
 	 * run by hand.
 	 */
 	readonly fleetRuns?: readonly string[];
+	/**
+	 * On a Mac, the folders its node serves its sockets in, which no
+	 * command writes (`fence-node-folders.ts`), or why they can't be
+	 * named, which refuses the run; the account's unless given.
+	 */
+	readonly nodeFolders?: () => NodeFolders;
 	/**
 	 * Where the nest journals its runs, where its programs must lie and
 	 * what it hides, its own unless given (`fence-nest.ts`).
@@ -721,10 +732,17 @@ function macFenceText(
 	makeCachesFirst(caches);
 	const macPlanted = plantedCache(caches);
 	if (macPlanted) return { refused: macPlanted };
-	// The Mac's runtime folder (AGENTS_RUNTIME_DIR, else the cache folder)
-	// is laid nothing over here yet, a risk ISXEG8 holds to close, so the
-	// copy of npm's settings goes in the person's own temporary folder, which commands there write
-	// too, so pi's folder in it is kept from them below.
+	// The folders a node serves its sockets in, made first and kept from
+	// writes below, so nothing a command starts serves one in its place.
+	// A run they can't be kept from doesn't start: the sweep that trusts
+	// them runs later, and can't see a run that went without.
+	const nodes = nodeFoldersToKeep((place.nodeFolders ?? macNodeFolders)());
+	if ("refused" in nodes) return nodes;
+	// The rest of the Mac's runtime folder (AGENTS_RUNTIME_DIR, else the
+	// cache folder) is laid nothing over here yet, a risk ISXEG8 holds to
+	// close, so the copy of npm's settings goes in the person's own
+	// temporary folder, which commands there write too, so pi's folder in
+	// it is kept from them below.
 	const npmrc = fenceNpmrc(home, place.env.TMPDIR);
 	const copy = npmrc === "/dev/null" ? undefined : npmrc;
 	// As on Linux (sandbox.ts): every quest's scratch and share read-only
@@ -752,7 +770,10 @@ function macFenceText(
 	// The copy sits in the person's temporary folder, which commands
 	// write: its folder is kept from writes, so none can change what the
 	// next run reads, or put a link there for the next copy to follow.
-	const kept = copy ? ["--ro-bind", dirname(copy), dirname(copy)] : [];
+	const kept = [
+		...(copy ? ["--ro-bind", dirname(copy), dirname(copy)] : []),
+		...nodes.flatMap((folder) => ["--ro-bind", folder, folder]),
+	];
 	// Writes only, last: a read-only mount of the home folder here would
 	// let back what the fence's mounts hid in it. What the fence laid
 	// inside the folder goes again after it, so a git folder it keeps
@@ -815,7 +836,7 @@ function macFenceText(
 	const { profile } = seatbeltProfile([...mounts, ...strict, ...kept], {
 		sockets: [MAC_NIX_DAEMON],
 		home: homeOnDisk,
-		heldFromRoot: caches,
+		heldFromRoot: [...caches, ...nodes],
 		path: (place.env.PATH ?? "").split(":").filter(Boolean),
 		folder,
 		...(homeReads ? { homeReads } : {}),
