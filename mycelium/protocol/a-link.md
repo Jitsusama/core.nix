@@ -1545,7 +1545,8 @@ The lines are:
    said that session: at once of one quiet that long, as one stuck
    is, and a word that moves again inside those 10 s as they end,
    as it then reads, so one that flaps sends no presence whole more
-   often than once in 10 s. The end that hears
+   often than once in 10 s. A word that moves beside a change that
+   goes at once goes with it. The end that hears
    one keeps it beside the presence it came with, at every put of
    that presence and through each `Patch` after it, and lets it go
    at a `Presence` that says none and as the session ends; one of

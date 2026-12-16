@@ -76,8 +76,11 @@ pub enum Frame {
         /// session's own, which is why it is no part of `body`. The
         /// end that hears it keeps it beside the presence, whole and
         /// unread, and lets it go at a presence that says none
-        /// ([`stuck`]). An end older than this names none and passes
-        /// over one said.
+        /// ([`stuck`]). A word of more than 1024 bytes as it is
+        /// written here is kept by no store, which drops it whole
+        /// and keeps the presence ([`crate::store::stuck::MOST`]),
+        /// so a writer of this frame says none longer. An end older
+        /// than this names none and passes over one said.
         ///
         /// [`stuck`]: crate::link::presence::told::stuck
         #[serde(default, skip_serializing_if = "Option::is_none")]

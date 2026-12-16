@@ -220,7 +220,11 @@ pub struct Said {
     pub returned: Option<Returned>,
     /// What the node that says it says it is stuck on, where it says
     /// so: this machine's of its own session, and of a stub the
-    /// machine its session lives on.
+    /// machine its session lives on. It is compared whole with the
+    /// one last said at each change of the presence, which stays
+    /// cheap by the most a store keeps of one
+    /// ([`crate::store::stuck::MOST`]): a head that lifts that bound
+    /// pays for it here.
     pub stuck: Option<Arc<Value>>,
     /// Whether its leases moved as it went, so the next change a far end
     /// reads goes at once rather than on the pace.
@@ -369,6 +373,11 @@ impl Said {
         self
     }
 
+    /// Whether a far end reads of this what it read of `before`.
+    fn reads_as(&self, before: &Self) -> bool {
+        Arc::ptr_eq(&before.read, &self.read) || before.read == self.read
+    }
+
     /// How a link sends this, last having sent `before`.
     #[must_use]
     pub fn after(&self, before: Option<&Self>) -> Going {
@@ -389,11 +398,19 @@ impl Said {
             {
                 Going::AtOnce
             }
-            // Its node's word alone moved: whole, and on the pace, so
-            // one that flaps goes no more often than what it says.
-            Some(before) if before.stuck != self.stuck => Going::Paced,
+            // Its node's word moved: whole, and on the pace, so one
+            // that flaps goes no more often than what it says. Where
+            // what a far end reads moved with it, the first since its
+            // leases did, that goes at once as it would with no word.
+            Some(before) if before.stuck != self.stuck => {
+                if before.leases_moved && !self.reads_as(before) {
+                    Going::AtOnce
+                } else {
+                    Going::Paced
+                }
+            }
             Some(before) if Arc::ptr_eq(&before.body, &self.body) => Going::Not,
-            Some(before) if Arc::ptr_eq(&before.read, &self.read) || before.read == self.read => {
+            Some(before) if self.reads_as(before) => {
                 if before.body == self.body {
                     Going::Not
                 } else {
