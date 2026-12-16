@@ -51,7 +51,10 @@ describe("the folder of pi's state the person's cookies lie in", () => {
 
 		expect(made).toBe(join(sealedDir(), "chrome"));
 		expect(statSync(made ?? "").mode & 0o777).toBe(0o700);
-		expect(liesSealed(join(made ?? "", "1-ab"))).toBe(true);
+		expect(
+			liesSealed(join(made ?? "", "1-ab")),
+			"a profile in it counts as sealed",
+		).toBe(true);
 	});
 
 	it("makes none where pi's state can't be written, as in a fence", () => {
@@ -62,8 +65,14 @@ describe("the folder of pi's state the person's cookies lie in", () => {
 	});
 
 	it("counts no path beside it as within it", () => {
-		expect(liesSealed(`${sealedDir()}-beside/chrome`)).toBe(false);
-		expect(liesSealed(join(tmpdir(), "pi-web-chrome/1-ab"))).toBe(false);
+		expect(
+			liesSealed(`${sealedDir()}-beside/chrome`),
+			"a folder whose name only begins as the sealed one's",
+		).toBe(false);
+		expect(
+			liesSealed(join(tmpdir(), "pi-web-chrome/1-ab")),
+			"a profile in the temporary folder",
+		).toBe(false);
 	});
 });
 
@@ -96,7 +105,7 @@ describe("the copy of Chrome's cookie file pi queries", () => {
 
 		const copy = copiedAside(cookies);
 
-		expect(liesSealed(copy?.db ?? "")).toBe(true);
+		expect(liesSealed(copy?.db ?? ""), "the copy lies sealed").toBe(true);
 		expect(existsSync(`${copy?.db}-wal`), "its log beside it").toBe(true);
 		expect(
 			statSync(join(copy?.db ?? "", "..")).mode & 0o777,
