@@ -662,6 +662,19 @@
       # (modules/node-keys/src/lib.rs says what it lets in).
       lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
+      # How a repository built on core holds work of its own back while a
+      # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`
+      # is a-call-is-on, built with the pkgs the machine is, which exits 0
+      # while one is on (modules/calls/src/main.rs says what a call is).
+      lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
+
+      # Where the terminal kit's crate lies, for a repository built on core
+      # whose commands take their shape from it: its Rust package lays this
+      # folder beside its own, as core's commands name the kit by a path
+      # beside theirs (modules/terminal-kit). A string, not a path, so it
+      # names the folder in core's own source and copies none.
+      lib.terminalKit = "${self}/modules/terminal-kit";
+
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
       # exempt = [ ... ]; }` is a check that fails on a link or a backticked
@@ -833,6 +846,12 @@
       # its own: `extraPythonPackages = core.lib.vmHelpers pkgs;` lets a
       # script import vm_helpers, and core's linters read its types.
       lib.vmHelpers = pkgs: python: [ (pkgs.callPackage ./tests/lib/vm-helpers.nix { } python) ];
+
+      # How a repository built on core writes a VM test as a file of pytest
+      # tests, as core's are: `core.lib.pytestVmTest pkgs { name = ...; tests =
+      # ./tests.py; nodes = { ... }; }` is that test, and
+      # tests/lib/pytest-vm-test.nix says what else it takes.
+      lib.pytestVmTest = pkgs: import ./tests/lib/pytest-vm-test.nix { inherit pkgs; };
 
       # The least machine of each class, as one module, which core's checks
       # add a module to, for a repository built on core to check its own
