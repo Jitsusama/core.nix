@@ -1,0 +1,244 @@
+/**
+ * A change of a quest's found on trunk that nobody said landed is
+ * said by the session that reads its host, once: untold where no
+ * session kept a line for it, and with that line where one that
+ * ended did.
+ */
+
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createEventBus } from "@earendil-works/pi-coding-agent";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	sayUntold,
+	type UntoldPass,
+} from "../../../extensions/mesh-workflow/peer/own-landed.ts";
+import {
+	type Landing,
+	SESSION_LANDED,
+	sayLanded,
+} from "../../../lib/internal/session/landings.ts";
+import {
+	keepQueuedIn,
+	type Queued,
+	queuedFile,
+	queuedIn,
+} from "../../../lib/internal/session/queued-notes.ts";
+import { keepLanding, kept } from "../../../lib/mesh/landing-history.ts";
+import {
+	keepProposed,
+	ownChangesBeside,
+} from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	keepStands,
+	ownChanges,
+	type Stands,
+} from "../../../lib/mesh/looks/own-landed.ts";
+import { UNTOLD_LINE } from "../../../lib/mesh/looks/untold.ts";
+
+const QUEST = "QEST-20261201-ABC123";
+const NOON = Date.parse("2026-12-16T12:00:00Z");
+const MINUTE = 60_000;
+const MERGED_AT = NOON - 20 * MINUTE;
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const PULL = "https://github.com/acme/widgets/pull/7";
+const LABEL = "acme/widgets#7";
+
+/** The session that reads the hosts, and one that queued the change. */
+const READER = "01a1b240-2928-74b2-80e2-553612fecd1a";
+const QUEUER = "01a1b240-2928-74b2-80e2-000000000002";
+
+let root: string;
+let dir: string;
+let history: string;
+beforeEach(() => {
+	root = mkdtempSync(join(tmpdir(), "own-landed-untold-"));
+	vi.stubEnv("XDG_STATE_HOME", join(root, "state"));
+	dir = ownChangesBeside(join(root, "mesh", "looks"));
+	history = join(root, "mesh");
+});
+afterEach(() => {
+	vi.unstubAllEnvs();
+	rmSync(root, { recursive: true, force: true });
+});
+
+/** The quest's change, found merged onto trunk as `stands` says. */
+function merged(stands: Partial<Stands> = {}): void {
+	keepProposed(dir, QUEST, [PULL]);
+	const [change] = ownChanges(dir, QUEST);
+	if (change === undefined) throw new Error("the change is not kept");
+	keepStands(change, {
+		state: "merged",
+		readAt: NOON - MINUTE,
+		mergedAt: MERGED_AT,
+		onTrunk: true,
+		base: "main",
+		title: "Count the Widgets Twice",
+		commit: COMMIT,
+		mergeCommit: true,
+		mergeRead: true,
+		...stands,
+	});
+}
+
+/** A pass of the net, with what it said on the bus and told its session. */
+function passing(live: readonly string[] = [READER]) {
+	const bus = createEventBus();
+	const landings: Landing[] = [];
+	bus.on(SESSION_LANDED, (landing) => landings.push(landing as Landing));
+	const told: string[] = [];
+	const pass: UntoldPass = {
+		pi: {
+			events: bus,
+			sendMessage: (message: { content: unknown }) => {
+				told.push(String(message.content));
+			},
+		} as unknown as UntoldPass["pi"],
+		dir,
+		history,
+		quest: QUEST,
+		live: async () => new Set(live),
+		now: NOON,
+		labelOf: () => LABEL,
+	};
+	return { pass, landings, told, bus };
+}
+
+/** The note the queuing session kept of the change. */
+const NOTE: Queued = {
+	change: {
+		provider: "github",
+		repo: { key: "github:acme/widgets" },
+		id: "7",
+		label: LABEL,
+	},
+	since: "2026-12-16T11:00:00.000Z",
+	person: "Try the count on the home page.",
+	noticeKind: "important",
+};
+
+describe("a change found on trunk that nobody said landed", () => {
+	it("is said landed, untold, at the time it merged, and its session told", async () => {
+		merged();
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			{
+				at: new Date(MERGED_AT).toISOString(),
+				ref: "widgets#7",
+				what: "Count the Widgets Twice",
+				person: UNTOLD_LINE,
+				undo: `git revert -m 1 ${COMMIT}`,
+				untold: true,
+				url: PULL,
+				commit: COMMIT,
+				onto: "main",
+			},
+		]);
+		expect(told).toHaveLength(1);
+		expect(told[0]).toContain("nobody said it landed");
+	});
+
+	it("is said once, however many passes follow", async () => {
+		merged();
+		const first = passing();
+		await sayUntold(first.pass);
+		const second = passing();
+
+		await sayUntold(second.pass);
+
+		expect(second.landings).toEqual([]);
+		expect(second.told).toEqual([]);
+	});
+
+	it("is left unsaid until ten minutes have passed since it merged", async () => {
+		merged({ mergedAt: NOON - 9 * MINUTE });
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([]);
+		expect(told).toEqual([]);
+	});
+
+	it("is not said where a session's merge said it landed", async () => {
+		merged();
+		const said = sayLanded(createEventBus(), {
+			ref: "widgets#7",
+			what: "Count the Widgets Twice",
+			person: "Try the count on the home page.",
+			url: `${PULL}/`,
+		});
+		await keepLanding(history, kept(said, { session: QUEUER }), NOON);
+		const { pass, landings, told } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([]);
+		expect(told).toEqual([]);
+	});
+
+	it("is not said where review_offer made its merge commit on another machine", async () => {
+		merged({ byTool: true });
+		const { pass, landings } = passing();
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([]);
+	});
+});
+
+describe("a queued change whose landing a session kept a line for", () => {
+	it("is said with that line where the session has ended, and the note goes", async () => {
+		merged();
+		keepQueuedIn(queuedFile(QUEUER), [NOTE]);
+		const { pass, landings, told } = passing([READER]);
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([
+			{
+				at: new Date(MERGED_AT).toISOString(),
+				ref: "widgets#7",
+				what: "Count the Widgets Twice",
+				person: "Try the count on the home page.",
+				noticeKind: "important",
+				undo: `git revert -m 1 ${COMMIT}`,
+				url: PULL,
+				commit: COMMIT,
+				onto: "main",
+			},
+		]);
+		expect(told, "its own line was said, so nothing is left to tell").toEqual(
+			[],
+		);
+		expect(queuedIn(queuedFile(QUEUER))).toEqual([]);
+	});
+
+	it("is left for the session that keeps the note while it still runs", async () => {
+		merged();
+		keepQueuedIn(queuedFile(QUEUER), [NOTE]);
+		const { pass, landings } = passing([READER, QUEUER]);
+
+		await sayUntold(pass);
+
+		expect(landings).toEqual([]);
+		expect(queuedIn(queuedFile(QUEUER))).toEqual([NOTE]);
+	});
+
+	it("is said by a later pass once that session has ended", async () => {
+		merged();
+		keepQueuedIn(queuedFile(QUEUER), [NOTE]);
+		await sayUntold(passing([READER, QUEUER]).pass);
+		const later = passing([READER]);
+
+		await sayUntold(later.pass);
+
+		expect(later.landings.map((one) => one.person)).toEqual([
+			"Try the count on the home page.",
+		]);
+	});
+});

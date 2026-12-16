@@ -60,7 +60,7 @@ fn the_hour_leaves_out_of_open_what_was_said_to_the_void_taken_up_or_closed() {
 fn the_worst_is_never_a_pain_kept_from_the_keeper() {
     let mut marked = pain("a", "said in a cell kept apart", 9);
     marked.apart_at = Some(AT - HOUR_MS);
-    let mut unplaced = pain("b", "said where the run can't tell yet", 8);
+    let mut unplaced = pain("b", "i keep saying this where the run can't tell yet", 8);
     unplaced.session = "elsewhere".into();
     let open = pain("c", "nobody has this", 1);
     let hour = hour_of(&[marked, unplaced, open], AT, &|h| h.session != "elsewhere");
@@ -69,6 +69,75 @@ fn the_worst_is_never_a_pain_kept_from_the_keeper() {
         (Some("nobody has this"), 1, 3),
         "the worst was a pain kept from the keeper, or one such left the open count"
     );
+    // The card quotes him a second time, as the latest said again, and
+    // the hour hands that count the same test.
+    assert_eq!(
+        (
+            hour.again_latest.as_deref(),
+            hour.again,
+            hour.again_of.len()
+        ),
+        (None, 0, 0),
+        "a pain the run withholds was quoted or counted as the latest said again"
+    );
+}
+
+/// A pain sent to `to` this long `ago`, said a quarter hour before it
+/// was sent, so no count can read when he said one for when it went.
+fn sent_ago(entry: &str, to: &str, ago: i64) -> Heard {
+    let mut heard = pain(entry, "nobody answered this", 1);
+    heard.at = AT - ago - 15 * 60_000;
+    heard.to = Some(to.into());
+    heard.routed_at = Some(AT - ago);
+    heard
+}
+
+/// A count by cell, as the hour keeps one.
+fn by_cells(cells: &[(&str, usize)]) -> BTreeMap<String, usize> {
+    cells
+        .iter()
+        .map(|&(cell, n)| (cell.to_owned(), n))
+        .collect()
+}
+
+/// The card names the cells its pains went to and the ones that left
+/// one unanswered, and the card goes to the keeper. Both went by the
+/// mark alone, which lags: a pain of the void sent to a cell since kept
+/// apart never bears one, nor does one sent this run until the next
+/// marks it. The run withholds each from the keeper, so the hour names
+/// neither's cell, and still counts them open (round 000587).
+#[test]
+fn the_hour_names_no_cell_of_a_pain_the_run_withholds() {
+    let minute = 60_000;
+    let mut void = sent_ago("a", "sec001", 2 * 24 * 60 * minute);
+    void.void = true;
+    let kept = [
+        void,
+        sent_ago("b", "sec001", 10 * minute),
+        sent_ago("c", "SEC001", 90 * minute),
+        sent_ago("d", "ABC123", 10 * minute),
+        sent_ago("e", "ABC123", 90 * minute),
+    ];
+    let withheld = |h: &Heard| {
+        h.to.as_deref()
+            .is_some_and(|to| to.eq_ignore_ascii_case("sec001"))
+    };
+    let hour = hour_of(&kept, AT, &|h| !withheld(h));
+    assert_eq!(
+        hour.sent_to,
+        by_cells(&[("ABC123", 1)]),
+        "a cell was named as sent a pain the run withholds from the keeper: {hour:?}"
+    );
+    assert_eq!(
+        hour.unanswered,
+        by_cells(&[("ABC123", 1)]),
+        "a cell was named as leaving unanswered a pain the run withholds, the void's \
+         among them: {hour:?}"
+    );
+    assert_eq!(
+        hour.open, 4,
+        "a pain the run withholds left the open count: {hour:?}"
+    );
 }
 
 /// The keeper is sent no note of a pain an owner was sent, so the card
@@ -76,15 +145,8 @@ fn the_worst_is_never_a_pain_kept_from_the_keeper() {
 #[test]
 fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_past_an_hour() {
     let minute = 60_000;
-    // Each said a quarter hour before it was sent but `late`, said three
-    // hours ago, so no count can read when he said one for when it went.
-    let sent = |entry: &str, to: &str, ago: i64| {
-        let mut heard = pain(entry, "nobody answered this", 1);
-        heard.at = AT - ago - 15 * minute;
-        heard.to = Some(to.into());
-        heard.routed_at = Some(AT - ago);
-        heard
-    };
+    // `late` alone was said three hours ago, long before it went.
+    let sent = sent_ago;
     let mut taken = sent("c", "GHI789", 90 * minute);
     taken.taken_by = Some("GHI789".into());
     let mut closed = sent("d", "GHI789", 90 * minute);
@@ -129,12 +191,7 @@ fn the_hour_counts_which_cells_its_pains_went_to_and_which_left_one_unanswered_p
         apart_now,
     ];
     let hour = hour_of(&kept, AT, &|_| true);
-    let counted = |cells: &[(&str, usize)]| -> BTreeMap<String, usize> {
-        cells
-            .iter()
-            .map(|&(cell, n)| (cell.to_owned(), n))
-            .collect()
-    };
+    let counted = by_cells;
     assert_eq!(
         hour.sent_to,
         counted(&[("ABC123", 1), ("FIT002", 1), ("GHI789", 1), ("ORCH01", 1)]),

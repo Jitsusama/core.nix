@@ -1352,18 +1352,30 @@ fn spent_beside_landed(state_home: &Path, now: i64) -> Measure {
 /// What spend-watch's collection says of budgets as it's read: those billed under what they
 /// logged, and those sessions couldn't draw on. It rewrites it only as its text changes, so its
 /// heartbeat says if it's current, by the clock at the read: an hour may be 17 minutes old here.
-/// And, unless it reads and says it rents nothing, whether the list of rented machines it prices
-/// rent from is over an hour old.
+/// And whether the list of rented machines it prices rent from is over an hour old, unless a
+/// pass's collection, under a heartbeat of now, says it rents nothing.
 fn spend_watch_measures() -> Vec<Measure> {
-    let collection = spend_watch_file("collection.json");
-    let status = spend_watch_file("status.json");
+    let (collection, status) = spend_watch_read(spend_watch_file);
     spend_watch_judged(collection.as_deref(), status.as_deref(), now_ms() / 1000)
+}
+
+/// spend-watch's collection and its status as `file` reads them, the status first. The watch
+/// writes its collection and then its status, so a status read first is never newer than the
+/// collection read after it: a pass that lands between the two reads leaves an older heartbeat
+/// over a newer collection, which at worst goes unjudged for the hour. Read the other way
+/// round, a new heartbeat stood behind a collection it never vouched for (round 000585).
+fn spend_watch_read(
+    mut file: impl FnMut(&str) -> Option<String>,
+) -> (Option<String>, Option<String>) {
+    let status = file("status.json");
+    let collection = file("collection.json");
+    (collection, status)
 }
 
 /// The measures the hour makes of spend-watch's `collection` and `status` as read at `now`,
 /// in seconds, each the orchestrator's until an owner line lays it elsewhere: the two of the
-/// budgets, and the one of the machines' list, left out only where the collection reads and says
-/// it rents nothing.
+/// budgets, and the one of the machines' list, left out only where a pass's collection, under a
+/// heartbeat within the quarter hour of `now`, says it rents nothing.
 fn spend_watch_judged(collection: Option<&str>, status: Option<&str>, now: i64) -> Vec<Measure> {
     let owner = measures::ORCHESTRATOR;
     let mut judged = vec![
@@ -1807,6 +1819,47 @@ mod tests {
                  machines' list, or judged one"
             );
         }
+    }
+
+    // A pass of spend-watch's can land between the hour's two reads. The
+    // watch writes its collection and then its status, so the hour reads
+    // the status first. Here the last run's collection, which held no
+    // rent, stood under a heartbeat gone stale, and a pass that prices
+    // rent wrote both files after the hour's first read. Read the other
+    // way round, the old collection under the new heartbeat said nothing
+    // is rented and the list's measure was unmade (round 000585, F13).
+    #[test]
+    fn the_hour_reads_the_status_before_the_collection_a_pass_writes_first() {
+        let now = 1_795_089_600;
+        let beat = |ago: i64| format!(r#"{{"v": 1, "heartbeat": {}.5}}"#, now - ago);
+        let rent = serde_json::json!({"rate": null, "hours": vec![0.0; 20], "seen": ""});
+        let priced = serde_json::json!({"findings": [], "rent": rent}).to_string();
+        let mut reads = 0;
+        // The first read is of a file as it stood, the second of one as
+        // the pass left it.
+        let (collection, status) = spend_watch_read(|name| {
+            reads += 1;
+            Some(match (name, reads > 1) {
+                ("status.json", false) => beat(16 * 60),
+                ("status.json", true) => beat(30),
+                (_, false) => r#"{"findings": []}"#.to_owned(),
+                (_, true) => priced.clone(),
+            })
+        });
+        let judged = spend_watch_judged(collection.as_deref(), status.as_deref(), now);
+        assert_eq!(
+            judged
+                .iter()
+                .map(|m| (m.key.as_str(), m.target))
+                .collect::<Vec<_>>(),
+            [
+                (measures::unbilled::KEY, None),
+                (measures::unresolved::KEY, None),
+                (measures::listed::KEY, None),
+            ],
+            "a pass that landed between the hour's two reads put its heartbeat behind the \
+             collection of the run before it, which said nothing is rented"
+        );
     }
 
     // Nothing counted how often he had to say a thing again: a pain

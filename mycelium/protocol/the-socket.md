@@ -2049,13 +2049,13 @@ it starts and never at a measure; where its build is gone, and
 where its build names no commit by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the
-node's log is told as it is of the system's files; from a node
-built before the word; and where a node hears a word that names no
-commit whole. A reader takes its absence as not known. It is the
-machine's own word of itself, as `built_from` is. Where its node
-was told a link, it is the word of whoever may write that link, any
-link on the way from it to the build's file, the build, or a folder
-above one of them.
+node's log is told as it is of the system's files, by eight lines
+an hour that are its own; from a node built before the word; and
+where a node hears a word that names no commit whole. A reader
+takes its absence as not known. It is the machine's own word of
+itself, as `built_from` is. Where its node was told a link, it is
+the word of whoever may write that link, any link on the way from
+it to the build's file, the build, or a folder above one of them.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -4008,7 +4008,10 @@ the `placement`
 answered and, for each machine, how it was `judged` (`machine`,
 `qualifies`, `over`, `unheard`, how many preferences it met as
 `preferred`, each count of cores or of memory a run needs being one
-more, its
+more, and which as `met`, a true or false for each in the order they
+weigh, earliest most: the counts of cores and of memory a run needs
+first, as the work names them, then each preference in the work's
+order; left out where the work prefers nothing, its
 `headroom`, and its `chance` of being the one chosen,
 one in as many as the draw was among and none for the rest), and the
 `weights` that weighed them (`cpu`, `memory`, `disk`, `session`,
@@ -4016,7 +4019,9 @@ one in as many as the draw was among and none for the rest), and the
 without them was weighed by the starting ones of before `running` was
 said, one without `running` weighed each session running as a start,
 by `session`, and one without `keeps` chose among those with the most
-headroom, whether or not they cost money). A placement
+headroom, whether or not they cost money). A record without `met`
+is judged in hindsight by `preferred`, how many each machine met.
+A placement
 the node can't keep is said on its error output and answered all the
 same. An ask of where work would go, a `"Place"` or a judgement of
 `"Takes"`, is kept at most once a minute, by its `at`, since each

@@ -2294,6 +2294,20 @@ Scope {
         return gone.length;
     }
 
+    // Lets go of the rows of `keys` that a search found apart from the watch (`foundMade`),
+    // and says how many. Made of its answer, such a row went only as another answer took
+    // that one's place, so a cell found before its session was heard kept the Return it
+    // was made with for as long as its words stayed typed. Apart from letGo, whose other
+    // callers name rows of the watch's own and let none of these go.
+    function foundLetGo(keys) {
+        const gone = keys.filter(key => key in foundMade);
+        for (const key of gone)
+            delete foundMade[key];
+        if (gone.length > 0)
+            placings += 1;
+        return gone.length;
+    }
+
     // The rows whose words the clock has moved on since they were made,
     // let go of, so they're made again as they're next drawn: those saying
     // a minute, and once the day has turned every one saying a time.
