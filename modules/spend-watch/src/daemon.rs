@@ -599,9 +599,16 @@ pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
 /// Reads what pi's logs added, as `catch_up`, going into no folder
 /// `walks` has settled, then settling what's gone quiet. Answers the
 /// logs the last walk found, and how many logs' reads failed and were
-/// passed over: none where the read was whole. Each slice reads every
-/// log again, so the count is the most any one slice passed over, and
-/// a log that failed in one slice and read in a later still counts.
+/// passed over, with the folders the walk couldn't list: none where
+/// the read was whole. Each slice walks and reads every log again, so
+/// the count is the most any one slice passed over, and a log that
+/// failed in one slice and read in a later still counts.
+///
+/// # Errors
+///
+/// Where this machine's own sessions are there and can't be listed: a
+/// read with none of them is no read, and counted as a folder among
+/// many it would read as one log short of whole.
 fn catch_up_kept(
     history: &History,
     config: &Config,
@@ -610,8 +617,11 @@ fn catch_up_kept(
     let mut unread = 0;
     loop {
         let logs = crate::ingest::found_kept(config, walks);
+        if let Some(why) = walks.own_unlisted() {
+            return Err(format!("this machine's own sessions: {why}"));
+        }
         let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
-        unread = unread.max(pass.unread);
+        unread = unread.max(pass.unread + walks.unlisted());
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
             return Ok((logs, unread));
@@ -625,9 +635,9 @@ fn catch_up_kept(
 /// again in this pass has its turns back before old ones go. A
 /// folder the watch can't follow leaves its run unsettled, walked each
 /// pass as before, since nothing would say a log was made there.
-/// Answers how many logs the read passed over, as `catch_up_kept`
-/// says, none where it was whole, and nothing where the read itself
-/// failed, for the status and the collection to say when one last was
+/// Answers how many logs and folders the read passed over, as
+/// `catch_up_kept` says, none where it was whole, and nothing where
+/// the read itself failed, for the status to say when one last was
 /// whole.
 fn read_logs(
     history: &History,
@@ -675,8 +685,8 @@ fn read_stamped(
 
 /// Keeps in `kept` what a read of the logs begun at `now` came to: how
 /// many logs it passed over, `unread`, and where it passed over none,
-/// `now` as when the logs were last read whole, for the status and the
-/// collection to say. `now` is read before the walk, so a log the walk
+/// `now` as when the logs were last read whole, for the status to
+/// say. `now` is read before the walk, so a log the walk
 /// goes to that was made before it was there to find; a read that
 /// passed over a log leaves the last whole one's time standing. A
 /// time kept that is later than `now` is let go, whole or not: it was
@@ -767,7 +777,6 @@ pub fn pass(
     shown.logs_unread = kept.logs_unread;
     let mut collection = crate::collection::collection(&picture, &findings, config);
     collection.rent = crate::rent_kept::pass(history, config.rent.as_ref(), &picture.zone, now);
-    collection.logs_read_at = kept.logs_read.map(time::rfc3339);
     steps.ended("status");
     // Stamped by the wall's clock as it is written, as each beat is: a
     // reader weighs the stamp against its own clock, and `now` is as old

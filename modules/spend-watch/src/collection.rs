@@ -239,16 +239,6 @@ pub struct Collection {
     /// by a watch on hold, which read nothing, and by an older watch.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub machines_read: Vec<String>,
-    /// When the last pass began whose read of the logs passed over
-    /// none, as an RFC 3339 instant by the wall's clock: every log
-    /// then on a machine of `machines_read` was read, so a session
-    /// begun before it that the spans don't name had spent nothing by
-    /// then. A reader's other choice was a guess at how long a pass
-    /// takes. It is as old as that read, which a failing read leaves
-    /// standing, so a reader weighs it against its own clock. Left out
-    /// until such a pass, by a watch on hold and by an older watch.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub logs_read_at: Option<String>,
     /// What the machines rented for the work cost, where the config says
     /// how they're listed and priced, before a first sample too, with
     /// why: the daemon's pass sets it, from the hours it keeps, and a
@@ -1253,7 +1243,6 @@ pub fn collection(
         quests_over: report::spans_by_quest(picture),
         quests_over_names: Some("month"),
         machines_read: machines_read(config),
-        logs_read_at: None,
         rent: None,
         hold: false,
         rents: None,
@@ -1384,7 +1373,6 @@ pub fn held(shape: i64, renting: Option<&crate::rent::Renting>) -> Collection {
         quests_over: BTreeMap::new(),
         quests_over_names: None,
         machines_read: Vec::new(),
-        logs_read_at: None,
         rent: crate::rent_kept::held(renting),
         hold: true,
         rents: Some(renting.is_some()),
