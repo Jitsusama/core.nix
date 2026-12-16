@@ -230,14 +230,24 @@ impl Looked {
     /// What stands at `link`, or none where no link does, a folder
     /// in its place being none.
     pub(super) fn at(link: &Path) -> Option<Self> {
+        Self::at_by(link, stands_at)
+    }
+
+    /// [`Self::at`], the build's file found by `stands` where that
+    /// is another than the system's own look ([`stands_at`]). The
+    /// place a look found is the place read, whatever the link, or
+    /// a link among its build's folders, is pointed at meanwhile.
+    pub(super) fn at_by(
+        link: &Path,
+        stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
+    ) -> Option<Self> {
         if !is_link(link) {
             return None;
         }
         // The real place is read, never the path told: read by
         // that, a way moved between the look and the read would be
-        // followed anew, and on a way that stands still no case
-        // could tell the two apart.
-        let held = stands_at(link)
+        // followed anew.
+        let held = stands(link)
             .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
         let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
@@ -306,7 +316,7 @@ fn is_link(path: &Path) -> bool {
 /// where the way leads chooses which. So what another may lay at
 /// the end of a link is never said as this machine's word, and a
 /// build half laid is not read by its name.
-fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
+pub(super) fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
     let unread = |error: io::Error| Unread::from(format!("can't be read: {error}"));
     let build = match link.canonicalize() {
         Ok(build) => build,
@@ -369,7 +379,7 @@ fn told<R>(
 /// be a line of its own. The place a line says is where the way
 /// ended when that line was first said: a way moved to another end
 /// within the hour is told again only once the hour turns.
-struct Unread {
+pub(super) struct Unread {
     why: String,
     ends: Option<PathBuf>,
 }

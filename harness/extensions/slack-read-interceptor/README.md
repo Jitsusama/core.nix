@@ -37,8 +37,12 @@ a stranger wrote crosses. After it the reads are counted afresh.
 
 The first word of a sense is how the thread stands, whatever the
 node names in it as changed. A reload's new load says the sense
-again, and so does a move to another process, which carries the
-watch with how the thread last stood. That first word is held
+again, and so does a move to another process or another machine,
+which carries the watch with how the thread last stood. An ordered
+carry leaves it in the session's log, and the start where the
+session lands watches on ([job-workflow](../job-workflow/)); the
+person's own Carry to another machine writes no such record yet,
+and still ends the watch without a word. That first word is held
 against it: the same, nothing is said; another newest message or
 count, a reply arrived while nothing watched, and it is told.
 

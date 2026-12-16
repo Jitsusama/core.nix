@@ -221,20 +221,22 @@ export function watchUnitWord<S>(
 	};
 	const lastStood = (): string => subject.lastStood(stands);
 
-	const carry: JobCarry = {
-		what: () =>
-			over
-				? undefined
-				: ({
-						kind: subject.work,
-						unit,
-						startedAt,
-						...(stands === undefined || subject.kept === undefined
-							? {}
-							: { stood: subject.kept.as(stands) }),
-					} satisfies CarriedWord),
-		handed: () => end("told"),
-	};
+	const what = (): CarriedWord | undefined =>
+		over
+			? undefined
+			: {
+					kind: subject.work,
+					unit,
+					startedAt,
+					...(stands === undefined || subject.kept === undefined
+						? {}
+						: { stood: subject.kept.as(stands) }),
+				};
+	// The unit's name, when the watch began and how the unit stood are
+	// all it writes down, none of them this machine's alone: a node
+	// elsewhere is asked for word of the same unit, and where none tells
+	// of it the session is told so (SETTLE_MS).
+	const carry: JobCarry = { what, anywhere: what, handed: () => end("told") };
 	/** Hold the watch as a job, from when word can be promised. */
 	const held = (mine: Job): void => {
 		job = mine;
@@ -329,7 +331,12 @@ export function watchUnitWord<S>(
 	 */
 	function look(): void {
 		if (lostAt === undefined) return;
-		if (deps.now() >= lostAt + REARM_MS) {
+		// Carried here and not yet told of: the session's watcher may
+		// stand only after its start, and a node that never read the
+		// unit takes a minute or two, so the look goes on until the
+		// clock a carried watch is given says nothing told of it.
+		const untold = begun.job !== undefined && !heard;
+		if (!untold && deps.now() >= lostAt + REARM_MS) {
 			finish(
 				`Nothing on this machine tells of ${label} any more. ${lastStood()} Read it yourself when it matters.`,
 			);
@@ -411,7 +418,8 @@ function isCarriedWord(work: CarriedWork, kind: string): work is CarriedWord {
 	return (
 		work.kind === kind &&
 		typeof work.unit === "string" &&
-		typeof work.startedAt === "number"
+		typeof work.startedAt === "number" &&
+		Number.isFinite(work.startedAt)
 	);
 }
 
@@ -437,13 +445,28 @@ export function takeUpUnitWord<S>(
 	if (subject === undefined) return undefined;
 	let word: Word | undefined;
 	let handedOn = false;
+	const stood =
+		work.stood === undefined ? undefined : subject.kept?.from(work.stood);
+	// Written afresh from what was read of it, never the record as it
+	// came: a log arrives through a quest's handover, and what else a
+	// record there held goes no further in this session's hand.
+	const carried: CarriedWord = {
+		kind,
+		unit: subject.unit,
+		startedAt: Math.min(work.startedAt, deps.now()),
+		...(stood === undefined || subject.kept === undefined
+			? {}
+			: { stood: subject.kept.as(stood) }),
+	};
+	// Until it runs here, a move hands it on as it was carried.
+	const what = (): CarriedWork | undefined => {
+		if (handedOn) return undefined;
+		return word === undefined ? carried : word.carry.what();
+	};
 	return {
 		carry: {
-			// Until it runs here, a move hands it on as it was carried.
-			what: () => {
-				if (handedOn) return undefined;
-				return word === undefined ? work : word.carry.what();
-			},
+			what,
+			anywhere: what,
 			handed: () => {
 				handedOn = true;
 				word?.carry.handed();
@@ -455,14 +478,7 @@ export function takeUpUnitWord<S>(
 				subject,
 				deps,
 				(why) => ended(subject.unit, why),
-				{
-					job,
-					startedAt: work.startedAt,
-					stood:
-						work.stood === undefined
-							? undefined
-							: subject.kept?.from(work.stood),
-				},
+				{ job, startedAt: carried.startedAt, stood },
 			);
 			// With a job in hand a watch is never refused: it says so itself.
 			if (typeof watching === "string") return;
