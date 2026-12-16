@@ -224,6 +224,59 @@ mod tests {
     }
 
     #[test]
+    fn a_panel_its_session_says_whole_is_told_line_by_line_under_its_title() {
+        let ask = json!({"choices": [{"value": "yes"}, {"value": "no"}]});
+        let mut session = asking(&ask);
+        let coloured = "\u{1b}[31mred";
+        let body = [
+            "The tree is clean.",
+            "",
+            "It takes ten minutes.  ",
+            coloured,
+        ];
+        session["wants"]["panel"] = json!({"title": " Run the build? ", "body": body});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run the build?", "the panel's own title");
+        // Each line as it was written, an empty one kept as the
+        // break it is; nothing a terminal would act on is kept.
+        let told = ["The tree is clean.", "", "It takes ten minutes.", "[31mred"];
+        assert_eq!(look.offers.told, told, "its body, a line each");
+        // One cut short says by how much, after what it kept.
+        session["wants"]["panel"]["cut"] = json!(3);
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        let last = look.offers.told.last().map(String::as_str);
+        assert_eq!(last, Some("3 more lines were cut from this"), "how much");
+        assert_eq!(look.offers.told.len(), 5, "what it kept, and that");
+        // A panel that names no title is titled by what it asks, and
+        // one that says no body of lines is the question as worded.
+        session["wants"]["panel"] = json!({"body": ["The tree is clean."]});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        assert_eq!(look.title, "Run it now?", "what it asks, no title said");
+        assert_eq!(look.offers.told, ["The tree is clean."], "its one line");
+        for unsaid in [json!({}), json!({"body": "The tree"}), json!({"body": [7]})] {
+            session["wants"]["panel"] = unsaid;
+            let look = of(&session, NOW, cell()).expect("it asks a question");
+            let worded = ["The build is green.", "It takes ten minutes."];
+            assert_eq!(look.offers.told, worded, "the question as worded");
+        }
+    }
+
+    #[test]
+    fn a_panel_s_body_past_what_is_read_is_cut_and_says_so() {
+        let ask = json!({"choices": [{"value": "yes"}]});
+        let mut session = asking(&ask);
+        let lines: Vec<String> = (0..2_040).map(|nth| format!("line {nth}")).collect();
+        session["wants"]["panel"] = json!({"body": lines, "cut": 2});
+        let look = of(&session, NOW, cell()).expect("it asks a question");
+        let told = &look.offers.told;
+        assert_eq!(told.len(), 2_001, "the most lines, and how many more");
+        assert_eq!(told[1_999], "line 1999", "the last kept");
+        let last = told.last().map(String::as_str);
+        let more = Some("42 more lines were cut from this");
+        assert_eq!(last, more, "both cuts in one");
+    }
+
+    #[test]
     fn a_recommended_answer_that_says_what_follows_says_both() {
         let ask = json!({"choices": [{"value": "yes", "description": "It runs at once."}],
             "recommended": "yes"});

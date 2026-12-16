@@ -374,6 +374,17 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_line_of_what_a_look_tells_is_a_gap_between_two_parts() {
+        let mut asked = look(&json!({}));
+        asked.offers.told = ["The tree is clean.", "", "", "It takes ten minutes."]
+            .map(str::to_owned)
+            .to_vec();
+        let side = read(&said(&asked, On::Listed, 60));
+        let told = ["", "The tree is clean.", "", "It takes ten minutes.", ""];
+        assert_eq!(side[2..7], told, "two parts, one gap between: {side:?}");
+    }
+
+    #[test]
     fn a_question_points_at_its_cell_alone_and_has_no_row_for_more() {
         let mut asked = look(&json!({}));
         asked.kind = Kind::Asked;
