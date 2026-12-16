@@ -113,7 +113,10 @@ export default function crashRecord(pi: ExtensionAPI): void {
 	let stop: (() => void) | undefined;
 	let slowEnd: ReturnType<typeof watchSlowEnd> | undefined;
 	let unlistenKeys: (() => void) | undefined;
-	namesItsRecord(pi, journalCommand("info"));
+	// Plain pi's process is its one session's, so its pid names the pi a
+	// holder runs.
+	const pid = process.pid;
+	namesItsRecord(pi, pid, journalCommand("info"));
 	pi.on("session_start", (event, ctx) => {
 		if (ctx.hasUI) ready.started(event.reason, performance.now());
 		unlistenKeys?.();
@@ -124,7 +127,7 @@ export default function crashRecord(pi: ExtensionAPI): void {
 		slowEnd = watchSlowEnd({
 			afterMs: SLOW_END_MS,
 			signals: process,
-			raise: (signal) => process.kill(process.pid, signal),
+			raise: (signal) => process.kill(pid, signal),
 			onSlow: (cause, afterMs) => saySlowEnd(session, cause, afterMs),
 			onArm: (cause) => {
 				// The watch hears a signal first, so this names it before pi's

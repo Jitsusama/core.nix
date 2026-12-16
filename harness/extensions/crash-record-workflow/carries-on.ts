@@ -24,9 +24,14 @@ import {
 } from "../../lib/internal/session/record-named.ts";
 import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
 
-/** Has this pi name the command that carries its record on, where a hold runs it. */
+/**
+ * Has this pi name the command that carries its record on, where a hold
+ * runs it. `pid` is this pi's own, by which a holder that runs it itself
+ * is known.
+ */
 export function namesItsRecord(
 	pi: ExtensionAPI,
+	pid: number,
 	journal: JournalCommand | undefined,
 ): void {
 	const env = process.env;
@@ -41,7 +46,7 @@ export function namesItsRecord(
 		if (!ctx.hasUI) return;
 		namer.runs({
 			env,
-			pid: process.pid,
+			pid,
 			args: process.argv.slice(2),
 			session: ctx.sessionManager.getSessionId(),
 			sessionFile: ctx.sessionManager.getSessionFile(),

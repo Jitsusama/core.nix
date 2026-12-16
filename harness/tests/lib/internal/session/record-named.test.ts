@@ -4,16 +4,9 @@
  * none.
  */
 
-import {
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { KEEPS_SESSIONS_ENV } from "../../../../lib/internal/reload/laid.ts";
 import { AGAIN_ENV, WAKE_ENV } from "../../../../lib/internal/session/park.ts";
 import {
@@ -28,21 +21,21 @@ import {
 	unnamedLine,
 } from "../../../../lib/internal/session/record-named.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
+import { scratchFolder } from "../../../support/firings-scratch.ts";
 import { until } from "../../../support/until.ts";
 
 const SESSION = "01a24583-8364-767f-b626-0b2e14c90f66";
 const CARRIES_ON = ["pi", "--session", SESSION];
 
+const scratch = scratchFolder("record-named-");
 let dir: string;
 let record: string;
 
 beforeEach(() => {
-	dir = mkdtempSync(join(tmpdir(), "record-named-"));
+	dir = scratch();
 	record = join(dir, `2026-12-16_${SESSION}.jsonl`);
 	writeFileSync(record, "{}\n");
 });
-
-afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 /** A pi on a worker machine, whose node keeps its hold. */
 function onWorker(env: NodeJS.ProcessEnv = {}): HeldPi {
@@ -224,6 +217,9 @@ describe("a pi its holder runs itself", () => {
 
 		await until("it says why", () => heard.unnamed.length === 1);
 		expect(heard.unnamed[0]?.why).toBe("starting again would drop -e");
-		expect(existsSync(join(dir, "h1.again"))).toBe(false);
+		expect(
+			existsSync(join(dir, "h1.again")),
+			"its holder is named no command where a start would stray",
+		).toBe(false);
 	});
 });
