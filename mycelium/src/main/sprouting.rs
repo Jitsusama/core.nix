@@ -156,6 +156,7 @@ impl Sprouting {
             once: None,
             surface: None,
             screen: self.screen.unwrap_or_default(),
+            quest_as: None,
         }
     }
 }
