@@ -592,12 +592,42 @@ parked sessions' folders counted for nothing by being past them
 (`aged`) or on a finished quest (`sealed`), and the first five of
 those `sessions` by id.
 
+A host's own sweep paces its takes where no sweeper outside the hosts
+has said it starts on the machine (`host-paced.ts`). That sweeper is
+the one run that puts an ended tree's work aside and takes it, and
+that takes a tree on a branch no remote holds, and it never starts
+on a machine with no `/proc`: on 16 December a Mac's sweep kept 31
+trees for changes nobody committed and 32 on branches no remote
+held, with no run that could take either. A host's sweep there goes
+by the same rules and reads, five tries a run at those two kinds with
+two seconds between, one sweep at a time under the sweep's lock; each
+tree past the five is kept saying so and judged first by the next
+run, and the line counts them as `pacedLeft`. It tries none in a run
+whose quests' claims couldn't all be read, as the sweeper outside
+refuses to run for (`pacedUnread` says why), or once another sweep
+has taken its lock over. With no `/proc` it learns that no process
+works in a tree from what `lsof` lists of the account's processes,
+asked again under the tree's record lock; where `lsof` can't say,
+or spells the asking process's own folder another way than that
+process does, the tree stays, kept as "the machine can't say which
+processes hold it", and the run asks `lsof` no more. Such a host also
+finishes removals stopped part way, ten a sweep, and waits its two
+seconds between its idle takes and before a snapshot holding only
+deleted files, both of which it took before and neither of which
+counts against the five. It tells another provider nothing of a
+tree's sessions, so what that provider would free on such a word
+still waits for a sweeper outside. Where a sweeper's word stands
+beside the lock, written within the week, read or not and whatever
+it loads, a host's sweep is as it was.
+
 The numbers these newer rules go by are rows of one table
 (`lib/core/work/sweep-numbers.ts`):
 
-| Row                | Number | What it bounds                                  |
-| ------------------ | ------ | ----------------------------------------------- |
-| `parkedFolderDays` | 7      | Days a parked session's folder keeps its tree   |
+| Row                     | Number | What it bounds                                     |
+| ----------------------- | ------ | -------------------------------------------------- |
+| `parkedFolderDays`      | 7      | Days a parked session's folder keeps its tree      |
+| `hostPacedTakes`        | 5      | Tries a run of a host's sweep at work or no remote |
+| `hostPacedPauseSeconds` | 2      | Seconds a host's own sweep waits between two takes |
 
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was
