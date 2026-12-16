@@ -415,16 +415,70 @@ fn reading(through: &Path, folder: &Path) -> Command {
 
 /// What git says of the repository whose git folder is `folder`, run
 /// with `args` as `reading` has it, where it says it without failing.
-/// The daemon's own git folder is made at `through` where it isn't yet.
+/// The daemon's own git folder at `through` is held as `own` has it.
 fn git(through: &Path, folder: &Path, args: &[&str]) -> Option<String> {
-    fs::create_dir_all(through.join("refs")).ok()?;
-    let head = through.join("HEAD");
-    if !head.exists() {
-        fs::write(head, "ref: refs/heads/none\n").ok()?;
-    }
+    own(through)?;
     let ran = reading(through, folder).args(args).output().ok();
     let ran = ran.filter(|ran| ran.status.success())?;
     Some(String::from_utf8_lossy(&ran.stdout).into_owned())
+}
+
+/// What the `HEAD` of the daemon's own git folder says: a branch that
+/// never is, so the folder names no commit.
+const HEAD: &str = "ref: refs/heads/none\n";
+
+/// Holds the daemon's own git folder at `through` to what it lays there,
+/// that `HEAD` and an empty `refs`, before each read. Git obeys a config
+/// in the folder it's pointed at, and a command the harness fences could
+/// write beside the daemon's kept file until the fence closed that
+/// folder, so anything else found there goes, journalled by name, and
+/// the folder is made again.
+fn own(through: &Path) -> Option<()> {
+    let strays = strays(through);
+    if !strays.is_empty() {
+        let (at, strays) = (through.display(), strays.join(", "));
+        eprintln!("agents: {at} held what the daemon didn't lay there, now gone: {strays}");
+        let whole = fs::symlink_metadata(through).is_ok_and(|is| is.is_dir());
+        let gone = if whole {
+            fs::remove_dir_all(through)
+        } else {
+            fs::remove_file(through)
+        };
+        gone.ok()?;
+    }
+    if !through.join("HEAD").exists() {
+        fs::create_dir_all(through.join("refs")).ok()?;
+        fs::write(through.join("HEAD"), HEAD).ok()?;
+    }
+    Some(())
+}
+
+/// What lies at `through` that isn't the daemon's own git folder as it
+/// lays it, by name: none where it's as laid, or not there yet.
+fn strays(through: &Path) -> Vec<String> {
+    let plain = |path: &Path| fs::symlink_metadata(path).ok();
+    let names = |path: &Path| -> Vec<String> {
+        let held = fs::read_dir(path).into_iter().flatten().flatten();
+        held.map(|held| held.file_name().to_string_lossy().into_owned())
+            .collect()
+    };
+    let Some(folder) = plain(through) else {
+        return Vec::new();
+    };
+    if !folder.is_dir() {
+        return vec!["a file or a link in its place".to_owned()];
+    }
+    let (head, refs) = (through.join("HEAD"), through.join("refs"));
+    let laid = plain(&head).is_some_and(|is| is.is_file())
+        && fs::read_to_string(&head).is_ok_and(|says| says == HEAD)
+        && plain(&refs).is_some_and(|is| is.is_dir());
+    let mut strays: Vec<String> = names(through)
+        .into_iter()
+        .filter(|name| !laid || !["HEAD", "refs"].contains(&name.as_str()))
+        .collect();
+    strays.extend(names(&refs).into_iter().map(|name| format!("refs/{name}")));
+    strays.sort();
+    strays
 }
 
 /// The commit pi-packages installed, from where its `current` link
@@ -986,6 +1040,59 @@ mod tests {
             both,
             "and a config laid there is never read: git run in the clone refuses this one"
         );
+        let refuses = "[core]\n\trepositoryformatversion = 99\n";
+        fs::write(through.join("config"), refuses).expect("a config laid in the daemon's own");
+        fs::write(through.join("refs").join("stray"), &nine).expect("a ref laid there too");
+        assert_eq!(
+            strays(&through),
+            ["config", "refs/stray"],
+            "what the daemon didn't lay in its own git folder is found by name"
+        );
+        assert_eq!(
+            read(),
+            both,
+            "and goes ahead of the next read, so git obeys none of it"
+        );
+        assert!(
+            strays(&through).is_empty(),
+            "leaving the folder as the daemon lays it"
+        );
+        assert!(!through.join("config").exists(), "with no config in it");
+        fs::remove_dir_all(&folder).expect("the test's folder gone");
+    }
+
+    #[test]
+    fn the_daemons_own_git_folder_is_laid_over_whatever_stands_in_its_place() {
+        let folder = std::env::temp_dir().join(format!("agents-own-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let through = folder.join(THROUGH);
+        let laid = || {
+            own(&through).expect("its own git folder");
+            let head = fs::read_to_string(through.join("HEAD")).ok();
+            (head, through.join("refs").is_dir(), strays(&through))
+        };
+        let as_laid = (Some(HEAD.to_owned()), true, Vec::new());
+        fs::create_dir_all(&through).expect("an empty folder in its place");
+        assert_eq!(
+            laid(),
+            as_laid,
+            "an empty folder gains its HEAD and its refs"
+        );
+        fs::remove_dir_all(&through).expect("the folder gone");
+        fs::write(&through, "a file").expect("a file in its place");
+        assert_eq!(
+            strays(&through),
+            ["a file or a link in its place"],
+            "a file where the folder goes is no folder of the daemon's"
+        );
+        assert_eq!(laid(), as_laid, "so it goes, and the folder is laid");
+        fs::write(through.join("HEAD"), "ref: refs/heads/main\n").expect("another HEAD");
+        assert_eq!(
+            strays(&through),
+            ["HEAD", "refs"],
+            "a HEAD that says otherwise leaves nothing there as the daemon laid it"
+        );
+        assert_eq!(laid(), as_laid, "so the whole folder is laid again");
         fs::remove_dir_all(&folder).expect("the test's folder gone");
     }
 
