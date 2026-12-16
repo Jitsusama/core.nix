@@ -200,6 +200,17 @@ to an area, each a module of `tests.rs` that shares its helpers:
   says a typed word or a key, and nothing is started. Sixty-one
   refused so in an hour are each answered, and the log says sixty
   lines and one that at most one a minute is said until when.
+- `regrows.rs`: a regrow asked through the worker socket, which is
+  no sprout and is asked as one is, from a hold the node started,
+  so its cases share a sprout's machine. It is heard from a hold
+  the node said it started in the agent fence, refused from one it
+  said it started strictly fenced or says no fence of, and no ask
+  at all where it names more than its session; nothing is started.
+  And the hold it ends, which only a machine whose sessions speak
+  at its worker socket shows: none the judge counts nothing of, a
+  session presents in, parked or inside its bound, and the one run
+  not presenting for that bound, its session begun by its line in
+  the line's fence and told what was ended and who asked.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

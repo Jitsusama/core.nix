@@ -27,6 +27,7 @@ import {
 } from "../../../../lib/internal/fence/compile-cache-place.ts";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { QUEST_LOCKS } from "../../../../lib/internal/quest/lock-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -91,11 +92,13 @@ describe.skipIf(bwrap === undefined)(
 			const desk = createServer((client) => client.end());
 			bus = desk;
 			await new Promise<void>((settle) =>
-				desk.listen(join(login, "bus"), settle),
+				desk.listen(socketName(join(login, "bus")), settle),
 			);
 			const listening = createServer((client) => client.end());
 			server = listening;
-			await new Promise<void>((settle) => listening.listen(socket, settle));
+			await new Promise<void>((settle) =>
+				listening.listen(socketName(socket), settle),
+			);
 		});
 
 		afterAll(async () => {

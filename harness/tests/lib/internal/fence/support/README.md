@@ -6,4 +6,6 @@ bubblewrap can make a namespace here, a home folder a test makes with a
 command run through one in its agent fence, a reading of a sandbox-exec profile as sandbox-exec
 reads it, and the words a refusal of a machine's own hidden places
 closes on, with a home's config laid on a disk and a made-up machine
-whose config names rows.
+whose config names rows, and the words by which a program a test
+starts in a fence reaches a socket from inside its folder, where a
+short name made outside would be a link the fence hides.

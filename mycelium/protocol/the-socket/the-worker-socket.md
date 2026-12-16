@@ -382,7 +382,14 @@ name a presence that names this machine itself lists among them
 though it vouches for no session (A Link, above), and a
 session another connection holds; the park of the very session it
 presents, of this machine's and of no living process, is the store's
-to judge, as above. Later lines on it are another
+to judge, as above. A carried session's arrival that presents while
+the machine it left is still heard to say it is refused none of its
+names for that: the node lets that machine's word of the session go
+where the connection's process runs below the hold of that very
+arrival, whose command the holder keeps, and the book's line of its
+start says that machine relayed it and kept the carry
+(`arrival_kept`, The Book of Starts). Any other presence stands, and
+so does that one of any other session. Later lines on it are another
 `Presence`, when it changes, or `{"Send": {"message": {...}}}`, the
 message as the harness writes its file, each answered in turn, or
 `{"End": {"held"}}`, an end of the hold the session runs in. The
@@ -1834,7 +1841,11 @@ such as `#harness` are reached on purpose. Its intent is none,
 `fyi`, `question` or `finding`, so it holds and pivots none; it ends
 no hold, invites only to a group it may say to, never a peer by
 address, refused in the words its `to` is, and withdraws (`supersedes`) only a message
-whose id names its own sender, the name it is from. Beside the
+whose id names its own sender, the name it is from. It names no
+`program`, which only a node writes, on a line it says under its own
+name for a process that is no session
+([The Socket](../the-socket.md#the-socket)): one that does is
+refused, never kept without it. Beside the
 fields the mesh reads it keeps one, `omni`, where that is an object
 the node writes in 8 KiB or fewer that nests objects and lists no
 more than eight deep, itself counted: its harness's own, as a
@@ -2148,7 +2159,11 @@ took it all. That answer says, beside `machine` and `held`, the `address`
 that session is present as, where the sessions this node lists show
 one alone in that hold; where they show more it says none, the word
 left out, and the log says how many, as for a lane on a worker machine
-beside this one. Until 11 December 2026 it was answered as it began,
+beside this one. It says too the `fence` this node declared for the
+lane's start, `strict` or `fence`, which the machine that begins the
+lane runs it in or refuses, so its asker knows what the lane can't
+reach that its own hold can; a node from before this leaves the word
+out. Until 11 December 2026 it was answered as it began,
 before any session of it was present, so its answer said no address and
 its asker had to find whom it began by that hold among the sessions
 listed. Where no session of it is present by then the lane is
@@ -2587,6 +2602,29 @@ presence is refused. A node from before it took one answers
 `{"Err": "not an ask of the worker socket: ..."}`, and a reader takes
 any refusal, and an answer that doesn't read so, as its lanes not
 told, never as none.
+
+A connection may open with `{"Regrow": {"session": "<id or
+address>"}}`, as `mycelium regrow <session>` asks from a worker's
+session: another session of this machine, gone, begun again on its
+own conversation under a new hold, as the node's own socket takes it
+(`"Regrow"`, [The Socket](../the-socket.md#the-socket)), on the same
+terms and with the same refusals. It names the session and nothing
+else, and one that names anything more is refused whole. Any hold
+here may ask it of any session here, but one this node says it
+started strictly fenced, or says no fence of: the asker's hold is
+the one the kernel shows the connection's process below, its fence
+is the node's own word of that hold, never the asker's, and such a
+hold is refused `a session that runs strictly fenced regrows none:
+it may read text a stranger wrote, so nothing it asks ends a hold.
+Tell the cell that started you which session is gone, as a finding`.
+The session regrown is told the address of the one session this
+node lists in the asking hold, where it lists one, as the cell that
+asked. The node answers `{"Ok": {"Regrew": {"session", "address",
+"started", "ended"?, "took_ms"}}}` once the session is present, as
+its own socket does, or `{"Err": "<why>"}`. A `Regrow` on a
+connection holding a presence is refused. A node from before it
+took one answers `{"Err": "not an ask of the worker socket: ..."}`,
+and nothing is ended or begun.
 
 A hold sprouted from another ends with it only where that one was
 ended by an act that means what it sprouted too: an end asked of it

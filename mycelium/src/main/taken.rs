@@ -85,7 +85,11 @@ pub(super) fn of(action: &Action) -> Taken {
             // folder is read by nobody.
             ReceptorAct::Wants(_) | ReceptorAct::Found(_) | ReceptorAct::Say(_) => Taken::Read,
         },
-        Action::Sprout(_) | Action::Cells(_) | Action::Networks(_) | Action::Act(_) => Taken::Begun,
+        Action::Sprout(_)
+        | Action::Regrow(_)
+        | Action::Cells(_)
+        | Action::Networks(_)
+        | Action::Act(_) => Taken::Begun,
         Action::Share(sharing) => match sharing.to {
             None => Taken::Begun,
             Some(_) => Taken::Only(SHARE),

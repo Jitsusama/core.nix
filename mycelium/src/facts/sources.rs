@@ -1,6 +1,6 @@
 //! Where a machine's facts are read from, beyond the machine
 //! itself: the files and folders its measure reads, how long it
-//! waits for a disk that may not answer, and which queue's record
+//! waits for a read that may not answer, and which queue's record
 //! speaks for its room.
 
 use std::path::{Path, PathBuf};
@@ -51,10 +51,13 @@ pub struct Sources {
     /// [`Sources::here`] sets it: false drops the count from what the
     /// machine says, and nothing says it was dropped.
     pub busy: bool,
-    /// How long its measure waits for its read of a disk that may
-    /// not answer ([`super::WorkDisk::read`]): a second on a machine, and
-    /// half a minute for one measured from nowhere, as a test's is,
-    /// whose builder may be too busy to answer in a second.
+    /// How long its measure waits for a read of a place that may
+    /// not answer, each on a thread of its own: its work disk
+    /// ([`super::WorkDisk::read`]) and the link its sessions'
+    /// harness stands at ([`super::BuiltFrom::starts_under`]). A
+    /// second on a machine, and half a minute for one measured from
+    /// nowhere, as a test's is, whose builder may be too busy to
+    /// answer in a second.
     pub reads_within: Duration,
 }
 

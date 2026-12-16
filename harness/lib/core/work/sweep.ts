@@ -69,6 +69,7 @@ import {
 	treesInUseHere,
 	type UseSigns,
 } from "./in-use.ts";
+import { onlyWaits } from "./keep-waits.ts";
 import {
 	carriesMark,
 	type GoingEnd,
@@ -2437,6 +2438,7 @@ async function releaseThroughProvider(
 				ended = unended(resolved(tree.path)) === undefined;
 				return ended ? asks(asked, { ended: true }) : asks(asked);
 			},
+			(said) => onlyWaits(provider, said),
 		);
 	} catch (error) {
 		why = `${tree.providerId} couldn't judge it: ${messageOf(error)}`;

@@ -321,6 +321,7 @@ onLinux {
           since = plain.time;
         })
         (nearSaid { near = "no"; })
+        (nearSaid { near = "unknown"; })
       ];
       # Whether a meeting is near, under the word of its own.
       nearSaid =
