@@ -537,6 +537,30 @@ describe("arriving beside a twin that lacks what a tree needs", () => {
 		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
 	});
 
+	it("says git's own reason where the commit itself is asked for and that fetch fails", async () => {
+		const home = folder(made, "arriving");
+		const { from, topic } = await keptUnderAnotherName(home, [
+			"refs/heads/topic",
+			"HEAD",
+		]);
+		const refusing: Exec = (command, args) =>
+			fetchesNeed(args) && args.at(-1) === topic
+				? Promise.resolve({
+						code: 128,
+						stdout: "",
+						stderr: `fatal: remote error: upload-pack: not our ref ${topic}\n`,
+					})
+				: exec(command, args);
+
+		const { whole, said } = await arriveThrough(home, from, refusing);
+
+		expect(whole, "a refused tree leaves the arrival not whole").toBe(false);
+		expect(said[0]).toMatchObject({
+			did: "refused",
+			why: `It needs ${topic} from origin/topic, but git couldn't fetch it: fatal: remote error: upload-pack: not our ref ${topic}`,
+		});
+	});
+
 	it("shares one hour among every commit a tree needs, naming the one it ran out before", async () => {
 		const home = folder(made, "arriving");
 		const { from, pushed } = await needingOrigin(home, ["one", "two"]);
