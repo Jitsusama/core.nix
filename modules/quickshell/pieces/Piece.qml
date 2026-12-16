@@ -90,6 +90,12 @@ Item {
     // waits on his answer to any of them, which the puppy stands for.
     property int letters: 1
     property bool waited: false
+    // What its opened letter says past its notice's words, where it has
+    // more to say (launcher/LetterPile.qml): `does`, what he's to do,
+    // after its line; `unless`, what happens if he doesn't, as its
+    // drawer's words; and for one that began with people in it, `began`,
+    // when, in milliseconds, and `by`, who, in words.
+    property var letter: ({})
     // The programs, in lower case, whose notices its letters count one
     // each for, as For You counts a critical notice put away unread: a
     // program showing at the top itself is one letter, never two
