@@ -25,6 +25,16 @@
 //! again, half a day at most. Only what a record serves is kept, so
 //! no line the daemon holds back and no secret's ask is in the file.
 //!
+//! The line a reply ends on offers no answers, and is the commonest
+//! ask there is: unheard, it is served taking his own words, so more
+//! can be said to it than Put It Off. His words to one are never
+//! steered as an answer, which the harness refuses for a want that
+//! offered none. Where its session says the line again they go as the
+//! talk they are, his words alone and dated when he gave them: the
+//! harness then ends the want as a line he typed does, and counts
+//! them from when he wrote them. Where it says the line no more they
+//! go under the header, as an answer to a question does.
+//!
 //! His answer is held in this daemon's memory alone, never in the
 //! file: a program he runs may write there, and an answer read from
 //! it would be handed to a session as his with no press of his. So a
@@ -148,13 +158,16 @@ struct Stood {
 }
 
 /// Which way an answer owed is in the node's hands: as an answer to
-/// the ask its session says again, as words to a session that asks
-/// it no more, or not at all, how its last handing went being heard.
+/// the ask its session says again, as his words alone to a session
+/// that says again a line offering no answers, as words under the
+/// header to a session that asks it no more, or not at all, how its
+/// last handing went being heard.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Out {
     #[default]
     No,
     Answer,
+    Said,
     Words,
 }
 
@@ -231,17 +244,25 @@ impl Stood {
     fn flying(&self, now_ms: i64) -> bool {
         let given = match self.out {
             Out::No => return false,
-            Out::Answer => GIVEN_AGAIN_MS,
+            Out::Answer | Out::Said => GIVEN_AGAIN_MS,
             Out::Words => WORDS_AGAIN_MS,
         };
         self.tried_at.is_some_and(|tried| now_ms - tried < given)
     }
 
     /// Whether his answer may go as words: one to a question, which
-    /// tells its session something. One to a gate would be a leave no
-    /// gate checked.
+    /// tells its session something, and his own words to a line that
+    /// says it is blocked and offered no answers. One to a gate would
+    /// be a leave no gate checked.
     fn wordable(&self) -> bool {
-        self.record["wants"] == "question"
+        self.record["wants"] == "question" || own_words(&self.record).is_some()
+    }
+
+    /// His own words, where they are his answer to a line that offers
+    /// no answers: what goes to its session alone, as he wrote them.
+    fn said_alone(&self) -> Option<&str> {
+        let own = self.answer.as_ref()?["other"].as_str()?;
+        own_words(&self.record).map(|_| own)
     }
 
     /// Whether his answer, a yes to an approval, is past the time one
@@ -480,7 +501,8 @@ impl Kept {
     /// Where his answer is owed it, the answer is marked to hand the
     /// node now (`to_give`), unless it was handed within
     /// `GIVEN_AGAIN_MS` or the node holds something for its address
-    /// that isn't heard of yet. One whose answer was lost with a
+    /// that isn't heard of yet: as an answer, or, to a line that
+    /// offers none, as his words alone. One whose answer was lost with a
     /// daemon is found by what it says as well, and says so on, having
     /// no answer to hand. It is let go instead, with a line, where the
     /// ask under that id says otherwise now, his words being to the
@@ -551,7 +573,8 @@ impl Kept {
                 .is_none_or(|tried| now_ms - tried >= GIVEN_AGAIN_MS);
             if due && !busy {
                 one.tried_at = Some(now_ms);
-                one.out = Out::Answer;
+                let alone = one.said_alone().is_some();
+                one.out = if alone { Out::Said } else { Out::Answer };
             }
             return None;
         };
@@ -608,7 +631,8 @@ impl Kept {
     /// (`asked` makes what is kept say the raising made); and each ask
     /// kept whose session is unheard, said so (`unheard`) and ringing
     /// for nothing, as what stands beside it does (`also`), the oldest
-    /// ask first as the records come. One of either whose answer went
+    /// ask first as the records come, one that offers no answers taking
+    /// his own words (`own_words`). One of either whose answer went
     /// with a daemon says when he gave it (`answeredAt`, the name the
     /// file gives that moment), so its row tells him he answered and
     /// is asked again.
@@ -642,6 +666,9 @@ impl Kept {
             if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
+                if let Some(own) = own_words(&record) {
+                    record["answers"] = own;
+                }
                 if let Some(at) = one.lost_at {
                     record["answeredAt"] = json!(at);
                 }
@@ -701,7 +728,10 @@ impl Kept {
     /// anew. It names no raising, so it goes with the count the
     /// session's ask says now (wants.rs's `answer_of`). One marked for
     /// a session that asks it no more (`settled`) is a talk of the
-    /// words `worded` makes, which is no answer to anything.
+    /// words `worded` makes, which is no answer to anything. His own
+    /// words to a line that offers no answers, said again, are a talk
+    /// of those words alone that says when he gave them (`at`), which
+    /// the daemon dates the steer by (main.rs's `kept_steer`).
     #[must_use]
     pub fn to_give(&self, now_ms: i64) -> Vec<Give> {
         self.asks
@@ -720,6 +750,12 @@ impl Kept {
                     let text = worded(&one.record, answer);
                     ask = json!({"ask": "talk", "address": one.address, "text": text});
                 }
+                if let Some(own) = one.said_alone().filter(|_| one.out == Out::Said) {
+                    // Nothing of the daemon's beside them, so nothing a
+                    // program wrote reads as his, and dated as his.
+                    let at = answer["at"].as_i64().map(clock::text_of);
+                    ask = json!({"ask": "talk", "address": one.address, "text": own, "at": at});
+                }
                 Some(Give {
                     address: one.address.clone(),
                     ask,
@@ -736,8 +772,11 @@ impl Kept {
     /// served while its session says that raising (`standing`).
     /// Refused, it is let go, being no answer to what stands, which is
     /// served again. Missed, it stays owed and is handed again
-    /// (`asked`), which is said once. Handed as words (`settled`), it
-    /// ends as `worded_to` says.
+    /// (`asked`), which is said once. His words alone go as an answer
+    /// does, so a line whose words the node took is shown no more
+    /// while its session says that raising, whatever the harness then
+    /// makes of them. Handed as words (`settled`), it ends as
+    /// `worded_to` says.
     #[must_use = "its line is the journal's"]
     pub fn given(&mut self, address: &str, gave: &Gave) -> Option<String> {
         let address = capitals(address);
@@ -838,6 +877,24 @@ impl Kept {
             .min()
             .map(|due| Duration::from_millis(u64::try_from(due - now_ms).unwrap_or(0)))
     }
+}
+
+/// What an unheard `record` that offers no answers is served offering:
+/// his own words alone, named by the want its session knows it by
+/// (wants.rs's `want_id`). For a question or a line that says it is
+/// blocked, the two the harness says a reply's last line as; none for
+/// a gate, for one that offers answers, and for one of no time that
+/// can be read, which no want is named by.
+fn own_words(record: &Value) -> Option<Value> {
+    let kind = record["wants"].as_str()?;
+    if !["question", "blocked"].contains(&kind) || !record["answers"].is_null() {
+        return None;
+    }
+    let since = record["since"]
+        .as_str()
+        .and_then(|_| clock::ms_of(&record["since"]))?;
+    let want = format!("{kind}@{}", clock::text_of(since));
+    Some(json!({"want": want, "choices": [], "own": true}))
 }
 
 /// `text` as the words quote it: on one line, its own double quotes
@@ -2084,7 +2141,7 @@ mod tests {
             (&undated, "a line of no time, named by no want, took words"),
         ] {
             let mut kept = Kept::default();
-            let _ = served(&mut kept, &[made.clone()], Heard::Unheard, NOON);
+            let _ = served(&mut kept, std::slice::from_ref(made), Heard::Unheard, NOON);
             let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
             assert_eq!(gone[0]["answers"], Value::Null, "{why}");
         }

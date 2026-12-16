@@ -430,10 +430,21 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
 /// where what is kept says his answer in words, which answers no ask
 /// of its session's, and else his answer to the ask kept, held to what
 /// that ask says (wants.rs's `answer_of`).
+///
+/// A talk that says when he gave its words (`at`, kept.rs's `to_give`)
+/// is his words alone to a line its session says again, and is dated
+/// then: the harness counts a steer from the earliest of its `at`, its
+/// file's name and now, so it ends the want as a line he typed does
+/// and none raised after he wrote. Only what is kept dates a talk: one
+/// asked at the socket is said now (acts.rs's `steer_of`).
 fn kept_steer(give: &wants::kept::Give, now: u128) -> Result<Value, String> {
-    acts::steer_of(&give.ask, now)
+    let mut steer = acts::steer_of(&give.ask, now)
         .or_else(|| wants::answer_of(&give.ask, std::slice::from_ref(&give.record), now))
-        .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))
+        .unwrap_or_else(|| Err("what is kept of it is no answer".to_owned()))?;
+    if give.ask["ask"] == "talk" && give.ask["at"].is_string() {
+        steer["steer"]["at"] = give.ask["at"].clone();
+    }
+    Ok(steer)
 }
 
 /// The launcher opening on Agents asks the daemon nothing: its watch,

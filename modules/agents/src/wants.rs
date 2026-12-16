@@ -110,7 +110,9 @@ impl Wants {
     /// for when it says the ask again (kept.rs), never steered at a
     /// session nothing hears. Refused as an answer to any want is
     /// (`answer_of`), and where it answers a thing asked beside the
-    /// first, since what is kept holds his answer to the first alone;
+    /// first, since what is kept holds his answer to the first alone,
+    /// and where it names a value to a line that offered none to
+    /// choose, which takes his own words alone (kept.rs's `own_words`);
     /// None for any other ask, and for an answer to a session that is
     /// heard, which is steered (`answer_by`).
     pub fn kept_answer(
@@ -132,6 +134,16 @@ impl Wants {
             return Some(Err(format!(
                 "{address} isn't heard now, and only the first thing it asks is answered \
                  from here until it is"
+            )));
+        }
+        let unoffered = record["answers"]["choices"]
+            .as_array()
+            .is_some_and(Vec::is_empty);
+        let chose = |ask: &Value| ask["steer"]["value"].is_string();
+        if unoffered && steer.as_ref().is_ok_and(chose) {
+            return Some(Err(format!(
+                "{address} offers no answers to choose from, so only Joel's own words are kept \
+                 for it"
             )));
         }
         Some(steer.map(|ask| {
