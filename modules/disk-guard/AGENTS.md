@@ -48,7 +48,14 @@ or launchd, and [`home.nix`][2] the account's.
   wait for the charger and go at the first step on it; only a disk
   whose healthy band lets it past 70% used, where no band answers yet,
   is still upkept on a battery over half once it's at 68% used or
-  more. Only an overloaded machine, its tasks stalled on the disk, memory
+  more. Under the bands a guard has unless told, healthy to 75% used,
+  that is every disk from 68% to 75% used; a band that ends at 70% used
+  or before never takes it. One such disk brings upkeep to every disk
+  watched, since when upkeep last ran is kept once for the guard and
+  its survey walks every source. What makes upkeep due at once, a new
+  boot, a guard with new rules, a builds disk past its budget or a
+  snapshot's builds an hour unused, waits for the charger with it.
+  Only an overloaded machine, its tasks stalled on the disk, memory
   or the processors 75% of the time, holds upkeep and the store's routine
   listing until it recovers; a disk past healthy is answered all the
   same. Short of nearly full, the store's listing runs at idle priority,
@@ -61,7 +68,8 @@ or launchd, and [`home.nix`][2] the account's.
   at once, too, on a new boot, a guard with new rules or a path a
   producer watches saying something new since it last ran. A tree newly
   spent, its last holder or quest ended, is noted in memory instead, and
-  at the next spare moment a pass surveys only the sources that reach
+  at the next spare moment, which a battery over half is to this pass
+  alone, a pass surveys only the sources that reach
   into it, walking each root only there, so what an owner leaves never
   waits hours for the routine. On 2 December each session's end brought
   a survey of every source, 12 GB read to free nothing, six in three
@@ -96,7 +104,7 @@ or launchd, and [`home.nix`][2] the account's.
   nor one forecast to be within a pass, whose pass starts early so it's
   done before the band arrives, nor the store's garbage, which needs no
   survey, nor upkeep for builds that went an hour unused in a snapshot,
-  which go within a minute. Those mark every disk
+  which go within a minute on the charger. Those mark every disk
   watched, and each disk's mark goes only with an upkeep or a reach there
   after a survey of every source, since a pass is offered only what lies
   on its own disk: a producers' or a clear's pass, which walks only its
@@ -1997,7 +2005,8 @@ or launchd, and [`home.nix`][2] the account's.
   not saving power, no writers' hold stands and no disk is
   nearly full, since it keeps its runs on one, a few bytes a run. Under
   way, it stands down as a writers' hold begins, the hours end, the
-  charger goes or a disk comes to be nearly full, through the tally too,
+  charger goes, power comes to be saved or a disk comes to be nearly
+  full, through the tally too,
   and goes on from the subvolumes it finished. A pass says in the
   guard's log that it begins, or goes on, before it reads, and as it
   ends what it read of how many disks and whether it goes on

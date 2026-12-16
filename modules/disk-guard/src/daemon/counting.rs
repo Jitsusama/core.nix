@@ -1,7 +1,7 @@
 //! Counting the machine's Btrfs disks for their account: the machine's
 //! guard, by night, on a thread of its own, and standing down as a
-//! writers' hold begins, the night's hours end, the charger goes or a
-//! disk comes to be nearly full.
+//! writers' hold begins, the night's hours end, the charger goes, power
+//! comes to be saved or a disk comes to be nearly full.
 
 use super::Guard;
 
@@ -570,7 +570,8 @@ mod by_night {
         /// five minutes, which the guard asks only once the rest holds, so
         /// a count begun straight after a move it never saw is stood down
         /// by its own watch; one under way is stopped as a hold begins, the
-        /// hours end, the charger goes or a disk comes to be nearly full,
+        /// hours end, the charger goes, power comes to be saved or a disk
+        /// comes to be nearly full,
         /// stops itself when its disk is moved, and goes on from the
         /// subvolumes it finished the next time one may start.
         pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
