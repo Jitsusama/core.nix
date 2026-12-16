@@ -194,6 +194,24 @@ backed_up failed
 backed_up failed
 [[ ${count} -eq 0 ]] || fail "a failure an hour after some bundles landed said so"
 
+# systemd tells the unit a failed run stopped before its failure is said,
+# and a word naming no way a run ended is refused. Neither keeps what was
+# pushed, so the failure said after them still finds the bundles landed.
+landed_ago $((2 * 60 * 60))
+lands 12
+ended_as exit-code exited 1
+[[ ${count} -eq 0 && ${kept_as_it_was} == yes ]] \
+  || fail "a failed run's stop kept what it pushed before its failure was said"
+refused=0
+bash "${notice}" bogus "${state}" "${repo}" 2> /dev/null || refused=$?
+[[ ${refused} -eq 64 ]] || fail "a word naming no way a run ended ended ${refused}, not 64"
+refused=0
+bash "${notice}" failed "${state}" 2> /dev/null || refused=$?
+[[ ${refused} -ne 0 ]] || fail "a failure said of no repository was run past"
+backed_up failed
+[[ ${count} -eq 0 ]] \
+  || fail "a failed run that landed bundles, its stop told first, said nothing had landed"
+
 landed_ago $((2 * 60 * 60))
 backed_up failed
 [[ ${line} == *--urgency=critical*"The quest backup failed"*"2 hours"*" =>101" ]] \

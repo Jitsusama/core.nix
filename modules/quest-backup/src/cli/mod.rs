@@ -163,7 +163,10 @@ pub fn help() -> Help {
 /// A subcommand, reading the settings as each does.
 fn sub(name: &str, about: &str) -> Help {
     Help::new(name, about)
-        .option("--config FILE", "its settings, which the wrapper names")
+        .option(
+            "--config FILE",
+            "its settings, in place of those $QUEST_BACKUP_CONFIG names",
+        )
         .exit(Exit::Usage, "the line can't be run as given")
         .exit(Exit::Config, "its settings can't be read or used")
 }
@@ -197,9 +200,17 @@ fn usage(what: impl Into<String>) -> Failure {
     Failure::new(Exit::Usage, what).try_this("quest-backup --help")
 }
 
+/// The variable the quest-backup on PATH names the account's settings in,
+/// read where a line names none. The settings ride there rather than on
+/// the line, since nothing outside the kit can tell where a line's words
+/// end: appended, a `--config` took the place of one typed before it and
+/// of a value left off the line's end.
+pub const SETTINGS_NAMED_IN: &str = "QUEST_BACKUP_CONFIG";
+
 /// The line the words after the shared flags ask for, an option given
-/// again taking the last and a quest given again adding one.
-fn line(words: &[String]) -> std::result::Result<Line, Failure> {
+/// again taking the last and a quest given again adding one. Its settings
+/// are `named`, those the environment names, where it names none itself.
+fn line(words: &[String], named: Option<PathBuf>) -> std::result::Result<Line, Failure> {
     let Some((command, rest)) = words.split_first() else {
         return Err(usage("it takes back-up or restore"));
     };
@@ -237,9 +248,11 @@ fn line(words: &[String]) -> std::result::Result<Line, Failure> {
             (_, other) => return Err(usage(format!("{command} takes no {other}"))),
         }
     }
-    let config = config.ok_or_else(|| {
-        usage(format!("{command} needs --config"))
-            .because("the quest-backup on PATH names it, from jitsusama.quest-backup")
+    let config = config.or(named).ok_or_else(|| {
+        usage(format!("{command} needs --config")).because(format!(
+            "${SETTINGS_NAMED_IN} names none: the quest-backup on PATH sets it, from \
+             jitsusama.quest-backup"
+        ))
     })?;
     let command = if command == "back-up" {
         Command::BackUp {
@@ -360,7 +373,10 @@ fn broke(error: &Error) -> Failure {
 
 /// Back up or restore as the line asks.
 fn asked(context: &Context, backend: &mut impl Backend) -> std::result::Result<(), Failure> {
-    let line = line(&context.args)?;
+    let named = std::env::var_os(SETTINGS_NAMED_IN)
+        .filter(|named| !named.is_empty())
+        .map(PathBuf::from);
+    let line = line(&context.args, named)?;
     let settings = Settings::read(&line.config).map_err(|why| {
         Failure::new(Exit::Config, "its settings can't be read")
             .because(why)
@@ -675,14 +691,16 @@ fn run_restore(
     );
     let restored = {
         // A backup holds the lock through its tries' waits, most of an hour
-        // at the longest, so a restore that waits says what it waits for.
+        // at the longest, so a restore that waits says what it waits for:
+        // on stderr, as a wait is, where a pipe and JSON's reader see it.
         let mut lock = locked(&settings.repository, false).map_err(|error| broke(&error))?;
         if lock.is_none() {
-            say(
-                context,
-                &format!("{} a backup is running; waiting for it to end", stamp()),
-            );
+            // A stderr that has gone away has nobody left to tell.
+            let waiting = context.wait("waiting for a backup that is running").ok();
             lock = locked(&settings.repository, true).map_err(|error| broke(&error))?;
+            if let Some(waiting) = waiting {
+                let _ = waiting.done("the backup ended");
+            }
         }
         let _lock = lock;
         let scratch = Scratch::new().map_err(|error| broke(&error))?;
@@ -745,8 +763,15 @@ fn try_of(retry: u32, retries: u32) -> String {
 
 /// Say a line on stdout, at once, so a log shows it as it happens, to a
 /// person: asked for JSON, the facts `answer` gives are the whole answer.
+/// A control character is said as a question mark, since a line can carry
+/// what the remote's git said, and a terminal or a log read later would
+/// obey an escape in it.
 fn say(context: &Context, line: &str) {
     if !context.format().is_json() {
+        let line: String = line
+            .chars()
+            .map(|letter| if letter.is_control() { '?' } else { letter })
+            .collect();
         // A log that can't be written has nobody left to tell.
         let _ = context.say(&format!("{line}\n"));
     }

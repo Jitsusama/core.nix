@@ -403,12 +403,19 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
         .file("/here/volume/v", 70)
         .folder("/far", 9)
         .file("/far/y", 1_000)
+        .refusing("/far/link", libc::ELOOP)
         .folder("/further", 9)
         .folder("/lone", 9)
         .file("/lone/f", 300);
     made.volumes.insert(3, 1);
     let declared = classes(&[
         ("away", &["/far"], false),
+        // A link, and one not there: each lies where it was declared,
+        // beneath /far.
+        ("linked", &["/far/link"], false),
+        ("never", &["/far/never/made"], false),
+        // Past the link, which doesn't open on the way to where it lies.
+        ("past", &["/far/link/inner"], false),
         ("one", &["/lone/f"], false),
         ("split", &["/further", "/here"], false),
     ]);
@@ -428,9 +435,10 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
             1
         ),
         "a class whose every root is on another disk was said, or said as left out; \
-         or a root on another disk, a folder or a file, was walked or counted \
-         among those given; or a folder on another disk was walked into; or one on another filesystem of \
-         this disk was walked into, or passed over without a word"
+         or a root on another disk, a folder, a file, a link or one never made, \
+         was walked or counted among those given; or a folder on another disk was \
+         walked into; or one on another filesystem of this disk was walked into, \
+         or passed over without a word"
     );
     let walked = count(&made, &declared, 9, WHO, &|| false).unwrap();
     assert_eq!(
@@ -439,15 +447,27 @@ fn a_root_on_another_disk_is_that_disk_s_to_count() {
             (
                 vec![
                     row("away", 1_000, &[]),
+                    row("never", 0, &[]),
                     row("one", 300, &[]),
+                    row("past", 0, &[]),
                     row("split", 0, &[])
                 ],
-                Vec::new()
+                vec![
+                    format!(
+                        "linked's root /far/link wasn't read by {WHO}: it is a link or \
+                         reached through one, and a count walks through none: declare \
+                         the path the link leads to"
+                    ),
+                    "linked is left out, none of its roots read: what it holds is in what \
+                     no class counted"
+                        .to_owned()
+                ]
             ),
-            3,
-            3
+            6,
+            5
         ),
-        "the other disk's count didn't say what lies on it"
+        "the other disk's count didn't say what lies on it, its root that is a link \
+         among it"
     );
 }
 

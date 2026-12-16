@@ -24,7 +24,7 @@
 # stays any account's to read when the machine's guard starts again. A
 # count asked
 # for while another is under way is told to try again, and one of a
-# disk that isn't Btrfs is refused before anything is kept. A balance
+# disk that isn't Btrfs walks the roots declared on it. A balance
 # of data alone, and one of the trees alone, each restamps the tree a
 # count compares, and the count after reads each subvolume again. A
 # count beside a balance paused has the disk commit the stamp its last
@@ -108,6 +108,12 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
           ];
           made_by = "the test";
           for = "a root that is a file";
+        };
+        # On /run, which is no Btrfs disk: counted by walking.
+        "on another kind of disk" = {
+          roots = [ "/run/walked" ];
+          made_by = "the test";
+          for = "a root on a disk that keeps no trees a count could read";
         };
         "through a link" = {
           roots = [ "/home/joel/linked" ];
