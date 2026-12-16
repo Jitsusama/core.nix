@@ -70,6 +70,8 @@ export interface Cell {
    * its record says, and whether it had parked before that.
    */
   readonly out?: { readonly since: string | null; readonly parked: boolean };
+  /** Of a cell its person, or a cell for them, paused, however it stands. */
+  readonly paused?: true;
 }
 
 /** A machine, or a basin standing for the machines in it. */

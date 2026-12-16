@@ -12,6 +12,11 @@ What `../wire.rs` keeps apart from itself for its length:
   it, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
+- `business.rs`: what a node has on the machines it links itself,
+  as it answers an ask for its business.
+- `chemosense.rs`: which of the swarm's own quest records say a
+  need's words, as a session asks its node and each node answers of
+  its own records.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.
@@ -38,6 +43,9 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `saying.rs`: what a client asks its node to send, a session's
+  line or one a program that is no session has its node say, with
+  what a program's label may be.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it.
 - `started.rs`: a program started held, as a node answers the start

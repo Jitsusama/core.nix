@@ -92,16 +92,13 @@ shipped and tested.
   presence as `orchestratedBy`, with nothing else wired. Each
   of those sessions starts with the marked quest's Context
   section in its prompt, as its standing rules, and is told
-  once when that section changes. A quest whose README says
-  `context-stands: true` adds its own Context after them.
-  Until Monday 16 November 2026, half of WCJQSG's builders
-  (an odd second-to-last hex digit in the session id, all
-  but WCJQSG and 16V6F4) also hear one habit line, sending
-  independent looks in one step, as a trial
-  (`batching-trial.ts`). A quest id on its own line in
-  `mission/trials/batching-out` under the state folder takes
-  that quest's sessions out at their next turn, and
-  `PI_BATCHING_TRIAL=off` ends it everywhere. Every
+  once when that section changes, unless its own quest names
+  a Context to work to (Works to, below), which it reads in
+  their place. One that names none is told, after the rules,
+  that they are there by the mark, a road being taken out,
+  and how to keep them by naming that quest itself. A quest
+  whose README says `context-stands: true` adds its own
+  Context after them. Every
   open marked quest is listed, parents first, in
   `orchestrators.json` in quest-workflow's state folder (its
   id, address, short name, title and parent), looked at again
@@ -181,6 +178,16 @@ shipped and tested.
   orders their work; while a live session signs with its
   address, each of those sessions names it in presence as
   `stewardedBy`, and the mesh's `person` reaches it.
+- **Works to**: `config` with `ref` `works-to=QEST-…` names,
+  in the README of the quest `id` names, the quest whose
+  Context section its sessions read in their prompt as
+  standing rules (`orchestration/standing-rules.ts`), and
+  `works-to=` clears it. Any quest may be named, marked or
+  not, above it or not: it is the quest's own pull, the
+  quest it names is told nothing and orders nothing by it,
+  and it stands whatever mark is set or cleared. One this
+  machine holds no README of is refused, and a carry takes
+  that README with the quest's own.
 
 - **The node's record of an orchestration**: a session with an
   open marked quest loaded tells the mycelium node it heads that
@@ -944,7 +951,11 @@ while it waits its turn leaves without running.
   or things waiting on them, or retires it, nothing is sealed:
   the act is held on a row of the session's own, answered
   Conclude It (or Retire It) or Keep It Open, and the session
-  is told the answer. A conclude with nothing open seals on no
+  is told the answer. The row is kept in a file of its session
+  (`lib/guardian/kept-rows.ts`), so it stands through a start of
+  that session, as when a new harness is laid on its machine:
+  raised again dated and worded as it was, and answered once. A
+  conclude with nothing open seals on no
   word of theirs and lowers the row. A session's quest, and
   any quest where nothing shows the session's rows to the
   person, seals as before.
@@ -1001,9 +1012,9 @@ while it waits its turn leaves without running.
 
 ## What It Doesn't Own
 
-- The on-disk format. That's the `quest-format` skill plus
+- The on-disk format. That's the `hypha-format` skill plus
   the `lib/quest/` library.
-- The methodology. That's the `quest-convention` and
+- The methodology. That's the `hypha-convention` and
   `planning-guide` skills.
 - URL fetching, people resolution and ref parsing. Those
   are the `lib/refs/`, `lib/people/` libraries.

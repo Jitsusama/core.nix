@@ -159,7 +159,9 @@ no caller reads by.
   the approvals a session posted, as its own log keeps them, and
   the person's word from away that takes one back, asked on pi's bus
   (`approvals.ts`); and whether a session's host bound it with no
-  screen of pi's (`no-screen.ts`), and the panel such a session says
+  screen of pi's (`no-screen.ts`), the variable a session is started
+  with to ask for that (`screen-variable.ts`), and the panel such a
+  session says
   whole with its want, for a window that reads its node to draw
   (`said-panel.ts`).
 - **`shell/`**: what the agent's shell runs with, offered by the
@@ -206,6 +208,10 @@ no caller reads by.
   quest liveness and the machine queue judge an earlier boot's
   leftovers by, since a clock that steps moves a boot worked out
   from uptime.
+- **`counts-folder.ts`**: the one folder of pi's state the day's
+  counts are written in for a strictly fenced run to read, named
+  once for the measure that writes it and the strict profile that
+  reads it.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.

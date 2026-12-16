@@ -57,6 +57,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
+| `{"Chemosense": {"words", "most"}}` | `{"Chemosense": {"machines": [{"machine", "said"}]}}`, which of this node's quests say the words, of its own machine's records alone: at most `most` rows, one a quest, each with a document's name and a passage, and refused whole past a bound ([Chemosense](the-socket/chemosense.md#chemosense)) |
 | `{"RoomSenses": {"room", "source", "units", "after", "ask", "opened", "fences"?}}` | `{"RoomSensed": {"lines", "count", "shut"}}`, what a worker machine this node made is told of the units it senses, as the end of its link asks (frame 24): each unit beneath those asked that moved after `after`, lowest count first, named in any list of the table where `fences` says its cell runs in `"fence"` or `"none"`, open to every cell where it says `"strict"` or nothing; answered only to the node's own process and for a machine a link it keeps in that process reaches; one that would tell nothing is held until something it asks of moves, an hour at most, or its asker hangs up |
 | `{"Recall": {"from", "asked", "proven", "made"}}` | `{"Recalled": {"recalled", "unread", "unread_why"}}`, what this machine's reader found of a recall the machine that made this one asked, as the end of its link says (A `recall` searches what sessions wrote); every other asker is refused |
 | `{"Entries": {"session", "after", "follow", "last", "before", "lean"}}` | `{"Entering": {"machine"}}`, then an `Entered` a line: what a reader says of the log a session writes, or of a page of it, this machine's for a session here and, over a link this node dialled, the reader of the machine that runs it, which `machine` names (A session's entries are said as data); the person's own login is answered any session's; an asker the node proves is a session is answered those of any session this node keeps where it runs looser than strictly fenced, and where it is strictly fenced those of a session it started, judged as `EntriesAs` is; of a session on another machine it is judged by that machine's node, which is told the session that asks and whether this node judged it looser than strictly fenced; any other is refused |
@@ -97,6 +98,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
+| `{"Send": {"from", "groups", "intent", "text", "re", "program"}}` | `{"Sent": message}`, said under the node's own name for a program that is no session, or refused (below) |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
@@ -153,6 +155,28 @@ the first and `held-nowhere` for the second, and no link says it to
 another machine. A message to the machine-wide group, one said while
 the reading of presences came up short, and one said on a worker that
 made a machine still standing are not judged so, and go as before.
+
+A `Send` carrying `program` is a line a program of this machine says
+that is no session, and so has no name another machine takes a line
+under. `program` is that program's label, 1 to 32 of `a` to `z`, `0`
+to `9` and `-`, and the `from` beside it is empty: the node writes
+the message under its own name, `mycelium@<machine>` with each `-` of
+the machine's name an `_`, and keeps the label as the message's
+`program`, a key only a node writes. So a reader tells a program's
+line by a node's name and that key together, and which program by the
+label alone. The node holds the line as its own, as it does what it
+says of itself, and it goes wherever a node's own line goes; it is
+not judged as a worker's `Send` above is. It is said only for a
+process the kernel names, of the node's own account, that runs in no
+hold kept here, since a session says under its own name. Any other
+asker is answered `Err` in one line that ends with what to say in its
+place, and so is a label that is none, refused whole and never cut, a
+`from` that names a sender and a `realm` other than the node's; none
+of them keeps anything. A node's name is no peer's address, so an
+answer by address to a program's line reaches nobody, and its sayer
+is told so: a line to that name names no group, and is refused as it
+is said. A `Send` with no `program` is written and read as it was
+before the key.
 
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
@@ -2000,7 +2024,19 @@ one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `booted` is when it booted
+can't be read is `null`, never a guess. On Linux a node reads its
+power supplies and its accelerators' drivers once in half a minute
+each, by the kernel's clock that goes on through sleep, and says
+what it read last to each measure made between, so `power` and
+`accelerators` may be half a minute old and the length of their
+reading. Only a whole listing is kept: one that couldn't be made,
+that had an entry, a card's driver or a file past reading, a
+peripheral's own battery's aside, that held a supply saying no
+kind, or that found no accelerator is said as it was found and
+read again at the next measure. A file past reading says nothing
+of its supply, so mains whose `online` can't be read count as not
+plugged in for that one measure. Its
+`booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came
 and went since over each interface a default route of its leaves by,
@@ -3546,6 +3582,44 @@ provider's promise, never a fact about a machine: it only decides
 whether one is worth making, and once made, the machine's own node says
 what it is.
 
+No request asks a program what it rents: the command does, of each
+program it is given as `balance --provider PROGRAM`, once an hour by
+the unit of the machine that asks its providers, as `PROGRAM list`.
+The program writes one JSON line a machine it rents, whoever made it,
+and ends within 60 seconds: `{"machine", "state", "asker"}`, among
+whatever else it says of a machine in its own words, which is passed
+over. The `machine` is the name its node says for itself; a `state`
+of `stopped` is a machine that rents its disks and no cores, and any
+other is read as running, since one being made or on its way down is
+paid for as one that runs; `asker` is who asked for it, where the
+program can say. A program that can't say every machine fails and
+says none, since a list cut short would read as machines gone. One
+that writes more than four mebibytes, or names a machine by what is
+no machine's name (letters, digits, dashes, dots and underscores, 64
+bytes at most), is read as having failed, and an `asker` longer than
+a name may be is cut to that. What
+it lists is laid against three lists the machine keeps: the makes its
+book holds that no release let go, of every realm's node there; the
+machines named for agents beside that book; and the machines its
+node answers `"Machines"` with. A machine that runs and that none of
+them names is `running_on_no_list`, with the time it was first read
+so; one that runs and that a list names, which the node holds stopped
+or out of reach or doesn't list, is `running_unlinked`; a stopped one
+no list names is `stopped_on_no_list`; and one the node holds as
+running that a program lists as stopped, or that a make holds and no
+program lists, is `listed_not_running`. Beside them stand
+`provider_running`, how many the programs list as running, and
+`book_running`, how many of the machines a program lists or a make
+holds the node holds as running. It is kept whole as `unlisted.json`
+in the state folder's `balance`, and each read of the balance after,
+now or over hours, says it last, as `unlisted` in its JSON line, with
+the sentence that says it (`said`), whether it was read more than an
+hour and a half ago (`old`) and, for each machine two hours on no
+list, a `findings` line for whoever tells it. Beside a machine on no
+list the sentence says who asked for it, or `no asker said` where the
+program names none, and its finding says the same. It stops and
+releases nothing.
+
 `"Place"` asks which of those machines work should go to. The work says
 its `needs` and `prefers`, each one of `{"machine": name}`,
 `{"system": "linux"}`, `{"arch": "x86_64"}`, `{"reach": network}`,
@@ -3673,29 +3747,29 @@ The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
 holds the cores between the placing and the run, so the node that
-places a run counts its cores against its machine while the run goes
-on and the machine's room doesn't yet show it (the `cores` of its
-`loads`, below). The count begins as the run is placed. It ends as
-the run ends, as its asker stops waiting, or as it fails to begin; or
-once the machine's room is said half a minute or more after the
-placing, as a start placed is counted; or after five minutes at most.
-Counted are the most cores the run needs, else the most it prefers
-that its machine was read to have free, so a run sent where the cores
-it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends. Where a machine
-declares the share of its cores it lends to runs while it holds
-sessions (`lends_with_sessions`), the rest of its cores, the share
-rounded down, are read as taken too while a session runs there, in
-two places: where the machine is ranked for a run that names cores,
-and where such a run sent there is counted, which counts the cores
-it prefers only if they were free of those as well. That only ranks
-the machine: a run that needs cores is never refused for them. A
-session parked there is not counted, so a machine whose sessions
-are all parked is ranked as lending all. The GiB of memory a
-run names are counted against its machine the same way and for as
-long (the `memory` of its `loads`), by the same rule: the most it
-needs, else the most it prefers that its machine was read to have
-free.
+places a run, and no other, counts its cores against its machine
+while the run goes on and its room doesn't yet show it (its `loads`'
+`cores`, below), from the placing. It ends as the run ends, as its
+asker stops waiting, or as it fails to begin; once the room is said
+half a minute after the placing, or three minutes where the machine
+is counted by its cores busy, which show only what a run uses; or
+after five minutes. Counted are the most cores the run needs, else
+the most it prefers that its machine was read to have free, so a run
+sent where the cores it prefers weren't counts none. Two runs placed
+on one machine at one instant are forgotten together, as either
+ends. Where a machine declares the share of its cores it lends to
+runs while it holds sessions (`lends_with_sessions`), the rest of its
+cores, the share rounded down, are read as taken too while a session
+runs there, in two places: where the machine is ranked for a run that
+names cores, and where such a run sent there is counted, which counts
+the cores it prefers only if they were free of those as well. That
+only ranks the machine: a run that needs cores is never refused for
+them. A session parked there is not counted, so a machine whose
+sessions are all parked is ranked as lending all. The GiB of memory a
+run names are counted against its machine the same way, for as long
+as on a machine counted by what its runs said (the `memory` of its
+`loads`), by the same rule: the most it needs, else the most it
+prefers that its machine was read to have free.
 
 The count ranks and never refuses. A run that needs cores is kept
 only off a machine whose room, by its own word, hasn't them free. Of
@@ -7098,8 +7172,8 @@ of what was typed`. `quest` is the quest its session works, by that
 quest's id (`mycelium sprout --quest`), as a worker's sprout names
 one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
-quest ID: load it now, with quest load ID, and make none. If that
-load is refused, say so to FROM in the refusal's own words and do
+hypha ID: extend it now, with hypha extend ID, and make none. If that
+is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,
 and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
@@ -7588,7 +7662,18 @@ above),
 `not_here` (`<folder> isn't a folder here`), `needs_folder` (named
 home: `a session begun in a home folder has none of its repository's
 skills: name the repository's folder`),
-`no_such_place` or `several_places` (naming the first eight). A
+`no_such_place` or `several_places` (naming the first eight). One
+thing its start refuses is answered so too: `no_machine`, where no
+machine of the realm takes it and none is made for it, `why` opening
+`nowhere:` on each machine's reasons and going on `; and no provider
+offers a machine`, `; and no offer would do:` with each offer's, or
+`; <program> couldn't say what it offers:` with why, so a program
+that asked for the cloud tells it from any other refusal and may ask
+again without that need. Only the person's sprout that needs the
+cloud and names no machine is refused so: an agent's, refused
+`nowhere:` with no word of a provider, stays `{"Err": why}`, as
+does whatever else a start refuses, and a node from before 16
+December 2026 says these words so, with no code. A
 sprout that names no folder or place, asked from no repository, its
 words no link to a repository checked out here, is refused nothing:
 it begins as one asked `--in none` does, in a folder of its own on

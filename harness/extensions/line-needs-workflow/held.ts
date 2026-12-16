@@ -10,7 +10,9 @@
  * so no summary of a session's stands between his words and the quest.
  * A line that holds what reads as a secret is kept in no quest's
  * record, typed here or carried in: a record travels to every machine
- * its quest is read on. Nothing here throws: a line that can't be kept leaves the session as
+ * its quest is read on. A carried line's text proves nothing of who
+ * typed it, so the mesh's own word of who sent it is kept beside it.
+ * Nothing here throws: a line that can't be kept leaves the session as
  * it was before lines were kept at all.
  */
 
@@ -26,6 +28,7 @@ import {
 	lineNeedIn,
 	type ReadLine,
 } from "../../lib/mesh/line-need.ts";
+import { shortId } from "../../lib/mesh/message.ts";
 import { holdsSecret } from "./carry.ts";
 
 /** Where a quest's record lies, and who writes there. */
@@ -114,10 +117,35 @@ function needBefore(text: string): string | undefined {
 	return [...before.matchAll(/\[([0-9a-f]{8})\]/g)].at(-1)?.[1];
 }
 
-/** A carried line a message brought, and the need it came by. */
+/**
+ * The message that brought the line with the sum `sha`, as the mesh
+ * keeps it: who sent it and its id. Read from the messages a delivery
+ * carries beside its text (peer/mesh.ts `delivered`), never from the
+ * text, where a sender could write any header it liked before its
+ * frame.
+ */
+function broughtBy(
+	message: unknown,
+	sha: string,
+): { sender: string; need: string } | undefined {
+	if (!isRecord(message) || !isRecord(message.details)) return undefined;
+	const { messages } = message.details;
+	if (!Array.isArray(messages)) return undefined;
+	for (const one of messages) {
+		if (!isRecord(one) || typeof one.text !== "string") continue;
+		if (typeof one.from !== "string" || typeof one.id !== "string") continue;
+		if (!holdsLineNeed(one.text) || lineNeedIn(one.text)?.sha !== sha) continue;
+		return { sender: one.from, need: shortId({ id: one.id }) };
+	}
+	return undefined;
+}
+
+/** A carried line a message brought, the need it came by and who sent it. */
 export interface Carried {
 	readonly line: ReadLine;
 	readonly need: string | undefined;
+	/** Nothing where it came as a start's words, which the mesh sends nobody. */
+	readonly sender: string | undefined;
 }
 
 /**
@@ -128,7 +156,13 @@ export function carriedIn(message: unknown): Carried | undefined {
 	const text = textOf(message);
 	if (text === undefined || !holdsLineNeed(text)) return undefined;
 	const line = lineNeedIn(text);
-	return line === undefined ? undefined : { line, need: needBefore(text) };
+	if (line === undefined) return undefined;
+	const brought = broughtBy(message, line.sha);
+	return {
+		line,
+		need: brought?.need ?? needBefore(text),
+		sender: brought?.sender,
+	};
 }
 
 /** Keep a carried line in the record of the quest whose cell it reached. */
@@ -137,7 +171,7 @@ export function holdCarried(
 	carried: Carried,
 	keeps: Keeps,
 ): boolean {
-	const { line, need } = carried;
+	const { line, need, sender } = carried;
 	const kept = (keeps.now ?? (() => new Date()))().toISOString();
 	return keep(
 		quest,
@@ -148,6 +182,7 @@ export function holdCarried(
 			typedTo: { address: line.address, session: line.session },
 			machine: line.machine,
 			came: { need },
+			...(sender !== undefined && { sentBy: sender }),
 			kept,
 			words: line.words,
 		},

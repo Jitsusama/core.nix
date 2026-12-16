@@ -11,7 +11,7 @@ reader finds the file before reading any.
 - `node/`: the node, one per machine and realm, and all it serves.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
-- `state.rs`: what a node holds in memory for its clients.
+- `state.rs`, `state/`: what a node holds in memory for its clients.
 - `idle_bounds.rs`: seven numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.
@@ -55,6 +55,9 @@ reader finds the file before reading any.
 - `kept.rs`: what a follower keeps of each reading, a line of its
   day and the latest whole, as `balance` and `vita` both do, and the
   days' files past a count of days taken away, as `vita` asks.
+- `unlisted.rs`, `unlisted/`: what a provider rents against what the
+  node's book names, read once an hour: the machines that run on no
+  list, and those held as running that don't.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting

@@ -39,6 +39,19 @@ pub(super) enum Wants {
     /// The log from its first entry, for the talk before the
     /// newest read: on after this entry, where an answer was cut.
     Rest(Option<String>),
+    /// One entry, whole: the one written before this entry, or
+    /// the record's newest where none is named (`one`).
+    One(Option<String>),
+}
+
+impl Wants {
+    /// Whether what is asked for carries the record on, so the
+    /// next ask is for what it gained after that. Its newest and
+    /// what it gains do; the talk before, and one entry said
+    /// again, are older than the newest read.
+    pub(super) fn carries(&self) -> bool {
+        matches!(self, Self::Newest | Self::Gained)
+    }
 }
 
 impl Wire {
@@ -56,6 +69,12 @@ impl Wire {
                 ask["lean"] = json!(true);
                 if let Some(after) = after {
                     ask["after"] = json!(after);
+                }
+            }
+            Wants::One(before) => {
+                ask["last"] = json!(1);
+                if let Some(before) = before {
+                    ask["before"] = json!(before);
                 }
             }
             Wants::Gained => {

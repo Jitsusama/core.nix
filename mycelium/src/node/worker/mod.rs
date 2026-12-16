@@ -277,6 +277,9 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
+        Ok(Asked::Chemosense(asking)) => {
+            hyphae::chemosense::answer(&shared, client, asking, writing).await;
+        }
         Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
@@ -404,6 +407,7 @@ impl<S: Store> Present<'_, S> {
                         Asked::Watch { .. }
                         | Asked::Cells(_)
                         | Asked::Hyphae(_)
+                        | Asked::Chemosense(_)
                         | Asked::Wanted(_)
                         | Asked::Glimpse(_)
                         | Asked::SproutedOwn(_),

@@ -216,6 +216,15 @@ interface Seen {
 	/** Each conversation a screen was told closed, and each told it parks. */
 	readonly screensClosed?: readonly string[];
 	readonly screensParked?: readonly string[];
+	/** The conversation opened asking for no screen of pi's, and the one opened beside it without. */
+	readonly bare?: string;
+	readonly shown?: string;
+	/** The conversations the screens were handed as each opened. */
+	readonly opened?: readonly string[];
+	/** The conversations marked as drawing nothing, read from inside each. */
+	readonly drawNothing?: readonly string[];
+	/** The conversations whose throw, caught by nothing, the engine contained. */
+	readonly contained?: readonly string[];
 	readonly bothIds?: readonly string[];
 	readonly header?: Readonly<Record<string, unknown>>;
 	readonly refused?: string;
@@ -928,6 +937,33 @@ describe("the host's engine", () => {
 			expect(seen.runsOn, "it runs on, idle as it was").toBe("idle");
 			expect(seen.screensParked, "its close is no park").toEqual([]);
 			expect(seen.screensClosed).toEqual([seen.sessionId]);
+		},
+		HOST_LIFE_MS,
+	);
+
+	// 16 December: until then a host with screens gave every conversation
+	// one, so a session meant for a window that is not pi's couldn't run.
+	it(
+		"binds the one conversation asked for with no screen of pi's with no interface, beside one its screens show",
+		async () => {
+			const seen = await step(hostFolder(), "no-screen-beside-screens");
+			expect(seen.opened, "the screens were handed the other alone").toEqual([
+				seen.shown,
+			]);
+			expect(seen.drawNothing, "it alone says what it would draw").toEqual([
+				seen.bare,
+			]);
+			expect(
+				seen.contained,
+				"the engine contains its throw, the screens the other's",
+			).toEqual([seen.bare]);
+			expect(seen.screensClosed, "no screen of its own to close").toEqual([
+				seen.shown,
+			]);
+			expect(
+				seen.ended.map((end) => end.sessionId),
+				"both ended as any conversation does",
+			).toEqual([seen.bare, seen.shown]);
 		},
 		HOST_LIFE_MS,
 	);
