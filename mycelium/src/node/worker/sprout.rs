@@ -53,7 +53,7 @@ pub(super) use asked::{Lane, Sprouting, Told, told};
 use asked::{command, first_words, stood};
 pub(super) use beside::{Asks, EndStarted, Ended, ended, lacking, said_looser};
 use beside::{Begins, begins, fenced_as};
-pub(crate) use ends_with::end_with_its_sprouts;
+pub(crate) use ends_with::{end_asked, end_with_its_sprouts};
 pub(super) use lanes::{Sprouted, tell_own};
 use within::{asks_none, folder_within};
 
