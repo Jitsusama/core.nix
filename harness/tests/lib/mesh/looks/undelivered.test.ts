@@ -127,6 +127,7 @@ describe("what of a quest's landings is undelivered", () => {
 			undeliveredOf(kept(), [holding("kestrel", NOON - 5 * MINUTE)]),
 		).toEqual({
 			landed: 1,
+			machines: { read: ["kestrel"], unknown: [] },
 			notOn: [{ url: pull(4), machines: ["kestrel"], nowhere: true }],
 			unread: 0,
 		});
