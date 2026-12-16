@@ -1052,8 +1052,28 @@ A session merges a change it can undo without asking, and tells the
 person after. So that the telling doesn't rest on the session
 remembering it, every `review_offer merge` is refused, before
 anything merges, unless `person` says in one sentence what changes
-for them; that there is nothing for them to see or try is such a
-sentence. So nothing reaches their important unexplained either.
+for them. So nothing reaches their important unexplained either.
+
+The line is held to one rule (`lib/internal/session/landing-line.ts`),
+since the person reads it in a list of what landed. It opens with
+the act they do or the thing they see, as "Type /harness to read
+which code a session runs" does: one that opens with "Merged",
+"Landed" or "Nothing" is refused, and the refusal names the line that
+passes. Of the 110 lines sessions wrote in the three days to 16
+December 2026, 88 opened with such a word. A change that alters
+nothing the person meets says the one word `nothing`, and its landing
+is kept with no line for them, rather than a line saying there is
+nothing to read.
+
+Whether their machine runs the change yet is the merge's to say, not
+the line's. Once a change has merged, the answer names each machine
+of theirs built from its repository, which the merge has not reached
+and which runs it after its next update
+(`lib/mesh/looks/runs-yet.ts`); the session tells them so beside
+anything they could type or press. Where no node answers, no machine
+is built from the repository, or its host is never asked, the answer
+says it is not known. The node is waited on three seconds and the
+host five for each machine's build, once a build.
 
 What undoes the merge is kept with the landing as `undo`, and
 answered to the session for its closing reply, which says it as

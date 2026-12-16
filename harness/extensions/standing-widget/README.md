@@ -41,7 +41,10 @@ left Landed naming the change before.
   keeps how each change a quest proposed stands on its host
   (`lib/mesh/looks/own-landed.ts`), and the strip reads that record
   each half minute on a clock of its own, so the row moves in a
-  window whose session is doing nothing. A change closed unmerged is
+  window whose session is doing nothing. The changes the quest's
+  sessions proposed on other machines are among them, where those
+  machines wrote them beside the quest's record
+  (`lib/mesh/looks/changes-shared.ts`). A change closed unmerged is
   in neither figure, and one merged beneath another change counts
   as proposed until the change it went into, among the quest's own,
   reaches trunk. What the count doesn't know it says: "last seen
@@ -63,8 +66,9 @@ left Landed naming the change before.
   and that no landing is known to have reached him has what it needs
   not to. It says who the quest's record names as asker, how many
   things the quest holds open as the seal counts them (its plan's
-  unchecked items, the quests under it still live, its open changes
-  and what it has waiting on the person), how many of its own changes
+  unchecked items, the quests under it still live, its open changes,
+  its changes merged and not on a machine of the person's, and what
+  it has waiting on the person), how many of its own changes
   that record says are on trunk since its mission was stated, what
   the quest spent in seven days, the mission, and the questions put
   to the session and unanswered (`lib/mesh/own-record.ts` counts
@@ -517,9 +521,26 @@ A landing is said as reached only against the machines the person
 works at, which are the ones whose node says what they are built
 from: once the build furthest behind holds the merge. Where no node
 answers within three tenths of the reading's two seconds, where no
-machine says its build, or where one of them has no kept point for
-the landing's trunk, it reads "not known as reached", never "not
-reached". The point a build holds is asked of the change's host
+machine says its build, or where the host has given no answer yet of
+one machine's build on the landing's trunk, it reads "not known as
+reached", never "not reached". A machine built from a commit the
+landing's repository doesn't hold can't be placed on that trunk: it
+is left out of the deciding, and the landings' line names it, as
+"Reach is read on kestrel; not known on tern.", so "reached" is
+never read as true of a machine that was left out. At most three
+machines are named a side, each held to a machine's shape and 32
+letters; the rest are counted. A change merged and not on a machine
+whose point could be read is also one of the open things, counted by
+the seal's own function from the points kept here, so the count can
+trail the seal, which asks the host, by one reading.
+
+The block holds to 800 letters, its header counted, cut from the
+bottom past that: the waits, then askers' addresses and machines'
+names to their counts. That bound is not raised again by adding: the
+next sentence wanted in the block takes the place of one that is
+there, or goes in a tool's answer of its own.
+
+The point a build holds is asked of the change's host
 after the reading, without the call waiting, and kept, so the first
 reading on a machine that keeps none says not known and the next one
 says what was found. A merge that a later merge undid still reads as

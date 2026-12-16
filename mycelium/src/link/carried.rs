@@ -44,7 +44,7 @@ use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::JoinSet;
 
 pub(super) use self::again::Left;
-use self::again::{ASKED_AGAIN_AFTER, Refused, asked_again_after, refused};
+use self::again::{ASKED_AGAIN_AFTER, DROPPED, Refused, asked_again_after, refused};
 use super::hyphae::reader::QuestAsk;
 use super::starts::{Ask, Asked, Asks, Homing, Reaching};
 use crate::lend::{BACKLOG, Hands, Lend, Lent};
@@ -62,15 +62,6 @@ mod unread;
 use readers::Readers;
 pub use said::{Carries, Newer};
 use says::carries;
-
-/// What a link answers its node for an ask the other machine never
-/// answered, its connection there having ended first.
-///
-/// These words are wire: the node that reads them may be another
-/// build than the link that says them, and tells a take or a carry
-/// that may have been asked from one refused by them alone, so they
-/// change only with a word both read.
-const DROPPED: &str = "the link dropped before it answered";
 
 /// How long a link waits for its node to answer that it carries the
 /// link's asks, before it hangs up and asks again: a node that took the
@@ -202,6 +193,7 @@ enum Carried {
     },
     Lend(Lend),
     Hypha(QuestAsk),
+    Chemosense(super::asks::chemosense::Sought),
     Senses {
         source: String,
         units: Vec<String>,
@@ -284,6 +276,7 @@ impl Carried {
                 after,
                 fences,
             },
+            Asked::Chemosense(sought) => Self::Chemosense(sought),
             Asked::Take(take) => Self::Take {
                 take,
                 passed: false,
@@ -331,6 +324,7 @@ impl Carried {
             },
             Self::End { held, by } => Asked::End { held, by },
             Self::Hypha(asked) => asked.into(),
+            Self::Chemosense(sought) => Asked::Chemosense(sought),
             Self::Senses {
                 source,
                 units,

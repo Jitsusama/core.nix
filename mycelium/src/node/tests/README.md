@@ -2016,8 +2016,11 @@ areas sharing one would hide one from a reader:
   step and what that is, its footer, what it has used, the lines it
   pins and when it was written) lists no hold and is passed on to
   each watch as a whole judgement would make it, a session on
-  another machine too, the hold found of it kept. Any other word
-  moved, and a session come or ended, judges whole. Words passed on
+  another machine too, the hold found of it kept. So is one that
+  moves a word no judgement reads, as its machine's load, the jobs
+  it waits on or a word no harness says yet. A word a judgement
+  reads moved, one a link wrote among them, and a session come or
+  ended, judge whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
   A judgement lists what is held once, and not at all while the
   folder of holds stands as it was listed. A word only a session's own
