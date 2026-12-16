@@ -386,7 +386,7 @@ no address and this one no login: an author is one receptor's alone
 to say, and nothing that keeps an author need keep which said it.
 
 GitHub's receptor may say how a change came to ask the person's
-review, from 15 December 2026, as `--asked OWNER/NAME#N=directly`,
+review, as `--asked OWNER/NAME#N=directly`,
 asked of the person's own login, or `--asked
 OWNER/NAME#N=through:ORG/SLUG`, asked of a team the person is in
 and not of the login, since it says `directly` where both are asked,
@@ -502,8 +502,9 @@ cell hears it once more each 30 days while it stands.
 
 Which cell owns a change is its quest's word, never a session's: the
 quest's README names the change as a `github-pr` alias, exactly
-`owner/name#N` and never by prefix, and lists the session as `active`,
-and the quest's `realm` is the node's. A call is owned the same way, by
+`owner/name#N` and never by prefix, the quest lists the session as
+`active`, as the next paragraph says, and the quest's `realm` is the
+node's. A call is owned the same way, by
 a `calendar-event` alias naming its event's id exactly, and a claim of
 one kind never draws an item of the other. A claim is a notice and
 grants no read: the cell hears that a summary is written, and of which
@@ -530,6 +531,26 @@ quest's README, and every 30 seconds. An items file that is there but
 can't be trusted (a link, too large, another realm's or source's, or
 malformed) leaves that source's feeding as it stood, rather than
 reading as no items.
+
+A quest lists a session as `active` in one of two places, each read
+as this machine holds the quest's record. Its README's `sessions`
+lists it so. Or the session's own machine does, in the file it keeps
+beside the README, `attachments/sessions-from-<machine>.json`, whose
+`sessions` lists it with `status` `active`: a worker machine writes
+that file in the README's place, since a README two machines wrote
+is kept apart, and the quest's share carries it with the record. Only
+the file named for the machine a session's presence says it runs on
+speaks for that session, so a machine a quest is shared with lists
+its own sessions and no other's. A session the README lists that its
+own machine's file names under `gone` is listed no more. The file is
+read never through a link, to 64 KiB, 500 entries of each list and
+the 64 machines' files of a quest that are least by name; one that
+is no JSON lists nobody, and one past its length lists nobody and is
+said in the node's log once, by its name and size. One reading serves
+a claim and a desk's cell alike. No watch hears such a file change,
+so it is read when its quest next is, within five minutes. A node
+from before this reads the README alone, so it finds a session on a
+worker machine listed by nothing.
 
 A fed cell hears an `fyi` from `<source>@<machine>`, as a signal is
 said, but to the cell alone (`@ADDRESS`, held as `peer.<address>`),
@@ -575,8 +596,8 @@ cell whose quest claims the change is fed it whichever way it was
 asked. A change no desk holds is fed to nobody. The desk's cells are
 each session, of this machine or of another the node holds as in
 reach, running and not ended or out of reach, that says it works on
-the desk's quest and that the quest's README, as this machine holds
-it, lists as `active`, the README's `realm` the node's. So a desk
+the desk's quest and that the quest, as this machine holds its
+record, lists as `active`, the README's `realm` the node's. So a desk
 whose quest has no README on this machine has no cell, wherever one
 runs. A cell on this machine is fed as a claimant is. One on another
 machine is said the question that starts its turn and nothing else,
@@ -1352,7 +1373,7 @@ table of what speaks is where it is none or is longer.
 `fenced` or `unfenced` names it or one above it.
 
 A source may say `stays` beside its `units` and `fields`, a list of 1
-to 16 words, none twice (from 16 December 2026):
+to 16 words, none twice:
 
 ```json
 {"unfenced": ["typed/kestrel"],

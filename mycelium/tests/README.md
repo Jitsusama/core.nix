@@ -84,7 +84,10 @@ reader.
   a launcher's hello and its one-act carry and running no step,
   printing a `find` line and then the node's answer, or a `find` line
   that failed with the node's refusal; and an ordered carry to that
-  machine, or the person's to another, asking no such carry
+  machine, or the person's to another, asking no such carry. One
+  said with a reason asks its node where the quest's sessions run on
+  another machine, or on this one with no session running the
+  command, and runs its own steps where a session runs it
 - `calls.md`: each call the sources name in backticks, by its shape,
   with the case that runs it from where its words are said, or
   `unrun` and the keeper who owes that case, held to the sources by
@@ -846,8 +849,8 @@ reader.
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
   ended and all it showed there, that `helped.rs`,
-  `receptors_listed.rs`, `refused.rs`, `sprouted_drawn.rs` and
-  `tabled.rs` share
+  `hyphae_listed.rs`, `receptors_listed.rs`, `refused.rs`,
+  `sprouted_drawn.rs` and `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
@@ -913,8 +916,10 @@ reader.
   same drawn for a person, whether it is well on its first line and
   only the webs holding what is wrong named under the rows
 - `vita_kept.rs`: `mycelium vita --follow` keeping each count a line
-  of its day and the latest whole, with how long it took to count
-  and what the node served before it; `--kept` saying the count the
+  of its day and the latest whole, with how long it took to count,
+  what the node served before it and how many kept minutes running
+  each wrong has stood, a minute with no count adding none and
+  ending none; `--kept` saying the count the
   node serves, and that it serves none; and `--day` counting a day
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last

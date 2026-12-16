@@ -24,6 +24,8 @@
 //! - `sources`: each source followed on its own thread, heard in one loop.
 //! - `makings`: what making the rows takes of its thread, said each hour.
 //! - `floor`: the least time between makings that only the fleet asks.
+//! - `turns`: what each turn heard and what called for each making,
+//!   said for every minute the loop took a hundredth of its thread.
 //! - `acts`: a session's acts, done by asking the node as the shell asks.
 //! - `sprout`: Start New Work, asked of the node as the shell asks.
 //! - `places`: where Start New Work can begin, as the node lists them.
@@ -202,6 +204,7 @@ pub mod tally;
 pub mod tell;
 pub mod traffic;
 pub mod tree;
+pub mod turns;
 pub mod typed;
 pub mod unjoined;
 pub mod wants;

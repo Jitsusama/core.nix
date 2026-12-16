@@ -18,7 +18,7 @@ fn desk_afar() -> Machine {
 }
 
 /// The node's question to the desk's cell on `osprey`, in `words`.
-fn asks_afar(words: String) -> Line {
+pub(super) fn asks_afar(words: String) -> Line {
     line("mycelium@skiff", "@DESK04", "question", words)
 }
 

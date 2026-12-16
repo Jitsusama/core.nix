@@ -27,6 +27,7 @@ import {
 	BEGINS_CARRIED_ENV,
 	type BeginsCarried,
 	KEEPS_SESSIONS_ENV,
+	LAUNCHER_UNSAID,
 	roomStartReads,
 	startMisses,
 } from "../../lib/internal/reload/laid.ts";
@@ -90,6 +91,7 @@ import {
 } from "../../lib/internal/session/park-window.ts";
 import { exitWith } from "../../lib/internal/session/parked-exit.ts";
 import { askQuit } from "../../lib/internal/session/quit-asker.ts";
+import { NAMING_TAKEN_BACK } from "../../lib/internal/session/record-named.ts";
 import {
 	restartCarried,
 	startsAgainOn,
@@ -102,6 +104,10 @@ import {
 	onTurnEnd,
 	type TurnOver,
 } from "../../lib/internal/session/turn-end.ts";
+import {
+	keptWhileHeld,
+	wakeAstray,
+} from "../../lib/internal/session/worker-clock.ts";
 import {
 	isCarriedShell,
 	withinWatch,
@@ -128,7 +134,6 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
-import { keptWhileHeld, wakeAstray } from "./worker-clock.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -294,8 +299,7 @@ export const OWES_PARK =
  * conversation across a start (`PI_ROOM_KEEPS_SESSIONS`): the reload
  * path refuses the same naming there for the same reason.
  */
-export const ROOM_KEEPS_NONE =
-	"its room keeps no conversation across a start, so a wake would open an empty one";
+export const ROOM_KEEPS_NONE = `${LAUNCHER_UNSAID}, so a wake would open an empty one`;
 
 /** How long a quit waits on its room's node to end a hold it marked. */
 const QUIT_ENDS_WITHIN_MS = 2_000;
@@ -895,6 +899,9 @@ export function watch(
 			});
 		} catch (error) {
 			parked = false;
+			// What its node named for the park was taken back, and with it the
+			// command that carries this session's record on, to be named again.
+			bus.emit(NAMING_TAKEN_BACK, { session });
 			// A watch stopped meanwhile says nothing more of this session.
 			if (stopped) return;
 			// Held as any failed park is, so the clock asks its node again

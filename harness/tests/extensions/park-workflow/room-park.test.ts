@@ -40,6 +40,7 @@ import {
 	type RestartAsk,
 	readParked,
 } from "../../../lib/internal/session/park.ts";
+import { NAMING_TAKEN_BACK } from "../../../lib/internal/session/record-named.ts";
 import { CALL_VARIABLE } from "../../../lib/internal/shell/reap.ts";
 import type { keepOwnHold } from "../../../lib/mesh/own-hold.ts";
 import { quietFor, until } from "../../support/until.ts";
@@ -195,6 +196,8 @@ describe("a room's seat parking as its person asks", () => {
 		};
 		const undone: unknown[] = [];
 		events.on(PARK_UNDONE, (data) => undone.push(data));
+		const takenBack: unknown[] = [];
+		events.on(NAMING_TAKEN_BACK, (data) => takenBack.push(data));
 		const watched = watching();
 
 		expect(ask()).toEqual({ session: SESSION, parked: true });
@@ -202,6 +205,9 @@ describe("a room's seat parking as its person asks", () => {
 
 		// It said nothing as parked, so there is nothing to take back.
 		expect(undone).toEqual([]);
+		// What its node named for the park went, and with it the command
+		// that carries its record on, which is named again on hearing so.
+		expect(takenBack).toEqual([{ session: SESSION }]);
 
 		expect(said).toEqual([
 			"It wasn't parked, and goes on here: its hold here couldn't be marked parked: mycelium said (exit 1): this process runs in no hold here.",
@@ -623,7 +629,9 @@ describe("a room's seat parking as its person asks", () => {
 	it("refuses on a room that keeps no conversation across a start, which a wake would open empty", () => {
 		watching({ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET });
 
-		expect(ask().why).toBe(ROOM_KEEPS_NONE);
+		expect(ask().why).toBe(
+			"this machine's launcher did not say, as this session began, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
 		expect(ask(true)).toEqual({
 			session: SESSION,
 			check: true,
