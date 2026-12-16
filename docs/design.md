@@ -3954,6 +3954,67 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **A conversation knocks once while its letter lies unread**
+  (2026-12-16). Two people writing direct messages in runs made ten
+  knocks in eighteen minutes on Joel's laptop that afternoon, twelve
+  from one of them in ninety minutes. He had said the sound is the
+  only way he notices, and also that his computer dings at him
+  instead of bringing him to what he needs to interact with, and that
+  multiples of one thing stall him. A conversation already had one
+  card and one letter however many messages came; it now has one
+  knock as well. The notices daemon keeps when a knock last sounded
+  for a conversation (`knockedAt`), and a notice that takes the
+  place of one still unread carries the mark, a post that isn't to
+  him too. One judged to knock within half an hour of that knock
+  makes no sound: it's to him all the same, its kind and its card
+  unchanged, and it lies for him from its own coming, so his letter
+  is laid as it was before. Only the shell's word marks a
+  conversation, an ask of the daemon naming the notices a knock
+  sounded for (`knocked`), never the daemon's own judging: the
+  shell holds a knock while his screen is locked, he's marked away,
+  his keys have been still an hour, inside another knock's two
+  seconds or while a call is on, and one held is never knocked
+  later, so a conversation marked as it was judged would have stayed
+  silent after a knock nobody heard. Until the shell sends that ask
+  nothing is marked and every message knocks as before. Once he
+  reads the conversation's notice, here or in its program, or puts
+  its card away, the mark goes and the next message knocks anew. The
+  mark lapses after half an hour, so the first message past it
+  knocks again: a read the daemon is never told of, as of a thread's
+  reply or a group's message read in the program, would else leave a
+  conversation silent for days, and a run left unread that long is
+  worth a knock. The first of a conversation always knocks, as does
+  one after notices were held for none of the run before it, and a
+  thread he follows that only lay knocks at the first message to
+  him. A critical notice always knocks; his safe word's stop is no
+  chat program's, sounds by a mark of its own in the shell, and is
+  untouched. An answer from the program's daemon that makes one to
+  him after the fact goes by the same rule, and one that already
+  knocks, or that the rule kept quiet, isn't raised again by an
+  answer saying it's to him, its own or that of one whose place it
+  took. The journal says each notice kept quiet so, by its number
+  and the minutes since its conversation knocked, and each let
+  knock because the half hour had passed, so a day's shows how long
+  letters lay while messages came in silence and how many knocks
+  the lapse cost. A mark of its own, rather than reading it off
+  whether the open notice chimes or stands for another: a reply that
+  lay with no sound stands for itself too, and by that reading the
+  first mention after it would have been silent. Only a chat
+  program's notice in a shape the daemon knows, a direct message's
+  or a channel's, is of a conversation: a meeting's start is held to
+  one knock by the minutes since, as before, since yesterday's
+  notice of a meeting lies unread under today's of the same name,
+  and two notices of a shape not known under one title may be
+  unrelated. Known wrong: a conversation is its program and its
+  notice's title, so in a channel, or a group's direct message, a
+  second person is silent while the first's lies unread, and so are
+  two people who go by one name; read is what the daemon is told,
+  so one he read on his phone knocks again only once the program's
+  daemon says so, a round later, or the half hour is up; sounded is
+  that the shell started its player, not that a speaker played; and
+  until the shell says a call held a knock, one a call swallowed
+  would be said as sounded, which is why the shell's ask lands with
+  its one knock at a call's end and not before.
 - **The knock's line says what it's for, and what knocks is held by
   a check** (2026-12-16, mending what the reviews of the meeting's
   knock and of the ask for quiet channels left for the shell). The
