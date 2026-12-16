@@ -93,6 +93,7 @@ impl<S: Store> Shared<S> {
         // is made.
         self.sensing.tied.said_by_lanes();
         self.tie_fed(&receptor, &found.fed, now);
+        self.keep_fed().await;
         if let Some(line) = unrested {
             said!("{line}");
         }
