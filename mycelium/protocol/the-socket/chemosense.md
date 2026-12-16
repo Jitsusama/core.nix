@@ -112,8 +112,27 @@ log says who asked, how many words and how many rows were answered,
 once a minute for the same line, and never a word that was asked or
 answered.
 
-Known wrong: no link carries the ask yet, and the worker socket
-answers none, so a node answers only a client of its own socket and
-only of its own machine. The frame a link carries it in, who is
+A session on a worker machine has no node socket to ask, so it asks
+the same line of the worker socket
+([The Worker Socket](the-worker-socket.md#the-worker-socket)), as the
+first and only ask of a connection of its own, and is answered the
+same letters: this node's own machine's records, under its name. Who
+asks is no word of the ask's. It is judged as a read of the quests is
+there, by the hold the kernel's word names and the fence this node
+said it started that hold in, before the ask's bounds or the store are
+looked at. A hold that reads the realm is answered, and a strict hold,
+which reads strangers' text, is answered none, in the words it is
+refused a quest's document in: a passage is a quest's own text. An ask
+after a presence is refused, and nothing asked so starts, ends or
+steers anything. A hold is answered 12 asks in any minute, counted by
+the hold the node proved and never by a word of the ask, and one more
+is refused `this node answers one asker 12 chemosenses a minute, and
+this is one more; ask again in N s`; an ask refused for anything isn't
+counted. The node's own socket counts none: its clients are the
+person's own programs.
+
+Known wrong: no link carries the ask yet, so a node answers only of
+its own machine, and a session on a worker machine is told nothing of
+the records its maker holds. The frame a link carries it in, who is
 answered over it and the bounds the asking node holds every answer to
 come with that frame.
