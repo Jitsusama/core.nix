@@ -24,6 +24,8 @@ mod declares;
 mod hardware;
 mod keeps_unattended;
 mod kept_as_said;
+#[cfg(test)]
+mod kept_for;
 mod kit;
 mod known_here;
 mod made_by;
@@ -34,6 +36,8 @@ mod runs_beside;
 mod sources;
 mod stopped;
 mod stops_and_starts;
+#[cfg(all(test, target_os = "linux"))]
+mod sys_class;
 mod talked;
 mod work_disk;
 pub use attended::Attended;
@@ -1793,6 +1797,7 @@ mod linux {
     }
 
     /// A power supply, as the kernel says it in its folder's files.
+    #[derive(Clone)]
     pub(super) struct Supply {
         /// `Mains`, `USB`, `Battery` and the like.
         pub(super) kind: String,
