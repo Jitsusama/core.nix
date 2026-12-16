@@ -734,7 +734,11 @@ reader.
   to begin with none only where no checkout here fetches from it;
   and a place nothing here names refused by the command itself, its
   node asked nothing, in words that end on the name to pick or on
-  there being none near, and that name no call
+  there being none near, and that name no call; and a name for its
+  start sent to the node's own socket, none where it names none, a
+  node from before the name asked once more under none with the
+  command saying so, and one refusing for anything else, or
+  answering nothing, asked once
 - `sprouted_quest.rs`: `mycelium sprout --quest`, which names the
   quest a sprouted session works. Said to the node's own socket and
   to a worker socket, below its hold and on a room beside, and by a
