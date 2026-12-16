@@ -1,7 +1,7 @@
 /**
- * The quest's own record of a tree an arrival laid on this machine:
- * written from the record the quest keeps of it for the machine it
- * left, only where it keeps one, and never twice.
+ * The quest's own record of the trees an arrival brought to this
+ * machine: written as adopted from the record the quest keeps of each
+ * for the machine it left, only where it keeps one, and never twice.
  */
 
 import {
@@ -33,10 +33,14 @@ function questListing(trees: readonly QuestTree[]): string {
 	return join(quests, QUEST);
 }
 
+/** The README of the quest at `dir`, as it reads now. */
+function readmeOf(dir: string): string {
+	return readFileSync(join(dir, "README.md"), "utf8");
+}
+
 /** The trees `dir`'s README lists now. */
 function listed(dir: string): readonly QuestTree[] {
-	const readme = readFileSync(join(dir, "README.md"), "utf8");
-	return parseQuestFrontMatter(readme)?.frontMatter.trees ?? [];
+	return parseQuestFrontMatter(readmeOf(dir))?.frontMatter.trees ?? [];
 }
 
 /** A folder made as a tree an arrival laid stands. */
@@ -46,8 +50,11 @@ function laidAt(...parts: string[]): string {
 	return path;
 }
 
-describe("the quest's record of a tree an arrival laid here", () => {
-	it("lists it for this machine from the record of the machine it left, on the branch it arrived on", () => {
+/** `path` as an arrival says it came, on the branch every case carries. */
+const came = (path: string) => ({ path, branch: "topic" });
+
+describe("the quest's record of a tree an arrival brought here", () => {
+	it("lists it for this machine as adopted, from the record of the machine it left, on the branch it arrived on", () => {
 		const path = laidAt("trees", "w-app");
 		const left: QuestTree = {
 			path,
@@ -59,7 +66,7 @@ describe("the quest's record of a tree an arrival laid here", () => {
 		};
 		const dir = questListing([left]);
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("listed");
+		expect(listArrived(dir, [came(path)])).toEqual({ listed: [path] });
 
 		expect(listed(dir)).toEqual([
 			left,
@@ -67,10 +74,40 @@ describe("the quest's record of a tree an arrival laid here", () => {
 				path,
 				providerId: "room-world-tree",
 				branch: "topic",
-				origin: "scaffolded",
+				origin: "adopted",
 				zones: ["//areas/app"],
 				host: hostname(),
 			},
+		]);
+	});
+
+	it("adds no alias for the branch it arrived on, which is a done file's word", () => {
+		const path = laidAt("trees", "w-app");
+		const dir = questListing([{ path, providerId: "p", host: "kestrel" }]);
+
+		listArrived(dir, [came(path)]);
+
+		expect(parseQuestFrontMatter(readmeOf(dir))?.frontMatter.aliases).toEqual(
+			[],
+		);
+	});
+
+	it("lists every tree that came in one write, each from its own record", () => {
+		const app = laidAt("trees", "w-app");
+		const lib = laidAt("trees", "w-lib");
+		const none = laidAt("trees", "w-none");
+		const dir = questListing([
+			{ path: app, providerId: "a", host: "kestrel" },
+			{ path: lib, providerId: "b", host: "osprey" },
+		]);
+
+		expect(listArrived(dir, [came(app), came(none), came(lib)])).toEqual({
+			listed: [app, lib],
+		});
+
+		expect(listed(dir).slice(2)).toMatchObject([
+			{ path: app, providerId: "a", host: hostname() },
+			{ path: lib, providerId: "b", host: hostname() },
 		]);
 	});
 
@@ -86,12 +123,13 @@ describe("the quest's record of a tree an arrival laid here", () => {
 			},
 		]);
 
-		expect(listArrived(dir, { path, branch: "topic" }, home)).toBe("listed");
+		expect(listArrived(dir, [came(path)], home)).toEqual({ listed: [path] });
 
 		expect(listed(dir).at(-1)).toEqual({
 			path,
 			providerId: "git-worktree",
 			branch: "topic",
+			origin: "adopted",
 			host: hostname(),
 		});
 	});
@@ -104,9 +142,18 @@ describe("the quest's record of a tree an arrival laid here", () => {
 			{ path: named, providerId: "world-dev-tree", host: "osprey" },
 		]);
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("listed");
+		expect(listArrived(dir, [came(path)])).toEqual({ listed: [named] });
 
 		expect(listed(dir).at(-1)).toMatchObject({ path: named, host: hostname() });
+	});
+
+	it("takes no other folder within a listed one for it", () => {
+		const named = laidAt("trees", "w-app");
+		const within = join(named, "lib");
+		mkdirSync(within);
+		const dir = questListing([{ path: named, providerId: "p", host: "tern" }]);
+
+		expect(listArrived(dir, [came(within)])).toEqual({ listed: [] });
 	});
 
 	it("knows a tree named through a link by where it really stands", () => {
@@ -117,81 +164,123 @@ describe("the quest's record of a tree an arrival laid here", () => {
 			{ path: stands, providerId: "p", host: "kestrel" },
 		]);
 
-		const laid = { path: join(named, "w-app"), branch: "topic" };
-		expect(listArrived(dir, laid)).toBe("listed");
+		expect(listArrived(dir, [came(join(named, "w-app"))])).toEqual({
+			listed: [stands],
+		});
+	});
 
-		expect(listed(dir).at(-1)).toMatchObject({ path: stands });
+	it("knows a tree the quest lists by its name under another machine's home, by the name it has under this one's", () => {
+		// A room's home leads into its shared trees through a link, and a
+		// record may spell the tree by the name under home.
+		const home = laidAt("home", "worker");
+		const stands = laidAt("shared", "w-app");
+		mkdirSync(join(home, "world"));
+		symlinkSync(stands, join(home, "world", "w-app"));
+		const dir = questListing([
+			{ path: "/home/skiff/world/w-app", providerId: "p", host: "skiff" },
+		]);
+		const named = join(home, "world", "w-app");
+
+		expect(listArrived(dir, [came(named)], home)).toEqual({ listed: [named] });
 	});
 
 	it("takes the last the quest lists where it names the tree on several machines", () => {
 		const path = laidAt("trees", "w-app");
 		const dir = questListing([
-			{ path, providerId: "first", origin: "adopted", host: "kestrel" },
-			{ path, providerId: "second", origin: "scaffolded", host: "osprey" },
+			{ path, providerId: "first", zones: ["//a"], host: "kestrel" },
+			{ path, providerId: "second", zones: ["//b"], host: "osprey" },
 		]);
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("listed");
+		listArrived(dir, [came(path)]);
 
 		expect(listed(dir).at(-1)).toMatchObject({
 			providerId: "second",
-			origin: "scaffolded",
+			zones: ["//b"],
 			host: hostname(),
 		});
 	});
 
-	it("keeps the repository the record names only where it is on this machine", () => {
-		const path = laidAt("trees", "w-app");
+	it("names the repository the record names only where it stands on this machine, within this one's home where it lay within another's", () => {
+		const home = laidAt("home", "worker");
+		const app = laidAt("trees", "w-app");
 		const other = laidAt("trees", "w-other");
+		const within = laidAt("trees", "w-within");
 		const repoRoot = laidAt("world.git");
+		mkdirSync(join(home, "src", "repo.git"), { recursive: true });
 		const dir = questListing([
-			{ path, providerId: "p", repoRoot, host: "kestrel" },
+			{ path: app, providerId: "p", repoRoot, host: "kestrel" },
 			{
 				path: other,
 				providerId: "p",
 				repoRoot: "/nowhere/x.git",
 				host: "tern",
 			},
+			{
+				path: within,
+				providerId: "p",
+				repoRoot: "/Users/skiff/src/repo.git",
+				host: "skiff",
+			},
 		]);
 
-		listArrived(dir, { path, branch: "topic" });
-		listArrived(dir, { path: other, branch: "topic" });
+		listArrived(dir, [came(app), came(other), came(within)], home);
 
-		const [, , here, elsewhere] = listed(dir);
+		const [here, elsewhere, inHome] = listed(dir).slice(3);
 		expect(here?.repoRoot).toBe(repoRoot);
 		expect(elsewhere?.repoRoot, "a repository not here").toBeUndefined();
+		expect(inHome?.repoRoot).toBe(join(home, "src", "repo.git"));
 	});
 
 	it("writes nothing for a tree the quest lists on no machine", () => {
 		const dir = questListing([
 			{ path: "/elsewhere/other", providerId: "p", host: "kestrel" },
 		]);
-		const before = readFileSync(join(dir, "README.md"), "utf8");
+		const before = readmeOf(dir);
 
 		const path = laidAt("trees", "w-app");
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("none");
+		expect(listArrived(dir, [came(path)])).toEqual({ listed: [] });
 
-		expect(readFileSync(join(dir, "README.md"), "utf8")).toBe(before);
+		expect(readmeOf(dir)).toBe(before);
 	});
 
-	it("writes nothing for a tree the quest lists on this machine already", () => {
-		const path = laidAt("trees", "w-app");
+	it("writes nothing from a record that names no machine, whose folder isn't here", () => {
 		const dir = questListing([
-			{ path, providerId: "p", host: "kestrel" },
-			{ path, providerId: "p", branch: "kept", host: hostname() },
+			{ path: "/Users/skiff/src/app", providerId: "p" },
 		]);
-		const before = readFileSync(join(dir, "README.md"), "utf8");
+		const before = readmeOf(dir);
+		const home = laidAt("home", "worker");
+		const path = join(home, "src", "app");
+		mkdirSync(path, { recursive: true });
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("none");
+		expect(listArrived(dir, [came(path)], home)).toEqual({ listed: [] });
 
-		expect(readFileSync(join(dir, "README.md"), "utf8")).toBe(before);
+		expect(readmeOf(dir)).toBe(before);
 	});
 
-	it("lists a tree once, however often it arrives", () => {
+	it("writes nothing for a tree the quest lists on this machine already, under the folder it names", () => {
+		const named = laidAt("trees", "w-app");
+		mkdirSync(join(named, "src"));
+		const dir = questListing([
+			{ path: named, providerId: "p", host: "kestrel" },
+			{ path: named, providerId: "p", branch: "kept", host: hostname() },
+		]);
+		const before = readmeOf(dir);
+
+		expect(listArrived(dir, [came(join(named, "src"))])).toEqual({
+			listed: [],
+		});
+
+		expect(readmeOf(dir)).toBe(before);
+	});
+
+	it("lists a tree once, however often it arrives or is named", () => {
 		const path = laidAt("trees", "w-app");
 		const dir = questListing([{ path, providerId: "p", host: "kestrel" }]);
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("listed");
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("none");
+		expect(listArrived(dir, [came(path), came(path)])).toEqual({
+			listed: [path],
+		});
+		expect(listArrived(dir, [came(path)])).toEqual({ listed: [] });
 
 		expect(listed(dir)).toHaveLength(2);
 	});
@@ -200,34 +289,40 @@ describe("the quest's record of a tree an arrival laid here", () => {
 		const dir = join(folder(made, "quests"), QUEST);
 		const path = laidAt("trees", "w-app");
 
-		expect(listArrived(dir, { path, branch: "topic" })).toBe("none");
+		expect(listArrived(dir, [came(path)])).toEqual({ listed: [] });
 
 		expect(existsSync(dir), "the quest's folder").toBe(false);
 	});
 
-	it("says why where its quest's README is there and reads as no quest's", () => {
+	it("says why, of every tree that came, where its quest's README is there and reads as no quest's", () => {
 		const path = laidAt("trees", "w-app");
 		const dir = questListing([{ path, providerId: "p", host: "kestrel" }]);
 		writeFileSync(join(dir, "README.md"), "# No front matter\n");
 
-		expect(listArrived(dir, { path, branch: "topic" })).toEqual({
-			unlisted: expect.any(String),
+		expect(listArrived(dir, [came(path), came("/other")])).toEqual({
+			listed: [],
+			unlisted: { why: expect.any(String), of: [path, "/other"] },
 		});
 	});
 
-	it("says why where the record can't be written", () => {
-		const path = laidAt("trees", "w-app");
-		const dir = questListing([{ path, providerId: "p", host: "kestrel" }]);
-		chmodSync(join(dir, "README.md"), 0o444);
-		chmodSync(dir, 0o555);
+	// Root writes through a folder's mode, so the write would go through.
+	it.skipIf(process.getuid?.() === 0)(
+		"says why, of every tree that came, where the quest's folder can't be written and so its record isn't read",
+		() => {
+			const path = laidAt("trees", "w-app");
+			const dir = questListing([{ path, providerId: "p", host: "kestrel" }]);
+			chmodSync(join(dir, "README.md"), 0o444);
+			chmodSync(dir, 0o555);
 
-		try {
-			expect(listArrived(dir, { path, branch: "topic" })).toEqual({
-				unlisted: expect.any(String),
-			});
-		} finally {
-			chmodSync(dir, 0o755);
-		}
-		expect(listed(dir)).toHaveLength(1);
-	});
+			try {
+				expect(listArrived(dir, [came(path), came("/other")])).toEqual({
+					listed: [],
+					unlisted: { why: expect.any(String), of: [path, "/other"] },
+				});
+			} finally {
+				chmodSync(dir, 0o755);
+			}
+			expect(listed(dir)).toHaveLength(1);
+		},
+	);
 });

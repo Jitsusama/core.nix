@@ -192,7 +192,7 @@ describe("what the machine hands an arrival on a room", () => {
 
 	it("lists the tree that came in its quest's record for this machine, where the quest lists it on the machine it left", async () => {
 		const quests = folder(made, "quests");
-		const { tree, arrives, warned } = await returning(undefined, quests);
+		const { tree, arrives, warned, here } = await returning(undefined, quests);
 		// World names the folder its checkout's `src` stands in.
 		const named = dirname(tree);
 		listsAs({ quests }, QUEST, [
@@ -206,15 +206,68 @@ describe("what the machine hands an arrival on a room", () => {
 			path: named,
 			providerId: "room-world-tree",
 			branch: "topic",
+			origin: "adopted",
 			host: hostname(),
 		});
+		expect(here.laid(), "what its record keeps").toEqual({ listed: [named] });
 		expect(warned).toEqual([]);
 	});
 
-	it("lists no tree it refused, and warns of one whose quest's record it couldn't read", () => {
+	it("lists once, as it first says which sessions stand here, the trees that came and the records name the session on", () => {
+		const quests = folder(made, "quests");
+		const [came, refused, unheld, late] = ["a", "b", "c", "d"].map((name) =>
+			folder(made, name),
+		);
+		listsAs(
+			{ quests },
+			QUEST,
+			[came, refused, unheld, late].map((path) => ({
+				path: path ?? "",
+				providerId: "p",
+				host: "kestrel",
+			})),
+		);
+		const here = arrivingHere({
+			session: SESSION,
+			quest: join(quests, QUEST),
+			registry: folder(made, "registry"),
+			steers: folder(made, "steer"),
+			records: join(folder(made, "records"), "cut"),
+			room: undefined,
+			say: () => {},
+			warn: () => {},
+		});
+		const line = (path: string | undefined) =>
+			({ kind: "tree", path: path ?? "", branch: "topic" }) as const;
+		const listedHere = () =>
+			listedIn(quests)
+				.filter(({ host }) => host === hostname())
+				.map(({ path }) => path);
+
+		here.arriving.say({ ...line(came), did: "cloned" });
+		here.arriving.say({ ...line(refused), did: "refused", why: "In the way." });
+		here.arriving.say({
+			...line(unheld),
+			did: "fetched",
+			unheld: "Stood here.",
+		});
+		expect(listedHere(), "before the sessions are said").toEqual([]);
+
+		here.arriving.say({ kind: "sessions", sessions: [] });
+		expect(listedHere(), "as the sessions are said").toEqual([came]);
+		expect(here.laid()).toEqual({ listed: [came] });
+
+		here.arriving.say({ ...line(late), did: "cloned" });
+		here.arriving.say({ kind: "sessions", sessions: [] });
+		expect(listedHere(), "as they are said again").toEqual([came]);
+	});
+
+	it("warns of the trees whose quest's record it couldn't read, and keeps them for its record", () => {
 		const quests = folder(made, "quests");
 		const path = folder(made, "tree");
 		listsAs({ quests }, QUEST, [{ path, providerId: "p", host: "kestrel" }]);
+		// A README that reads as no quest's says nothing of its trees.
+		writeFileSync(join(quests, QUEST, "README.md"), "# No front matter\n");
 		const warned: string[] = [];
 		const here = arrivingHere({
 			session: SESSION,
@@ -226,24 +279,14 @@ describe("what the machine hands an arrival on a room", () => {
 			say: () => {},
 			warn: (line) => warned.push(line),
 		});
-		const came = { kind: "tree", path, branch: "topic" } as const;
 
-		here.arriving.say({ ...came, did: "refused", why: "It stood in the way." });
-		expect(listedIn(quests), "after one refused").toHaveLength(1);
+		here.arriving.say({ kind: "tree", path, branch: "topic", did: "cloned" });
+		here.arriving.say({ kind: "sessions", sessions: [] });
 
-		// A README that reads as no quest's says nothing of its trees.
-		const readme = join(quests, QUEST, "README.md");
-		const whole = readFileSync(readme, "utf8");
-		writeFileSync(readme, "# No front matter\n");
-		here.arriving.say({ ...came, did: "cloned" });
-		expect(warned, "after one whose quest can't be read").toEqual([
-			expect.stringContaining(`"${path}"`),
-		]);
-
-		writeFileSync(readme, whole);
-		here.arriving.say({ ...came, did: "cloned" });
-		expect(listedIn(quests), "after one that came").toHaveLength(2);
-		expect(warned, "of the one alone").toHaveLength(1);
+		expect(warned).toEqual([expect.stringContaining(`"${path}"`)]);
+		expect(here.laid()).toEqual({
+			unlisted: { why: expect.any(String), of: [path] },
+		});
 	});
 
 	it("hands on the room it is given, and none on a machine that is no room", () => {
