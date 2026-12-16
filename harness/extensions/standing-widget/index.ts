@@ -182,7 +182,7 @@ export default function standingWidget(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv = process.env,
 	places: CountPlaces = countPlaces(),
-	reading: ReadingPlaces = readingPlaces(),
+	reading: ReadingPlaces = readingPlaces(pi),
 ) {
 	// Council 000072, D: a subagent's tool would cost every one of its
 	// requests the tool's words for a strip nobody sees.

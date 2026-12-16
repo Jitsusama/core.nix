@@ -5,7 +5,10 @@
  * machine's record and as an entry of the session's log, and written
  * to the record again where a session starts on a machine that holds
  * no line of its last. What its quest spent is said with it where the
- * ledger's keeper answers in time, and left out where it doesn't.
+ * ledger's keeper answers in time, and left out where it doesn't. A
+ * landing is said as reached by what the builds of the person's
+ * machines are kept as holding, and a host is asked of what isn't
+ * kept without the call waiting on it.
  */
 
 import {
@@ -33,6 +36,10 @@ import {
 	isQuestSpentAsk,
 	QUEST_SPENT_ASK,
 } from "../../../lib/internal/session/quest-spent.ts";
+import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
+import { keepProposed } from "../../../lib/mesh/looks/own-changes.ts";
+import { keepStands, ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
+import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import {
 	keepReading,
 	type ReadingLine,
@@ -57,6 +64,11 @@ let places: ReadingPlaces;
 let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
 /** What the ledger's keeper answers of a quest's spend, or nothing where none is loaded. */
 let ledger: ((quest: string, since: number) => Promise<unknown>) | undefined;
+/** The machines the node says a build of, or nothing where no node answers. */
+let built: Promise<readonly BuiltFrom[] | undefined>;
+/** What `gh` answers a host's ask with; each ask it was run with. */
+let gh: (args: readonly string[]) => Promise<string | undefined>;
+let ghAsked: (readonly string[])[];
 
 /** A bus on which the mesh and the ledger's keeper answer as the case set them. */
 function answered(channel: string, data: unknown): void {
@@ -74,10 +86,19 @@ beforeEach(() => {
 	base = mkdtempSync(join(tmpdir(), "reading-wiring-"));
 	mesh = { cell: "HRDLLP", unanswered: [], waits: 0 };
 	ledger = undefined;
+	built = Promise.resolve(undefined);
+	gh = async () => undefined;
+	ghAsked = [];
 	places = {
 		readings: join(base, "readings"),
 		ownChanges: join(base, "own-changes"),
 		waiting: join(base, "waiting"),
+		trunkHeld: join(base, "trunk-held"),
+		built: () => built,
+		gh: (args) => {
+			ghAsked.push(args);
+			return gh(args);
+		},
 		questOf: async () => QUEST,
 		questsOf: async () => questState().questsRoot,
 	};
@@ -419,6 +440,150 @@ describe("a session's own reading, at a landing", () => {
 			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
 			"Landings counted with no quest: 0.",
 		]);
+	});
+});
+
+describe("how far a landing came, in a session's own reading", () => {
+	const WIDGETS = "github.com/acme/widgets";
+	const KESTREL = "1".repeat(40);
+	const HOUR = 60 * 60_000;
+
+	/** The quest's one change, merged onto trunk an hour before noon. */
+	function landed(): void {
+		const url = "https://github.com/acme/widgets/pull/1";
+		keepProposed(places.ownChanges, QUEST, [url]);
+		const [change] = ownChanges(places.ownChanges, QUEST);
+		if (change === undefined) throw new Error(`${url} is not kept`);
+		keepStands(change, {
+			state: "merged",
+			onTrunk: true,
+			base: "main",
+			mergedAt: NOON - HOUR,
+			readAt: NOON,
+		});
+	}
+
+	/** The node says one machine is built from a commit. */
+	const kestrelBuilt = () =>
+		Promise.resolve([{ machine: "kestrel", commit: KESTREL, since: NOON }]);
+
+	/** Every step waiting its turn has had it. */
+	const settled = () => new Promise((resolve) => setImmediate(resolve));
+
+	it.each([
+		["reached", NOON, "reached: 1", 0, [1, 0]],
+		[
+			"merged and not reached",
+			NOON - 2 * HOUR,
+			"merged and not reached: 1",
+			1,
+			[0, 1],
+		],
+	] as const)(
+		"is said as %s by the point of trunk the build of the person's machine is kept as holding",
+		async (_what, made, said, undelivered, counts) => {
+			landed();
+			built = kestrelBuilt();
+			keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, made, NOON);
+
+			const { reading } = await loaded().call({ landed: "The fix merged" });
+
+			expect(reading?.split("\n")[2]).toBe(
+				`Landings this quest's record holds: 1; ${said}.`,
+			);
+			expect(
+				recorded().map((line) => [
+					line.undelivered,
+					line.reached,
+					line.merged_only,
+				]),
+			).toEqual([[undelivered, ...counts]]);
+			expect(ghAsked).toEqual([]);
+		},
+	);
+
+	it("is said as not known where no node says a build, and no host is asked", async () => {
+		landed();
+		keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, NOON, NOON);
+
+		const { reading } = await loaded().call({ landed: "The fix merged" });
+		await settled();
+
+		expect(reading?.split("\n")[2]).toBe(
+			"Landings this quest's record holds: 1; not known as reached: 1.",
+		);
+		expect(ghAsked).toEqual([]);
+	});
+
+	it("is said as not known while the host has not said what the build holds, which is asked without the call waiting, and said again as reached once it is kept", async () => {
+		landed();
+		built = kestrelBuilt();
+		let answer: (said: string) => void = () => {};
+		gh = () =>
+			new Promise((resolve) => {
+				answer = resolve;
+			});
+		const session = loaded();
+
+		const first = await session.call({ landed: "The fix merged" });
+		answer(JSON.stringify({ status: "ahead", made: "2026-12-15T12:00:00Z" }));
+		await settled();
+		vi.setSystemTime(NOON + 60_000);
+		const second = await session.call({ landed: "The fix merged" });
+
+		expect([
+			first.reading?.split("\n")[2],
+			second.reading?.split("\n")[2],
+		]).toEqual([
+			"Landings this quest's record holds: 1; not known as reached: 1.",
+			"Landings this quest's record holds: 1; reached: 1.",
+		]);
+		expect(ghAsked.map((args) => args[3])).toEqual([
+			`repos/acme/widgets/compare/main...${KESTREL}`,
+		]);
+	});
+
+	it("asks no host where the quest has landed nothing, and is said all the same where the host can't be asked", async () => {
+		built = kestrelBuilt();
+		const none = await loaded().call({ landed: "The fix merged" });
+		await settled();
+		const asksWithNone = ghAsked.length;
+		landed();
+		gh = () => Promise.reject(new Error("no gh on this machine"));
+		vi.setSystemTime(NOON + 60_000);
+
+		const { reading } = await loaded().call({ landed: "The fix merged" });
+		await settled();
+
+		expect([none.reading !== undefined, asksWithNone]).toEqual([true, 0]);
+		expect(reading?.split("\n")[2]).toBe(
+			"Landings this quest's record holds: 1; not known as reached: 1.",
+		);
+	});
+
+	it("is said as not known where the node is slow to say a build, within the reading's own time", async () => {
+		landed();
+		keepOfCommit(places.trunkHeld, KESTREL, WIDGETS, NOON, NOON);
+		places = {
+			...places,
+			built: (patience) =>
+				new Promise((resolve) =>
+					setTimeout(() => resolve(undefined), patience),
+				),
+		};
+
+		const read = await readingAtLanding(
+			places,
+			{ emit: answered },
+			SESSION,
+			undefined,
+			NOON,
+			200,
+		);
+
+		expect(read?.said.split("\n")[2]).toBe(
+			"Landings this quest's record holds: 1; not known as reached: 1.",
+		);
 	});
 });
 
