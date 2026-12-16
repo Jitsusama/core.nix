@@ -63,15 +63,9 @@ import {
 } from "../../../lib/mesh/retention.ts";
 import { inboxOf, RESUMED_TEXT } from "../../../lib/mesh/steer.ts";
 import { toldIn } from "../../../lib/mesh/told.ts";
-import {
-	folderTransport,
-	type Transport,
-} from "../../../lib/mesh/transport.ts";
+import { folderTransport } from "../../../lib/mesh/transport.ts";
 import type { Want, WantKind } from "../../../lib/mesh/want.ts";
-import {
-	heldAwayIn,
-	offeringAgain,
-} from "../../../lib/mesh/worker-given-up.ts";
+import { offeringAgain } from "../../../lib/mesh/worker-given-up.ts";
 import {
 	HAND_LEASES,
 	leasesLeftToNode,
@@ -79,20 +73,10 @@ import {
 	watchHands,
 } from "../../../lib/mesh/worker-held-leases.ts";
 import { saidAsHeld } from "../../../lib/mesh/worker-leases.ts";
-import {
-	createWorkerLink,
-	keptIn,
-	REACHED_AGAIN,
-	refusalText,
-	type WorkerLink,
-	type WorkerLinkOptions,
-} from "../../../lib/mesh/worker-link.ts";
+import type { WorkerLink } from "../../../lib/mesh/worker-link.ts";
 import { presentedPresences } from "../../../lib/mesh/worker-presences.ts";
-import {
-	createWorkerSends,
-	type WorkerSends,
-} from "../../../lib/mesh/worker-sends.ts";
-import { steerInboxes, workerSocket } from "../../../lib/mesh/worker-socket.ts";
+import { createWorkerSends } from "../../../lib/mesh/worker-sends.ts";
+import { steerInboxes } from "../../../lib/mesh/worker-socket.ts";
 import {
 	keptByAnother,
 	type TidyKind,
@@ -100,7 +84,7 @@ import {
 import type { Settling } from "../acts.ts";
 import { carriedHandOverOf, carriedNoteOf } from "../carried-window.ts";
 import { carryThisSession, lookUnderHold } from "../carrying.ts";
-import { HELD_ELSEWHERE, WORKER_REFUSED } from "../delivery.ts";
+import { HELD_ELSEWHERE } from "../delivery.ts";
 import { createGlances } from "../glances.ts";
 import { handOverOf } from "../in-place.ts";
 import { createLeasing, queueKept, type TakenCall } from "../leases.ts";
@@ -110,13 +94,13 @@ import { createPausing, NOTHING_WAKES, resumedBy } from "../pausing.ts";
 import { createScreenSaying } from "../screen.ts";
 import { createTalks, talkUnwritten } from "../talks.ts";
 import type { HubTiming } from "../tools/above.ts";
-import { uncountedTelling } from "../uncounted-told.ts";
 import { type Waiting, watchSettling } from "../wait.ts";
 import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { orderedHolds } from "./ordered-holds.ts";
 import { createWaits } from "./waits.ts";
+import { workerLinkFor } from "./worker-linked.ts";
 
 /** The state one peer starts with, on the mesh at these paths. */
 export function createState(
@@ -738,64 +722,4 @@ export function createState(
 	};
 	const waits = createWaits(m);
 	return m;
-}
-
-/**
- * The link to the node's worker socket where the machine names one, each
- * message it hears said to `told` and kept in the folder at `messages`, and
- * each refusal shown without starting a turn, a presence refused for an
- * address another holds told to `heldAway`; none where it names none.
- */
-function workerLinkFor(
-	pi: ExtensionAPI,
-	env: NodeJS.ProcessEnv,
-	messages: string,
-	told: WorkerLinkOptions["told"],
-	local: Transport,
-	sends: WorkerSends,
-	leases: () => readonly unknown[] | undefined,
-	leasesUntaken: () => void,
-	tidies: (kinds: readonly TidyKind[]) => void,
-	// Gives the address up, true where the refusal was already told.
-	heldAway: (address: string) => boolean,
-): WorkerLink | undefined {
-	const socket = workerSocket(env);
-	if (socket === undefined) return undefined;
-	return createWorkerLink({
-		socket,
-		keep: keptIn(messages),
-		told,
-		went: sends.went,
-		leases,
-		leasesUntaken,
-		tidies,
-		lastRead: (address) => local.lastRead([address]),
-		refused: (refusal) => {
-			// Told once a give-up, not again at each offer the node refuses
-			// (1OGSE7's round 000015 on #2740, D).
-			const held = heldAwayIn(refusal);
-			if (held !== undefined && heldAway(held)) return;
-			pi.sendMessage(
-				{
-					customType: WORKER_REFUSED,
-					content: refusalText(refusal),
-					display: true,
-				},
-				{ triggerTurn: false },
-			);
-		},
-		// Shown as a refusal is, without a turn: a group the node doesn't
-		// count is one this session hears nothing from.
-		uncounted: (words) =>
-			pi.sendMessage(uncountedTelling(words), { triggerTurn: false }),
-		reachedAgain: () =>
-			pi.sendMessage(
-				{
-					customType: WORKER_REFUSED,
-					content: REACHED_AGAIN,
-					display: true,
-				},
-				{ triggerTurn: false },
-			),
-	});
 }

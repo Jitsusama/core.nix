@@ -11,6 +11,9 @@ another in a circle.
 - `state.ts`: the state as the extension loads, before any session
   starts: transport, presences, leases, and the helpers that pause,
   move and talk for it.
+- `worker-linked.ts`: the peer's link to its node's worker socket, on
+  a machine that keeps no mesh of its own, and how what the node
+  refuses or says of it is shown.
 - `waits.ts`: the clocks over the holds a peer waits on and what it
   raised for the person.
 - `own-checks.ts`: the checks nothing else judges, run by the
