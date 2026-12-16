@@ -174,6 +174,13 @@ onLinux {
           source sensing == said && source strayed == said;
         "one opening no unit of the word doesn't say the source, or has a reader" =
           source shut == said && !(reads shut);
+        "the machine's word isn't the one word of the calls that stays on it, or one saying no source says one stays" =
+          sensing.jitsusama.mycelium.stays == {
+            calls = [ "desk" ];
+          }
+          && shut.jitsusama.mycelium.stays == { calls = [ "desk" ]; }
+          && wordless.jitsusama.mycelium.stays == { }
+          && realmless.jitsusama.mycelium.stays == { };
         "one without the word or a realm says the calls, or has a reader" =
           source wordless == null && source realmless == null && !(reads wordless) && !(reads realmless);
         "a machine that senses has no reader of the calls for its realm alone" =

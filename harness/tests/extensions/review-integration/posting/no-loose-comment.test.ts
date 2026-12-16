@@ -10,26 +10,17 @@
  * change.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
 import {
 	drivenOver,
 	isPost,
+	keeping,
 	link,
 	THREADS,
 	windowHolding,
 } from "../../support/asked-review.ts";
-
-/** Keep `posting` as the person's posting settings in the package config. */
-const keeping = (posting: object) => {
-	mkdirSync(dirname(packageConfigPath()), { recursive: true });
-	writeFileSync(
-		packageConfigPath(),
-		JSON.stringify({ sections: { review: { posting } } }),
-	);
-};
 
 /** A window whose session the person asked to look at `pull`. */
 const asked = (pull: number) => windowHolding(`review ${link(pull)}`);

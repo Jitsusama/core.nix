@@ -109,8 +109,8 @@ describe("a look at a session", () => {
 			),
 		);
 		expect(look()).toEqual({ questEnded: true, busy: false });
-		expect(endedBy(state), "the host's journal names the quest").toBe(
-			`quest-workflow, its quest ${state.questId} being concluded`,
+		expect(endedBy(state), "the host's journal names the hypha").toBe(
+			`quest-workflow, its hypha ${state.questId} being concluded, by whom this machine's record does not say`,
 		);
 		expect(look({ typed: "one more thing" })).toEqual({
 			questEnded: true,
@@ -120,19 +120,25 @@ describe("a look at a session", () => {
 	});
 
 	describe("of a quest the session sealed itself", () => {
-		/** A session on a quest of its own, and what the quest tool does in it. */
-		async function onItsOwnQuest() {
+		/** A session by its id, and what the quest tool does in it. */
+		function sessionNamed(session: string) {
 			const state = createQuestState({ questsRoot: join(tmpRoot, "quests") });
 			const ctx = {
 				cwd: tmpRoot,
 				sessionManager: {
-					getSessionId: () => "sess-1",
+					getSessionId: () => session,
 					isPersisted: () => false,
 					getEntries: () => [],
 				},
 			} as unknown as Parameters<typeof handle>[2];
 			const run = async (params: Parameters<typeof handle>[3]) =>
 				succeeded(await handle(state, fakePi(), ctx, params));
+			return { state, run };
+		}
+
+		/** The session sess-1 on a quest of its own. */
+		async function onItsOwnQuest() {
+			const { state, run } = sessionNamed("sess-1");
 			await run({ action: "create", title: "Done Here" });
 			return { state, run, id: state.questId as string };
 		}
@@ -178,8 +184,37 @@ describe("a look at a session", () => {
 			elsewhere(state.questDir as string, "retired");
 			expect(look(), "sealed elsewhere").toMatchObject({ questEnded: true });
 
-			expect(endedBy(state)).toBe(
-				`quest-workflow, its quest ${id} being retired`,
+			expect(endedBy(state, "sess-1")).toBe(
+				`quest-workflow, its hypha ${id} being retired, by whom this machine's record does not say`,
+			);
+		});
+
+		it("says it ended itself where the record says it sealed it, though it restarted since", async () => {
+			const { state, run, id } = await onItsOwnQuest();
+			await run({ action: "conclude", id });
+
+			// A restart keeps nothing in memory of the seal.
+			delete state.sealedHere;
+
+			expect(endedBy(state, "sess-1")).toBe(
+				`itself, having concluded its quest ${id}`,
+			);
+		});
+
+		it("names the session that sealed it, where another did by this machine's record", async () => {
+			const { state, id } = await onItsOwnQuest();
+			const look = () =>
+				lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]);
+
+			await sessionNamed("0199-other-5e55b2c4").run({
+				action: "retire",
+				id,
+				reason: "no longer wanted",
+			});
+			expect(look(), "sealed by another").toMatchObject({ questEnded: true });
+
+			expect(endedBy(state, "sess-1")).toBe(
+				`quest-workflow, its hypha ${id} being retired by the session 5E55B2C4`,
 			);
 		});
 
@@ -191,8 +226,8 @@ describe("a look at a session", () => {
 			// The watch looks before it ends anything, which reads the status.
 			lookAt(state, context() as unknown as Parameters<typeof lookAt>[1]);
 
-			expect(endedBy(state)).toBe(
-				`quest-workflow, its quest ${id} being concluded`,
+			expect(endedBy(state, "sess-1")).toBe(
+				`quest-workflow, its hypha ${id} being concluded, by whom this machine's record does not say`,
 			);
 		});
 	});
@@ -263,7 +298,9 @@ describe("a look at a session", () => {
 			await vi.waitFor(() => expect(shutdown).toHaveBeenCalledTimes(1));
 			expect(asks).toHaveLength(1);
 			expect(asks[0]).toContain("necromass: {");
-			expect(asks[0]).toContain(endedBy(state));
+			expect(asks[0]).toContain(
+				"by whom this machine's record does not say). ",
+			);
 		});
 
 		it("ends without the line too, asking only once", async () => {

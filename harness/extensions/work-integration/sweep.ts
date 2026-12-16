@@ -32,8 +32,6 @@ import { sessionSlot, withSession } from "../../lib/core/session/index.ts";
 import {
 	type SweptAside,
 	type SweptTrees,
-	type TreeClaims,
-	WORK_TREE_CLAIMS,
 	WORK_TREES_SWEPT,
 } from "../../lib/core/work/events.ts";
 import { createTreeMemory } from "../../lib/core/work/memory.ts";
@@ -73,6 +71,7 @@ import {
 	standsDownNow,
 	sweepCallWatch,
 } from "./sweep-call.ts";
+import { holdsAsked } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
 import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tellOrKeep, tellWaiting } from "./sweep-untold.ts";
@@ -80,7 +79,7 @@ import { tendLeftFolders } from "./tree-taken.ts";
 import {
 	agedParks,
 	type ParkedPassed,
-	parkedSaid,
+	signsSaid,
 	useSigns,
 } from "./use-signs.ts";
 
@@ -186,24 +185,7 @@ async function sweepOnce(pi: ExtensionAPI): Promise<void> {
 	await sweepAndLog({
 		// Asked only by a sweep that runs, as the sweep says why, and
 		// waited on, so a quest answers from its tree as it stands now.
-		claimed: async () => {
-			const claims: TreeClaims = {
-				paths: [],
-				untilSpent: [],
-				idleMayTake: [],
-				claimedBy: new Map(),
-				answering: [],
-			};
-			pi.events.emit(WORK_TREE_CLAIMS, claims);
-			await Promise.all(claims.answering ?? []);
-			return {
-				held: claims.paths,
-				untilSpent: claims.untilSpent ?? [],
-				idleMayTake: claims.idleMayTake ?? [],
-				claimedBy: claims.claimedBy ?? new Map(),
-				...(claims.unread === undefined ? {} : { unread: claims.unread }),
-			};
-		},
+		claimed: () => holdsAsked(pi.events),
 		// Whoever listed a tree it took stops listing a folder that is gone.
 		// pi's bus reports a listener's error itself, never to the emitter.
 		swept: (paths, branchesGone, asides) => {
@@ -251,13 +233,14 @@ export type SweepEnd = "ran" | "partly" | "rested" | "skipped" | "failed";
 
 /**
  * The trees held for good, those held only until spent, of those the
- * ones their holders let idle rules take while they live, and the ids
- * of the quests that list each.
+ * ones their holders let idle rules take while they live or keep no
+ * clean snapshot by, and the ids of the quests that list each.
  */
 export interface SweepHolds {
 	held: string[];
 	untilSpent: string[];
 	idleMayTake?: string[];
+	idleMayTakePinned?: string[];
 	claimedBy?: ReadonlyMap<string, readonly string[]>;
 	/** Why the claims couldn't all be read, where they couldn't. */
 	unread?: string;
@@ -516,7 +499,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 						signs.busyAmong,
 					)
 				: {};
-		line = { ...said(outcome), ...parkedSaid(parkedPassed), ...left };
+		line = { ...said(outcome), ...signsSaid(parkedPassed), ...left };
 		const aside = await setAsideCounted(outcome);
 		line = { ...line, ...aside.line };
 		setAsideTold = aside.told;
@@ -702,6 +685,10 @@ function said(outcome: SweepOutcome): Record<string, unknown> {
 		// A run its count or time cut short says how many it left, so it
 		// reads apart from one that found no more idle.
 		...(outcome.idleLeft === undefined ? {} : { idleLeft: outcome.idleLeft }),
+		// The aged snapshots a claim kept unjudged, which no reason names.
+		...(outcome.idleClaimed === undefined
+			? {}
+			: { idleClaimed: outcome.idleClaimed }),
 		...(outcome.idleWorktreesLeft === undefined
 			? {}
 			: { idleWorktreesLeft: outcome.idleWorktreesLeft }),

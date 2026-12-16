@@ -29,7 +29,6 @@
  * pass that state around. Pure readers it uses stand outside it, above.
  */
 
-import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
@@ -93,6 +92,7 @@ import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
+import { beganKept, sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
@@ -212,6 +212,12 @@ export interface Peer {
 	/** What it waits on its person for, standing longest (see want.ts). */
 	readonly wants: Want | undefined;
 	/**
+	 * The acts it holds for its person's word, longest standing first:
+	 * what an end for good takes back, since nobody is left to do them
+	 * (asks-ended.ts). A question or a blocked line is no such act.
+	 */
+	readonly asks: readonly Want[];
+	/**
 	 * The live peer it left its quest's address to, since that peer
 	 * already signed with it (see address.ts).
 	 */
@@ -300,6 +306,12 @@ export interface Peer {
 	 * peer says nothing more: it is still there to wake.
 	 */
 	end(): void;
+	/**
+	 * Say the end its session is making was chosen, by the session or
+	 * its person, in every presence from here: said once what it held
+	 * for its person's word is settled, and before {@link end}.
+	 */
+	chooseEnd(): void;
 	/**
 	 * Say the step a run is on: the tool it is running, and what the call
 	 * is about (see step.ts). Said at most once every STEP_MS, since the
@@ -625,16 +637,8 @@ export function localPeer(at: Surroundings): Peer {
 	// its process and so its window as they were. A park ends the process
 	// or the screen, and what wakes is shown wherever it is opened next.
 	// A process killed leaves its presence as it stood, and a later one
-	// given its pid is told apart by when it started.
-	let screen =
-		before?.screen !== undefined &&
-		before.state !== "parked" &&
-		before.owner !== undefined &&
-		at.owner !== undefined &&
-		before.owner.pid === at.owner.pid &&
-		sameProcess(before.owner.startedAt, at.owner.startedAt)
-			? before.screen
-			: undefined;
+	// given its pid is told apart by when it started (presence-run.ts).
+	let screen = sameRun(before, at.owner) ? before?.screen : undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
 	// which holds none: so that and when they wrote is read from the
@@ -647,8 +651,12 @@ export function localPeer(at: Surroundings): Peer {
 	// Judged anew by each start, from its window and its log.
 	let ownWindow = false;
 	let parked = false;
+	// When its run began, read once: the same at every write after.
+	const began = beganKept(before, at, now());
 	// When its session ended for good, once it has.
 	let ended: string | undefined;
+	// Whether the end it is making was chosen, once it has said so.
+	let endChosen = false;
 	// The file its holder wakes it on, while it's parked.
 	let wakeFile: string | undefined;
 	let scopes: string[] = [];
@@ -919,7 +927,9 @@ export function localPeer(at: Surroundings): Peer {
 			...(paused && parked ? { paused: true as const } : {}),
 			...(paused && pausedBy !== undefined ? { pausedBy } : {}),
 			...(parked && wakeFile ? { wake: wakeFile } : {}),
+			began,
 			...(ended ? { ended } : {}),
+			...(endChosen ? { endChosen: true as const } : {}),
 			...(busy && since ? { since } : {}),
 			changed,
 			...(busy && step ? { step: stepName(step) } : {}),
@@ -1275,6 +1285,11 @@ export function localPeer(at: Surroundings): Peer {
 		get wants() {
 			return shownFirst(personal());
 		},
+		get asks() {
+			return personal()
+				.filter((one) => one.kind === "approval")
+				.sort((one, other) => Date.parse(one.since) - Date.parse(other.since));
+		},
 		get senses() {
 			return [...senses.values()];
 		},
@@ -1486,6 +1501,11 @@ export function localPeer(at: Surroundings): Peer {
 			// A parked session is still there to wake, so it hasn't ended.
 			if (parked) return;
 			ended = new Date(now()).toISOString();
+			publish();
+		},
+		chooseEnd() {
+			if (endChosen) return;
+			endChosen = true;
 			publish();
 		},
 		setStep(tool, detail = "") {

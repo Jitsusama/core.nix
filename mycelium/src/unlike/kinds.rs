@@ -45,10 +45,13 @@ pub enum Kind {
     /// a machine made for the person answers there.
     Steer,
     /// A run of a command on a machine named that is no worker machine
-    /// beside this one: one only kept as having made it, one its node
-    /// keeps no record of, one a person works at, or itself. A session on a
-    /// machine made for the person runs a command on any machine of
-    /// its realm.
+    /// beside this one and that this node asks through no other: this
+    /// machine itself, or any other where this node reads no machine
+    /// as having made it or no link here reaches that one. One it can
+    /// name no other way is asked through the machine that made this
+    /// one and counted nowhere here, whatever that machine answers. A
+    /// session on a machine made for the person runs a command on any
+    /// machine of its realm.
     RunThere,
     /// A session started on a machine named that is no worker machine
     /// beside this one, as [`Self::RunThere`] says. A session on a

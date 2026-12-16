@@ -17,7 +17,9 @@ What `../wire.rs` keeps apart from itself for its length:
   as it answers an ask for its business.
 - `chemosense.rs`: which of the swarm's own quest records say a
   need's words, as a session asks its node and each node answers of
-  its own records.
+  its own records, and how long a title a row says.
+- `draft.rs`: a message as a client writes it, for the node to give
+  its id and time.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.
@@ -40,6 +42,8 @@ What `../wire.rs` keeps apart from itself for its length:
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
   is answered.
+- `regrow.rs`: a session to regrow and the session regrown, as a
+  socket is asked for one and answers it.
 - `relayed_ended.rs`: how the holds one machine's relayed starts
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
@@ -59,6 +63,9 @@ What `../wire.rs` keeps apart from itself for its length:
 - `tell.rs`: a steer as a socket is asked for it, which is the
   session it is for, what is said to it, and what its asker says of
   the asking.
+- `tends.rs`: what a session's tender says of itself to its
+  machine's node, which is the session it tends, and what a session
+  it may name is.
 - `tests/`: cases of `../wire.rs` kept apart from it for its length.
 - `typed.rs`: what a session asking a start says the person typed
   to it, and how that word is read.

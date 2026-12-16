@@ -334,6 +334,29 @@ describe("a command handed to the background", () => {
 		);
 	});
 
+	// Taken up, a command is claimed with no time to ask the config, so
+	// it is read by the heavy builders and checkouts last told.
+	it("claims a told builder's build taken up through a restart by its kind", () => {
+		const events: LeaseEvent[] = [];
+		const forge = [{ program: "forge", builds: ["make"] }];
+		let told = {};
+		const calls = createHeavyCalls(
+			(event) => events.push(event),
+			(command) => `why: ${command}`,
+			[],
+			new Map(),
+			() => told,
+		);
+
+		calls.takenUp("1", "j3", "forge make //a:b");
+		told = { heavyBuilders: forge };
+		calls.takenUp("2", "j4", "forge make //a:b");
+
+		expect(
+			events.map((event) => "take" in event && event.take.subject),
+		).toEqual(["background j3: forge make //a:b", "build"]);
+	});
+
 	it("claims a background command taken up through a restart until it ends", () => {
 		const { events, calls } = tracked();
 

@@ -86,11 +86,15 @@ helpers:
   can't be looked for.
 - `unheld.rs`: a park its harness marked where the node's account
   reads it, whose holder died: its session stands closed, and the
-  log names the hold once; one no hold here wakes, or whose holds
-  can't be listed, stands parked.
+  log names the hold once, the parks one reading finds ended in one
+  line; one no hold here wakes, or whose holds can't be listed,
+  stands parked.
 - `read_once.rs`: which sessions are parked here is read once a
   change: the kinds built after a judgement share one reading, and a
   marker's move has it made again and wakes the sessions' watches.
+  A judgement that finds the holds as they were listed leaves the
+  parks as read; one after a park's holder ended, or over a hold
+  that says no count of its joins, has them read again.
   The node's own mark of a presence it keeps, and the marks it looks
   through as it starts, have it made again too, and nothing is kept
   where no folder is watched or one can't be.

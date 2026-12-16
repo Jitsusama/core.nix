@@ -3,6 +3,7 @@
 //! readers live, and the sending itself.
 
 use crate::link::messages::sent::held_back::HELD_FOR;
+use crate::link::messages::sent::leaves::Leaves;
 use crate::link::messages::sent::theirs::LeftToTheirs;
 use crate::link::tally::Counted;
 use crate::link::{
@@ -103,6 +104,28 @@ impl<S: Store> End<S> {
         ids
     }
 
+    /// The message `id` as its file reads, with whether it stays on
+    /// this machine; nothing where no file holds it, or where it
+    /// waits on the judge of what leaves a machine ([`leaves`]): one
+    /// not marked yet, and one marked to stay, which is passed over
+    /// with nothing noted of it, since its mark is one run of a
+    /// node's answer and an end that outlives that node may be told
+    /// another. One
+    /// filed here is told to nobody, so it goes by no link either,
+    /// whose reach may be before its stamp, and stays as one said to
+    /// go no further does, whatever the judge marked. A line held
+    /// back as one the other end can't use was read here and judged
+    /// to go before it was held, and is read here again as it turns
+    /// usable, so one whose mark turned meanwhile is never sent.
+    fn read_to_cross(&self, id: &str) -> Option<(Value, Leaves)> {
+        let body = self.store.message(id)?;
+        if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            return Some((body, Leaves::Stays));
+        }
+        let leaves = self.line_leaves(id, &body);
+        matches!(leaves, Leaves::Goes | Leaves::Stays).then_some((body, leaves))
+    }
+
     /// Sends the messages among `ids` the other end doesn't hold yet,
     /// except those that stay on this machine and, when `judged`, those
     /// it can't use, which are held back until it can, or until an
@@ -147,13 +170,13 @@ impl<S: Store> End<S> {
                     continue;
                 }
             }
-            let Some(body) = self.store.message(&id) else {
+            // One that waits on the judge of what leaves is passed
+            // over with nothing noted of it, so the change its
+            // mark's landing tells is read as a line not sent yet.
+            let Some((body, leaves)) = self.read_to_cross(&id) else {
                 continue;
             };
-            // One filed here is told to nobody, so it goes by no
-            // link either, whose reach may be before its stamp.
-            let stays = is_filed(&body);
-            if stays || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            if leaves == Leaves::Stays {
                 self.has.insert(id);
                 continue;
             }

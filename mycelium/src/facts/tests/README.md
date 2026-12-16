@@ -20,7 +20,11 @@ The tests of what a machine says of itself past those in
   unplaced. A measure says the runs its placer has sent to no door
   yet, their cores and the longest wait, with when the placer said
   it, from the file the placer keeps beside the queue's record, and
-  passes over whatever else that file holds. A placer holding
+  passes over whatever else that file holds. Where the file says
+  both how many machines its own count says its runs need and how
+  many it lists, the measure says how many it is short by, nought
+  where it lists enough, and nothing of that where either is
+  missing or no whole number. A placer holding
   nothing says none waiting, which is another word than none said:
   a machine with no such file says nothing. A file past reading, in
   another shape, an hour old or dated ahead of two clocks' drift
@@ -106,6 +110,13 @@ The tests of what a machine says of itself past those in
   reader. The end of a machine's link takes them out and tells one
   line of the machine: one in ten minutes, naming each key since
   its last, and of no more than 64 machines at once.
+- `says_whether_it_takes_a_hyphas_id.rs`: a machine says its node's
+  build reads a hypha's id under `HYPH` exactly where the reader
+  itself answers so of one, true or left out; a node alone asks its
+  reader, a measure says what its sources hold, and no other
+  program's sources hold a yes; and of another machine only true is
+  heard as a yes, under each reader: a record that says nothing,
+  false or a word in another shape is read as no and keeps the rest.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from; how long a measure waits
   for its reading of the link, and that a build's file is read

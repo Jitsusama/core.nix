@@ -3,8 +3,9 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "once": ["Quest"],
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "id": "agents:to-reopen",
@@ -315,12 +316,13 @@
     {
       "id": "agents:start",
       "in": "agents",
-      "name": "On a Quest",
+      "name": "On a Hypha",
       "words": ["start a session"],
+      "also": "quest",
       "verb": "more",
       "glyph": "agent",
       "tells": {
-        "holding": "A new session, in one of the quests still open."
+        "holding": "A new session, in one of the hyphae still open."
       }
     },
     {
@@ -331,7 +333,7 @@
       "glyph": "agent",
       "also": "cell sprout quest link new work begin",
       "tells": {
-        "holding": "New work from a link or a few words, as a quest of its own. Its window opens for you as soon as its session is up."
+        "holding": "New work from a link or a few words, as a hypha of its own. Its window opens for you as soon as its session is up."
       },
       "said": {
         "starting": "starting",
@@ -532,7 +534,7 @@
         "onMachines": "on {count} machines",
         "shape:ties": "working together",
         "shape:repository": "repository",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:tree": "tree",
         "shape:file": "file",
         "shape:group": "group",
@@ -556,7 +558,8 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "once": ["Quests"],
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -973,7 +976,7 @@
     { "id": "agents:talks-with", "in": "agents", "name": "Talks With" },
     { "id": "agents:started-by", "in": "agents", "name": "Started By" },
     { "id": "agents:folder", "in": "agents", "name": "Folder" },
-    { "id": "agents:quest-id", "in": "agents", "name": "Quest Id" },
+    { "id": "agents:quest-id", "in": "agents", "name": "Hypha Id", "also": "quest id" },
     {
       "id": "agents:delivered",
       "in": "agents",

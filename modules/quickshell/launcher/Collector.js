@@ -70,10 +70,49 @@ function standingSaid(inStall, stood) {
     if (Math.round(inStall) < 1 || !stood || stood.chunks === undefined) {
         return "";
     }
+    return `; at the ask, ${stoodSaid(stood, limitSaid(stood))}`;
+}
+
+// The chunks and what's held outside them against where the collector
+// starts for each, with `limits` after the chunks', and whether a
+// collection was under way between its slices, as a reading says them.
+function stoodSaid(stood, limits) {
     const under = stood.collecting ? ", a collection under way" : "";
-    return `; at the ask, chunks ${Math.round(stood.chunks)} of`
-        + ` ${Math.round(stood.collectsAt)} MB${limitSaid(stood)} and outside`
-        + ` ${Math.round(stood.outside)} of ${Math.round(stood.collectsOutsideAt)} MB${under}`;
+    return `chunks ${Math.round(stood.chunks)} of ${Math.round(stood.collectsAt)} MB${limits}`
+        + ` and outside ${Math.round(stood.outside)} of`
+        + ` ${Math.round(stood.collectsOutsideAt)} MB${under}`;
+}
+
+// The heap's readings an opening's ticks keep (Heap.standing at each): the
+// last one read, which begins as the ask's, and the one read at the tick
+// before its longest stall, none until a tick comes late.
+function stoodBegun(asked) {
+    return { last: asked ?? null, stall: null };
+}
+
+// Those readings after a tick that read `now`, which made the longest
+// stall longer or didn't (`longer`): a longer stall began at the tick
+// before, so the reading kept from then is the stall's.
+function stoodTicked(kept, longer, now) {
+    return { last: now, stall: longer ? kept.last : kept.stall };
+}
+
+// Where the heap stood as the longest stall began (stoodTicked's
+// `stall`), said after the ask's reading when the collector took a
+// millisecond or more of that stall, or nothing where it reads as the
+// ask's does, the stall having begun there, or none was read. The ask's
+// alone left a collection inside a late stall unexplained: one of Joel's
+// openings stalled 196 ms a quarter second in, the collector 106 ms of it
+// in one turn, with 32 MB of room in the chunks and outside them at its
+// ask (2026-12-16). Read a tick before, it says how near each limit that
+// turn began, and whether a collection was already under way, which a
+// turn's misses step on to its end. The limits' names are the ask's.
+function beganSaid(inStall, stood, asked) {
+    if (Math.round(inStall) < 1 || !stood || stood.chunks === undefined) {
+        return "";
+    }
+    const said = stoodSaid(stood, "");
+    return asked && said === stoodSaid(asked, "") ? "" : `; as the stall began, ${said}`;
 }
 
 // How long an open launcher goes without a key, a click or the wheel, and

@@ -49,6 +49,19 @@ fn for_a_person() -> Option<(Pen, Room)> {
     Some((pen, Room::of_stdout(&environment)))
 }
 
+/// `rows` under `columns` as a table for a person, to the width of
+/// their terminal, its columns going in the order `gives_way` names
+/// them where it is too narrow; and none where no person reads it,
+/// as [`for_a_person`] judges. A list of several parts reads its
+/// [`Person`] once and draws each by them.
+pub(super) fn table(
+    columns: &[(&str, Align)],
+    rows: &[Vec<String>],
+    gives_way: &[usize],
+) -> Option<Vec<String>> {
+    Some(Person::reading()?.table(columns, rows, gives_way))
+}
+
 /// How many cells wide stdout is, where it is a terminal.
 pub(super) fn cells() -> Option<usize> {
     let environment = Environment::here();
