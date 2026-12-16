@@ -14,6 +14,7 @@ import {
 	CARRY_FAILED,
 	leftHere,
 	NEVER_CARRIED,
+	NOTHING_HERE,
 } from "../../../../lib/internal/carry/left.ts";
 import {
 	arrived,
@@ -193,7 +194,30 @@ describe("whether each session a machine holds left it by a carry", () => {
 			]);
 		});
 
-		it("answers one session asked of alone without failing, where its line is whole", () => {
+		it("answers one session asked of alone without failing, where it is read as gone", () => {
+			const workspaces = folder(made, "workspaces");
+			const sessions = folder(made, "sessions");
+			const leaving = Date.now() + 3_600_000;
+			logIn(sessions, leaving - 60_000);
+			done(workspaces, leaving);
+			shut(workspaces, OTHER);
+
+			expect(left(workspaces, sessions, SESSION, leaving + 600_000)).toEqual({
+				lines: [
+					{
+						session: SESSION,
+						left: "flight",
+						quests: [QUEST],
+						at: new Date(leaving).toISOString(),
+					},
+				],
+				unread: [],
+			});
+		});
+
+		// Its only done file may lie in the shut scratch: a bare no would
+		// have a judge take a session in flight for one never carried.
+		it("says which beside the no of one session asked of alone, whose done file it may hold", () => {
 			const workspaces = folder(made, "workspaces");
 			const sessions = folder(made, "sessions");
 			logIn(sessions, LEFT);
@@ -201,7 +225,21 @@ describe("whether each session a machine holds left it by a carry", () => {
 
 			expect(left(workspaces, sessions, SESSION)).toEqual({
 				lines: [{ session: SESSION, left: "no", why: NEVER_CARRIED }],
-				unread: [],
+				unread: [
+					`${OTHER}: a carry's record can't be read: EACCES, at ${JSON.stringify(join(workspaces, OTHER))}`,
+				],
+			});
+		});
+
+		it("says which beside the no of a session nothing here names", () => {
+			const workspaces = folder(made, "workspaces");
+			shut(workspaces, OTHER);
+
+			expect(left(workspaces, undefined, SESSION)).toEqual({
+				lines: [{ session: SESSION, left: "no", why: NOTHING_HERE }],
+				unread: [
+					`${OTHER}: a carry's record can't be read: EACCES, at ${JSON.stringify(join(workspaces, OTHER))}`,
+				],
 			});
 		});
 	});
