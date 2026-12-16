@@ -102,11 +102,38 @@ pub(super) fn untold(sessions: &[Session], machine: &str, hold: &str, several: b
 /// it and an end asked of it says what stands. Beside, this node
 /// keeps that it relayed an end of it, answered or not.
 fn ended<S: Store>(shared: &Shared<S>, machine: &str, held: &str) -> bool {
+    #[cfg(test)]
+    looked_on(&shared.held);
     if machine != shared.machine {
         return shared.lost.end_relayed(machine, held);
     }
     let how = crate::hold::outcome::path(&shared.held, held);
     fs::symlink_metadata(how).is_ok() || matches!(crate::hold::lies(&shared.held, held), Ok(false))
+}
+
+/// The thread that last looked for a lane's end, by the folder of
+/// held sessions its node keeps: a case reads which thread looks.
+#[cfg(test)]
+static LOOKED_ON: std::sync::Mutex<BTreeMap<std::path::PathBuf, std::thread::ThreadId>> =
+    std::sync::Mutex::new(BTreeMap::new());
+
+/// Keeps that this thread looked for a lane's end in `held`.
+#[cfg(test)]
+fn looked_on(held: &std::path::Path) {
+    let mut looked = LOOKED_ON
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    looked.insert(held.to_owned(), std::thread::current().id());
+}
+
+/// The thread that last looked for a lane's end in `held`; none
+/// where none has.
+#[cfg(test)]
+pub(super) fn looked_from(held: &std::path::Path) -> Option<std::thread::ThreadId> {
+    let looked = LOOKED_ON
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    looked.get(held).copied()
 }
 
 /// Answers the read of the lanes a cell sprouted, asked by the

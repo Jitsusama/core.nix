@@ -1377,6 +1377,8 @@ impl Starts {
     }
 
     fn lock(&self) -> MutexGuard<'_, Book> {
+        #[cfg(test)]
+        named::BOOK_HELD.set(named::BOOK_HELD.get() + 1);
         // A panic while holding the lock leaves the book as it was before
         // it, so carrying on with it is sound.
         self.book.lock().unwrap_or_else(PoisonError::into_inner)

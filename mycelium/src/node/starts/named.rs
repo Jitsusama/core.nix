@@ -11,6 +11,21 @@ use super::{Admitted, Kept, Starts};
 use crate::declared::Kind;
 use crate::wire::By;
 
+#[cfg(test)]
+thread_local! {
+    /// How many times this thread took hold of a book of starts.
+    pub(super) static BOOK_HELD: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+impl Starts {
+    /// How many times this thread has taken hold of a book of starts,
+    /// whichever book: a case counts what one ask costs by it.
+    pub(in crate::node) fn held_by_this_thread() -> usize {
+        BOOK_HELD.get()
+    }
+}
+
 /// Who started each session a node's book of starts names, as
 /// [`super::Starts::starters`] read it: the book's own reading,
 /// shared with whoever else asked since a line last changed, and
