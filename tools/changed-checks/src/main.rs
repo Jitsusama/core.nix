@@ -116,6 +116,7 @@ use std::env;
 use std::io::{self, IsTerminal};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 
 use building::{built, clean_commit, passed_at, unpassed};
@@ -454,8 +455,13 @@ fn compare(
     // check neither change reaches (`alone.rs`).
     let recorded = alone::recorded(root, base, system);
     alone::note(root, (base, compared), recorded.as_ref(), noted);
+    // The base is got first, or on a builder made for the run beside the
+    // tree's ordinary checks, which ask nothing of it.
+    let in_turn = beside::in_turn(root, base, system, compared);
+    // Said by a tree that failed, to a base that waits on another machine.
+    let failed = &AtomicBool::new(false);
     let based = |noted: &mut Run| {
-        let coming = shared::awaited(root, base, system, noted);
+        let coming = shared::awaited((root, base, system), (!in_turn, failed), noted);
         by_tree::kept(root, base, system, || {
             coming.unkept(base);
             match alone::past(root, base, system, recorded.as_ref(), noted) {
@@ -478,9 +484,6 @@ fn compare(
     // half of each run's evaluating, which every build waited on.
     let beside = options.build && !options.vm;
     let (before, after, building, took) = thread::scope(|scope| {
-        // The base is got first, or on a builder made for the run beside
-        // the tree's ordinary checks, which ask nothing of it.
-        let in_turn = beside::in_turn(root, base, system, compared);
         let before = beside::begun(scope, in_turn, based, noted);
         let began = std::time::Instant::now();
         // Once the ordinary checks are compared, the build they began, if
@@ -523,6 +526,7 @@ fn compare(
         // The tree's phase ends here, before the build beside it is waited
         // for, which the run says as the build's own.
         let took = began.elapsed();
+        failed.store(after.is_err(), Ordering::Relaxed);
         // The tree and its base are evaluated once the base is had, which
         // a tree that failed early didn't wait for, and those are what a
         // turn bounds. The build beside goes on, and evaluates only what

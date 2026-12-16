@@ -118,9 +118,10 @@ and a gate on a builder whose base has that mark there waits for the
 record beside its tree, up to 8 minutes from the keep's start, rather
 than evaluating the base: in one hour of 2026-12-16, 37 of 48 gates on
 nineteen such machines evaluated a base, 381 s of one gate's 851 s. A
-keep that fails takes its mark away, one that is killed leaves it for
-those 8 minutes, and `CHANGED_CHECKS_COMING_WITHIN` sets another time in
-seconds, 0 for no wait. A gate whose base no
+keep that fails takes its mark away, and a gate that waits stops the
+moment its mark is gone or its own tree fails; a keep that is killed
+leaves the mark for those 8 minutes, and `CHANGED_CHECKS_COMING_WITHIN`
+sets another time in seconds, 0 for no wait. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on

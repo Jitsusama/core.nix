@@ -22,12 +22,16 @@
 //! folder: a gate that waits and finds a record it can't read whole
 //! waits on for one it can, and at its wait's end takes away what stands
 //! and evaluates, as a gate that begins on such a record always did
-//! (`checks::read_kept`). It lays a mark when it arrives, not dated as the far file
-//! was, so the mark's own age here bounds a clock ahead of this one. And
-//! it takes a mark away where the keep took its own away, as a keep that
-//! failed does, so no gate waits for a record that isn't coming. The
-//! folder is the carrier's to empty; this program removes nothing from
-//! it but that mark.
+//! (`checks::read_kept`). It lays a mark once, dated the moment it first
+//! arrives and never again, not as the far file was, so the mark's own
+//! age here bounds a clock ahead of this one; a carrier that dated it
+//! anew each pass would keep it fresh for as long as that clock is
+//! ahead. And it takes a mark away where the keep took its own away, as
+//! a keep that failed does: a gate that waits looks at its mark at each
+//! look and stops the moment it is gone. The folder is the carrier's to
+//! empty, and the keep's account alone writes it: a record is taken at
+//! its word by every machine it reaches. This program removes nothing
+//! from it but that mark.
 //!
 //! A keep that shares still gives way to the gates on its own machine
 //! (`gating.rs`), one chunk at a time while one runs there, so it is for
@@ -43,18 +47,28 @@
 //! builder it waits beside its tree's evaluation (`beside.rs`), holding
 //! none of the places a base evaluated there takes from the tree, so the
 //! wait costs the gate nothing until it outlasts the tree, 421 s that
-//! day. Off a builder the base is got in the machine's one evaluating
-//! turn, before the tree, where a wait would hold every run behind it:
-//! there no mark is read and nothing is waited for. It
+//! day for a tree evaluated whole; a tree that carries most of its
+//! checks ends sooner and then waits on the keep, which a run's line
+//! says as the tree's wait beside what was awaited. A tree that fails
+//! ends the wait at once. Off a builder, and where the base is got
+//! before the tree on any machine (`beside::in_turn`), nothing would be
+//! evaluated meanwhile and a wait off a builder would hold every run
+//! behind it: there no mark is read and nothing is waited for. It
 //! waits no longer than a keep takes, counted from when the mark says the
 //! keep began, since a keep that died leaves its mark standing: then, or
 //! with no mark, it evaluates the base as it always did, and says which.
+//! That bound is a guess until runs' lines hold waits: a keep that
+//! carries lays its derivations early, and one that evaluates whole
+//! (`carry.rs`) only once its VM tests are traced, a median of 560 s
+//! when every keep was whole, so gates begun early in such a keep wait
+//! their time out and evaluate.
 //! It waits though a record of an earlier head stands here to carry from
 //! (`alone::past`): on the machine measured, a base a record 10 to 26
 //! files behind spared took 158 to 269 s, where a record that comes
 //! takes none.
 
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use crate::checks::Derivations;
@@ -72,10 +86,27 @@ const COMING_WITHIN: Duration = Duration::from_mins(8);
 
 /// How long after a keep began its record is waited for.
 fn coming_within() -> Duration {
-    std::env::var("CHANGED_CHECKS_COMING_WITHIN")
-        .ok()
-        .and_then(|seconds| seconds.parse().ok())
-        .map_or(COMING_WITHIN, Duration::from_secs)
+    // Unset is the usual case, and reads as the bound above.
+    let told = std::env::var("CHANGED_CHECKS_COMING_WITHIN").ok();
+    within(told.as_deref())
+}
+
+/// The bound `told` in seconds, or the usual one where none is told or
+/// what is told is no number of seconds, which is said: a bound mistyped
+/// would else read as the longest wait there is.
+fn within(told: Option<&str>) -> Duration {
+    match told.map(|told| (told, told.trim().parse())) {
+        None => COMING_WITHIN,
+        Some((_, Ok(seconds))) => Duration::from_secs(seconds),
+        Some((told, Err(_))) => {
+            eprintln!(
+                "changed-checks: CHANGED_CHECKS_COMING_WITHIN is «{told}», no number of \
+                 seconds, so a keep's record is waited for {} s as if it were unset",
+                COMING_WITHIN.as_secs()
+            );
+            COMING_WITHIN
+        }
+    }
 }
 
 /// How far ahead of this machine's clock a keep may say it began and
@@ -149,11 +180,11 @@ pub fn kept(base: &str, system: &str) {
     };
     let cache = crate::cache();
     let records = [
-        checks::keeping(&cache, base, system),
-        reads::keeping(&cache, base, system),
-        alone::keeping(&cache, base, system),
+        (checks::keeping(&cache, base, system), true),
+        (reads::keeping(&cache, base, system), false),
+        (alone::keeping(&cache, base, system), false),
     ];
-    for record in records {
+    for (record, awaited) in records {
         let Some(named) = record.file_name().map(|name| name.to_string_lossy()) else {
             continue;
         };
@@ -168,6 +199,11 @@ pub fn kept(base: &str, system: &str) {
         }
         if let Err(why) = laid(&folder, &named, &text) {
             eprintln!("changed-checks: couldn't share {named}: {why}");
+            // The derivations are what a gate waits for: where they
+            // can't be shared the mark promises nothing, and goes.
+            if awaited {
+                gone(base, system);
+            }
         }
     }
 }
@@ -177,7 +213,11 @@ pub fn kept(base: &str, system: &str) {
 fn laid(folder: &Path, named: &str, text: &str) -> Result<(), String> {
     let failed = |error: std::io::Error| format!("{}: {error}", folder.join(named).display());
     std::fs::create_dir_all(folder).map_err(failed)?;
-    let writing = folder.join(format!("{named}.sharing"));
+    // Named by this process, so two keeps sharing one folder write no
+    // file of each other's, and whatever stands under the name is taken
+    // away first rather than written through, were it a link.
+    let writing = folder.join(format!("{named}.{}.sharing", std::process::id()));
+    let _ = std::fs::remove_file(&writing);
     whole::written(&folder.join(named), &writing, text).map_err(failed)
 }
 
@@ -196,10 +236,16 @@ pub enum Coming {
     /// A keep's mark stands, begun this many seconds ago: longer than a
     /// keep takes, so it wasn't waited for.
     Stale(u64),
-    /// The record came while it was waited for.
+    /// The record came while it was waited for: carried here, or
+    /// evaluated by another gate on this machine meanwhile.
     Came,
     /// The record didn't come in the time left, waited out.
     Overdue(Duration),
+    /// The mark was taken away after this long a wait: its keep failed.
+    Withdrawn(Duration),
+    /// The tree's evaluation failed after this long a wait, so the run
+    /// compares nothing and waits no longer.
+    Unwanted(Duration),
 }
 
 impl Coming {
@@ -233,18 +279,34 @@ impl Coming {
                  {:.0} s and didn't come",
                 waited.as_secs_f64()
             ),
+            Self::Withdrawn(waited) => eprintln!(
+                "changed-checks: the keep of {base} on another machine took its mark away \
+                 after this waited {:.0} s for its record, so that isn't coming",
+                waited.as_secs_f64()
+            ),
+            Self::Unwanted(waited) => eprintln!(
+                "changed-checks: the tree's evaluation failed after this waited {:.0} s for \
+                 the record of {base}, so it is waited for no longer",
+                waited.as_secs_f64()
+            ),
         }
     }
 }
 
 /// Wait for `base`'s record where another machine keeps it, as the mark in
 /// this machine's record folder says, and say what was found, noting a
-/// wait in `noted`. Nothing is waited for off a builder made for the run,
-/// where the base is kept here, by its commit or its tree, where no mark
-/// stands, or where the mark's keep began longer ago than a keep takes or
-/// further ahead than clocks differ.
-pub fn awaited(root: &str, base: &str, system: &str, noted: &mut Run) -> Coming {
-    if std::env::var_os(crate::HERE).is_none() {
+/// wait in `noted`. Nothing is waited for off a builder made for the run
+/// or where the base isn't got `beside` the tree, where the base is kept
+/// here, by its commit or its tree, where no mark stands, or where the
+/// mark's keep began longer ago than a keep takes or further ahead than
+/// clocks differ. A wait ends as the record comes, as its time ends, as
+/// the mark is taken away, or as the tree's evaluation `failed`.
+pub fn awaited(
+    (root, base, system): (&str, &str, &str),
+    (beside, failed): (bool, &AtomicBool),
+    noted: &mut Run,
+) -> Coming {
+    if !beside || std::env::var_os(crate::HERE).is_none() {
         return Coming::Unasked;
     }
     if by_tree::has(root, base, system) {
@@ -266,8 +328,8 @@ pub fn awaited(root: &str, base: &str, system: &str, noted: &mut Run) -> Coming 
         .map(|laid| laid.as_secs());
     let now = now();
     let began = began(said, laid);
-    if began > now.saturating_add(AHEAD) {
-        return Coming::Ahead(began - now);
+    if let Some(ahead) = ahead(began, now) {
+        return Coming::Ahead(ahead);
     }
     let (ago, left) = left_to_wait(began, now, coming_within());
     let Some(left) = left else {
@@ -284,23 +346,35 @@ pub fn awaited(root: &str, base: &str, system: &str, noted: &mut Run) -> Coming 
     // waits on another's evaluation here says it (`gating::awaits`).
     let _awaited = gating::awaits(&record);
     let waiting = Instant::now();
-    let came = loop {
+    let ended: fn(Duration) -> Coming = loop {
+        // The record first: a carrier may lay it and then take the mark.
         if reads_whole(&record) {
-            break true;
+            break |_| Coming::Came;
+        }
+        // Only a mark surely gone ends the wait; one that can't be
+        // looked at this once is looked at again.
+        if marked.try_exists().is_ok_and(|stands| !stands) {
+            break Coming::Withdrawn;
+        }
+        if failed.load(Ordering::Relaxed) {
+            break Coming::Unwanted;
         }
         if waiting.elapsed() >= left {
-            break false;
+            break Coming::Overdue;
         }
         // Polls: a record another program lays has no event to wait on.
         std::thread::sleep(LOOKED_EVERY);
     };
     let waited = waiting.elapsed();
-    noted.awaited(waited, came);
-    if came {
-        Coming::Came
-    } else {
-        Coming::Overdue(waited)
-    }
+    let coming = ended(waited);
+    noted.awaited(waited, matches!(coming, Coming::Came));
+    coming
+}
+
+/// How many seconds ahead of `now` a keep says it `began`, where that is
+/// further than clocks differ, both in seconds since 1970.
+fn ahead(began: u64, now: u64) -> Option<u64> {
+    (began > now.saturating_add(AHEAD)).then(|| began - now)
 }
 
 /// Whether the record at `path` stands and reads as derivations. One

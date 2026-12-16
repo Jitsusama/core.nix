@@ -645,6 +645,7 @@ impl StandIn {
             .env_remove("CHANGED_CHECKS_EVALUATED")
             .env_remove("CHANGED_CHECKS_SHARE_TO")
             .env_remove("CHANGED_CHECKS_COMING_WITHIN")
+            .env_remove("CHANGED_CHECKS_HERE")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

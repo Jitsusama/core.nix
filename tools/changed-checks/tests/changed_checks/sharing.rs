@@ -96,8 +96,13 @@ fn a_gate_whose_bases_record_is_coming_waits_for_it_and_evaluates_none_of_the_ba
         &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "90")],
     );
     let waited = came_to_pass(|| stand_in.path(&format!("{NAMED}.awaited")).exists());
-    // The tree is evaluated while the record is waited for, not after.
-    let beside = waited && came_to_pass(|| stand_in.path("evaluated").exists());
+    // The tree is evaluated while the record is waited for, not after:
+    // its names, which take no place, and then a chunk, which does.
+    let beside = waited
+        && came_to_pass(|| {
+            fs::read_to_string(stand_in.path("chunks"))
+                .is_ok_and(|begun| begun.lines().any(|side| side == "working"))
+        });
     if !beside {
         let _ = gate.kill();
     }
@@ -174,12 +179,13 @@ fn a_gate_waits_for_no_record_whose_keep_began_longer_ago_than_one_takes() {
 
 #[test]
 fn a_gate_evaluates_its_base_once_the_record_coming_is_overdue() {
-    let stand_in = coming("overdue", 30);
+    let stand_in = coming("overdue", 0);
 
-    // Two or three seconds left, whichever second the gate begins in.
+    // Ten seconds for the gate to begin in, on however loaded a machine,
+    // and what is left of them when it does is its wait.
     let ran = stand_in.run_told(
         &GATING,
-        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "33")],
+        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "10")],
     );
 
     assert!(ran.status.success(), "{}", text(&ran.stderr));
@@ -188,8 +194,8 @@ fn a_gate_evaluates_its_base_once_the_record_coming_is_overdue() {
     assert_eq!(run["awaited"]["came"], false, "{run}");
     let waited = run["awaited"]["seconds"].as_f64().expect("how long");
     assert!(
-        (1.9..30.0).contains(&waited),
-        "it waited {waited} s of the 2 or 3 left of the keep's time: {run}"
+        waited > 0.0 && waited <= 10.5,
+        "it waited {waited} s, not what was left of the keep's 10: {run}"
     );
     let said = text(&ran.stderr);
     assert!(
@@ -202,11 +208,12 @@ fn a_gate_evaluates_its_base_once_the_record_coming_is_overdue() {
 fn a_gate_takes_no_record_cut_short_for_one_that_came() {
     // What carries a record without renaming it into place shows a gate
     // that waits the start of one.
-    let stand_in = coming("cut-short", 30);
+    let stand_in = coming("cut-short", 0);
 
+    // Ten seconds for the gate to begin in and to look at what is laid.
     let mut gate = stand_in.started(
         &GATING,
-        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "35")],
+        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "10")],
     );
     let waited = came_to_pass(|| stand_in.path(&format!("{NAMED}.awaited")).exists());
     if !waited {
@@ -259,6 +266,73 @@ fn a_gate_waits_on_past_a_record_cut_short_for_the_whole_one() {
     let run = stand_in.runs().pop().expect("the gate's run");
     assert_eq!(evaluated(&run), ["tree"], "{run}");
     assert_eq!(run["awaited"]["came"], true, "{run}");
+}
+
+#[test]
+fn a_gate_stops_waiting_the_moment_the_keeps_mark_is_taken_away() {
+    // A keep that fails takes its mark away, and whatever carries marks
+    // takes it from each machine: the record isn't coming.
+    let stand_in = coming("withdrawn", 30);
+
+    // A wait of minutes, so a gate that didn't look at its mark again
+    // is seen to wait them out.
+    let mut gate = stand_in.started(
+        &GATING,
+        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "300")],
+    );
+    let waited = came_to_pass(|| stand_in.path(&format!("{NAMED}.awaited")).exists());
+    if !waited {
+        let _ = gate.kill();
+    }
+    assert!(waited, "the gate didn't wait for its base's record");
+    fs::remove_file(stand_in.path(&format!("{NAMED}.coming"))).expect("taken away");
+    let ran = gate.wait_with_output().expect("changed-checks runs");
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let run = stand_in.runs().pop().expect("the gate's run");
+    assert_eq!(evaluated(&run), ["base", "tree"], "{run}");
+    assert_eq!(run["awaited"]["came"], false, "{run}");
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("took its mark away after this waited"),
+        "a gate whose mark was taken away didn't say so: {said}"
+    );
+}
+
+#[test]
+fn a_gate_whose_tree_fails_waits_for_its_bases_record_no_longer() {
+    // Else a tree that fails in seconds holds its run, and the machine's
+    // gates behind it, for what is left of a keep's time.
+    let stand_in = coming("tree-failed", 30);
+    fs::write(stand_in.path("tree-chunk-fails"), "").expect("written");
+
+    let ran = stand_in.run_told(
+        &GATING,
+        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "300")],
+    );
+
+    assert!(!ran.status.success(), "a gate whose tree fails passed");
+    let said = text(&ran.stderr);
+    assert!(
+        said.contains("the tree's evaluation failed after this waited"),
+        "a gate whose tree failed waited its base's record out: {said}"
+    );
+}
+
+#[test]
+fn a_gate_told_to_wait_no_time_waits_for_no_record() {
+    // The one way to turn the wait off where marks are carried.
+    let stand_in = coming("no-wait", 30);
+
+    let ran = stand_in.run_told(
+        &GATING,
+        &[ON_A_BUILDER, ("CHANGED_CHECKS_COMING_WITHIN", "0")],
+    );
+
+    assert!(ran.status.success(), "{}", text(&ran.stderr));
+    let run = stand_in.runs().pop().expect("the gate's run");
+    assert_eq!(evaluated(&run), ["base", "tree"], "{run}");
+    assert!(run["awaited"].is_null(), "it waited all the same: {run}");
 }
 
 #[test]
@@ -466,8 +540,14 @@ fn a_keep_told_nowhere_shares_nothing() {
         ),
     ] {
         let stand_in = traced_alone(test);
+        // Where a keep that took no name for a folder would lay its mark.
+        let here = stand_in.path("here");
+        fs::create_dir_all(&here).expect("made");
 
-        let ran = stand_in.run_told(&KEEPING, told.as_slice());
+        let ran = stand_in
+            .started_from(Some(&here), &KEEPING, told.as_slice())
+            .wait_with_output()
+            .expect("changed-checks runs");
 
         assert!(ran.status.success(), "{}", text(&ran.stderr));
         assert_eq!(
