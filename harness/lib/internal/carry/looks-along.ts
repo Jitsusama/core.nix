@@ -102,7 +102,7 @@ const LOOK_CHARS = 16_000;
  * agent reads once he picks it. What it costs: a look whose words
  * hold a joined emoji, or one drawn by a selector, stays behind.
  */
-export const UNDRAWN =
+const UNDRAWN =
 	/\p{Cc}|\p{Cf}|\p{Zl}|\p{Zp}|[\ufe00-\ufe0f]|[\u{e0100}-\u{e01ef}]/u;
 
 /**

@@ -20,49 +20,61 @@
  * count that fell by what its earlier sessions proposed would be as
  * false as one that began again. What that costs: where another
  * session of the quest stays on the machine left, both machines keep
- * its changes, and a merge of one by a road that tells nothing is
- * said by the net of each.
- *
- * How the net left a landing goes beside its change, with when: the
- * first read of a change's host here finds it merged, and a landing
- * said on the machine left would be said again as one nobody said. It
- * is written only where none stands here, as the net writes one, so a
- * judgement made here is never replaced. How a change stands on its
- * host is not carried: it is the host's to say, each is asked again
- * here within the minute a session of the quest runs, and a done file
- * that said it would put words of its own on the person's list.
+ * its changes, and a merge of one after the carry, by a road that
+ * tells nothing, is said by the net of each.
  *
  * A done file is whatever the machine that wrote it wrote, and a
- * fenced command can write one. So each change is held to what the
- * record itself keeps, a URL that names one change, on one line of a
- * bounded length, and the quest's are kept only under the quest
- * arrived for and only where the done file says the same. What a done
- * file can still do: name a change no session of the quest put up,
- * which is then refused as a look of the quest's, counted with its
- * landings and, merged within the day by a road that tells nothing,
- * said as a merge nobody said; and name a landing as said, which the
- * net then never says. Neither is settled here.
+ * fenced command can write one, where the record was fed before only
+ * by what a host answered `review_offer`. So:
+ *
+ * - a change is kept only as a pull request's address, on one line of
+ *   a bounded length ({@link changeSaid}): anything wider, a
+ *   repository's, would refuse every look beneath it. A change a host
+ *   spells another way is passed over, and told;
+ * - the quest's are kept only under the quest arrived for, only where
+ *   the done file says the same, and never one another quest's record
+ *   here keeps, which would take that quest's credit for it; the
+ *   session's never under a name that reads as a quest's;
+ * - each change newly kept is marked as carried, with when it arrived
+ *   (../../mesh/looks/carried.ts), never one this machine kept
+ *   already. The net says nothing of a marked change unless its host
+ *   says it merged after it arrived, and then by its name alone, never
+ *   by the title its host gives: what merged before the move was the
+ *   machine it left's to say, and no done file puts words on the
+ *   person's list.
+ *
+ * How a change stands on its host is not carried: it is the host's to
+ * say. Each is asked again here, fifty of a quest's in a turn and a
+ * turn each five minutes, and counts as maybe still open until it is,
+ * so a count of many climbs over some minutes rather than arriving
+ * whole. One thing is carried of it, for a host that gives no merge
+ * time: when the machine left reckoned a change merged, kept in its
+ * mark where it is no later than the arrival, so a landing weeks old
+ * is not counted as today's.
+ *
+ * What a done file can still do, none of it settled here: name a pull
+ * request no session of the quest put up, which is then refused as a
+ * look of the quest's, counted among its changes, said by its name
+ * alone if it merges after the arrival by a road that tells nothing,
+ * and read as put up by a tool here, so a tool's merge of it here ends
+ * its branch (../../core/work/merged-ending.ts); and give a merge
+ * time that moves which day a carried landing counts on.
  *
  * The record on the machine left is not touched: a carry that fails
  * after its done file is written leaves the session there with it.
  */
 
+import { carriedOf, keepCarried } from "../../mesh/looks/carried.ts";
 import {
 	changeKeptIn,
 	keepProposed,
 	keptProposed,
-	namesChange,
+	namesQuest,
 	ownChangesBeside,
 	proposedFileOf,
-	proposedFiles,
-	proposedKey,
+	proposingQuest,
 } from "../../mesh/looks/own-changes.ts";
-import {
-	isJudged,
-	type Judged,
-	judgedOf,
-	keepJudged,
-} from "../../mesh/looks/untold.ts";
+import { ownChanges } from "../../mesh/looks/own-landed.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
 import {
@@ -71,45 +83,55 @@ import {
 	type LookingHandover,
 	questArrivedFor,
 	reason,
-	UNDRAWN,
 } from "./looks-along.ts";
 import { messageOf } from "./message.ts";
 
 /**
  * The most changes a done file names of a quest's record, and of a
  * session's own, and the most an arrival keeps of each. What that
- * gives: a done file costs its reader a bounded count of files to
- * write. What it costs: a quest that put up more keeps the rest on
- * the machine left, and its count where it lands is short by them.
+ * gives: every kept change is read each half minute by every session
+ * of its quest and asked of its host in turn, fifty a turn, so a
+ * bounded count keeps the quest's own from waiting hours behind what
+ * a done file named. What it costs: a quest that put up more keeps
+ * the rest on the machine left, said in its done file, and its count
+ * where it lands is short by them.
  */
-export const PROPOSED_ALONG = 2_000;
+export const PROPOSED_ALONG = 500;
 
 /**
- * The most characters of a change's URL. What that gives: no done
+ * The most characters of a change's address. What that gives: no done
  * file lays a file of any size in a folder every session of the quest
- * reads each half minute. What it costs: none of a change any host
- * names.
+ * reads each half minute. What it costs: none of a pull request any
+ * host names.
  */
-const URL_CHARACTERS = 2_000;
+const URL_CHARACTERS = 300;
 
-/** How a landing was left by the net, and when. */
-interface Told {
-	readonly how: Judged;
-	readonly at: number;
-}
+/**
+ * A pull request's address and nothing past it: a host, two names,
+ * `pull` and a number. Every change the record keeps on either host
+ * in use is spelled so.
+ */
+const PULL = /^https:\/\/[a-z0-9.-]+(?::\d+)?\/[\w.-]+\/[\w.-]+\/pull\/\d+$/i;
+
+/** The most a done file's count of what it left is read as. */
+const MOST_COUNTED = 9_999;
 
 /** A change of a quest's record, as a done file names it. */
 export interface SaidProposed {
-	/** Its URL, as the record first spelled it. */
+	/** Its address, as the record first spelled it. */
 	readonly url: string;
-	/** How the net left its landing, where it has judged it. */
-	readonly told?: Told;
+	/** When it merged, as the machine left reckoned, where it had. */
+	readonly merged?: number;
 }
 
 /** The changes a done file names, of its quest's record and its session's own. */
 export interface ProposedCarried {
 	readonly quest?: readonly SaidProposed[];
 	readonly session?: readonly string[];
+	/** How many more its records keep than it names, by the most or their spelling. */
+	readonly more?: number;
+	/** That its quest's record is there and couldn't be listed. */
+	readonly unlisted?: true;
 }
 
 /** A done file as it may name the changes its session's quest put up. */
@@ -120,29 +142,67 @@ export interface ProposingHandover extends LookingHandover {
 /** This machine's looks folder, which the record is kept beside. */
 const looksDir = (): string => stateDir("looks");
 
-/** The changes `quest`'s record in `dir` keeps, each with how it was left. */
-function questSaid(dir: string, quest: string): SaidProposed[] {
-	let files: string[];
-	try {
-		files = proposedFiles(dir, quest);
-	} catch {
-		// There and unlistable: the done file says nothing of them, and
-		// the record here stays as it was.
-		return [];
+/**
+ * `said` as a change's address the record keeps here, or nothing: a
+ * pull request's, on one line of a bounded length.
+ */
+function changeSaid(said: unknown): string | undefined {
+	if (typeof said !== "string" || said.length > URL_CHARACTERS) {
+		return undefined;
 	}
-	return files.flatMap((file): SaidProposed[] => {
-		const url = changeKeptIn(file);
-		if (url === undefined) return [];
-		const told = judgedOf(file);
-		return [told === undefined ? { url } : { url, told }];
-	});
+	return PULL.test(said) ? said : undefined;
+}
+
+/** What a record holds for a carry: what it names, and how many it leaves. */
+interface Named<Change> {
+	readonly named: Change[];
+	readonly more: number;
+}
+
+/** The first `most` of `all` that read as a change, and how many are left. */
+function namedOf<Change>(
+	all: readonly Change[],
+	urlOf: (one: Change) => string,
+	most: number,
+): Named<Change> {
+	const named = all
+		.filter((one) => changeSaid(urlOf(one)) !== undefined)
+		.slice(0, most);
+	return { named, more: all.length - named.length };
+}
+
+/**
+ * The changes `quest`'s record in `dir` keeps, each with when it
+ * merged where this machine read it merged; `"unlisted"` where the
+ * record is there and can't be listed.
+ */
+function questSaid(
+	dir: string,
+	quest: string,
+	most: number,
+): Named<SaidProposed> | "unlisted" {
+	let kept: SaidProposed[];
+	try {
+		kept = ownChanges(dir, quest).map(({ url, stands }) =>
+			stands?.state === "merged"
+				? { url, merged: stands.mergedAt ?? stands.readAt }
+				: { url },
+		);
+	} catch {
+		// There and unlistable: the done file says so, and the record
+		// where it lands stays as it was.
+		return "unlisted";
+	}
+	return namedOf(kept, (one) => one.url, most);
 }
 
 /**
  * The changes the record beside `from`, a looks folder, keeps for
- * `quest` and for `session` itself, the first `most` of each, for a
- * carry of `session` to name; nothing where it keeps none, so its
- * done file says nothing of them.
+ * `quest` and for `session` itself, the first `most` of each that are
+ * spelled as a pull request's address, for a carry of `session` to
+ * name, with how many more it keeps and whether the quest's couldn't
+ * be listed; nothing where there is none of any, so its done file
+ * says nothing of them.
  */
 export function proposedAlong(
 	session: string,
@@ -151,64 +211,59 @@ export function proposedAlong(
 	most: number = PROPOSED_ALONG,
 ): ProposedCarried | undefined {
 	const dir = ownChangesBeside(from);
-	const ofQuest =
-		quest === undefined ? [] : questSaid(dir, quest).slice(0, most);
-	const own = keptProposed(dir, [session]).slice(0, most);
-	if (ofQuest.length === 0 && own.length === 0) return undefined;
-	return {
-		...(ofQuest.length > 0 ? { quest: ofQuest } : {}),
-		...(own.length > 0 ? { session: own } : {}),
+	const ofQuest = quest === undefined ? undefined : questSaid(dir, quest, most);
+	const listed = ofQuest === "unlisted" ? undefined : ofQuest;
+	const own = namedOf(keptProposed(dir, [session]), (url) => url, most);
+	const more = (listed?.more ?? 0) + own.more;
+	const said: ProposedCarried = {
+		...(listed && listed.named.length > 0 ? { quest: listed.named } : {}),
+		...(own.named.length > 0 ? { session: own.named } : {}),
+		...(more > 0 ? { more } : {}),
+		...(ofQuest === "unlisted" ? { unlisted: true as const } : {}),
 	};
+	return Object.keys(said).length === 0 ? undefined : said;
 }
 
 /**
- * `said` as a change's URL the record would keep, or nothing: one
- * line of a bounded length that names one change.
+ * How one change a done file names fared here: kept, read as no
+ * change, its quest's where the done file names another quest than
+ * the one arrived for, one another quest's record here keeps, its
+ * session's where the session reads as a quest, or unwritten.
  */
-function changeSaid(said: unknown): string | undefined {
-	if (typeof said !== "string" || said.length > URL_CHARACTERS) {
-		return undefined;
-	}
-	const url = said.trim();
-	if (/\s/.test(url) || UNDRAWN.test(url)) return undefined;
-	return namesChange(proposedKey(url)) ? url : undefined;
-}
-
-/** `said` as how a landing was left and when, or nothing. */
-function toldSaid(said: unknown): Told | undefined {
-	if (!isRecord(said) || !isJudged(said.how)) return undefined;
-	const { at } = said;
-	return typeof at === "number" && Number.isSafeInteger(at) && at >= 0
-		? { how: said.how, at }
-		: undefined;
-}
-
-/** How one change a done file names fared here: kept, or why it wasn't. */
-type Fared = "kept" | "unread" | "anothers" | { readonly unwritten: string };
+type Fared =
+	| "kept"
+	| "unread"
+	| "anothers"
+	| "elsewhere"
+	| "quests"
+	| { readonly unwritten: string };
 
 /**
  * Keeps `url` under `owner` in `dir`, beside what is kept there, and
- * how its landing was left where `told` reads as that and none stands
- * here; answers how it fared. One kept here already counts as kept.
+ * marks it as carried at `now` where it wasn't kept before; answers
+ * how it fared. One kept here already counts as kept, and is left as
+ * it is spelled here and unmarked.
  */
 function keepOne(
 	dir: string,
 	owner: string,
+	now: number,
 	url: unknown,
-	told?: unknown,
+	merged?: unknown,
 ): Fared {
 	const change = changeSaid(url);
-	if (change === undefined) return "unread";
+	const file = change && proposedFileOf(dir, owner, change);
+	if (!change || !file) return "unread";
+	const here = changeKeptIn(file) !== undefined;
 	try {
 		keepProposed(dir, owner, [change]);
 	} catch (error) {
 		// The others are still tried; this one is said with what stopped it.
 		return { unwritten: messageOf(error) };
 	}
-	const left = toldSaid(told);
-	const file = left && proposedFileOf(dir, owner, change);
-	// Written only where none stands, and a failure says no landing twice.
-	if (left && file) keepJudged(file, left.how, left.at);
+	// A change this machine kept already is one its own tool put up, or
+	// one an earlier arrival marked: neither is marked again.
+	if (!here && carriedOf(file) === undefined) keepCarried(file, now, merged);
 	return "kept";
 }
 
@@ -216,23 +271,57 @@ function keepOne(
 const STAYS =
 	"Each is still kept in the record of the machine it left, and a change it proposes again here is kept here then.";
 
+/** `said` as a count a done file gives of what it left, or none. */
+function countSaid(said: unknown): number {
+	return typeof said === "number" && Number.isSafeInteger(said) && said > 0
+		? Math.min(said, MOST_COUNTED)
+		: 0;
+}
+
+/** Why what wasn't kept wasn't, each counted. */
+function whysOf(fared: readonly Fared[], past: number, most: number): string[] {
+	const count = (how: Fared): number =>
+		fared.filter((one) => one === how).length;
+	const unwritten = fared.flatMap((one) =>
+		typeof one === "string" ? [] : [one.unwritten],
+	);
+	const of = (how: Fared, why: string): string[] =>
+		count(how) > 0 ? [`${counted(count(how), "is", "are")} ${why}`] : [];
+	return [
+		...reason(count("unread"), "read as no pull request's address"),
+		...of(
+			"anothers",
+			"its quest's, where its done file names another quest than the one it arrived for",
+		),
+		...of("elsewhere", "kept here by another quest"),
+		...of(
+			"quests",
+			"its session's, where its done file names a quest as the session",
+		),
+		...reason(unwritten.length, `couldn't be written (${unwritten[0]})`),
+		...reason(past, `came after the first ${most}, the most read`),
+	];
+}
+
 /**
  * Keeps the changes `handover` names in the record beside the looks
  * folder `arriving` names, this machine's where it names none: its
  * quest's under the quest arrived for, and only where the done file
  * says the same quest, and its session's under the session. Its
  * caller has held the done file to the session asked to arrive. Of
- * the first `most` of each, one that reads as no change is passed
- * over, one kept here already is left as it is spelled here, and a
- * landing judged here keeps the judgement made here. One that can't
- * be written keeps none of the others back. What isn't kept is told
- * once, counted by why; nothing is thrown: the arrival is whole
- * without them.
+ * the first `most` of each, one that reads as no pull request's
+ * address is passed over, so is one of the quest's that another
+ * quest's record here keeps, and one kept here already is left as it
+ * is spelled here. Each newly kept is marked as carried at `now`. One
+ * that can't be written keeps none of the others back. What isn't
+ * kept, and what the done file says it left, is told once, counted by
+ * why; nothing is thrown: the arrival is whole without them.
  */
 export function keepArrivedProposed(
 	handover: ProposingHandover,
 	arriving: ArrivingLooks,
 	most: number = PROPOSED_ALONG,
+	now: number = Date.now(),
 ): void {
 	const said = handover.proposed;
 	if (!isRecord(said)) return;
@@ -242,41 +331,49 @@ export function keepArrivedProposed(
 	const own: readonly unknown[] = Array.isArray(said.session)
 		? said.session
 		: [];
-	const named = ofQuest.length + own.length;
-	if (named === 0) return;
+	const more = countSaid(said.more);
+	const unlisted = said.unlisted === true;
+	if (ofQuest.length + own.length === 0 && more === 0 && !unlisted) return;
 	const dir = ownChangesBeside(arriving.looksInto ?? looksDir());
 	const quest = questArrivedFor(handover, arriving.scratch);
-	const fared: Fared[] = [
-		...ofQuest.slice(0, most).map((entry): Fared => {
-			if (quest === undefined) return "anothers";
-			return isRecord(entry)
-				? keepOne(dir, quest, entry.url, entry.told)
-				: "unread";
-		}),
-		...own.slice(0, most).map((url) => keepOne(dir, handover.session, url)),
-	];
-	const count = (how: Fared): number =>
-		fared.filter((one) => one === how).length;
-	const kept = count("kept");
-	if (kept === named) return;
-	const unwritten = fared.flatMap((one) =>
-		typeof one === "string" ? [] : [one.unwritten],
-	);
-	const anothers = count("anothers");
-	const whys = [
-		...reason(count("unread"), "read as no change"),
-		...(anothers > 0
-			? [
-					`${counted(anothers, "is", "are")} its quest's, where its done file names another quest than the one it arrived for`,
-				]
-			: []),
-		...reason(unwritten.length, `couldn't be written (${unwritten[0]})`),
-		...reason(
-			Math.max(0, ofQuest.length - most) + Math.max(0, own.length - most),
-			`came after the first ${most}, the most read`,
-		),
-	];
+	const questFared = ofQuest.slice(0, most).map((entry): Fared => {
+		if (quest === undefined) return "anothers";
+		if (!isRecord(entry)) return "unread";
+		const change = changeSaid(entry.url);
+		const keeper = change && proposingQuest(dir, change);
+		if (keeper !== undefined && keeper !== quest) return "elsewhere";
+		return keepOne(dir, quest, now, entry.url, entry.merged);
+	});
+	const ownFared = own
+		.slice(0, most)
+		.map(
+			(url): Fared =>
+				namesQuest(handover.session)
+					? "quests"
+					: keepOne(dir, handover.session, now, url),
+		);
+	const keptOf = (fared: readonly Fared[]): number =>
+		fared.filter((one) => one === "kept").length;
+	const unkept =
+		ofQuest.length + own.length - keptOf(questFared) - keptOf(ownFared);
+	if (unkept === 0 && more === 0 && !unlisted) return;
+	const past =
+		Math.max(0, ofQuest.length - most) + Math.max(0, own.length - most);
+	const whys = whysOf([...questFared, ...ownFared], past, most);
 	arriving.wantsLeft?.(
-		`Of the ${counted(named, "change", "changes")} its done file says session ${handover.session} and its quest put up, ${counted(kept, "is", "are")} kept here and ${counted(named - kept, "is", "are")} not: ${whys.join("; ")}. ${STAYS}`,
+		[
+			`Of the ${counted(ofQuest.length, "change", "changes")} its done file says its quest put up and the ${own.length} it says session ${handover.session} did, ${keptOf(questFared)} and ${keptOf(ownFared)} are kept here${unkept > 0 ? `; ${counted(unkept, "is", "are")} not: ${whys.join("; ")}` : ""}.`,
+			...(more > 0
+				? [
+						`It says ${counted(more, "more is", "more are")} kept on the machine it left that it doesn't name.`,
+					]
+				: []),
+			...(unlisted
+				? [
+						"It says its quest's record couldn't be listed on the machine it left, so it names none of it.",
+					]
+				: []),
+			STAYS,
+		].join(" "),
 	);
 }
