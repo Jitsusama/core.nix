@@ -25,12 +25,12 @@ const HARNESS: &str = "the link of this machine's sessions' harness";
 // A link whose reading isn't done within the wait a machine's own
 // measure gives it, a second, says nothing for that measure, and
 // the log is told why; while that reading is out a measure says
-// nothing, waits for nothing and begins no reading more, be it
-// asked of the link alone or of the whole machine. Once it ends
-// the link is read anew, by a reading of its own, and the log is
-// told once that the outage ended. A reading made on its measure's
-// own thread fails this case at once. How long a measure made
-// while a reading is out takes is asked by no clock here.
+// nothing and begins no reading more, be it asked of the link
+// alone or of the whole machine. Once it ends the link is read
+// anew, by a reading of its own, and the log is told once that the
+// outage ended. A reading made on its measure's own thread fails
+// this case at once. How long a measure made while a reading is
+// out takes is asked by no clock here.
 #[test]
 fn a_link_not_read_in_time_says_nothing_until_that_reading_ends_and_begins_no_other() {
     let home = tempfile::tempdir().expect("a folder");
