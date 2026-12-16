@@ -62,7 +62,12 @@
   talk that's no answer's refused, and how its session says its newest answers went is
   served beside its talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
   in one order, coloured only where something is wrong: needing Joel only where its want is
-  his to answer now and not put off, stuck and out of reach only as the node says, his own
+  his to answer now, not put off and not written to by him, its rows then noting when his
+  line came while it moves or is quiet, one parked or paused or asking him something else
+  beside still needing him, its ask aged from when it was first asked where it says it asks
+  again and the parts it says apart each a fact of its drawer, the two he chooses between
+  kept in the glance of one asking at length, stuck and out of reach only as the node
+  says, his own
   pause paused and never taken for stuck, one whose job waits its turn moving, one out of
   reach asking nothing, the node's word for it read ahead of any want, one that parked
   while paused still paused, a pause read from the presence whatever the node calls its
@@ -116,7 +121,10 @@
   began or the carries are unread,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has, what it last chose peeked at from its
+  which its row says first until he has, and saying when he last wrote in it only
+  where its presence says a time as text that is after 1970 began and no more than a
+  minute ahead of the clock, ahead of what it waits on, landed, spent and holds, in
+  its fold where it asks him at length, what it last chose peeked at from its
   plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the

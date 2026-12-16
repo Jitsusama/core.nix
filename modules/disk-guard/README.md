@@ -519,6 +519,12 @@ parts live; it does not name every file.
   is nearly full and six hours once it's critically full, unless a process
   works in it: a quest at work may come back for what it left, but on one
   laptop those folders held 124 GiB, a quarter of it a week unwritten.
+  The week is its source's `temp_keeps`: a machine held to more free room
+  says a shorter term, and no band but the last then waits longer than
+  it says. Neither it nor `live_temp_keeps` may be under the six hours a
+  critically full disk waits. An entry of a quest no live session works
+  on is dated where it is surveyed alone: one written between its survey
+  and the pass that reaches it, hours on, still goes.
   What such a quest keeps beside its `tmp/`, its labs, clones and runs,
   dated by the later of its writes and what was last heard opened in it,
   goes the same way after a week, two days once the disk is nearly full
@@ -554,7 +560,8 @@ parts live; it does not name every file.
   could hold, and that is left so, since the next build makes again what
   it takes. A quest a live session works on keeps all it left beside
   `tmp/`, and in
-  `tmp/` what it wrote within two days awake: on 16 November a laptop's
+  `tmp/` what it wrote within two days awake, or its source's
+  `live_temp_keeps` where that says another term: on 16 November a laptop's
   guard took 188 entries of a working session's `tmp/`, a script it wrote
   that evening among them. Past two days with nothing changed anywhere in
   it, however deep, a live quest's `tmp/` entry goes by the same windows,
@@ -4043,10 +4050,8 @@ let go thirty days on, as any disk's not counted since is.
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
   count's first note says so. A name gone since its folder listed it holds nothing and isn't
-  said. Such a disk is known by its device's number, which a restart may give another disk:
-  count it again after one. A Btrfs disk whose trees can't be reached, as where
-  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
-  clones is a Mac's alone.
+  said. A Btrfs disk whose trees can't be reached, as where `/sys/fs/btrfs` isn't mounted, is
+  refused and never walked in their place. What follows of clones is a Mac's alone.
 - **A folder once.** A folder is known by its filesystem and its number there, never by its
   name. One filesystem mounted at two places, as a home folder a machine also keeps beneath its
   data disk, gives every folder in it two names: the walk goes into each once, where it first
@@ -4091,7 +4096,18 @@ let go thirty days on, as any disk's not counted since is.
   so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
   every root is on another disk is that disk's to count and isn't said here; a disk no class
   has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
-  still names every declared class, one rooted on another disk at nothing.
+  still names every declared class, one rooted on another disk at nothing. The command holds
+  open the folder it was asked of, asks of that handle whether the disk is Btrfs, and walks
+  the handle's disk: asked by name twice, a name aimed at a Btrfs disk between the two would
+  have that disk walked and its trees' count replaced.
+- **Whose count.** A disk that isn't Btrfs is known by its device's number, which a restart
+  may give another disk. So a walked count keeps the path it was asked of, and the account says
+  the count only while that path is found on the disk asked about. After a restart that moved
+  the numbers it says in one sentence that a count kept under this disk's number is set aside,
+  where it would have said another disk's classes as this one's at that count's hour, until
+  root counts the disk again. A count whose path is gone since, or closed to whoever asks,
+  reads the same way; one kept before counts kept their path is said as it was. The path is
+  asked by name, through any link on the way.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being

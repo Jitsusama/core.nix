@@ -75,7 +75,11 @@
  * a provider loaded nowhere here are kept. Pacing its removals, it
  * also takes back the trees set aside whole once they are past their
  * days, which a host's sweep only counts unless it paces its own
- * (extensions/work-integration/sweep-set-aside.ts).
+ * (extensions/work-integration/sweep-set-aside.ts). Last in a run that
+ * had its turn, it ends each owner row whose process it sees gone, so
+ * a session in a fence, which can't see that, is no longer refused
+ * the tree; it takes no tree by it that run
+ * (extensions/work-integration/sweep-rows.ts).
  *
  * It writes its sweep's line to the sweep's log, as a host's does, and
  * says each sweep that had its turn in its unit's journal, in one line
@@ -113,6 +117,7 @@ import {
 	whyQuestsUnread,
 } from "../extensions/quest-workflow/claims.ts";
 import { questsRootNow } from "../extensions/quest-workflow/config.ts";
+import { sessionlessHyphaTrees } from "../extensions/quest-workflow/sessions/sessionless-claims.ts";
 import {
 	judgedProviders,
 	logSweep,
@@ -128,6 +133,7 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import { endRowsAndLog } from "../extensions/work-integration/sweep-rows.ts";
 import {
 	enginePassLine,
 	storeLines,
@@ -443,7 +449,11 @@ export async function sweepOutside({
 	}
 	call.start();
 	const end = await sweepAndLog({
-		claimed: () => ({ held: [], ...liveQuestClaims(questsRoot) }),
+		claimed: async () => ({
+			held: [],
+			...liveQuestClaims(questsRoot),
+			idleMayTakePinned: await sessionlessHyphaTrees(questsRoot),
+		}),
 		swept: (paths, branchesGone, asides) =>
 			forgetTrees(questsRoot, paths, branchesGone, asides),
 		fencedGit: true,
@@ -468,6 +478,13 @@ export async function sweepOutside({
 		listsMerged: true,
 		told: (why) => tell(`sweep ${why}`),
 	}).finally(() => call.stop());
+	// Last, once every take of a run that had its turn is made, so no
+	// tree goes by a row ended this run (sweep-rows.ts).
+	if (end === "ran" || end === "partly") {
+		const rows = await endRowsAndLog();
+		for (const line of rows.lines) tell(line);
+		if (rows.trouble !== undefined) troubles.push(rows.trouble);
+	}
 	// Any call that failed shows in the unit's state. A tree whose call
 	// threw is kept, and asked about again next run, so its provider is
 	// stamped still where the same kind of call answered for another

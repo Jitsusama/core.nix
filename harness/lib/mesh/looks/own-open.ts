@@ -10,6 +10,11 @@
  * not the quest's alone to end; it says which they are, once, where
  * the one sealing reads it.
  *
+ * A change is the quest's whichever machine its session proposed it
+ * on, so one only another machine said the quest proposed
+ * (changes-shared.ts) is counted and named with this machine's own:
+ * sealed here, it would be left with nobody all the same.
+ *
  * A conclude of a quest the person asked for is held for their word
  * while a change of its is open
  * (extensions/quest-workflow/verbs/seal-asked.ts), and a row for

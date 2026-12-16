@@ -119,7 +119,7 @@ pub fn readme(folder: &Path) -> Option<String> {
 pub fn read(folder: &Path) -> Result<Option<Record>, String> {
     let left = |path: &Path, why: &str| {
         one_line(&format!(
-            "{} couldn't be read, so what it holds of its quest is left out: {why}",
+            "{} couldn't be read, so what it holds of its hypha is left out: {why}",
             path.display()
         ))
     };
@@ -253,7 +253,7 @@ fn beside(folder: &Path) -> (Vec<PathBuf>, Option<String>) {
     let attachments = folder.join(ATTACHMENTS);
     let unlisted = |why: &str| {
         let said = format!(
-            "{} couldn't be listed, so what each machine keeps of its quest is left out: {why}",
+            "{} couldn't be listed, so what each machine keeps of its hypha is left out: {why}",
             attachments.display()
         );
         (Vec::new(), Some(one_line(&said)))

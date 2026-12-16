@@ -91,7 +91,11 @@
   # a good read behind either is held as before, and a message held
   # while the read throws is still held; and each knock, and each one
   # held, is said once in the journal with why
-  # (modules/quickshell/tests/knocks-said.sh reads the lines in order),
+  # (modules/quickshell/tests/knocks-said.sh reads the lines in order);
+  # and only a knock whose player was started tells the notices daemon
+  # it sounded, with its notices' numbers; and a call heard on this
+  # machine holds a knock, the calls program unasked, and one is made
+  # as it ends for what came in it and still lies unread,
   # as modules/quickshell/tests/knocks.qml drives Knocks.qml
   # through Quickshell itself, its first knock on the clocks a desktop
   # runs and the rest at a time the cases say, with niri, the shell's
@@ -106,13 +110,20 @@
           function spawn(command) { spawns = spawns.concat([command]); }
         '';
         "Options.qml" = singleton "Options.qml" ''
-          property var sounds: ({ addressed: "knock.oga", calls: "on-a-call", player: "play" })
+          property var sounds: ({ addressed: "knock.oga", player: "play" })
         '';
         "Quiet.qml" = singleton "Quiet.qml" "property bool on: false";
         "Sessions.qml" = singleton "Sessions.qml" ''
           property bool markedAway: false
           property bool behindTheLock: false
           property bool stillAnHour: false
+        '';
+        "CallHeard.qml" = singleton "CallHeard.qml" "property bool on: false";
+        "Notices.qml" = singleton "Notices.qml" ''
+          property var told: []
+          property var read: []
+          function knocked(ids) { told = told.concat([ids]); }
+          function unreadOf(ids) { return ids.filter(id => !read.includes(id)); }
         '';
       };
     in

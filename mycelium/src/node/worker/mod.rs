@@ -23,7 +23,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::UnixStream;
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::{Processes, Shared, write};
+use super::{Processes, Shared, tends, write};
 use crate::mesh;
 use crate::store::Store;
 use crate::unlike::Kind;
@@ -268,7 +268,9 @@ pub(super) async fn serve<S: Store>(
         Ok(Asked::StartedOwn { named }) => own::tell_started(&shared, client, named, writing).await,
         Ok(Asked::SproutedOwn(named)) => sprout::tell_own(&shared, client, &named, writing).await,
         Ok(Asked::Sprout(asked)) => sprout::tell(&shared, client, &asked, writing).await,
+        Ok(Asked::Regrow(asked)) => sprout::regrow::tell(&shared, client, &asked, writing).await,
         Ok(Asked::Entries(asked)) => entries::keep(&shared, client, asked, lines, writing).await,
+        Ok(Asked::Tends(word)) => tends::keep(&shared, Some(client), word, lines, writing).await,
         Ok(Asked::EndStarted(asked)) => sprout::ended(&shared, client, &asked, writing).await,
         Ok(Asked::Run(asked)) => run::run(&shared, client, asked, lines, writing).await,
         Ok(Asked::CarryOwn(asked)) => holdings.carry(&shared, client, asked, writing).await,
@@ -424,6 +426,7 @@ impl<S: Store> Present<'_, S> {
                     }
                     Ok(
                         Asked::Sprout(_)
+                        | Asked::Regrow(_)
                         | Asked::EndStarted(_)
                         | Asked::Run(_)
                         | Asked::Lend(_)
@@ -434,6 +437,9 @@ impl<S: Store> Present<'_, S> {
                     ),
                     Ok(Asked::Entries(_)) => {
                         Err("a session's entries are asked on a connection of their own".to_owned())
+                    }
+                    Ok(Asked::Tends(_)) => {
+                        Err("a tender's word is said on a connection of its own".to_owned())
                     }
                     Err(_) if reads::First::of(&line).is_some() => {
                         Err("a watch or a read is asked on a connection of its own".to_owned())
@@ -556,6 +562,11 @@ impl<S: Store> Present<'_, S> {
         // Woken and kept as its program says it, it is none kept for a
         // park: a mark spent before this left a park no node took up.
         stands::unmark(wake.as_deref(), &session);
+        // Kept in its hold as it begins, it is that hold's own from
+        // here, so its naming itself again before a look marks none.
+        if let Some(wake) = wake.as_deref().filter(|_| self.shared.starts_apart) {
+            self.shared.in_holds.said(wake, &session, &body);
+        }
         if let Some(was) = was.filter(|was| was.session != session) {
             self.lets_go_of(&was.session);
         }
@@ -700,6 +711,7 @@ mod went;
 pub(super) use own::{asker_record, reads_starts, still_the_asker};
 pub(super) use sprout::end_orphans;
 pub(crate) use sprout::end_with_its_sprouts;
+pub(super) use unsaid::{NOT_PRESENTING_AFTER, NotPresenting, RETURNS_WITHIN};
 
 pub use socket::Worker;
 pub(super) use socket::{Listening, accept, bind};

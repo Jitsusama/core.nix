@@ -45,8 +45,12 @@ fn set(view: impl Fn(Room) -> String) -> Vec<(String, String)> {
 }
 
 /// Where the golden record's TV stands among the house's places, after
-/// its thermostat, its game console on the network and its printer.
-const TV_AT: usize = 3;
+/// its thermostat, its game console on the network, its printer and its
+/// Apple TV.
+const TV_AT: usize = 4;
+
+/// Where the golden record's Apple TV stands among the house's places.
+const APPLE_TV_AT: usize = 3;
 
 /// Where the golden record's printer stands among the house's places.
 const PRINTER_AT: usize = 2;
@@ -65,10 +69,11 @@ fn the_house_holds_its_thermostats_tvs_consoles_and_printers_and_nothing_only_on
             ("thermostat 1", Kind::Thermostat),
             ("game console 1", Kind::GameConsole),
             ("Printer", Kind::Printer),
+            ("Apple TV", Kind::Television),
             ("Living Room", Kind::Television)
         ],
-        "the house isn't its thermostat, its console, its printer and its TV, in the record's \
-         order"
+        "the house isn't its thermostat, its console, its printer, its Apple TV and its TV, in \
+         the record's order"
     );
     let gone: Vec<(&str, Kind)> = away(&network)
         .iter()
@@ -111,6 +116,83 @@ fn a_thermostat_is_declared_with_its_mode_and_set_points_and_their_bounds() {
             number("cool", Some(25.0)),
         ],
         "heating to 22°C, its heat point isn't its one target, or a bound is off"
+    );
+}
+
+#[test]
+fn an_apple_tv_is_a_tv_of_the_house_with_its_power_and_the_keys_its_remote_presses() {
+    let mut network = network();
+    let house = places(&network);
+    let (place, apple_tv) = &house[APPLE_TV_AT];
+    let keys = |name, keys: &[&'static str]| Control::Keys {
+        name,
+        keys: keys.to_vec(),
+    };
+    assert_eq!(
+        (place.answering, &place.controls),
+        (
+            true,
+            &vec![
+                Control::Choice {
+                    name: "power",
+                    choices: vec!["on", "standby"],
+                    now: None,
+                },
+                keys("volume", &["volume-down", "volume-up"]),
+                keys(
+                    "remote",
+                    &[
+                        "up", "down", "left", "right", "ok", "back", "home", "play", "pause"
+                    ]
+                ),
+            ]
+        ),
+        "the Apple TV, answering AirPlay, isn't declared with its power unsaid and its keys"
+    );
+    let pressed: Vec<&str> = crate::companion::remote::KEYS
+        .iter()
+        .map(|(word, _)| *word)
+        .chain(["pause"])
+        .collect();
+    for (_, keys) in APPLE_TV_KEYS {
+        for key in keys {
+            assert!(
+                pressed.contains(key),
+                "{key} is declared, but an Apple TV's press has no key by that word"
+            );
+        }
+    }
+    let one = device_json(&network, place, apple_tv);
+    assert_eq!(
+        one["device"]["figures"],
+        json!({"vendor": "Apple, Inc.", "model": "Apple TV 4K (1st generation)"}),
+        "an Apple TV's figures aren't who made it and its model"
+    );
+    let view = device(
+        &network,
+        place,
+        apple_tv,
+        now(&network),
+        &Pen::plain(),
+        Room::Unbounded,
+    );
+    assert!(
+        view.contains("volume-down, volume-up") && view.contains("Apple TV 4K"),
+        "an Apple TV's view doesn't give its keys and its model: {view}"
+    );
+    // Heard by eero but not answering AirPlay, it's only on the network.
+    let id = apple_tv.id.clone();
+    let listed = network
+        .devices
+        .iter_mut()
+        .find(|listed| listed.id == id)
+        .expect("the record has the Apple TV");
+    listed.detail.remove("airplay");
+    assert!(
+        places(&network)
+            .iter()
+            .all(|(place, _)| place.name != "Apple TV"),
+        "an Apple TV silent to AirPlay is still in the house"
     );
 }
 
@@ -404,6 +486,7 @@ fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
         device.thermostat = None;
         device.television = None;
         device.roles.clear();
+        device.detail.remove("airplay");
     }
     network.offline.clear();
     for (text, words) in set(|room| devices(&network, now(&network), &Pen::plain(), room)) {

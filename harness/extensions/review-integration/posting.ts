@@ -50,7 +50,11 @@ import {
 	postingOn,
 } from "../../lib/core/review/posting/posting.ts";
 import { reportGuard } from "../../lib/guardian/report.ts";
-import { leftOnItsRow, noteWanted } from "../../lib/guardian/wanted.ts";
+import {
+	dropWanted,
+	leftOnItsRow,
+	noteWanted,
+} from "../../lib/guardian/wanted.ts";
 import { takenBackOf } from "../../lib/internal/session/approvals.ts";
 import { noPersonHere } from "../../lib/internal/session/no-person.ts";
 import {
@@ -240,10 +244,24 @@ function heldForYes(
 /** The most of a host's own failure a refusal passes on. */
 const UNSAID_MOST = 200;
 
-/** Who is signed in to the change's host, or why the host didn't say. */
-export async function signedInTo(
-	bound: BoundTarget,
-): Promise<{ id?: string; unsaid?: string }> {
+/**
+ * Who a change's host says is signed in, or why it didn't say; and
+ * where it didn't because asking it `failed`, which its next answer
+ * may mend.
+ */
+export interface SignedIn {
+	readonly id?: string;
+	readonly unsaid?: string;
+	readonly failed?: true;
+}
+
+/**
+ * Who is signed in to the change's host, or why the host didn't say.
+ * A host whose answer fails is asked once more: on 16 December one
+ * answered 503 to a session's edit of a change it had put up itself,
+ * and said who a moment later.
+ */
+export async function signedInTo(bound: BoundTarget): Promise<SignedIn> {
 	// A proposal is bound to no change yet, so it has no conversation of
 	// its own to ask; its host still says who is signed in. Until 8
 	// December only the change's was asked, and a proposal in the
@@ -257,17 +275,32 @@ export async function signedInTo(
 			unsaid: `the ${bound.provider.id} provider has no way to say who is signed in`,
 		};
 	}
-	try {
+	const asked = async (): Promise<SignedIn> => {
 		const id = (await viewer(bound.repo))?.id;
 		return id === undefined ? {} : { id };
+	};
+	try {
+		return await asked().catch(asked);
 	} catch (error) {
 		// A host that won't say is one that can't: the rule then holds as
 		// for a change whose author is nobody the person listed, and its
 		// reason is passed on, so a passing fault isn't read as the rule.
 		const why = messageOf(error).replace(/\s+/g, " ").trim();
-		return why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) };
+		return {
+			failed: true,
+			...(why === "" ? {} : { unsaid: why.slice(0, UNSAID_MOST) }),
+		};
 	}
 }
+
+/**
+ * What an act is told where its host failed to say who is signed in
+ * and no line of the person's asks for it: nothing is held for their
+ * word. Their yes would answer a fault of the host's, and stand on
+ * their list after the host had mended and the act was done.
+ */
+const HOST_FAILED =
+	"That is the host's failure and no question for the person, so nothing is held for their word: make the same call again in a minute, and say it to them, in a line, only once it has failed this way three times.";
 
 /**
  * Whether `session` may post on what `bound` names. A target nothing
@@ -362,6 +395,66 @@ async function byTheList(
 	};
 }
 
+/** Whose a change is: the person's own, or who wrote it or why that can't be told. */
+export type WhoseChange =
+	| { readonly own: true }
+	| {
+			readonly own: false;
+			/** Who wrote it, where its host said. */
+			readonly author?: string;
+			/** Why it can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+			/**
+			 * What the config says of the person's list of their own
+			 * accounts where it didn't read, which is why one of theirs
+			 * reads as another's.
+			 */
+			readonly unread: readonly string[];
+	  };
+
+/**
+ * Whose the change `bound` names is, by who wrote it, who is signed
+ * in to its host and the accounts the person calls their own: what a
+ * post from outside the tools is held to (shell-posts.ts), where no
+ * list of authors and no word of the person's widens it.
+ */
+export async function whoseChange(bound: BoundTarget): Promise<WhoseChange> {
+	const proposal = await bound.proposal();
+	if (!proposal) {
+		return {
+			own: false,
+			untold:
+				"This change couldn't be read, so who wrote it can't be told from the person's own",
+			unread: [],
+		};
+	}
+	const [who, loaded] = await Promise.all([
+		signedInTo(bound),
+		loadReviewConfig(),
+	]);
+	// No list is read for it, so only whose the change is answers.
+	const posting = await postingOn(
+		{
+			author: proposal.author.id,
+			signedIn: who.id,
+			...(who.unsaid === undefined ? {} : { unsaid: who.unsaid }),
+			...ownOf(loaded),
+			repo: bound.repo.key,
+			paths: async () => [],
+		},
+		[],
+	);
+	if (posting.may) return { own: true };
+	return {
+		own: false,
+		author: proposal.author.id,
+		...(posting.untold === undefined ? {} : { untold: posting.untold }),
+		unread: loaded.problems.filter((problem) =>
+			problem.startsWith("review.posting.own"),
+		),
+	};
+}
+
 /**
  * What the config says of the person's list of their own accounts
  * where it didn't read: why a change one of them wrote reads as
@@ -393,7 +486,7 @@ export type Acting =
 interface ActAsked {
 	readonly session: ExtensionContext;
 	readonly act: Act;
-	readonly who: { id?: string; unsaid?: string };
+	readonly who: SignedIn;
 	readonly loaded: Awaited<ReturnType<typeof loadReviewConfig>>;
 }
 
@@ -417,8 +510,36 @@ export async function actingFor(
 	return actingAs(change, proposal, { session, act, who, loaded });
 }
 
-/** {@link actingFor}'s answer for a change as read. */
+/**
+ * {@link actingFor}'s answer for a change as read. An act let through
+ * takes down the row that held it: on 16 December an edit held for
+ * the person's word went through an hour later as their own, and its
+ * row stood on, asking their yes for an act done. The row goes as the
+ * rule lets the act through, whether or not the act then lands: their
+ * word is no longer what holds it. Only the row of that very act
+ * goes: the acts that share a yes share a key, and the row under it
+ * asks for the one first refused, which a line that lets another
+ * through does not ask for. An act they left on its row stays left.
+ */
 function actingAs(
+	change: ChangeRef,
+	proposal: Change | null | undefined,
+	asked: ActAsked,
+): Acting {
+	const acting = heldOrLet(change, proposal, asked);
+	if (acting.may && proposal) {
+		const { label, url } = spelled(change, proposal);
+		dropWanted(
+			asked.session,
+			yesKey(asked.act, url ?? label),
+			`${HELD[asked.act]} ${label}`,
+		);
+	}
+	return acting;
+}
+
+/** Whether the act asked may be done to the change as read, held for their yes where not. */
+function heldOrLet(
 	change: ChangeRef,
 	proposal: Change | null | undefined,
 	{ session, act, who, loaded }: ActAsked,
@@ -454,6 +575,9 @@ function actingAs(
 		problem.startsWith("review.posting.own"),
 	);
 	const why = [acting.why, ...unread].join(" ");
+	// A host that failed to say is asked again by the same call, and
+	// holds nothing for their yes.
+	if (who.failed) return { may: false, why: `${why} ${HOST_FAILED}` };
 	// Held from here for their yes, which they are told of; but for
 	// what their own newest line on it says not to do.
 	const held =

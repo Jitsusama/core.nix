@@ -238,7 +238,7 @@ impl Heard {
             .moved
             .is_some_and(|(from, till)| till - from >= ANSWERS_WITHIN);
         if self.quest != s.quest {
-            return Some((false, "it is on another quest"));
+            return Some((false, "it is on another hypha"));
         }
         if worked {
             return Some((false, "two ticks running found it under way"));

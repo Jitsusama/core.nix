@@ -8,5 +8,7 @@
   no reader, one without the word, the account or a realm says no source and has no reader, and
   the machine is warned while it says the word and opens no unit of it, of each unit of the
   calendar it opens that nothing on it reads, and while it says the word with no realm or no
-  account
+  account; and the account's word is said to stay of the calendar and of the mail, so the
+  machine's node tells a unit of either to no machine it made, where a machine saying neither
+  source says no word stays
 ''
