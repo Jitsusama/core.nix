@@ -822,6 +822,34 @@ On a cell's page as the daemon makes it today:
   machine whose logs weren't brought, may have rebuilt unseen. It
   says nothing while the screen is shared.
 - Since and A Turn say "…".
+- Delivered, the last figure under AI Spend (`spend:delivered`), says
+  what the cell's own quest delivered as the harness's daily measure
+  last wrote it: "2 live · 1 merged, not live · 1 open", the merged
+  and the open only where there are any, and "none live" where
+  nothing is. The measure writes one file a UTC day in the folder
+  `missions` of the harness's state; the newest of today's and
+  yesterday's is read, of its second version alone (`v` is 2 and each
+  `at` is milliseconds), as a cell's page is made and again only once
+  its written time or its length has changed. Only a plain file of 4
+  MiB at the most is read, never a link or a pipe; one refused is
+  journalled with why, once a write, and the other day's stands. A
+  quest's row there lists its changes under `live`, `merged` and
+  `unknown`, each with a `ref`, an `at` and, where its host gave
+  one, a `title`, and counts those `open` and `unread`. The
+  counts are said only where the row says `whole` as true, says each
+  list and each count, and lists nothing unknown and counts nothing
+  unread; short of that the figure says "…". Its drawer names twelve
+  changes at the most, the newest first, each by its state (Live;
+  Merged, Not Live; Merged, Not Known), then how many it didn't name, those open, what isn't known
+  and the days counted ("the last seven days, as of 2026-12-14", the
+  day where Joel is). A change's ref is held to forty-eight letters. A
+  title is a host's words: it is held to one line and to eighty
+  letters. The figure stands on every cell's page. With no file of
+  those two days it says "…", as a count that exists and wasn't read;
+  of a cell on another's quest or none, and of a quest the file leaves
+  out, no count exists and it says "not counted". Either way its
+  drawer says which. It says no amount, so it stands while the screen
+  is shared.
 - The cell's drawer (`drawer:cell:TIDE01`) is its session's drawer as
   today's rows make it, each fact as `name` and `said`. Its eyebrow is
   its address, then its machine ("TIDE01 · heron"), and the address
@@ -834,7 +862,20 @@ On a cell's page as the daemon makes it today:
   sends today (`{"ask": "heard", "address": "KELP01"}`). The contract
   writes that one as `drawer:cell:KELP01`. While a talk of his is still
   on its way it leads with You Asked and How It Went instead, the stage
-  in Talks' words, and names nothing to read.
+  in Talks' words, and names nothing to read. Where its presence says
+  when he last wrote in it (`spoken_at`, a time as text), the drawer
+  says Last Spoke, a moment the shell words: among its facts, ahead of
+  the first of what it waits on, landed, spent, holds of its context
+  and its machine, and last where none of those stands. A drawer of
+  one asking him at length (prose that isn't `whole`) says it in the
+  fold (`nerd`) instead, by the same rule, so what it needs him for
+  stands alone over its ask. A presence that says no such key has no
+  such fact: a harness of before the key and a cell he never wrote in
+  can't be told apart, so neither is said to be never. Nor has one
+  that says a bare count, words that are no time, a time at or before
+  1970 began, or one more than a minute ahead of the daemon's clock;
+  up to a minute ahead is another machine's clock running fast, and
+  is said as written.
 
 A part whose rows could be many steps in to a place of its own rather
 than holding them under it: a page's Cells to its lens, its Networks and
@@ -889,8 +930,8 @@ read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
 the watch says when its last read that passed over no log began
-(`logsReadAt`, as text: its status's where that says one, else its
-collection's, as a watch of 15 December says it) and that is within
+(`logsReadAt`, as text, in its status alone: a collection that says it
+too, as a watch of 15 December did, is not read for it) and that is within
 the last fifteen minutes, the cell runs on the watch's own machine, and it began before
 that read did. A watch that says no such moment is trusted of nothing.
 The stamp says a cell had spent nothing by then, and a later pass names
@@ -1296,13 +1337,14 @@ What the mycelium node itself takes of each machine, from the key
 `read_calls_bytes` (a minute), `memory` (bytes resident), `sent` (bytes
 its links sent in the last hour, with `received` beside it once a node
 counts that), `disk` (bytes its state holds),
-`seconds` (what the rates span), `busy_sessions` and `bar` (the most a
-node at rest may take of `processor`, `read` and `written`). A key the
+`seconds` (what the rates span), `busy_sessions` and `bar` (the most
+the node may take of `processor`, `read` and `written`). A key the
 record leaves out wasn't read and says "…", never nought; a key this
-doesn't name is passed over. A figure is held to its bar only where
-`busy_sessions` is 0: a node with a session busy, or one that doesn't
-say, is held to none; a figure at its bar isn't over it, and a bar of
-nought holds a figure to nothing. A share below nought, or a count of
+doesn't name is passed over. A figure is held to its bar as the record
+says it, whatever `busy_sessions` says: the node raises its own bar for
+each session busy, so no reader works that out. A figure at its bar
+isn't over it, and a bar of nought, or one left out, holds a figure to
+nothing. A share below nought, or a count of
 bytes that isn't whole, is read as left out. What its links sent is a
 least by the node's own word, so it wears a plus by its number wherever
 it is said ("3.20+ MB sent in the last hour").
@@ -1313,25 +1355,25 @@ each over the reached machines whose `node` says it ("0.326+ cores ·
 A sum that fewer machines say than the node reaches is a floor and
 wears the plus ("0.326+ cores"); one no machine says is "…"; and while
 some reached say no `node` the side ends with how many do ("4 of 5
-machines read"). Where any node at rest is over its bar the side leads, in
-`warning`, with how many ("1 over at rest"), and the three furthest
+machines read"). Where any node is over its bar the side leads, in
+`warning`, with how many ("2 over the bar"), and the three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
-1.00 MB at rest"). The part steps to `footprint/node`. Where no reached
+bar of 1.00 MB"). The part steps to `footprint/node`. Where no reached
 machine says `node` its side is "…" and its `acts` are empty. It
 raises nothing in Health or For You, and the top's Footprint row says
 nothing of it.
 
 `footprint/node` is one row of kind `machine` for each reached machine
-that says `node`, fifty at most as every list: those held to a bar
-first, the furthest over or nearest it leading, then those held to
-none, by name. A row's side is its processor ("1.20% of a core"),
+that says `node`, fifty at most as every list: those that say a bar
+and a figure it holds first, the furthest over or nearest it leading,
+then the rest, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led in `warning` by what is furthest over its
 bar where one is. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
 of a node that doesn't count it), Disk, Busy Sessions, Measured Over
-and Bar at Rest.
+and Bar.
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least

@@ -32,8 +32,17 @@
  * reading that log twice. Where two logs share a call id, each log's calls
  * read with its own results, where a whole read of every log took the
  * last of them all.
+ *
+ * The logs are read newest first, and no older one is begun once those
+ * read pass a count of entries or of bytes: what a read leaves in the
+ * machine's page cache is its logs' size, and a session's history runs
+ * to gigabytes. A read that stops so says where, and what a later read
+ * needs to go on from there. A read for one entry, by id or reference,
+ * stops at the log that holds it and something said before it, which
+ * is all its answer shows.
  */
 
+import { lstatSync } from "node:fs";
 import type { SessionEntry } from "@earendil-works/pi-coding-agent";
 import { isRecord } from "../record.ts";
 import {
@@ -44,13 +53,41 @@ import {
 } from "../session/rollover.ts";
 import {
 	type Asked,
+	answer,
+	askedBy,
+	BOUNDS,
+	type Bounds,
 	callsIn,
 	entryText,
+	type Held,
+	heldWith,
 	type Marked,
+	markEntries,
 	markOf,
 	namedBy,
+	type Recalled,
+	type RecallRequest,
 	resultOf,
+	type Stopped,
 } from "./recall.ts";
+
+/** What a later read needs to go on from where one stopped. */
+export interface Resume {
+	/** The log left unread, as the last log read names it. */
+	readonly from: RolloverRecord;
+	/** The ids on the last log read, which the unread log may hold too. */
+	readonly seen: readonly string[];
+}
+
+/** How one read of the logs differs from a whole read from the branch. */
+export interface Reading {
+	/** How far back it reads; the tool's own bounds when left out. */
+	readonly bounds?: Bounds;
+	/** What the branch's own entries hold of an entry asked for by id. */
+	readonly held?: Held;
+	/** Where an earlier read stopped, to begin there and not at the branch. */
+	readonly resume?: Resume;
+}
 
 /** What reading the history on disk found, and what it cost. */
 export interface OnDisk {
@@ -73,6 +110,8 @@ export interface OnDisk {
 	 * file system's code, or that it holds none of its record's branch.
 	 */
 	readonly unread?: { readonly path: string; readonly reason: string };
+	/** Where it stopped at its bounds, as said and as a later read needs it. */
+	readonly stopped?: { readonly said: Stopped; readonly resume: Resume };
 }
 
 /**
@@ -82,25 +121,51 @@ export interface OnDisk {
  * marked as `markEntries` would mark it. A parent gone from disk, or
  * that can't be read, ends the chain there and is named; any other
  * error is the reader's own, and is thrown rather than taken for a
- * missing log.
+ * missing log. The read goes back as far as `reading` lets it.
  */
 export function markedOnDisk(
 	branch: readonly unknown[],
 	asked: Asked,
 	lines: LinesOf = logLines,
+	reading: Reading = {},
 ): OnDisk {
-	const seen = new Set(
-		branch.map((entry) => (isRecord(entry) ? entry.id : undefined)),
+	const { bounds = BOUNDS, resume } = reading;
+	const seen = new Set<unknown>(
+		resume?.seen ??
+			branch.map((entry) => (isRecord(entry) ? entry.id : undefined)),
 	);
 	const older: Marked[][] = [];
 	let logs = 0;
 	let readAgain = 0;
+	let scored = 0;
+	let held = reading.held ?? "no";
 	// Shared by every log, so one that fails or is refused still counts.
 	const read = { bytes: 0 };
-	let record = rolledFrom(branch);
+	let record = resume?.from ?? rolledFrom(branch);
 	const visited = new Set<string>();
 	let unread: OnDisk["unread"];
-	while (record && !visited.has(record.parentSession)) {
+	let stopped: OnDisk["stopped"];
+	let last: LogRead | undefined;
+	while (record && !visited.has(record.parentSession) && held !== "yes") {
+		const oldest = last?.walked[0];
+		if (oldest && (scored >= bounds.entries || read.bytes >= bounds.bytes)) {
+			const unreadBytes = sizeOf(record.parentSession);
+			stopped = {
+				said: {
+					id: oldest.id,
+					...(last?.oldestAt ? { at: last.oldestAt } : {}),
+					...(unreadBytes === undefined ? {} : { unreadBytes }),
+					bounds,
+					scored,
+					bytes: read.bytes,
+				},
+				resume: {
+					from: record,
+					seen: last?.walked.map((mark) => mark.id) ?? [],
+				},
+			};
+			break;
+		}
 		visited.add(record.parentSession);
 		if (record.parentSession.includes("\0")) {
 			// Node refuses such a path before any system call.
@@ -123,8 +188,12 @@ export function markedOnDisk(
 		}
 		logs++;
 		readAgain += log.readAgain;
-		older.unshift(log.walked.filter((mark) => !seen.has(mark.id)));
+		const kept = log.walked.filter((mark) => !seen.has(mark.id));
+		older.unshift(kept);
+		scored += kept.length;
+		held = heldWith(held, kept, asked);
 		for (const mark of log.walked) seen.add(mark.id);
+		last = log;
 		record = log.next;
 	}
 	const marked = older.flat();
@@ -135,7 +204,56 @@ export function markedOnDisk(
 		readAgain,
 		entries: marked.length,
 		...(unread ? { unread } : {}),
+		...(stopped ? { stopped } : {}),
 	};
+}
+
+/**
+ * Answer one recall over `branch` and the history it left on disk,
+ * read as far back as `reading` lets it, and say what the read cost.
+ * A read that goes on from where an earlier one stopped leaves the
+ * branch out, which that one read.
+ */
+export function recallOverDisk(
+	branch: readonly unknown[],
+	request: RecallRequest,
+	reading: Omit<Reading, "held"> = {},
+): { readonly recalled: Recalled; readonly disk: OnDisk } {
+	const asked = askedBy(request);
+	// The branch is pi's own entries, as the session manager holds them.
+	const own = reading.resume
+		? []
+		: markEntries(branch as Parameters<typeof markEntries>[0], asked);
+	const disk = markedOnDisk(branch, asked, logLines, {
+		...reading,
+		held: heldWith("no", own, asked),
+	});
+	const recalled = answer(
+		[...disk.marked, ...own],
+		request,
+		asked,
+		disk.stopped?.said,
+	);
+	return { recalled, disk };
+}
+
+/**
+ * Whether a line's time is short and plain enough to say in an answer:
+ * a log can hold a line pi never wrote, and its time goes to the model.
+ */
+function timeLike(value: unknown): value is string {
+	return typeof value === "string" && /^[\d:.TZ+-]{1,40}$/.test(value);
+}
+
+/** The size of the log at `path`, or nothing where it can't be read as one. */
+function sizeOf(path: string): number | undefined {
+	try {
+		const found = lstatSync(path);
+		return found.isFile() ? found.size : undefined;
+	} catch {
+		// A log gone, or a path that names no file, has no size to say.
+		return undefined;
+	}
 }
 
 /** Why a parent that gives no branch ends the chain. */
@@ -169,11 +287,15 @@ interface LogRead {
 	readonly next: RolloverRecord | undefined;
 	/** How many entries a second pass marked again. */
 	readonly readAgain: number;
+	/** When the oldest entry on its branch was written, as the log says. */
+	readonly oldestAt?: string;
 }
 
 /** Where an entry of a log sits, its mark, and how its calls were read. */
 interface Slot {
 	readonly parentId: string | null;
+	/** When it was written, as its line says. */
+	readonly at?: string;
 	mark?: Marked;
 	/** The ids of the calls it makes, recall's own included. */
 	calls?: readonly string[];
@@ -229,6 +351,7 @@ function branchMarked(
 		if (!entry) continue;
 		const slot: Slot = {
 			parentId: typeof entry.parentId === "string" ? entry.parentId : null,
+			...(timeLike(entry.timestamp) ? { at: entry.timestamp } : {}),
 		};
 		// A later line with the same id is the one a walk reads, as a whole
 		// read keeps the last: a result written again as something else
@@ -324,7 +447,13 @@ function branchMarked(
 		const entry = records.get(mark.id);
 		return entry ? [entry] : [];
 	});
-	return { walked, next: rolledFrom(onBranch), readAgain: again.size };
+	const oldestAt = slots.get(walked[0]?.id ?? "")?.at;
+	return {
+		walked,
+		next: rolledFrom(onBranch),
+		readAgain: again.size,
+		...(oldestAt ? { oldestAt } : {}),
+	};
 }
 
 /**

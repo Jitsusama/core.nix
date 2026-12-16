@@ -10,6 +10,11 @@ What `../asker.rs` keeps apart from itself:
   them, reading no file their processes hold. The names a process
   holds, where the kernel tells them, are read here, to the most a
   look reads.
+- `looked.rs`: the node's own look at the fences its sessions
+  show, and what it keeps of each session between looks: that a
+  process holds its session's log open, asked once of each process,
+  and the fence a session at rest showed, which stands until any
+  word of its presence moves.
 - `host.rs`: the pi host at a connection's other end, proved: the
   one proof by which a host's word for its spawner is taken and by
   which a host is told of a conversation it holds, why a process

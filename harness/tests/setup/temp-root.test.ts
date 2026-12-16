@@ -30,9 +30,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { SOCKET_NAMES_ENV } from "../../lib/internal/socket-name.ts";
 import setup, {
 	FRESH_MS,
 	runRootBase,
+	SOCKET_NAMES,
 	SOCKET_ROOT,
 	STALE_MS,
 	STARTING_MS,
@@ -98,6 +100,7 @@ function inSession(body: () => void): void {
 	vi.stubEnv("TMPDIR", "/tmp/pi-quest-x");
 	// So this worker's own short folder comes back once the case ends.
 	vi.stubEnv(SOCKET_ROOT, process.env[SOCKET_ROOT]);
+	vi.stubEnv(SOCKET_NAMES, process.env[SOCKET_NAMES]);
 	vi.mocked(rmSync).mockClear();
 	vi.mocked(writeFileSync).mockClear();
 	try {
@@ -186,6 +189,14 @@ describe("a test run's temp root", () => {
 			vi.mocked(mkdtempSync).mockClear();
 			const teardown = setup();
 			expect(process.env[SOCKET_ROOT], "while the run lasts").toBe(SHORT);
+			// In it, so they go with it: at the run's end, or at a sweep.
+			expect(
+				process.env[SOCKET_NAMES],
+				"where the harness keeps the short names of the run's long sockets",
+			).toBe(`${SHORT}/names`);
+			expect(SOCKET_NAMES, "named as the harness reads it").toBe(
+				SOCKET_NAMES_ENV,
+			);
 			expect(vi.mocked(writeFileSync)).toHaveBeenCalledWith(
 				`${SHORT}/run.pid`,
 				`${process.pid}\n${ownNamespace()}\n`,
@@ -322,6 +333,10 @@ describe("a test run's temp root", () => {
 				);
 				warned.mockRestore();
 				expect(process.env[SOCKET_ROOT], "no short folder").toBeUndefined();
+				expect(
+					process.env[SOCKET_NAMES],
+					"nor one for sockets' names",
+				).toBeUndefined();
 				expect(process.env.TMPDIR, "the run's TMPDIR").toBe(RUN_ROOT);
 				teardown();
 				expect(vi.mocked(rmSync).mock.calls, "only the run root").toEqual([

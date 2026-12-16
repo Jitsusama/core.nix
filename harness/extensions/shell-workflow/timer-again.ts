@@ -22,15 +22,21 @@
  * (lib/internal/priority/wait-programs.ts) goes the same road, and is
  * taken up only where the landing machine names the same program with
  * the same text: its limit's seconds are what it has left, and what
- * it waits on reaches that machine by whoever named it there.
+ * it waits on reaches that machine by whoever named it there. What
+ * runs there is the text that machine read and summed, never the path
+ * opened again; a machine that names no such program runs nothing and
+ * says which program it lacks, so its session starts the wait again
+ * or lets it go.
  */
 
 import type { AgentToolResult } from "@earendil-works/pi-coding-agent";
 import {
 	isTimedWait,
+	type ProgramText,
 	timedWaitAgain,
+	waitProgramOf,
 } from "../../lib/internal/priority/timed-wait.ts";
-import { waitProgramsHere } from "../../lib/internal/priority/wait-programs.ts";
+import { waitProgramHere } from "../../lib/internal/priority/wait-programs.ts";
 import { isCarriedShell } from "../../lib/internal/shell/carried.ts";
 import {
 	isTimerWork,
@@ -64,16 +70,16 @@ function deadlineOf(
 /**
  * What any machine runs the call of `command` again from, started at
  * `startedAt` under a limit of `timeout` seconds; nothing for a
- * command that is no timer, nor a wait on one of `programs`, the
- * paths that only wait on this machine.
+ * command that is no timer, nor a wait on a program `program` says
+ * only waits on this machine.
  */
 export function timerWorkOf(
 	command: string,
 	startedAt: number,
 	timeout: number | undefined,
-	programs: () => readonly string[] = waitProgramsHere,
+	program: ProgramText = waitProgramHere,
 ): TimerWork | undefined {
-	if (!isTimedWait(command, programs)) return undefined;
+	if (!isTimedWait(command, program)) return undefined;
 	const deadline = deadlineOf(startedAt, timeout);
 	return {
 		kind: TIMER_WORK,
@@ -128,8 +134,17 @@ export interface TimerRunner {
 	readonly now?: () => number;
 	/** Keep a finished timer's output somewhere the model can read it. */
 	readonly keep?: (name: string, text: string) => string;
-	/** The paths that only wait on this machine, unless its setting's. */
-	readonly programs?: () => readonly string[];
+	/** The text of a program that only waits here, unless its setting's. */
+	readonly program?: ProgramText;
+}
+
+/**
+ * What is said of a wait on the program at `path` that landed where
+ * the machine names no such program: it ended where its session left,
+ * and only its session can say whether to wait again.
+ */
+function unnamedHere(label: string, path: string): string {
+	return `\`${label}\` was waiting on ${path} when this session moved here, and was stopped by the move. This machine's own setting names no program at that path whose text here has the sum it gives, so it was not run again: run it again yourself if what it waited on still matters.`;
 }
 
 /**
@@ -140,11 +155,21 @@ export function takeUpTimer(
 	work: CarriedWork,
 	runner: TimerRunner,
 ): Taking | undefined {
-	const programs = runner.programs ?? waitProgramsHere;
-	if (!isTimerWork(work) || !isTimedWait(work.command, programs))
-		return undefined;
-	const now = runner.now ?? Date.now;
+	if (!isTimerWork(work)) return undefined;
+	const program = runner.program ?? waitProgramHere;
 	const label = runner.label(work.command);
+	if (!isTimedWait(work.command, program)) {
+		// A wait in every word but its program, which this machine does
+		// not name: nothing is run, and what is said names the program.
+		const path = waitProgramOf(work.command);
+		if (path === undefined) return undefined;
+		return {
+			start(job) {
+				job.finish({ summary: unnamedHere(label, path), failed: true });
+			},
+		};
+	}
+	const now = runner.now ?? Date.now;
 	let ended = false;
 	let under: AbortSignal | undefined;
 	return {
@@ -169,14 +194,20 @@ export function takeUpTimer(
 				});
 				return;
 			}
-			const command = timedWaitAgain(work.command, spent, programs, at);
+			// The program's text is read here, once, and what is run is
+			// that text: nothing is opened between this and the run.
+			const command = timedWaitAgain(work.command, spent, program, at);
 			if (command === undefined) {
 				// Judged a wait as it was taken up and no longer one now, as
-				// where the machine's setting changed between: never run as
-				// the record wrote it.
+				// where the machine's setting or its program's text changed
+				// between: never run as the record wrote it.
 				ended = true;
+				const path = waitProgramOf(work.command);
 				job.finish({
-					summary: `\`${label}\` was waiting when this session moved here, but it no longer reads as a wait here, so it was not run again.`,
+					summary:
+						path === undefined
+							? `\`${label}\` was waiting when this session moved here, but it no longer reads as a wait here, so it was not run again.`
+							: unnamedHere(label, path),
 					failed: true,
 				});
 				return;

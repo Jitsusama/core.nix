@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import {
 	isKeptPresent,
 	keepPresent,
@@ -40,7 +41,7 @@ async function node(answer: string): Promise<Node> {
 		socket.on("close", () => heard.open.splice(heard.open.indexOf(socket), 1));
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(path, done));
+	await new Promise<void>((done) => listening.listen(socketName(path), done));
 	return heard;
 }
 

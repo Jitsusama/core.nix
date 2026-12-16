@@ -39,6 +39,7 @@
 import { randomInt } from "node:crypto";
 import { connect } from "node:net";
 import { isRecord } from "../internal/record.ts";
+import { socketName } from "../internal/socket-name.ts";
 import { SPAWNED_CLASS } from "./types.ts";
 
 /** How long niri may take to answer one request. */
@@ -60,7 +61,7 @@ export type NiriCall = (request: unknown) => Promise<unknown>;
 export function niriAt(socket: string, timeoutMs = NIRI_TIMEOUT_MS): NiriCall {
 	return (request) =>
 		new Promise((resolve, reject) => {
-			const stream = connect(socket);
+			const stream = connect(socketName(socket));
 			let read = "";
 			const done = (settle: () => void) => {
 				clearTimeout(clock);
