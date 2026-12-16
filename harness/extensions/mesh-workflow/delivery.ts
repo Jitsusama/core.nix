@@ -107,7 +107,7 @@ const TOLD_FROM_A_ROOM =
  * sender's work: the sender's, never the session that heard it.
  */
 const THE_SENDERS =
-	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender is no session that can (a receptor, the node, a session that has ended) tell them yourself, saying who it came from.";
+	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.";
 
 /**
  * What the model is told of every delivery in full, said once as
@@ -177,8 +177,11 @@ const THE_SENDERS =
  * unanswered until it answers, so nothing for the person is dropped
  * between the two. A look or a to-do the mesh says a cell laid
  * (tools/ask.ts) has reached them and asks nothing. Only a sender
- * that is no session, or one that has ended, has its word told by
- * the hearer.
+ * that can't has its word told by the hearer: one that is no session,
+ * one that has ended, and one whose ask was refused it, as an ask to
+ * end a machine's sessions is while others are live there
+ * (session-ending-interceptor), which it sends to `person`. Sent back
+ * to its sender, that ask would reach nobody.
  *
  * `onARoom` is whether the machine is one no launcher reads, where
  * mesh_wait lists nothing and a session away is listed by no line:

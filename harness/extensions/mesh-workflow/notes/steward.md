@@ -36,8 +36,11 @@ from it names nobody, and stewards nested do not chain.
 What it tells them is its own work's, as every session's
 note has it since 16 December: what a message holds for
 the person in its sender's work it asks the sender to tell
-them itself, and says for it only where the sender is no
-session that can ([Context, Not a Prompt](context.md)).
+them itself, and says for it only where the sender can't:
+no session, one that has ended, or one whose ask was
+refused it, as an ask to end a machine's sessions is, which
+is what a send to `person` is left for
+([Context, Not a Prompt](context.md)).
 
 A session whose quests name no steward, and that is none
 itself, falls to the one steward the live sessions name: it

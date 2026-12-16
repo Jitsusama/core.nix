@@ -23,8 +23,9 @@ another session (what they must act on in a sender's work
 is the sender's to tell them, so the peer asks the sender,
 as a question `re` its message, to tell them itself, unless
 the message says it has, as a look or a to-do said by the
-mesh has; only where the sender is no session that can, a
-receptor, the node or a session that has ended, does the peer
+mesh has; only where the sender can't, a receptor, the node,
+a session that has ended or one whose ask was refused it, as
+an ask to end a machine's sessions is, does the peer
 tell them, saying who it came from: until 16 December it told
 them whatever a message held, and one session said every
 cell's asks),
