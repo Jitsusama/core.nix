@@ -19,7 +19,7 @@ use crate::store::memory::Memory;
 
 /// What the node of `shared` told of a hold's program in which
 /// nothing presents: the group each finding went to, and its words.
-fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
+pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let words = ["not presenting", "hung up at", "named by no session"];
     let mut told = Vec::new();
     for id in &shared.store.message_ids(0) {
@@ -38,7 +38,7 @@ fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
 
 /// What the store of `shared` holds said of session 05f6 being
 /// stuck, as each machine linked hears it.
-fn stuck(shared: &Shared<Memory>) -> Value {
+pub(super) fn stuck(shared: &Shared<Memory>) -> Value {
     let reading = shared.store.reading();
     (reading.stuck.iter())
         .find(|(session, _)| session.as_str() == "05f6")
@@ -88,7 +88,7 @@ fn started(shared: &Shared<Memory>, by: &str, held: &str) {
 
 /// Lets `seconds` pass on the node's clock, each timer that comes
 /// due within them run in its turn.
-async fn passes(seconds: u64) {
+pub(super) async fn passes(seconds: u64) {
     // The clock is paused, so this sleep ends at once by the wall
     // and runs the judge's own timer where it comes due.
     tokio::time::sleep(Duration::from_secs(seconds)).await;

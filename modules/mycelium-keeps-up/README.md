@@ -75,23 +75,34 @@ another build holds its lock.
 
 It tells four things, each once: a red kept, an ask kept or given up,
 a pass given up because the green was set back behind it, and a node
-that doesn't answer after a move, where the machine has it read. What it
+that doesn't answer after an ask, where the machine has it read. What it
 tells goes to the command the machine names, within a minute,
 and what that answers is kept beside the build's words. The telling is
 judged by how the command ends, so a machine names one that ends
 unsuccessfully where nothing was sent; `mycelium send` alone ends well
 whatever its node answers.
 
-An ask that went through started the node again, and a telling goes
-through that node, so one that didn't start would be told by nobody. A
-machine that names a command in `jitsusama.mycelium-keeps-up.reads`,
-one that ends well where its node answers, has the look run it once
-such an ask ends, and each ten seconds for a minute more while the node
-doesn't answer. What it found is a line of the record beside the ask,
-which is where a node that didn't start is read; one that doesn't
-answer is said and told too, for what a telling through it is worth.
-The look says that it asks before it does, since an ask may take as
-long as a system's build and says nothing meanwhile.
+An ask that went through started the node again, as did one whose
+switch began and failed, twice, and a telling goes through that node,
+so one that didn't start would be told by nobody. A machine that names
+a command in `jitsusama.mycelium-keeps-up.reads`, one that ends well
+where its node answers, has the look run it once such an ask ends, and
+again each ten seconds while the node doesn't answer, seven times in
+all. Each read is given twenty seconds, so the whole takes a minute
+where each fails at once and three minutes and twenty seconds where
+each hangs. What it found is a line of the record beside the ask, which
+is where a node that didn't start is read; one that doesn't answer is
+said and told too, for what a telling through it is worth, and a
+command that couldn't be run is told as a node unread, with how it
+ended. The look says that it asks before it does, since an ask may take
+as long as a system's build and says nothing meanwhile.
+
+The read says less than it may seem to. An ask that went through may
+have moved nothing, as where the Mac was at the commit already, and the
+node is read all the same. What answers is whatever node holds the
+socket, and nothing reads which build it is. And it is made once, by the
+look that asked: a look stopped while it reads leaves no line, and a
+node that stops answering later is read by no look.
 
 The jobs and cores are all that bound the build. Nix's daemon runs it,
 at the daemon's own priority, so neither `nice` nor launchd's background
@@ -163,9 +174,10 @@ green passed that didn't or lay a file there that git would run:
   twice or given up, with whether its last ask said a switch began
   (`switch_began`);
 - `logs/<commit>.<try>.log`, `logs/<commit>.ask.<try>.log`,
-  `logs/<commit>.tell.log` and `logs/<commit>.read.log`, the build's
-  words, update-to-main's, the telling's answer and what the last read
-  of the node said, for thirty days;
+  `logs/<commit>.tell.log`, `logs/<commit>.read.log` and
+  `logs/<commit>.read.tell.log`, the build's words, update-to-main's,
+  the telling's answer, what the last read of the node said and the
+  answer to what was told of that read, for thirty days;
 - `cache`, Nix's cache for the build alone: the account's own is one a
   fenced command writes, and a flake or an evaluation laid there could
   have another check read in this one's place. Nix removes nothing from
@@ -229,8 +241,9 @@ to build may land under someone who came back. A check that fails for
 the network's sake counts as a red, twice, as a failed test does. It
 moves forward only: a green that passes here and yet breaks the node is
 left only by a newer one, and the read of the node after a move only
-says so, where a machine names one: it takes nothing back. And no check here builds mycelium on a Mac,
-asks an update or runs macOS's own `find`, `ln` and `readlink`, which
+says so, where a machine names one: it takes nothing back. And no check
+here builds mycelium on a Mac, asks an update, reads a real node or
+runs macOS's own `find`, `ln` and `readlink`, which
 the lock rests on: the first Mac that takes it is where a look is read
 whole.
 

@@ -665,6 +665,13 @@ pub fn drawer(session: Session, orchestrates: bool, words: &Words, known: &Known
     drawn
 }
 
+/// Whether a drawer's card is of one asking him at length: its prose
+/// is its ask, cut to its lines at rest, so it alone is prose that
+/// isn't whole (`drawer`).
+pub(crate) fn at_length(card: &Value) -> bool {
+    card["prose"] == json!(true) && card["whole"] != json!(true)
+}
+
 /// The places of its glance that gave way to an ask at length, as
 /// they lead its fold: the landing it recorded has a place straight
 /// after the one its own words of a landing hold, and the step that
@@ -722,8 +729,7 @@ pub fn talked(drawn: &mut Value, talk: Vec<Value>, unread: Option<&str>) {
         return;
     }
     let card = &mut drawn["drawer"];
-    let at_length = card["prose"] == json!(true) && card["whole"] != json!(true);
-    if !at_length {
+    if !at_length(card) {
         if let Some(facts) = card["facts"].as_array_mut() {
             facts.splice(0..0, talk);
             if let Some(unread) = unread {

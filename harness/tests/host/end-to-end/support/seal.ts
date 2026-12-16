@@ -46,11 +46,9 @@ import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	hostKey,
-	MAX_SOCKET_PATH_BYTES,
-} from "../../../../host/service/address.ts";
+import { hostKey } from "../../../../host/service/address.ts";
 import { slotFolder } from "../../../../host/service/child-units.ts";
+import { MAX_SOCKET_PATH_BYTES } from "../../../../lib/internal/socket-name.ts";
 import { SOCKET_ROOT, TRANSPILED_ROOT } from "../../../setup/temp-root.ts";
 
 /** A conversation's id, the longest name a child's slot takes. */
