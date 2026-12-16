@@ -1089,12 +1089,12 @@ leaves within the week; that is eero's doing as seen, not net's. A
 record with a `game-console` role can't be read by a net from before
 the role, which says so (69) until its daemon writes the record anew.
 
-- `net`: how each source answers and how long ago, how many devices do
+- `net status`, as `net`: how each source answers and how long ago, how many devices do
   what, each concern but the ceilings in net's words beside its kind
   under Worth a Look, the ceilings under The Internet, since they're the
   line's speed rather than a fault, then what the line carried over the
   last day each way: its bytes, average, share of the line's speed and
-  busiest hour, and the commands that go further.
+  busiest hour.
 - `net` also names each game console off the network, with how long
   ago it was last on.
 - `net devices`: one line per device, its roles, address, time up and
