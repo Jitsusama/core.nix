@@ -63,6 +63,14 @@ name of letters, digits, `-` and `_` is read as nothing, and a file is
 read only when it's a regular file, never through a link. A quest the
 store holds no record of gives its cells no forage.
 
+From the same record the node reads, for its feeding alone and served
+on no forage, which outside changes a quest claims and which sessions
+it lists as its own ([Feeding](receptors.md#feeding)): the sessions by
+the README's `sessions` and by each machine's own file beside it,
+`attachments/sessions-from-<machine>.json`, which a worker machine
+writes in the README's place and which speaks only for a session on
+that machine. A node from before this reads the README alone.
+
 The purpose is the quest's own words, so the node passes over what
 isn't. Template guidance, a paragraph or a line that is one span in
 `_` or `*` italics, is no purpose, and the words after it are. A

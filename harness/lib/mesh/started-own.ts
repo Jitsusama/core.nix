@@ -326,6 +326,72 @@ export async function cellStartedOwn(
 }
 
 /**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, and answer it only where the node names no person
+ * behind that start: no ask of theirs, and no word of the asking
+ * session that they were behind it. Nothing where the node gives no
+ * answer, the start is still going when its time is up, or it names no
+ * cell: such a start may be the person's, so nothing that they would
+ * notice is done on it.
+ */
+export async function cellAloneStarted(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (typeof kept === "string") return undefined;
+	const cell = cellStartedIn(kept.said);
+	if (cell === undefined || unattendedIn(kept.said)) return cell;
+	return personAskedIn(kept.said) || saidBehindIn(kept.said) ? undefined : cell;
+}
+
+/**
+ * Whether what a node answered `StartedOwn` may say the person asked
+ * the start: it says an ask (`asked`) that isn't a cell's, whole or
+ * not. Wider than {@link personAskedIn}, which takes an ask only
+ * whole, since it is read to do less for the person where a cell
+ * asked: there an ask that can't be read is theirs.
+ */
+function mayBePersonsIn(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || started.asked === undefined) return false;
+	const by = isRecord(started.asked) ? started.asked.by : undefined;
+	const cell = isRecord(by) ? by.cell : undefined;
+	return !(typeof cell === "string" && isCellAddress(cell));
+}
+
+/**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, for who asked for the work its session does: the
+ * cell the node's book counted the start toward ({@link cellStartedIn}),
+ * also where that cell said the person was behind it, which says whose
+ * voice a post may carry and not who asked for the work. Nothing where
+ * the node may say the person asked the start, whatever it says of the
+ * start having no person; where it names no cell or gives no answer;
+ * or where the start is still going when its time is up. No one answer
+ * is waited on past the time a start still going is given, since a
+ * hypha's making waits on this.
+ *
+ * What it is worth: the node's count of a start, by a claim that
+ * proves nothing. A hypha that names the cell closes on its session's
+ * word, so the person's ask is read wide ({@link mayBePersonsIn}) and
+ * a cell is named only where nothing says they asked.
+ */
+export async function cellAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (typeof kept === "string" || mayBePersonsIn(kept.said)) return undefined;
+	return cellStartedIn(kept.said);
+}
+
+/**
  * What the node at `socket` says of this process's start once its
  * line is kept, where the start has a person. One with none is
  * nobody's, whoever the node says asked it or stood behind it: the

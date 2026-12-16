@@ -11,11 +11,8 @@
 import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { arrivingHere } from "../../../../lib/internal/carry/arriving-here.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
-import { sessionAddress } from "../../../../lib/mesh/address.ts";
-import { inboxOf, takeSteers } from "../../../../lib/mesh/steer.ts";
-import { arrivals, QUEST, SESSION } from "./support/arriving.ts";
+import { arrivals, handedHere, QUEST, SESSION } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { wrote } from "./support/scratch-archive.ts";
 
@@ -58,22 +55,8 @@ const kept = (path: string, why = "a name the scratch holds too") => ({
 });
 
 /** What the machine hands an arrival of the session, and what it heard. */
-function here(steers = folder(made, "steer")) {
-	const warned: string[] = [];
-	const handed = arrivingHere({
-		session: SESSION,
-		quest: folder(made, "quest"),
-		registry: folder(made, "registry"),
-		steers,
-		records: folder(made, "records"),
-		room: undefined,
-		say: () => {},
-		warn: (line) => warned.push(line),
-	});
-	const told = () =>
-		takeSteers(inboxOf(steers, sessionAddress(SESSION)), "1").steers.map(
-			({ text }) => text,
-		);
+function here(steers?: string) {
+	const { handed, warned, told } = handedHere(made, steers);
 	/** The arrival says the session's log is placed, then ends. */
 	const ends = (tell: boolean, record?: string) => {
 		handed.arriving.say({
