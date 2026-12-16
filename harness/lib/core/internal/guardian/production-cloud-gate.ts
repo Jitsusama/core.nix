@@ -93,8 +93,9 @@ export interface CloudJudgement {
 	 */
 	readonly asMain?: boolean;
 	/**
-	 * Whether the command feeds what its programs print to another or
-	 * to a file: a string a program only prints may be run.
+	 * Whether what the command's programs print may go on, to another,
+	 * a file or a script that runs them, as it may where nothing is said:
+	 * a string only printed may be run, and counts unless this is false.
 	 */
 	readonly fed?: boolean;
 }

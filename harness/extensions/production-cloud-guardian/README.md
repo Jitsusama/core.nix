@@ -176,13 +176,19 @@ back ask first, and records the rest without stopping the work.
   and not to another stream or `/dev/null`, what a file
   prints may be fed to a shell, as in `python3 gen.py | sh`
   or `python3 gen.py > run.sh && sh run.sh`, and no string is
-  taken to be only printed. Everywhere else a name counts
+  taken to be only printed. Nor is one where the command
+  reads any file that is not a python or javascript
+  program's, a shell's script among them, since such a file
+  may feed what a program prints on the same way: a program
+  run through a script counts every string, as before.
+  Everywhere else a name counts
   wherever it stands, in the middle of a string too, and the
   words after it are read with those places blanked. Any other
   language's file, one not read for sure, as where a quote is
-  left open at a line's end, and one that gives `print`, a
-  standard stream or `console` to something else count every
-  name, as before. The panel
+  left open at a line's end or a javascript `/` stands where
+  a pattern may open, and one that gives `print`, a standard
+  stream or `console` to something else count every name, as
+  before. The panel
   and the refusal name the files read, those that hold what is
   asked about first, and the panel those left unread past a limit.
   Where files went unread and nothing read reaches production, the
@@ -1070,21 +1076,21 @@ gets past. It also misses:
   returns, one a python `f` string or a javascript template
   fills in, any string a javascript file keeps under a
   name, and a string only printed where the command pipes
-  or writes what is printed anywhere.
+  or writes what is printed anywhere, or runs the program
+  through a shell's script.
 - **A python or javascript script whose printed words are run
   all the same** runs unasked where they name a cloud program
-  nowhere else: a script the command runs, and not its own
-  words, pipes what the file prints into a shell or writes
-  it to a file run after; a
-  standard stream or a logger is pointed at a shell
+  nowhere else: a standard stream or a logger is pointed at
+  a shell
   by other means than `sys.stdout =`, `redirect_stdout` or
   `dup2`, a logger's handler among them; `log` or `logger` is
   the script's name for something that runs what it is
   handed; or another file takes the kept string from this
-  one. So does one whose javascript pattern or template
-  inside a template holds a quote or a `//` that is taken
-  for the text's own, which may blank the rest of that line,
-  and a file whose name says python or javascript and whose
+  one. So does one whose javascript pattern stands where a
+  division may, after a name or a closing bracket, or whose
+  template inside a template holds a quote or a `//` that
+  is taken for the text's own, which may blank what follows
+  it, and a file whose name says python or javascript and whose
   text is another language's. A line's end written `\n`
   before the name hid it before this and still does.
 - **Client libraries:** a program that reaches the cloud without

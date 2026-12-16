@@ -11,9 +11,11 @@ import { describe, expect, it } from "vitest";
 import { judgeWithScripts } from "../../../../lib/core/internal/guardian/cloud-scripts.ts";
 import type { CloudJudgement } from "../../../../lib/core/internal/guardian/production-cloud-gate.ts";
 
-// A made-up production project, as the person's settings would name one.
+// A made-up production project, as the person's settings would name one,
+// judged for a command that feeds what its programs print to nothing.
 const PROD: CloudJudgement = {
 	projects: [{ id: "acme-prod", number: "111122223333" }],
+	fed: false,
 };
 
 const DISABLE =
@@ -320,6 +322,17 @@ describe("a program's text that can't be read for sure", () => {
 	])("is read as before where a javascript pattern %s", (_how, lines) => {
 		// The call stands under the pattern's line and over a later comment.
 		const found = node(...lines, `execSync("${DELETE}");`, "/* done */");
+
+		expect(found?.grave).toHaveLength(1);
+	});
+
+	it("counts a printed string where the caller says nothing of the feed", () => {
+		const unsaid = { projects: PROD.projects };
+		const found = judgeWithScripts(
+			"python3 gen.py",
+			unsaid,
+			() => `print("${DELETE}")`,
+		);
 
 		expect(found?.grave).toHaveLength(1);
 	});

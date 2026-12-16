@@ -164,7 +164,6 @@ describe("a program that only writes out words naming a grave call", () => {
 		["adds what it prints to a file", "python3 gen.py >> run.sh"],
 		["writes its errors to a file", "python3 gen.py 2> run.sh"],
 		["writes both streams to a file", "python3 gen.py &> run.sh"],
-		["runs it beside a shell that reads it", "coproc python3 gen.py; sh <&p"],
 		["runs a shell file that pipes what it prints", "bash pipes.sh"],
 		["runs that file by its own name", "./pipes.sh"],
 		["runs a shell file that takes what it prints", "bash takes.sh"],

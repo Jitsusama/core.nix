@@ -96,7 +96,7 @@ const JAVASCRIPT_FORMATS = /^(JSON\.stringify|String)$/;
 
 /** A python text that gives a name of what prints to something else. */
 const PYTHON_REBINDS =
-	/\b(def|as|class)\s+print\b|(?<![\w.])print\s*=(?!=)|\bsys\.(stdout|stderr)\s*=(?!=)|\bredirect_std|\bdup2\b/;
+	/\b(def|as|class)\s+print\b|\bimport\b.*\bprint\b|\bprint\s*=(?!=)|\bsetattr\b|\bsys\.(stdout|stderr)\s*=(?!=)|\bredirect_std|\bdup2\b/;
 
 /** A javascript text that gives a name of what prints to something else. */
 const JAVASCRIPT_REBINDS =
@@ -116,6 +116,13 @@ const REACHES_NAMES =
  */
 const FEEDS_ON =
 	/[|`]|\$\(|<\(|>(?![>&])(?!\s*\/dev\/null\b)|>&(?![\d-])(?!\s*\/dev\/null\b)/;
+
+/** A javascript word a pattern may stand after, where a name's `/` divides. */
+const HANDS_ON =
+	/(?<![\w$.])(return|typeof|case|in|of|delete|void|throw|new|do|else|yield|await|instanceof)$/;
+
+/** How far back a `/` is read for what stands before it. */
+const MOST_BEFORE = 80;
 
 /** Matches no call: nothing is taken to print. */
 const PRINTS_NOTHING = /(?!)/;
@@ -166,7 +173,8 @@ export function programFindings(
 	judgement: CloudJudgement,
 	budget: ReadBudget,
 ): ProductionFindings[] {
-	const namings = namingsIn(run.path, text, judgement.fed === true);
+	// Fed unless said not to be: a caller that says nothing loosens nothing.
+	const namings = namingsIn(run.path, text, judgement.fed !== false);
 	const runs = [...new Set(namings.at.map(([name]) => name))];
 	if (runs.length === 0) return [];
 	const named = [
@@ -265,7 +273,8 @@ export interface GraveWritten {
 	readonly words: string;
 	/**
 	 * Whether a name went uncounted in a comment, a docstring and a
-	 * string only printed, as it does where the text was read so.
+	 * string only printed, as it does where the text was read so and
+	 * what it prints is fed to nothing.
 	 */
 	readonly byPlace: boolean;
 }
@@ -297,7 +306,7 @@ export function graveWrittenAt(
 		places: at.length,
 		line: text.slice(0, first).split("\n").length,
 		words: words.length > MOST_SAID ? `${words.slice(0, MOST_SAID)}…` : words,
-		byPlace: namings.byPlace,
+		byPlace: namings.byPlace && !fed,
 	};
 }
 
@@ -343,6 +352,15 @@ function callWritten(text: string, at: number): string {
  */
 export function feedsOn(command: string): boolean {
 	return FEEDS_ON.test(command);
+}
+
+/**
+ * Whether the file at `path` is a program's read by its places, a
+ * python or javascript one, and so no file that runs another: what
+ * such a file prints goes where the command's own words send it.
+ */
+export function readsByPlace(path: string, text: string): boolean {
+	return tongueOf(path, text) !== undefined;
 }
 
 /**
@@ -464,6 +482,9 @@ function runnableRead(
 			if (end < 0) return undefined;
 			blanked.push([at, end + 2]);
 			at = end + 2;
+		} else if (!python && mark === "/" && mayOpenPattern(text, at)) {
+			// A pattern's quotes and slashes are not the text's own.
+			return undefined;
 		} else if (mark === '"' || mark === "'" || (!python && mark === "`")) {
 			const letters = python ? lettersBefore(text, at) : "";
 			const end = stringEnd(text, at, python);
@@ -599,6 +620,16 @@ function lineEnd(text: string, at: number): number {
  */
 function opensLineComment(text: string, at: number): boolean {
 	return text.startsWith("//", at) && text[at - 1] !== "\\";
+}
+
+/**
+ * Whether the `/` at `at` of a javascript text may open a pattern
+ * and not divide: nothing that names or closes a value stands before
+ * it, or a word that hands a value on does.
+ */
+function mayOpenPattern(text: string, at: number): boolean {
+	const before = text.slice(Math.max(0, at - MOST_BEFORE), at).trimEnd();
+	return !/[\w$)\]]$/.test(before) || HANDS_ON.test(before);
 }
 
 /** The letters python reads a string by, written before its quote at `at`. */
