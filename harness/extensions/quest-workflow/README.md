@@ -1028,7 +1028,7 @@ The same section tells the projects whose runs the queue times, as
 says them on a line of their own, that none is told, or why none is
 read. It tells the heavy builders and heavy checkouts too, as
 `heavyBuilders` and `heavyCheckouts`, and `quest config` says each on
-a line (`verbs/config-heavy.ts`): what is told, or that none is, or
+a line (`lib/internal/priority/heavy-said.ts`): what is told, or that none is, or
 why none is read, with what the queue reads in its place. It says the
 places the machine hides of its own on a line after those,
 as the fence reads them (`lib/internal/fence/fence-hidden.ts`): how

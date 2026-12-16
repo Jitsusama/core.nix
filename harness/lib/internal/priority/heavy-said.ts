@@ -4,11 +4,9 @@
  * (`lib/internal/workplace/heavy.ts`), so the person who set them can
  * see they took. A key the config doesn't tell, or tried to and can't
  * be read, says so, with what the queue reads in its place
- * (`lib/internal/priority/told-workplace.ts`), rather than pass for
- * one told.
+ * (`told-workplace.ts`), rather than pass for one told.
  */
 
-import { heavyOf } from "../../../lib/internal/priority/told-workplace.ts";
 import {
 	type Heavy,
 	type HeavyBuilder,
@@ -16,7 +14,8 @@ import {
 	type HeavyKey,
 	type SettledHeavy,
 	whyNoHeavy,
-} from "../../../lib/internal/workplace/heavy.ts";
+} from "../workplace/heavy.ts";
+import { heavyOf } from "./told-workplace.ts";
 
 /** One builder as a line names it: its program and what its verbs do. */
 function builderSaid(builder: HeavyBuilder): string {

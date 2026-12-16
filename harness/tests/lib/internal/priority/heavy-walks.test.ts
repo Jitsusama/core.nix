@@ -311,6 +311,7 @@ describe("walks of World's objects among themselves", () => {
 		cwd: `${home}/world/trees/w-main/src`,
 		home,
 	};
+	const elsewhere = { ...BEFORE_TOLD, cwd: `${home}/src/core.nix`, home };
 	const long = startedAgo(RAMP_MS + 60_000);
 	const plenty = { ...ROOMY, availableGib: 100 };
 	const walk = (id: string, over: Partial<Job> = {}) =>
@@ -392,11 +393,7 @@ describe("walks of World's objects among themselves", () => {
 			"a rebase is no push",
 		).toBe(false);
 		expect(
-			pushesHeavy("git push", {
-				...BEFORE_TOLD,
-				cwd: `${home}/src/core.nix`,
-				home,
-			}),
+			pushesHeavy("git push", elsewhere),
 			"a push outside World is no World push",
 		).toBe(false);
 	});
@@ -638,11 +635,7 @@ describe("walks of World's objects among themselves", () => {
 			expect(skipsPushHooks(keeping, inWorld), keeping).toBe(false);
 		}
 		expect(
-			skipsPushHooks("git push --no-verify origin x", {
-				...BEFORE_TOLD,
-				cwd: `${home}/src/core.nix`,
-				home,
-			}),
+			skipsPushHooks("git push --no-verify origin x", elsewhere),
 			"a push that skips hooks outside World is none of this",
 		).toBe(false);
 	});
@@ -679,13 +672,7 @@ describe("walks of World's objects among themselves", () => {
 		]) {
 			expect(walkOf(own, inWorld), own).toBe("branch");
 		}
-		expect(
-			walkOf("git fetch origin main", {
-				...BEFORE_TOLD,
-				cwd: `${home}/src/core.nix`,
-				home,
-			}),
-		).toBeUndefined();
+		expect(walkOf("git fetch origin main", elsewhere)).toBeUndefined();
 		expect(walkOf("git log origin/main", inWorld)).toBeUndefined();
 	});
 

@@ -30,6 +30,7 @@ import {
 import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { thisMachine } from "../../../lib/internal/machine/machine.ts";
 import { dataDir, packageConfigPath } from "../../../lib/internal/paths.ts";
+import { heavySaid } from "../../../lib/internal/priority/heavy-said.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
@@ -82,7 +83,6 @@ import {
 } from "../config.ts";
 import type { QuestState } from "../state.ts";
 import { addressOf } from "./address.ts";
-import { heavySaid } from "./config-heavy.ts";
 import {
 	ok,
 	type QuestResult,

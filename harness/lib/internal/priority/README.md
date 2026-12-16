@@ -22,7 +22,8 @@ them (`told-workplace.ts`, and `told-own-machine.ts` for the machine
 alone), the patterns a command is read by for what it tells
 (`told.ts`), what the queue knew of one place before a config could
 tell it, read for a key a machine's config doesn't tell yet
-(`told-before.ts`), and which build a dev environment, word by
+(`told-before.ts`), how `quest config` says the two lists
+(`heavy-said.ts`), and which build a dev environment, word by
 word (`dev-envs.ts`), each read past the wrappers that run a later
 word (`wrapped-program.ts`) and bwrap by its mounts (`bwrap-folder.ts`),
 from the programs a step runs

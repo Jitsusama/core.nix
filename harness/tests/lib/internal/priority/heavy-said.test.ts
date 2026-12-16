@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { heavySaid } from "../../../../extensions/quest-workflow/verbs/config-heavy.ts";
+import { heavySaid } from "../../../../lib/internal/priority/heavy-said.ts";
 import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 
 const BUILDERS = [
