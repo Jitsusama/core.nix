@@ -395,7 +395,7 @@ export function saidAt(dir: string, session: string): number | undefined {
  */
 export function takenBy(
 	messages: readonly Message[],
-	kept: RemainsKept,
+	kept: Pick<RemainsKept, "id" | "to">,
 	aliases: (address: string) => readonly string[] = (address) => [address],
 ): string | undefined {
 	const put = new Set(kept.to);

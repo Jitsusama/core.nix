@@ -68,8 +68,8 @@ QtObject {
     // it, and the pieces that want him this minute: the machine's own, as
     // a battery about to go, and a meeting begun that he's in with others
     // (Piece.qml's now and waited). A session's ask, or a look it blocks
-    // on, waits on his word; a thing to do and a piece are his to do; a
-    // notice only tells him. A person's piece that wants him now, as a
+    // on or raised to be answered, waits on his word; a thing to do and a
+    // piece are his to do; a notice only tells him. A person's piece that wants him now, as a
     // call ringing, has a surface of its own and is none of the pile's;
     // nor is a piece people wait on that says no letter of its own, as
     // the meeting's does while the meeting it tells isn't the one they
@@ -82,7 +82,8 @@ QtObject {
             is: item.is,
             from: from(item),
             asks: item.kind === "agent"
-                || item.kind === "look" && Number(item.thing?.blocks ?? 0) > 0,
+                || item.kind === "look" && (item.thing?.asks === true
+                    || Number(item.thing?.blocks ?? 0) > 0),
             does: item.kind === "do",
             since: item.thing?.since ?? null,
             item
@@ -249,12 +250,15 @@ QtObject {
         const stood = thing === null ? null : own(thing);
         if (stood === null)
             return [];
-        const follows = thing.from === "session"
-            ? wantOf(thing).want?.answers?.choices ?? [] : [];
+        // Each choice as its row says it, so one that bids is followed by the launcher's
+        // words and never by what its session wrote under a label like it (Now's bidWorded).
+        const follows = (thing.from === "session"
+            ? wantOf(thing).want?.answers?.choices ?? [] : []).map(one => now.bidWorded(one));
         const inside = thing.fact ? now.acts(thing.fact)
             : typeof stood.verbs === "function" ? stood.verbs() : [];
         const acts = inside.filter(row => row !== null).map(row => {
-            const answer = follows.find(one => one.label === row.copies);
+            const answer = follows.find(one => one.label === row.copies && one.side === row.side)
+                ?? follows.find(one => one.label === row.copies && one.side === undefined);
             const leads = Letters.oneLine(answer?.description ?? row.goesWith);
             if (thing.from === "session" && answer === undefined && leads === "")
                 return Object.assign({}, row, { below: true });
