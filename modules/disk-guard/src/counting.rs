@@ -561,17 +561,35 @@ fn emptied(folder: &Path) {
     }
 }
 
+/// A disk held for one count of it, until this is dropped.
+pub struct Alone {
+    /// The disk's own folder beneath the account's, which the count's
+    /// working files are kept in.
+    pub folder: PathBuf,
+    lock: fs::File,
+}
+
+impl Drop for Alone {
+    fn drop(&mut self) {
+        // Unlocked, and not left to the closing of the file: a command
+        // started while the count ran holds a copy of every file its
+        // starter had open until it becomes its program, and a count
+        // asked next would find the disk still held.
+        let _ = rustix::fs::flock(&self.lock, rustix::fs::FlockOperation::Unlock);
+    }
+}
+
 /// Holds the disk numbered `disk` for one count of it, in the folder
-/// of its own beneath `account` that the count's working files are
-/// kept in: the folder, and the lock, held until it is dropped and let
-/// go by the kernel however its holder ends. A disk another count
-/// holds is answered as under way, of whichever kind either count is.
+/// of its own beneath `account`: held until what is answered is
+/// dropped, and let go by the kernel however its holder ends. A disk
+/// another count holds is answered as under way, of whichever kind
+/// either count is.
 ///
 /// # Errors
 ///
 /// Where another count holds the disk, or the folder or its lock
 /// can't be made.
-pub fn alone(account: &Path, disk: u64) -> io::Result<(PathBuf, fs::File)> {
+pub fn alone(account: &Path, disk: u64) -> io::Result<Alone> {
     use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let folder = account.join(format!("{disk:016x}"));
     // The guard's own working files, which nothing else reads: made
@@ -587,7 +605,7 @@ pub fn alone(account: &Path, disk: u64) -> io::Result<(PathBuf, fs::File)> {
         rustix::io::Errno::WOULDBLOCK => said::under_way(),
         other => other.into(),
     })?;
-    Ok((folder, lock))
+    Ok(Alone { folder, lock })
 }
 
 /// What the class roots and swap files of one disk are on it.
@@ -711,7 +729,7 @@ pub fn disk(
     let declared_as = fingerprint(&format!("{names:?} {marks:?}"));
     let account = state.join("account");
     // Held until this returns.
-    let (folder, _lock) = alone(&account, disk)?;
+    let ours = alone(&account, disk)?;
     // Any folder of the disk serves a search, so a root that is a
     // file is searched through the folder it was found in. It is held
     // to the file's disk besides: one on another disk would have that
@@ -725,13 +743,13 @@ pub fn disk(
         classes: &names,
         marks: marks.into_iter().collect(),
         declared: declared_as,
-        folder: &folder,
+        folder: &ours.folder,
         stop,
     };
     let Some(count) = crate::moving::watched(&trees, &asked, &watch)? else {
         return Ok(None);
     };
-    let_go(&account, &folder, std::time::SystemTime::now());
+    let_go(&account, &ours.folder, std::time::SystemTime::now());
     let classes = by_class(&names, declared, &swaps, &count);
     let mut notes = notes;
     notes.extend(said::cut_short(&names, &count.unnamed));

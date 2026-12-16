@@ -251,7 +251,7 @@ fn this_machine_s_walk_stands_aside_while_another_count_holds_its_disk() {
         Some(Answer::UnderWay),
         "a walk of a disk another count holds wasn't answered as one under way: {second}"
     );
-    drop(lock);
+    rustix::fs::flock(&lock, rustix::fs::FlockOperation::Unlock).unwrap();
     let third = count();
     assert!(
         matches!(third, Ok(Some(_))),

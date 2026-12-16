@@ -55,7 +55,7 @@ fn a_walk_lays_what_it_has_no_room_to_keep_in_mind_to_no_class() {
 fn a_walk_lists_only_as_many_entries_at_once_as_it_has_room_for() {
     let mut made = Made::default();
     made.folder("/v", 1);
-    for name in ["1", "2", "3", "4", "5", "6"] {
+    for name in ["1", "2", "3", "4", "5", "6", "7"] {
         made.file(&format!("/v/{name}"), 1);
     }
     made.folder("/w", 1)
@@ -72,7 +72,7 @@ fn a_walk_lists_only_as_many_entries_at_once_as_it_has_room_for() {
         .file("/w/g/s", 100)
         .file("/w/g/t", 200);
     let declared = classes(&[("v", &["/v"], false), ("w", &["/w"], false)]);
-    let most = Most { listed: 5, ..MOST };
+    let most = Most { listed: 6, ..MOST };
     let walked = count(made.keeping(most), &declared, &[], 1, WHO, &|| false).unwrap();
     let wide = "it holds more entries than a walk lists at once";
     assert_eq!(
@@ -94,7 +94,7 @@ fn a_walk_lists_only_as_many_entries_at_once_as_it_has_room_for() {
             2,
             1
         ),
-        "with room for five entries at once, a root of six wasn't said unread, or a \
+        "with room for six entries at once, a root of seven wasn't said unread, or a \
          folder was listed past the room its root and the folders above it left, or \
          one wasn't listed once the folders before it were walked and let go"
     );
