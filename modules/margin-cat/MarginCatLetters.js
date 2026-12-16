@@ -206,6 +206,20 @@ function onward(lies, at, puppy) {
     return stood === null ? null : { side: next.side, puppy: stood };
 }
 
+// Where the ledge is drawn once this turn is done, from where it's laid
+// and drawn (`lay`, lays()) and whether the puppy `walks` to her along
+// its top: stood packed, her seat moved along the top it stands on
+// (onward()), and her sat. Walked to, it's drawn at her new seat in the
+// turn the puppy is counted from there, so nothing is seen to jump, and
+// it's laid `here` from then; anywhere else it's drawn where lays() says,
+// here or not, as at her seat when nothing is up yet. Kept as a rule, and
+// not as the view's own lines, since a slip in it there once left every
+// ledge undrawn with no case to say so (2026-12-16).
+function draws(lay, walks) {
+    const walked = walks && lay.laid !== null;
+    return { walks: walked, drawn: walked ? lay.laid : lay.drawn, here: lay.here || walked };
+}
+
 // Which way she's going across the screen, from the `trail` she left
 // (where she was, `x`, null where that's not known, and her `way`, 1
 // rightward, -1 leftward, 0 for neither) and what she does `now`: her way

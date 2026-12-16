@@ -1532,6 +1532,8 @@ Whether the trot looks right now, his eye says on his own screen.
   again what he's seen laid"
 - Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way:
   only from where he stood"
+- Held by `margin-cat-rounds.qml`: "drawn at her seat with nothing up, where it lay as he
+  packs, hers as he walks"
 - Held by `margin-cat-rounds.qml`: "between two stands no stride is skipped, none shown
   under two frames or over five"
 - Held by `margin-cat-letters.qml`: "coming to somebody waiting, he has that letter in his
@@ -1546,7 +1548,10 @@ Whether the trot looks right now, his eye says on his own screen.
   the puppy is, between her old top's end and her new one's.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
-  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.
+  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell. Where it's
+  drawn is a rule with a case now (`Letters.draws`), since a slip in the view's own lines
+  left every ledge undrawn on 2026-12-16 and only the desktop's tests said so; that the
+  view sets it and the puppy's stand in one turn is what's left.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.

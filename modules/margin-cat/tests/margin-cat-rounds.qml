@@ -252,6 +252,21 @@ QtObject {
                     column: { left: 0, top: 34, width: 680 } })), moved(284), laden),
                 Letters.onward(top, moved(284), null), Letters.onward(null, moved(284), laden)],
             [null, null, null, null, null]);
+        // The view draws the ledge where this says (MarginCatLedge.qml's
+        // settle()): at her seat from the turn she sits with nothing up,
+        // where it lay as he packs, and at her new seat as he walks to it.
+        const seat = { x: 584, y: 0 };
+        const onto = { x: 284, y: 0 };
+        const sits = Letters.lays({ laid: null, drawn: null, up: false }, { home: seat,
+            place: seat, sitting: true, departing: false, moving: false, held: false,
+            landed: false, riding: false });
+        const packs = { laid: onto, drawn: seat, here: false };
+        expect("drawn at her seat with nothing up, where it lay as he packs, hers as he walks",
+            [Letters.draws(sits, false), Letters.draws(packs, false), Letters.draws(packs, true),
+                Letters.draws({ laid: null, drawn: seat, here: false }, true)],
+            [{ walks: false, drawn: seat, here: true }, { walks: false, drawn: seat, here: false },
+                { walks: true, drawn: onto, here: true },
+                { walks: false, drawn: seat, here: false }]);
         const walking = { home: { x: 284, y: 0 }, place: { x: 500, y: 0 }, sitting: false,
             departing: false, moving: false, held: false, landed: false, riding: false };
         expect("the seat she's bound for is hers as she walks to it, none as she leaves her window",

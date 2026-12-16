@@ -202,22 +202,19 @@ Item {
         // and it walks to her along the top (Rounds.follows).
         const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
             packed ? stands.puppy : stands.puppy && { x: Mail.NOSES, faces: -1 }) : null;
-        if (onward !== null && lay.laid !== null && packed) {
-            drawnAt = lay.laid;
+        const set = Letters.draws(lay, onward !== null && packed);
+        if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
+            drawnAt = set.drawn;
+        if (set.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
             drawnOn = column;
+        if (set.walks)
             stood(Mail.relaid(stands, onward.side, onward.puppy));
-            lay.here = true;
-        }
-        if (!lay.here && JSON.stringify(lay.drawn) !== JSON.stringify(drawnAt))
-            drawnAt = lay.drawn;
-        if (lay.here && JSON.stringify(column) !== JSON.stringify(drawnOn))
-            drawnOn = column;
-        wentBy = lay.here || !up || onward !== null ? null
+        wentBy = set.here || !up || onward !== null ? null
             : Letters.went(wentBy, lies, now, { wide, way: trail.way });
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
-        const wanted = Letters.wants(up, { here: lay.here, waited, stands: Letters.grounded(now),
+        const wanted = Letters.wants(up, { here: set.here, waited, stands: Letters.grounded(now),
             left: wentBy, came }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
