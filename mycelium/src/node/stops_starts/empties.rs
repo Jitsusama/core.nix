@@ -254,6 +254,11 @@ impl Emptied {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner)).insert(machine.to_owned(), now);
     }
 
+    /// Whether `machine` is kept: emptied, and waiting for its stop.
+    pub(super) fn holds(&self, machine: &str) -> bool {
+        (self.0.lock().unwrap_or_else(PoisonError::into_inner)).contains_key(machine)
+    }
+
     /// Keeps `machine` no longer, answering whether it did.
     pub(super) fn forget(&self, machine: &str) -> bool {
         (self.0.lock().unwrap_or_else(PoisonError::into_inner))

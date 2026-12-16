@@ -40,8 +40,12 @@
 //! lies outside its state folder and names the machines it may stop
 //! ([`armed`]): then a look whose line says to stop one of those
 //! begins an asking of it ([`acts`]), whose end is a line of its
-//! own beside the looks'. How long a start or a stop it asked took
-//! is a line of the node's timings ([`timed`]).
+//! own beside the looks'. One that says to empty one of those has
+//! the node cordon it, and empty it once it says no heavy run in
+//! hand ([`cordons`]); the machines it cordons are said in its
+//! machine's record beside when it looked, for every node that
+//! hears it to turn new work from them too. How long a start or a
+//! stop it asked took is a line of the node's timings ([`timed`]).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -57,13 +61,14 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::demand::names_a_machine;
-use crate::balance::{self, Reading, Watch, Would};
+use crate::balance::{self, Reading, Verdict, Watch, Would};
 use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
 
 mod acts;
 mod armed;
+mod cordons;
 mod empties;
 mod fills;
 mod needs;
@@ -96,31 +101,51 @@ const WORD_HOLDS: u64 = 16;
 /// minute is under half of it, and a line past it is let go.
 const DAY_HOLDS: u64 = 1 << 20;
 
-/// When this node last looked, where it looks, and whether root
-/// armed it, for its measure to say in its machine's record: none
-/// while the word is off.
+/// When this node last looked, where it looks, whether root armed
+/// it and the machines it cordons, for its measure to say in its
+/// machine's record: none while the word is off.
 #[derive(Debug, Default, Clone)]
-pub(super) struct Slot(Arc<Mutex<(Option<Timestamp>, bool)>>);
+pub(super) struct Slot(Arc<Mutex<Laid>>);
+
+/// What a [`Slot`] holds of its node.
+#[derive(Debug, Default)]
+struct Laid {
+    /// When it last looked: none while the word is off.
+    looked: Option<Timestamp>,
+    /// Whether root armed it.
+    armed: bool,
+    /// The machines it cordons.
+    cordons: Vec<String>,
+}
 
 impl Slot {
     /// What the machine's record says of it now.
     pub(super) fn said(&self) -> Option<StopsAndStarts> {
-        let (looked, armed) = *self.0.lock().unwrap_or_else(PoisonError::into_inner);
-        looked.map(|looked| StopsAndStarts {
-            looked,
-            armed: Some(armed),
+        let laid = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        (laid.looked).map(|looked| StopsAndStarts {
+            armed: Some(laid.armed),
+            ..StopsAndStarts::cordoning(looked, laid.cordons.clone())
         })
     }
 
     /// Lays when it `looked`, or that it looks no more.
     fn lay(&self, looked: Option<Timestamp>) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).0 = looked;
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).looked = looked;
     }
 
     /// Lays whether root `armed` it, as a look acts by root's file
     /// or acts no more: until a look does either, it only looks.
     fn arm(&self, armed: bool) {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner).1 = armed;
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).armed = armed;
+    }
+
+    /// Lays the machines it cordons now, `cordons`, which its record
+    /// says only while it looks.
+    fn cordon(&self, cordons: Vec<String>) {
+        self.0
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .cordons = cordons;
     }
 }
 
@@ -235,6 +260,12 @@ pub(super) struct Line {
     /// it the one to act and were the word more than [`DRY`].
     #[serde(skip_serializing_if = "Option::is_none")]
     would: Option<Would>,
+    /// Whether its watch holds one more, or that the machines stay
+    /// as they are: the verdict has turned from one fewer, and a
+    /// machine cordoned takes work as any again ([`cordons`]). Read
+    /// by the node's own acts and kept in no line.
+    #[serde(skip)]
+    turned: bool,
 }
 
 /// Whether `count` is none of its kind, which a kept line leaves
@@ -294,6 +325,8 @@ impl Looking {
         let unknown_more = unknown.len().saturating_sub(NAMED_AT_MOST);
         unknown.truncate(NAMED_AT_MOST);
         self.watch.hold(&mut reading);
+        // A stand-in: no verdict is read as a turn yet.
+        let turned = matches!(None, Some(Verdict::OneMore | Verdict::AsIs));
         let line = Line {
             at: reading.at,
             machine: own.to_owned(),
@@ -304,6 +337,7 @@ impl Looking {
             unknown,
             unknown_more,
             would: reading.pack.and_then(|pack| pack.would),
+            turned,
         };
         (line, said)
     }
@@ -554,7 +588,8 @@ impl<S: Store> Shared<S> {
     /// Where root armed it ([`armed::ARMED_AT`]), a look that says to
     /// stop a machine the file names begins an asking of it
     /// ([`Self::asks_stop`]), one that says to empty such a machine
-    /// begins its emptying ([`Self::asks_empty`]), one that says to
+    /// cordons it, to be emptied once it says no heavy run in hand
+    /// ([`Self::cordons_by`], [`Self::asks_empty`]), one that says to
     /// start a machine begins the start of one that is stopped
     /// ([`Self::starts_by`]), and its log is told as the arming
     /// changes ([`Self::acts_by`]). Between two looks, where the last
