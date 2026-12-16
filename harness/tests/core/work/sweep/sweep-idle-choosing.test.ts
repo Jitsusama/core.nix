@@ -76,10 +76,17 @@ describe("a record naming no holder", () => {
 		// process, so one holding none of those is held for good by it.
 		const malformed = JSON.parse('[{"pid":"4002"}]');
 
-		expect(namesNoHolder(tree)).toBe(true);
-		expect(namesNoHolder({ ...tree, owners: [] })).toBe(true);
-		expect(namesNoHolder({ ...tree, owners: malformed })).toBe(true);
-		expect(namesNoHolder({ ...tree, owners: [RUNNING] })).toBe(false);
+		expect({
+			noList: namesNoHolder(tree),
+			emptyList: namesNoHolder({ ...tree, owners: [] }),
+			noneAHolder: namesNoHolder({ ...tree, owners: malformed }),
+			aHolder: namesNoHolder({ ...tree, owners: [RUNNING] }),
+		}).toEqual({
+			noList: true,
+			emptyList: true,
+			noneAHolder: true,
+			aHolder: false,
+		});
 	});
 });
 
