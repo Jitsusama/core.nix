@@ -2234,7 +2234,13 @@ waited. The node reads them each time it measures its machine, from
 a door keeps there: one JSON object that says `"v": 1`, `at`, the
 second the placer laid it, counted from 1970, `runs`, `cores` and
 `longestSeconds`, each a whole number, with any other key passed
-over. A placer that holds none lays it with `runs` 0. It is the
+over. A placer that holds none lays it with `runs` 0. Its
+`machines_short` is how many machines more that machine's own count
+says its runs need than it lists to place on, the file's `need` less
+its `listed` where it says both as whole numbers, nought where it
+lists enough; a reader may only lower what it says of machines more
+by it, never raise, and it is left out where the file says neither
+figure, or either in another way. The whole word is the
 worker account's word and no measure of the node's, so a reader
 weighs it as a session's, as it does a queue's record another account
 keeps: no node places, starts or opens anything by it. It is said for
