@@ -36,22 +36,37 @@ pub struct Searched {
     ready: Vec<Ready>,
 }
 
-impl Searched {
-    /// Every quest of a making, ready to match.
-    #[must_use]
-    pub fn of(made: &Made) -> Searched {
-        let ready = |row: &Value, open: bool| Ready {
+impl Ready {
+    /// A quest's row, ready to match.
+    fn of(row: &Value, open: bool) -> Ready {
+        Ready {
             key: text(&row["key"]).to_owned(),
             title: text(&row["name"]).to_owned(),
             open,
             name: Item::of(text(&row["name"])),
             also: Item::of(text(&row["held"]["also"])),
             row: (!open).then(|| row.clone()),
-        };
-        let open = made.open.iter().map(|row| ready(row, true));
-        let ended = made.ended.iter().map(|row| ready(row, false));
+        }
+    }
+}
+
+impl Searched {
+    /// Every quest of a making, ready to match.
+    #[must_use]
+    pub fn of(made: &Made) -> Searched {
+        let open = made.open.iter().map(|row| Ready::of(row, true));
+        let ended = made.ended.iter().map(|row| Ready::of(row, false));
         Searched {
             ready: open.chain(ended).collect(),
+        }
+    }
+
+    /// Takes one quest's row made again alone, in the place its row has;
+    /// a row of a quest that isn't here is left out.
+    pub fn mend(&mut self, row: &Value) {
+        let key = text(&row["key"]);
+        if let Some(one) = self.ready.iter_mut().find(|one| one.key == key) {
+            *one = Ready::of(row, one.open);
         }
     }
 

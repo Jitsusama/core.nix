@@ -184,7 +184,7 @@ pub struct Inputs {
     /// (seen.rs).
     pub seen: Seen,
     /// The node's `quest` records, which say how a closed orchestrator
-    /// reopens.
+    /// reopens and which hypha each branches from.
     pub quests: Held,
     /// What of those Joel has read.
     pub read: Reading,
@@ -533,7 +533,7 @@ impl Inputs {
             workspaces: &self.workspaces,
             screens: &screens,
         };
-        let now = arrangement::now(sessions.iter().copied(), &paired, &desk);
+        let now = arrangement::now(sessions.iter().copied(), &self.quests, &paired, &desk);
         let unwindowed = arrangement::unwindowed(sessions.iter().copied(), &paired, &desk);
         let kept = self.arrangement.kept(
             &self.boot,
@@ -2346,6 +2346,60 @@ mod tests {
         assert_eq!(
             inputs.arrangement.others["this-one"], slack,
             "the other windows' places aren't wiped by a desktop said empty"
+        );
+        // Only this case's own folder, which the next run makes afresh.
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_place_kept_names_the_cell_its_sessions_hypha_branches_from() {
+        let mut inputs = inputs();
+        inputs.boot = "this-one".into();
+        // Neither says who leads it: what holds what is the hyphae's own.
+        let session = |address: &str, at: u64| {
+            json!({"key": format!("session:{address}"), "standing": "running", "here": true,
+                "window": {"terminal": "kitty", "within": "unix:@kitty-4", "id": at,
+                    "app_id": format!("pi-session.{at}")},
+                "presence": {"addresses": [address], "session": format!("s-{address}"),
+                    "quest": format!("QEST-20261201-{address}")}})
+        };
+        let window = |id: u64, at: u64| {
+            json!({"key": format!("window:{id}"), "id": id, "pid": 4, "app_id": "kitty",
+                "opened": format!("pi-session.{at}"), "workspace": 1, "column": at,
+                "down": 1, "floating": false})
+        };
+        inputs
+            .sessions
+            .took(&json!({"records": [session("REEF01", 1), session("KELP01", 2)]}));
+        inputs.quests.took(&json!({"records": [
+            {"key": "quest:QEST-20261201-REEF01", "id": "QEST-20261201-REEF01",
+             "address": "REEF01"},
+            {"key": "quest:QEST-20261201-KELP01", "id": "QEST-20261201-KELP01",
+             "address": "KELP01", "parent": "QEST-20261201-REEF01"}
+        ]}));
+        inputs.workspaces.took(&json!({"records": [
+            {"key": "workspace:1", "id": 1, "idx": 2, "output": "eDP-1"}
+        ]}));
+        inputs
+            .windows
+            .took(&json!({"records": [window(7, 1), window(8, 2)]}));
+        let folder =
+            std::env::temp_dir().join(format!("agents-inputs-branches-{}", std::process::id()));
+        // Only this case's own folder, left by a run that failed.
+        let _ = std::fs::remove_dir_all(&folder);
+        inputs.keep_places(&folder.join("arrangement.json"));
+        let kept = &inputs.arrangement.boots["this-one"];
+        assert_eq!(
+            (
+                (&kept["s-REEF01"]["leads"], kept["s-REEF01"].get("under")),
+                (&kept["s-KELP01"]["leads"], kept["s-KELP01"].get("under")),
+            ),
+            (
+                (&json!(true), None),
+                (&json!(false), Some(&json!("REEF01")))
+            ),
+            "the node's quest records say KELP01's hypha branches from REEF01's, so KELP01's \
+             place names REEF01's cell and REEF01's says it begins first: {kept}"
         );
         // Only this case's own folder, which the next run makes afresh.
         let _ = std::fs::remove_dir_all(&folder);

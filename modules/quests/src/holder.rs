@@ -18,9 +18,22 @@ pub struct Holder {
     pub parked: bool,
 }
 
-/// A session's record's quest, address and how it stands, where it runs
-/// or is parked and has a quest loaded.
-fn held(record: &Value) -> Option<(String, Holder, bool, i64)> {
+/// What a session holds, as its record says: the quest it has loaded,
+/// itself as that quest's holder, and what places it among the sessions
+/// holding the same quest, whether it's on this machine and when it last
+/// changed. It's all the rows read of a session, so a session said again
+/// that holds as it held moves no row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Holding {
+    quest: String,
+    holder: Holder,
+    here: bool,
+    changed: i64,
+}
+
+/// What a session's record says it holds, where it runs or is parked and
+/// has a quest loaded.
+pub fn holding(record: &Value) -> Option<Holding> {
     let parked = match record.get("standing").and_then(Value::as_str) {
         Some("running") => false,
         Some("parked") => true,
@@ -39,22 +52,35 @@ fn held(record: &Value) -> Option<(String, Holder, bool, i64)> {
         address: address.to_owned(),
         parked,
     };
-    Some((quest.to_owned(), holder, here, changed))
+    Some(Holding {
+        quest: quest.to_owned(),
+        holder,
+        here,
+        changed,
+    })
 }
 
 /// Each quest's holder, by its id, from every session the node holds.
 pub fn holders<'a>(sessions: impl Iterator<Item = &'a Value>) -> BTreeMap<String, Holder> {
-    let mut all: Vec<_> = sessions.filter_map(held).collect();
-    all.sort_by(|(_, a, a_here, a_changed), (_, b, b_here, b_changed)| {
-        a.parked
-            .cmp(&b.parked)
-            .then_with(|| b_here.cmp(a_here))
-            .then_with(|| b_changed.cmp(a_changed))
-            .then_with(|| a.address.cmp(&b.address))
+    let all: Vec<Holding> = sessions.filter_map(holding).collect();
+    of(all.iter())
+}
+
+/// Each quest's holder, by its id, from what every session holds.
+pub fn of<'a>(holdings: impl Iterator<Item = &'a Holding>) -> BTreeMap<String, Holder> {
+    let mut all: Vec<&Holding> = holdings.collect();
+    all.sort_by(|a, b| {
+        a.holder
+            .parked
+            .cmp(&b.holder.parked)
+            .then_with(|| b.here.cmp(&a.here))
+            .then_with(|| b.changed.cmp(&a.changed))
+            .then_with(|| a.holder.address.cmp(&b.holder.address))
     });
     let mut by = BTreeMap::new();
-    for (quest, holder, _, _) in all {
-        by.entry(quest).or_insert(holder);
+    for one in all {
+        by.entry(one.quest.clone())
+            .or_insert_with(|| one.holder.clone());
     }
     by
 }
