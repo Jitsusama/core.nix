@@ -48,6 +48,10 @@ What `../wire.rs` keeps apart from itself for its length:
   began on another ended, as the end of the link between the two
   reads them of one node and tells them to the other, with the most
   holds either says.
+- `returned.rs`: what a session's own machine's node says of its
+  return after a boot and of the holds it stood in before, read so
+  that a word this build can't read costs that word alone and is
+  noted by its key.
 - `saying.rs`: what a client asks its node to send, a session's
   line or one a program that is no session has its node say, with
   what a program's label may be.
