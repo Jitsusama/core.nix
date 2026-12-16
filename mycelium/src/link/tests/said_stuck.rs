@@ -105,10 +105,13 @@ async fn a_word_crosses_at_once_of_a_session_quiet_for_its_pace_and_else_as_the_
     let _link = linked(&skiff, &kestrel, 1 << 16);
     until(&skiff, |store| holds(store, "kest01")).await;
     assert_eq!(stuck_read(&skiff, "kest01"), None, "none said yet");
+    // Each time here is read from the paused clock, which moves only
+    // as the link waits and never with how busy the machine is.
     let brief = Duration::from_secs(1);
+    let now = tokio::time::Instant::now;
 
     tokio::time::advance(paced::PACE).await;
-    let began = tokio::time::Instant::now();
+    let began = now();
     let (first, later) = (word("hold a0 has run 45 s"), word("hold a0 has run 105 s"));
     kestrel.say_stuck("kest01", Some(&first));
     until(&skiff, |store| {
@@ -116,31 +119,31 @@ async fn a_word_crosses_at_once_of_a_session_quiet_for_its_pace_and_else_as_the_
     })
     .await;
     assert!(
-        began.elapsed() < brief,
+        now() < began + brief,
         "the word of a session quiet for its pace crossed in {:?}",
-        began.elapsed()
+        now() - began
     );
 
-    let began = tokio::time::Instant::now();
+    let began = now();
     kestrel.say_stuck("kest01", Some(&later));
     until(&skiff, |store| {
         stuck_read(store, "kest01").as_ref() == Some(&later)
     })
     .await;
-    let waited = began.elapsed();
+    let waited = now() - began;
     assert!(
         waited + brief >= paced::PACE && waited < paced::PACE + brief,
         "the word moved inside the pace crossed in {waited:?}, as the pace ended"
     );
 
     tokio::time::advance(paced::PACE).await;
-    let began = tokio::time::Instant::now();
+    let began = now();
     kestrel.say_stuck("kest01", None);
     until(&skiff, |store| stuck_read(store, "kest01").is_none()).await;
     assert!(
-        began.elapsed() < brief,
+        now() < began + brief,
         "the word taken back, its session quiet for the pace, went in {:?}",
-        began.elapsed()
+        now() - began
     );
     assert!(holds(&skiff, "kest01"), "its presence stands all along");
 }
