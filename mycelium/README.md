@@ -290,6 +290,27 @@ The harness mesh's messages and presence, carried between machines:
   deciding, and a pick that passes one over is a set this reading
   didn't weigh, which the next reading weighs as it stands. Each
   is left out of a line where it says nothing.
+  `unplaced` is what machines SAY they hold for placing on others,
+  summed as `runs`, `cores` and `longest_seconds` over each ready
+  machine that says it, weighed or not: a machine silent, or on a
+  build that says no such thing, counts as none, so the figure is a
+  floor, and a line leaves it out where none says it. Its cores
+  count whole beside the cores taken wherever `one_fewer` is
+  weighed, and toward `one_more` only once the longest has waited
+  900 seconds: a burst the next pass places asks for no machine.
+  `cores_taken` stays what the machines weighed carry. No
+  `one_fewer` is said while the longest has waited 900 seconds or
+  more, or while a machine said it more than 600 seconds from now,
+  which `stale` says, there only when true; a watch spares
+  `one_fewer` through the ten readings after either, and for ten
+  minutes after the last reading in which a machine said it.
+  `more`, beside `one_more` and no other verdict, says how many
+  machines' worth the cores are short: the shortfall over half the
+  largest weighed machine's cores, rounded up, one at the least,
+  and never more than `unplaced.machines_short`, the sum of what
+  machines say their placers' lists are short of, where any says
+  it: so it may be none. A node that acts on it starts one at a
+  look and reads again.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -593,8 +614,9 @@ The harness mesh's messages and presence, carried between machines:
   those kept lines back rather than a node, and says what the machines
   that cost money carried over the last N hours: the mean of what each
   reading said, the share of their cores busy over the whole stretch,
-  and the reading with the most cores busy, in a line or with `-o json`
-  as one JSON line. Its sessions are a least where a machine that took
+  the reading with the most cores busy and, as `needed`, the reading
+  that needed the most cores, those taken and those held unplaced
+  together, in a line or with `-o json` as one JSON line. Its sessions are a least where a machine that took
   work didn't say how many it held. Only readings that say it count,
   and where none of the stretch does it fails, naming `--follow`, so a
   unit sending the figure each hour fails aloud rather than say an idle

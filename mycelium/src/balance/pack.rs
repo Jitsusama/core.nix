@@ -25,8 +25,8 @@
 //!
 //! Work may fill a half of the cores left once the overhead is set
 //! aside ([`may_fill`]). They want one more where more than that is
-//! taken, or where none that a session may land on has space by the
-//! reading's own lines, or none at all where none takes sessions; so
+//! taken or held unplaced ([`unplaced`]), or where none a session
+//! may land on has space by its lines, or none where none takes; so
 //! fewer than three want another as soon as a core is taken.
 //! Otherwise they pack on one fewer where, with the emptiest gone,
 //! two or more are left, the cores taken fit in a half of what the
@@ -71,6 +71,7 @@ use crate::record::{Session, State};
 
 mod emptiest_first;
 mod held;
+pub(super) mod unplaced;
 
 pub use held::VerdictHeld;
 
@@ -139,6 +140,13 @@ pub struct Pack {
     /// How many from the front of those could go together.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub fewer: Option<usize>,
+    /// What machines say they hold unplaced, summed: its cores count
+    /// beside those taken for every verdict ([`unplaced`]).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub unplaced: Option<unplaced::Unplaced>,
+    /// How many machines' worth is short, said beside one more.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub more: Option<usize>,
     /// What this minute says of them.
     pub verdict: Option<Verdict>,
     /// What a follower's watch holds of the verdict over the last
@@ -185,6 +193,7 @@ type Said = (Verdict, [Vec<String>; 2], Option<String>);
 pub struct Verdicts {
     last: VecDeque<(jiff::Timestamp, Option<Said>, Vec<String>, bool)>,
     taken: usize,
+    unplaced: unplaced::LastSaid,
 }
 
 impl Verdicts {
@@ -243,7 +252,8 @@ impl Verdicts {
             Some((verdict, [pack.weighed.clone(), pack.saying()], goes))
         });
         let kept = pack.map(|pack| pack.kept.clone()).unwrap_or_default();
-        let short = pack.is_some_and(|pack| pack.short);
+        let (waited, quiet) = self.unplaced.take(pack, at, LAST_SECONDS);
+        let short = waited || pack.is_some_and(|pack| pack.short);
         if self.last.back().is_some_and(|(last, ..)| at < *last) {
             self.last.clear();
         }
@@ -264,7 +274,8 @@ impl Verdicts {
             .as_ref()
             .map_or(0, |said| last().filter(|one| *one == Some(said)).count());
         let wanted_more = last().any(|one| matches!(one, Some((Verdict::OneMore, ..))))
-            || self.last.iter().any(|(.., short)| *short);
+            || self.last.iter().any(|(.., short)| *short)
+            || quiet;
         let kept_then =
             |goes: &String| (self.last.iter()).any(|(_, _, kept, _)| kept.contains(goes));
         let held = said.filter(|(verdict, _, goes)| {
@@ -352,9 +363,10 @@ pub struct Emptiest {
 pub enum Verdict {
     /// Their work fits on one fewer with the overhead kept.
     OneFewer,
-    /// More is taken than they may fill, or none has space.
+    /// More is taken or held unplaced than they may fill, or none
+    /// has space.
     OneMore,
-    /// Neither: they stay as they are.
+    /// Neither.
     AsIs,
 }
 
@@ -411,6 +423,7 @@ pub(super) fn read(
         refusing: names(&mut apart.iter()),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
+        unplaced: unplaced::read(machines, now),
         ..Pack::default()
     };
     let mut weighed = Vec::new();
@@ -460,15 +473,19 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
     let ranked = emptiest_first::ranked(weighed, &pack.kept);
     let emptiest = ranked.first().copied();
-    let fits = |gone: &Weighed| emptiest_first::carried(weighed, &[gone], silent);
-    let short = taken > may_fill(cores.saturating_sub(overhead));
+    let unplaced = pack.unplaced.clone();
+    let held = unplaced::Unplaced::wanted(unplaced.as_ref());
+    let fits = |gone: &Weighed| emptiest_first::carried(weighed, &[gone], silent, held);
+    let most = may_fill(cores.saturating_sub(overhead));
+    let short = unplaced::Unplaced::short(unplaced.as_ref(), taken, most);
+    let holds_off = unplaced.as_ref().is_some_and(unplaced::Unplaced::holds_off);
     let any_takes = weighed.iter().any(|one| one.takes_sessions);
     let lands = |one: &&Weighed| one.takes_sessions || !any_takes;
     let full = !weighed.iter().filter(lands).any(|one| one.space);
     let wants_more = short || full;
     let verdict = if wants_more {
         Verdict::OneMore
-    } else if emptiest.is_some_and(fits) {
+    } else if !holds_off && emptiest.is_some_and(fits) {
         Verdict::OneFewer
     } else {
         Verdict::AsIs
@@ -489,7 +506,10 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
         cores_taken: one.taken,
     });
     if verdict == Verdict::OneFewer {
-        (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent);
+        (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent, held);
+    } else if verdict == Verdict::OneMore {
+        let cores = weighed.iter().map(|one| one.cores);
+        pack.more = Some(unplaced::more(unplaced.as_ref(), taken - most, cores));
     }
 }
 
