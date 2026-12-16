@@ -136,19 +136,20 @@ function mergesByGh(gh: SimpleCommand): boolean {
 }
 
 /**
- * The hosts a `gh` command names for itself: `GH_HOST` set on the
- * command, else in `env`; `--hostname`; a `--repo` written as
- * HOST/OWNER/REPO; and a URL among its words.
+ * The hosts a `gh` command names for itself, those among its words
+ * first: `--hostname`; a `--repo` written as HOST/OWNER/REPO; and a
+ * URL. Last, the one `GH_HOST` sets, on the command or else in `env`,
+ * which `gh` goes by only where its words name none.
  */
 function hostsNamed(
 	gh: SimpleCommand,
 	env: { readonly GH_HOST?: string | undefined },
-): string[] {
+): { readonly worded: string[]; readonly set: string | undefined } {
 	const words = gh.argv.map((word) => word.text);
 	const set = gh.assignments
 		.map((word) => /^GH_HOST=(.*)$/.exec(word.text)?.[1])
 		.find((host) => host !== undefined);
-	const hosts = [set ?? env.GH_HOST];
+	const hosts: (string | undefined)[] = [];
 	words.forEach((word, at) => {
 		const valued = /^(--hostname|--repo|-R)(?:=(.*))?$/.exec(word);
 		if (valued) {
@@ -159,7 +160,26 @@ function hostsNamed(
 		}
 		hosts.push(/^https?:\/\/(?:[^@/]+@)?([^/:]+)/.exec(word)?.[1]);
 	});
-	return hosts.filter((host): host is string => !!host);
+	return {
+		worded: hosts.filter((host): host is string => !!host),
+		set: (set ?? env.GH_HOST) || undefined,
+	};
+}
+
+/**
+ * Whether a `gh` command reaches a host other than github.com. Its
+ * words say first, as they do to `gh`: one that names github.com
+ * among them reaches it whatever `GH_HOST` says, so a merge there
+ * isn't let through for naming another host beside it.
+ */
+function reachesAnotherHost(
+	gh: SimpleCommand,
+	env: { readonly GH_HOST?: string | undefined },
+): boolean {
+	const { worded, set } = hostsNamed(gh, env);
+	if (worded.includes(GITHUB_HOST)) return false;
+	if (worded.length > 0) return true;
+	return set !== undefined && set !== GITHUB_HOST;
 }
 
 /**
@@ -171,13 +191,14 @@ function hostsNamed(
  * for them and what undoes it. A `gh pr merge` here says no landing,
  * and passes the repository's merge gate and the head guard besides,
  * so the rule held on one road only. A fenced command is already
- * refused this by the door it reaches GitHub through, in the words
- * this opens with.
+ * refused this where it reaches GitHub, in the words this opens
+ * with.
  *
  * Only on github.com, which is every repository `review_offer`
  * reaches through `gh`: a command that names another host for itself
  * goes through, so no session is left with a finished change and no
- * door. `env` is where `GH_HOST` is read when the command sets none.
+ * way to land it. `env` is where `GH_HOST` is read when the command
+ * sets none.
  */
 export function detectMergeOutsideReview(
 	command: string,
@@ -187,9 +208,7 @@ export function detectMergeOutsideReview(
 		(one) => one.argv[0]?.text === "gh" && mergesByGh(one),
 	);
 	if (!merging) return null;
-	if (hostsNamed(merging, env).some((host) => host !== GITHUB_HOST)) {
-		return null;
-	}
+	if (reachesAnotherHost(merging, env)) return null;
 
 	return (
 		"Blocked: merge with review_offer merge. It holds the merge to the " +

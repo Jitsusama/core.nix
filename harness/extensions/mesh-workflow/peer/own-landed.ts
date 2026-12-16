@@ -12,10 +12,21 @@
  * once more as that one ends. A host that can't be asked now leaves
  * how its changes stood, and keeps beside each why it gave no answer,
  * so the count says how many went unanswered and the record says why.
+ *
+ * The same read is where a merge made by any road is heard, so a
+ * change found on trunk that nobody said landed is said here, once
+ * (lib/mesh/looks/untold.ts says how each is judged).
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { resolveReference } from "../../../lib/core/review/index.ts";
+import { sayLanded } from "../../../lib/internal/session/landings.ts";
+import {
+	dropNote,
+	noteOf,
+} from "../../../lib/internal/session/queued-notes.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
+import { landingKept } from "../../../lib/mesh/landing-history.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	ownChangesBeside,
@@ -34,6 +45,14 @@ import {
 	standsFrom,
 	standsOf,
 } from "../../../lib/mesh/looks/own-landed.ts";
+import {
+	judge,
+	keepJudged,
+	type Landed,
+	refOf,
+	toJudge,
+	untoldTelling,
+} from "../../../lib/mesh/looks/untold.ts";
 import { hostedChangeOf } from "./looks.ts";
 import type { MeshState } from "./mesh.ts";
 
@@ -46,6 +65,8 @@ export type HostedOf = (url: string) => Promise<
 			readonly state: Stands["state"];
 			readonly base?: string;
 			readonly head?: string;
+			readonly title?: string;
+			readonly mergeCommit?: string;
 	  }
 	| undefined
 >;
@@ -214,5 +235,129 @@ export function askAboutThisQuests(
 		.then(() => {
 			asks.delete(quest);
 			if (mine.again) askAboutThisQuests(m, session, true, asking);
+		});
+}
+
+/** What the agent reads when a change of its quest landed with no word of it. */
+const UNTOLD_LANDING = "mesh-untold-landing";
+
+/** One pass of the net over a quest's changes. */
+export interface UntoldPass {
+	readonly pi: Pick<ExtensionAPI, "events" | "sendMessage">;
+	/** Where the records of what each quest proposed are kept. */
+	readonly dir: string;
+	/** Where the machine's landings are kept. */
+	readonly history: string;
+	readonly quest: string;
+	/** The sessions that still run, by id. */
+	readonly live: () => Promise<ReadonlySet<string>>;
+	readonly now?: number;
+	/** What a change's host calls it; the review providers, unless a test says. */
+	readonly labelOf?: (url: string) => string | undefined;
+}
+
+/** What the review provider that claims `url` calls the change there, or none. */
+function hostedLabelOf(url: string): string | undefined {
+	const found = resolveReference(url);
+	return found.resolved ? found.change.label : undefined;
+}
+
+/**
+ * Judge one change found on trunk, and say its landing where nobody
+ * did: with the line a session that ended kept of it, whose note then
+ * goes, or as untold, of which this session is told with its next
+ * turn so its closing reply can say what the merger didn't.
+ */
+async function judgeLanded(
+	pass: UntoldPass,
+	change: Landed,
+	live: ReadonlySet<string>,
+	now: number,
+): Promise<void> {
+	const label = (pass.labelOf ?? hostedLabelOf)(change.url);
+	const note = label === undefined ? undefined : noteOf(label, live);
+	const verdict = judge(
+		change,
+		{
+			said: await landingKept(pass.history, change.url, refOf(change, label)),
+			...(label === undefined ? {} : { label }),
+			...(note === undefined ? {} : { note }),
+		},
+		now,
+	);
+	if ("leave" in verdict) return;
+	// Kept before anything is said, and by one session alone, so a
+	// landing is never said twice; one lost between the two is not said.
+	if (!keepJudged(change.file, verdict.judged, now)) return;
+	if (verdict.landing === undefined) return;
+	if (verdict.judged === "kept" && note !== undefined) {
+		dropNote(note.file, note.note.change.label);
+	}
+	// It landed when it merged, not when it was found.
+	sayLanded(pass.pi.events, verdict.landing, change.stands.mergedAt ?? now);
+	if (verdict.judged !== "untold") return;
+	pass.pi.sendMessage(
+		{
+			customType: UNTOLD_LANDING,
+			content: untoldTelling(verdict.landing),
+			display: true,
+		},
+		{ triggerTurn: false },
+	);
+}
+
+/**
+ * Say the landing of each of `quest`'s changes found on trunk that
+ * nobody said landed. With none waiting to be judged, nothing is read.
+ */
+export async function sayUntold(pass: UntoldPass): Promise<void> {
+	const now = pass.now ?? Date.now();
+	try {
+		const waiting = toJudge(ownChanges(pass.dir, pass.quest), now);
+		if (waiting.length === 0) return;
+		const live = await pass.live();
+		for (const change of waiting) await judgeLanded(pass, change, live, now);
+	} catch {
+		// The record or the history unreadable now: judged on a later pass.
+	}
+}
+
+/** The quests a pass of the net runs over now, so a slow pass is never joined by another. */
+const PASSING = new Set<string>();
+
+/**
+ * Run the net over the changes of the quest this session is on, where
+ * it is on one and this machine keeps what its quests proposed. A pass
+ * still running when the next is due is left to finish.
+ */
+export function sayUntoldOfThisQuests(
+	m: Pick<MeshState, "pi" | "paths" | "presences">,
+	session: string,
+	saying: (pass: UntoldPass) => Promise<void> = sayUntold,
+): void {
+	if (!m.paths.looks) return;
+	const quest = loadedQuest(session, m.paths.sessions);
+	if (!quest) return;
+	const key = `${session} ${quest}`;
+	if (PASSING.has(key)) return;
+	PASSING.add(key);
+	const live = async () => {
+		const all = await m.presences.listed();
+		return new Set(
+			all.filter((one) => one.ended === undefined).map((one) => one.session),
+		);
+	};
+	void saying({
+		pi: m.pi,
+		dir: ownChangesBeside(m.paths.looks),
+		history: m.paths.mesh,
+		quest,
+		live,
+	})
+		.catch(() => {
+			// A pass keeps its own failures; one thrown past it is the next's.
+		})
+		.then(() => {
+			PASSING.delete(key);
 		});
 }

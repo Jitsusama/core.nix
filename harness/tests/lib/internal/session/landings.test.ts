@@ -423,6 +423,31 @@ describe("what undoes a landing", () => {
 	});
 });
 
+describe("a landing nobody who merged it said", () => {
+	it("is carried as untold, and only as that", () => {
+		const events = bus();
+		const heard: Landing[] = [];
+		onLanded(events, (one) => heard.push(one));
+
+		const said = sayLanded(
+			events,
+			{ ref: "core.nix#1", what: "x", untold: true },
+			noon,
+		);
+
+		expect(heard).toEqual([expect.objectContaining({ untold: true })]);
+		expect(isLanding({ ...said, untold: "yes" }), "a word for untold").toBe(
+			false,
+		);
+	});
+
+	it("is left out of a landing its merger said", () => {
+		const said = sayLanded(bus(), { ref: "core.nix#1", what: "x" }, noon);
+
+		expect(said).not.toHaveProperty("untold");
+	});
+});
+
 // Joel, 15 December, of the page that says only what waits on him
 // rings: "let's build it and iterate as we go along". The page: "A
 // session says which kind each of its things is, and your laptop
