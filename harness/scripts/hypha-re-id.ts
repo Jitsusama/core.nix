@@ -24,18 +24,20 @@
  * machine's node says it reads a hypha's id under `HYPH-`, since a
  * node that doesn't passes a renamed record over: the node says
  * `takes_hyph` of its own machine in `mycelium machines`, from what
- * its own build reads, and no hand vouches for it (KP0L6A's ruling,
- * 16 December 2026). It is told one thing nothing reads for it: where
- * the node keeps its shares (`--shared DIR`, once a realm, the
- * `shared` folder of the realm's mycelium state folder), or that the
- * machine runs no node (`--no-node`), which asks none. Keep the
- * printout: it is the record of what moved.
+ * its own build reads, and no hand vouches for it. Where the node
+ * keeps its shares it finds itself when it runs as the node's account:
+ * the `shared` folder of each realm's mycelium state folder there. On
+ * a machine whose node runs as another account it is told them
+ * (`--shared DIR`, once a realm), or that the machine runs no node
+ * (`--no-node`), which asks none. Keep the printout: it is the record
+ * of what moved.
  *
  *   node scripts/hypha-re-id.ts [--shared DIR]... [--no-node] [--write]
  */
 
 import { execFileSync } from "node:child_process";
-import { hostname } from "node:os";
+import { existsSync, readdirSync } from "node:fs";
+import { homedir, hostname } from "node:os";
 import { join } from "node:path";
 import { everyRealmsDir } from "../lib/internal/paths.ts";
 import { formatPass, reIdPass } from "../lib/internal/quest/re-id/pass.ts";
@@ -63,30 +65,63 @@ export interface Asked {
 	readonly refused?: string;
 }
 
-/** Read the command line's words. */
-export function asked(args: readonly string[]): Asked {
-	const shared: string[] = [];
+/**
+ * The folders a node running as this account keeps its shares in, one
+ * a realm, under the state home `state`: the first realm's is
+ * `mycelium/shared` and each other realm's is `mycelium/REALM/shared`.
+ * Only the ones that are there are given, so an account no node runs
+ * as gives none.
+ */
+export function nodesShares(state: string): string[] {
+	const kept = join(state, "mycelium");
+	let realms: string[] = [];
+	try {
+		realms = readdirSync(kept, { withFileTypes: true })
+			.filter((entry) => entry.isDirectory() && entry.name !== "shared")
+			.map((entry) => join(kept, entry.name, "shared"))
+			.sort();
+	} catch {
+		return [];
+	}
+	return [join(kept, "shared"), ...realms].filter((dir) => existsSync(dir));
+}
+
+/** The state home of the account this runs as. */
+function stateHome(): string {
+	return process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+}
+
+/**
+ * Read the command line's words. Where they name no folder of the
+ * node's shares, the ones `found` under this account are taken.
+ */
+export function asked(
+	args: readonly string[],
+	found: readonly string[] = [],
+): Asked {
+	const named: string[] = [];
 	const flags = new Set<string>();
 	for (let at = 0; at < args.length; at += 1) {
 		const word = args[at] ?? "";
 		const folder = args[at + 1];
 		if (word === "--shared" && folder !== undefined) {
-			shared.push(folder);
+			named.push(folder);
 			at += 1;
 		} else if (["--write", "--no-node"].includes(word)) flags.add(word);
-		else return { write: false, shared, noNode: false, refused: USAGE };
+		else return { write: false, shared: named, noNode: false, refused: USAGE };
 	}
 	const write = flags.has("--write");
 	const noNode = flags.has("--no-node");
-	if (noNode && shared.length > 0)
-		return { write, shared, noNode, refused: USAGE };
+	if (noNode && named.length > 0)
+		return { write, shared: named, noNode, refused: USAGE };
+	const shared = named.length > 0 || noNode ? named : [...found];
 	if (write && shared.length === 0 && !noNode)
 		return {
 			write,
 			shared,
 			noNode,
 			refused:
-				"Nothing is renamed: name the folder the node keeps its shares in with --shared, once a realm, or say --no-node on a machine that runs none.",
+				"Nothing is renamed: this account's state folder holds no folder of a node's shares, so name the one the node keeps with --shared, once a realm, or say --no-node on a machine that runs none.",
 		};
 	return { write, shared, noNode };
 }
@@ -130,7 +165,7 @@ function machinesListed(): string | undefined {
 }
 
 async function main(): Promise<void> {
-	const said = asked(process.argv.slice(2));
+	const said = asked(process.argv.slice(2), nodesShares(stateHome()));
 	if (said.refused !== undefined) {
 		console.error(said.refused);
 		process.exit(2);
@@ -143,6 +178,9 @@ async function main(): Promise<void> {
 		console.error(NODE_UNSAID);
 		process.exit(2);
 	}
+	// The printout is the record, so it says which shares it held to.
+	for (const dir of said.shared)
+		console.log(`A record the node shares is read from ${dir}.`);
 	const registries = everyRealmsDir("state", "quest-workflow").map((dir) =>
 		join(dir, "sessions"),
 	);
