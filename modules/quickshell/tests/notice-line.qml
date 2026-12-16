@@ -115,6 +115,23 @@ QtObject {
         for (const [what, fileSaid, stale, want] of heardCalls)
             Expect.same(what, Line.calling(fileSaid, stale), want);
 
+        // What the shell says as a call ends of those it left waiting
+        // through it: how many, and how many of each of the daemon's
+        // kinds in his own order, one of no kind or of a kind unknown
+        // here counted as unsaid.
+        // [what, the kind of each left waiting, what's said]
+        const heldThrough = [
+            ["a call that held none says so", [], "held through the call: 0"],
+            ["each kind is counted, in his order, whatever order they came in",
+                ["none", "needs", "interest", "needs", "important"],
+                "held through the call: 5 (needs 2, important 1, interest 1, none 1)"],
+            ["one of no kind, or of a kind unknown here, is counted as unsaid",
+                ["needs", undefined, "", "urgent"],
+                "held through the call: 4 (needs 1, unsaid 3)"]
+        ];
+        for (const [what, kinds, want] of heldThrough)
+            Expect.same(what, Line.heldSaid(kinds), want);
+
         // [what, the one chosen, gathered, talking, critical, up]
         const standing = [
             ["a notice chosen is up", 3, false, false, false, true],

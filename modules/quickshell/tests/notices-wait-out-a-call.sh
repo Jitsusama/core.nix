@@ -5,7 +5,8 @@
 # (modules/calls' heard.rs). A notice that comes then must wait, unshown, and
 # take the line once the file says the call is over; a critical one that
 # comes in a call must show at once; and a file left saying a call is on,
-# its keeper stopped, must go stale and read as no call.
+# its keeper stopped, must go stale and read as no call. As each call ends
+# the shell must say how many it held through it, by the daemon's kind.
 # usage: notices-wait-out-a-call.sh <shell folder> <logs> <shell-says.sh>
 set -euo pipefail
 
@@ -14,7 +15,8 @@ logs=$2
 # shellcheck source=SCRIPTDIR/../../../tests/lib/shell-says.sh
 source "$3"
 said=$logs/shell.log
-# How long, in tenths of a second, the shell may take to say each thing.
+# How long, in tenths of a second, the shell may take to say each thing,
+# the ten seconds a file takes to go stale among them.
 saying=300
 heard=$XDG_RUNTIME_DIR/calls-heard
 
@@ -62,6 +64,7 @@ fi
 stops
 hears off
 says "report[no call is on]"
+says "report[held through the call: 1 (none 1)]"
 says "report[lines notice In a call]"
 says "report[rests In a call]"
 
@@ -80,3 +83,4 @@ fi
 # no call is on.
 stops
 says_again "report[no call is on]" 1
+says "report[held through the call: 0]"
