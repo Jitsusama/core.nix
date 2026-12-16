@@ -5,10 +5,12 @@
 //! its rooms what each asks of ([`super::sensed`]'s rooms). So where
 //! this node reads for itself which machine made it
 //! ([`Shared::reads_its_maker`]), it asks that machine, over the link
-//! reaching it, of each source its cells sense that no receptor here
+//! reaching it, of each unit its cells sense that no receptor here
 //! reads ([`crate::link::starts::Asks::senses`]), and takes what it
 //! is told as it takes what a receptor here finds: each cell that
-//! senses a unit that moved is told, as it is at home.
+//! senses a unit that moved is told, as it is at home. A receptor
+//! here reads a unit only where a line said here told it of late
+//! ([`unread`]), so one its reader refuses stays its maker's to read.
 //!
 //! One ask at a time a source, each unit at the strictest fence of
 //! the cells here that sense it, as this node judged them. That end
@@ -19,8 +21,9 @@
 //! asked ever more slowly. A source cells here sense nothing of any
 //! more is asked of once of none of its units, so that end lets go
 //! of what it kept for this machine then, not once its ask lapses. As
-//! what cells sense here moves, or a receptor here comes or goes,
-//! each source's ask is made again from the count 0, so a cell that
+//! what cells sense here moves, or a receptor here comes or goes or
+//! comes to read other units than it did, judged as it says how it
+//! stands, each source's ask is made again from the count 0, so a cell that
 //! comes to sense a unit is told what it holds; one made again while
 //! its source's asks fail waits what is left of the wait, so a cover
 //! that moves often asks no faster nor slower. Lines that couldn't be
@@ -59,10 +62,11 @@ use tokio::time::Instant;
 
 use super::Shared;
 use super::sensing::{LONGEST_WHY, ToMaker, cut};
-use crate::receptor::{self, State};
 use crate::sense::{Unit, kept};
 use crate::store::Store;
 use crate::wire::Response;
+
+mod unread;
 
 /// The wait after the first ask in a row that failed.
 const FAILED_FIRST: Duration = Duration::from_secs(60);
@@ -185,10 +189,10 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// The machine that made this one and what it is to be asked to
-    /// read, by source: what cells here sense of each source no
-    /// receptor here reads, and of what nodes read of themselves, only
-    /// what the maker keeps. None where this node reads no machine as
-    /// its maker.
+    /// read, by source: each unit cells here sense that no receptor
+    /// here reads ([`unread::left_to_maker`]), and of what nodes read
+    /// of themselves, only what the maker keeps. None where this node
+    /// reads no machine as its maker.
     fn asked_of_maker(&self) -> Option<(String, BTreeMap<String, ToMaker>)> {
         let maker = self.reads_its_maker().ok()?;
         let mut asked = self.sensing.asked_of_maker();
@@ -196,13 +200,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .receptors
             .lock()
             .unwrap_or_else(PoisonError::into_inner);
-        asked.retain(|source, _| {
-            let reads = receptor::Source::of(source)
-                .and_then(|source| held.get(&source))
-                .is_some_and(|record| matches!(record.state, State::Reading | State::Quiet));
-            !reads
-        });
+        let standing: Vec<_> = held.values().cloned().collect();
         drop(held);
+        unread::left_to_maker(&mut asked, &standing, &self.sensing.tray);
         // Of what a node reads of itself, only what the maker keeps is
         // the maker's to say: what this node keeps it says itself.
         for (source, to) in &mut asked {
@@ -327,8 +327,9 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
     }
 
     /// Takes `lines`, what the machine that made this one read of
-    /// `source` for it, as [`super::sensed::Tray::found`] does, on a
-    /// thread of its own, telling each cell fed.
+    /// `source` for it, as [`super::sensed::Tray::found`] does but as
+    /// no reading made here ([`super::sensed::Tray::told_by_maker`]),
+    /// on a thread of its own, telling each cell fed.
     async fn take_from_maker(&self, source: &str, lines: Vec<Value>) -> Result<(), String> {
         if lines.is_empty() {
             return Ok(());
@@ -336,10 +337,12 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
         let sensing = Arc::clone(&self.sensing);
         let now = jiff::Timestamp::now().as_millisecond();
         let of = source.to_owned();
-        let found = tokio::task::spawn_blocking(move || sensing.tray.found(&of, &lines, now))
+        let taking = move || sensing.tray.told_by_maker(&of, &lines, now);
+        let found = tokio::task::spawn_blocking(taking)
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         self.tie_fed(source, &found.fed, now);
+        self.keep_fed().await;
         self.rest_tray().await;
         Ok(())
     }
@@ -450,6 +453,9 @@ mod tests {
     use crate::node::tests::holding_skiff;
     use crate::store::memory::Memory;
 
+    // What it asks of a source its own receptor reads.
+    mod unread;
+
     /// How long a case waits on what should come at once.
     const PATIENCE: Duration = Duration::from_secs(30);
 
@@ -473,7 +479,12 @@ mod tests {
     /// it reaching wren, which carries what a machine senses.
     async fn carrying_wren(folder: &Path) -> Carried {
         let processes = Processes::Folder("/nowhere/proc".into());
-        let skiff = holding_skiff(folder, Memory::default(), None, processes);
+        carried_to_wren(holding_skiff(folder, Memory::default(), None, processes)).await
+    }
+
+    /// `skiff` with a link another process carries to it reaching
+    /// wren, which carries what a machine senses.
+    async fn carried_to_wren(skiff: Shared<Memory>) -> Carried {
         let (node_end, link_end) = tokio::io::duplex(4096);
         let (reading, writing) = tokio::io::split(node_end);
         let asks = skiff.asks.clone();

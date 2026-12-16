@@ -140,10 +140,11 @@ const PI_WINDOW = "\u03c0 - ";
  * the program, the name and the folder is. The title is taken whole and
  * trimmed after, since a pattern asking it to hold a word somewhere inside
  * would try each place for it in turn, on a window a peer writes. The
- * quest is its whole id or, as quests are minted from 9 Dec 2026, its six
- * letters and digits alone (85PKB2).
+ * quest is its whole id, under the prefix it was made with or the one a
+ * hypha's id takes next, or its six letters and digits alone (85PKB2).
  */
-const START_WORLD = /^\u03c0 - (?:QEST-\d{8}-[0-9A-Z]+|[0-9A-Z]{6}) [0-9A-Z]+ (?<title>.+)$/u;
+const START_WORLD =
+  /^\u03c0 - (?:(?:QEST|HYPH)-\d{8}-[0-9A-Z]+|[0-9A-Z]{6}) [0-9A-Z]+ (?<title>.+)$/u;
 
 /** What splits a repository's key into its parts, and a branch into its. */
 const REPO_PARTS = /[:/]/u;

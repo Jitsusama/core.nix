@@ -1,0 +1,7 @@
+{
+	"name": "STANDS_MS",
+	"where": "extensions/reload-workflow/asked-again.ts",
+	"number": 24,
+	"unit": "h",
+	"why": "How long an ask from outside to begin again stands on what passes, a run or a background command. Past it the asker is told what held the session and the ask is dropped, so a session held for days doesn't quit for an ask nobody remembers."
+}

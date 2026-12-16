@@ -65,13 +65,17 @@ for the two forms of pi-carry that only read), arriving
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `scratch-laid.ts` for the archive laid where its session lands,
+`scratch-told.ts` for the session told what of its scratch it lacks,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
+`listed-here.ts` for the quest's record of a tree that came, written
+for the machine it came to,
 `unlaid-told.ts`, `above-copied.ts`, `arrived-wants.ts` for
 the question and `Blocked:` a session keeps where it lands, and
 `looks-along.ts` for the looks it has standing on its person's
 list, which its done file names and arriving writes into the looks
-folder there),
+folder there, `proposed-along.ts` for the record of the changes its
+quest put up, kept beside that folder),
 where a start made again begins what arrived, or why no one folder is
 told (`begins.ts`), settling (`settle.ts`,
 `settle-tree.ts`), the notes and runs that go along (`notes.ts`,

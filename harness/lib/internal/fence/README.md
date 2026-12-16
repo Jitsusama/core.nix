@@ -200,6 +200,15 @@ would miss what another binds over it.
   a sandbox-exec profile, rule for rule, mach services allowed only
   by name, its own processes, the sockets and ports it is given, and
   the Mac's own secrets hidden.
+- **`fence-node-folders.ts`**: the folders a Mac's node serves its
+  sockets in, the node's own in the account's cache folder and in its
+  temporary one, named as the system names them for the Mac's fence,
+  which makes them first and keeps them from a command's writes, and
+  for the work sweep's rule, which lets a node's word free a tree only
+  asked at a socket there. A run whose fence can't keep them is
+  refused: getconf named no folder, an account folder's own name is a
+  link, or a node folder's name holds no folder or one spelled
+  otherwise on the disk.
 - **`fence-builders.ts`**: the builders' runtime folders inside the
   fence, read-only and without the cloud token nix-offload's lenders
   hold, since Nix finds its builders elsewhere and `nix-offload there`

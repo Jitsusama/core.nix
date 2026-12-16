@@ -8,7 +8,7 @@ default   no
 traffic   0 B down  ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀   0 B up  ⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀
 devices   10 · 0 on now
 
-hardware           device             node        address
+HARDWARE           DEVICE             NODE        ADDRESS
 02:00:00:00:00:2b  phone 3            not on now
 02:00:00:00:00:2c  tablet 2           not on now
 02:00:00:00:00:2d  phone 4            not on now

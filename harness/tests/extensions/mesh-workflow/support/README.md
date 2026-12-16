@@ -20,4 +20,6 @@ loaded on, and one holding a snapshot whose checkout is gone; and
 its arrival on another machine, what must have come with it, and what
 a case leaves to be taken away. The
 tests of a look said as a want share `looks.ts`: a look at a page,
-and a session's wants with all they said and were told.
+and a session's wants with all they said and were told. The tests of
+`mesh_sprout`'s answer share `sprout.ts`: a runner that answers what a
+case gives it, what a node answers a start, and who asks.

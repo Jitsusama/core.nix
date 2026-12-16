@@ -1,6 +1,8 @@
 # The checks of the margin's cat, which checks.nix gathers with every other
 # folder's; its opening comment says what each kind of check proves.
 {
+  account,
+  graphical,
   onLinux,
   pkgs,
   shellFolderLint,
@@ -25,7 +27,8 @@ onLinux {
   # them, the puppy's visit, as tests/margin-cat-puppy.qml holds it, and
   # the letters beside it and the puppy's round with the mail, as
   # tests/margin-cat-letters.qml holds them, and how it follows the cat
-  # with them, as tests/margin-cat-rounds.qml holds it, in Qt's own engine.
+  # with them, as tests/margin-cat-rounds.qml holds it, and runs after it
+  # in sight, as tests/margin-cat-follows.qml holds it, in Qt's own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -37,6 +40,7 @@ onLinux {
           ./MarginCatChases.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
+          ./MarginCatFollows.js
           ./MarginCatGames.js
           ./MarginCatLedges.js
           ./MarginCatLetters.js
@@ -61,6 +65,7 @@ onLinux {
           ./tests/margin-cat.qml
           ./tests/margin-cat-chases.qml
           ./tests/margin-cat-floats.qml
+          ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-journeys.qml
           ./tests/margin-cat-letters.qml
@@ -118,6 +123,48 @@ onLinux {
       export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
       ${shellFolderLint}
       QML_IMPORT_PATH=${qt}/lib/qt-6/qml $BASH ${./tests/runs-every-case.sh} ${qt}/bin/qml
+      touch $out
+    '';
+
+  # The ledge's own view, MarginCatLedge.qml, played through Quickshell as
+  # her screen drives it, as tests/margin-cat-ledge-view.qml holds it: that
+  # her setting off starts the puppy's pack, her sitting its drop beside
+  # her, that a slide of the ground holds the row, that it's drawn past
+  # her top's end only on its way in, and that along level tops it runs
+  # after her in sight. Every file is the account's own, as
+  # home.nix lays the shell, the theme and the margin's word with them, so a
+  # file the ledge imports and the account isn't given fails here too. It
+  # runs on the clock, about 30 s of it and under a second of its own, and
+  # counts no frames, so a busy builder only makes it longer.
+  the-ledge-plays-what-her-screen-hands-it =
+    let
+      inherit (pkgs) lib;
+      shell = (account graphical).xdg.configFile;
+      # The ledge and every rule file beside it, of which it takes most.
+      ledge = lib.filterAttrs (
+        name: _:
+        name == "quickshell/surfaces/MarginCatLedge.qml"
+        || lib.hasPrefix "quickshell/surfaces/MarginCat" name && lib.hasSuffix ".js" name
+      ) shell;
+      laid = lib.concatStrings (
+        lib.mapAttrsToList (name: file: "cp ${file.source} surfaces/${baseNameOf name}\n") ledge
+      );
+      # What the ledge imports from the shell's own folder, beside it there.
+      beside = lib.concatMapStrings (name: "cp ${shell."quickshell/${name}".source} ${name}\n") [
+        "Theme.qml"
+        "MarginSays.qml"
+        "Pixels.js"
+      ];
+    in
+    pkgs.runCommandLocal "the-ledge-plays-what-her-screen-hands-it" { } ''
+      mkdir surfaces
+      ${laid + beside}
+      cp ${./tests/margin-cat-ledge-view.qml} shell.qml
+      export HOME=$TMPDIR XDG_RUNTIME_DIR=$TMPDIR/runtime LANG=C.UTF-8 QT_QPA_PLATFORM=offscreen
+      mkdir -m 700 $XDG_RUNTIME_DIR
+      export FONTCONFIG_FILE=${pkgs.makeFontsConf { fontDirectories = [ ]; }}
+      ${shellFolderLint}
+      timeout 300 ${lib.getExe' graphical.pkgs.quickshell "qs"} -p shell.qml
       touch $out
     '';
 

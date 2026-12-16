@@ -17,7 +17,7 @@ use super::super::own_uid;
 use super::connects;
 use super::kept::{rests, said_as};
 use super::rouse::{hold_of, kept, lands, line, looked, parked_worker_machine, woken_for};
-use super::roused::{made_again, sent};
+use super::roused::{node_again, sent};
 use crate::node::Shared;
 use crate::node::worker::Holdings;
 use crate::store::memory::Memory;
@@ -114,7 +114,7 @@ async fn woken_across_a_start_read_for(
     // reads its store, which holds the line where it landed while
     // none ran.
     let apart = tempfile::tempdir().expect("a temporary folder");
-    let again = made_again(apart.path(), &shared);
+    let (again, holdings) = node_again(apart.path(), &shared);
     let asked = sent(1_000, &["@3WRKR5"]);
     let before = live.is_none().then(|| kept(&again, &asked));
     again.read_sessions();
@@ -125,7 +125,14 @@ async fn woken_across_a_start_read_for(
         (Some(missed), _) => missed,
         (None, after) => {
             let after = Duration::from_millis(after.unwrap_or_default());
-            tokio::time::advance(after).await;
+            // Slept through on the paused clock, which steps from
+            // timer to timer, so the look this node armed for what
+            // the node before left is made at its own time, before
+            // the line lands. A jump of the clock only wakes that
+            // look, and it is then made ahead of the judgement
+            // below only where the line's own look, on a thread of
+            // its own, still runs as this thread first waits on it.
+            tokio::time::sleep(after).await;
             let missed = lands(&again, &asked).await;
             again.read_sessions();
             missed
@@ -135,7 +142,6 @@ async fn woken_across_a_start_read_for(
     if judged {
         again.read_sessions();
     }
-    let holdings = Holdings::default();
     let session = connects(&again, &holdings, Some(500));
     said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
@@ -197,7 +203,7 @@ async fn a_nodes_first_minutes_run_from_when_it_has_read_its_store() {
 /// the node before woke the seat for a line and settled it, so it
 /// left a floor beside its holds. The node made again has neither
 /// judged its sessions nor read its store.
-async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Shared<Memory>, PathBuf) {
+async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Again, PathBuf) {
     let (shared, holdings) = parked_worker_machine(dir).await;
     let (hold, wake, _) = hold_of(&shared);
     let first = lands(&shared, &sent(3_000, &["@3WRKR5"])).await;
@@ -207,15 +213,27 @@ async fn ran_across_a_start(dir: &Path, apart: &Path) -> (Shared<Memory>, PathBu
     let session = connects(&shared, &holdings, Some(500));
     said_as(&session, "listening").expect("it is present, idle");
     shared.read_sessions();
-    (made_again(apart, &shared), hold)
+    let (again, holdings) = node_again(apart, &shared);
+    (Again(again, holdings), hold)
+}
+
+/// A node made again ([`node_again`]) with the connections it
+/// holds, read as that node wherever one is asked for.
+struct Again(Shared<Memory>, Holdings);
+
+impl std::ops::Deref for Again {
+    type Target = Shared<Memory>;
+
+    fn deref(&self) -> &Shared<Memory> {
+        &self.0
+    }
 }
 
 /// The line session 05f6 is woken for where it presents to `again`
 /// and parks at once, before it can have taken any, the look that
 /// asks ended.
-async fn woken_as_it_parks(again: &Shared<Memory>, hold: &Path) -> Option<String> {
-    let holdings = Holdings::default();
-    let session = connects(again, &holdings, Some(500));
+async fn woken_as_it_parks(again: &Again, hold: &Path) -> Option<String> {
+    let session = connects(again, &again.1, Some(500));
     said_as(&session, "listening").expect("it is present again, idle");
     again.read_sessions();
     said_as(&session, "parked").expect("it is present, parked");
@@ -307,14 +325,18 @@ async fn the_lines_let_go_over_the_most_kept_are_the_first_to_reach_the_worker_m
 // as any line is, and the seat slept on it all the same. Every line
 // that lands within five minutes of a node reading its store stays to
 // the end of those five minutes, and no longer: one that lands as
-// they end is a line as any other.
+// they end is a line as any other. By then a session whose hold
+// still runs with nothing presenting is one its node took up and
+// reads as running (`unsaid/before.rs`), so such a line is owed it
+// from its landing, as any line a running session parks before
+// taking.
 #[tokio::test(start_paused = true)]
 async fn a_line_that_lands_soon_after_a_node_starts_is_owed_a_session_that_ran_across_the_start() {
     for (live, later, woken) in [
         (0, 299_999, true),
         (299_998, 1, true),
         (0, 300_000, false),
-        (300_000, 0, false),
+        (300_000, 0, true),
     ] {
         assert_eq!(
             woken_across_a_start(Some(live), later, true).await,

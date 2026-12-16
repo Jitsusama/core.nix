@@ -1413,22 +1413,22 @@ mod tests {
         // What's before the caret is followed to it where it's
         // longer than the row, and what's after it is cut at the
         // row's end.
-        let long = "Sprout in //areas/core/kelp fix the thing";
+        let long = "Sprout in //atoll/core/kelp fix the thing";
         assert_eq!(
             drawn(30, long, 27),
-            (":Sprout in //areas/core/kelp f".to_owned(), Some(28)),
+            (":Sprout in //atoll/core/kelp f".to_owned(), Some(28)),
             "a caret with room before it"
         );
         assert_eq!(
             drawn(16, long, 27),
-            (":\u{2026}eas/core/kelp".to_owned(), Some(15)),
+            (":\u{2026}oll/core/kelp".to_owned(), Some(15)),
             "a caret past the row's width"
         );
     }
 
     #[test]
     fn a_command_longer_than_the_row_is_followed_to_its_end_under_the_caret() {
-        let long = "Sprout in //areas/core/kelp fix the thing";
+        let long = "Sprout in //atoll/core/kelp fix the thing";
         let drawn = |columns: u16, mode: Mode| {
             let mut frame = Frame::new(columns, 1);
             let caret = typed(&mut frame, 0, mode, END, &theme());

@@ -20,6 +20,7 @@ import {
 import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
+import { onOutgrownTold } from "../../../lib/internal/session/outgrown-told.ts";
 import {
 	isOwnFlowAsk,
 	OWN_FLOW_ASK,
@@ -68,13 +69,16 @@ import {
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import {
 	askedUnanswered,
+	askerEnded,
 	questGroupIn,
 	thereToRead,
+	twinsOf,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
+import { takenBy } from "../../../lib/mesh/remains.ts";
 import { sentBy } from "../../../lib/mesh/thread.ts";
 import {
 	aliasesIn,
@@ -277,6 +281,18 @@ export function onBus(m: MeshState, f: Handing) {
 			m.footers.set(said.session, said.footer);
 			if (said.session === m.peer?.session) {
 				offerFooter(m, m.peer, said.footer);
+			}
+		});
+	}
+
+	// Its last telling that its work has outgrown one cell, held in its
+	// presence for the harness of a cell it starts to read. A session is
+	// told in the answer to a tool call, so its peer is made by then, and
+	// a peer made again carries what its presence held.
+	if (m.pi.events) {
+		onOutgrownTold(m.pi.events, (told) => {
+			if (told.session === m.peer?.session) {
+				m.peer.setOutgrown(told.toldAt, told.signs);
 			}
 		});
 	}
@@ -499,8 +515,9 @@ export function onBus(m: MeshState, f: Handing) {
 	});
 
 	// A session's flow reading asks the same of its flow: the cells live
-	// on its mission, there to read what is put to them, and what holds
-	// it on the mesh.
+	// on its mission, there to read what is put to them, what its web
+	// says of its end, who answered remains it put, and what holds it on
+	// the mesh.
 	m.pi.events?.on(OWN_FLOW_ASK, (data: unknown) => {
 		if (!isOwnFlowAsk(data) || !m.peer || data.session !== m.peer.session)
 			return;
@@ -521,6 +538,12 @@ export function onBus(m: MeshState, f: Handing) {
 			},
 			others,
 		);
+		data.twins = twinsOf(questGroupIn(one.scopes), others);
+		data.askerEnded = askerEnded(m.presences.all(), data.asker);
+		if (data.remains !== undefined) {
+			const taker = takenBy(own.messages, data.remains, own.aliases);
+			if (taker !== undefined) data.taken = taker;
+		}
 		data.questions = putHereUnanswered(
 			own.messages,
 			own.aliases,

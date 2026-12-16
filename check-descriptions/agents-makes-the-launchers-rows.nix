@@ -55,9 +55,12 @@
   when the node has taken them, a window, a file, an inbox or the starts that moved made at
   once and lifting nothing after, a batch lifting what the most of it lifts, and tells the
   journal each hour what the makings took of its thread and how many the second would have
-  held; and an answer of his naming a talk is steered with it, one naming a talk that's no
-  answer's refused, and how its session says its newest answers went is served beside its
-  talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
+  held; a question that lists no choice and whose session says it takes his own words
+  offers them under its want's id, who it is and its sum as they were before, a pick or no
+  words to it refused, and unheard it is kept as any line that lists none, his words going
+  as the talk they are; and an answer of his naming a talk is steered with it, one naming a
+  talk that's no answer's refused, and how its session says its newest answers went is
+  served beside its talks, the newest three; and for the mycelium's places a cell stands one way by one rule,
   in one order, coloured only where something is wrong: needing Joel only where its want is
   his to answer now and not put off, stuck and out of reach only as the node says, his own
   pause paused and never taken for stuck, one whose job waits its turn moving, one out of
@@ -113,7 +116,10 @@
   began or the carries are unread,
   and a quest of no id's shape copied, stepped in to and reopened nowhere, its
   drawer leading with what he asked and its answer and naming one unread to read,
-  which its row says first until he has, what it last chose peeked at from its
+  which its row says first until he has, and saying when he last wrote in it only
+  where its presence says a time as text that is after 1970 began and no more than a
+  minute ahead of the clock, ahead of what it waits on, landed, spent and holds, in
+  its fold where it asks him at length, what it last chose peeked at from its
   plan where its record says so; only a cell that listens in reach is
   offered Park, after Pause, and a park steers the node with when it was asked and
   nothing more, one with an ask open for him offered none; the
@@ -241,12 +247,15 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
-  what the node itself takes of each machine said from its record's own word: summed
-  on Footprint over the machines that say all of it, as floors with how many were
-  read while that's short of those reached, led by how many at rest are over the bar
+  what the node itself takes of each machine said from its record's own word: each
+  figure summed on Footprint over the machines that say it, as floors with how many
+  were read while that's short of those reached, led by how many are over the bar
   their record carries, a row a machine in a list of fifty at most, the furthest over
-  first, a node with a session busy held to no bar, a key left out said unread and
-  never as nought, and the same figures on the machine's own page,
+  first, a node held to its bar whatever runs on it, a key left out said unread and
+  never as nought, the same figures on the machine's own page, and the first two
+  records real nodes said read as their figures,
+  a cell left out of the spend watch's book trusted only by the last whole read the
+  watch's status says, its collection read for that no longer,
   a machine's boot said as a moment where its node says one and reaches it,
   a network's and a machine's cells' spend summed today, by the hour, the week and
   the month, a sum over cells the watch has read only some of said as a floor, one
@@ -258,7 +267,11 @@
   for the watch, and the cell runs on the watch's own machine and began, by its
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such
-  a cell's own page saying none of each span where the sum counts it nothing, a
+  a cell's own page saying none of each span where the sum counts it nothing, what
+  a cell's own quest delivered said under its spend from the daily measure's newest
+  file of today or yesterday, its counts only of a quest read whole, the unread mark
+  of one read short and of no file read, "not counted" of a cell on another's quest
+  and of a quest the file leaves out, each with why, a
   cell on its own quest read by that quest where spend-watch's book by quest names
   it and by its session's id otherwise, on its page, its row, its drawer and each
   sum over it, a cell read by its id whose address an earlier session id held saying

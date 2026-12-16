@@ -4370,14 +4370,14 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 
 
 # What a first visit to the map may cost, drawn from node.json's realm at rest: its measured cost
-# when this line was last set, 77 files, 649.4 KB (664,966 bytes) and 259 elements, and over it the
+# when this line was last set, 81 files, 661.9 KB (677,836 bytes) and 247 elements, and over it the
 # room local-sites/AGENTS.md (The map holds room) gives the map, four files, 8 KB and 16 elements.
-# The files are the page, its six sheets, its icon and its 53 modules, the three faces, the theme's
-# two sheets, and the kit's two sheets and nine modules, two of them the rows and the walk every
+# The files are the page, its six sheets, its icon and its 56 modules, the three faces, the theme's
+# two sheets, and the kit's two sheets and ten modules, two of them the rows and the walk every
 # outline shares, which cost this page 8.3 KB over what its own walk of its rows weighed. The
-# kilobytes are those files' bodies, 332 of them the faces. The elements are 101 in the list of keys
-# and its switch, 28 in the document's head, 21 in the page's head, 48 in the map's eight marks and
-# their names, 9 in the view's scale, 30 in the foot and 22 round them. The list's own sheet cost a
+# kilobytes are those files' bodies, 332 of them the faces. The elements are the list of keys
+# and its switch, the document's head, the page's head, the map's eight marks and their names, the
+# view's scale, the foot and what stands round them. The list's own sheet cost a
 # file, 4.4 KB and an element (outline.css). Going closer and the names that keep off the web cost 3
 # files, 23.2 KB and 12 elements: the view's arithmetic (zoom.ts, 2.6 KB), the hands that move it
 # (gestures.ts), the spots a name is tried at off its mark (spots.ts, 3.8 KB), 11.8 KB more in the
@@ -4407,8 +4407,11 @@ def test_the_heads_sentence_breaks_at_its_colon_and_its_key_to_the_lines_is_one_
 # A cell out of reach cost a file, 1.6 KB and an element: the marks' own sheet (marks.css) and its
 # link. The map opened on one network cost 2 files and 6.1 KB: what it reads of one (network.ts, 1.5
 # KB), the keys in a module of their own, the page's having no line to spare (keymap.ts, 2.0 KB),
-# the view fitted (follow.ts, 1.0 KB) and 1.6 KB in what lands, says and lists it.
-BUDGET = Budget(files=81, kilobytes=657, elements=275)
+# the view fitted (follow.ts, 1.0 KB) and 1.6 KB in what lands, says and lists it. What he can do
+# to an open cell cost 3 files, 7.6 KB and 10 elements: the acts and their keys (acts.ts), what is
+# asked of the node and said back (acting.ts), the kit's one sender (act.ts), the acts drawn and
+# keyed in the modules and the sheet that open a cell, and two rows in the list of keys.
+BUDGET = Budget(files=85, kilobytes=670, elements=261)
 
 
 def test_the_map_keeps_to_its_budget(opened: Opened) -> None:
