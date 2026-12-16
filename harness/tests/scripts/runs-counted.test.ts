@@ -63,6 +63,19 @@ describe("why a run failed or was refused, as a word", () => {
 			"names-no-machine",
 		],
 		["no link here reaches skiff now", "no-link"],
+		[
+			"tern runs frees no sooner than 300 s after its last run there",
+			"act-held-apart",
+		],
+		["tern runs frees now, asked by SKIFF1: nothing is queued", "act-going"],
+		[
+			"tern runs 4 for it already, the most it runs at once for one",
+			"too-many-going",
+		],
+		[
+			"tern runs nothing for skiff: nothing proved it is skiff",
+			"asker-not-given-it",
+		],
 		["the fence refused the folder QUEST began in", "other"],
 		["", "other"],
 	])("reads %j as %s", (why, word) => {
