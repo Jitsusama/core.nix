@@ -69,12 +69,14 @@ describe("a room's word as a leaving side reads it", () => {
 	});
 
 	// A line that says yes under one key and no under the other, or
-	// whose newer key is no boolean, is vouched for by neither.
+	// one of whose keys is no boolean, is vouched for by neither.
 	it.each([
 		["a yes under the older key and a no under the newer", true, false],
 		["a no under the older key and a yes under the newer", false, true],
 		["a newer key that is no boolean beside a yes", true, "true"],
 		["a newer key that is null beside a yes", true, null],
+		["an older key that is no boolean beside a yes", "true", true],
+		["an older key that is null beside a no", null, false],
 	])("reads %s as a word it can't read", (_, roomTrees, sharedTrees) => {
 		expect(
 			roomTreesSaid(JSON.stringify({ takes: 1, roomTrees, sharedTrees })),

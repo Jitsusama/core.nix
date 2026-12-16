@@ -426,6 +426,68 @@ describe("sharing a quest through mycelium", () => {
 		});
 	});
 
+	// Each refused try may say its own line: a time the first gave
+	// stands over a later try's lift at no time that reads, and over a
+	// last share that says nothing of one.
+	it("keeps the time one refused try gave through a later refused try that gives none that reads", async () => {
+		const lifted = "2026-12-07T06:00:00Z";
+		const line = (made: string) =>
+			`{"quest":"QEST-1","lifted_taking_back":${made}}\n`;
+		const share = shareThrough(async (_program, args) => {
+			if (args.includes("--for-a-session")) {
+				return { ...refused(args), stdout: line(`"${lifted}"`) };
+			}
+			if (args.includes("--seat")) {
+				return { ...refused(args), stdout: line('"soon"') };
+			}
+			return SHARED;
+		});
+
+		expect(await share("QEST-1", "tern", true)).toEqual({
+			ok: true,
+			readOnly: true,
+			lifted,
+		});
+	});
+
+	it("keeps a lift the refused newer word's line said beside the older word that worked", async () => {
+		const lifted = "2026-12-07T06:00:00Z";
+		const share = shareThrough(async (_program, args) =>
+			args.includes("--for-a-session")
+				? {
+						...refused(args),
+						stdout: `{"quest":"QEST-1","lifted_taking_back":"${lifted}"}\n`,
+					}
+				: SHARED,
+		);
+
+		expect(await share("QEST-1", "tern", true)).toEqual({
+			ok: true,
+			word: "--seat",
+			lifted,
+		});
+	});
+
+	// A share that fails may relay a peer's words on its stderr. Clap
+	// refuses a word before mycelium does anything, so its refusal is
+	// the first line there and nothing after it is one.
+	it("takes the refusal's words for none where they aren't what its stderr opens with", async () => {
+		const asked: string[][] = [];
+		const share = shareThrough(async (_program, args) => {
+			asked.push([...args]);
+			return {
+				code: 1,
+				stdout: "",
+				stderr: `mycelium: tern said\nerror: unexpected argument '${args.at(-1)}' found\n`,
+			};
+		});
+
+		expect(await share("QEST-1", "tern", true)).toMatchObject({
+			ok: false,
+		});
+		expect(asked).toHaveLength(1);
+	});
+
 	it("keeps a lift the first share's line said through the share made again to read alone", async () => {
 		const lifted = "2026-12-07T06:00:00Z";
 		const share = shareThrough(async (_program, args) =>
