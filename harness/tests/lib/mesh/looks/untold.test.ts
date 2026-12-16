@@ -1,0 +1,286 @@
+/**
+ * A merge nobody said: how the net judges a change found on trunk,
+ * what the landing it says holds, and that each is judged once.
+ */
+
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import type { Queued } from "../../../../lib/internal/session/queued-notes.ts";
+import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
+import {
+	keepStands,
+	ownChanges,
+	type Stands,
+} from "../../../../lib/mesh/looks/own-landed.ts";
+import {
+	judge,
+	keepJudged,
+	type Landed,
+	toJudge,
+	UNTOLD_LINE,
+	UNTOLD_WAIT_MS,
+	UNTOLD_WITHIN_MS,
+	untoldTelling,
+} from "../../../../lib/mesh/looks/untold.ts";
+
+const QUEST = "QEST-20261201-ABC123";
+const NOON = Date.parse("2026-12-16T12:00:00Z");
+const MINUTE = 60_000;
+const COMMIT = "0123456789abcdef0123456789abcdef01234567";
+const PULL = "https://github.com/acme/widgets/pull/7";
+
+let dir: string;
+beforeEach(() => {
+	dir = mkdtempSync(join(tmpdir(), "untold-"));
+});
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+/** A change merged onto trunk twenty minutes before noon, as its host said. */
+const MERGED: Stands = {
+	state: "merged",
+	readAt: NOON - MINUTE,
+	mergedAt: NOON - 20 * MINUTE,
+	onTrunk: true,
+	base: "main",
+	head: "someone/change-7",
+	title: "Count the Widgets Twice",
+	commit: COMMIT,
+	mergeCommit: true,
+	mergeRead: true,
+};
+
+/** The quest's change at `url`, kept as standing as `stands` says. */
+function landed(stands: Stands, url = PULL): Landed {
+	keepProposed(dir, QUEST, [url]);
+	const [kept] = ownChanges(dir, QUEST).filter((one) => one.url === url);
+	if (kept === undefined) throw new Error(`${url} is not kept`);
+	keepStands(kept, stands);
+	return { ...kept, stands };
+}
+
+/** A note a session kept of queueing the change. */
+const NOTE: Queued = {
+	change: {
+		provider: "github",
+		repo: { key: "github:acme/widgets" },
+		id: "7",
+		label: "acme/widgets#7",
+	},
+	since: "2026-12-16T11:00:00.000Z",
+	person: "Try the count on the home page.",
+	noticeKind: "interest",
+};
+
+describe("what the net does of a change found on trunk", () => {
+	it("says a landing nobody said as untold, with what undoes it", () => {
+		const verdict = judge(landed(MERGED), { said: false }, NOON);
+
+		expect(verdict).toEqual({
+			judged: "untold",
+			landing: {
+				ref: "widgets#7",
+				what: "Count the Widgets Twice",
+				url: PULL,
+				commit: COMMIT,
+				onto: "main",
+				undo: `git revert -m 1 ${COMMIT}`,
+				person: UNTOLD_LINE,
+				untold: true,
+			},
+		});
+	});
+
+	it("says the undoing in words where the commit isn't known for a merge commit", () => {
+		const { mergeCommit: _, ...squashedOrRebased } = MERGED;
+
+		const verdict = judge(landed(squashedOrRebased), { said: false }, NOON);
+
+		expect(verdict).toMatchObject({
+			landing: {
+				undo: `revert ${COMMIT} on main, with -m 1 where it is a merge commit`,
+			},
+		});
+	});
+
+	it("names the change as its host's tools do where one claims it", () => {
+		const verdict = judge(
+			landed(MERGED, "https://changes.example/acme/widgets/41"),
+			{ said: false, label: "quay/world#41" },
+			NOON,
+		);
+
+		expect(verdict).toMatchObject({ landing: { ref: "world#41" } });
+	});
+
+	it("says nothing more of one a session said landed here", () => {
+		expect(judge(landed(MERGED), { said: true }, NOON)).toEqual({
+			judged: "said",
+		});
+	});
+
+	it("says nothing of one whose merge commit review_offer made", () => {
+		const verdict = judge(
+			landed({ ...MERGED, byTool: true }),
+			{ said: false },
+			NOON,
+		);
+
+		expect(verdict).toEqual({ judged: "said" });
+	});
+
+	it("leaves one a running session noted as queued for that session to say", () => {
+		const verdict = judge(
+			landed(MERGED),
+			{ said: false, note: { note: NOTE, kept: true } },
+			NOON,
+		);
+
+		expect(verdict).toEqual({ leave: true });
+	});
+
+	it("says one an ended session noted with the line, kind and undoing it kept", () => {
+		const verdict = judge(
+			landed(MERGED),
+			{
+				said: false,
+				note: {
+					note: { ...NOTE, undo: "Run the migration back, then revert." },
+					kept: false,
+				},
+			},
+			NOON,
+		);
+
+		expect(verdict).toEqual({
+			judged: "kept",
+			landing: {
+				ref: "widgets#7",
+				what: "Count the Widgets Twice",
+				url: PULL,
+				commit: COMMIT,
+				onto: "main",
+				undo: "Run the migration back, then revert.",
+				person: "Try the count on the home page.",
+				noticeKind: "interest",
+			},
+		});
+	});
+
+	it("works the undoing out where an ended session's note gave none", () => {
+		const verdict = judge(
+			landed(MERGED),
+			{ said: false, note: { note: NOTE, kept: false } },
+			NOON,
+		);
+
+		expect(verdict).toMatchObject({
+			judged: "kept",
+			landing: { undo: `git revert -m 1 ${COMMIT}` },
+		});
+	});
+
+	it.each([
+		["nobody said", {}],
+		["an ended session noted", { note: { note: NOTE, kept: false } }],
+		["a running session noted", { note: { note: NOTE, kept: true } }],
+	])("says nothing of a merge more than a day old that %s", (_, known) => {
+		const old = {
+			...MERGED,
+			mergedAt: NOON - UNTOLD_WITHIN_MS - MINUTE,
+		};
+
+		expect(judge(landed(old), { said: false, ...known }, NOON)).toEqual({
+			judged: "old",
+		});
+	});
+});
+
+describe("which changes the net judges", () => {
+	it("waits ten minutes past the merge", () => {
+		const fresh = landed({ ...MERGED, mergedAt: NOON - UNTOLD_WAIT_MS + 1 });
+
+		expect(toJudge([fresh], NOON)).toEqual([]);
+		expect(toJudge([fresh], NOON + 1)).toEqual([fresh]);
+	});
+
+	it("counts from when it was read as merged where its host says no time", () => {
+		const { mergedAt: _, ...timeless } = MERGED;
+		const read = landed({ ...timeless, readAt: NOON - UNTOLD_WAIT_MS });
+
+		expect(toJudge([read], NOON)).toEqual([read]);
+	});
+
+	it.each([
+		["open", { state: "open", readAt: NOON - 20 * MINUTE }],
+		["closed", { state: "closed", readAt: NOON - 20 * MINUTE }],
+		["merged beneath another", { ...MERGED, onTrunk: false }],
+	] as const)("passes over a change that is %s", (_, stands) => {
+		expect(toJudge([landed(stands)], NOON)).toEqual([]);
+	});
+
+	// A settled change is never read again, so one a version before the
+	// net found merged holds no commit to undo it by, nor whose merge
+	// it was: the first pass after a lay would say each of those untold.
+	it("passes over one found merged before reads asked what it merged as", () => {
+		const before: Stands = {
+			state: "merged",
+			readAt: NOON - 20 * MINUTE,
+			mergedAt: NOON - 20 * MINUTE,
+			onTrunk: true,
+			base: "main",
+		};
+
+		expect(toJudge([landed(before)], NOON + 60 * MINUTE)).toEqual([]);
+	});
+
+	it("judges a change once, whichever session asks after", () => {
+		const change = landed(MERGED);
+
+		expect(keepJudged(change.file, "untold", NOON), "the first to judge").toBe(
+			true,
+		);
+		expect(keepJudged(change.file, "said", NOON), "a second to judge").toBe(
+			false,
+		);
+
+		expect(toJudge([change], NOON + MINUTE)).toEqual([]);
+		expect(
+			JSON.parse(readFileSync(change.file.replace(/\.json$/, ".told"), "utf8")),
+		).toEqual({ v: 1, how: "untold", at: NOON });
+	});
+
+	it("leaves the record of what the quest proposed as it was", () => {
+		const change = landed(MERGED);
+
+		keepJudged(change.file, "untold", NOON);
+
+		expect(ownChanges(dir, QUEST).map((one) => one.url)).toEqual([PULL]);
+	});
+});
+
+describe("what the reading session is told of an untold landing", () => {
+	it("says what landed, that nobody said it, and what undoes it", () => {
+		const verdict = judge(landed(MERGED), { said: false }, NOON);
+		if (!("landing" in verdict) || verdict.landing === undefined) {
+			throw new Error("no landing was said");
+		}
+
+		expect(untoldTelling(verdict.landing)).toBe(
+			`widgets#7, Count the Widgets Twice, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
+		);
+	});
+
+	it("says to work the undoing out where its host named no commit", () => {
+		const { commit: _, mergeCommit: __, ...unnamed } = MERGED;
+		const verdict = judge(landed(unnamed), { said: false }, NOON);
+		if (!("landing" in verdict) || verdict.landing === undefined) {
+			throw new Error("no landing was said");
+		}
+
+		expect(untoldTelling(verdict.landing)).toContain(
+			"Its host named no commit, so work out what undoes it from the landed commit.",
+		);
+	});
+});

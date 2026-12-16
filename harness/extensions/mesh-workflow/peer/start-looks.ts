@@ -41,7 +41,7 @@ import { keepLooksFor, LOOKS_CHECK_MS } from "./looks.ts";
 import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
 import type { MeshState } from "./mesh.ts";
-import { askAboutThisQuests } from "./own-landed.ts";
+import { askAboutThisQuests, sayUntoldOfThisQuests } from "./own-landed.ts";
 import { carriedFromHere, sweepWaits } from "./waits-swept.ts";
 
 /** The looks from before a rollover, as a start hands them to its clock. */
@@ -147,6 +147,8 @@ export function keepLooksClock(
 			}
 			// How the quest's own changes stand, for the count on its strip.
 			askAboutThisQuests(m, asking);
+			// A change of the quest's found on trunk that nobody said landed.
+			sayUntoldOfThisQuests(m, asking);
 			// An ask follows what it is of: closed once that left his
 			// list, opened where it stands with none said.
 			void m.asksTrue?.(ended);
