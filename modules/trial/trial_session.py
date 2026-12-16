@@ -3,16 +3,24 @@
 An arm whose way is a session is given an item's tree, made fresh by the item's own script,
 and the person's line; the arm's start script runs the session there and prints its events,
 one JSON object a line, as pi's print mode does. The session is stopped at its cap of turns,
-dollars or minutes and kept as capped, which isn't finished. What it changed is kept as a
-patch against the tree as it was made, so the tree can go once it is scored and be made again
-if it is ever scored anew. Dollars are the turns' token counts at the trial's prices and model
-time the turns' own durations, never the clock. Scoring runs the item's own script over the
-tree: which tests passed, held against the ones a finished change must pass.
+dollars or minutes and kept as capped, which isn't finished; one that ended any other way
+than by saying its last is set aside. What it changed is kept as a patch against the tree as
+it was made, and the tree goes at once: scoring makes the item's tree anew, lays the patch on
+it and runs the item's own script there, so every arm is scored from its change alone on the
+same tree. Dollars are the turns' token counts at the trial's prices and model time the
+turns' own durations, never the clock.
+
+Git reads each tree through a repository of the trial's own that lies beside the tree, not in
+it, with none of the caller's settings: what a session did to a repository in its tree, or
+one the trial's folder lies in, decides nothing that is kept. Every script and session runs
+in a process group of its own, which is ended whole at its time, at its cap or when the run
+is told to stop; what leaves that group, as by `setsid`, isn't reached.
 """
 
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import json
 import os
 import shutil
@@ -21,22 +29,31 @@ import subprocess
 import threading
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
+from queue import Empty, SimpleQueue
 from typing import TYPE_CHECKING
 
+import trial_queue as queue
 import trial_records as records
 from trial_makes import Made
+from trial_says import FailedError
 
 if TYPE_CHECKING:
-    from pathlib import Path
+    from collections.abc import Iterator
 
     from trial_folder import Item, Measure, Model, Trial
     from trial_makes import Of
 
-# Set when the run is told to stop: every session under way is ended and set aside, not kept.
-STOP = threading.Event()
 STOPPED = "stopped"
-# How long an item's script has to make its tree.
+# How pi says a turn ended that asks for nothing more: the session has said its last.
+FINISHED = "stop"
+# How long an item's script has to make its tree, and git to read one.
 PREPARE_MINUTES = 30.0
+GIT_MINUTES = 10.0
+# How long a session told to end has before it is ended outright, and how often what is
+# under way is looked at again.
+GRACE_SECONDS = float(os.environ.get("TRIAL_GRACE_SECONDS", "10"))
+LOOK_SECONDS = 0.5
 # How much of what a script said is kept to say why it failed.
 TAIL = 600
 # How much of one shell command is kept, which is enough to tell a habit by.
@@ -48,48 +65,135 @@ COUNTS = {
     "cache_read": "cacheRead",
     "cache_write": "cacheWrite",
 }
+# The file that says a folder is the trial's to work and delete in.
+MARK = ".trial-work"
+# The process groups of the scripts and sessions under way, ended first by a run that leaves.
+UNDER_WAY: set[int] = set()
 
 
-def base(trial: Trial, of: Of) -> Path:
-    """Give the folder one session's tree and state lie in while it is worked on."""
-    return trial.heavy.work / of.item / of.arm / str(of.repeat)
+def base(trial: Trial, of: Of, part: str) -> Path:
+    """Give the folder one part of a piece's work lies in: its session, or a scoring of it."""
+    return trial.heavy.work / of.item / of.arm / str(of.repeat) / part
+
+
+def _signalled(group: int, sent: signal.Signals) -> None:
+    """Signal a whole process group, which may have ended by itself and left nothing to end."""
+    with contextlib.suppress(ProcessLookupError):
+        os.killpg(group, sent)
+
+
+def end_all() -> None:
+    """End every script and session under way outright, for a run that leaves at once."""
+    for group in list(UNDER_WAY):
+        _signalled(group, signal.SIGKILL)
+
+
+def _tail(said: bytes) -> str:
+    """Give the end of what a script said, which is where it says why it failed."""
+    return said.decode(errors="replace")[-TAIL:].strip()
 
 
 def _ran(
-    words: list[str], cwd: Path, minutes: float, env: dict[str, str] | None = None
-) -> tuple[int, str]:
-    """Run one of the trial's own scripts, or git, giving its exit code and what it said."""
+    words: list[str], cwd: Path, minutes: float, env: dict[str, str], *, heeds_stop: bool = True
+) -> tuple[int, bytes]:
+    """Run one of the trial's own scripts, or git, giving its exit code and what it printed.
+
+    It runs in a group of its own, so all it started ends with it at its time or when the run
+    is told to stop. A failure is given with what it said in complaint, not what it printed.
+    """
+    until = time.monotonic() + minutes * 60
+    # The words are the trial's own scripts and git, with paths the tool made: no shell.
+    cell = subprocess.Popen(  # noqa: S603
+        words,
+        cwd=cwd,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        start_new_session=True,
+    )
+    UNDER_WAY.add(cell.pid)
+    late = False
     try:
-        # The words are the trial's own scripts and git, with paths the tool made: no shell.
-        ran = subprocess.run(  # noqa: S603
-            words,
-            cwd=cwd,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=minutes * 60,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return 124, f"it ran past {minutes:.0f} minutes"
-    return ran.returncode, ran.stdout + ran.stderr
+        while True:
+            try:
+                printed, complained = cell.communicate(timeout=LOOK_SECONDS)
+                break
+            except subprocess.TimeoutExpired:
+                late = time.monotonic() >= until
+                if late or (heeds_stop and queue.STOP.is_set()):
+                    _signalled(cell.pid, signal.SIGKILL)
+    finally:
+        # Anything it left running goes with it.
+        _signalled(cell.pid, signal.SIGKILL)
+        UNDER_WAY.discard(cell.pid)
+    if late:
+        return 124, f"it ran past {minutes:.0f} minutes: {_tail(printed + complained)}".encode()
+    return cell.returncode, (printed + complained if cell.returncode else printed)
 
 
-def _fresh(trial: Trial, item: Item, tree: Path) -> tuple[str, str]:
-    """Make an item's tree anew, giving the id of the tree as made, or why it couldn't be."""
-    if not item.tree:
-        return "", "the item names no tree"
-    shutil.rmtree(tree.parent, ignore_errors=True)
+def _git(where: Path, *words: str) -> tuple[int, bytes]:
+    """Run git over the tree in a folder, through the trial's own repository beside the tree."""
+    env = {name: value for name, value in os.environ.items() if not name.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_TERMINAL_PROMPT": "0"}
+    tree = where / "tree"
+    git = ["git", f"--git-dir={where / 'base.git'}", f"--work-tree={tree}", *words]
+    # A session that ended is read to its end though the run was told to stop meanwhile.
+    return _ran(git, tree, GIT_MINUTES, env, heeds_stop=False)
+
+
+def _plain(trial: Trial) -> dict[str, str]:
+    """Give what a script that makes or scores a tree is run with: no model's key."""
+    keys = {model.key_env for model in trial.models.values()}
+    return {name: value for name, value in os.environ.items() if name not in keys}
+
+
+def _gone(where: Path) -> None:
+    """Remove a folder of the trial's work whole, though what was made in it locked itself."""
+    for folder, _, _ in os.walk(where):
+        Path(folder).chmod(0o700)
+    shutil.rmtree(where, ignore_errors=True)
+    if where.exists():
+        why = f"{where} couldn't be removed"
+        raise OSError(why)
+
+
+def _owned(work: Path) -> str:
+    """Say why a folder isn't the trial's to work and delete in, nothing where it is."""
+    work.mkdir(parents=True, exist_ok=True)
+    if not (work / MARK).is_file():
+        if any(work.iterdir()):
+            return f"{work} holds what no trial laid there: name an empty folder as its `work`"
+        (work / MARK).write_text("trial lays its sessions' trees here and removes them.\n")
+    return ""
+
+
+def _fresh(trial: Trial, item: Item, where: Path) -> tuple[str, str]:
+    """Make an item's tree anew in a folder: the id of the tree as made, or why it couldn't be."""
+    why = "" if item.tree else "the item names no tree"
+    why = why or _owned(trial.heavy.work)
+    if why or not item.tree:
+        return "", why
+    _gone(where)
+    tree = where / "tree"
     tree.mkdir(parents=True)
     folder = trial.folder / "items" / item.name
-    code, said = _ran([str(item.tree.prepare), str(tree)], folder, PREPARE_MINUTES)
+    code, said = _ran([str(item.tree.prepare), str(tree)], folder, PREPARE_MINUTES, _plain(trial))
+    _left_if_stopped()
     if code:
-        return "", f"its tree couldn't be made: {said[-TAIL:]}"
-    if not (tree / ".git").exists():
-        _ran(["git", "init", "-q"], tree, 1)
-    _ran(["git", "add", "-A"], tree, 10)
-    code, said = _ran(["git", "write-tree"], tree, 10)
-    return (said.strip(), "") if code == 0 else ("", f"git couldn't read its tree: {said[-TAIL:]}")
+        return "", f"its tree couldn't be made: {_tail(said)}"
+    for words in (("init", "-q"), ("add", "-A"), ("write-tree",)):
+        code, said = _git(where, *words)
+        if code:
+            return "", f"git couldn't take in its tree: {_tail(said)}"
+    return said.decode().strip(), ""
+
+
+def _left_if_stopped() -> None:
+    """Leave a step unmade whose script was ended because the run was told to stop."""
+    if queue.STOP.is_set():
+        why = "the run was stopped while its tree was made or scored"
+        raise queue.HeldError(why)
 
 
 @dataclass
@@ -107,6 +211,8 @@ class _Watch:
     final: str = ""
     last_stop: str = ""
     capped: str | None = None
+    # Ended by the tool after it had said its last, which is no cap and no failure of its own.
+    let_go: bool = False
 
 
 def _words(message: dict[str, object]) -> str:
@@ -159,20 +265,14 @@ def _over(watch: _Watch, trial: Trial, of: Of) -> str | None:
     """Say which cap a session has reached, none while it is under each."""
     arm = trial.arms[of.arm]
     caps = arm.session
-    if caps is None:
+    # A session that has said its last ended by itself, whatever that last turn brought it to.
+    if caps is None or watch.last_stop == FINISHED:
         return None
-    # A session is stopped at its turns only as it asks for another, so its last words stand.
-    if watch.turns >= caps.turns and watch.last_stop == "toolUse":
+    if watch.turns >= caps.turns:
         return "turns"
     if trial.models[arm.model].usd(watch.usage) >= caps.usd:
         return "usd"
     return None
-
-
-def _signalled(group: int, sent: signal.Signals) -> None:
-    """Signal a session's whole group, which may have ended by itself and left nothing to end."""
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(group, sent)
 
 
 def _event(line: str) -> dict[str, object] | None:
@@ -185,55 +285,101 @@ def _event(line: str) -> dict[str, object] | None:
     return event if isinstance(event, dict) else None
 
 
-def _session(trial: Trial, of: Of, where: Path, env: dict[str, str]) -> tuple[_Watch, int, str]:
-    """Run an arm's session in its tree to its end or its cap: what it came to, its exit, why."""
-    arm = trial.arms[of.arm]
-    caps, model = arm.session, trial.models[arm.model]
-    watch = _Watch()
+def _lines(cell: subprocess.Popen[str]) -> Iterator[str]:
+    """Give a session's lines as it prints them, to its end.
+
+    Once it has ended it is read no longer than a look more: what still holds its output open
+    is something it started that left its group, which would otherwise be waited on for ever.
+    """
+    held: SimpleQueue[str | None] = SimpleQueue()
+
+    def read() -> None:
+        for line in cell.stdout or ():
+            held.put(line)
+        held.put(None)
+
+    threading.Thread(target=read, daemon=True).start()
+    while True:
+        try:
+            line = held.get(timeout=LOOK_SECONDS)
+        except Empty:
+            if cell.poll() is not None:
+                return
+            continue
+        if line is None:
+            return
+        yield line
+
+
+@dataclass
+class _Run:
+    """One session to run: its arm's place in the trial, its folder and where its events go."""
+
+    trial: Trial
+    of: Of
+    where: Path
+    events: Path
+
+
+def _session(run: _Run, env: dict[str, str], watch: _Watch) -> tuple[int, str]:
+    """Run an arm's session in its tree to its end or its cap, giving its exit and complaint."""
+    arm = run.trial.arms[run.of.arm]
+    caps, model = arm.session, run.trial.models[arm.model]
     if caps is None:
-        return watch, 1, "the arm is no session"
-    events = records.events(trial.records, of.item, of.arm, of.repeat)
-    events.parent.mkdir(parents=True, exist_ok=True)
-    with events.open("w") as kept, (where / "stderr.txt").open("w") as errors:
+        return 1, "the arm is no session"
+    run.events.parent.mkdir(parents=True, exist_ok=True)
+    with run.events.open("w") as kept, (run.where / "stderr.txt").open("w") as errors:
         # The start script is the trial's own, given the folder and prompt the tool made.
         cell = subprocess.Popen(  # noqa: S603
-            [str(caps.start), str(where / "state"), str(where / "prompt.md")],
-            cwd=where / "tree",
+            [str(caps.start), str(run.where / "state"), str(run.where / "prompt.md")],
+            cwd=run.where / "tree",
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.PIPE,
             stderr=errors,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             start_new_session=True,
         )
+        UNDER_WAY.add(cell.pid)
+        timers: list[threading.Timer] = []
 
         def stop(why: str) -> None:
-            watch.capped = watch.capped or why
-            # Its whole group goes, so what the session started stops with it.
+            # One that had said its last when its time came isn't capped, only waited on no more.
+            if why == STOPPED or watch.last_stop != FINISHED:
+                watch.capped = watch.capped or why
+            watch.let_go = not watch.capped
+            # Its whole group goes, so what the session started stops with it; and outright,
+            # a little later, where it doesn't heed being told.
             _signalled(cell.pid, signal.SIGTERM)
+            timers.append(threading.Timer(GRACE_SECONDS, _signalled, [cell.pid, signal.SIGKILL]))
+            timers[-1].start()
 
         def stopped() -> None:
-            STOP.wait()
+            queue.STOP.wait()
             if cell.poll() is None:
                 stop(STOPPED)
 
-        clock = threading.Timer(caps.minutes * 60, stop, ["minutes"])
-        clock.start()
+        timers.append(threading.Timer(caps.minutes * 60, stop, ["minutes"]))
+        timers[0].start()
         threading.Thread(target=stopped, daemon=True).start()
-        for line in cell.stdout or ():
-            kept.write(line)
-            event = _event(line)
-            if event is not None:
-                _seen(watch, event, model)
-                over = None if watch.capped else _over(watch, trial, of)
-                if over:
-                    stop(over)
-        code = cell.wait()
-        clock.cancel()
-    # Anything the session left running goes with it.
-    _signalled(cell.pid, signal.SIGKILL)
-    said = (where / "stderr.txt").read_text(errors="replace")[-TAIL:]
-    return watch, code, said
+        try:
+            for line in _lines(cell):
+                kept.write(line)
+                event = _event(line)
+                if event is not None:
+                    _seen(watch, event, model)
+                    over = None if watch.capped else _over(watch, run.trial, run.of)
+                    if over:
+                        stop(over)
+            code = cell.wait()
+        finally:
+            # Whatever came between, nothing of the session is left running or still timed.
+            for timer in timers:
+                timer.cancel()
+            _signalled(cell.pid, signal.SIGKILL)
+            UNDER_WAY.discard(cell.pid)
+    return code, (run.where / "stderr.txt").read_text(errors="replace")[-TAIL:]
 
 
 def _line(trial: Trial, item: Item, of: Of, tree: Path) -> str:
@@ -259,16 +405,57 @@ def _spent(watch: _Watch, model: Model, began: float) -> dict[str, object]:
         "tool_calls_a_turn": round(calls / watch.turns, 2) if watch.turns else 0.0,
         "tool_errors": watch.tool_errors,
         "shell": watch.shell,
+        "text": watch.final,
+        "capped": watch.capped,
         "at": records.now(),
     }
+
+
+def _unfinished(watch: _Watch, code: int, said: str) -> str:
+    """Say why a session that ended isn't a piece to count, nothing where it is one.
+
+    A session stopped at its cap is one, kept as capped. One that ended by an error, or was
+    cut off, left a tree nobody finished: tabled, it would read as work the arm did and failed.
+    """
+    ended = watch.last_stop or "nothing"
+    # The first that holds says it; a cap, where one stopped it, comes before how it then ended.
+    reasons = (
+        (watch.capped == STOPPED, "the run was stopped while the session worked"),
+        (watch.turns == 0, f"the session took no turn: {said}"),
+        (
+            not any(watch.usage.values()),
+            "its turns carried no count of tokens, so it can't be priced or capped",
+        ),
+        (watch.capped is not None, ""),
+        (bool(code) and not watch.let_go, f"the session ended with code {code}: {said}"),
+        (
+            watch.last_stop != FINISHED,
+            f"its last turn ended as {ended}, not as {FINISHED}: it didn't finish by itself",
+        ),
+    )
+    return next((why for holds, why in reasons if holds), "")
+
+
+def _change(where: Path, made_as: str) -> tuple[str, str]:
+    """Give what a session changed, as a patch against its tree as made, or why git couldn't."""
+    diff = ("diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", made_as)
+    code, said = _git(where, "add", "-A")
+    code, said = (code, said) if code else _git(where, *diff)
+    with contextlib.suppress(UnicodeDecodeError):
+        return ("", f"git couldn't keep its change: {_tail(said)}") if code else (said.decode(), "")
+    # A change to text that isn't UTF-8 can't lie in a record as text: it is kept as git
+    # keeps a change to any file it can't read as text, which is in plain letters.
+    (where / "base.git" / "info").mkdir(exist_ok=True)
+    (where / "base.git" / "info" / "attributes").write_text("* -diff\n")
+    code, said = _git(where, *diff)
+    return ("", f"git couldn't keep its change: {_tail(said)}") if code else (said.decode(), "")
 
 
 def piece(trial: Trial, of: Of) -> Made:
     """Make an arm's piece of an item by a whole session in a fresh tree."""
     item, arm = trial.items[of.item], trial.arms[of.arm]
     model = trial.models[arm.model]
-    where = base(trial, of)
-    tree = where / "tree"
+    where = base(trial, of, "session")
     began = time.monotonic()
     record: dict[str, object] = {
         "schema": "trial.piece/1",
@@ -281,11 +468,12 @@ def piece(trial: Trial, of: Of) -> Made:
         "way": arm.way,
         "from": None,
     }
-    made_as, why = _fresh(trial, item, tree)
-    if why or arm.session is None:
+    made_as, why = _fresh(trial, item, where)
+    caps = arm.session
+    if why or caps is None:
         return Made(record, why or "the arm is no session")
     (where / "state").mkdir()
-    line = _line(trial, item, of, tree)
+    line = _line(trial, item, of, where / "tree")
     (where / "prompt.md").write_text(line)
     system = "\n\n".join(path.read_text() for path in arm.system_add)
     (where / "system-add.md").write_text(system)
@@ -293,53 +481,55 @@ def piece(trial: Trial, of: Of) -> Made:
         **os.environ,
         "TRIAL_MODEL": model.ident,
         "TRIAL_EFFORT": arm.effort,
-        "TRIAL_TREE": str(tree),
+        "TRIAL_TREE": str(where / "tree"),
         "TRIAL_SYSTEM_ADD": str(where / "system-add.md") if system else "",
     }
-    watch, code, said = _session(trial, of, where, env)
-    _ran(["git", "add", "-A"], tree, 10)
-    _, patch = _ran(["git", "diff", "--cached", "--binary", made_as], tree, 10)
-    caps = arm.session
+    events = records.events(trial.records, of.item, of.arm, of.repeat)
     record |= {
         "given": {
             "ask_sha256": records.sha(line),
             "system_add_sha256": records.sha(system),
-            "start_sha256": records.sha(caps.start.read_text()),
+            "start_sha256": hashlib.sha256(caps.start.read_bytes()).hexdigest(),
             "added": [
                 str(path.relative_to(trial.folder)) for path in (*arm.system_add, *arm.ask_add)
             ],
             "caps": {"turns": caps.turns, "usd": caps.usd, "minutes": caps.minutes},
         },
-        "text": watch.final,
-        "capped": watch.capped,
-        "exit": code,
         "tree_as_made": made_as,
-        "patch": patch,
-        "events": str(
-            records.events(trial.records, of.item, of.arm, of.repeat).relative_to(trial.records)
-        ),
-        **_spent(watch, model, began),
+        "events": str(events.relative_to(trial.records)),
     }
-    if watch.capped == STOPPED:
-        return Made(record, "the run was stopped while the session worked")
-    if watch.turns == 0:
-        return Made(record, f"the session took no turn: {said}")
-    if code and not watch.capped:
-        return Made(record, f"the session ended with code {code}: {said}")
-    return Made(record)
+    watch = _Watch()
+    try:
+        code, said = _session(_Run(trial, of, where, events), env, watch)
+    except OSError as failed:
+        # What it spent before it couldn't be followed is kept with why, never lost.
+        return Made(record | _spent(watch, model, began), f"the session couldn't be run: {failed}")
+    record |= {"exit": code, **_spent(watch, model, began)}
+    why = _unfinished(watch, code, said)
+    patch, why = ("", why) if why else _change(where, made_as)
+    if why:
+        return Made(record, why)
+    # Its change is all that is kept of the tree, which goes as soon as that is in hand.
+    _gone(where)
+    return Made(record | {"patch": patch})
 
 
-def _remade(trial: Trial, item: Item, piece_of: dict[str, object], tree: Path) -> str:
+def _remade(trial: Trial, item: Item, piece_of: dict[str, object], where: Path) -> str:
     """Make a piece's tree again from the item's and its patch, saying why where it can't be."""
-    _, why = _fresh(trial, item, tree)
+    made_as, why = _fresh(trial, item, where)
     if why:
         return why
-    patch = tree.parent / "change.patch"
+    if made_as != records.text_in(piece_of, "tree_as_made"):
+        return (
+            "the item's tree is no longer made as it was when the session worked, so its "
+            "change has nothing to lie on: make the piece again"
+        )
+    patch = where / "change.patch"
     patch.write_text(records.text_in(piece_of, "patch"))
     if not patch.read_text().strip():
         return ""
-    code, said = _ran(["git", "apply", "--index", "--binary", str(patch)], tree, 10)
-    return f"its change no longer lies on the item's tree: {said[-TAIL:]}" if code else ""
+    code, said = _git(where, "apply", "--index", "--binary", str(patch))
+    return f"its change no longer lies on the item's tree: {_tail(said)}" if code else ""
 
 
 def _names(held: dict[str, object], name: str) -> list[str]:
@@ -347,12 +537,24 @@ def _names(held: dict[str, object], name: str) -> list[str]:
     return [str(one) for one in records.list_in(held, name)]
 
 
+def _scored(out: Path, expect: Path) -> tuple[dict[str, object], dict[str, object], str]:
+    """Read what a scoring left and what it is held against, or say why either can't be read."""
+    try:
+        scored, expected = records.read(out), records.read(expect)
+    except FailedError as failed:
+        return {}, {}, f"{failed.what}: {failed.why}"
+    if scored is None or expected is None:
+        return {}, {}, "its tests gave no score" if scored is None else f"{expect} is gone"
+    if not isinstance(scored.get("tests"), dict):
+        return {}, {}, "its tests' score holds no table of `tests`, each test by name"
+    return scored, expected, ""
+
+
 def score(trial: Trial, measure: Measure, of: Of) -> Made:
     """Score what a session left by the item's hidden tests: what it solved and what it broke."""
     item = trial.items[of.item]
     held = records.read(records.piece(trial.records, of.item, of.arm, of.repeat)) or {}
-    where = base(trial, of)
-    tree = where / "tree"
+    where = base(trial, of, f"score-{measure.name}")
     record: dict[str, object] = {
         "schema": "trial.tests-reading/1",
         "measure": measure.name,
@@ -364,23 +566,22 @@ def score(trial: Trial, measure: Measure, of: Of) -> Made:
     }
     if item.tests is None:
         return Made(record, "the item has no tests")
-    why = "" if tree.is_dir() else _remade(trial, item, held, tree)
+    why = _remade(trial, item, held, where)
     if why:
         return Made(record, why)
     out = where / "score.json"
-    out.unlink(missing_ok=True)
-    (where / "tmp").mkdir(exist_ok=True)
+    (where / "tmp").mkdir()
     began = time.monotonic()
     code, said = _ran(
-        [str(item.tests.score), str(tree), str(out)],
+        [str(item.tests.score), str(where / "tree"), str(out)],
         trial.folder / "items" / item.name,
         item.tests.minutes,
-        {**os.environ, "TMPDIR": str(where / "tmp")},
+        {**_plain(trial), "TMPDIR": str(where / "tmp")},
     )
-    scored = records.read(out)
-    if scored is None:
-        return Made(record, f"its tests gave no score (code {code}): {said[-TAIL:]}")
-    expect = records.read(item.tests.expect) or {}
+    _left_if_stopped()
+    scored, expect, why = _scored(out, item.tests.expect)
+    if why:
+        return Made(record, f"{why} (its script ended with code {code}): {_tail(said)}")
     passed = {name for name, how in records.table_in(scored, "tests").items() if how == "passed"}
     own, rest = _names(expect, "fail_to_pass"), _names(expect, "pass_to_pass")
     missed = [name for name in own if name not in passed]
@@ -398,19 +599,6 @@ def score(trial: Trial, measure: Measure, of: Of) -> Made:
         "seconds": round(time.monotonic() - began, 1),
         "at": records.now(),
     }
+    # The tree and all the tests built in it go once it is scored.
+    _gone(where)
     return Made(record)
-
-
-def clear(trial: Trial, scored: list[tuple[Of, list[Path]]]) -> int:
-    """Remove each tree whose piece is made and scored by every measure of tests: how many."""
-    gone = 0
-    for of, readings in scored:
-        where = base(trial, of)
-        piece_made = records.piece(trial.records, of.item, of.arm, of.repeat).is_file()
-        if where.is_dir() and piece_made and all(path.is_file() for path in readings):
-            shutil.rmtree(where, ignore_errors=True)
-            gone += 1
-            for above in (where.parent, where.parent.parent):
-                if not any(above.iterdir()):
-                    above.rmdir()
-    return gone

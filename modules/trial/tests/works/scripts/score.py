@@ -10,6 +10,10 @@ from pathlib import Path
 
 tree, out = Path(sys.argv[1]), Path(sys.argv[2])
 answer, other = tree / "answer.txt", tree / "other.txt"
+if answer.is_file() and answer.read_text() == "garble\n":
+    # A scoring that went wrong itself, and left what is no score.
+    out.write_text("[")
+    sys.exit(0)
 tests = {
     "answers": answer.is_file() and answer.read_text() == "42\n",
     "keeps the other file": other.is_file() and other.read_text() == "kept\n",

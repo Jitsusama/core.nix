@@ -19,16 +19,19 @@ usage: trial-test.py TRIAL
 
 from __future__ import annotations
 
+import contextlib
 import fcntl
 import importlib.util
 import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -36,6 +39,7 @@ USAGE = 64
 BAD_INPUT = 65
 NOT_FOUND = 66
 TRY_AGAIN = 75
+INTERRUPTED = 130
 # What one stand-in call or turn costs at the stand-in's prices, in dollars.
 CALL_USD = 0.00675
 # The columns a level's help has to fit.
@@ -142,6 +146,8 @@ class Models(ThreadingHTTPServer):
         self.failing_once: set[str] = set()
         # What every piece written from now on says after its own words.
         self.says_more = ""
+        # Held while a call is found failing once, so two calls at once don't both find it so.
+        self.once = threading.Lock()
         threading.Thread(target=self.serve_forever, daemon=True).start()
 
     def server_close(self) -> None:
@@ -177,8 +183,10 @@ class Asked(BaseHTTPRequestHandler):
             system = [block["text"] for block in body.get("system", [])]
             held = "\n\n".join([*system, body["messages"][0]["content"]])
         models.asked.append((model, held, body))
-        if model in models.broken or model in models.failing_once:
+        with models.once:
+            fails = model in models.broken or model in models.failing_once
             models.failing_once.discard(model)
+        if fails:
             self.send_error(500, "the stand-in is broken")
             return
         if model in models.refusing:
@@ -239,15 +247,20 @@ class Asked(BaseHTTPRequestHandler):
             self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
 
 
+def words(program: str, *asked: str) -> list[str]:
+    """Give the command's line: as built by its own first line, or the file by this Python."""
+    return [*([] if os.access(program, os.X_OK) else [sys.executable]), program, *asked]
+
+
+def hurried() -> dict[str, str]:
+    """Give what the command is run with: no wait before a retry or an unheeded session's end."""
+    return {**os.environ, "TRIAL_RETRY_SECONDS": "0", "TRIAL_GRACE_SECONDS": "0.2"}
+
+
 def trial(program: str, *asked: str) -> subprocess.CompletedProcess[str]:
-    """Run the command: as built by its own first line, or the file alone by this Python."""
-    built = os.access(program, os.X_OK)
+    """Run the command to its end, keeping what it said."""
     return subprocess.run(
-        [*([] if built else [sys.executable]), program, *asked],
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, "TRIAL_RETRY_SECONDS": "0"},
+        words(program, *asked), capture_output=True, text=True, check=False, env=hurried()
     )
 
 
@@ -302,6 +315,22 @@ def worked(here: Path) -> Path:
         (folder / "items" / name).mkdir(parents=True)
         shutil.copy(folder / "item.toml", folder / "items" / name / "item.toml")
     return folder
+
+
+def armed(folder: Path, name: str, effort: str, caps: tuple[int, float, float]) -> None:
+    """Add an arm to the trial of sessions: alder at an effort the stand-in takes as a way to go."""
+    turns, usd, minutes = caps
+    (folder / "arms" / f"{name}.toml").write_text(
+        f'model = "alder"\neffort = "{effort}"\nway = "session"\nstart = "scripts/session.py"\n'
+        f"\n[caps]\nturns = {turns}\nusd = {usd}\nminutes = {minutes}\n"
+    )
+
+
+def put_aside(folder: Path, kind: str, arm: str) -> dict[str, object]:
+    """Give the last record set aside of the first item's pieces or scores, by its arm."""
+    under = folder / "records" / "set-aside" / kind
+    of_it = [path for path in under.rglob("*.json") if "first" in path.parts and arm in str(path)]
+    return held_in(max(of_it))
 
 
 def held_in(path: Path) -> dict[str, object]:
@@ -382,6 +411,8 @@ def a_new_folder_is_a_sound_trial(program: str, here: Path) -> None:
     assert again.returncode == 1, again
     assert "is already there" in again.stderr, again
     assert trial(program, "check", str(here / "nowhere")).returncode == NOT_FOUND
+    # What a run writes holds every piece's text: a new trial keeps it out of git.
+    assert (folder / ".gitignore").read_text().endswith("records/\nwork/\n"), "nothing ignored"
 
 
 def everything_wrong_with_a_folder_is_said_at_once(program: str, here: Path) -> None:
@@ -448,6 +479,15 @@ def a_rule_is_left_only_with_its_reason(program: str, here: Path) -> None:
     top.write_text(whole.replace('readers = ["cedar", "dogwood"]', 'readers = ["aspen", "birch"]'))
     neither = trial(program, "check", str(folder))
     assert "no reader may decide first-maker against second-maker" in neither.stdout, neither
+    # Nor does a model grade whose maker wrote a piece, or an arm ask another model than it says.
+    top.write_text(whole.replace('graded_by = "cedar"', 'graded_by = "alder"'))
+    graded = trial(program, "check", str(folder))
+    assert "grades every answer and its maker wrote a piece" in graded.stdout, graded
+    top.write_text(whole)
+    with (folder / "arms" / "birch-high.toml").open("a") as arm:
+        arm.write('\n[request]\nmodel = "another-1"\n')
+    other = trial(program, "check", str(folder))
+    assert "`[request]` can't replace what the record says was asked" in other.stdout, other
 
 
 def a_run_makes_what_is_missing_and_no_more(program: str, here: Path) -> None:
@@ -475,16 +515,22 @@ def a_run_makes_what_is_missing_and_no_more(program: str, here: Path) -> None:
         owed = answered(program, "run", str(folder), "--dry-run")["stages"]
         assert isinstance(owed, list), owed
         assert owed[0]["missing"] == 1, owed
+        # Made again alone, it is there and different: its readings were read from another.
+        models.says_more = " It says more this time."
+        alone = trial(program, "run", str(folder), "--measure", "counts", "--item", "second")
+        assert alone.stderr.splitlines()[-1].startswith("1 made"), alone
+        owed = answered(program, "run", str(folder), "--dry-run")["stages"]
+        assert isinstance(owed, list), owed
+        assert owed[0]["missing"] == 0, owed
         assert owed[2] == {"stage": "reading", "wanted": 12, "made": 7, "missing": 5}, owed
         stale = rows(answered(program, "status", str(folder)), "stage")["readings"]
         assert (stale["made"], stale["stale"]) == (7, 5), stale
         report = answered(program, "report", str(folder))
         assert table(report, "read-cold", "marks")["rests_on"] == (
             "4 readings of 1 items, of 2 declared"
-        ), "readings of a piece that is gone were counted"
-        models.says_more = " It says more this time."
+        ), "readings of a piece since made again were counted"
         mended = trial(program, "run", str(folder), "--item", "second")
-        assert mended.stderr.splitlines()[-1].startswith("6 made"), mended
+        assert mended.stderr.splitlines()[-1].startswith("5 made"), mended
         assert len(models.asked) == calls + 1 + 2 + 4
         reread = [held for held in models.held_by("dogwood-1") if "more this time" in held]
         assert len(reread) == len(("an order", "its mirror")), "the panel read the old piece"
@@ -722,13 +768,22 @@ def an_answer_cut_off_or_unreadable_is_set_aside(program: str, here: Path) -> No
         assert trial(program, "run", str(folder)).returncode == 0
         whole = rows(answered(program, "status", str(folder)), "stage")
         assert whole["of them, still unmade"]["made"] == 0, whole
-    # A call that failed once and then answered is one record of two tries.
-    alders = [
-        *(folder / "records" / "pieces").rglob("alder-high/*.json"),
-        *(folder / "records" / "keys").rglob("draft.alder.json"),
-    ]
-    tries = sorted(int(str(held_in(path)["tries"])) for path in alders)
-    assert tries == [1, 1, 1, 2], tries
+        # A call that failed once and then answered is one record of two tries.
+        alders = [
+            *(folder / "records" / "pieces").rglob("alder-high/*.json"),
+            *(folder / "records" / "keys").rglob("draft.alder.json"),
+        ]
+        tries = sorted(int(str(held_in(path)["tries"])) for path in alders)
+        assert tries == [1, 1, 1, 2], tries
+        # Each of the other makers says an answer was cut off in words of its own.
+        (folder / "records" / "pieces" / "first" / "alder-high" / "1.json").unlink()
+        next((folder / "records" / "readings" / "read-cold" / "second").glob("*dogwood*")).unlink()
+        models.cut_short |= {"alder-1", "dogwood-1"}
+        assert trial(program, "run", str(folder)).returncode == 1
+        cut = max((aside / "pieces" / "first" / "alder-high").iterdir())
+        assert "(max_tokens)" in str(held_in(cut)["why"]), cut
+        cut = max((aside / "readings" / "read-cold" / "second").glob("*dogwood*"))
+        assert "(MAX_TOKENS)" in str(held_in(cut)["why"]), cut
 
 
 def a_ceiling_of_dollars_stops_a_run_partway(program: str, here: Path) -> None:
@@ -846,17 +901,30 @@ def the_declaration_is_kept_when_reading_begins(program: str, here: Path) -> Non
     assert report["declaration_changed"] is True, report
     said = trial(program, "report", str(folder))
     assert "the declaration has changed since reading began" in said.stdout, said
+    # A text an arm adds is declared with it: in a trial of instructions it is what is tried.
+    changed(folder / "trial.toml", 'primary = "got-across"', 'primary = "read-cold"')
+    assert answered(program, "report", str(folder))["declaration_changed"] is False
+    with (folder / "texts" / "standard.txt").open("a") as text:
+        text.write("And one thing more.\n")
+    assert answered(program, "report", str(folder))["declaration_changed"] is True
 
 
 def a_session_works_in_a_fresh_tree_under_its_caps(program: str, here: Path) -> None:
     folder = worked(here)
-    ran = answered(program, "run", str(folder))
+    # Named from where the caller stands, as a session names it, and with the caller's git
+    # told of a repository elsewhere: neither reaches a session's tree or what is kept of it.
+    os.environ["GIT_DIR"] = str(here / "elsewhere")
+    with contextlib.chdir(here):
+        ran = answered(program, "run", "works")
+    del os.environ["GIT_DIR"]
     assert (ran["made"], ran["set_aside"], ran["left_unmade"]) == (12, 0, 0), ran
+    assert (folder / "records" / "declared.json").is_file(), "sessions began on nothing declared"
     piece = held_in(folder / "records" / "pieces" / "first" / "alder-works" / "1.json")
     # Two turns at the trial's prices, whatever the session said its turns cost.
     assert (piece["turns"], piece["usd"], piece["model_seconds"]) == (2, 2 * CALL_USD, 3.0), piece
     assert (piece["capped"], piece["tools"]) == (None, {"bash": 1, "edit": 1}), piece
     assert "+42" in str(piece["patch"]), piece
+    assert "other.txt" not in str(piece["patch"]), piece
     assert piece["text"] == "The answer is in answer.txt.", piece
     events = (folder / "records" / str(piece["events"])).read_text()
     assert "not an event" in events, events
@@ -870,6 +938,7 @@ def a_session_works_in_a_fresh_tree_under_its_caps(program: str, here: Path) -> 
 
 def hidden_tests_say_what_a_session_solved_and_broke(program: str, here: Path) -> None:
     folder = worked(here)
+    armed(folder, "alder-half", "half", (10, 50.0, 5.0))
     assert trial(program, "run", str(folder)).returncode == 0
     report = answered(program, "report", str(folder))
     scored = rows(table(report, "hidden", "tests"), "arm")
@@ -883,15 +952,21 @@ def hidden_tests_say_what_a_session_solved_and_broke(program: str, here: Path) -
         breaks
     )
     assert (endless["solved"], endless["capped"]) == (0.0, "2 of 2"), endless
-    # Three runs of an item cost three turns' worth more than the one that solved it.
     assert works["usd_a_solved"] == 2 * CALL_USD, works
-    # A tree goes once it is scored, and is made again from its patch to be scored anew.
-    assert not list((folder / "work").iterdir()), list((folder / "work").iterdir())
+    # What a solved run costs takes in the runs that solved nothing: two of two turns for one.
+    assert scored["alder-half"]["usd_a_solved"] == 4 * CALL_USD, scored
+    # A tree goes once its change is kept, and is made again from that to be scored.
+    left = list(Path(os.environ["XDG_CACHE_HOME"]).rglob("tree"))
+    assert not left, left
     reading = folder / "records" / "readings" / "hidden" / "first" / "alder-works.1.json"
     before = held_in(reading)
     reading.unlink()
     again = answered(program, "run", str(folder))
     assert (again["made"], held_in(reading)["solved"]) == (1, before["solved"]), again
+    # A piece made again is scored again, by the session's new tree and not the old one's.
+    (folder / "records" / "pieces" / "first" / "alder-works" / "1.json").unlink()
+    again = answered(program, "run", str(folder))
+    assert (again["made"], held_in(reading)["solved"]) == (2, before["solved"]), again
     # A run stopped at its cap counts as it stands only where the trial argues for that.
     changed(folder / "scripts" / "score.py", '== "42\\n"', '!= ""')
     shutil.rmtree(folder / "records" / "readings")
@@ -919,6 +994,91 @@ def heavy_work_is_left_unmade_while_the_machine_is_loaded(program: str, here: Pa
     assert (said["made"], said["set_aside"], said["held_back"]) == (0, 0, 6), ran
     assert "left unmade: the one-minute load is" in ran.stderr, ran
     assert not (folder / "records" / "set-aside").exists(), "waiting was counted as failing"
+    # Two trials take turns: while another holds both places, nothing heavy starts here.
+    changed(folder / "trial.toml", "load_most = -1.0", "load_most = 100000.0")
+    places = Path(os.environ["XDG_RUNTIME_DIR"], "trial-heavy")
+    places.mkdir(exist_ok=True)
+    with (places / "place-0").open("w") as one, (places / "place-1").open("w") as other:
+        fcntl.flock(one, fcntl.LOCK_EX)
+        fcntl.flock(other, fcntl.LOCK_EX)
+        beside = trial(program, "run", str(folder))
+    assert beside.returncode == TRY_AGAIN, beside
+    assert "2 heavy runs are under way on this machine" in beside.stderr, beside
+
+
+def a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept(program: str, here: Path) -> None:
+    folder = worked(here)
+    ended = (
+        ("errors", "its last turn ended as error"),
+        ("crashes", "the session ended with code 3"),
+        ("silent", "the session took no turn"),
+    )
+    for effort, why in ended:
+        armed(folder, effort, effort, (10, 50.0, 5.0))
+        ran = trial(program, "run", str(folder), "--arm", effort, "--item", "first")
+        assert ran.returncode == 1, ran
+        assert why in str(put_aside(folder, "pieces", effort)["why"]), (effort, ran)
+    # What one spent before it ended badly is kept with it.
+    assert put_aside(folder, "pieces", "crashes")["usd"] == CALL_USD, "its dollars were lost"
+    # Each cap stops a session and is kept as what stopped it: one that won't end is ended.
+    capped = (
+        ("deaf", (1, 50.0, 5.0), "turns"),
+        ("slow", (10, 50.0, 0.02), "minutes"),
+        ("endless", (100, 0.01, 5.0), "usd"),
+    )
+    for effort, caps, cap in capped:
+        armed(folder, f"capped-{effort}", effort, caps)
+        ran = trial(program, "run", str(folder), "--arm", f"capped-{effort}", "--item", "first")
+        assert ran.returncode == 0, ran
+        piece = held_in(folder / "records" / "pieces" / "first" / f"capped-{effort}" / "1.json")
+        assert piece["capped"] == cap, piece
+    # A scoring that leaves no score is set aside alone, and the other trees are scored.
+    armed(folder, "garbles", "garbles", (10, 50.0, 5.0))
+    ran = trial(program, "run", str(folder), "--item", "first")
+    assert ran.returncode == 1, ran
+    assert "isn't a record" in str(put_aside(folder, "readings", "garbles")["why"]), ran
+    scored = folder / "records" / "readings" / "hidden" / "first" / "alder-works.1.json"
+    assert held_in(scored)["solved"] is True, ran
+    # A session spends unseen until it ends, so one whose cap could pass the ceiling waits.
+    over = trial(program, "run", str(folder), "--item", "second", "--usd-most", "1", "--json")
+    assert "not started: its cap of $50.00 could pass the ceiling" in over.stderr, over
+    assert json.loads(over.stdout)["stopped_at_ceiling"] is True, over
+    # Trees are laid, and so removed, only in a folder that holds nothing but the trial's.
+    changed(folder / "trial.toml", "hold_minutes = 0.0", 'hold_minutes = 0.0\nwork = "scripts"')
+    stray = trial(program, "run", str(folder), "--arm", "alder-works", "--item", "second")
+    assert "holds what no trial laid there" in stray.stderr, stray
+    assert (folder / "scripts" / "score.py").is_file(), "a folder of the trial's files was cleared"
+    changed(folder / "trial.toml", 'work = "scripts"', "")
+    # What a session is scored by lies in the trial's folder, and names a test to pass.
+    item = folder / "items" / "first" / "item.toml"
+    changed(item, "../../scripts/prepare.py", "../../../prepare.py")
+    changed(folder / "scripts" / "expect.json", '"answers"', "")
+    unsound = trial(program, "check", str(folder))
+    assert unsound.returncode == BAD_INPUT, unsound
+    assert "../../../prepare.py lies outside the trial's folder" in unsound.stdout, unsound
+    assert "its `expect` holds a list of tests as `fail_to_pass`" in unsound.stdout, unsound
+
+
+def a_run_told_to_stop_ends_its_sessions(program: str, here: Path) -> None:
+    folder = worked(here)
+    armed(folder, "slow", "slow", (10, 50.0, 5.0))
+    asked = words(program, "run", str(folder), "--arm", "slow", "--item", "first")
+    with subprocess.Popen(asked, stderr=subprocess.PIPE, text=True, env=hurried()) as run:
+        until = time.monotonic() + 60
+        began: list[Path] = []
+        while not began and time.monotonic() < until:
+            time.sleep(0.05)
+            began = list(Path(os.environ["XDG_CACHE_HOME"]).rglob("slow/1/session/state/pid"))
+        # Told to end as a service is, which is taken as a Ctrl+C at a terminal is.
+        run.send_signal(signal.SIGTERM)
+        _, said = run.communicate(timeout=60)
+    assert run.returncode == INTERRUPTED, said
+    assert "the run was stopped while the session worked" in str(
+        put_aside(folder, "pieces", "slow")["why"]
+    ), said
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(int(began[0].read_text()), 0)
+        raise AssertionError(said)
 
 
 def main() -> None:
@@ -943,10 +1103,15 @@ def main() -> None:
         a_session_works_in_a_fresh_tree_under_its_caps,
         hidden_tests_say_what_a_session_solved_and_broke,
         heavy_work_is_left_unmade_while_the_machine_is_loaded,
+        a_session_that_ends_badly_is_set_aside_and_a_cap_is_kept,
+        a_run_told_to_stop_ends_its_sessions,
     ]
+    program = str(Path(sys.argv[1]).resolve())
     for case in cases:
         with tempfile.TemporaryDirectory() as here:
-            case(sys.argv[1], Path(here))
+            # Its places in the queue and its sessions' trees are the case's, not the account's.
+            os.environ |= {"XDG_RUNTIME_DIR": here, "XDG_CACHE_HOME": str(Path(here, "cache"))}
+            case(program, Path(here))
         print(f"ok  {case.__name__}")
 
 

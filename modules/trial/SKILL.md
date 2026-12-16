@@ -98,9 +98,16 @@ what it left: the tests the real change made pass, and the ones it mustn't
 break. Take an item from a merged change: its `prepare` script checks out the
 parent, its `score` script lays the change's own tests over the tree and runs
 them. A run stopped at its cap is not a finished one: it is tabled apart and
-counts as unsolved. Pin the harness in the arm's `start` script, by the path
-of one build, so every arm runs the same one. The guide's Sessions section
-says what each script is given.
+counts as unsolved, and one that ended by an error is set aside, not tabled
+as work that failed. Pin the harness in the arm's `start` script, by the path
+of one build, so every arm runs the same one. A session is scored from its
+change alone, laid on the tree made anew, so `prepare` has to make the same
+tree each time and `score` does any build. Don't let the answer into the
+tree: a clone's history holds the merged change, so check the parent out
+without it. A session runs as you do and can read what you can, so confine
+it in `start` if the tests it is scored by must stay hidden from it. With
+`--usd-most`, a session starts only where its own cap fits under what is
+left. The guide's Sessions section says what each script is given.
 
 **Compare cost on the same footing.** Dollars are tokens at the prices in
 `models.toml`, with cache read and write priced apart. Two arms that share a

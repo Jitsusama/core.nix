@@ -11,7 +11,9 @@ design a trial that isn't fooled.
 It is Python on the standard library alone, 3.11 or later, so it also runs
 from a checkout with no build: `python3 modules/trial/trial.py`. It names no
 model, endpoint, price, harness or test runner: those are the trial's, in
-`models.toml` and in scripts of its own.
+`models.toml` and in scripts of its own. A trial with a session arm needs
+`git` on the PATH, which keeps what each session changed; `trial check` says
+so where it is missing.
 
 ## The Folder
 
@@ -25,24 +27,31 @@ arms/<arm>.toml        one arm: a model, an effort, what it adds, or the arm it 
 items/<item>/item.toml one item: where it came from, its scenario and rung, its context, the ask
 texts/                 any text an arm adds, or the frame every arm holds an item's context in
 records/               what the command writes, and nothing else does
-work/                  the trees sessions work in, each gone once it is scored
 .gitignore             keeps records/ and work/ out of a repository the trial is kept in
 ```
 
 A file the declaration names lies inside the trial's folder, by a name with no
-`..` in it, though it may be a link to where real material lies.
+`..` in it, though it may be a link to where real material lies. An item's
+scripts and its `expect` may be shared by items from the trial's folder, as
+`../../scripts/score.py`, and lie nowhere outside it. A trial's folder is to
+be trusted as a program is: its models file says where a key is sent, and its
+scripts are run.
 
 `models.toml` may sit outside the folder, since it names what a machine can
 reach: `--models FILE` names one, and with neither, the account's
 `~/.config/trial/models.toml` is read. A model's `api` is `anthropic-messages`,
 `openai-responses` or `google-generate`; its `key_env` names an environment
 variable holding a key where its endpoint wants one, never the key.
-`trial check` says where each model asked is reached and which variable its
-key is read from, and a run is refused while one of them holds nothing.
+`trial check` says the address each model asked is reached at and which
+variable its key is read from, and a run is refused while one of them holds
+nothing. A key is sent only over https, or to this machine. It also lists each
+maker with its models: the rule that no reader judges its own maker's piece
+rests on that word, so two spellings of one maker are two makers.
 
 An arm is a model at an effort. `system_add` lists texts put after what every
 arm holds, `ask_add` texts put before the person's line, and `[request]` is
-passed to the endpoint as it stands, over what a call sends by itself. An arm
+passed to the endpoint as it stands, over what a call sends by itself, apart
+from the model, the stream and the limit of tokens, which a record says. An arm
 with `from = "<arm>"` and an `instruction` is made from that arm's piece: it is
 sent the instruction, the person's line and the piece, and the item's context
 too only with `holds_context = true`. Arms sharing a `group` are read side by
@@ -128,7 +137,7 @@ records/keys/<measure>/<item>/key.json                      trial.key/1
 records/readings/<measure>/<item>/<arm>.<repeat>.<reader>.json           quiz, truth
 records/readings/<measure>/<item>/<group>.<repeat>.<reader>.<take>.json  trial.panel-reading/1
 records/readings/<measure>/<item>/<arm>.<repeat>.json                    trial.tests-reading/1
-records/runs/<item>/<arm>/<repeat>.events.jsonl             a session's events, whole
+records/runs/<item>/<arm>/<repeat>.<when>.events.jsonl      a session's events, each try's
 records/set-aside/<the same path>.<when>.json               a failed call, with why
 records/declared.json                                       trial.declared/1
 ```
@@ -144,10 +153,10 @@ record can have cost. A piece holds its
 another, what that arm's piece cost under `from`. A panel reading holds the
 `letters` its pieces stood under, its `given` and its `marks`; a record set
 aside holds `why`, and `said`, what the model answered. A session's piece
-holds what it said last as its `text`, its `patch`, the cap it was stopped at
-under `capped`, its `turns`, `tools`, `tool_errors` and the `shell` commands
-it ran, and `usd_said`, what the harness itself said the turns cost, beside
-`usd` at the trial's prices.
+holds what it said last as its `text`, its `patch` against `tree_as_made`,
+the cap it was stopped at under `capped`, its `turns`, `tools`, `tool_errors`
+and the `shell` commands it ran, and `usd_said`, what the harness itself said
+the turns cost, beside `usd` at the trial's prices.
 
 ## Sessions
 
@@ -161,20 +170,55 @@ runner. Each is an executable file under the trial's folder:
   one JSON object a line, as pi's `--mode json` does: a `turn_end` carries the
   turn's `usage`, `durationMs` and `stopReason`, a `tool_execution_start` the
   tool's name and arguments. Dollars are those tokens at the trial's prices
-  and model time the turns' own durations, never the clock.
-- `prepare TREE`, an item's, makes the tree a session starts from.
+  and model time the turns' own durations, never the clock. It is given the
+  caller's environment whole, the models' keys with it.
+- `prepare TREE`, an item's, makes the tree a session starts from, in the
+  empty folder TREE. It runs once for the session and once for each scoring,
+  and has to make the same tree each time: keep it to a checkout, and leave
+  a build to `score`.
 - `score TREE OUT`, an item's, runs its tests over a tree and writes OUT:
   `{"compiled": true, "tests": {"<name>": "passed"}}`. The item's `expect`
-  file lists the tests a finished change must make pass (`fail_to_pass`) and
-  those it mustn't break (`pass_to_pass`).
+  file lists the tests a finished change must make pass (`fail_to_pass`, at
+  least one) and those it mustn't break (`pass_to_pass`). Neither `prepare`
+  nor `score` is given a model's key.
+
+A session has finished when its last turn's `stopReason` is `stop`. It is
+stopped once it has taken its `turns` and asks for another, once its turns'
+dollars reach `usd`, so by at most the turn that crossed it, and at its
+`minutes`; it is then kept as capped, which a `tests` measure counts as
+unsolved. One that ended any other way, by an error, a turn cut off, an
+exit code or turns that carried no count of tokens, is set aside with what
+it spent.
+
+What a session changed is kept as a patch against the tree as `prepare` made
+it, and the tree goes at once. A scoring makes the tree anew, lays the patch
+on it and runs `score` there, so every arm is scored from its change alone:
+what a session built or installed and git ignores isn't there. Git reads a
+tree through a repository of the command's own beside it, with none of the
+caller's settings, so a repository in the tree, or one the trial lies in, is
+neither read nor written; a repository nested inside the tree is kept as a
+link, not as its files.
+
+The trees lie outside the trial's folder, under `~/.cache/trial/work/`, so
+the path a session is given doesn't lead to the item's tests or another arm's
+change. `[heavy] work` names another folder, under the trial's unless it is
+written whole; it has to be empty or one the command laid, since trees are
+removed there. A session is still a program run as the caller: it can read
+what the caller can, the trial's folder included, so `start` is where it is
+confined, and `prepare` mustn't leave the answer in the tree, as a clone's
+history does. What was declared is kept by its hash before the first session
+starts, so a test changed under a run shows in the report.
 
 A session and a scoring are heavy. `[heavy]` in `trial.toml` says how many
 run `at_once`, the one-minute load (`load_most`) and the share of the disk
 (`disk_percent_most`) above which none starts, and how long one waits
 (`hold_minutes`) before it is left unmade for the next run, which is exit 75
-and never a failure. Machines share the places: two trials on one machine
-take turns. A tree goes once every `tests` measure has scored it, and is made
-again from its patch if it is ever scored anew.
+and never a failure. The wait is counted only while the run holds no place
+itself, since until then the load may be its own. The places are the
+account's: two trials on one machine take turns, as far as they allow the
+same number at once. Every script and session runs in a process group of its
+own, ended whole at its time, at its cap or when the run is told to stop;
+what leaves that group, as by `setsid`, isn't reached.
 
 ## A Run
 
@@ -182,9 +226,14 @@ again from its patch if it is ever scored anew.
 set aside, and what it came to. Only one run works on a folder at a time; a
 second is refused with 75. `--usd-most` starts nothing more once this run has
 spent that much: calls under way end and are kept, so it is passed by at most
-what `calls_at_once` calls cost. Ctrl+C does the same and ends the sessions
-under way; a second leaves at once. A call refused for what it sent, as a
-wrong key is, is not sent again; any other failure is tried three times.
+what `calls_at_once` calls cost. A session spends unseen until it ends, so
+one is started only where its own cap of dollars, with the caps of those
+under way, leaves the run under that ceiling, and is left unmade otherwise.
+Ctrl+C, or being told to end as a service is, starts nothing more, lets the
+calls under way end and be kept, and ends the sessions under way, each set
+aside with what it spent; a second leaves at once, ending whatever still
+runs. A call refused for what it sent, as a wrong key is, is not sent again;
+any other failure is tried three times.
 
 ## The Report
 

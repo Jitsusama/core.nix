@@ -5,6 +5,8 @@
   uncounted a call that failed, was cut off or can't be read, prices a call from its tokens
   with the cache apart, sends a reader only what its reader would hold, decides a pair only by
   a reader of neither maker whose two orders stand and agree, says what each table rests on by
-  the items read, stops at a ceiling of dollars, and runs a session in a fresh tree under its
-  caps, scored by hidden tests and held back while the machine is loaded
+  the items read, stops at a ceiling of dollars, runs a session in a fresh tree under its
+  caps, scored by hidden tests from its change alone and held back while the machine is
+  loaded, sets aside a session that ended badly with what it spent, and ends its sessions
+  when told to stop
 ''

@@ -8,10 +8,9 @@ reading of a piece or key since made again counts for nothing and is owed anew. 
 every step whose record doesn't stand and whose needs do, a few at once, as each ends, until
 nothing more can be made: so a run taken up again fills only what is missing, and a step that
 failed is set aside, tried once more by the next run and never counted. A session and a run
-of an item's tests are heavy: each waits its turn in the queue, is left unmade where the
-machine stays loaded, and its tree goes once every measure of tests has scored it. Once the
-first key or reading is made, what the trial declared is kept by its hash, so a report can say
-when its question changed after reading began.
+of an item's tests are heavy: each waits its turn in the queue and is left unmade where the
+machine stays loaded. As the first session, key or reading is started, what the trial declared
+is kept by its hash, so a report can say when its question changed after work on it began.
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ from __future__ import annotations
 import fcntl
 import hashlib
 import os
+import signal
 import time
 from concurrent.futures import FIRST_COMPLETED, Future, ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
@@ -68,6 +68,8 @@ class Step:
     item: str = ""
     # A session or a test run, which waits its turn in the queue.
     heavy: bool = False
+    # The most dollars it may spend once started, for a session: its own cap.
+    most: float = 0.0
 
 
 def _read_from(needs: tuple[Path, ...], root: Path, known: dict[Path, str]) -> dict[str, str]:
@@ -122,6 +124,7 @@ def _pieces(trial: Trial) -> list[Step]:
                         arm=arm.name,
                         item=item,
                         heavy=bool(arm.session),
+                        most=arm.session.usd if arm.session else 0.0,
                     )
                 )
     return steps
@@ -239,21 +242,6 @@ def _scored(trial: Trial, measure: Measure) -> list[Step]:
     ]
 
 
-def trees(trial: Trial) -> list[tuple[Of, list[Path]]]:
-    """Give each session's piece with the scores its tree is kept for."""
-    scores = [measure.name for measure in trial.measures.values() if measure.kind == "tests"]
-    return [
-        (
-            Of(item, arm.name, repeat),
-            [records.tests(trial.records, name, item, (arm.name, repeat)) for name in scores],
-        )
-        for item in trial.items
-        for arm in trial.arms.values()
-        if arm.session
-        for repeat in range(1, trial.repeats + 1)
-    ]
-
-
 def steps(trial: Trial) -> list[Step]:
     """Give every record the trial wants, as steps, pieces first."""
     wanted = _pieces(trial)
@@ -308,7 +296,11 @@ def declared_sha(trial: Trial) -> str:
 
 
 def _freeze(trial: Trial) -> None:
-    """Keep what the trial declared as its first key or reading is made, once."""
+    """Keep what the trial declared as its first session, key or reading is started, once.
+
+    Before a session, since one works on the machine the trial's folder lies on: what it
+    did to the tests it is scored by then shows as a declaration that changed.
+    """
     path = trial.records / "declared.json"
     if not path.is_file():
         records.write(
@@ -333,7 +325,7 @@ class Tally:
     waiting: int = 0
     usd: float = 0.0
     stopped: bool = False
-    # Stopped by Ctrl+C: what was under way was let end, and nothing more was started.
+    # Told to stop: nothing more was started, calls under way were let end and sessions ended.
     interrupted: bool = False
     # Heavy steps left unmade because the machine stayed loaded past the trial's patience.
     held: int = 0
@@ -344,9 +336,6 @@ def _made(trial: Trial, step: Step) -> Made:
     if not step.heavy:
         return step.make()
     with queue.turn(trial.heavy, step.label):
-        if session.STOP.is_set():
-            why = "the run was stopped before it began"
-            raise queue.HeldError(why)
         return step.make()
 
 
@@ -361,6 +350,10 @@ def _one(trial: Trial, step: Step) -> tuple[bool | None, float]:
     except queue.HeldError as why:
         note(f"{step.label} left unmade: {why}")
         return None, 0.0
+    except FailedError as why:
+        # A record it needed can't be read: this step fails, and the run goes on.
+        made = Made({"schema": "trial.unmade/1"}, f"{why.what}: {why.why}")
+        read = {}
     except UNFORESEEN as why:
         made = Made({"schema": "trial.unmade/1"}, f"{type(why).__name__}: {why}")
         read = {}
@@ -386,12 +379,16 @@ class _Round:
     usd_most: float
     tally: Tally = field(default_factory=Tally)
     under_way: dict[Future[tuple[bool | None, float]], Step] = field(default_factory=dict)
+    # The sessions not started since their cap could pass the ceiling, each said once.
+    past: set[Path] = field(default_factory=set)
 
     def start(self, pools: dict[bool, ThreadPoolExecutor]) -> None:
         """Start each step whose needs stand, as far as there is room and the dollars allow.
 
         Only as many are started as can be under way at once, so the ceiling of dollars is
         weighed again before each start and nothing waits in a queue it couldn't be taken from.
+        A session spends unseen until it ends, so it is started only where its own cap, with
+        the caps of those under way, leaves the run under its ceiling.
         """
         self.tally.stopped = self.tally.stopped or self.tally.usd >= self.usd_most > 0
         if self.tally.stopped or self.tally.interrupted:
@@ -399,16 +396,25 @@ class _Round:
         room = {False: self.trial.calls_at_once, True: self.trial.heavy.at_once}
         for step in self.under_way.values():
             room[step.heavy] -= 1
-        later = []
+        may = self.tally.usd + sum(step.most for step in self.under_way.values())
+        later, past = [], set()
         for step in self.left:
-            if room[step.heavy] > 0 and all(need in self.made for need in step.needs):
-                if step.stage != "piece":
+            if room[step.heavy] <= 0 or not all(need in self.made for need in step.needs):
+                later.append(step)
+            elif step.most and 0 < self.usd_most < may + step.most:
+                later.append(step)
+                past.add(step.path)
+            else:
+                if step.stage != "piece" or step.heavy:
                     _freeze(self.trial)
                 room[step.heavy] -= 1
+                may += step.most
                 self.under_way[pools[step.heavy].submit(_one, self.trial, step)] = step
-            else:
-                later.append(step)
-        self.left = later
+        for step in later:
+            if step.path in past - self.past:
+                cap = f"its cap of ${step.most:.2f} could pass the ceiling"
+                note(f"{step.label} not started: {cap}")
+        self.left, self.past = later, past
 
     def ended(self) -> None:
         """Wait for a step under way to end, and count what each that ended came to."""
@@ -418,23 +424,27 @@ class _Round:
             made, spent = done.result()
             self.tally.made += 1 if made else 0
             self.tally.aside += 1 if made is False else 0
-            self.tally.held += 1 if made is None else 0
             self.tally.usd += spent
             if made:
                 self.made.add(step.path)
-        session.clear(self.trial, trees(self.trial))
+            elif made is None and self.tally.interrupted:
+                # Left because the run was told to stop, not for the machine's load.
+                self.left.append(step)
+            elif made is None:
+                self.tally.held += 1
 
     def interrupted(self) -> None:
         """Stop starting, tell the sessions under way to end, and leave at a second Ctrl+C."""
         if self.tally.interrupted:
             note(f"{MARK} left at once: {len(self.under_way)} under way are dropped, uncounted")
+            session.end_all()
             # Threads waiting on a model can't be stopped, and would hold a plain exit open.
             os._exit(INTERRUPTED)
         self.tally.interrupted = True
-        session.STOP.set()
+        queue.STOP.set()
         note(
-            f"stopping: {len(self.under_way)} under way are let end and kept, nothing more is "
-            "started; Ctrl+C again leaves at once"
+            f"stopping: nothing more is started; of {len(self.under_way)} under way, a call is "
+            "let end and kept, a session is ended and set aside; Ctrl+C again leaves at once"
         )
 
 
@@ -455,13 +465,19 @@ def _alone_here(trial: Trial) -> int:
     return lock
 
 
+def _told_to_stop(_number: int, _frame: object) -> None:
+    """Take being told to end, or the terminal going, as a Ctrl+C is taken."""
+    raise KeyboardInterrupt
+
+
 def run(trial: Trial, only: Only, usd_most: float) -> Tally:
     """Make every record that doesn't stand and whose needs do, as each ends, until none is left."""
     lock = _alone_here(trial)
     every = steps(trial)
     made = stands(every, trial.records)
     left = [step for step in every if only.takes(step) and step.path not in made]
-    session.clear(trial, trees(trial))
+    for sent in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(sent, _told_to_stop)
     note(
         f"{len(left)} records to make, {trial.calls_at_once} calls at once"
         + (f", and no more once ${usd_most:.2f} is spent by this run" if usd_most else "")
@@ -485,6 +501,7 @@ def run(trial: Trial, only: Only, usd_most: float) -> Tally:
             pool.shutdown(wait=True, cancel_futures=True)
         os.close(lock)
     going.tally.waiting = len(going.left)
+    going.tally.stopped = going.tally.stopped or bool(going.past)
     return going.tally
 
 

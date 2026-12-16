@@ -4,17 +4,23 @@
   session.py STATE PROMPT    run in the tree, as an arm's start script is
 
 It takes a turn that runs a shell command, which fails, then a last turn that writes the
-answer. Asked as birch it answers wrongly and deletes the other file. At the effort `endless`
-it asks for another turn for ever, so only a cap ends it.
+answer. Asked as birch it answers wrongly and deletes the other file. An arm's effort says
+how else it goes: `endless` asks for another turn for ever, so only a cap ends it, and `deaf`
+does that unheeding of being told to end; `slow` waits after its first turn; `crashes` ends
+with an error's code after it and `errors` on a turn that failed; `silent` prints nothing;
+`half` answers wrongly on the item called second, and `garbles` leaves what the scoring
+script scores as no score at all.
 """
 
 import json
 import os
+import signal
 import sys
 import time
 from pathlib import Path
 
 USAGE = {"input": 1000, "output": 100, "cacheRead": 5000, "cacheWrite": 200, "cost": {"total": 9.0}}
+ENDLESS = ("endless", "deaf")
 
 
 def said(event: dict[str, object]) -> None:
@@ -33,29 +39,50 @@ def turn(words: str, stop: str) -> None:
     said({"type": "turn_end", "message": message})
 
 
-def main() -> None:
-    """Take the turns the arm's model and effort ask for."""
-    tree = Path.cwd()
-    Path(sys.argv[1], "began").write_text(Path(sys.argv[2]).read_text())
-    print("not an event: the script's own chatter", flush=True)
+def worked(effort: str) -> None:
+    """Take the turns that ask for another, as many as the effort has."""
     while True:
         said({"type": "turn_start"})
         command = {"command": "run the tests | tail -5"}
         said({"type": "tool_execution_start", "toolName": "bash", "args": command})
         said({"type": "tool_execution_end", "toolName": "bash", "isError": True})
         turn("", "toolUse")
-        if os.environ["TRIAL_EFFORT"] != "endless":
+        if effort == "crashes":
+            sys.exit(3)
+        if effort == "slow":
+            time.sleep(600)
+        if effort not in ENDLESS:
             break
         # A pause, so a session that is never stopped fills no disk before the test's limit.
         time.sleep(0.01)
+
+
+def main() -> None:
+    """Take the turns the arm's model and effort ask for."""
+    tree, named = Path.cwd(), os.environ["TRIAL_TREE"]
+    effort, model = os.environ["TRIAL_EFFORT"], os.environ["TRIAL_MODEL"]
+    line = Path(sys.argv[2]).read_text()
+    if named not in line or Path(named).resolve() != tree.resolve():
+        sys.exit("the session wasn't started in the tree its line names")
+    Path(sys.argv[1], "began").write_text(line)
+    Path(sys.argv[1], "pid").write_text(str(os.getpid()))
+    if effort == "silent":
+        return
+    if effort == "deaf":
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    print("not an event: the script's own chatter", flush=True)
+    worked(effort)
     said({"type": "turn_start"})
+    if effort == "errors":
+        turn("", "error")
+        return
     said({"type": "tool_execution_start", "toolName": "edit", "args": {"path": "answer.txt"}})
     said({"type": "tool_execution_end", "toolName": "edit", "isError": False})
-    if os.environ["TRIAL_MODEL"].startswith("birch"):
-        (tree / "answer.txt").write_text("41\n")
+    wrong = model.startswith("birch") or (effort == "half" and "/second/" in named)
+    answer = "garble" if effort == "garbles" else "41" if wrong else "42"
+    (tree / "answer.txt").write_text(f"{answer}\n")
+    if model.startswith("birch"):
         (tree / "other.txt").unlink()
-    else:
-        (tree / "answer.txt").write_text("42\n")
     turn("The answer is in answer.txt.", "stop")
 
 

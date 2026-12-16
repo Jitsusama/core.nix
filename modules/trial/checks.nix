@@ -18,11 +18,15 @@
   # once reading begins; stops at a ceiling of dollars partway; and draws an
   # interval over items. Then over the trial of sessions in tests/works,
   # whose start script stands in for a headless session: a session works in
-  # a fresh tree under its caps and is priced by its tokens; hidden tests
-  # say what it solved and broke, and its tree goes once scored; and heavy
-  # work is left unmade while the machine is loaded. git makes each tree's
-  # base. A Mac's sandbox gives a build its own loopback only when asked,
-  # which the stand-in listens on.
+  # a fresh tree under its caps, named from where the caller stands, and is
+  # priced by its tokens; hidden tests say what its change solved and broke
+  # on the tree made anew; heavy work is left unmade while the machine is
+  # loaded or another trial holds the places; a session that ended by an
+  # error, a crash or in silence is set aside with what it spent, each cap
+  # is kept as what stopped one, and a scoring that left no score fails
+  # alone; and a run told to stop ends its sessions. git keeps each
+  # session's change. A Mac's sandbox gives a build its own loopback only
+  # when asked, which the stand-in listens on.
   trial-compares-what-a-folder-declares =
     pkgs.runCommandLocal "trial-compares-what-a-folder-declares"
       {

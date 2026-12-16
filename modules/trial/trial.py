@@ -107,7 +107,8 @@ ROOT = Command(
 
 def _trial(asked: says.Asked) -> folder.Trial:
     """Read the trial a line names."""
-    return folder.read(Path(asked.arguments[0]), asked.options.get("--models"))
+    # Named whole, since a script the trial runs is run from another folder than this one.
+    return folder.read(Path(asked.arguments[0]).resolve(), asked.options.get("--models"))
 
 
 def _answer(asked: says.Asked, held: dict[str, object], lines: list[str]) -> None:
@@ -169,6 +170,10 @@ def check(asked: says.Asked) -> int:
         raise
     rows = _owed(trial, run.Only())
     unset = trial.keys_unset()
+    # Each maker with its models, so two spellings of one maker are seen for what they are.
+    makers: dict[str, list[str]] = {}
+    for name in sorted(trial.asked()):
+        makers.setdefault(trial.models[name].maker, []).append(name)
     sound = (
         f"{trial.name} is sound: {len(trial.arms)} arms, {len(trial.items)} items, "
         f"{len(trial.measures)} measures, {trial.repeats} of each piece"
@@ -177,6 +182,7 @@ def check(asked: says.Asked) -> int:
         sound,
         *_owed_lines(rows),
         *(f"asks: {said}" for said in trial.endpoints()),
+        *(f"maker: {maker} made {', '.join(names)}" for maker, names in makers.items()),
         *(f"note: {name} holds no key here, so a run would be refused" for name in unset),
         *(f"argued: {where}: {rule}, because {why}" for rule, where, why in trial.argued),
         *(f"note: {said}" for said in trial.notes()),
@@ -188,6 +194,7 @@ def check(asked: says.Asked) -> int:
         "argued": [{"rule": rule, "where": where, "why": why} for rule, where, why in trial.argued],
         "notes": trial.notes(),
         "asks": trial.endpoints(),
+        "makers": makers,
         "keys_unset": unset,
         "stages": rows,
     }
@@ -244,7 +251,7 @@ def run_it(asked: says.Asked) -> int:
     tally = run.run(trial, only, _usd(ceiling) if ceiling is not None else 0.0)
     stopped = ", stopped at its ceiling of dollars" if tally.stopped else ""
     stopped += ", stopped by Ctrl+C" if tally.interrupted else ""
-    held_back = f", {tally.held} held back by the machine's load" if tally.held else ""
+    held_back = f", {tally.held} held back by the machine" if tally.held else ""
     says.note(
         f"\n{tally.made} made, {tally.aside} set aside, {tally.waiting + tally.held} left unmade"
         f"{held_back}, ${tally.usd:.2f} spent, in {run.elapsed(began)}{stopped}"

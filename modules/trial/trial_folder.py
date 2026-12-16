@@ -33,6 +33,10 @@ WAYS = ("call", "session")
 REAL = "real"
 # What a panel's reader may hold by name; anything else it holds is a file under the trial.
 HELD_BY_NAME = ("ask", "context")
+# Where a key may be sent unencrypted: nowhere but this machine.
+LOCAL = ("127.0.0.1", "::1", "localhost")
+# What an arm's `[request]` can't lay over a call: what a record then says of the call.
+SAID_BY_THE_ARM = {"model", "stream", "max_tokens", "max_output_tokens"}
 # The orders a panel's reader meets the pieces in: one and its mirror, unless argued.
 ORDERS = 2
 # How many models draft a key, so it's what two agree the reader needs, unless argued.
@@ -371,7 +375,7 @@ class Trial:
     def endpoints(self) -> list[str]:
         """Say where each model asked is reached and where its key is read from, for a check."""
         return [
-            f"{model.name} is asked at {urllib.parse.urlsplit(model.url).netloc}"
+            f"{model.name} is asked at {model.url.replace('{id}', model.ident).split('?')[0]}"
             + (f" with the key in {model.key_env}" if model.key_env else " with no key")
             for model in self.models.values()
             if model.name in self.asked()
@@ -432,7 +436,7 @@ def _models(path: Path, wrong: list[str]) -> dict[str, Model]:
         prices = one.table("usd_per_million")
         models[name] = Model(
             name=name,
-            maker=one.text("maker").lower(),
+            maker=one.text("maker").strip().lower(),
             api=one.text("api"),
             url=one.text("url"),
             ident=one.text("id"),
@@ -445,6 +449,9 @@ def _models(path: Path, wrong: list[str]) -> dict[str, Model]:
         )
         if models[name].api not in APIS:
             wrong.append(f"{one.where}: `api` is one of {', '.join(APIS)}")
+        address = urllib.parse.urlsplit(models[name].url)
+        if models[name].key_env and address.scheme != "https" and address.hostname not in LOCAL:
+            wrong.append(f"{one.where}: its key is sent only over https, or to this machine")
         if not NAME.fullmatch(name):
             wrong.append(f"{one.where}: a model's name is lower case letters, digits and hyphens")
         prices.done()
@@ -478,6 +485,8 @@ def _arm(path: Path, folder: Path, wrong: list[str]) -> Arm:
         wrong.append(f"{one.where}: `way` is call, or session with a `start` and its `[caps]`")
     if arm.session and arm.source:
         wrong.append(f"{one.where}: a session isn't made from another arm's piece")
+    if SAID_BY_THE_ARM & set(arm.request):
+        wrong.append(f"{one.where}: `[request]` can't replace what the record says was asked")
     if not NAME.fullmatch(arm.group):
         wrong.append(f"{one.where}: `group` is lower case letters, digits and hyphens")
     if bool(arm.source) != bool(arm.instruction):
@@ -659,7 +668,11 @@ def _names_held(trial: Trial, wrong: list[str]) -> None:
             f"not {held}"
             for held in measure.holds
             if held not in HELD_BY_NAME
-            and (".." in Path(held).parts or not (trial.folder / held).is_file())
+            and (
+                Path(held).is_absolute()
+                or ".." in Path(held).parts
+                or not (trial.folder / held).is_file()
+            )
         )
         wrong.extend(
             f"item {item.name}: measure {measure.name} checks a piece against the item's "

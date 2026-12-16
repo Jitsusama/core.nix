@@ -5,18 +5,21 @@ headless session in a fresh tree, under caps of turns, dollars and minutes. An i
 arm takes names the script that makes its tree and, where it has hidden tests, the script that
 scores a tree and the tests a finished change must pass. A trial says how much of the machine
 such work may take. Every script is the trial's, so the tool names no harness and no test
-runner: README.md says what each script is given and what it must leave.
+runner: README.md says what each script is given and what it must leave. A script or a file
+of tests may be shared by items from the trial's folder, and lies nowhere outside it.
 """
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
+import shutil
 from dataclasses import dataclass
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     from trial_folder import Sheet
 
 
@@ -57,9 +60,17 @@ class Heavy:
     work: Path
 
 
-def _script(base: Path, said: str, where: str, wrong: list[str]) -> Path:
+def _inside(base: Path, said: str, trial: Path, where: str, wrong: list[str]) -> Path:
+    """Give the file a key names from a folder, which has to lie in the trial's own."""
+    path = Path(os.path.normpath(base / said))
+    if Path(said).is_absolute() or not path.is_relative_to(os.path.normpath(trial)):
+        wrong.append(f"{where}: {said} lies outside the trial's folder")
+    return path
+
+
+def _script(base: Path, said: str, trial: Path, where: str, wrong: list[str]) -> Path:
     """Give the script a key names, with the problem said where it can't be run."""
-    path = base / said
+    path = _inside(base, said, trial, where, wrong)
     if not path.is_file() or not os.access(path, os.X_OK):
         wrong.append(f"{where}: {said} isn't a file there that can be run")
     return path
@@ -73,8 +84,10 @@ def session(one: Sheet, folder: Path) -> Session | None:
         if caps.held:
             one.wrong.append(f"{caps.where}: only a session is capped; a call is `max_tokens`")
         return None
+    if not shutil.which("git"):
+        one.wrong.append(f"{one.where}: a session's change is kept with git, which isn't here")
     held = Session(
-        start=_script(folder, start, one.where, one.wrong),
+        start=_script(folder, start, folder, one.where, one.wrong),
         turns=caps.whole("turns"),
         usd=caps.number("usd"),
         minutes=caps.number("minutes"),
@@ -92,9 +105,29 @@ def tree(one: Sheet, folder: Path) -> Tree | None:
     held = one.table("tree")
     if not held.held:
         return None
-    made = Tree(prepare=_script(folder, held.text("prepare"), held.where, one.wrong))
+    trial = folder.parent.parent
+    made = Tree(prepare=_script(folder, held.text("prepare"), trial, held.where, one.wrong))
     held.done()
     return made
+
+
+def _expected(path: Path) -> str:
+    """Say what is wrong with a file of the tests a finished change must pass, if anything.
+
+    A key misspelt or holding no test would make every run of the item unsolved, each arm
+    losing what none could have won, with nothing to say so.
+    """
+    try:
+        held = json.loads(path.read_text())
+    except (OSError, ValueError) as why:
+        return f"can't be read: {why}"
+    own = held.get("fail_to_pass") if isinstance(held, dict) else None
+    rest = held.get("pass_to_pass", []) if isinstance(held, dict) else None
+    if not isinstance(own, list) or not own or not isinstance(rest, list):
+        return "holds a list of tests as `fail_to_pass`, at least one, and one as `pass_to_pass`"
+    if not all(isinstance(name, str) for name in (*own, *rest)):
+        return "names each test as a text"
+    return ""
 
 
 def tests(one: Sheet, folder: Path) -> Tests | None:
@@ -102,11 +135,14 @@ def tests(one: Sheet, folder: Path) -> Tests | None:
     held = one.table("tests")
     if not held.held:
         return None
-    expect = folder / held.text("expect")
+    trial = folder.parent.parent
+    expect = _inside(folder, held.text("expect"), trial, held.where, one.wrong)
     if not expect.is_file():
         one.wrong.append(f"{held.where}: its `expect` isn't a file there")
+    elif _expected(expect):
+        one.wrong.append(f"{held.where}: its `expect` {_expected(expect)}")
     made = Tests(
-        score=_script(folder, held.text("score"), held.where, one.wrong),
+        score=_script(folder, held.text("score"), trial, held.where, one.wrong),
         expect=expect,
         minutes=held.number("minutes", 60.0),
     )
@@ -115,15 +151,23 @@ def tests(one: Sheet, folder: Path) -> Tests | None:
 
 
 def heavy(top: Sheet, folder: Path) -> Heavy:
-    """Read how much of the machine heavy work may take, with defaults a shared one can bear."""
+    """Read how much of the machine heavy work may take, with defaults a shared one can bear.
+
+    Its trees lie outside the trial's folder unless the trial says where, in the account's
+    cache under the folder's name and a mark of its path: a session is handed its tree's
+    path, and that path shouldn't lead it to the item's hidden tests or another arm's change.
+    """
     held = top.table("heavy")
+    cache = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
+    mark = hashlib.sha256(str(folder).encode()).hexdigest()[:12]
+    said = held.text("work", "")
     made = Heavy(
         at_once=held.whole("at_once", 2),
         # A machine with every processor busy is loaded, whatever else it is doing.
         load_most=held.number("load_most", float(os.cpu_count() or 1)),
         disk_percent_most=held.number("disk_percent_most", 85.0),
         hold_minutes=held.number("hold_minutes", 60.0),
-        work=folder / held.text("work", "work"),
+        work=folder / said if said else cache / "trial" / "work" / f"{folder.name}-{mark}",
     )
     if made.at_once < 1:
         top.wrong.append(f"{held.where}: `at_once` is at least 1")

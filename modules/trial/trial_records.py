@@ -36,9 +36,14 @@ def piece(records: Path, item: str, arm: str, repeat: int) -> Path:
     return records / "pieces" / item / arm / f"{repeat}.json"
 
 
+def stamp() -> str:
+    """Give the time as a part of a file's name, so each try of a thing keeps a file of its own."""
+    return datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+
+
 def events(records: Path, item: str, arm: str, repeat: int) -> Path:
-    """Give where the events of the session that made a piece are kept, whole."""
-    return records / "runs" / item / arm / f"{repeat}.events.jsonl"
+    """Give where the events of one session at a piece are kept, whole: each try its own."""
+    return records / "runs" / item / arm / f"{repeat}.{stamp()}.events.jsonl"
 
 
 def tests(records: Path, measure: str, item: str, of: tuple[str, int]) -> Path:
@@ -79,8 +84,7 @@ def write(path: Path, held: dict[str, object]) -> None:
 
 def set_aside(records: Path, path: Path, held: dict[str, object]) -> Path:
     """Keep a failed call's record apart from the ones counted, by when it failed."""
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
-    aside = records / "set-aside" / path.relative_to(records).with_suffix(f".{stamp}.json")
+    aside = records / "set-aside" / path.relative_to(records).with_suffix(f".{stamp()}.json")
     write(aside, held)
     return aside
 
