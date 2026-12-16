@@ -623,8 +623,9 @@ impl Stood {
     /// stands on, with the journal's line where his answer is let go.
     ///
     /// Where the record says its thing beside its first, found under
-    /// its id saying the same, else by what it says (its `sum`), since
-    /// a session moved or started again names what it asks anew, else
+    /// its id saying the same, else by what it says (its `sum`, or the
+    /// one it says it had, `sums_alike`), since a session moved or
+    /// started again names what it asks anew, else
     /// under its id saying otherwise, it is kept as that thing
     /// (`beside_of`) and ends as an answer to a first does
     /// (`said_again`): it stands while an answer of his is owed it,
@@ -639,7 +640,7 @@ impl Stood {
         now_ms: i64,
     ) -> (bool, Option<String>) {
         let things = record["also"].as_array().map_or(&[][..], Vec::as_slice);
-        let alike = |thing: &&Value| thing["sum"] == self.record["sum"];
+        let alike = |thing: &&Value| sums_alike(&self.record, thing);
         let named = things.iter().find(|thing| id(thing) == id(&self.record));
         let found = named
             .filter(alike)
