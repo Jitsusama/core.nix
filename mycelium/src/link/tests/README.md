@@ -370,12 +370,12 @@ module:
   this machine's own book of starts started. It is read to that
   session as it would be here, whatever its machine was given, where
   the worker's node names the hold and this machine's node says its
-  book reads it so; a hold the book never started, one started
-  strict and a node that gives no yes are each refused, a node that
-  gives no answer is one to ask again, a quest that keeps its
-  documents home stays kept, and a machine beside this one, or a
-  worker whose name was only said, is never read to so. The words
-  of where the session runs cross from the asking end's node to the
+  book reads it so; a hold the book started strict and a node that
+  gives no yes are each refused, a node that gives no answer is one
+  to ask again, a quest that keeps its documents home stays kept,
+  and a machine beside this one, or a worker whose name was only
+  said, is never read to so. The words of where the session runs
+  cross from the asking end's node to the
   frame. The log says of an ask that named no hold that it named
   none, and of a quest kept home from a session read as here that
   it is; of an id shaped as no quest's and of a machine beside it
