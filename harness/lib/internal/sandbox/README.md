@@ -28,6 +28,11 @@ sandbox its hour-long tokens.
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;
   and empties a pid's temporary folder the first time, once checked.
+- **`folders-pass.ts`**: takes those folders of sessions and processes
+  gone, a bounded pass at a time: one nothing changed in for seven
+  days, that no roster holds, no session on the mesh is named by and
+  no process stands in. It removes through the folder held open, and
+  a machine's first pass only counts.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the

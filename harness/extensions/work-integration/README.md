@@ -2055,6 +2055,26 @@ nothing. So a read that makes those files, as a read-only open of
 a store with neither does, still reads as a write: read such a
 store immutable. The count below reads it the same way.
 
+At the same moments, and under the same look for a call, it passes
+over the strict sandbox's folders (`sweep-sandbox.ts`,
+`lib/internal/sandbox/folders-pass.ts`): each strict session's
+temporary folder and its folder of gcloud's settings, under
+`~/.cache/pi-sandbox`, and the temporary folder of a process with
+no session. One goes once nothing in it changed for seven days, no
+roster holds its session, no session of its name is on the mesh
+and no process stands in it; what that costs is the temporary
+files of a session resumed after a week it changed none of them
+in. The pass removes through the folder held open, since fenced
+commands may write `~/.cache` and could turn a removal by path. A
+machine's first pass takes none and says how many may go and the
+bytes they hold; the pass a day on takes them, two gibibytes or
+two hundred thousand files at most, the longest unchanged first,
+and one that stopped full is taken up an hour on. Its line says
+what it took and counts what stayed, each under why: `sandbox
+folders: took 3, holding 1048576 bytes; left: held by a roster or
+on the mesh 4;` and so on, or `sandbox folders: none taken this
+run:` with the reason.
+
 Then it says two things and removes nothing by them. One is what
 the host engine's folders hold, counted. The other is what each
 bounded pass last took, read from its stamp: the engine's folders
