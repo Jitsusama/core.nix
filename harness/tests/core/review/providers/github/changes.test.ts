@@ -377,3 +377,46 @@ describe("what a node's receptors name a change", () => {
 		).toBeUndefined();
 	});
 });
+
+describe("the change a node's receptors name", () => {
+	const { provider: gh, calls } = provider([]);
+	const of = (unit: string) => gh.changes?.ofUnit?.(unit);
+
+	it("is the pull request of that owner, name and number, said back by the same name", () => {
+		const found = of("changes/github.com/Harbour/skiff/123");
+
+		expect(found).toEqual({
+			provider: "github",
+			repo: { key: "github:Harbour/skiff" },
+			id: "123",
+			label: "Harbour/skiff#123",
+		});
+		expect(found && gh.changes?.unit?.(found)).toBe(
+			"changes/github.com/Harbour/skiff/123",
+		);
+		expect(calls, "read from the name alone").toEqual([]);
+	});
+
+	it("reads a repository whose name opens with a dot", () => {
+		expect(of("changes/github.com/Harbour/.github/4")?.label).toBe(
+			"Harbour/.github#4",
+		);
+	});
+
+	it.each([
+		["another host's", "changes/quay.test/Harbour/skiff/123"],
+		[
+			"one with more after its number",
+			"changes/github.com/Harbour/skiff/123 x",
+		],
+		["one with a line after it", "changes/github.com/Harbour/skiff/123\nx"],
+		["one with a part too many", "changes/github.com/Harbour/skiff/a/123"],
+		["a number that is none", "changes/github.com/Harbour/skiff/0123"],
+		["a name that is a flag", "changes/github.com/--repo/skiff/123"],
+		["a repository that is a folder's dots", "changes/github.com/Harbour/../1"],
+		["a name with a space", "changes/github.com/Harbour/wor ld/123"],
+		["no name at all", ""],
+	])("is nothing for %s", (_what, unit) => {
+		expect(of(unit)).toBeUndefined();
+	});
+});

@@ -2,6 +2,13 @@
 
 What `../tests.rs` keeps apart from itself:
 
+- `act.rs`: an act a session names in its command's place. Asked of
+  the machine that made this one, or through it of a machine no
+  link here reaches, it crosses as the act's name, its machine and
+  the session's address, as a strictly fenced agent's, and is kept
+  in the record of runs by its name. One that names a command too,
+  or no act's name, its own machine, or is asked from a strict hold
+  asks nothing.
 - `maker.rs`: a run asked of the machine that made this one. It is
   asked of that machine as a strictly fenced agent's, for the quest
   its session's presence says, needing that machine and nothing

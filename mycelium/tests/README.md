@@ -13,8 +13,11 @@ reader.
 - `acted.rs`: `mycelium act NAME --on MACHINE` asking its node once
   for the act by its name and its machine alone, writing what the act
   writes and ending as it ended; a refusal said in the node's words
-  and ending 255, never asked again; and a node from before named
-  acts said as that, with nothing run
+  and ending 255, never asked again; a node from before named
+  acts said as that, with nothing run; and, as a worker's process
+  with no node's socket, the act asked of the worker socket by its
+  machine and name alone, a refusal there said once and an older
+  node's as who to tell
 - `another_accounts_node.rs`: the command told a worker socket that
   another account holds, with no node's socket where its realm's
   goes, as a session is where the node on its machine runs as
@@ -198,6 +201,12 @@ reader.
   whether the person is at it, as the file named holds the one word,
   with when the file was last written; and nothing where the file
   isn't there, is no plain file or holds any other word
+- `harness_judged/`: what the cases of `harness_told.rs` judge a real
+  node by, with the cases that hold it: which lines of a node's
+  journal say a reading of its link wasn't done in time, a case that
+  judged nothing run anew until it judges or failed once its runs
+  and its wait are out, and an asking of a node ended where the node
+  doesn't answer, its end of the socket seen to hang up.
 - `harness_told.rs`: a node told where its sessions' harness keeps
   its state, by `--harness-state` or its unit's
   `MYCELIUM_HARNESS_STATE`, saying once in its journal that it takes
@@ -220,12 +229,16 @@ reader.
   reached said as one taken, a measure saying why. The node of each
   such case waits one second of the real clock for its look and one
   for each measure's reading of the link, and a machine too busy
-  for either reds no case and passes none: a node whose look was
-  given no answer is started anew, within the half minute a start
-  has, and a case whose node says a reading wasn't done in time
-  judged nothing, so it is run anew, failing only where every run
-  in half a minute was so; the node's lines of such a reading are
-  counted by no case
+  for either passes no case unjudged: a node whose look was given
+  no answer is started anew, for as long as a start has, and a
+  case, or each part of one that starts more nodes than one, whose
+  node says a reading wasn't done in time judged nothing, so it is
+  run anew, and fails, saying why and from which line it was
+  judged, only where three runs and half a minute judged nothing,
+  which cases of their own hold; the node's lines of such a reading
+  are counted by no case, and a case holds which lines those are;
+  an asking of a node is ended where the node hasn't answered in
+  half a minute, and its case fails with that node's journal
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
@@ -885,14 +898,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
-- `idle_written.rs`: six of the numbers the page of ending an idle
+- `idle_written.rs`: seven of the numbers the page of ending an idle
   cell says a node holds, laid there by hand, each read against the
-  constant the crate names it by (`idle_bounds`): how long a session
-  sits idle before its cells are told, how long from a store's
-  opening another account's lease no copy is kept of reads as work,
-  how long a message is kept, how often the messages are tidied, how
-  many a node holds in memory and how long a tie of talk lives. It is
-  apart from `written.rs`, which is full, and runs where that file
-  does (`mycelium-says-its-pages`)
+  constant the crate names it by (`idle_bounds`): how often a node
+  looks for idle sessions, how long one sits idle before its cells are
+  told, how long from a store's opening another account's lease no
+  copy is kept of reads as work, how long a message is kept, how often
+  the messages are tidied, how many a node holds in memory and how
+  long a tie of talk lives. It is apart from `written.rs`, which is
+  full, and runs where that file does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database
