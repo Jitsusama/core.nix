@@ -100,6 +100,15 @@
  * `sweep.lock.sweeper` from the work state folder hands them back at
  * once. A run by hand rests after no sweep and, where it can stand
  * down, judges past a run's minutes (`sweepMinutes`) to take a backlog.
+ *
+ * Given `--folders` it sweeps nothing and lists instead, on stdout,
+ * every folder where the broker cuts its trees, a line each: its
+ * path, who holds it by kind, spent or why it stays in the last
+ * sweep's words, and its bytes, walked for a minute or the seconds
+ * `--within=` gives (lib/core/work/folders-listed.ts). It takes no
+ * turn at the lock, says nothing of starting here, loads no provider
+ * and changes no tree or record, so it runs beside a sweep and where
+ * a sweeper can't, a Mac among them.
  */
 
 import { readFileSync } from "node:fs";
@@ -128,6 +137,10 @@ import {
 	sweepCallWatch,
 	sweepMinutes,
 } from "../extensions/work-integration/sweep-call.ts";
+import {
+	foldersAsked,
+	listFolders,
+} from "../extensions/work-integration/sweep-folders.ts";
 import {
 	enginePassLine,
 	storeLines,
@@ -691,6 +704,34 @@ function said(error: unknown): string {
 }
 
 /**
+ * The listing `--folders` asks for, written whole to stdout, and the
+ * code to exit with: 2 where the seconds it was given name no time.
+ * The quests' claims are read as a sweep here reads them, and a store
+ * that can't be read is said in the listing's last line.
+ */
+async function foldersOutside(
+	asked: Exclude<ReturnType<typeof foldersAsked>, undefined>,
+): Promise<number> {
+	if (typeof asked === "string") {
+		tell(asked);
+		return 2;
+	}
+	const listed = await listFolders({
+		...asked,
+		claimedBy: async () => {
+			const questsRoot = await questsRootNow();
+			const unseen = whyQuestsUnread(questsRoot);
+			if (unseen !== undefined) throw new Error(unseen);
+			return liveQuestClaims(questsRoot).claimedBy;
+		},
+	});
+	const text = `${[...listed.lines, listed.ending].join("\n")}\n`;
+	// Waited on, since an exit cuts off what a pipe hasn't taken yet.
+	await new Promise<void>((done) => process.stdout.write(text, () => done()));
+	return 0;
+}
+
+/**
  * The code a run exits with: 1 after a sweep that failed or left trees
  * unjudged, or any trouble beside it, so its unit shows it, and 0
  * otherwise. Another sweep holding the lock is no failure, since a
@@ -702,6 +743,8 @@ export function exitCodeOf({ end, troubles }: SweptOutside): number {
 }
 
 if (import.meta.main) {
+	const listing = foldersAsked(process.argv.slice(2));
+	if (listing !== undefined) process.exit(await foldersOutside(listing));
 	// Before any provider module loads, which is all it binds.
 	registerHooks({ resolve: harnessFromHere(dirname(import.meta.dirname)) });
 	// Exits outright, so a handle a provider module left open can't keep

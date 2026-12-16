@@ -1,0 +1,7 @@
+{
+	"name": "FOLDERS_WITHIN_MS",
+	"where": "extensions/work-integration/sweep-folders.ts",
+	"number": 60,
+	"unit": "s",
+	"why": "How long the listing of every folder under the trees walks their sizes where nobody gives it a time: long enough for a few million entries on a quiet disk, and short enough that a session's shell call outlasts it. A folder it doesn't reach keeps its line and says its bytes weren't reached."
+}

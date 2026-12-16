@@ -134,8 +134,29 @@ export function writeKept(
  * why; or, in words, why none of that can be read.
  */
 export function readKept(dir: string): SweepSaid | string {
-	// Not read yet: the cases that hold it come first.
-	return readFileSync === undefined ? dir : "";
+	try {
+		const read: unknown = JSON.parse(
+			readFileSync(join(dir, KEPT_FILE), "utf8"),
+		);
+		const { at, end, kept } = (read ?? {}) as Record<string, unknown>;
+		if (
+			typeof at !== "string" ||
+			typeof end !== "string" ||
+			!Array.isArray(kept)
+		) {
+			return "it isn't a sweep's file of the trees it kept";
+		}
+		const rows = kept.flatMap((row: unknown) => {
+			const { path, why } = (row ?? {}) as Record<string, unknown>;
+			return typeof path === "string" && typeof why === "string"
+				? [{ path, why }]
+				: [];
+		});
+		return { at, end, kept: rows };
+	} catch (error) {
+		// No sweep has run here yet, or its file is torn.
+		return error instanceof Error ? error.message : String(error);
+	}
 }
 
 /** The first trees a lock kept, with its words, or nothing when none. */

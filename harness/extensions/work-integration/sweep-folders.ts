@@ -1,33 +1,87 @@
 /**
- * The listing of every folder where the broker cuts its trees, as a
- * machine stands. Not written yet: the cases that hold it come first.
+ * The listing of every folder where the broker cuts its trees, read
+ * from what this machine holds: the broker's records, the processes
+ * that hold them, the last sweep's file of the trees it kept and
+ * whatever claims its caller reads. `pi-sweep.ts --folders` runs it,
+ * outside every host, and it changes nothing it reads.
  */
 
+import { dirname } from "node:path";
 import {
 	type FoldersListed,
 	foldersListed,
 } from "../../lib/core/work/folders-listed.ts";
+import { createTreeMemory, recallOff } from "../../lib/core/work/memory.ts";
+import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
+import { sweepLockPath } from "./sweep.ts";
+import { readKept } from "./sweep-kept.ts";
 
-/** Whether `args` ask for the listing; never yet. */
+/** The argument that asks the sweeper for the listing in place of a sweep. */
+const FOLDERS_FLAG = "--folders";
+
+/** The argument that says how many seconds the listing's sizes may take. */
+const WITHIN_FLAG = "--within=";
+
+/**
+ * How long the sizes may take where nobody says: a minute, which walks
+ * a few million entries on a quiet disk, and which a session's shell
+ * call outlasts.
+ */
+const FOLDERS_WITHIN_MS = 60 * 1000;
+
+/**
+ * Whether `args` ask for the listing, and for how long its sizes may
+ * run: nothing where they don't, and in words why a time they give
+ * can't be read.
+ */
 export function foldersAsked(
 	args: readonly string[],
 ): { withinMs: number } | string | undefined {
-	return args.length < 0 ? "" : undefined;
+	if (!args.includes(FOLDERS_FLAG)) return undefined;
+	const within = args.find((one) => one.startsWith(WITHIN_FLAG));
+	if (within === undefined) return { withinMs: FOLDERS_WITHIN_MS };
+	const seconds = Number(within.slice(WITHIN_FLAG.length));
+	if (!Number.isFinite(seconds) || seconds <= 0) {
+		return `${within} names no time: give the seconds its sizes may take, as ${WITHIN_FLAG}300`;
+	}
+	return { withinMs: seconds * 1000 };
 }
 
-/** List every folder under the trees; nothing yet. */
+/** What a reading that threw said, in a line. */
+function whyNot(error: unknown): string {
+	return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * List every folder under the trees as this machine stands, its sizes
+ * walked for `withinMs`. The records are read with none dropped, as
+ * the broker's own recall drops one whose tree is gone, and the
+ * holders seen running are asked of that reading. `claimedBy` gives
+ * the quests that list each claimed tree, and throws why where it
+ * can't. A size is an upper bound on a Mac, whose disk clones files.
+ */
 export async function listFolders(asked: {
 	withinMs: number;
 	claimedBy: () => Promise<ReadonlyMap<string, readonly string[]>>;
 	platform?: NodeJS.Platform;
 }): Promise<FoldersListed> {
+	const dir = treeRecordDir();
+	const records = await recallOff(dir).catch(whyNot);
+	const held =
+		typeof records === "string"
+			? records
+			: await createTreeMemory(dir)
+					.heldNow(undefined, undefined, records)
+					.catch(whyNot);
+	const paths = (trees: typeof held) =>
+		typeof trees === "string" ? trees : trees.map((tree) => tree.path);
 	return foldersListed({
-		dir: "",
-		recorded: [],
-		held: [],
-		claimedBy: new Map(),
-		said: "",
-		cloned: false,
+		dir: cutTreeDir(),
+		recorded: paths(records),
+		held: paths(held),
+		claimedBy: await asked.claimedBy().catch(whyNot),
+		said: readKept(dirname(sweepLockPath())),
+		cloned: (asked.platform ?? process.platform) === "darwin",
 		withinMs: asked.withinMs,
 	});
 }
