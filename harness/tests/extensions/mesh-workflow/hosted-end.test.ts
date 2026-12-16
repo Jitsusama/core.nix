@@ -182,7 +182,12 @@ it("ends no other session, marked above it or not, and says how that one ends", 
 	const presences = createPresences(join(hosted.paths.mesh, "presence"));
 	const bravo = presences.of("bravo-BBBBBBBB");
 	if (!bravo) throw new Error("bravo did not publish");
-	presences.publish({ ...bravo, owner: host.owner, orchestratedBy: "ORCHST" });
+	// As an older harness wrote it, naming a session above.
+	presences.publish({
+		...bravo,
+		owner: host.owner,
+		orchestratedBy: "ORCHST",
+	} as typeof bravo);
 	const messages = join(hosted.paths.mesh, "messages");
 	const written = () =>
 		existsSync(messages) ? readdirSync(messages, { recursive: true }) : [];

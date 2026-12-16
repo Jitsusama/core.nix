@@ -52,7 +52,6 @@ import {
 import {
 	type Orchestration,
 	orchestrationOf,
-	windowWorkspaceOf,
 } from "../internal/quest/fields/orchestration.ts";
 import { type Served, servedFrom } from "../internal/quest/fields/serves.ts";
 import {
@@ -295,7 +294,7 @@ export interface Presence extends Roles, Spoke, CarriesOn, Run {
 	 * driver knows, and from an older presence.
 	 */
 	readonly terminal?: TerminalSessionHandle;
-	/** Its window's niri workspace, by name (windowWorkspaceOf). */
+	/** Its window's niri workspace, by name: its own hypha's address. */
 	readonly workspace?: string;
 	/**
 	 * The machine it runs on, when that is another one: a mycelium node
@@ -746,7 +745,8 @@ export function workOf(
 			repositories,
 		}),
 		orchestration,
-		workspace: questAddress(windowWorkspaceOf(quest, read) ?? quest),
+		// Its own hypha's, whatever mark a hypha above still carries.
+		workspace: questAddress(quest),
 		// A quest sealed is done with, its folder left or not, so shares none.
 		...(isSealedStatus(parsed.frontMatter.status)
 			? {}

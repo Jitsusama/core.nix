@@ -59,12 +59,7 @@ import {
 } from "../../lib/subagent/events.ts";
 import { dropEmptyMessages } from "../../lib/ui/no-empty-messages.ts";
 import { SETTLING, type Settling } from "./acts.ts";
-import {
-	advisory,
-	MESH_ADVISORY,
-	markedAbove,
-	personsPath,
-} from "./delivery.ts";
+import { advisory, MESH_ADVISORY, personsPath } from "./delivery.ts";
 import { holdSessionLog } from "./held-log.ts";
 import { hearAgainSaid } from "./peer/again.ts";
 import { onBus } from "./peer/bus.ts";
@@ -175,11 +170,7 @@ export function meshWorkflow(
 		registerStandingContext(pi, MESH_ADVISORY, () =>
 			m.peer === undefined
 				? null
-				: advisory(
-						markedAbove(m.peer),
-						personsPath(m.peer),
-						workerSocket(env) !== undefined,
-					),
+				: advisory(personsPath(m.peer), workerSocket(env) !== undefined),
 		);
 		const handing = createHanding(m);
 		const waits = createWaits(m);

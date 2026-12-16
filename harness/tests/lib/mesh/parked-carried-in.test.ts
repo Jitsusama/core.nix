@@ -133,10 +133,8 @@ describe("waking a parked peer for a message carried in", () => {
 		expect(judged(new Date().toISOString())).toEqual(["s-parked"]);
 	});
 
-	it("wakes it for a finding from a session it leads on another machine", () => {
-		// Who leads the sender is read from every presence, never from
-		// the parked ones alone, which a sender elsewhere is never among.
-		const led: Presence = { ...elsewhere, orchestratedBy: "85PKB2" };
+	it("lets a finding from another machine wait, though an old presence names it as the sender's orchestrator", () => {
+		const led = { ...elsewhere, orchestratedBy: "85PKB2" } as Presence;
 		const woken = wakeForCarriedIn(
 			message({ intent: "finding" }),
 			[parked],
@@ -146,7 +144,7 @@ describe("waking a parked peer for a message carried in", () => {
 			() => undefined,
 			unread,
 		);
-		expect(woken).toEqual(["s-parked"]);
+		expect(woken).toEqual([]);
 	});
 
 	it("lets an fyi from another machine wait, as its sender's would", () => {

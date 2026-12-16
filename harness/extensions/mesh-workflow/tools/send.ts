@@ -56,10 +56,6 @@ import {
 } from "../../../lib/mesh/thread.ts";
 import { senderOf, stampedAt } from "../../../lib/mesh/transport.ts";
 import { doneAlreadyRefusal } from "../../../lib/orchestration/done-acts.ts";
-import {
-	limitSaid,
-	unaskedLimit,
-} from "../../../lib/orchestration/unasked-limits.ts";
 import { handsRefusal } from "../joels-hands.ts";
 import { questionAsk } from "./ask.ts";
 import {
@@ -455,14 +451,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		self,
 		ownReplaced,
 	);
-	// An orchestrator's question to its sessions says whose limit it puts
-	// on a verdict (lib/orchestration/unasked-limits.ts). An unsourced one
-	// is said to its sender and the question goes: refused whole, one
-	// carrying the person's own rule cost a turn he watched.
-	const limits =
-		at.peer.orchestrates !== undefined && intent.intent === "question"
-			? unaskedLimit(params.text)
-			: undefined;
 	// Work put off to a day or an hour is said to its sender the same
 	// way, and the message goes (lib/mesh/put-off.ts). A line the person
 	// typed is never read, since its dates are his, nor is the message
@@ -553,7 +541,6 @@ export async function send(here: Local, params: SendParams): Promise<Answer> {
 		intent.why ?? "",
 	].filter(Boolean);
 	const notes: string[] = [
-		...(limits === undefined ? [] : [`It ${limitSaid(limits, "sent")}`]),
 		...(put === undefined ? [] : [`It ${putOffSaid(put)}`]),
 		...(needed.note ? [needed.note] : []),
 		...(said.length > 0

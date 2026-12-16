@@ -68,7 +68,7 @@ export interface Seat {
 	readonly started: boolean;
 	/** Whether a person has written in it. */
 	readonly driven: boolean;
-	/** Whether it heads an orchestration, or is the person's steward. */
+	/** Whether it is the person's steward. */
 	readonly asked: boolean;
 }
 

@@ -1,7 +1,7 @@
 # Quiet
 
 Attention decides what the model reads; quiet decides only what
-the person sees. An orchestrator hears every peer's landings and
+the person sees. A session many peers write to hears their landings and
 cards, a line each on its screen, and the person talking to it
 reads his own conversation between them. `/mesh quiet` (or
 `/mesh quiet on`, `/mesh quiet off`) keeps a delivery off the

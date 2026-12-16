@@ -58,14 +58,14 @@ export function unorchestrate(
 	});
 	if (!outcome.ok) return refuse(outcome.guidance);
 	if (!changed) {
-		return ok(`${target.questId} does not orchestrate; nothing to clear.`);
+		return ok(`${target.questId} carries no mark; nothing to clear.`);
 	}
 	appendJourneyByPath(
 		target.questDir,
-		"No longer orchestrating: the quests below it answer to the next orchestrator above, if any.",
+		"Its orchestrator mark is cleared. Nothing reads one: no session answers to one above it.",
 	);
 	return ok(
-		`${target.questId} no longer orchestrates. The quests below it answer to the next orchestrator above it, if any, once their presence is next published.`,
+		`${target.questId} carries no mark now. Nothing changes for the hyphae below it: no session answers to one above it, and none read the mark.`,
 	);
 }
 

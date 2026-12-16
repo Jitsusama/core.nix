@@ -43,8 +43,7 @@ const standing: Standing = {
 
 /**
  * The receiver standing every way that changes what a message gets:
- * idle or busy, whatever it judged, answered, asked, asked of each, and
- * with the sender as its orchestrator or not.
+ * idle or busy, whatever it judged, answered, asked and asked of each.
  */
 function everyStanding(): Standing[] {
 	const flags = [false, true];
@@ -53,17 +52,14 @@ function everyStanding(): Standing[] {
 		concerns.flatMap((concern) =>
 			flags.flatMap((answers) =>
 				flags.flatMap((asked) =>
-					flags.flatMap((askedEach) =>
-						flags.map((orchestrated) => ({
-							...standing,
-							idle,
-							concern,
-							answers,
-							asked,
-							askedEach,
-							orchestrator: orchestrated ? ["2HN63P"] : undefined,
-						})),
-					),
+					flags.map((askedEach) => ({
+						...standing,
+						idle,
+						concern,
+						answers,
+						asked,
+						askedEach,
+					})),
 				),
 			),
 		),
@@ -71,75 +67,34 @@ function everyStanding(): Standing[] {
 }
 
 describe("attention", () => {
-	it("glances at an fyi restating what its sender's presence says it landed", () => {
-		const sent = message({ to: ["5GV2AH"] });
-		const idle = { ...standing, idle: true, concern: "receiver" as const };
+	// Until 16 December a pivot from the session a mark named above this
+	// one took a turn, steered into a run under way, and that session
+	// acted, idle, on what the sessions it led found. No session answers
+	// to another: a pivot an older harness still sends is its sender's
+	// news, and news from any peer waits for the next turn.
+	it("reads a pivot as a peer's news, however it stands, unless it answers what this peer asked", () => {
+		const pivot = message({ intent: "pivot", to: ["@5GV2AH"] });
+		const unasked = everyStanding().filter((at) => !at.asked);
 
-		expect(attend(sent, { ...idle, restates: true })).toMatchObject({
-			attention: "glance",
-			why: "status its sender's presence already carries",
-		});
-		expect(attend(sent, idle).attention).toBe("note");
+		expect(unasked).toHaveLength(32);
+		for (const at of unasked) {
+			expect(attend(pivot, at), JSON.stringify(at)).toEqual({
+				attention: "note",
+				why: "a pivot an older harness sent, read as a peer's news",
+			});
+		}
 	});
 
-	it("still hears a restating fyi that answers it, and anything not an fyi", () => {
-		const restating = { ...standing, restates: true };
+	it("starts no turn, idle, for a finding or news a peer sent to it", () => {
+		const idle = { ...standing, idle: true };
 
-		expect(attend(message(), { ...restating, answers: true }).attention).toBe(
-			"note",
-		);
-		const finding = message({ intent: "finding" });
-		const idle = { ...standing, idle: true, concern: "receiver" as const };
-		expect(attend(finding, { ...idle, restates: true })).toEqual(
-			attend(finding, idle),
-		);
-		expect(attend(finding, idle).attention).toBe("note");
-	});
-
-	it("acts, idle, on what a session it leads finds or lands, landing named or not", () => {
-		const idle = { ...standing, idle: true, led: true };
-		const finding = message({ intent: "finding", to: ["@5GV2AH"] });
-		const landed = message({ to: ["@5GV2AH"], text: "#920 is merged" });
-
-		expect(attend(finding, idle)).toEqual({
-			attention: "act",
-			why: "a finding from a session it leads",
-		});
-		expect(attend(landed, { ...idle, restates: true })).toEqual({
-			attention: "act",
-			why: "news from a session it leads",
-			put: true,
-		});
-	});
-
-	it("notes, idle, a led session's fyi only answering what it sent, landings aside", () => {
-		const idle = { ...standing, idle: true, led: true, answers: true };
-		const done = message({ to: ["@5GV2AH"], text: "pivot taken, carrying on" });
-
-		expect(attend(done, idle)).toEqual({
-			attention: "note",
-			why: "answering this peer",
-			put: true,
-		});
-		expect(attend(done, { ...idle, restates: true }).attention).toBe("act");
 		expect(
 			attend(message({ intent: "finding", to: ["@5GV2AH"] }), idle).attention,
-		).toBe("act");
-		expect(attend(done, { ...idle, asked: true }).attention).toBe("turn");
-	});
-
-	it("leaves a led session's news to the run under way, or to a group's readers", () => {
-		const led = { ...standing, led: true };
-		const finding = message({ intent: "finding", to: ["@5GV2AH"] });
-
-		expect(attend(finding, led).attention).toBe("note");
+		).toBe("note");
 		expect(
-			attend(message({ intent: "finding" }), { ...led, idle: true }).attention,
-		).not.toBe("act");
-		expect(
-			attend(message(), { ...led, restates: true }).attention,
-			"what its presence says, sent to a group",
-		).toBe("glance");
+			attend(message({ to: ["@5GV2AH"], text: "#920 is merged" }), idle)
+				.attention,
+		).toBe("note");
 	});
 
 	// 5 December: lists two hubs sent to a seat by its address reached it
@@ -148,10 +103,6 @@ describe("attention", () => {
 		const put = message({ to: ["@5GV2AH", "@WCJQSG"] });
 		const sent = Date.parse(put.at);
 
-		expect(
-			attend(put, { ...standing, led: true, restates: true }).attention,
-			"a led session's status goes by address, and stays one line",
-		).toBe("glance");
 		expect(
 			attend(put, { ...standing, now: sent + FYI_MS + 1 }),
 			"past its hour",
@@ -164,7 +115,6 @@ describe("attention", () => {
 			attend(put, {
 				...standing,
 				idle: true,
-				led: true,
 				now: sent + FYI_MS + 1,
 			}).attention,
 			"and, past its hour, starts nothing",
@@ -362,7 +312,7 @@ describe("attention", () => {
 				),
 		);
 
-		expect(standings).toHaveLength(128);
+		expect(standings).toHaveLength(64);
 		expect(uncapped).toEqual([]);
 	});
 
@@ -485,12 +435,6 @@ describe("a peer resting blocked on the sender", () => {
 		});
 	});
 
-	it("takes a turn for news sent to it, though its sender's presence says it", () => {
-		expect(
-			attend(message({ to: ["@5GV2AH"] }), { ...blocked, restates: true }),
-		).toEqual({ ...wakes, put: true });
-	});
-
 	it("glances at news to a group that answers nothing, as another's", () => {
 		expect(attend(message(), blocked)).toEqual({
 			attention: "glance",
@@ -531,63 +475,6 @@ describe("a peer resting blocked on the sender", () => {
 				why: "sent to this peer",
 				addressed: true,
 			});
-		}
-	});
-
-	it("keeps an orchestrator's pivot acks as notes, from the sessions it leads", () => {
-		const ack = message({ to: ["@5GV2AH"], re: "0-5GV2AH-1-pivot" });
-		const led = { ...blocked, led: true, answers: true };
-		expect(attend(ack, led).attention).toBe("note");
-		expect(
-			attend(message({ to: ["@5GV2AH"] }), { ...led, answers: false })
-				.attention,
-		).toBe("act");
-	});
-
-	it("wakes an orchestrator for a question re its pivot, never for news re it", () => {
-		// A session takes a pivot up unanswered and asks its orchestrator a
-		// question re the pivot only when it can't. News answering a pivot is
-		// an old session's ack, so it waits for the next turn however it was
-		// sent, and a burst of them wakes nobody.
-		const led = { ...blocked, led: true, answers: true };
-		const news = [
-			["#quest/5gv2ah", "fyi"],
-			["@5GV2AH", "fyi"],
-			["#quest/5gv2ah", "finding"],
-		] as const;
-		for (const [to, intent] of news) {
-			expect(
-				attend(message({ to: [to], re: "0-5GV2AH-1-pivot", intent }), led)
-					.attention,
-				`${intent} to ${to}`,
-			).toBe("note");
-		}
-		const asked = message({
-			to: ["#quest/5gv2ah"],
-			re: "0-5GV2AH-1-pivot",
-			intent: "question",
-		});
-		expect(attend(asked, led)).toEqual({
-			attention: "turn",
-			why: "answering this peer",
-		});
-		// To a group, a busy orchestrator's run reads it at its next step
-		// (#2315's stack round, F3).
-		expect(attend(asked, { ...led, idle: false })).toEqual({
-			attention: "note",
-			why: "answering this peer",
-		});
-		// Sent to its address, it is put to the peer: steered into a run
-		// under way, as a hold re the pivot is.
-		for (const intent of ["question", "hold"] as const) {
-			const put = message({ to: ["@5GV2AH"], re: "0-5GV2AH-1-pivot", intent });
-			for (const idle of [true, false]) {
-				expect(attend(put, { ...led, idle })).toEqual({
-					attention: "turn",
-					why: "answering this peer",
-					addressed: true,
-				});
-			}
 		}
 	});
 
@@ -656,15 +543,14 @@ describe("a classifier's concern", () => {
 
 /**
  * A peer whose quest hears only what is put to it, as Joel's router
- * does: it is in its orchestration's group by lineage, and every other
+ * does: it is in its hypha's group by lineage, and every other
  * session's landings there would otherwise sit in its context and be
  * read again with each line he says.
  */
 describe("a peer that hears only what is put to it", () => {
 	const ROUTER = ["8GYNJ6", "E9DE8111"];
-	const ORCHESTRATOR = "WCJQSG";
-	// The group that address once headed, which a session on an older
-	// install is still in.
+	// The group a marked hypha's address once headed, which a session on
+	// an older install is still in.
 	const ITS_GROUP = "#orchestration/wcjqsg";
 	const news = (over: Partial<Message> = {}): Message =>
 		message({
@@ -686,7 +572,6 @@ describe("a peer that hears only what is put to it", () => {
 			...(hears ? { hears } : {}),
 		},
 		idle: true,
-		orchestrator: [ORCHESTRATOR],
 		...over,
 	});
 	/** What each message gets from a peer standing so. */
@@ -723,7 +608,7 @@ describe("a peer that hears only what is put to it", () => {
 		]);
 	});
 
-	it("still hears what is put to it, answers it, holds or pivots it", () => {
+	it("still hears what is put to it, answers it or holds", () => {
 		expect(
 			heard("addressed", [
 				[{ to: ["@8GYNJ6"], intent: "question" }],
@@ -731,10 +616,9 @@ describe("a peer that hears only what is put to it", () => {
 				[{}, { answers: true }],
 				[{}, { asked: true }],
 				[{ intent: "hold" }],
-				[{ intent: "pivot", from: ORCHESTRATOR }],
 				[{ text: "8GYNJ6: where did that line go?" }],
 			]),
-			"a turn, a note, a note, a turn, a note, a turn, a note",
-		).toEqual(["turn", "note", "note", "turn", "note", "turn", "note"]);
+			"a turn, a note, a note, a turn, a note, a note",
+		).toEqual(["turn", "note", "note", "turn", "note", "note"]);
 	});
 });

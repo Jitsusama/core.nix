@@ -24,18 +24,10 @@ and its groups.
   carried.
 - **Act:** a note that starts a turn once the mesh settles,
   for an idle peer: a question put to it, or to a group it
-  is in under a hold that went there, and
-  for an orchestrator a finding or fyi sent to it by a session
-  it leads, since passing those on to the person is its work
-  (on 2026-11-07 three orchestrators sat on theirs until they
-  parked). Any other fyi that only answers what the
-  orchestrator sent is a note for its next turn, unless it
-  names a landing or the orchestrator is parked: on
-  2026-11-17, 532 of 1,097 such fyis to four orchestrators were
-  answers, 322 of them a pivot taken up. Sessions now take a
-  pivot up unanswered, since `mesh_read` shows who has it, and
-  one that can't asks its orchestrator a question re the pivot,
-  which takes a turn as any question answering it does. It
+  is in under a hold that went there. Until 2026-12-16 a
+  session a mark named as orchestrator also acted on a finding
+  or fyi from a session it led; no session leads another now,
+  so those wait for its next turn as any peer's do. It
   waits 30 seconds and up to 30 more, the extra different for
   each session so peers hearing one message do not start at
   once, and what arrives meanwhile goes in the same turn. A
@@ -59,8 +51,7 @@ and its groups.
   came as an fyi with no thread. Each run that ends blocked is
   woken so once, under the hourly cap on one sender's news, which
   slows two cells blocked on each other to ten wakes an hour each
-  way without ending their exchange, and an orchestrator's pivot
-  acks stay notes. A
+  way without ending their exchange. A
   busy peer has it steered into the run under way, read after the
   current tool, since a note waits for the model's current call
   to end, and when that call was the run's last, it waited for
@@ -74,8 +65,9 @@ and its groups.
   hold still reaches a group, where the hold went, and each
   peer it parked answers.
 
-Short of an orchestrator's own sessions, an fyi or a finding
-never starts a turn, nor does a hold that
+An fyi or a finding never starts a turn, nor does a pivot,
+which only a session on an older harness still sends and
+which reads as its sender's news, nor does a hold that
 wasn't put to this peer; none asks an idle peer to do anything
 now, so each waits in the session and is read with whatever
 turn comes next, the person's or another message's. A finding
@@ -89,16 +81,15 @@ noted, since it rides the first prompt.
 A quest marked `hears: addressed` (set with the quest tool's
 `config`, `ref` `hears=addressed`, and cleared with `hears=all`)
 hears in full only what is put to its sessions: what is sent to
-their address, answers them, names them, holds, or is their own
-orchestrator's pivot. Everything else, group fyis, findings and
+their address, answers them, names them or holds. Everything else, group fyis, findings and
 questions included, is a glance, and the classifier isn't asked.
 So a finding about its own work reaches it in full only when it
 is sent to it or names its address; one sent to a group about
 what it owns, without naming it, is a glance. `config` with only
 the quest's `id` says how it hears, naming a value written by hand
-that it can't read. It is for Joel's router (QEST-20261112-8GYNJ6), which is in an
-orchestration by lineage: in the six hours to 02:45 on 12 November,
-93 messages and 65k characters went to that orchestration's group,
+that it can't read. It is for Joel's router (QEST-20261112-8GYNJ6), which is in a
+group by lineage: in the six hours to 02:45 on 12 November,
+93 messages and 65k characters went to that group,
 and each would sit in its context to be read again with every line
 he says. It is set on the quest rather than by environment, so it
 holds through restarts and respawns.
@@ -119,9 +110,8 @@ most handed over so; the next is a glance. On 5 December lists two
 hubs sent to a seat by address reached it as a line each under
 "other peers' own work", and sat unread until they were sent
 again as questions. Words the peer was handed already, a sender
-it stopped, a receptor's signal, one of a longer list of
-addresses and status an orchestrator reads in its sender's
-presence are still a glance, and the digest sets those apart
+it stopped, a receptor's signal and one of a longer list of
+addresses are still a glance, and the digest sets those apart
 under "sent to you by address". A
 message from before today says the date it was sent beside
 the time. A withdrawal is noted by every peer that

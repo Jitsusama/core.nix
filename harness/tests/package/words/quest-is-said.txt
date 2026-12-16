@@ -52,7 +52,6 @@ extensions/quest-workflow/guard.ts 5
 extensions/quest-workflow/launched-spawn.ts 3
 extensions/quest-workflow/lifecycle.ts 3
 extensions/quest-workflow/lookup.ts 1
-extensions/quest-workflow/orchestration/claim.ts 4
 extensions/quest-workflow/orchestration/standing-rules.ts 6
 extensions/quest-workflow/peers.ts 1
 extensions/quest-workflow/record-watch.ts 3

@@ -20,8 +20,7 @@ afford, so no sender and no conversation wears it out:
   since a note read mid-run costs as much reading as a turn.
   An fyi its sender put to this peer by address is handed
   over in full all the same, up to thirty in the hour, and
-  starts no turn: it wakes no peer blocked on its sender and
-  no idle orchestrator.
+  starts no turn: it wakes no peer blocked on its sender.
 - **Room:** once an hour has handed a peer 15 messages it had
   not asked for, an fyi that bears on nothing it holds is a
   glance until the hour ends. Every other limit here is on one

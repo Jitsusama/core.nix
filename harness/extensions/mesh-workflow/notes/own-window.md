@@ -20,8 +20,7 @@ All of these, judged each time a message is handed over:
   rolled over holds none of its first words, so the mesh carries
   across each roll whether a start opened it, and a rolled log
   that says neither is taken as a start's;
-- it neither orchestrates nor is the person's steward, since those
-  exist to be asked.
+- it is not the person's steward, which exists to be asked.
 
 ## What Happens There
 
@@ -44,8 +43,7 @@ is told at once, by address, that it starts no turn there and
 where to send it for an answer now: `to: person`, naming the steward
 that presence names unless that is the sender itself. A
 sender answering a question that window asked is told nothing,
-since that starts its turn; nor is one whose window says it
-orchestrates.
+since that starts its turn.
 
 ## What Is Left As It Was
 
