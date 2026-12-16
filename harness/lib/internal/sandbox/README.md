@@ -19,6 +19,8 @@ sandbox its hour-long tokens.
   runs under it.
 - **`strict-rules.ts`**: what the strict profile lets a command reach,
   as landrun's rules, and how far pi's own file tools reach under it.
+  Of pi's state it reads the day's counts alone
+  (`../counts-folder.ts`).
 - **`sandbox-folders.ts`**: makes the strict profile's own folders
   before a command, refusing one that is a link, not a folder or
   another account's, since its next command is granted write there;

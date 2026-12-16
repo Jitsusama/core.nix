@@ -174,6 +174,38 @@ impl Here {
         Ok(Gained::Anew(stretch))
     }
 
+    /// The entry `id` as a log of the talk holds it, with all a
+    /// tool printed in it: looked for from each log's end back,
+    /// in the session's newest log and then in those the walk
+    /// went back through. What it follows is as its line says.
+    ///
+    /// # Errors
+    ///
+    /// A log couldn't be read, or none of them holds the entry.
+    pub fn whole(&self, id: &str) -> io::Result<Entry> {
+        let named = format!("\"id\":\"{id}\"");
+        // The first walked is the newest, or the log the walk is
+        // in where it has gone back through none.
+        for log in self.walked.iter().chain([&self.log]) {
+            let mut to = wrote::opened(log)?.metadata()?.len();
+            while to > 0 {
+                let (from, lines) = lines(log, to, self.piece)?;
+                let lines = lines.split(|byte| *byte == b'\n');
+                let held = lines
+                    .map(String::from_utf8_lossy)
+                    .filter(|line| line.contains(&named))
+                    .filter_map(|line| Entry::of(&line, None))
+                    .find(|entry| entry.id == id);
+                if let Some(entry) = held {
+                    return Ok(entry);
+                }
+                to = from;
+            }
+        }
+        let unheld = format!("no log of the session here holds the entry {id}");
+        Err(io::Error::other(unheld))
+    }
+
     /// What there is of the talk before the oldest entry given.
     fn before(&self) -> Before {
         // An entry owed that no log here holds, or none that is
@@ -216,7 +248,8 @@ impl Here {
     fn walk(&mut self, from: u64, lines: &[u8]) -> (Option<String>, Vec<Entry>) {
         self.to = from;
         let lines = lines.split(|byte| *byte == b'\n');
-        self.branch.walk(lines.map(String::from_utf8_lossy))
+        self.branch
+            .walk(lines.map(String::from_utf8_lossy), Entry::of)
     }
 }
 
@@ -254,11 +287,13 @@ fn lines(path: &Path, to: u64, piece: u64) -> io::Result<(u64, Vec<u8>)> {
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::sync::mpsc;
+    use std::time::Duration;
 
     use serde_json::{Value, json};
 
     use super::*;
-    use crate::record::talk::Part;
+    use crate::record::talk::{Came, PRINT, Part, Printed, Said, Talk, Why};
     use crate::wrote::{Folder, add, replied, typed};
 
     const LOG: &str = "--src--/2026-12-09T10-00-00-000Z_s1.jsonl";
@@ -358,6 +393,8 @@ mod tests {
         // A whole log in one piece is the whole talk at once.
         let (_, whole) = Here::of(&folder.0, "s1").expect("the log is read");
         assert_eq!(ids(&whole), (vec!["e1", "e2", "e4"], Before::Nothing));
+        let short = |entry: &Entry| entry.came != Came::Whole;
+        assert!(!whole.entries.iter().any(short), "each as its log holds it");
         let none = Here::of(&folder.0, "s2").map(|(_, stretch)| stretch);
         let none = none.map_err(|why| why.kind());
         assert_eq!(none, Err(io::ErrorKind::NotFound), "no log of it here");
@@ -522,6 +559,113 @@ mod tests {
         let (ids, before) = all(&format!("f{}", wrote::ROLLED + 1));
         assert_eq!(before, Before::Missing, "a tenth log back");
         assert_eq!(ids.split(' ').count(), wrote::ROLLED + 2, "those followed");
+    }
+
+    #[test]
+    fn an_entry_is_given_whole_from_whichever_log_of_the_talk_holds_it() {
+        let folder = Folder::of("talk-here-one");
+        let log = |day: u8, session: &str| {
+            format!("--src--/2026-12-{day:02}T10-00-00-000Z_{session}.jsonl")
+        };
+        // What a tool printed, as the entry `id` said after `follows`.
+        let printed = |id: &str, follows: &str| {
+            let said = json!({"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+                "content": [{"type": "text", "text": words(id)}]});
+            json!({"type": "message", "id": id, "parentId": follows, "message": said})
+        };
+        let at = |named: &str| folder.0.join(named).to_string_lossy().into_owned();
+        let said = |id: &str| typed(id, &words(id));
+        let (first, second, third) = (log(8, "s1"), log(9, "s2"), log(10, "s3"));
+        let mut began = said("e1");
+        began["parentId"] = Value::Null;
+        let path = folder.log(&first, None, &[began]);
+        add(&path, &[printed("e2", "e1"), after("e2", "e3")]);
+        let path = rolled_over(&folder, &second, &at(&first), &[said("e3")]);
+        // An entry written after it that names its id in what it
+        // holds is another entry.
+        let names = json!({"type": "custom", "id": "k1", "parentId": "e4",
+            "data": {"id": "e4"}});
+        add(&path, &[printed("e4", "re3"), names, after("k1", "e5")]);
+        let path = rolled_over(&folder, &third, &at(&second), &[said("e5")]);
+        add(&path, &[printed("e6", "re5"), after("e6", "e7")]);
+        let (mut here, _) = read(&folder, "s3");
+        let whole = |here: &Here, id: &str| here.whole(id).map(|entry| entry.parts);
+        let all = |id: &str| {
+            let (tool, call) = ("bash".to_owned(), "c1".to_owned());
+            let (failed, printed) = (false, Printed::Whole(words(id)));
+            vec![Part::Result {
+                tool,
+                call,
+                failed,
+                printed,
+            }]
+        };
+        let found = whole(&here, "e6").ok();
+        assert_eq!(found, Some(all("e6")), "in a piece further back");
+        while earlier(&mut here).before == Before::More {}
+        let found = whole(&here, "e4").ok();
+        assert_eq!(found, Some(all("e4")), "in a log it rolled over from");
+        let found = whole(&here, "e2").ok();
+        assert_eq!(found, Some(all("e2")), "in the log before that one");
+        let follows = here.whole("e2").ok().and_then(|entry| entry.follows);
+        assert_eq!(follows.as_deref(), Some("e1"), "what it follows there");
+        let unheld = whole(&here, "e9").expect_err("no log holds it");
+        let none = "no log of the session here holds the entry e9";
+        assert_eq!(unheld.to_string(), none, "an entry none of them holds");
+    }
+
+    #[test]
+    fn an_entry_asked_for_whole_is_said_by_a_talk_s_read_or_why_it_is_not() {
+        let folder = Folder::of("talk-here-one-read");
+        // A tool that printed a byte more than an entry holds.
+        let print = "a".repeat(PRINT + 1);
+        let long = json!({"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+            "content": [{"type": "text", "text": print}]});
+        let long = json!({"type": "message", "id": "e2", "parentId": "e1", "message": long});
+        folder.log(LOG, None, &[typed("e1", "One"), long]);
+        // Asked as it starts, so each ask is met as its talk is
+        // first read or found to have no log.
+        let read = |session: &str, ids: &[&str]| {
+            let (says, said) = mpsc::channel();
+            let heard = move |said| says.send(said).expect("the case hears its talk");
+            let talk = Talk::here(folder.0.clone(), session.to_owned(), heard);
+            for id in ids {
+                talk.whole(id);
+            }
+            let next = move || said.recv_timeout(Duration::from_secs(10));
+            (talk, next)
+        };
+        let (_talk, next) = read("s1", &["e1", "e9", "e2"]);
+        let newest = next().expect("the talk says a thing");
+        assert!(matches!(newest, Said::Newest(_)), "its newest: {newest:?}");
+        let Ok(Said::Whole(entry)) = next() else {
+            panic!("an entry its log holds is said whole");
+        };
+        assert_eq!(entry.id, "e1", "the entry asked for");
+        assert_eq!(entry.parts, [Part::Person("One".to_owned())], "all of it");
+        let unheld = "no log of the session here holds the entry e9".to_owned();
+        let (id, why) = ("e9".to_owned(), Why::Unread(unheld));
+        let withheld = Said::Withheld { id, why };
+        assert_eq!(next().ok(), Some(withheld), "one it doesn't hold");
+        let Ok(Said::Whole(mut entry)) = next() else {
+            panic!("an entry longer than one is held to is still said");
+        };
+        let Some(Part::Result { printed, .. }) = entry.parts.pop() else {
+            panic!("what the tool printed is its one part");
+        };
+        let (held, more) = ("a".repeat(PRINT), 1);
+        assert_eq!(
+            printed,
+            Printed::Cut { held, more },
+            "held as far as one is"
+        );
+        // A talk that isn't read gives none, and says why not.
+        let (_talk, next) = read("s2", &["e1"]);
+        let stopped = Said::Stopped(Why::Absent);
+        assert_eq!(next().ok(), Some(stopped), "a session with no log");
+        let (id, why) = ("e1".to_owned(), Why::Absent);
+        let withheld = Said::Withheld { id, why };
+        assert_eq!(next().ok(), Some(withheld), "an entry of no talk read");
     }
 
     #[test]

@@ -356,7 +356,8 @@ impl Read {
                 Some(stretch.before)
             }
             Said::Earlier(stretch) => Some(stretch.before),
-            Said::Gained(_) => None,
+            // A page asks for no entry whole, and hears of none.
+            Said::Gained(_) | Said::Whole(_) | Said::Withheld { .. } => None,
             Said::Resumed => {
                 self.stopped = None;
                 None

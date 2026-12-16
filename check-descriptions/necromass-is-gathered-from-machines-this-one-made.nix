@@ -10,7 +10,9 @@
   parked and an unsettled session alone, takes none where a session moved from, though one
   carried from this machine ended where it went, judging another machine's word of a move
   each pass, says a later log's carrying on beside it as a septum, gets past a machine out of
-  reach and a log one fails to answer for, has eight logs read in a pass unless told,
+  reach and a log one fails to answer for, leaves a run that answered to end by itself, reads
+  no answer past its time though what its run started holds it open,
+  has eight logs read in a pass unless told,
   reads what a machine answers as a stranger's, an answer past its bytes or lines left unread,
   takes a line only as the line it asked for, by its known fields and up to its length, under
   the machine the node's run reached, asks a machine with no necromass nothing more and says

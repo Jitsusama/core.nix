@@ -201,8 +201,9 @@ export async function tellWhatStays(
 /**
  * Runs `carry` once its session is told what the carry `leaving`
  * leaves here unsaid, answering what it answers. Where `carry` throws
- * after that note was written, a second says the carry didn't go, and
- * what `carry` threw is thrown on, whether or not the second was
+ * after that note was written, or after another its caller wrote of
+ * the move and says so with `told`, a second says the carry didn't go,
+ * and what `carry` threw is thrown on, whether or not the second was
  * written.
  *
  * `carry` is handed how to say the same later, for a carry found
@@ -214,12 +215,14 @@ export async function toldWhatStays<T>(
 	leaving: LeavingHere,
 	note: Note | undefined,
 	carry: (didntGo: () => Promise<void>) => Promise<T>,
+	told = false,
 ): Promise<T> {
-	let owed = await tellWhatStays(leaving, note);
+	const stays = await tellWhatStays(leaving, note);
+	let owed = stays || told;
 	const didntGo = async (): Promise<void> => {
 		if (!owed) return;
 		owed = false;
-		await takeBack(leaving, note);
+		await takeBack(leaving, note, stays);
 	};
 	try {
 		return await carry(didntGo);
@@ -233,17 +236,22 @@ export async function toldWhatStays<T>(
  * Tells the session its carry didn't go, so its note of what stays
  * asks nothing. That note is named by its mark and not as the one
  * above, since the carry may have written others since, and those
- * are said to speak of a move that didn't happen.
+ * are said to speak of a move that didn't happen; where no note of
+ * what `stays` was written, only those are spoken of.
  */
 async function takeBack(
 	{ to, here }: Pick<LeavingHere, "to" | "here">,
 	note: Note | undefined,
+	stays: boolean,
 ): Promise<void> {
+	const named = stays
+		? `, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note`
+		: ". Any note";
 	try {
 		await note?.(
 			automatedText(
 				"a carry didn't go",
-				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}, and so is everything named in the note above marked "${TAKES_NONE}": none of it needs making again or copying. Any other note of that carry above speaks of a move that didn't happen.`,
+				`The carry to ${oneLine(to)} didn't go, so this session is still on ${oneLine(here)}${named} of that carry above speaks of a move that didn't happen.`,
 			),
 		);
 	} catch {

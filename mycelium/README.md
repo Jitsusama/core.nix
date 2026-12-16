@@ -290,6 +290,27 @@ The harness mesh's messages and presence, carried between machines:
   deciding, and a pick that passes one over is a set this reading
   didn't weigh, which the next reading weighs as it stands. Each
   is left out of a line where it says nothing.
+  `unplaced` is what machines SAY they hold for placing on others,
+  summed as `runs`, `cores` and `longest_seconds` over each ready
+  machine that says it, weighed or not: a machine silent, or on a
+  build that says no such thing, counts as none, so the figure is a
+  floor, and a line leaves it out where none says it. Its cores
+  count whole beside the cores taken wherever `one_fewer` is
+  weighed, and toward `one_more` only once the longest has waited
+  900 seconds: a burst the next pass places asks for no machine.
+  `cores_taken` stays what the machines weighed carry. No
+  `one_fewer` is said while the longest has waited 900 seconds or
+  more, or while a machine said it more than 600 seconds from now,
+  which `stale` says, there only when true; a watch spares
+  `one_fewer` through the ten readings after either, and for ten
+  minutes after the last reading in which a machine said it.
+  `more`, beside `one_more` and no other verdict, says how many
+  machines' worth the cores are short: the shortfall over half the
+  largest weighed machine's cores, rounded up, one at the least,
+  and never more than `unplaced.machines_short`, the sum of what
+  machines say their placers' lists are short of, where any says
+  it: so it may be none. A node that acts on it starts one at a
+  look and reads again.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -506,20 +527,31 @@ The harness mesh's messages and presence, carried between machines:
   (`stayed-needed.tsv` in its state folder) holds a path of that
   machine that may be needed and no later row ends, nor while
   that file doesn't read: such a machine is kept by `stayed`. An
-  emptying's end is a line of the day's file too, as `{"at":
+  emptying is a line of the day's file as its program is begun,
+  with `"began": true` where its end has `ended`, since the
+  program may run for hours; and its end is a line too, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
   program ended at and its last words.
   Where its watch would start one more machine, the node starts
-  one it stopped itself by a look: each machine an asking of its
+  one the arming file names that is stopped, first one it
+  stopped itself by a look: each machine an asking of its
   stopped is kept, a name a line, in the file `stopped` of the
   folder its looks are kept in, and the last stopped that the
   arming file names still and that doesn't say itself now is
   asked started, by the make its book holds standing, for whom
   it was made, or, for one made beside the book, at the place
-  and for the asker the arming file says. A start is one of its
+  and for the asker the arming file says. Where none of those
+  may be asked it starts one another stopped: a machine the
+  arming file names whose record reads stopped on its
+  provider's word, as the node's own way in to it said since
+  the node began, for twenty minutes or more, the last stopped
+  first; one made beside the book only where the record the
+  node keeps of it says this node made it, as for a stop. One
+  that reads stopped and runs still, its link at rest or
+  holding the node off, is none to start. A start is one of its
   askings: one at a time, and none of a machine inside twenty
   minutes of its last, so a machine just stopped isn't started
   nor one just started stopped; and after a start that ended
@@ -529,12 +561,18 @@ The harness mesh's messages and presence, carried between machines:
   "armed", "start": "osprey", "ended": "started"}`: `ended` is
   `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
   machine it stopped that says itself now was started by another
-  and is kept as stopped no longer. It starts nothing it didn't
-  stop: where it stopped none, or none the arming file names
-  still, a watch that would start one is only said, and a new
-  machine is made by whoever asks one. Known of the start: its
+  and is kept as stopped no longer. It makes no machine: where
+  none the arming file names is stopped, a watch that would
+  start one is only said, and a new machine is made by whoever
+  asks one. Known of the start: its
   watch names no machine to start, so the last stopped is
-  started whatever its size; a machine a person started and
+  started whatever its size; a machine a person stopped by hand
+  and means to keep stopped is started all the same while the
+  arming file names it, twenty minutes on at the soonest, so
+  its line is taken out of that file first; a machine whose way
+  in says nothing of its provider reads out of reach, not
+  stopped, and is started only if the node stopped it itself;
+  a machine a person started and
   stopped again since stays the node's to start until it is seen
   up; a machine made beside the book is asked started and not
   waited for, and what its maker lays on a machine once it
@@ -593,9 +631,11 @@ The harness mesh's messages and presence, carried between machines:
   those kept lines back rather than a node, and says what the machines
   that cost money carried over the last N hours: the mean of what each
   reading said, the share of their cores busy over the whole stretch,
-  and the reading with the most cores busy, in a line or with `-o json`
-  as one JSON line. Its sessions are a least where a machine that took
-  work didn't say how many it held. Only readings that say it count,
+  the reading with the most cores busy and, as `needed`, the reading
+  that needed the most cores, those taken and those held unplaced
+  together, in a line or with `-o json` as one JSON line. Its
+  sessions are a least where a machine that took work didn't say how
+  many it held. Only readings that say it count,
   and where none of the stretch does it fails, naming `--follow`, so a
   unit sending the figure each hour fails aloud rather than say an idle
   hour. The lines are those of the machine asked: one that runs no
@@ -649,7 +689,12 @@ The harness mesh's messages and presence, carried between machines:
   silent, off and failing; what is for you; what landed in the last
   day; and the same rows for each web of cells the node says is woven.
   It is not well while a cell is stuck or out of reach or a receptor
-  is failing, and well only once all three were read. A number no
+  is failing, and well only once all three were read. A cell that
+  went out of reach in the last three minutes, by the time its
+  record says it went, is counted as lately out of reach and isn't
+  wrong yet, since a node that begins again holds every other
+  machine's cells so until its links stand; one whose record says no
+  time is wrong at once. A number no
   record says is `not read` with why, and null in the one line `-o
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the

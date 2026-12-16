@@ -23,7 +23,9 @@ mod far;
 pub(crate) mod folder;
 pub mod folders;
 mod held_back;
+pub mod leaves;
 mod left;
+mod marked_left;
 #[cfg(test)]
 pub mod memory;
 mod presences;
@@ -36,6 +38,7 @@ mod waited;
 pub use dropped::{ended_unmarked, last_linked, mark_dropped};
 pub use far::{FarEnds, NOTED_WITHIN};
 pub use left::{Ended, Leavings};
+pub(crate) use marked_left::{held_left, left_by};
 pub use presences::{LetGo, Presence, Reading};
 pub use revived::{Revived, reached, taken_over, unsaid_still};
 pub use tidy::{Tidied, hourly as tidy_hourly};
@@ -451,7 +454,7 @@ impl Changes {
 pub type Claim = Box<dyn Send>;
 
 /// Where a node keeps the mesh's messages and presence.
-pub trait Store: Clone + Send + Sync + 'static {
+pub trait Store: leaves::Marked + Clone + Send + Sync + 'static {
     /// The ids of the messages held that were sent at or after `since`, in
     /// milliseconds since the epoch, in the order of their ids: an id
     /// starts with when it was sent, so the oldest first while each
@@ -685,8 +688,7 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// The far ends a link noted as having the message `id`
     /// ([`Self::note_far_has`]), none where no link did; or nothing
-    /// where what is kept can't say, as more were noted than it
-    /// keeps.
+    /// where what is kept can't say, as more were noted than kept.
     fn far_has(&self, id: &str) -> Option<FarEnds>;
 
     /// Hands `leavings`, what a link with `machine` left to be
@@ -1012,6 +1014,16 @@ pub trait Store: Clone + Send + Sync + 'static {
     /// node, and a session may write them.
     fn machines(&self) -> Vec<Machine>;
 
+    /// The machines [`Store::machines`] answers but the one named `but`
+    /// and each that has left by `now`, as it reads there. A node asks
+    /// this many times a second of records that outlive their machines,
+    /// so a store that keeps many judges each before it copies it out.
+    fn machines_staying(&self, but: &str, now: jiff::Timestamp) -> Vec<Machine> {
+        let mut machines = self.machines();
+        machines.retain(|one| one.name != but && !left_by(one, None, now));
+        machines
+    }
+
     /// Whether a machine named `machine` said what it is here
     /// ([`Store::put_machine`]), or why that can't be told. It is
     /// asked by the name alone, so a store that keeps each in a file
@@ -1096,24 +1108,6 @@ pub trait Store: Clone + Send + Sync + 'static {
 
     /// Starts telling of each change.
     fn changes(&self) -> io::Result<Changes>;
-}
-
-/// Has `machine` read as left at `left`, where its node said so
-/// ([`Store::mark_left`]): its `leaves_at` is then no later than that,
-/// whatever its record says. One that declared nothing has no `leaves_at`
-/// to say it by, so it reads out of reach instead, as [`left`] leaves it,
-/// though its link puts it back as one that takes work: a worker whose
-/// release failed may link again declaring nothing.
-pub(crate) fn held_left(machine: &mut Machine, left: Option<jiff::Timestamp>) {
-    let Some(at) = left else {
-        return;
-    };
-    match machine.declared.as_mut() {
-        Some(declared) => {
-            declared.leaves_at = Some(declared.leaves_at.map_or(at, |own| own.min(at)));
-        }
-        None => machine.state = Readiness::Unreachable,
-    }
 }
 
 /// Lets go of every session `machine` carried here but those `kept`.
