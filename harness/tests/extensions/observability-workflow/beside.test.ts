@@ -488,6 +488,42 @@ describe("a session's runs, kept beside its quest's record", () => {
 		).toHaveLength(3);
 	});
 
+	/** Whether `kept` is done inside 200 ms. */
+	const doneSoon = (kept: Promise<unknown>): Promise<string> =>
+		Promise.race([kept.then(() => "done"), quietFor(40).then(() => "waiting")]);
+
+	// The round on #12462: the rows of a round that ends at once all go
+	// in the first write, and each but the first then waited out the
+	// pace for a write that took nothing.
+	it("say a round's rows that end at once are kept as the one write that takes them ends", async () => {
+		const { room, writes } = counted({ everyMs: 60_000, now: () => 5_000 });
+
+		const all = Promise.all(
+			["a", "b", "c", "d", "judge"].map((id) =>
+				room.keep(run("council-1", id), ctx),
+			),
+		);
+
+		expect([await doneSoon(all), writes()]).toEqual(["done", 1]);
+		expect(
+			(await besideAs("osprey").elsewhere(ctx))?.from[0]?.runs,
+		).toHaveLength(5);
+	});
+
+	// The same round: the pace was counted from a clock that a machine
+	// may set back, and a run then waited as long as it was set back.
+	it("hold a run no longer than the pace where the clock is set back", async () => {
+		let at = 1_000_000;
+		const { room, writes } = counted({ everyMs: 40, now: () => at });
+
+		await room.keep(run("council-1", "a"), ctx);
+		at = 0;
+		const held = await doneSoon(room.keep(run("council-1", "b"), ctx));
+		await room.settle();
+
+		expect([held, writes()]).toEqual(["done", 2]);
+	});
+
 	// The same round, A: the quest was asked for as the write came, once
 	// for every run that waited.
 	it("go each to the quest its session was on as it was recorded", async () => {
