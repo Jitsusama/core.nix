@@ -1181,6 +1181,18 @@ mod tests {
         assert!(state.told(early, Some(true), 60_090), "not counted");
         let raised = stands(&state, took).1;
         assert_eq!(raised, None, "one that knocked was raised to knock again");
+        // One neither knocking nor kept quiet, which took the place of
+        // one asked of and carries the mark, is to him by that one's
+        // answer: it's kept quiet under its own number, and lies for
+        // him from its own coming.
+        assert!(sounded(&mut state, took, 60_100), "nothing was marked");
+        let asked = state.notify(quiet("Grace: the snow is on"), 60_110);
+        let last = state.notify(quiet("Alan: noted"), 60_120);
+        assert!(state.told(asked, Some(true), 60_130), "not counted");
+        let owed = [(last, Ruled::Quiet(30))];
+        assert_eq!(state.silent().1, owed, "said by another's number");
+        let lies = (false, Some(60_120), Some(60_100), Some(Kind::Needs));
+        assert_eq!(heard(&state, last), lies, "it lies from another's coming");
     }
 
     #[test]
