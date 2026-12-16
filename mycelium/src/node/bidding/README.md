@@ -23,5 +23,5 @@ What `../bidding.rs` keeps apart from itself:
   handed to the node's links: what was bid here, never what a link
   brought.
 - `heard.rs`: a bidding a link heard at its other end, taken from
-  this node's own process alone and kept where it was bid later
-  than the one held.
+  this node's own process or the end of its link with the machine
+  that made it, and kept where it was bid later than the one held.

@@ -38,6 +38,7 @@ import {
 } from "./origin-view.ts";
 import { type Room, roomTree } from "./room-tree.ts";
 import { standOnBranch, standsAsCarried, takeBundle } from "./settle-tree.ts";
+import type { InTurn } from "./several-at-once.ts";
 import { standSparse } from "./sparse.ts";
 import { cloningAt, guardedCheckoutOf, twinOf } from "./twin.ts";
 
@@ -111,6 +112,8 @@ interface Here {
 	readonly left: () => number;
 	/** On a room, the trees its sessions share and the store they borrow. */
 	readonly room?: Room;
+	/** How trees made together take turns at the store; at once, left out. */
+	readonly inTurn?: InTurn;
 	/**
 	 * Why the tree the records name `named`, standing at `at` in a
 	 * room's shared trees, isn't the arriving session's own to put
@@ -137,6 +140,27 @@ export function secondsLeft(
 
 /** Why a call to origin isn't made: its tree's time ran out. */
 const OUT_OF_TIME = `the ${CATCHING_UP} seconds its tree had to reach origin all told ran out`;
+
+/**
+ * Whether `tree` arrives as a repository of its own in a worker
+ * machine's shared trees ([`room-tree.ts`](room-tree.ts)), so making
+ * it writes into no checkout another tree arriving with it may share.
+ */
+export function ownInRoom(
+	tree: Pick<HandedTree, "path">,
+	here: Pick<Here, "home" | "trees" | "room">,
+): boolean {
+	if (here.room === undefined) return false;
+	const path = underHome(tree.path, here.home);
+	const placed = placeJudged(
+		path,
+		here.home,
+		here.trees,
+		undefined,
+		here.room.trees,
+	);
+	return !("refused" in placed) && placed.lies === "room";
+}
 
 /** One tree put in place here, or refused with why. */
 export async function arriveTree(
@@ -184,6 +208,7 @@ export async function arriveTree(
 			notOwn === undefined
 				? undefined
 				: (seen, builtOn) => notOwn(path, placed.at, seen, builtOn),
+			here.inTurn,
 		);
 		return { ...line, ...made };
 	}

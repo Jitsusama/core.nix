@@ -137,27 +137,6 @@ Singleton {
     // The ids heard open, so one first heard open is known to have come.
     property var heardOpen: ({})
 
-    // A record as the history has it, its words plain, as the shell's own
-    // readers of it find and withdraw notices by what they said; its rows
-    // and their drawers are the daemon's.
-    function madeOf(notice, card) {
-        return {
-            id: notice.id, at: notice.at, app: notice.app, entry: notice.entry,
-            summary: notice.summary, body: card.words.plain,
-            urgency: notice.urgency, category: notice.category, low: notice.low,
-            urgent: notice.urgent, held: notice.held, missed: notice.missed, level: notice.level,
-            read: notice.read, readHow: notice.readHow, readAt: notice.readAt,
-            withdrawn: notice.withdrawn, waits: notice.waits, transient: notice.transient,
-            chimes: notice.chimes ?? false, alarms: notice.alarms ?? false,
-            followed: notice.followed ?? false,
-            left: notice.left ?? undefined, leftAt: notice.leftAt ?? undefined,
-            raisedAt: notice.raisedAt,
-            // The session that raised it, so it stands under that session in
-            // What Needs Me (ForYouCells.js's raisedBy).
-            cell: notice.cell ?? null
-        };
-    }
-
     // Takes what the daemon said changed and let go: each changed notice
     // made again, its live notice too while it's open, and the history
     // put in order once, newest first. One first heard open after the
@@ -199,7 +178,7 @@ Singleton {
             // same, so a change it doesn't hold, such as its card resting,
             // remakes no reader's row of it.
             const card = cardOf(daemon.held[key]);
-            const now = madeOf(notice, card);
+            const now = LiveNotice.past(notice, card);
             made[id] = was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
             if (notice.live) {
                 nowLive[id] = LiveNotice.kept(live[id], LiveNotice.of(notice,

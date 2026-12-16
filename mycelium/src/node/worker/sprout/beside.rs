@@ -87,7 +87,7 @@ impl Asks {
 /// one kept as having made this machine ([`Places::maker`]), each
 /// machine's record, and the machines a link here reaches now; and
 /// what `asks`, a sprout or a run.
-struct Known {
+pub(super) struct Known {
     maker: Option<String>,
     machines: Vec<Machine>,
     reached: Vec<String>,
@@ -101,7 +101,7 @@ impl Known {
     ///
     /// Where which machine made this one can't be read, so no room is
     /// told from it: the log says why, as it names this node's files.
-    fn of<S: Store>(shared: &Shared<S>, asks: Asks) -> Result<Self, String> {
+    pub(super) fn of<S: Store>(shared: &Shared<S>, asks: Asks) -> Result<Self, String> {
         let maker = match shared.shares.as_deref().map(Places::maker) {
             Some(Ok(maker)) => maker,
             Some(Err(error)) => {
@@ -129,7 +129,7 @@ impl Known {
 
     /// The rooms beside this one that a sprout here may name
     /// ([`Self::lacks`]), in the order of their names.
-    fn worker_machines<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
+    pub(super) fn worker_machines<S: Store>(&self, shared: &Shared<S>) -> Vec<String> {
         let lacks_nothing = |one: &&String| self.lacks(shared, one).is_none();
         self.reached.iter().filter(lacks_nothing).cloned().collect()
     }
