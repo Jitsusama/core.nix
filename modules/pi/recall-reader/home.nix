@@ -16,6 +16,12 @@
 # apart from core (mycelium's `nodeFrom`) is one the machine means to
 # hold still while core moves, and the reader's store path moves with
 # every change to the harness.
+#
+# The same copy's reader of one session's entries (scripts/pi-record.ts)
+# is offered the same way, `jitsusama.pi.recordReader`, for a machine
+# to hand its node as `jitsusama.mycelium.entriesWith`. pi tells no
+# node that one by default: a node told it says what a session wrote to
+# whoever its judging answers, so a machine says so itself.
 {
   config,
   lib,
@@ -34,6 +40,8 @@ let
   laidAt = if options ? jitsusama.mycelium.laidAt then mycelium.laidAt else null;
   # Where the reader's link lies under it.
   under = "readers/recalls";
+  # Where the link to the reader of a session's entries lies under it.
+  entriesUnder = "readers/entries";
 in
 {
   options.jitsusama.pi.recallReader = lib.mkOption {
@@ -61,6 +69,27 @@ in
     '';
   };
 
+  options.jitsusama.pi.recordReader = lib.mkOption {
+    type = lib.types.listOf lib.types.str;
+    default = if laidAt == null then reader.entriesWords else [ "${laidAt}/${entriesUnder}" ];
+    defaultText = lib.literalExpression ''
+      [ "/etc/profiles/per-user/\''${config.home.username}/share/mycelium/readers/entries" ]
+      where the system links the account's packages and that folder of them, else the
+      reader's own words, each path its store path
+    '';
+    readOnly = true;
+    description = ''
+      The words that run pi's reader of the entries of one session's
+      log on this machine, for a machine to hand its node itself
+      (`jitsusama.mycelium.entriesWith`): one word, the link the system
+      lays to that reader among the account's packages, where it lays
+      them, as `jitsusama.pi.recallReader` is and for its reasons: the
+      reader moves with the harness and no word of the node does.
+      Where no system lays the link they are the reader's own words,
+      each path its store path. pi hands no node this reader by itself.
+    '';
+  };
+
   config = lib.mkMerge [
     # The link, laid wherever the system lays it, so the machine that
     # names it finds it and one that doesn't pays a link.
@@ -70,6 +99,10 @@ in
           {
             name = "share/mycelium/${under}";
             path = reader.command;
+          }
+          {
+            name = "share/mycelium/${entriesUnder}";
+            path = reader.entriesCommand;
           }
         ])
       ];

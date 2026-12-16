@@ -45,7 +45,14 @@
  * command that starts a spawner of its own, or runs as pi's own child
  * once a spawner is lost, is told no session. The node keeps that word
  * only while it runs, so each spawner is said again every 30 seconds
- * until it ends, and a node that restarted knows it again by then. Each
+ * until it ends, and a node that restarted knows it again by then. A
+ * first saying the node refuses or leaves unanswered, as it did for a
+ * moment on 16 December before a new session's host proved, is said
+ * again 1, 3 and 9 seconds after it ended, until one is taken or the
+ * node isn't there, so what the spawner runs is told no session for
+ * about a second rather than thirty. A caller whose command was told
+ * the node holds no word for its spawner can have it said again at once
+ * (resay). Each
  * saying names the start read once as the spawner began, so a pid it
  * left to another process once it ended is never named.
  * A command waiting on that holds its spawner, so another quest's
@@ -76,7 +83,12 @@ import type { BashOperations } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../core/session/host.ts";
 import { systemProgram } from "../sandbox/system-program.ts";
 import { shellHere } from "./shell-here.ts";
-import { registerSpawner, type Spawned, startOf } from "./spawner-register.ts";
+import {
+	registerSpawner,
+	type Spawned,
+	startOf,
+	type Told,
+} from "./spawner-register.ts";
 import {
 	type ScopeSetting,
 	sayUnscoped,
@@ -133,6 +145,22 @@ const FAILED = "e".charCodeAt(0);
  */
 export const RESAY_MS = 30_000;
 
+/**
+ * How long after a spawner's first word to its node is refused or goes
+ * unanswered the word is said again, the first of three sooner sayings
+ * before the pace falls back to RESAY_MS.
+ */
+export const SOON_FIRST_MS = 1000;
+
+/** The second of the three sooner sayings, counted as the first is. */
+export const SOON_SECOND_MS = 3000;
+
+/** The third and last of the three sooner sayings, counted as the first is. */
+export const SOON_THIRD_MS = 9000;
+
+/** The sooner sayings, each counted from when the first saying ended. */
+const SOONER = [SOON_FIRST_MS, SOON_SECOND_MS, SOON_THIRD_MS] as const;
+
 /** The variable naming the quest a command's work is for. */
 const QUEST_VARIABLE = "PI_QUEST";
 
@@ -184,7 +212,7 @@ export interface SpawnerOptions {
 	 * Tell the machine's node the session a started spawner serves; by
 	 * default on the node's socket (registerSpawner).
 	 */
-	register?: (spawned: Spawned, session: string) => Promise<void>;
+	register?: (spawned: Spawned, session: string) => Promise<Told>;
 	/**
 	 * When a process started, in clock ticks since boot, read once as a
 	 * spawner starts; by default from /proc (startOf).
@@ -232,6 +260,12 @@ export interface SpawnerOperations extends BashOperations {
 	 * it says it keeps. Asked once and waited on without holding pi's loop.
 	 */
 	spares(): Promise<boolean>;
+	/**
+	 * Say the session of the spawner serving now to the node again, at
+	 * once rather than at its next pace, answering what became of the
+	 * word; unsaid where no spawner serves or its load names no session.
+	 */
+	resay(): Promise<Told>;
 }
 
 /** How a command ended, as pi-spawner reports it. */
@@ -303,6 +337,7 @@ export function spawnedBy(
 			exec: (command, cwd, settings) => fallback.exec(command, cwd, settings),
 			retire: () => undefined,
 			spares: async () => true,
+			resay: async () => "unsaid",
 		};
 	}
 	const kill = options.kill ?? killGroup;
@@ -318,6 +353,8 @@ export function spawnedBy(
 	let linkQuest: string | undefined;
 	// The node told the session the link's spawner serves, or given up on.
 	let linkTold: Promise<void> | undefined;
+	// How the link's spawner is said to the node again, where it is said.
+	let linkTell: (() => Promise<Told>) | undefined;
 	let lost = false;
 	let shell: Shell | undefined = options.shell;
 	let found: { program: string | undefined } | undefined;
@@ -375,24 +412,42 @@ export function spawnedBy(
 			const { session } = options;
 			const register = options.register ?? registerSpawner;
 			linkTold = undefined;
+			linkTell = undefined;
 			if (session !== undefined && pid !== undefined) {
 				// Read at once, while the pid is still the spawner's, and said
 				// each time: the node refuses a pid whose start differs.
 				const began = Promise.resolve()
 					.then(() => (options.startOf ?? startOf)(pid))
 					.catch(() => undefined);
-				// A telling that fails, at once or later, leaves the spawner
-				// unnamed until the next says it; with no start, as with no
-				// /proc, nothing is said.
-				const tell = () =>
+				// Whether any saying of this spawner, at whatever pace or asked
+				// for, was taken or found no node to tell.
+				let settled = false;
+				// A telling that fails, at once or later, counts as refused and
+				// leaves the spawner unnamed until the next says it; with no
+				// start, as with no /proc, nothing is said.
+				const tell = (): Promise<Told> =>
 					began
-						.then(async (started) => {
-							if (started !== undefined) {
-								await register({ pid, started }, session);
-							}
-						})
-						.catch(() => undefined);
-				linkTold = tell();
+						.then((started) =>
+							started === undefined
+								? "unsaid"
+								: register({ pid, started }, session),
+						)
+						.catch((): Told => "refused")
+						.then((told) => {
+							settled ||= told !== "refused";
+							return told;
+						});
+				const first = tell();
+				// A command waits on the first saying only, whatever it came to.
+				linkTold = first.then(() => undefined);
+				linkTell = tell;
+				// One the node didn't take is said again sooner than the pace
+				// below, so what the spawner runs isn't told no session for it.
+				void first.then((told) => {
+					if (told === "refused") {
+						void saidSooner(tell, () => ended || settled);
+					}
+				});
 				// Said again while it runs, even once retired, since what it
 				// still runs may ask the node; never holding pi open.
 				if (!ended) {
@@ -502,7 +557,34 @@ export function spawnedBy(
 			keeps ??= (options.asksKeeps ?? spawnerKeeps)(program);
 			return await keeps;
 		},
+		resay: async () => {
+			// Only of the spawner serving now, while its pid is still its own.
+			if (link === undefined || link.stopped() || linkTell === undefined) {
+				return "unsaid";
+			}
+			return await linkTell();
+		},
 	};
+}
+
+/**
+ * Say a spawner's session again, by `tell`, at each of SOONER past now,
+ * for as long as the node refuses it or leaves it unanswered and `over`
+ * doesn't say the spawner ended or another saying of it settled the
+ * matter. Each waits for the one before it, so a node slow to answer is
+ * asked by this one saying at a time, and no wait holds pi open.
+ */
+async function saidSooner(
+	tell: () => Promise<Told>,
+	over: () => boolean,
+): Promise<void> {
+	const from = performance.now();
+	for (const mark of SOONER) {
+		await new Promise<void>((settle) => {
+			setTimeout(settle, Math.max(0, from + mark - performance.now())).unref();
+		});
+		if (over() || (await tell()) !== "refused") return;
+	}
 }
 
 /** The file `program` names, through any links, or `program` where none is there. */
