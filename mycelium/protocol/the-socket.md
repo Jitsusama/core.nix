@@ -98,7 +98,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"End": {"held", "tree"?}}` | `{"Ended": {"machine", "held", "ending"}}`, `ending` `gently` or `killed`; `tree` is how the ender says its tree stands, `handed_back`, `pushed`, `clean` or `drop` (A Held Session) |
 | `{"EndStart": {"held", "from", "cell"}}` | as `End`, from a link proved to be machine `from`, ending for its starter `cell` a start relayed from there (A Held Session) |
 | `{"EndOrphan": {"held", "from", "orphaned"}}` | as `EndStart`, for the orchestrator `orphaned` names of a starter that has ended, barred by what this node sees of the hold (A Held Session) |
-| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
+| `{"Run": {"work", "folder", "command", "by", "from", "asked_by", "quest", "proven", "made", "made_alike", "act"?, "fed"?, "asked_on"?}}` | `{"Running": {"machine"}}`, then a `Ran` a line |
 | `{"Act": {"name", "on"}}` | as `Run`, `{"Running": {"machine"}}`, then a `Ran` a line: the act machine `on` declares by `name`, run there by the name alone; any other word is refused as no request |
 | `{"Lend": {"budget", "method", "path", "headers", "body"}}` | a `Lent` a line, no reply first (Borrowing a Lend) |
 | `{"LendBeside": {"from", "lend"}}` | a `Lent` a line, no reply first, lent of what this machine was handed to `from`, a worker machine beside it a link proved, asked by that link's end alone (A Worker Machine Lends One Beside It) |
@@ -11191,8 +11191,8 @@ up stops it: its process group is sent the terminate signal, then the
 kill signal if any of it still runs 10 seconds on. Each machine a run
 crosses keeps it in `runs.jsonl` in mycelium's folder, and logs each
 line: `{"run", "at", "by", "sessions", "from", "on", "folder",
-"command", "spared", "untold", "asked_by", "quest", "names",
-"temporary", "untemporary"}` as it starts, `"spared"`
+"command", "spared", "untold", "asked_by", "asked_on", "quest",
+"names", "temporary", "untemporary"}` as it starts, `"spared"`
 only where the node spared it a shared quest's tree, `"untold"`, why,
 only where an agent's run asked here was proved no session,
 `"quest"` only where it runs for one, `"names"` the quest its asker
@@ -11201,6 +11201,15 @@ was told as its `TMPDIR`, only on the machine running it, and
 `"untemporary"`, why, where that folder was refused there or no
 quest was proved for the session asking here, and `"asked_by"`
 only where the person's run was sent to a worker machine as an agent's,
+and `"asked_on"` only on a machine a run or an act was handed on to
+for another: `"from"` is the machine this node's link proved it came
+from, and `"asked_on"` is that machine's word of the worker it handed
+it on for, kept only in a machine's name's shape and proved by
+nothing here. A node says `asked_on` of a run only as it hands on one
+it took from a worker it dialled, naming that worker as its own link
+proved it, never what the worker said; it keeps none that a run asked
+at its socket says, and a node from before the word reads past it,
+so its record keeps `"from"` alone, as before,
 then `{"run", "at", "ended"}`, the last `Ran`
 or `{"Stopped": why}` where its asker let go. A word of `"command"`
 past 512 bytes, such as a lent job's script, is kept as its first 512
@@ -11212,7 +11221,11 @@ that finds `runs.jsonl` past 64 MiB sets it aside whole as
 `runs.jsonl.1`, in place of any set aside before, and begins a new
 file, so whoever reads the record reads `runs.jsonl.1` and then
 `runs.jsonl`, and what was set aside twice is gone. A file that
-can't be set aside is kept on in, and the node logs why.
+can't be set aside is kept on in, and the node logs why. One set
+aside is let go by its age too: a line kept more than 14 days after
+`runs.jsonl.1` was last written removes it, and the log says so with
+its age, so a record a slow writer set aside doesn't wait on the next
+64 MiB to go.
 `mycelium run` prints what it writes as it comes and exits with its
 code, or 255 when it couldn't run.
 

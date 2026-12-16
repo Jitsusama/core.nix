@@ -2783,7 +2783,10 @@ here reaches, which is asked itself or refused for what it lacks;
 such a run wants the machine that made this one up, and counts
 among the four and eight that one takes for its workers. This node
 places nothing for it and keeps it in the record of runs as asked
-here, `"on"` the machine named and `"through"` the machine asked,
+here, `"on"` the machine named and `"through"` the machine asked;
+the machine asked, handing it on, says `asked_on`, this machine, so
+the record of the machine that runs it keeps this machine beside the
+one its own link proved ([A Link](../a-link.md#a-link)),
 and its log line says `ADDRESS in HOLD asks a run on MACHINE through
 MAKER, which made HERE, for QUEST`. This machine itself, and a
 machine only kept as having made it, are asked through none. The quest
