@@ -207,6 +207,7 @@ const PROCESS_TESTS = [
 	"tests/host/end-to-end/stop-all.test.ts",
 	"tests/host/fenced/fence-stage.test.ts",
 	"tests/scripts/pi-carry-left.test.ts",
+	"tests/host/service/gateway-key-late-refusal.test.ts",
 ];
 
 /**

@@ -64,7 +64,10 @@ it("names the key a conversation's request went with as it says the gateway refu
 		"first-key",
 	]);
 
-	expect(await requests.renewed(REFUSAL, "osprey")).toBe(true);
+	expect(
+		await requests.renewed(REFUSAL, "osprey"),
+		"a refusal of the key held has its request sent again too",
+	).toBe(true);
 	expect(refused).toEqual(["first-key", "second-key"]);
 });
 
@@ -73,7 +76,13 @@ it("names no key for a refusal of no conversation it sent a request for", async 
 	await requests.requestEnv("kestrel");
 	requests.forget("kestrel");
 
-	expect(await requests.renewed(REFUSAL, "kestrel")).toBe(true);
-	expect(await requests.renewed(REFUSAL)).toBe(true);
+	expect(
+		await requests.renewed(REFUSAL, "kestrel"),
+		"a forgotten conversation's refusal still asks for a fresh key",
+	).toBe(true);
+	expect(
+		await requests.renewed(REFUSAL),
+		"a refusal of no conversation still asks for a fresh key",
+	).toBe(true);
 	expect(refused).toEqual([undefined, undefined]);
 });
