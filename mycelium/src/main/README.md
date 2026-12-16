@@ -36,6 +36,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   what it serves: its probing, its ways and its counting of itself.
 - `made_said.rs`: what `mycelium made` takes, and the word it says
   to this machine's node for the program that made a machine.
+- `reader.rs`: whether what read a command's output has gone, as
+  `| head` goes once it has read all it wanted, so the command ends
+  quietly.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
 - `refused.rs`: how the refusal a command ends on is said, its one
