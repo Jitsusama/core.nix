@@ -617,6 +617,13 @@ export interface ParkAsk {
 	 * and not yet handed over does, doesn't refuse it.
 	 */
 	readonly check?: boolean;
+	/**
+	 * Asked by the idle clock of a session on a worker machine, where a
+	 * parked session comes back only for what its node wakes it for: what
+	 * no wake is yet shown to bring back there, as a sense it holds,
+	 * refuses it. Its person's own Park says nothing here.
+	 */
+	readonly clockOnWorker?: boolean;
 }
 
 /** What {@link PARKING} carries. */
@@ -795,26 +802,25 @@ export function switchStays(switchPath: string = parkSwitch()): boolean {
  * the switch, or `PI_PARK=on`, parks every session after
  * {@link PARK_AFTER_MS}. Read whenever it is asked, so the switch turns
  * running sessions on and off.
+ *
+ * `onWorker`, the session stands on a worker machine, where nobody sits
+ * to write a switch and every idle session holds memory the machine is
+ * paid for: parking is on there with no switch written, and only the
+ * switch's `off` or `PI_PARK=off` turns it off.
  */
 export function parkAfterMs(
 	session: string,
 	env: NodeJS.ProcessEnv = process.env,
 	switchPath: string = parkSwitch(),
+	onWorker = false,
 ): number | undefined {
 	if (env[PARK_ENV] === "off") return undefined;
 	const lines = switchLines(switchPath);
 	if (session !== "" && lines.includes(session)) return NAMED_PARK_AFTER_MS;
+	if (onWorker) return switchOff(switchPath) ? undefined : PARK_AFTER_MS;
 	return env[PARK_ENV] === "on" || lines.includes("on")
 		? PARK_AFTER_MS
 		: undefined;
-}
-
-/** Whether a line of the switch at `switchPath` holds `session`'s id. */
-export function switchNames(
-	session: string,
-	switchPath: string = parkSwitch(),
-): boolean {
-	return switchLines(switchPath).includes(session);
 }
 
 function switchLines(path: string): string[] {

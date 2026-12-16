@@ -420,6 +420,16 @@ export function onBus(m: MeshState, f: Handing) {
 		if (data.check !== true && f.hearingNow()) {
 			data.refusals.push(STILL_HEARING);
 		}
+		// A worker machine's node wakes a parked session for a line that
+		// gives it a turn, and word of a sense is none: until one is shown
+		// to reach a parked session there, the clock parks none that holds
+		// one (KP0L6A's term, 16 December). Its person's Park is theirs.
+		const sensed = data.clockOnWorker === true ? m.peer.senses[0] : undefined;
+		if (sensed !== undefined) {
+			data.refusals.push(
+				`it holds a sense (${sensed.said}), and nothing yet shows word of one would wake it parked on a worker machine`,
+			);
+		}
 		// An orchestrator with sessions at work under it has their findings
 		// coming, and passing them on is its work.
 		const working = ledAtWork(m.peer);
