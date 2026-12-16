@@ -44,6 +44,7 @@ import {
 } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
+import { isSavedUnscrubbed } from "../secrets/saved-output.ts";
 import { messageOf } from "./message.ts";
 import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
 import { apartOf, entriesOf, unread, whyNoFolder } from "./scratch-folders.ts";
@@ -640,6 +641,9 @@ async function staysAs(
 		const stood = await lstat(at);
 		if (entry.isFile() && stood.size > bounds.fileBytes)
 			return WHY.large(bounds);
+		// Parts bound no file's size, and such an output was never scrubbed.
+		if (inTmp(path) && isSavedUnscrubbed(entry.name, stood.size))
+			return WHY.unscrubbed;
 		return {
 			size: entry.isFile() ? stood.size : 0,
 			modified: Math.floor(stood.mtimeMs / 1000),

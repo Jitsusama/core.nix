@@ -30,6 +30,9 @@
  * - a link, a pipe, a socket or a device, which in the quest's
  *   temporary folder is a run's leaving and not needed
  *   ({@link isTmpLeaving});
+ * - in that folder, a command's saved output too large to have been
+ *   scrubbed of credentials (secrets/saved-output.ts), which parts
+ *   would else take as it was written;
  * - a file past 64 MiB, and the largest files past 448 MiB in all,
  *   the archive's own bytes: a share takes one file of a scratch up
  *   to 512 MiB ({@link BOUNDS}).
@@ -169,6 +172,7 @@ export const WHY = {
 	longPath: "a path longer than an archive can name",
 	kept: "a name the harness keeps",
 	secret: "named for a secret",
+	unscrubbed: "a saved output too large to be scrubbed",
 	moved: "not where the walk found it",
 	twice: "a name the scratch holds too",
 	newer: "newer here",

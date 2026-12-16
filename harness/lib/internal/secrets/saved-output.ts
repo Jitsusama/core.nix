@@ -63,6 +63,18 @@ const DURABLE_OUTPUT_FOLDER = /^tmp-[A-Za-z0-9]{6}$/;
 const MOST_BYTES = 64 * 1024 * 1024;
 
 /**
+ * Whether a file named `name` that holds `bytes` is a saved output
+ * left as it was written: named as pi or pi-durable name theirs and
+ * larger than is read whole, so a credential printed into it is
+ * still there. A carry asks before it takes such a file off its
+ * machine (carry/scratch-packed.ts).
+ */
+export function isSavedUnscrubbed(name: string, bytes: number): boolean {
+	const saved = PI_OUTPUT_FILE.test(name) || DURABLE_OUTPUT_FILE.test(name);
+	return saved && bytes > MOST_BYTES;
+}
+
+/**
  * Scrubs the files a tool's answer says its whole output was saved to,
  * pi's in the details or pi-durable's in the structured answer, or, when
  * the call failed, either named in its text, read as the call's input says (a printing of the
