@@ -38,6 +38,18 @@
     script = ../tests/notices-wait-while-away.sh;
   };
 
+  # A notice that comes while a call is on waits, unshown, and takes the
+  # line once the account's calls-heard file says the call is over; a
+  # critical one shows through the call; and a file left saying a call is
+  # on, its keeper stopped, goes stale and reads as no call
+  # (modules/quickshell/tests/notices-wait-out-a-call.sh). Away only after
+  # an hour, so each notice's time runs while the line shows it.
+  the-notices-wait-out-a-call = noticesOnNiri {
+    name = "the-notices-wait-out-a-call";
+    away = 3600;
+    script = ../tests/notices-wait-out-a-call.sh;
+  };
+
   # Do not disturb holds notices while the screen is shared and lets them go
   # after, as modules/quickshell/tests/quiet.qml drives it through Quickshell
   # itself, with niri's casts, the notices, the recorder and the shell's options
@@ -273,7 +285,10 @@
 
   # The arrival line shows the notice in front still waiting on Joel, only
   # a critical one while notices are held or he's talking, none while the
-  # launcher shows them, and counts the rest; what's playing takes it for
+  # launcher shows them, and counts the rest; in a call, as a file written
+  # lately says one is on, only the first that shows through one, a
+  # critical one, his safe word or a meeting of his with others begun;
+  # what's playing takes it for
   # its moment over one that can wait, and a notice stays as long as its
   # sender asked, else five seconds, ten with something to do; and a line
   # waiting on its frame stops asking for one niri dropped ten seconds on;

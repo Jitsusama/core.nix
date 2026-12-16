@@ -5,14 +5,20 @@ reachable only by its account. The runtime folder is `$AGENTS_RUNTIME_DIR`
 where that is set, else `$XDG_RUNTIME_DIR`, and on macOS, which has neither,
 the account's cache folder as `getconf DARWIN_USER_CACHE_DIR` names it. The
 harness's machine queue keeps its record there too. Off macOS, where
-neither is set, it is the temporary folder, `$TMPDIR` else `/tmp`: a
-command run with no login's runtime folder, as a unit's or root's hand
-is, looks for its node there and finds none, so it names the socket
-with `--socket` or is given the account's runtime folder. With no
-`$TMPDIR` named that folder is one every account of the machine
-shares, so what answers there may be another account's: `holds kept`
+neither is set, it is the temporary folder `$TMPDIR` names, as a
+fenced command's does, and a command run so looks for its node there.
+Under a `$TMPDIR` every account may write, another account may make
+that folder first, so what answers there may be another's: `holds kept`
 asks nothing of such an end (A Held Session), and most other
-commands still ask whatever answers, which is known.
+commands still ask whatever answers, which is known. Where `$TMPDIR`
+names none either, or a variable says no letters, the login has no
+folder and the one left is shared by every account of the machine: a
+node serves no socket and ends refused (77), told to set
+`$XDG_RUNTIME_DIR` to a folder only its account enters, and a command
+looks for no node and ends so too, told to set it to the folder its
+node serves in or to name the socket with `--socket`. A command that
+names its socket asks that one, and the sessions held are then still
+looked for under the shared folder, which is known.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
@@ -2262,6 +2268,38 @@ node hears a count in a shape it doesn't know, under a name no kind
 is counted by, or of more than 64 kinds. A reader takes its absence
 as not counted, never as none refused.
 
+Its `unplaced` is the runs it holds for placing on other machines:
+those it has sent to no door yet that a machine more would take, as
+its placer counts them, so no machine's queue shows them. `said_at`
+is when the placer said it; `runs`, how many; `cores`, their cores,
+each run as the placer counts it at a door, summed; and
+`longest_seconds`, how long the one that has waited longest has
+waited. The node reads them each time it measures its machine, from
+`unplaced.json` in mycelium's folder of its data home, beside the record
+a door keeps there: one JSON object that says `"v": 1`, `at`, the
+second the placer laid it, counted from 1970, `runs`, `cores` and
+`longestSeconds`, each a whole number, with any other key passed
+over. A placer that holds none lays it with `runs` 0. It is the
+worker account's word and no measure of the node's, so a reader
+weighs it as a session's, as it does a queue's record another account
+keeps: no node places, starts or opens anything by it. It is said for
+whatever weighs whether the machines that cost money carry their
+work, and what that may do by it is bounded by the holds of the
+balance's watch: a verdict held over 8 of its last 10 readings, 20
+quiet minutes of one machine before it is stopped, and 10 minutes
+between two starts. A file laid more than 60 minutes behind the
+node's clock, or more than 2 minutes ahead of it, says nothing, so a
+placer that stopped holds no machine up by the file it left; a reader
+takes a `said_at` more than 10 minutes behind its own reading as
+stale: it counts none of its runs, and says no machine can go while
+it stands so. `unplaced` is absent from a machine
+with no such file, from a node built before the word, from a measure
+that looks for no queue's record, where the file is no plain file of
+64 KiB or less in that shape, the node's log told why once for each
+reason in an hour and never what it holds, and where a node hears a
+word in no shape it knows or one whose `said_at` is no instant. A
+reader takes its absence as not said, never as none waiting.
+
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
 whole machine's word, `health`, and `parts`, each part's word by its
@@ -3433,7 +3471,8 @@ its last line, and never a word the machine said. The keys are
 `held_for`, `here_mark`, `keeps_unattended`, `made_by`, `node`,
 `reached`,
 `starts_under`, `state`, `stops_and_starts`, `taken`, `talked`,
-`unlike`, `updated` and `work_disk`: each where its word says something and
+`unlike`, `unplaced`, `updated` and `work_disk`: each where its word says
+something and
 is in a shape the node doesn't read or is past reading;
 `accelerators` and `reached` where a part is left out too,
 `declared` where a rule of its `needs_in` or `prefers_in` is, and
@@ -4658,7 +4697,11 @@ node knows it ended, so a start relayed from another machine's node in
 that shape, whether or not it says it carries, is taken only for a
 session that ended on this machine, and otherwise refused as `no
 session <id> ended on <machine>, so nothing is reopened here`, whoever
-asked. Nor is one taken for a session that comes back by itself: one
+asked. A session ended on this machine where one of its sessions has
+that id, or where the node's record of every end keeps it as ended
+there: a node that speaks for its sessions lets a presence go as its
+hold ends, so of a session whose hold is over that record alone says
+it, from the look that noted the end. Nor is one taken for a session that comes back by itself: one
 still live (`<id> is still live on <machine>`), parked with a holder
 there to wake it, as a running holder's park or a park marker of this
 boot names one, the marker where the presence says parked or the
@@ -5587,7 +5630,8 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
 "left_with_no_starter", "arrival_matched_no_carry", "arrives",
 "machine", "held",
-"relayed_from", "relay_proven", "failed", "refused", "title",
+"relayed_from", "relay_proven", "arrival_kept", "failed", "refused",
+"title",
 "owner", "quest",
 "sprouted_from", "made_by", "asked", "unattended", "session",
 "ended"}`:
@@ -5611,7 +5655,10 @@ link relayed an agent's start counted here, which alone may end it
 for its starter, `relay_proven` true where that link's key proved
 the relay and the end holding the node's claim on that machine
 asked, said of an agent's start alone, since the person's relay
-counts toward no number, `resumes` the id of the session it brings back
+counts toward no number, `arrival_kept` true where the node that
+relayed it said it kept the carry the start is the arrival of, kept
+as a start's `arrival_kept` below says and left out of every other
+line, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
@@ -6377,6 +6424,29 @@ cell that could be an address is read as none,
 as a `made_by` is, costing the start this word alone, and one left
 out says nothing: a node older than `starter` relays an arrival
 without it and passes over it on one relayed to it.
+
+A start a node relays for a carry's arrival may say `"arrival_kept":
+true`: that node kept the carry the start is the arrival of, from
+its own machine to the one machine the start needs, as it reads a
+`starter` off that carry's line. It is never an asker's word: the
+node that counts a start drops whatever `arrival_kept` a client or a
+worker's session handed it and says its own, and says it only where
+it is so. The node a start is relayed to keeps the word on its own
+line by the proof it keeps a `starter` by, and with no such proof
+keeps none: the start is, word for word, the arrival of a session a
+carry brings from the machine that relayed it, a link's key proved
+that machine, and the asker that relayed it is the end holding this
+node's claim on that machine. Whoever asks a start chooses its
+command, so the shape of an arrival says nothing of the machine it
+names; this word alone says that machine gave the session up, and by
+it alone a node lets go of what that machine is still heard to say
+of the session as its arrival presents (The Worker Socket). One
+left out says nothing: an arrival a node older than `arrival_kept`
+relays is held to that machine's word as it was. So between a node
+that says it and one that doesn't, either way round, an arrival is
+refused each name that machine's presence of the session answers to
+for as long as that presence is heard to live, and holds them once
+its session says them again after.
 
 A start a node relays for a carry's arrival may say `"none_joined":
 true`: no terminal ever joined the session it brings. It is never

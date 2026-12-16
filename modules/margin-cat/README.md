@@ -244,6 +244,24 @@ with its bag on: off in the first from whichever stride its trot was in,
 and down to its trot from the last. Its trot's drawings skated there
 until 2026-12-16.
 
+Moved to another workspace and back before the slide is done, the row
+rides home with the workspace she left and goes on as it lay, the puppy
+from the drawing it was held on (`MarginCatLetters.js`'s `slid()`, on her
+screen's `doing.back`). Her screen says the slide over a call before it
+says she's no longer moving, and the row was gone at once there until
+2026-12-16.
+
+Every case above holds the rule the round is planned with. That the view
+asks it rightly, `MarginCatLedge.qml` reading what her screen hands it,
+is held by `tests/margin-cat-ledge-view.qml`, which plays the ledge
+through Quickshell from the account's own files
+(`the-ledge-plays-what-her-screen-hands-it`): her setting off starts its
+pack, her sitting its drop, a slide of the ground holds the row, a row
+ridden home is kept, and it's drawn past her top's end only on its way
+in. It runs on the clock, so it holds what was planned and how things
+stand at each rest, and counts no frames. What her screen hands the
+ledge is `MarginCatScreen.qml`'s, and needs niri.
+
 ## The Puppy's Visit at Play
 
 The puppy's visit at play waits while a letter lies and until it has
@@ -349,9 +367,12 @@ told by as long as the card was up. With them go that seat's tile
 (`bound.tops`, from `tops()`), her own first and her seat's last: null
 where her way is anything but walks along level tops and leaps over the
 gaps between, so a climb, a fall, a top at another height or a floating
-window says none, and so does a workspace's move. They're as her plan
-had them, the tiles where niri will bring them to rest. What the puppy
-makes of them is the ledge's.
+window says none, and so does a workspace's move. With those goes
+every tile of her workspace that's whole on the glass (`bound.tiles`,
+from `glass()`), from the left and down each stack, so where her way is
+a climb the puppy can still go by other tops, leap by leap. All are as
+her plan had them, the tiles where niri will bring them to rest. What
+the puppy makes of them is the ledge's.
 
 ## Her Yarn
 

@@ -11231,7 +11231,8 @@ Scope {
         // has ended, so a case lays its next step by what stands.
         function holdGone(hold: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdGone refused, as this shell doesn't report");
+                console.info("launcher: holdGone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             const waiting = `${root.pending.length} waiting, ${root.goneDue ? "due" : "not due"}`;
@@ -11264,7 +11265,8 @@ Scope {
             if (Options.reports)
                 root.wakeAlone = alone;
             else
-                console.info("launcher: wakeEachAlone refused, as this shell doesn't report");
+                console.info("launcher: wakeEachAlone refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
         }
 
         // Hold the places' drawing ahead on the first place it draws
@@ -11296,7 +11298,8 @@ Scope {
         // knows the hold was taken before it leans on it.
         function holdFind(held: bool): string {
             if (!Options.reports) {
-                console.info("launcher: holdFind refused, as this shell doesn't report");
+                console.info("launcher: holdFind refused, as this shell doesn't report:"
+                    + " one built with jitsusama.quickshell.reports set takes it");
                 return "refused";
             }
             root.findHeld = held;
@@ -17405,6 +17408,9 @@ Scope {
         watchMost: 2000 })
     property var feltWatch: Felt.begun(0)
     property var feltTicks: Pacing.feltBegun(0)
+    // The heap as each tick reads it, kept for the one before the longest
+    // stall (Collector.stoodTicked), which the opening's line says.
+    property var feltStood: Collector.stoodBegun(null)
     property real feltFrom: -1
     property bool feltFromChord: false
     function feltBegin(from, fromChord) {
@@ -17416,6 +17422,7 @@ Scope {
         feltWatch = Felt.begun(KeyTimes.now(),
             Object.assign(feltClocks(), { asked: openAskedHeap }));
         feltTicks = feltWatch.first;
+        feltStood = Collector.stoodBegun(openAskedHeap);
         feltCollectedFrom = feltTicks.collected;
         // Each daemon line heard from here is noted too, until it's said.
         Hearing.listen(true);
@@ -17515,10 +17522,13 @@ Scope {
         // A key, a click or the closing since its first frame is Joel's
         // own, which the watch past usable leaves out, and before it's
         // usable keeps apart from the opening's own (Felt.ticked).
+        const longest = feltTicks.stall;
         const acted = !cardUp || KeyTimes.lastInputHeard() > feltWatch.from;
         feltWatch = Felt.ticked(feltWatch, now, feltPace,
             Object.assign(feltClocks(), { acted }));
         feltTicks = Felt.told(feltWatch);
+        feltStood = Collector.stoodTicked(feltStood, feltTicks.stall > longest,
+            Heap.standing());
         if (feltWatch.done || !cardUp || now - feltFrom > feltGiveUp)
             feltSaid(false, now);
     }
@@ -17559,6 +17569,7 @@ Scope {
         const tail = Collector.collectorSaid(feltTicks.stallCollected,
             Heap.collected() - feltCollectedFrom)
             + Collector.standingSaid(feltTicks.stallCollected, feltTicks.asked)
+            + Collector.beganSaid(feltTicks.stallCollected, feltStood.stall, feltTicks.asked)
             + Thread.said(feltTicks.stall, feltTicks.stallThread, "the stall")
             + (stalled > 0 ? turned(stallAt, stallAt + feltTicks.stall) : "");
         feltSpans = [];

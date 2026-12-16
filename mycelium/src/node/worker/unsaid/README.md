@@ -13,6 +13,10 @@ What `../unsaid.rs` keeps apart from itself:
 - `judge.rs`: the one judge of a hold's program in which nothing
   presents. Its bound, what it counts from, the look it times for
   the judgement, and the holds nothing ever presented in.
+- `works.rs`: what a hold's program uses of the processor while
+  nothing presents in it, read from the kernel. By it the judge
+  tells a program that stands still, judged at its bound, from
+  one that works, judged once still or at three minutes.
 - `web.rs`: a session's own web, read as it is judged not
   presenting. The living sessions it started, those that name it as
   orchestrator and those of its quest: who hears of it, and what

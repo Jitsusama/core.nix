@@ -254,6 +254,13 @@ reader.
   temporary folder of its own where it was given no other; and,
   refused for a folder that is gone or that its node won't read,
   ending by who is told of it
+- `no_folder_named.rs`: a program whose login names neither a
+  runtime folder nor a temporary one, or names each with no
+  letters, going no further: a command that looks for no node and
+  a node that serves no socket, its own socket named or not, each
+  ending refused (77) and told which variable names the folder;
+  and a command that names its socket asking that one all the same,
+  as a node told a temporary folder alone serves its socket in it
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of
@@ -279,6 +286,15 @@ reader.
   socket on a machine and of the worker socket a room's session was
   told, each printed as JSON just as the node answered it; and a
   refusal, or a document its node keeps, said and failing
+- `hyphae_listed.rs`: `mycelium hyphae list` to each of its readers,
+  against a stand-in node: through a pipe every quest a row in the
+  order of its id, and with `-o json` the page's one line, each byte
+  for byte, on a machine and through a worker socket, with `--all`
+  as without it, and one line where the node lists none; at a
+  terminal a table under its heads, of the quests that haven't ended,
+  the one changed last at its end, the rest counted in a closing line
+  and listed with `--all`, when it changed going first at a narrow
+  one, and what a worker machine read elsewhere in a table of its own
 - `hyphae_whole.rs`: `mycelium hyphae show QUEST NAME` reading a
   document too long for one answer a piece an ask, of a worker socket
   and of a node's own, and printing it whole; the call a read cut
@@ -599,7 +615,8 @@ reader.
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
 - `socket_home/`: a temporary home with the path in it where a
-  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs`,
+  stand-in node answers, that `hyphae.rs`, `hyphae_listed.rs`,
+  `stands.rs`, `vita.rs`,
   `vita_humus.rs` and `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:

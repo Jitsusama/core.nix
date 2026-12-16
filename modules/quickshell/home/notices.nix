@@ -10,6 +10,8 @@
   "NoticeRow.qml"
   "NoticeLine.qml"
   "NoticeLine.js"
+  # Whether a call is on, which the arrival line has a notice wait out.
+  "CallHeard.qml"
   "Signature.qml"
   "Notices.qml"
   "Knock.js"

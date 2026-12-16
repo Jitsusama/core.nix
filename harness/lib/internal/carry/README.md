@@ -50,6 +50,7 @@ carry, which whoever would stop the machine asks), arriving
 `room-store.ts`, `room-takes.ts`, `earlier-tree.ts`, `held-folder.ts`, `stands-as.ts`,
 `arriving-here.ts`, `clone-aside.ts`, `older-logs.ts`, `log-in-use.ts`,
 `scratch-laid.ts` for the archive laid where its session lands,
+`scratch-told.ts` for the session told what of its scratch it lacks,
 `trees-left.ts` for the trees a carry left where they stood, which
 its done file names and arriving says on,
 `listed-here.ts` for the quest's record of a tree that came, written
