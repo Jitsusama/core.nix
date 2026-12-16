@@ -3805,6 +3805,68 @@ as an exception with the reason.
 
 What each studio round settled, newest first, with the reason.
 
+- **What Joel set in Slack is read from Slack, so nobody types his
+  names or his channels** (2026-12-15, Joel asking why channel names
+  were typed into a list at all, under the same word of his as the
+  entries below: "let's build it and iterate as we go along"). Those
+  entries judge Slack's notices by lists a machine typed: his names,
+  and the channels he set to tell him every message. A typed list is
+  wrong the day he changes a setting in Slack, and since a post in a
+  channel off the list knocks, a channel he reads every message of
+  that the list lacked knocked at its every post. Slack's daemon now
+  says what he set, `addressed` on its socket: the names of his
+  profile, the one he shows, his handle and his whole name, and by
+  name each channel whose own setting is every message and that isn't
+  muted, read from Slack's preferences at each ask; where his setting
+  for all channels is every message, every channel but those he set
+  to less. The notices daemon asks as it starts and every ten minutes
+  after, and judges by what was read together with what the machine
+  gives, so a setting changed in Slack holds within ten minutes with
+  nothing typed. Both are held to for now: the typed lists go once
+  the read has held a day where he works. Slack's module turns the
+  judging on by default, so a machine that gives nothing has Slack's
+  notices judged by who he is in it, and one that says null keeps
+  them judged by its level alone. A read that fails changes
+  nothing: what was last read stands, it's tried again in a minute,
+  and the journal says so once as it fails and once as it's back, by
+  how many it read and never a name, Slack's daemon saying each
+  reason once. A profile with no name is no reading. A channel that
+  can't be named now fails the whole read, said with its id, since a
+  list short of a channel he reads every message of would knock at
+  its every post; one Slack refuses to name to this sign-in, as one
+  since deleted, is left out, since asking again won't name it and
+  it would fail every read; and so is a group's direct message,
+  which is to him whatever he set for it and for all channels. What
+  is kept between asks, each channel's name and his groups, is
+  dropped when the sign-in is another person's or workspace's. A
+  post that names him in Slack's own markup is to him wherever it
+  came: asked of a channel's notice, Slack's daemon says `named`
+  beside `post` where a post the notice may be holds his id, or the
+  id of a group he's in, and the notices daemon then has the notice
+  to him, in a channel he reads every message of too, where a post
+  was one of the many. A group's handle, which the notice shows as a
+  word no list holds and Slack hands this sign-in for no group, is so
+  told by the group's id. His groups are read with his settings and
+  when a post that mentions any group is asked of, an hour apart; a
+  failure that may pass is tried again in a minute, and a refusal to
+  list them stands the hour. Two things ride with it that the
+  entries below left: a notice of fewer than 40 letters is a post
+  only where it's the whole of one, unless it ends as one cut short
+  does, so a reply that opens as a nearby post does no longer
+  knocks; and Slack's daemon keeps a wait Slack asks of a notice's
+  ask through the next notice's, said once, where each went on
+  through it, and a wait asked of reading his settings apart, so
+  neither costs the other its answer. Known wrong: a bot's direct
+  message is still told by the machine's list; a group's handle in a
+  thread's reply still isn't told, since only a channel's posts are
+  read for it; until the first read after a start only the machine's
+  lists hold, and with none every channel's notice is to him, which
+  on a machine nobody signs in to Slack on lasts; where Slack won't
+  list the groups, a post names him by his own id alone; two posts
+  alike but for whom they mention can't be told apart, so either's
+  notice is to him where one names him; and a channel renamed is
+  known by its old name until the daemon starts again.
+
 - **Each notice says which of his four kinds it is** (2026-12-15, so
   For You can open on four menus, Needs You, Important, Might
   Interest You and History, under the same word of Joel's as the two
