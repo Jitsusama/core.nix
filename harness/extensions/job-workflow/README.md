@@ -417,7 +417,7 @@ turn's, takes it up, so the turn comes once; so does an answer a run
 saw through, since a session driven only by mesh and job messages
 never sees a prompt. A kill after that is read from where the log
 stops, not from the old record's time. The turn asks the session
-to tell its orchestrator, once, that it came back and what it carries
+to tell the cell that asked for its work, if one did, once, that it came back and what it carries
 on with. A move back to plain pi that waited 5 minutes on a run ends
 it and leaves the same record
 (`lib/internal/session/cut-off-record.ts`), saying the move stopped it

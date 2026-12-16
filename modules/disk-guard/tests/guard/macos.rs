@@ -80,6 +80,33 @@ fn this_process_reads_as_itself() {
     assert!(me.maps.contains(&held_at), "{:?}", me.maps);
     let program = fs::canonicalize(std::env::current_exe().unwrap()).unwrap();
     assert!(me.maps.contains(&program), "{:?}", me.maps);
+    // What holds a build's folder on a Mac is its maker's name and when
+    // it began, as libproc gives them: a folder that appears now is this
+    // process's, and one an hour older than now was another's.
+    let called = program.file_name().unwrap().to_string_lossy();
+    let boot = disk_guard::macos::boot(Path::new("/proc/stat")).unwrap();
+    let folder = |born: f64| disk_guard::snapshots::Snapshot {
+        path: Path::new("/nix/var/nix/builds/nix-1-1").to_owned(),
+        pid: me.pid,
+        born,
+    };
+    let now = crate::survey::now();
+    let orphaned =
+        |born: f64| disk_guard::snapshots::orphaned(&folder(born), &all, &[called.as_ref()], boot);
+    assert!(
+        !orphaned(now),
+        "a folder that appeared now isn't held by this process, named {called}: its \
+         program read as {:?}, its first argument as {:?} and its start as {}",
+        me.exe,
+        me.cmdline.first(),
+        me.start_ticks
+    );
+    assert!(
+        orphaned(now - 3_600.0),
+        "a folder an hour older than now is held by this process, begun since: its \
+         start read as {}",
+        me.start_ticks
+    );
 }
 
 // macOS gives a process's environment only to root, which the store's
