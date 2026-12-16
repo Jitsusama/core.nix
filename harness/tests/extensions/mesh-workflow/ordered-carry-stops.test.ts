@@ -438,7 +438,8 @@ describe("an ordered carry a step of fails", () => {
 		await one.ordering.order(ORDER);
 
 		expect(one.refused).toEqual(["a build runs"]);
-		expect(one.did).toEqual(["abort"]);
+		// No turn says it, so the conversation keeps it by a note.
+		expect(one.did).toEqual(["abort", "note"]);
 		expect(told.at(-1)).toContain(
 			"The run it ended couldn't be taken up: the session is stale",
 		);

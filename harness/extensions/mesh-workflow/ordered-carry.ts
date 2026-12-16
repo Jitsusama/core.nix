@@ -99,6 +99,7 @@ import {
 	unhandedWindow,
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
+import type { RefusalKept } from "./ordered-refusal-kept.ts";
 import {
 	namedStopped,
 	type StoppingJob,
@@ -288,6 +289,8 @@ export interface OrderedCarryHost {
 	readonly stands?: (carry: CarrySaid | undefined) => void;
 	/** Write words into the conversation, carried with it, starting no turn. */
 	readonly note?: (text: string) => void | Promise<void>;
+	/** Keep a refusal in the session's log at once, whatever its run does. */
+	readonly kept?: (refusal: RefusalKept) => void;
 	/** The session's id: a carry stamped with its address is its own, as a marked one is. */
 	readonly session: () => string | undefined;
 	readonly waitMs?: number;
