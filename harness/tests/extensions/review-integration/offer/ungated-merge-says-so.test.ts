@@ -38,7 +38,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
@@ -47,7 +47,12 @@ const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
 	"revert deadbeefcafe on main, with -m 1 where it is a merge commit";
-const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}.`;
+/** What every merge here says of the person's machines: its host is one never asked. */
+const RUNS_YET =
+	"Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it.";
+
+/** What a merge says after it for the person: what undoes it, then where it runs. */
+const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}. ${RUNS_YET}`;
 
 /** What a queued merge's answer says of the telling. */
 const TOLD_LATER =
@@ -305,7 +310,7 @@ describe("a merge handed to another, where the repo's gate would refuse", () => 
 		const { text } = await merged({ handed: true }, { ctx: turningBack() });
 
 		expect(text).toContain(
-			"merges nothing: written under its description for whoever merges it\n> Landing line: Nothing to see or try.",
+			"merges nothing: written under its description for whoever merges it\n> Landing line: The bar keeps its branch.",
 		);
 		expect(edits, "the description is as it was").toEqual([]);
 		expect(merges).toEqual([]);

@@ -1,0 +1,7 @@
+{
+	"name": "STOP_AGAIN_MS",
+	"where": "lib/core/observability/ledger/shrink.ts",
+	"number": 20,
+	"unit": "ms",
+	"why": "How often a shrink of the ledger that was told to stop asks the driver again to interrupt its rewrite, since an interrupt that lands between two of the rewrite's own statements reaches neither."
+}

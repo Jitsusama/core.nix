@@ -537,7 +537,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                self.kept_wants.answered(address, answer, *now);
+                if self.kept_wants.answered(address, answer, *now)
+                    && let Some(line) = self.kept_wants.beside_stands(address)
+                {
+                    eprintln!("{line}");
+                }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {

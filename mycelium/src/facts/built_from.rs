@@ -277,10 +277,14 @@ impl super::Sources {
     /// `builds` are measured from: as [`Self::here`], with the file
     /// its takes' endings are kept in and, where the node was told
     /// the link its sessions' harness stands at, that link alone in
-    /// the place of the harness's profile.
+    /// the place of the harness's profile. They hold what this
+    /// build's reader answers of a hypha's id, asked here, since a
+    /// node alone gathers these and the word is its build's to say
+    /// ([`super::TakesHyph::here`]).
     #[must_use]
     pub fn taking(builds: &crate::take::Given) -> Self {
         let mut sources = Self::here();
+        sources.takes_hyph = super::TakesHyph::here();
         sources.taken.clone_from(&builds.kept);
         if let Some(link) = &builds.starts_under {
             sources.system.harness.clone_from(link);

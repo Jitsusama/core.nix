@@ -249,10 +249,15 @@ export function lightReads(
  * that could end the line or move the cursor is said as `?`.
  */
 export function walkedLine(tree: Walked): string {
-	const path = tree.path.replace(UNPRINTABLE, "?");
+	const path = onOneLine(tree.path);
 	return tree.passed !== undefined
-		? `passed over ${path}: ${tree.passed.replace(UNPRINTABLE, "?")}`
+		? `passed over ${path}: ${onOneLine(tree.passed)}`
 		: `asked ${path}: ${tree.said ?? "unread"}, in ${tree.ms ?? 0} ms`;
+}
+
+/** `text` with anything that could end a journal's line said as `?`. */
+export function onOneLine(text: string): string {
+	return text.replace(UNPRINTABLE, "?");
 }
 
 /** Control characters, a line's end among them. */

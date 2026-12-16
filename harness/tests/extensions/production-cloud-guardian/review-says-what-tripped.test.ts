@@ -4,7 +4,9 @@
  * line. A row that said only "Production Cloud Change" cost the
  * person a walk to the session to learn which command, and a
  * session told only the file's name could not tell a slip from a
- * wrong reading of text the file only writes out.
+ * wrong reading of text the file only writes out. A file that names
+ * a call only in a comment, a docstring or a string it does nothing
+ * with but print is no longer held at all.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +41,23 @@ const WRITES_OUT = [
 	"",
 ].join("\n");
 writeFileSync(join(folder, "gen.py"), WRITES_OUT);
-writeFileSync(join(folder, "odd name.py"), WRITES_OUT);
+// Shell files that run it: what it prints may go on from inside them.
+writeFileSync(join(folder, "pipes.sh"), "#!/bin/bash\npython3 gen.py | sh\n");
+writeFileSync(
+	join(folder, "takes.sh"),
+	'#!/bin/bash\nset -e\nout=$(python3 gen.py)\neval "$out"\n',
+);
+writeFileSync(
+	join(folder, "writes.sh"),
+	"python3 gen.py > run.sh && sh run.sh\n",
+);
+writeFileSync(join(folder, "calls.sh"), "python3 gen.py\n");
+/** A program that runs the call, on its third line. */
+const RUNS = ["import os", "", `os.system("${DISABLE}")`, ""].join("\n");
+writeFileSync(join(folder, "rotate.py"), RUNS);
+writeFileSync(join(folder, "odd name.py"), RUNS);
+// Another language's file, read by every word of its text.
+writeFileSync(join(folder, "sweep.rb"), `# was: ${DISABLE}\n`);
 writeFileSync(
 	join(folder, "joined.py"),
 	[
@@ -80,7 +98,7 @@ writeFileSync(
 // A path longer than a row has room for.
 const DEEP = "a-folder-with-a-long-name-of-its-own/and-another-under-it";
 mkdirSync(join(folder, DEEP), { recursive: true });
-writeFileSync(join(folder, DEEP, "gen.py"), WRITES_OUT);
+writeFileSync(join(folder, DEEP, "rotate.py"), RUNS);
 // Twelve places far down a file under that path: the longest row's parts.
 writeFileSync(
 	join(folder, DEEP, "far.py"),
@@ -88,7 +106,7 @@ writeFileSync(
 );
 writeFileSync(
 	join(folder, "many.py"),
-	`${"# gcloud is named here\n".repeat(201)}run("${DISABLE}")\n`,
+	`${'run("gcloud projects list")\n'.repeat(201)}run("${DISABLE}")\n`,
 );
 
 const guardian = createProductionCloudGuardian(
@@ -130,19 +148,75 @@ afterAll(() => {
 	rmSync(folder, { recursive: true, force: true });
 });
 
+describe("a program that only writes out words naming a grave call", () => {
+	it("is not held, and nothing is found in it", () => {
+		expect(guardian.parse("python3 gen.py", here)).toBeNull();
+	});
+
+	it.each([
+		["pipes what it prints into a shell", "python3 gen.py | sh"],
+		["runs what it prints", 'eval "$(python3 gen.py)"'],
+		["feeds what it prints to a shell", "bash <(python3 gen.py)"],
+		[
+			"writes what it prints to a file it runs after",
+			"python3 gen.py > run.sh && sh run.sh",
+		],
+		["adds what it prints to a file", "python3 gen.py >> run.sh"],
+		["writes its errors to a file", "python3 gen.py 2> run.sh"],
+		["writes both streams to a file", "python3 gen.py &> run.sh"],
+		["runs a shell file that pipes what it prints", "bash pipes.sh"],
+		["runs that file by its own name", "./pipes.sh"],
+		["runs a shell file that takes what it prints", "bash takes.sh"],
+		["runs a shell file that writes what it prints", "sh writes.sh"],
+		["runs it through a shell file, as before", "bash calls.sh"],
+	])("is held where the command %s", (_how, command) => {
+		expect(guardian.parse(command, here)?.grave).toHaveLength(1);
+	});
+
+	it.each([
+		["throws away what it prints", "python3 gen.py > /dev/null"],
+		["joins its two streams", "python3 gen.py 2>&1"],
+		["prints to its errors", "python3 gen.py >&2"],
+		["throws away both streams", "python3 gen.py >/dev/null 2>&1"],
+	])("is not held where the command %s", (_how, command) => {
+		expect(guardian.parse(command, here)).toBeNull();
+	});
+
+	it("takes no line from a file beside it that runs one", async () => {
+		const line = await told("python3 gen.py; python3 rotate.py");
+
+		expect(line).toContain("a script file it runs (rotate.py)");
+		expect(line).toContain("In rotate.py, 1 place reads as such a call");
+	});
+});
+
 describe("what a session is told of a change found in a program's script", () => {
 	it("names the line and the words read there as a grave call", async () => {
-		const line = await told("python3 gen.py");
+		const line = await told("python3 rotate.py");
 
-		expect(line).toContain("a script file it runs (gen.py)");
+		expect(line).toContain("a script file it runs (rotate.py)");
 		expect(line).toContain(
-			`In gen.py, 1 place reads as such a call, the first on line 3, as \`${DISABLE}\`.`,
+			`In rotate.py, 1 place reads as such a call, the first on line 3, as \`${DISABLE}\`.`,
 		);
 	});
 
-	it("says why words a file only writes out are held, and whose it is to tell which", async () => {
-		const line = await told("python3 gen.py");
+	it("says why words a file only keeps are held, what is not, and whose it is to tell which", async () => {
+		const line = await told("python3 rotate.py");
 
+		expect(line).toContain(
+			"A program's file is read by its text, so words it only keeps or builds are held as a call it runs is, though not a comment's, a docstring's or a plain print's; which of the two this is, is the person's to tell.",
+		);
+		// Nobody is shown anything where a session has no screen and
+		// its person is not away, as here.
+		expect(line).not.toContain("is shown");
+	});
+
+	it("says of another language's file that words it only writes out are held", async () => {
+		const line = await told("ruby sweep.rb");
+
+		expect(line).toContain(
+			"In sweep.rb, 1 place reads as such a call, the first on line 1,",
+		);
 		expect(line).toContain(
 			"A program's file is read by its text, so words it only writes out are held as a call it runs is; which of the two this is, is the person's to tell.",
 		);
@@ -184,7 +258,7 @@ describe("what a session is told of a change found in a program's script", () =>
 	});
 
 	it("names no line where the file, read again, shows no call now", async () => {
-		writeFileSync(join(folder, "was.py"), WRITES_OUT);
+		writeFileSync(join(folder, "was.py"), RUNS);
 		const parsed = guardian.parse("python3 was.py", here);
 		if (!parsed) throw new Error("nothing found");
 		writeFileSync(join(folder, "was.py"), "print('nothing of the cloud')\n");
@@ -197,15 +271,15 @@ describe("what a session is told of a change found in a program's script", () =>
 	});
 
 	it.each([
-		["its own words", `python3 gen.py; ${DELETE}`],
-		["a second program's script", "python3 gen.py; python3 two.py"],
-		["a shell script", "python3 gen.py && bash deploy.sh"],
+		["its own words", `python3 rotate.py; ${DELETE}`],
+		["a second program's script", "python3 rotate.py; python3 two.py"],
+		["a shell script", "python3 rotate.py && bash deploy.sh"],
 	])(
 		"singles out no place of one file where %s hold a change too",
 		async (_, command) => {
 			const line = await told(command);
 
-			expect(line).toContain("gen.py");
+			expect(line).toContain("rotate.py");
 			expect(line).not.toContain("the first on line");
 			expect(line).not.toContain("A program's file is read by its text");
 		},
@@ -219,7 +293,7 @@ describe("what a session is told of a change found in a program's script", () =>
 	});
 
 	it("stays one line", async () => {
-		const parsed = guardian.parse("python3 gen.py", here);
+		const parsed = guardian.parse("python3 rotate.py", here);
 		if (!parsed) throw new Error("nothing found");
 		const result = await guardian.review(parsed, here);
 		const reason = result && "reason" in result ? result.reason : "";
@@ -229,7 +303,7 @@ describe("what a session is told of a change found in a program's script", () =>
 	});
 
 	it("names no way to have the file read otherwise", async () => {
-		const line = await told("python3 gen.py");
+		const line = await told("python3 rotate.py");
 
 		expect(line).not.toContain("run it again");
 		expect(line).not.toContain("read it wrongly");
@@ -301,8 +375,8 @@ async function row(command: string): Promise<string | undefined> {
 
 describe("what the person's row says of a change held for them", () => {
 	it("says the file, the line and the call's first 36 characters where a program's script tripped it", async () => {
-		expect(await row("python3 gen.py")).toBe(
-			"Production Cloud Change: gen.py line 3: gcloud secrets versions disable 3 --…",
+		expect(await row("python3 rotate.py")).toBe(
+			"Production Cloud Change: rotate.py line 3: gcloud secrets versions disable 3 --…",
 		);
 	});
 
@@ -313,8 +387,8 @@ describe("what the person's row says of a change held for them", () => {
 	});
 
 	it("says a long path by its last 24 characters", async () => {
-		expect(await row(`python3 ${DEEP}/gen.py`)).toBe(
-			"Production Cloud Change: …-another-under-it/gen.py line 3: gcloud secrets versions disable 3 --…",
+		expect(await row(`python3 ${DEEP}/rotate.py`)).toBe(
+			"Production Cloud Change: …other-under-it/rotate.py line 3: gcloud secrets versions disable 3 --…",
 		);
 	});
 
@@ -334,8 +408,8 @@ describe("what the person's row says of a change held for them", () => {
 	});
 
 	it("is the command where its own words hold a change beside a program's script's", async () => {
-		expect(await row(`python3 gen.py; ${DELETE}`)).toBe(
-			`Production Cloud Change: python3 gen.py; ${DELETE}`,
+		expect(await row(`python3 two.py; ${DELETE}`)).toBe(
+			`Production Cloud Change: python3 two.py; ${DELETE}`,
 		);
 	});
 

@@ -168,14 +168,13 @@ describe("concluding a hypha of theirs whose change merged since it was last rea
 		const { state, concludes, row, readOpen } = await quest({ 51: "MERGED" });
 		readOpen(pull(51));
 
-		expect(await concludes()).toMatchObject({ ok: false });
+		const held = refusal(await concludes());
 
 		expect(state.questStatus).toBe("active");
-		expect(row()).toMatchObject({
-			said: opening(
-				"Held for your word: autolysing the hypha Calm Water, with 1 change merged and not yet on kestrel (widgets#51)",
-			),
-		});
+		expect(held).toContain(
+			"all that is open of it is 1 change merged and not yet on kestrel (widgets#51): merged, not delivered.",
+		);
+		expect(row(), "a row was raised over a merge").toBeUndefined();
 	});
 });
 

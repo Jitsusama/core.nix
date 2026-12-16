@@ -39,7 +39,7 @@
  * which comes back where it was) stay too, on this code for good.
  *
  * A seat the idle clock parks is held to the same, since its wake
- * begins the same way (park-workflow's worker-clock.ts). Not held: one
+ * begins the same way (session/worker-clock.ts). Not held: one
  * its person parks. Not
  * seen: a tree's folder and its name are the session's own to make,
  * so a seat can make itself look vouched for; it then follows as

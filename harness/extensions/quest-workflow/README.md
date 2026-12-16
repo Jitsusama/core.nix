@@ -84,9 +84,11 @@ shipped and tested.
   the sweep previews. The list of actions that preview is
   in `dry-run.ts`.
 - **Aliases**: `alias-add`, `alias-remove`.
-- **Orchestration**: `orchestrate` and `unorchestrate` set or
-  clear the `orchestrator` mark on the quest `id` names, else
-  the loaded one. The session with a marked quest loaded
+- **Orchestration**: nothing writes the `orchestrator` mark:
+  `orchestrate` refuses and names `works-to` (Works to, below),
+  and `unorchestrate` clears a mark the quest `id` names, else
+  the loaded one, still carries from before 16 December. While
+  one carries it, the session with that quest loaded
   orchestrates every quest below it, up to the next marked one;
   those sessions join `#orchestration/<address>` and name it in
   presence as `orchestratedBy`, with nothing else wired. Each
@@ -238,9 +240,9 @@ shipped and tested.
   (the folder `spawn` would open it in) and `updated`. What a
   session is doing stays in presence. A session started with
   `QUEST_WORKFLOW_ORCHESTRATE=1` beside
-  `QUEST_WORKFLOW_AUTOLOAD_ID` marks the quest it loads as
-  orchestrating, which is how the launcher starts an
-  orchestrator for a quest that never had one.
+  `QUEST_WORKFLOW_AUTOLOAD_ID` loads its quest and marks
+  nothing, as any start does; the launcher's Orchestrate still
+  sets it until the launcher drops that entry.
 - **Sessions**: `session-attach`, `session-detach`,
   `session-rename`, `session-audit` (report any session active on
   more than one quest). Loading a quest, and each start on one,
@@ -323,7 +325,20 @@ shipped and tested.
   to adopt. `tree-release` and `tree-expand` take `cwd` the same way,
   as a path inside the tree to act on; with several trees on the
   quest they refuse rather than pick one, and a path that names
-  none of them is refused with the list. `tree-expand` pointed at
+  none of them is refused with the list. A tree whose record names
+  another machine is that machine's to release or expand, with one
+  exception: a tree the quest cut whose folder stands on this
+  machine, with no record of this machine's at its path, is
+  released here. A tree moved between machines stands so wherever
+  its path is the same on both, since only cutting or adopting one
+  writes a record. It gets a plain release and no more
+  (`verbs/tree-ended.ts`), since only its path says the folder
+  here is the tree the quest cut: force isn't taken for it, its
+  provider is never told its work has ended, and one its provider
+  refuses is answered with what to do that needs nobody's word.
+  No record is dropped, and the answer names the machines whose
+  records stay and says the folder each names may no longer stand
+  there. `tree-expand` pointed at
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
@@ -559,8 +574,8 @@ shipped and tested.
   quest's folder with the quest to load, with the same lines and exits
   as a spawn's. A start goes to the host only with the setting on and
   the host listening; the conversation opens idle on its quest,
-  orchestrating for Orchestrate, told nothing, since the person types
-  first. On `hosted <host> <session>` the launcher opens its viewer at
+  marked as nothing whichever started it, told nothing, since the
+  person types first. On `hosted <host> <session>` the launcher opens its viewer at
   once (`mycelium --realm <realm> attach --host <host> --session
   <session>`). Otherwise it opens the window as ever.
 - **Resume in a host**: `/quest-resume <id>` switches pi to a
@@ -990,7 +1005,16 @@ while it waits its turn leaves without running.
   is told the answer. The row is kept in a file of its session
   (`lib/guardian/kept-rows.ts`), so it stands through a start of
   that session, as when a new harness is laid on its machine:
-  raised again dated and worded as it was, and answered once. A
+  raised again dated and worded as it was, and answered once.
+  Where the changes it merged that no machine of theirs holds
+  are all that is open, no row is raised, with a `reason` or
+  without, since no word of theirs puts a change on a machine,
+  and five such rows rang on 16 December: the session alone is
+  told each change and the machine it is not on, and that the
+  same call concludes the hypha once they are there; no yes
+  typed in its window takes it. Such a call lowers a row that
+  stood from before, unless they answered it Keep It Open, as
+  does any seal that goes on, a cell's hypha among them. A
   conclude with nothing open seals on no
   word of theirs and lowers the row; where items of its plan
   left by an edit and not a tick since a conclude was refused,

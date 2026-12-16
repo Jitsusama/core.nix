@@ -102,6 +102,18 @@ describe("a token a read sends, in a real browser", () => {
 					`<h1>Own</h1><img alt="" src="${theirs}/first.png" onload="${after}" onerror="${after}">`,
 				);
 			}
+			if (path === "/works") {
+				return shown(
+					'<h1>Own</h1><script>new Worker("/worker.js").onmessage = () => fetch("/after-worker");</script>',
+				);
+			}
+			if (path === "/worker.js") {
+				return {
+					status: 200,
+					headers: { "content-type": "text/javascript" },
+					body: 'fetch("/for-worker").then(() => postMessage("asked"));',
+				};
+			}
 			if (path === "/asks") {
 				return shown(
 					'<h1>Own</h1><script>fetch("/api", { headers: { authorization: "Bearer page-own" } });</script>',
@@ -219,6 +231,15 @@ describe("a token a read sends, in a real browser", () => {
 			undefined,
 		);
 		expect(own.bearer("/inner"), "the origin's own frame").toBeUndefined();
+	});
+
+	it("goes with nothing a worker the page started asks of the origin", async () => {
+		await read("/works", { token: "tok-3k" }, "/after-worker");
+
+		expect(own.bearer("/works")).toBe("Bearer tok-3k");
+		expect(own.paths()).toContain("/for-worker");
+		expect(own.bearer("/for-worker")).toBeUndefined();
+		expect(own.bearer("/after-worker")).toBe("Bearer tok-3k");
 	});
 
 	it("goes still with what the page asks once a frame of it is elsewhere", async () => {

@@ -1022,7 +1022,9 @@ so starts, ends or steers anything.
 `{"Chemosense": {"words", "most"}}`, a connection's first and only
 ask, asks which of those quests say a need's words, and is answered
 as the node's own socket answers it, to a hold that reads the quests
-and to no other ([Chemosense](chemosense.md#chemosense)).
+and to no other ([Chemosense](chemosense.md#chemosense)). A node
+that hangs from a machine asks that machine the same words besides,
+once, and says what it answered, or why it said nothing, second.
 
 Who asks is no word of the ask's. It is the process the kernel names
 at the connection's other end, held to the hold this node started it
@@ -2013,15 +2015,18 @@ or isn't within its asker's tree is refused saying which; each such
 line ends on the call that works from where its asker stands,
 `mycelium --realm REALM sprout -- WORDS`, a sprout of its words alone
 after two dashes, since a lane's words may open with one, which
-begins in that tree. A hold whose own tree is gone is refused saying
+begins in that tree, or where the node places it, as below, from a
+hold that stands in its sessions' home. A hold whose own tree is
+gone is refused saying
 that no call from there begins a lane while it is, since that one
 would find it gone too, and to tell its orchestrator, as a finding.
 Asked again under its name, the lane that began
 is answered and no second begins, here as on a worker machine. A model
 named is the one its `pi` runs on, and the machine's own choice only
 where none is. Its needs are judged as any start's beside the machine it
-begins on, which they never choose: that machine is refused where it
-isn't each of them, and none is made. It may say `tolerates`, the
+begins on, which they choose only where the node places the lane, as
+below: that machine is refused where it isn't each of them, and none
+is made. It may say `tolerates`, the
 taints of that machine its work doesn't mind, each by its key, on
 the terms of a sprout at the node's own socket (`"Sprout"`): the
 judge that places any start weighs them, so a machine that takes
@@ -2248,6 +2253,24 @@ from a file that is the node's word alone. A hold said strict, one
 whose fence was never said or can't be read, and every hold where
 sessions run as the node's own account sprout strict, so no lane is
 looser than the one that asked for it.
+
+Where it names no machine, no folder and no zone, and its asker's
+hold stands in its sessions' home, where a worker machine's launcher
+begins each hold whatever tree its session works in, the lane has no
+folder of its asker's work to begin in, and on a cloud machine, one
+that costs money, the node places it as it places any start that
+needs a cloud machine: among this machine and the cloud machines
+beside it that a sprout here may name, by the headroom each has,
+its needs among what the placing weighs. Placed on one beside, it
+begins there as a sprout naming that machine does: in a tree cut
+for the zone its asker's tree is cut for, which the node keeps with
+its holds, or with no repository where its asker's hold is cut
+none; its asker is answered the machine it began on. It is answered
+on its asker's machine, as it asked, where the placing chooses that
+machine or none, where that machine costs nothing, where its hold
+may sprout nothing looser than strict, and wherever it names a
+folder, a zone or a machine, its own among them: what an asker
+names is never changed for another.
 
 Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
