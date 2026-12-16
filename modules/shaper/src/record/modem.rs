@@ -104,7 +104,7 @@ const ADDRESSES: &str = ";CM-MAC=";
 /// asks for more only while the line fails.
 const READS_A_DAY: u32 = 400;
 /// A day, as the reads kept in one are counted.
-const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+const DAY: Duration = Duration::from_hours(24);
 /// The modem's log, kept only when it differs from the last kept.
 const LOG: &str = "/data/status_log.asp";
 /// Of the last this many reflector probes, `LOSS_BAR` lost asks for a read
