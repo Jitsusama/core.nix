@@ -60,10 +60,10 @@
  * both in its own process, outside the fence (`extract.ts` beside
  * it), and the browser a tool drives has a profile of its own, in a
  * folder of pi's state hidden whole beside the copy of Chrome's
- * cookie file pi queries (`../../core/web/sealed.ts`): pi sets the
- * person's cookies into that profile at each address, and both lay
- * in the temporary folder, a loaded hypha's scratch, where every
- * fenced command read them. What
+ * cookie file pi queries (`../../core/web/sealed.ts`, which says why
+ * each lies there and what stays open): both lay in the temporary
+ * folder, a loaded hypha's scratch, where every fenced command reads
+ * and writes. What
  * an honest fenced command loses: a program run there to read a
  * profile finds the folder empty and sealed, with no word why; and a
  * Chrome started there, with whatever profile, dies as it starts

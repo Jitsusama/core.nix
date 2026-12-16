@@ -378,7 +378,10 @@ describe.skipIf(bwrap === undefined)(
 					fenced(`test -z "$(ls -A '${profile}')"`),
 					`${profile} holds nothing`,
 				).toBe(true);
-				expect(fenced(`mkdir '${profile}/laid'`), "a folder laid").toBe(false);
+				expect(
+					fenced(`mkdir '${profile}/laid'`),
+					`a folder laid in ${profile}`,
+				).toBe(false);
 				expect(readFileSync(kept, "utf8"), "as it was outside").toBe(
 					"sealed\n",
 				);

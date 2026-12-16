@@ -20,23 +20,25 @@ import { killPidGroup, type OwnerRecord, reapOrphans } from "./reaping.ts";
 
 /**
  * Where the profiles lay until 16 December 2026, in the temporary
- * folder, and where they still lie for a pi whose state can't be
- * written. A fenced command reads that folder, so no cookie of the
- * person's is set into a profile there (`../cookies/inject.ts`).
+ * folder, and where they still lie for a pi that has no sealed folder
+ * (`../sealed.ts`): one inside a fence, which reads none of the
+ * person's cookies, so its browser carries none.
  */
-const FORMER_ROOT = path.join(os.tmpdir(), "pi-web-chrome");
+function temporaryRoot(): string {
+	return path.join(os.tmpdir(), "pi-web-chrome");
+}
 
 /**
  * Parent dir for per-launch Chrome profiles: a folder of the one the
- * fence hides (`../sealed.ts`), since pi sets the person's cookies
- * into the profile at each address, or the former one where that
- * can't be made. Each launch gets its own subdir; a startup sweep
+ * fence hides (`../sealed.ts`), since the browser started from a
+ * profile carries the person's cookies, or the temporary one where
+ * that can't be made. Each launch gets its own subdir; a startup sweep
  * removes the ones left behind by a prior run that a SIGKILL or crash
  * could not clean, which is the orphan the clean-exit teardown never
  * reclaims.
  */
 export function profileRoot(): string {
-	return sealedFolder("chrome") ?? FORMER_ROOT;
+	return sealedFolder("chrome") ?? temporaryRoot();
 }
 
 /**
@@ -103,28 +105,36 @@ export function writeOwnerRecord(
  * Reap Chrome trees and profile dirs left behind by a prior run.
  * A dir is reaped only when its owning process is provably dead, so a
  * live sibling process keeps its browser; the recorded Chrome pid is
- * killed only after an exact re-verify. The former folder is swept
- * too, so a profile an earlier pi left in the temporary folder, the
- * person's cookies in it, goes at the next launch.
+ * killed only after an exact re-verify.
+ *
+ * Only the sealed folder is swept. The sweep removes by path, and the
+ * temporary folder is one a fenced command writes: a link laid at the
+ * profiles' name there had pi remove what it led to, each entry no
+ * live pid began the name of, with pi's own rights. And the profiles
+ * there now are those of pis inside fences, whose pids are another
+ * namespace's and can't be judged from here. So a pi with no sealed
+ * folder sweeps nothing: a profile left in the temporary folder goes
+ * with that folder, and a browser a killed pi left in a fence ends
+ * with the fence.
  */
 export function reapOrphanProfiles(): void {
-	for (const root of new Set([profileRoot(), FORMER_ROOT])) {
-		reapOrphans({
-			root,
-			listEntries: () => {
-				try {
-					return fs.readdirSync(root);
-				} catch {
-					// No profile root yet; nothing to reap.
-					return [];
-				}
-			},
-			readOwner: readOwnerRecord,
-			isPidAlive,
-			verifyBrowser,
-			findProcsByProfile,
-			killPid: (pid) => killPidGroup(pid),
-			removeDir: (dir) => removeTree(dir),
-		});
-	}
+	const root = sealedFolder("chrome");
+	if (root === undefined) return;
+	reapOrphans({
+		root,
+		listEntries: () => {
+			try {
+				return fs.readdirSync(root);
+			} catch {
+				// No profile root yet; nothing to reap.
+				return [];
+			}
+		},
+		readOwner: readOwnerRecord,
+		isPidAlive,
+		verifyBrowser,
+		findProcsByProfile,
+		killPid: (pid) => killPidGroup(pid),
+		removeDir: (dir) => removeTree(dir),
+	});
 }

@@ -140,6 +140,44 @@ interface CookieRow {
 /** How long a copy another pi left may stand before it is taken as left behind. */
 const COPY_LEFT_MS = 60 * 60_000;
 
+/** A copy as it was named in the temporary folder until 16 December 2026. */
+const FORMER_COPY = /^pi-chrome-cookies-\d+\.db(-wal|-shm)?$/;
+
+/**
+ * Removes the copies an earlier pi left in the temporary folder, each
+ * every site's cookies where a fenced command reads: one killed
+ * mid-query, or whose query's module wouldn't load, left its own. By
+ * name and never through one, so a link a command laid there is the
+ * most that goes.
+ */
+function removeFormerCopies(): void {
+	const temp = os.tmpdir();
+	const named = fs.existsSync(temp) ? fs.readdirSync(temp) : [];
+	for (const name of named.filter((name) => FORMER_COPY.test(name))) {
+		try {
+			fs.unlinkSync(path.join(temp, name));
+		} catch {
+			// Taken meanwhile, or no file: nothing of the person's is there.
+		}
+	}
+}
+
+/**
+ * Removes the folder one copy was made in. Its few files are pi's own,
+ * in a folder no command writes, so they go one by one with nothing
+ * walked; only where that fails does the system's `rm` take the tree.
+ */
+function removeCopy(folder: string): void {
+	try {
+		for (const name of fs.readdirSync(folder)) {
+			fs.unlinkSync(path.join(folder, name));
+		}
+		fs.rmdirSync(folder);
+	} catch {
+		tidyTree(folder);
+	}
+}
+
 /**
  * A copy of Chrome's cookie file to query, since Chrome holds its own
  * locked, and what removes it. It is the whole file, every site's
@@ -152,18 +190,17 @@ const COPY_LEFT_MS = 60 * 60_000;
 export function copiedAside(
 	dbPath: string,
 ): { db: string; remove: () => void } | undefined {
+	removeFormerCopies();
 	const copies = sealedFolder("cookies");
 	if (copies === undefined) return undefined;
 	for (const left of fs.readdirSync(copies)) {
 		const at = path.join(copies, left);
 		const made = fs.lstatSync(at, { throwIfNoEntry: false })?.mtimeMs;
-		if (made !== undefined && Date.now() - made > COPY_LEFT_MS) tidyTree(at);
+		if (made !== undefined && Date.now() - made > COPY_LEFT_MS) removeCopy(at);
 	}
 	const folder = fs.mkdtempSync(path.join(copies, "query-"));
 	const db = path.join(folder, "Cookies");
-	const remove = () => {
-		tidyTree(folder);
-	};
+	const remove = () => removeCopy(folder);
 	try {
 		fs.copyFileSync(dbPath, db);
 		for (const suffix of ["-wal", "-shm"]) {
