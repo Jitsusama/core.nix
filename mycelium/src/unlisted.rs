@@ -25,9 +25,11 @@ use std::process::Stdio;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
+use tokio::io::AsyncReadExt as _;
 
 use crate::declared::controls_escaped;
 use crate::facts::{Readiness, Stopped};
+use crate::node::demand::{MOST_NAME_BYTES, names_a_machine};
 
 #[cfg(test)]
 mod tests;
@@ -36,6 +38,18 @@ mod tests;
 /// once, and one that ends that read at twenty seconds and kills it
 /// five on has ended by half this.
 const LISTED_WITHIN: Duration = Duration::from_secs(60);
+
+/// The most bytes a program's list may be: four mebibytes, some ten
+/// thousand machines at the few hundred bytes a line of one is. What
+/// it writes is held in memory as it is read, and a program gone wrong
+/// writes without end.
+const LISTED_AT_MOST: u64 = 4 * 1024 * 1024;
+
+/// The most bytes kept of what a failing program wrote of why.
+const WHY_AT_MOST: u64 = 4096;
+
+/// The most characters said of a line that doesn't read.
+const LINE_SAID: usize = 120;
 
 /// The file in the balance folder holding what was last found, whole.
 pub const FILE: &str = "unlisted.json";
@@ -85,35 +99,78 @@ const STOPPED: &str = "stopped";
 /// # Errors
 ///
 /// When it can't be run, ends with a failure or not within
-/// [`LISTED_WITHIN`], or says something that isn't a list of machines,
-/// saying which: a list cut short would read as machines gone, so none
-/// is taken from one that failed.
+/// [`LISTED_WITHIN`], writes more than [`LISTED_AT_MOST`], or says
+/// something that isn't a list of machines, saying which: a list cut
+/// short would read as machines gone, so none is taken from one that
+/// failed.
 pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
-    let mut command = tokio::process::Command::new(program);
-    command
-        .arg("list")
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .kill_on_drop(true);
-    let ran = tokio::time::timeout(LISTED_WITHIN, command.output())
+    let listed = tokio::time::timeout(LISTED_WITHIN, written(program))
         .await
         .map_err(|_| {
             format!(
                 "{program} list said nothing within {}s",
                 LISTED_WITHIN.as_secs()
             )
-        })?
-        .map_err(|error| format!("{program} list couldn't run: {error}"))?;
-    if !ran.status.success() {
-        let said = String::from_utf8_lossy(&ran.stderr);
+        })??;
+    read(program, &String::from_utf8_lossy(&listed))
+}
+
+/// What `program` wrote when asked its list and ended well, read no
+/// further than [`LISTED_AT_MOST`]: a program that writes more is
+/// killed as this returns.
+async fn written(program: &str) -> Result<Vec<u8>, String> {
+    let unrun = |error: io::Error| format!("{program} list couldn't run: {error}");
+    let mut child = tokio::process::Command::new(program)
+        .arg("list")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .kill_on_drop(true)
+        .spawn()
+        .map_err(unrun)?;
+    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
         return Err(format!(
-            "{program} list ended {}: {}",
-            ran.status,
-            said.trim()
+            "{program} list couldn't run: it was given no pipes"
+        ));
+    };
+    let mut listed = Vec::new();
+    let mut why = Vec::new();
+    // A list past the most ends the read at once, the program still
+    // writing, which is killed as this returns.
+    let list = async {
+        let mut out = out.take(LISTED_AT_MOST + 1);
+        out.read_to_end(&mut listed).await.map_err(unrun)?;
+        if u64::try_from(listed.len()).is_ok_and(|bytes| bytes > LISTED_AT_MOST) {
+            return Err(format!(
+                "{program} list wrote more than {LISTED_AT_MOST} bytes, which is read as no list"
+            ));
+        }
+        Ok(())
+    };
+    // Why it failed is read beside its list and on past what is kept
+    // of it, so a program that writes much of either waits on neither.
+    let reasons = async {
+        let mut err = err;
+        (&mut err)
+            .take(WHY_AT_MOST)
+            .read_to_end(&mut why)
+            .await
+            .map_err(unrun)?;
+        tokio::io::copy(&mut err, &mut tokio::io::sink())
+            .await
+            .map_err(unrun)?;
+        Ok(())
+    };
+    tokio::try_join!(list, reasons)?;
+    let status = child.wait().await.map_err(unrun)?;
+    if !status.success() {
+        let said = String::from_utf8_lossy(&why);
+        return Err(format!(
+            "{program} list ended {status}: {}",
+            controls_escaped(said.trim())
         ));
     }
-    read(program, &String::from_utf8_lossy(&ran.stdout))
+    Ok(listed)
 }
 
 /// The machines `program` wrote as `text`, a JSON line each, one of a
@@ -122,15 +179,33 @@ pub async fn asked(program: &str) -> Result<Vec<Rented>, String> {
 ///
 /// # Errors
 ///
-/// When a line isn't a machine with a name and a state, saying which.
+/// When a line isn't a machine with a name and a state, saying which
+/// by the line's opening, or names a machine by what is no machine's
+/// name ([`names_a_machine`]), saying how long the name is and none of
+/// it: a name is whatever its cloud holds, written by whoever may make
+/// a machine there.
 pub fn read(program: &str, text: &str) -> Result<Vec<Rented>, String> {
     let mut rented: BTreeMap<String, Rented> = BTreeMap::new();
     for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        let opening = || controls_escaped(&line.chars().take(LINE_SAID).collect::<String>());
         let said: Said = serde_json::from_str(line).map_err(|error| {
-            format!("{program} listed {line}, which isn't a machine it rents: {error}")
+            format!(
+                "{program} listed {}, which isn't a machine it rents: {error}",
+                opening()
+            )
         })?;
         if said.machine.trim().is_empty() {
-            return Err(format!("{program} listed {line}, which names no machine"));
+            return Err(format!(
+                "{program} listed {}, which names no machine",
+                opening()
+            ));
+        }
+        if !names_a_machine(&said.machine) {
+            return Err(format!(
+                "{program} listed a machine whose name of {} bytes is no machine's name: \
+                 letters, digits, dashes, dots and underscores, {MOST_NAME_BYTES} at most",
+                said.machine.len()
+            ));
         }
         let runs = said.state != STOPPED;
         let one = rented.entry(said.machine.clone()).or_insert(Rented {
@@ -139,9 +214,23 @@ pub fn read(program: &str, text: &str) -> Result<Vec<Rented>, String> {
             asker: None,
         });
         one.runs |= runs;
-        one.asker = one.asker.take().or(said.asker);
+        one.asker = one.asker.take().or_else(|| said.asker.map(cut));
     }
     Ok(rented.into_values().collect())
+}
+
+/// `asker` as it is kept and said: whole where it is no longer than a
+/// machine's name may be, else its opening of that many bytes and a
+/// mark that it was cut. It is a label whoever made the machine wrote.
+fn cut(asker: String) -> String {
+    if asker.len() <= MOST_NAME_BYTES {
+        return asker;
+    }
+    let kept = (0..=MOST_NAME_BYTES)
+        .rev()
+        .find(|&at| asker.is_char_boundary(at))
+        .unwrap_or(0);
+    format!("{}…", &asker[..kept])
 }
 
 /// How the node holds a machine it lists.
@@ -480,8 +569,8 @@ pub fn findings(found: &Unlisted, realm: &str, now: jiff::Timestamp) -> Vec<Find
                      realm's node, read so each hour since {}: the node made no machine of \
                      that name that it hasn't released, none of its lists of agents' \
                      machines names it, and it lists no such machine, so it takes no work \
-                     and is paid for. Nothing stops it by this: whoever started it stops or \
-                     releases it, or the node is given it",
+                     of this node's and is paid for. Nothing stops it by this: whoever \
+                     started it stops or releases it, or the node is given it",
                     clock(&stray.since, now)
                 ),
             }

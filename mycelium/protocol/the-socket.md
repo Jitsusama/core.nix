@@ -3567,7 +3567,11 @@ of `stopped` is a machine that rents its disks and no cores, and any
 other is read as running, since one being made or on its way down is
 paid for as one that runs; `asker` is who asked for it, where the
 program can say. A program that can't say every machine fails and
-says none, since a list cut short would read as machines gone. What
+says none, since a list cut short would read as machines gone. One
+that writes more than four mebibytes, or names a machine by what is
+no machine's name (letters, digits, dashes, dots and underscores, 64
+bytes at most), is read as having failed, and an `asker` longer than
+a name may be is cut to that. What
 it lists is laid against three lists the machine keeps: the makes its
 book holds that no release let go, of every realm's node there; the
 machines named for agents beside that book; and the machines its
