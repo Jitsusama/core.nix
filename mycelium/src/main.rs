@@ -154,6 +154,9 @@ use hosted::attach_hosted;
 #[path = "main/receptor_saying.rs"]
 mod receptor_saying;
 use receptor_saying::{ReceptorSaid, receptor_said};
+#[path = "main/receptors_listed.rs"]
+mod receptors_listed;
+use receptors_listed::{ReceptorAct, ReceptorsAsked};
 
 // Named below `tell!`, which it says its lines through.
 #[path = "main/unit_said.rs"]
@@ -2725,62 +2728,6 @@ enum StopsAct {
     },
 }
 
-/// What is asked of the receptors, by the words after `receptors`.
-#[derive(clap::Args)]
-struct ReceptorsAsked {
-    #[command(subcommand)]
-    act: ReceptorAct,
-}
-
-/// What a receptor does.
-#[derive(Subcommand)]
-enum ReceptorAct {
-    /// Says how this receptor stands now.
-    ///
-    /// Written whole over what it said before, its counts and times
-    /// alone. GitHub's, Slack's and reviews' changes, on a say given
-    /// `--owner`, and calls'
-    /// events, on every reading or quiet say, are written whole to a
-    /// second file beside it, so such a say naming none empties that
-    /// list. Any other word is refused.
-    #[command(
-        override_usage = "mycelium receptors say [OPTIONS] --state <STATE>\n       --every <EVERY> --pid <PID> <SOURCE>",
-        after_help = "Example:\n  mycelium receptors say slack --state reading \\\n    --today 4 --addressed 2 --every 300 --pid 4242"
-    )]
-    Say(ReceptorSaid),
-    /// Prints what this machine's cells want read of a source.
-    ///
-    /// The cover of every sense the node has taken of SOURCE, a unit a
-    /// line in the order units sort by: each wanted unit once, a change
-    /// wanted by its number beside its repository wanted whole, and
-    /// nothing of which cell wants it. A receptor reads these and no
-    /// more, and only of a run that ended well: one
-    /// that didn't says nothing of what is wanted. No line and a run
-    /// that ended well mean no sense of that source is taken here, as
-    /// of a word no unit opens with, since no list of sources is kept.
-    /// A worker machine's reader, with no node's socket, asks the worker
-    /// socket it is told, where it is told the realm asked of too.
-    #[command(after_help = "Example:\n  mycelium receptors wants changes")]
-    Wants(ReceptorWants),
-    /// Hands the node what a reader found a source's units hold now.
-    ///
-    /// Reads its input, a line a unit as the source says one, such as
-    /// `{"unit": "changes/git.example/jsama/tern/12", "fields":
-    /// {"checks": "passing"}, "ends": false}` for `changes`. The node
-    /// keeps what each wanted unit holds and tells each cell that
-    /// senses it what moved. A line of a unit no cell senses is
-    /// dropped. One that is none of its source's is refused whole, the
-    /// rest are still taken, and the run then ends 1. Prints how many
-    /// units moved, held what they held, weren't wanted or were
-    /// refused. Taken only from the person's own login, never a cell;
-    /// or on a worker machine, through the worker socket the reader is
-    /// told, from the account its lanes run as, and marked as its word.
-    #[command(
-        after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
-    )]
-    Found(ReceptorFound),
-}
-
 /// Which cell's senses to read.
 #[derive(clap::Args)]
 struct SensedAsked {
@@ -2797,51 +2744,9 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// This machine's own node at a socket, as a follower asks it.
-struct OwnNode<'a>(&'a Path);
-
-impl mycelium::follow::Node for OwnNode<'_> {
-    fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
-        let within = mycelium::follow::ANSWERS_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&Request::Machine)? {
-            Ok(Response::Machine(machine)) => {
-                // A fact that isn't how a take ended says nothing of one.
-                let taken = machine
-                    .taken
-                    .and_then(|said| serde_json::from_value(said).ok());
-                Ok((machine.name, taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Err(io::Error::other(why)),
-        }
-    }
-
-    fn take(
-        &mut self,
-        machine: &str,
-        take: &mycelium::take::Take,
-    ) -> io::Result<mycelium::follow::Answered> {
-        use mycelium::follow::Answered;
-        let request = Request::Take {
-            machine: machine.to_owned(),
-            kind: take.kind,
-            path: take.path.clone(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: take.onward.clone(),
-        };
-        let within = mycelium::follow::TAKES_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&request)? {
-            Ok(Response::Taken(said)) => {
-                let taken = serde_json::from_value(said).map_err(io::Error::other)?;
-                Ok(Answered::Taken(taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Ok(Answered::Refused(why)),
-        }
-    }
-}
+#[path = "main/own_node.rs"]
+mod own_node;
+use own_node::OwnNode;
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a
@@ -4068,10 +3973,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
-        Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
-            ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
-            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
+        Action::Receptors(ReceptorsAsked { act, output }) => match act {
+            None => receptors_listed::listed(&socket, worker.as_deref(), &realm, &output),
+            Some(ReceptorAct::List { output }) => {
+                receptors_listed::listed(&socket, worker.as_deref(), &realm, &output)
+            }
+            Some(ReceptorAct::Say(said)) => receptor_said(said, realm, via_worker),
+            Some(ReceptorAct::Wants(asked)) => receptor_wants(&socket, via_worker, &asked.source),
+            Some(ReceptorAct::Found(found)) => {
+                receptor_found(reads, &found.source, io::stdin().lock())
+            }
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
