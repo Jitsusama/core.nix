@@ -22,6 +22,7 @@ QtObject {
             follows(expect);
             along(expect);
             airs(expect);
+            after(expect);
         });
         for (const failure of failures)
             console.warn(failure);
@@ -462,5 +463,76 @@ QtObject {
                 whole(screened(384, 32, { ends: 688 })) <= 7400,
                 whole(screened(32, 32)) - whole(Ledge.pace)],
             [[true, true, true], true, [[false, true], [false, true]], true, 0]);
+    }
+
+    // She changes windows and he goes after her by the air: the pile was
+    // gone twelve or thirteen seconds while he packed, stood, trotted out
+    // and came in again (Joel, 2026-12-15: "follow after the kitty when
+    // I move windows").
+    function after(expect) {
+        const at = Object.assign({}, Ledge.pace, { screen: { ends: 384, back: 384, top: 32 } });
+        const frames = on => Math.round(on.ms / Trots.TICK);
+        const off = Ledge.want(0, false, { laid: false, after: true });
+        const sat = (count, waited) => Posts.shows(Mail.bare(), Ledge.want(count, waited), at);
+        const packs = (count, waited) => Posts.shows(sat(count, waited).done, off, at);
+        const comes = (count, waited) => Posts.shows(packs(count, waited).done,
+            Ledge.want(count, waited, { enters: 1 }), at);
+        // How long into a showing its last drawing of a gesture ends, in ms.
+        const by = (showing, beat) => {
+            const last = showing.steps.map(step => step.beat).lastIndexOf(beat);
+            return Math.round(showing.steps.slice(0, last + 1).reduce((ms, on) => ms + on.ms, 0));
+        };
+        const one = packs(1, false);
+        const trots = Ledge.drawn(one).filter(on => /Trotting/.test(on.stands.puppy.pose));
+        const rose = one.steps[one.steps.length - 1];
+        expect("she sets off for another window: he packs in one rake and springs from his bag",
+            [Ledge.beats(one), Math.round(one.ends), one.steps.some(step => step.rest),
+                rose.way.every(on => on.x === Mail.OVER && on.facing === -1),
+                rose.way[rose.way.length - 1].y, one.done],
+            [["packs", "sweeps", "loads", "goes"], 1667, false, true, 32,
+                Object.assign(Mail.bare(), { seen: 1 })]);
+        expect("he hurries to his bag at his trot, a pixel a frame, and nothing jumps",
+            [trots.map(frames).join(""), trots.every((on, step) => step === 0
+                || Math.abs(on.stands.puppy.x - trots[step - 1].stands.puppy.x) <= Trots.STEP),
+                trots[trots.length - 1].stands.puppy.x],
+            ["322222222222222223", true, Mail.OVER]);
+        const kept = packs(3, true);
+        expect("the letter somebody waits on goes with him in his jaws, the rest raked in",
+            [Ledge.beats(kept), Ledge.drawn(kept).every(on => on.stands.held !== null),
+                Math.round(kept.ends), kept.done],
+            [["packs", "sweeps", "loads", "goes"], true, 1567,
+                Object.assign(Mail.bare(), { seen: 3 })]);
+        const back = comes(1, false);
+        const fell = back.steps[0].way;
+        expect("he lands beside her a quarter of a second after she sits, at his bag's place",
+            [Ledge.beats(back).slice(0, 3), Math.round(back.steps[0].ms), frames(fell[0]),
+                fell[0].y, fell.every(on => on.x === Mail.OVER && on.facing === -1),
+                back.steps[1].way.map(on => [on.pose, frames(on), on.y])],
+            [["comes", "hails", "unloads"], 250, 6, 32, true, [["puppyPostingLanding", 5, 0]]]);
+        const shoves = showing => Ledge.drawn(showing)
+            .filter(on => on.stands.puppy.pose === Mail.DRAWN.noses[0]).length;
+        const tugs = showing => Ledge.drawn(showing)
+            .filter(on => on.stands.puppy.pose === Mail.DRAWN.tugs[0]).length;
+        expect("come after her he lays the pile out again in one shove, inside two seconds",
+            [[1, 4].map(count => [tugs(comes(count, false)), shoves(comes(count, false)),
+                by(comes(count, false), "nudges") < 2000, comes(count, false).done.lie.length]),
+                shoves(sat(1, false))],
+            [[[1, 1, true, 1], [2, 1, true, 4]], 3]);
+        const held = comes(3, true);
+        expect("the letter somebody waits on is held out again inside two seconds of her sitting",
+            [Ledge.beats(held), Ledge.drawn(held).every(on => on.stands.held !== null),
+                by(held, "sits") < 2000, by(comes(1, true), "sits") < 1850, held.done.offers,
+                held.done.lie],
+            [["comes", "hails", "unloads", "sweeps", "sits", "offers"], true, true, true, true,
+                [14, 19]]);
+        // Under a screen with no room over her top, or one that says
+        // nothing of itself, he goes and comes by her tops' ends.
+        const low = Object.assign({}, at, { screen: { ends: 384, back: 384, top: 0 } });
+        const stood = Posts.shows(sat(1, false).done, off, low);
+        expect("with no room over her top he packs, stands and goes by its ends, as ever",
+            [Ledge.beats(stood), stood.steps[stood.steps.length - 1].rest,
+                stood.done.puppy.set, Ledge.beats(Posts.shows(packs(1, false).done,
+                    Ledge.want(1, false, { enters: 1 }), low))[0]],
+            [["packs", "loads"], true, "laden", "comes"]);
     }
 }
