@@ -8,6 +8,7 @@
 
 use std::io;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 
@@ -44,6 +45,10 @@ pub struct SystemFiles {
     /// profile a take of the harness moves, or the link its node was
     /// told of ([`super::Sources::taking`]).
     pub harness: PathBuf,
+    /// How long a measure waits for its reading of that link. A
+    /// stand-in: its cases come first, and nothing waits by it
+    /// until what they ask for is laid after them.
+    pub harness_within: Duration,
 }
 
 impl SystemFiles {
@@ -56,6 +61,7 @@ impl SystemFiles {
             since: "/var/lib/mycelium-system/since".into(),
             harness: (crate::take::harness::Places::here().profiles)
                 .join(crate::take::harness::NAME),
+            harness_within: at_start::WITHIN,
         }
     }
 
@@ -67,6 +73,7 @@ impl SystemFiles {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
             harness: "/nowhere/node-harness".into(),
+            harness_within: Duration::from_secs(30),
         }
     }
 }
@@ -470,4 +477,27 @@ fn heard_under<'de, D: serde::Deserializer<'de>>(
         commit: commit.to_owned(),
         since,
     }))
+}
+
+/// What one reading of a harness's link found. A stand-in: its
+/// cases come first, and what they ask for is laid after them.
+pub(super) struct Looked;
+
+impl Looked {
+    /// What stands at `link`.
+    pub(super) fn at(_link: &Path) -> Option<Self> {
+        todo!("what one reading of the link and its build found")
+    }
+}
+
+impl BuiltFrom {
+    /// What the build `link` names says, read by `look` and waited
+    /// for `within`.
+    pub(super) fn starts_under_by(
+        _link: &Path,
+        _within: Duration,
+        _look: impl FnOnce(&Path) -> Option<Looked> + Send + 'static,
+    ) -> Option<Self> {
+        todo!("a reading on a thread of its own, waited for its bound and no more")
+    }
 }

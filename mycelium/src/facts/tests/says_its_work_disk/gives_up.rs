@@ -17,7 +17,7 @@ const GIVES_UP: Duration = Duration::from_secs(30);
 /// failing already: a read that gives up ends, which a measure may
 /// take for a read that ended with no answer, and no case is to
 /// pass or fail by that.
-pub(super) struct Frees {
+pub(in crate::facts::tests) struct Frees {
     _free: Sender<()>,
     gave_up: Arc<AtomicBool>,
 }
@@ -36,7 +36,7 @@ impl Drop for Frees {
 /// when it ends and as it fails. A wait that isn't freed within
 /// [`GIVES_UP`] gives up aloud, and what frees it says so as it is
 /// dropped.
-pub(super) fn until_freed() -> (Frees, impl FnOnce() + Send + 'static) {
+pub(in crate::facts::tests) fn until_freed() -> (Frees, impl FnOnce() + Send + 'static) {
     let (free, freed) = mpsc::channel::<()>();
     let gave_up = Arc::new(AtomicBool::new(false));
     let guard = Frees {

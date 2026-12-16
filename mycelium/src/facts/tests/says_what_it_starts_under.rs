@@ -10,6 +10,9 @@ use std::path::{Path, PathBuf};
 use serde_json::{Value, json};
 
 use super::super::{Sources, SystemFiles, measure};
+
+// How long a measure waits for its reading of a harness's link.
+mod in_time;
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
 /// A commit, whole.

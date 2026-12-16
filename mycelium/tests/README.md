@@ -207,7 +207,10 @@ reader.
   own words, though its way leads on through a second link; a
   folder there said as no link, a place the node can't look at said
   so with the error's own words, and a link whose target can't be
-  reached said as one taken, a measure saying why
+  reached said as one taken, a measure saying why. The node of each
+  such case waits one second of the real clock for its look, so a
+  case red by «gave its look no answer within 1 s» ran on a machine
+  too busy to look, and says nothing of the line it asks
 - `holds_kept.rs`: a node told where to keep the lines of its holds,
   by `--holds-kept` or its unit's `MYCELIUM_HOLDS_KEPT`, making that
   folder and none above it for its account alone and saying so as it
