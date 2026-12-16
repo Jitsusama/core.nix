@@ -345,8 +345,77 @@ ShellRoot {
                     && beats(ledge.showing) !== "hails", () => {
                     expect("halted, he goes after her from where he stands",
                         [beats(ledge.showing), ledge.drawnAt], ["goes", { x: 600, y: 336 }]);
-                    ends();
+                    column = east;
+                    home = { x: 600, y: 336 };
+                    doing = does({});
+                    until("laid out on the east window",
+                        () => rests(2) && ledge.within.from === 396, climbs);
                 });
+            });
+        });
+    }
+
+    // A window over the west one, its top 200 higher: her way there
+    // climbs, so she tells no tops, only every tile on the glass. He
+    // packs and waits in sight on his own top, counted from her seat to
+    // be and as far under it; and once she's whole on her new top he
+    // goes after her from top to top, never off the screen.
+    readonly property var loft: ({ left: 20, top: 200, width: 344 })
+    readonly property var climb: ({ x: 98, y: 136, left: 4000, column: loft, tops: null,
+        tiles: [loft, west, east] })
+    function climbs(): void {
+        const follows = () => (ledge.showing?.steps ?? []).some(step => step.beat === "follows");
+        seen = [];
+        blank = 0;
+        doing = does({ sitting: false, departing: true, bound: climb });
+        until("his wait planned", () => follows() && ledge.lifted !== 0, () => {
+            expect("her way climbs: packed, he waits on his own top, the ledge at her seat to be",
+                [ledge.drawnAt, ledge.side, ledge.lifted,
+                    ledge.showing.steps.some(step => step.way),
+                    ledge.showing.steps.filter(step => step.rest).length > 100],
+                [{ x: 98, y: 136 }, 1, -100, false, true]);
+            doing = does({ sitting: false, departing: true, place: { x: 280, y: 136 },
+                bound: climb });
+            until("his hop planned", () => (ledge.showing?.steps ?? [])
+                .some(step => went(step).some(on => on.y < 0 && on.y > -100)), () => {
+                const ways = ledge.showing.steps.filter(step => step.way);
+                const last = went(ways[ways.length - 1]);
+                expect("she's whole on her new top: he's up and after her by a hop to it",
+                    [went(ways[0])[0].y, last[last.length - 1].x, last[last.length - 1].y],
+                    [-100, 46, 0]);
+                column = loft;
+                home = { x: 98, y: 136 };
+                doing = does({});
+                until("laid out beside her on the loft",
+                    () => rests(2) && ledge.within.to === 364, () => {
+                        expect("he was drawn all the way, from under her top up onto it",
+                            [blank, seen.some(on => on.up === -100),
+                                seen.some(on => on.up < 0 && on.up > -100),
+                                seen[seen.length - 1].up, ledge.lie.length, ledge.stands.seen],
+                            [0, true, true, 0, 2, 0]);
+                        quits();
+                    });
+            });
+        });
+    }
+
+    // She sets off back down for the east window, and changes her mind
+    // as he waits on the loft: with no way to her from there he goes by
+    // the air from where he stands, never set down on a top he isn't on.
+    function quits(): void {
+        const back = { x: 600, y: 336, left: 4000, column: east, tops: null,
+            tiles: [loft, west, east] };
+        doing = does({ sitting: false, departing: true, bound: back });
+        until("his wait on the loft planned", () => ledge.lifted === 100
+            && (ledge.showing?.steps ?? []).some(step => step.rest), () => {
+            doing = does({ sitting: false, departing: true });
+            until("his going by the air planned", () => ledge.showing !== null
+                && beats(ledge.showing).indexOf("goes") >= 0, () => {
+                const way = ledge.showing.steps.find(step => step.way);
+                expect("her mind changes as he waits: he springs out from his own top",
+                    [went(way)[0].y, way.past, ledge.showing.done.puppy],
+                    [100, 1, null]);
+                ends();
             });
         });
     }
