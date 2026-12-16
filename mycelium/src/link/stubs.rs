@@ -50,12 +50,14 @@ use serde_json::{Map, Value, json};
 use tokio::time::Instant;
 
 pub use self::choice::{Chosen, chosen_for, tells};
+pub use self::reach::reach;
 use super::interest::quest_of;
 use crate::facts::Machine;
 use crate::store::folders::safe;
 use crate::store::{Presence, Reading};
 
 mod choice;
+mod reach;
 
 /// The field naming the machine a stub's session lives on, which only a
 /// home node writes.
