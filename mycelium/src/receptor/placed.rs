@@ -3,11 +3,11 @@
 //! what writers that are gone left staged swept first.
 
 use std::fs;
-use std::io::{self, Write as _};
+use std::io::{self, Read as _, Write as _};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use rustix::fd::OwnedFd;
-use rustix::fs::{AtFlags, Mode, OFlags};
+use rustix::fs::{AtFlags, FileType, Mode, OFlags, Stat};
 
 use super::FILE_MODE;
 
@@ -22,13 +22,17 @@ const STAGED_FOR: Duration = Duration::from_secs(10 * 60);
 /// it. One stopped part way can't, so each write first removes the
 /// names staged in the folder longer ago than [`STAGED_FOR`], which no
 /// writer still at work holds; one whose name went so fails at its
-/// rename, saying so, and what stood before it stands.
+/// rename, saying so, and what stood before it stands. Where the file
+/// already holds `body` alone ([`holds`]), nothing is written.
 ///
 /// # Errors
 ///
 /// When the file can't be staged, written or renamed into place.
 pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> io::Result<()> {
     sweep(opened);
+    if holds(opened, name, body) {
+        return Ok(());
+    }
     let staged = format!("{stem}.{}", std::process::id());
     // Whatever stands at the staged name, a link among them, is removed
     // rather than written through, and the file is made new or not at
@@ -53,6 +57,45 @@ pub(crate) fn placed(opened: &OwnedFd, stem: &str, name: &str, body: &[u8]) -> i
         let _ = rustix::fs::unlinkat(opened, &staged, AtFlags::empty());
     }
     written
+}
+
+/// Whether the file `name` of the folder `opened` holds `body` and
+/// nothing more, as a write of it would leave it: a regular file of
+/// its length and this folder's mode, asked of without following a
+/// link and asked again of what was opened, which is opened without
+/// waiting on a writer. Writing what stands would only wear the disk:
+/// nothing reads a file's time but the sweep, which reads only staged
+/// names.
+fn holds(opened: &OwnedFd, name: &str, body: &[u8]) -> bool {
+    let Ok(length) = u64::try_from(body.len()) else {
+        return false;
+    };
+    let as_written = |stat: &Stat| {
+        FileType::from_raw_mode(stat.st_mode) == FileType::RegularFile
+            && stat.st_mode & 0o7777 == FILE_MODE
+            && u64::try_from(stat.st_size).is_ok_and(|size| size == length)
+    };
+    if !rustix::fs::statat(opened, name, AtFlags::SYMLINK_NOFOLLOW)
+        .is_ok_and(|stat| as_written(&stat))
+    {
+        return false;
+    }
+    let Ok(file) = rustix::fs::openat(
+        opened,
+        name,
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC,
+        Mode::empty(),
+    ) else {
+        return false;
+    };
+    if !rustix::fs::fstat(&file).is_ok_and(|stat| as_written(&stat)) {
+        return false;
+    }
+    let mut held = Vec::with_capacity(body.len());
+    fs::File::from(file)
+        .take(length + 1)
+        .read_to_end(&mut held)
+        .is_ok_and(|_| held == body)
 }
 
 /// `body` written to the new file `out`, and kept.

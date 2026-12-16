@@ -1952,9 +1952,13 @@ mod tests {
                 }
             })
         };
-        let lost = (0..1_000_000).find_map(|_| {
+        let lost = (0..1_000_000_u32).find_map(|round| {
             let stood = fs::read(&kept).expect("read");
-            write(&folder, "work", slack())
+            // Each write says another round than the one before, so
+            // none is what the file already holds.
+            let mut record = slack();
+            record.every += round % 2;
+            write(&folder, "work", record)
                 .err()
                 .map(|error| (error, stood))
         });
