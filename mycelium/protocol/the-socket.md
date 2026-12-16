@@ -1909,7 +1909,8 @@ never a disk of no size, where one disk holds both, where either
 can't be read, as while a disk mounted above the data home isn't
 mounted, where the read of it isn't done within a second, and for
 as long after as that read is out, so a disk that doesn't answer
-holds one measure that second and no measure after it, and from a
+holds each measure made of it at once that second and no measure
+after them, and from a
 node built before 15 December 2026; a node or a program older than
 that leaves it out of a record it passes on.
 So a reader that holds a machine to how full its work disk is takes
@@ -2104,9 +2105,9 @@ an hour that are its own; where the link or its build gives a
 measure's reading no answer within a second, for that measure and
 each after it until that reading ends, which the node's log is
 told as it is of a work disk not read in time; where that reading
-can't be begun or ends with no answer, which no log is told; from
-a node built before the word; and where a node hears a word that
-names no commit whole. A node told
+can't be begun or ends with no answer, of which the measure tells
+no log; from a node built before the word; and where a node hears
+a word that names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
 nothing, with its first hop as the link says it, in quotes and
