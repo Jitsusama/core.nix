@@ -114,10 +114,13 @@ on. Machines that take gates and lend each other nothing share a keep's
 record through a folder: told one by `CHANGED_CHECKS_SHARE_TO`, a keep
 lays there a mark as it begins and each record as it stands, for whatever
 reaches those machines to carry to each one's `~/.cache/changed-checks`,
-and a gate whose base has that mark there waits for the record, up to 8
-minutes from the keep's start, rather than evaluating the base: on
-2026-12-16, 37 of 48 gates on nineteen such machines evaluated a base,
-381 s of one gate's 851 s. A gate whose base no
+and a gate on a builder whose base has that mark there waits for the
+record beside its tree, up to 8 minutes from the keep's start, rather
+than evaluating the base: in one hour of 2026-12-16, 37 of 48 gates on
+nineteen such machines evaluated a base, 381 s of one gate's 851 s. A
+keep that fails takes its mark away, one that is killed leaves it for
+those 8 minutes, and `CHANGED_CHECKS_COMING_WITHIN` sets another time in
+seconds, 0 for no wait. A gate whose base no
 builder keeps yet, `nix-offload there
 --changed`, checks the change replayed onto the newest main one keeps,
 where main moved nothing beside it between the two, and runs it again on

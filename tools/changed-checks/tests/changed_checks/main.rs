@@ -643,6 +643,8 @@ impl StandIn {
             // its letter on the pipe of a gate these tests run inside.
             .env_remove("NIX_OFFLOAD_WAITS_HERE")
             .env_remove("CHANGED_CHECKS_EVALUATED")
+            .env_remove("CHANGED_CHECKS_SHARE_TO")
+            .env_remove("CHANGED_CHECKS_COMING_WITHIN")
             .envs(told.iter().copied())
             .stdout(std::process::Stdio::piped())
             .stderr(std::process::Stdio::piped())

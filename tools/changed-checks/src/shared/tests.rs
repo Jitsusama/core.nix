@@ -26,6 +26,29 @@ fn a_mark_from_a_clock_ahead_reads_as_begun_now() {
 }
 
 #[test]
+fn a_keep_began_no_later_than_its_mark_was_laid_here() {
+    // A keeper's clock an hour ahead: the mark arrived at 1000.
+    assert_eq!(began(4600, Some(1000)), 1000);
+    // The usual case: carried here a few seconds after the keep began.
+    assert_eq!(began(1000, Some(1004)), 1000);
+    assert_eq!(began(1000, None), 1000);
+}
+
+#[test]
+fn a_record_reads_whole_only_once_all_of_it_stands() {
+    let folder = Scratch::new("shared-whole");
+    std::fs::create_dir_all(&*folder).expect("made");
+    let record = folder.join("abc-x86_64-linux.json");
+
+    assert!(!reads_whole(&record), "a record not there read whole");
+    std::fs::write(&record, r#"{"a": "a.drv", "b": "b.d"#).expect("written");
+    assert!(!reads_whole(&record), "a record cut short read whole");
+    assert!(record.exists(), "a look took away a record being laid");
+    std::fs::write(&record, r#"{"a": "a.drv", "b": null}"#).expect("written");
+    assert!(reads_whole(&record), "a whole record didn't read");
+}
+
+#[test]
 fn what_is_laid_takes_its_name_whole_and_leaves_nothing_beside_it() {
     let folder = Scratch::new("shared-laid");
 

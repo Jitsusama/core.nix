@@ -551,10 +551,25 @@ pub fn keep_base(
     system: &str,
     noted: &mut crate::runs::Run,
 ) -> Result<(), String> {
-    let short = base.get(..12).unwrap_or(base);
     // Before anything is waited for or evaluated, so a gate elsewhere
-    // learns of the keep as early as it can (`shared.rs`).
+    // learns of the keep as early as it can (`shared.rs`), and unsaid by
+    // a keep that fails, which no gate should wait for.
     crate::shared::coming(base, system);
+    let kept = keep_marked(root, base, system, noted);
+    if kept.is_err() {
+        crate::shared::gone(base, system);
+    }
+    kept
+}
+
+/// [`keep_base`], its mark laid.
+fn keep_marked(
+    root: &str,
+    base: &str,
+    system: &str,
+    noted: &mut crate::runs::Run,
+) -> Result<(), String> {
+    let short = base.get(..12).unwrap_or(base);
     // From here this run gives way to the gates on its machine.
     crate::gating::keeping();
     let lock = crate::cache()
