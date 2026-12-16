@@ -21,7 +21,9 @@
 
 import { existsSync } from "node:fs";
 import { NO_RAISING } from "../../lib/internal/session/wants.ts";
+import { flowFolder } from "../../lib/mesh/own-flow.ts";
 import type { Peer } from "../../lib/mesh/peer.ts";
+import { isOwnEndRow, keepSaid } from "../../lib/mesh/remains.ts";
 import { type Steer, TO_DO_WANT } from "../../lib/mesh/steer.ts";
 import { isFromPerson } from "../../lib/mesh/steer-who.ts";
 import {
@@ -337,6 +339,13 @@ export function answerToDo(
 		const knowing = state === "done" ? was.doneWhen : was.readyWhen;
 		const his = isFromPerson(answer.from);
 		if (!his && (!isKnowing(knowing) || "by" in knowing)) return false;
+		// Their word on the row a session's own end laid is their say on
+		// that end, kept before the row goes: thrown where it can't be,
+		// so their list says the answer was not written and it still waits.
+		const says = his && state === "done" && isOwnEndRow(id);
+		if (says && !keepSaid(flowFolder(), owner.session, now.toISOString())) {
+			throw new Error("the person's say could not be kept");
+		}
 		// Known to the settle watch before it goes, so the session is told
 		// of it at the watch's next look, whoever raised it first.
 		waiting.heard?.(held);
@@ -374,6 +383,23 @@ function unheardFar(params: WaitParams): string | undefined {
 		return `Nothing was kept: an item that waits on ${signals[0]} names no machine, and the person's own machine judges a boot or a switch only for an item that names it. Say which with machine, by the name that machine's node gives it (one that names this machine is judged by nothing), or give a check, or by: "person".`;
 	}
 	return undefined;
+}
+
+/**
+ * What mesh_wait does with what a session asks of it: as
+ * {@link waitOnPerson}, but never under the name of a row a session's
+ * own end lays, which only that end lays or takes back.
+ */
+export function waitAsked(
+	waiting: Waiting,
+	params: WaitParams,
+	far = false,
+): WaitOutcome {
+	return isOwnEndRow(params.id)
+		? refused(
+				"Nothing was kept: that name is of the row a session's own end lays for the person's say, which only mesh_end on its own address lays or takes back. Name the item otherwise.",
+			)
+		: waitOnPerson(waiting, params, far);
 }
 
 /**

@@ -18,7 +18,7 @@ import { questsDir, stateDir } from "../../lib/internal/paths.ts";
 import { LEDGER_SCOPE } from "../../lib/ledger/index.ts";
 import type { BuiltFrom } from "../../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../../lib/mesh/looks/own-changes.ts";
-import type { RunGh } from "../../lib/mesh/looks/trunk-held.ts";
+import { type RunGh, trunkHeldDir } from "../../lib/mesh/looks/trunk-held.ts";
 import { questsListed } from "../../lib/mesh/open-on-quest.ts";
 import { formatAudit } from "./audit.ts";
 import { gatherAudit } from "./audit-input.ts";
@@ -90,11 +90,6 @@ export interface ReportSources {
 	readonly gh: RunGh;
 	/** The machines that say what they are built from, as the node tells them. */
 	readonly built: () => Promise<readonly BuiltFrom[] | undefined>;
-}
-
-/** Where this machine keeps what each commit holds of each trunk. */
-export function trunkHeldDir(): string {
-	return stateDir("trunk-held");
 }
 
 /**

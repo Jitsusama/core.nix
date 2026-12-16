@@ -2087,7 +2087,18 @@ MACHINE's node finds it on no quest of its realm that sends its
 documents; ask its quest for them`, one line for each so that an
 asker learns nothing of which, 239 characters where both ids are
 the 36 a harness makes and the machine's name is 34, and such a
-session is read on its own machine alone. The
+session is read on its own machine alone. Which it was is kept
+on this machine and never sent: each answer of that judge is one
+JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
+the folder `leaves` beside `carries.jsonl`, saying `at`, the
+`road` (`entries` for this one), the `session` by its id and the
+`answer`, `may-leave` or why its words stayed: `no-quest`,
+`no-store`, `not-shown` or `kept-home`. A line is kept, and said
+in the node's log, once a day for each road, session and answer
+by what this run of the node has said, so the sessions kept back
+are counted by their ids, not by the lines; a day's file takes no
+more past 1 MiB, which the log says once, and a day's is let go
+after fourteen. The
 word is another node's, so it is weighed only where the ask says
 `proven` and the process that says so is a link's end, judged as
 the process that says `made` of an `EntriesFor` is and held to the
