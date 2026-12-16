@@ -20,7 +20,10 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts). A
+ * had outgrown one cell (splits-on-sign.ts). It then writes the
+ * counts a run asked from another machine may read, a file a
+ * section, into the `counts` folder of the package's state, and says
+ * which it wrote and which it left out (counts-shared.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -44,10 +47,20 @@
  * machine runs, as they stand when the measure is made, after the
  * one-call turns (`behind-green.ts`).
  *
+ * Either measure also holds, before what the void cost, the asks
+ * that reached the person over the last seven days, day by day, by
+ * what he did with each (ask-sensor.ts).
+ *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
  * cells sense each source and how often one was told of a change
  * (`receptors-fed.ts`).
+ *
+ * After the sensor a day's measure says what the mesh took of each
+ * cell's hours the UTC day before: the most one cell heard in an hour,
+ * the cell-hours over a bar, what was handed over that bears on
+ * nothing the cell holds, and the busiest five's share of talk, by
+ * this machine's logs and by the presences it holds (`cell-load.ts`).
  *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
@@ -79,7 +92,10 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
+import { loadSection } from "./cell-load.ts";
+import { shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
@@ -87,7 +103,7 @@ import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { receptorsSection } from "./receptors-fed.ts";
-import { runsSection } from "./runs-by-pair.ts";
+import { runsOfDay } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 import { waitsSection } from "./waits-on-one.ts";
@@ -201,6 +217,12 @@ export async function measure(opts: {
 	} finally {
 		await reader.close();
 	}
+	// The asks that reached the person, a row a day, so a change to how a
+	// session asks shows the day after it lands on the machine.
+	const asked = renderAsks(senseAsks(opts.now, SENSED_DAYS).days).replace(
+		/^#/gm,
+		"##",
+	);
 	// A week senses the audit's seven days to the minute; a day senses
 	// the seven days before it, day by day.
 	const sensedFrom =
@@ -233,6 +255,8 @@ export async function measure(opts: {
 		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
 		"",
+		asked.trimEnd(),
+		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
@@ -244,20 +268,34 @@ export async function measure(opts: {
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day"
-			? [
-					runsSection(opts.now).trimEnd(),
-					"",
-					splitsSection(lastWholeDay(opts.now)).trimEnd(),
-					"",
-				]
-			: []),
+		...(opts.span === "day" ? await daysEnd(opts.now) : []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
 	mkdirSync(dirname(out), { recursive: true });
 	writeFileSync(out, report);
 	return out;
+}
+
+/**
+ * What a day's measure ends on: each cell's load, the runs across
+ * machines, the cells started, and the counts written where a run
+ * from another machine may read them, each section offered there by
+ * the count it is of.
+ */
+async function daysEnd(now: number): Promise<string[]> {
+	const day = lastWholeDay(now);
+	const runs = runsOfDay(now);
+	return [
+		(await loadSection(now)).trimEnd(),
+		"",
+		runs.section.trimEnd(),
+		"",
+		splitsSection(day).trimEnd(),
+		"",
+		shareCounts(day, [runs.counted], runs.machines).trimEnd(),
+		"",
+	];
 }
 
 /** The keepers' lease, once it frees within `waitMs`, or undefined. */

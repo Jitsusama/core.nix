@@ -817,7 +817,42 @@ realm's node's socket or of home's are asked, a machine in two
 realms having a node for each there; that folder must be its
 owner's alone to write and no link, each socket a socket and no
 link, and only on Linux, where the fence leaves a command nowhere
-to serve a socket in a node's place. Every node must answer whole,
+to serve a socket in a node's place. A Mac lays no worker socket
+either, and its node serves in its own folder of the account's
+cache folder and of its temporary one, which a fenced command
+could write until 16 December, when one bound a new name beside the
+node's socket there. The Mac's fence now makes both folders first
+and keeps each from a command's writes, and it and every folder
+above it from being renamed or removed
+(`lib/internal/fence/fence-node-folders.ts`). A run it can't keep
+them from doesn't start, since no sweep could see that it went
+without: where the system's getconf won't name an account folder,
+where that folder's own name is a link, and where what stands at a
+node folder's name is no folder or is spelled otherwise on the
+disk. So on a Mac the word
+frees where every socket asked lies, links followed, in one of
+those two folders as the system names them, never as the session's
+variables do; the folder a folder at its own name, spelled as the
+fence's rule spells it and its owner's alone to write, each socket
+a socket and no link. On any other system the word only keeps. A pi
+lays that fence from the code it loaded, so one started before
+this still lets its commands write there, and the sweep can't see
+it: until the install that carries this has restarted every pi on
+a Mac, a command of such a pi could serve a socket there and have
+a live claimed tree's work put aside, which comes back whole from
+its ref, and no more while `nodeWordFrees` is off. The fence keeps
+what is in those folders as well as what isn't, so a socket such a
+command bound there before that install stays, served for as long
+as its process lives, and no fenced command can remove it or one a
+dead node left. So that switch
+is turned on for a Mac only after that install, after
+`pi-fence --kind fence` there is refused a bind in the node's
+folder, and after every `*.sock` in the two folders is seen to be
+one a node holds open (`lsof -U`), the rest removed from outside
+any fence. The first sweep on a Mac on this code is the first there
+to put claimed trees' work aside and to tell their providers those
+sessions ended: read that run's line before the next. Every node
+must answer whole,
 so a socket file a dead node left in that folder fails its read and
 nothing is spent until it is gone. A machine in two realms was
 never whole before its second node's socket counted as its own, so
@@ -958,6 +993,37 @@ stands; and a row with no quests may be one whose quests went
 unread, which `read` shows as no claims. A run that stood down
 leaves the last file, whose `at` says its age, and a file that
 can't be written is said in the run's journal.
+A sweep tells whoever listed a tree what it took as it ends, and a
+host's sweep tells them through the load that started it, which pi
+refuses once that conversation reloads or closes. A run of minutes
+can outlive its load: on 16 December a host reloaded a minute before
+a session's sweep ended, and the 35 trees and 7 deleted branches it
+had taken were told to nobody, for good, its line saying
+`unforgotten`. So a tell that throws keeps what the run took in a
+file of its own under `sweep-untold/` beside the log
+(`sweep-untold.ts`), its line saying `waitsFor`. Every sweep that
+comes to run, in any pi on the machine, says what waits there
+before it begins, one that then rests included: each sweep's takes
+by themselves, the oldest first, each file removed once said, with
+a line of `retold`. One stood down before it runs, for a call or
+for the sweeper outside the hosts, says nothing, and a retell that
+throws counts what still waits as `unretold`. A runner with a
+journal has both said there too, and `unkept` where the takes
+couldn't be kept.
+Holders so hear of a take late, from a sweep in another
+conversation, and twice where two pis tell at one moment, which
+costs a quest nothing: it forgets a tree it no longer lists, keeps
+one cut again at that path and journals a ref once. Told is a tell
+that returned, as before. What this leaves: a pi that quits while
+its sweep runs, or a run that fails after it took trees, knows no
+takes to keep; a pi with no holder loaded says them to nobody; and
+a holder that fails after it heard, or can't write a quest, says so
+in its journal and is not told again. The machine rests 90 minutes
+after a sweep, so the takes may wait on a sweep that rests, which
+says them all the same. The claims go through the same handle: a
+sweep whose first ask of them throws fails with nothing taken, and
+its second, before the idle phase, lets none of the holders' let-go
+trees go.
 The log's line counts the commonest reasons trees were kept in
 `keptFor`. A tree pi's git wouldn't run in is one reason there
 whatever the refusal, so `keptForGit` says which kinds of refusal

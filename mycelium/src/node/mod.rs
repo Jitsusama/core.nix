@@ -163,6 +163,8 @@ pub use hub::{
 mod braked;
 mod business;
 mod link_end;
+mod reads_apart;
+use reads_apart::read_apart;
 mod maker_reads;
 mod missions;
 mod network;
@@ -14803,7 +14805,7 @@ impl<S: Store> Shared<S> {
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
-            Request::Send(draft) => self.sent(&draft),
+            Request::Send(said) => self.sent(&said),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
@@ -14824,6 +14826,7 @@ impl<S: Store> Shared<S> {
             Request::Fork(_) => Err("a fork is answered by `fork`".to_owned()),
             Request::Places {} => Err("places are answered by `places`".to_owned()),
             Request::Hypha { .. } | Request::HyphaPiece(_) => Err("answered by `hypha_at`".into()),
+            Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
@@ -16184,8 +16187,7 @@ impl<S: Store> Shared<S> {
             .collect();
         // What refusing gives: a carry is kept, and told together with
         // others, by the address its session is listed by, so one kept
-        // under another would be found by no carry told with it. It was
-        // refused before too, as a name none went by.
+        // under another would be found by no carry told with it.
         let carries = steer.body.get("act").and_then(serde_json::Value::as_str) == Some("carry");
         if carries
             && let Some(one) = sessions
@@ -16244,6 +16246,7 @@ impl<S: Store> Shared<S> {
         // line is this carry's.
         let began = jiff::Timestamp::now();
         let beside = self.carries_beside(&steer, &sessions).await?;
+        self.told_carry_may_go(&steer, said, &sessions).await?;
         let claimed = beside.as_ref().map(CarriedBeside::claimed);
         self.keep_persons_carry(&steer, &sessions, claimed).await?;
         let surface = self.steer_here_or_nowhere(&mut steer, &sessions, asked)?;
@@ -19372,9 +19375,7 @@ impl<S: Store> Shared<S> {
         // sessions it holds, and of any other machine only the start
         // is placed, once the session has left. So one bound where
         // that start would be refused as full is refused here,
-        // before it is kept. A room's own carry to ease itself is a
-        // seat's, not taken here: it is refused a full room sooner
-        // (`has_room`, as its quest is read).
+        // before it is kept.
         if matches!(for_whom, ForWhom::Itself)
             && let Some(there) = &there
             && let Some(most) = self.full_now(there)
@@ -19450,9 +19451,8 @@ impl<S: Store> Shared<S> {
             return Err(format!("{address} isn't carried to {to}: {why}"));
         }
         let tainted = |there| arrival_tainted(&address, there);
-        if let Some(why) = there.as_ref().and_then(tainted) {
-            return Err(why);
-        }
+        there.as_ref().and_then(tainted).map_or(Ok(()), Err)?;
+        self.session_may_be_carried(&address, session, to)?;
         let mut body = said.as_object().cloned().unwrap_or_default();
         ordered_as_judged(&mut body, by, declared);
         let steer = Steer::new(&address, &serde_json::Value::Object(body))?;
@@ -25162,6 +25162,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
             asked_by,
         }) => shared.hypha(quest, document, asked_by).await.into(),
         Ok(Request::HyphaPiece(asked)) => shared.hypha_piece(asked).await.into(),
+        Ok(Request::Chemosense(asked)) => shared.chemosense(asked).await.into(),
         Ok(Request::Steer(told)) => shared.steer(&told).await.into(),
         Ok(Request::End { held, tree }) => shared.end(&held, tree).await.into(),
         Ok(Request::EndStart { held, from, cell }) => {
@@ -25202,16 +25203,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
-        Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(
+        Ok(Request::Send(said)) if said.draft.from.contains('@') => Answer::Err(
             "only the node speaks as a name with @ in it, such as a receptor's".to_owned(),
         ),
-        Ok(Request::Send(draft))
-            if draft
-                .realm
-                .as_ref()
-                .is_some_and(|realm| *realm != shared.realm) =>
-        {
-            shared.send_across(draft).await
+        Ok(Request::Send(said)) if said.crosses(&shared.realm) => {
+            shared.send_across(said.draft).await
         }
         // A crossing is another realm's node handing on what it took,
         // and its receptors' signals stay with it.
@@ -26540,26 +26536,6 @@ async fn be_present<S: Store>(
     shared.gone(pid, connection);
 }
 
-/// Whether `request` only reads what the node keeps and is answered
-/// whole in [`Shared::answer`], so its answer is made apart from the
-/// node's thread ([`Shared::line_apart`]): the asks a person's view and
-/// every session's harness make over and over. The worker socket
-/// answers its sessions' and machines' asks so too
-/// ([`worker::reads::keep`]).
-fn read_apart(request: &Request) -> bool {
-    matches!(
-        request,
-        Request::Machines
-            | Request::Machine
-            | Request::Sessions
-            | Request::Shown
-            | Request::Business
-            | Request::Rests
-            | Request::HoldsKept
-            | Request::Messages { .. }
-    )
-}
-
 /// `value` as the line a client reads of it.
 fn as_line(value: &impl serde::Serialize) -> io::Result<Vec<u8>> {
     #[cfg(test)]
@@ -26827,6 +26803,9 @@ mod tests {
     mod nowhere;
     // And a line that would reach nobody, judged as it is said.
     mod no_further;
+    // And a line a program says, and a send read as it always was.
+    mod program;
+    mod send_read;
     // And who says how lines fare where a listing tells processes.
     mod fares_listed;
     // And whether the person is at the machine that made this one.
@@ -26866,6 +26845,8 @@ mod tests {
     mod sprout_quested;
     // And what a node says it has on each machine it links itself.
     mod business;
+    // And which of its quests it says hold an ask's words.
+    mod chemosense;
     // And which networks it says it was started to guard.
     mod guards;
     // And whether it says a hold on another machine reads as here.
@@ -26899,6 +26880,7 @@ mod tests {
     mod ran_out_sooner;
     // And which machine a node says made its own.
     mod says_its_maker;
+    mod shown;
     // And a claim kept while its session is woken.
     mod woken_claims;
     // And an arrival that began no session, asked after and answered.
@@ -32147,7 +32129,7 @@ esac
         for (at, presence) in also.iter().enumerate() {
             store.start_here(&format!("also-{at}"), presence.clone(), true);
         }
-        let (stop, running) = node_given(store, "skiff", dials, socket, given);
+        let (stop, running) = node_given(store, "skiff", dials, socket, shown::work(given, socket));
         let mut client = Speaking::greeted(socket).await;
         // Once the node has started, as a link carries it, since a machine
         // no link claims as the node starts is marked out of reach.
@@ -35172,7 +35154,7 @@ esac
         let (shared, _) = Shared::of(
             store,
             (membership.hello(), socket.with_file_name("node")),
-            given_beside(socket, None, sharing),
+            shown::work(given_beside(socket, None, sharing), socket),
             to_dial,
         );
         shared.read_sessions();
@@ -36939,7 +36921,7 @@ esac
     #[tokio::test]
     async fn a_node_sharing_no_quest_carries_none_to_ease_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
+        let socket = shown::storeless(dir.path().join("skiff").join("work.sock"));
         let shared = easing_skiff(&socket, &["remote"]).await;
         let acted = shared.act_to_ease(true, harbour_chosen_to_tern()).await;
         assert_eq!(
@@ -41095,7 +41077,7 @@ esac
     #[tokio::test]
     async fn a_node_sharing_no_quest_carries_no_session_of_itself() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let socket = dir.path().join("skiff").join("work.sock");
+        let socket = shown::storeless(dir.path().join("skiff").join("work.sock"));
         let (_stop, _node, _client) = orchestrated(&socket, &orchestrations(), &[]).await;
         let inbox = inboxes(&socket).join("HARBOR");
         asks_below(&socket, P7003);
@@ -41165,7 +41147,7 @@ esac
             Ok(Response::Steered {
                 machine: "skiff".to_owned(),
                 by: Some("WCJQSG".to_owned()),
-                carries_on: false,
+                carries_on: true,
                 carries_with: false,
                 surface: None,
             }),
@@ -43275,7 +43257,7 @@ esac
             Vec::<Piped>::new(),
             None,
             &far_socket,
-            Some(sharing),
+            Some(shown::laid(sharing, "work")),
         );
         let dial = Piped {
             machine: "kestrel",
@@ -45015,7 +44997,7 @@ esac
                 proposes: false,
             };
             sender
-                .ask(&Request::Send(forged))
+                .ask(&Request::Send(forged.into()))
                 .expect("the node answers")
         });
         let answered = tokio::time::timeout(PATIENCE, answered)
@@ -45075,10 +45057,10 @@ esac
             };
             let mut send = |draft| sender.ask(&Request::Send(draft)).expect("the node answers");
             (
-                send(said(Some(proposing.as_str()), true)),
-                send(said(None, true)),
-                send(said(Some(""), true)),
-                send(said(Some(answering.as_str()), false)),
+                send(said(Some(proposing.as_str()), true).into()),
+                send(said(None, true).into()),
+                send(said(Some(""), true).into()),
+                send(said(Some(answering.as_str()), false).into()),
             )
         });
         let (proposal, unasked, empty, answer) = tokio::time::timeout(PATIENCE, replies)
@@ -56724,7 +56706,7 @@ esac
                 realm: None,
                 proposes: false,
             };
-            let sent = sender.ask(&Request::Send(draft));
+            let sent = sender.ask(&Request::Send(draft.into()));
             let Ok(Response::Sent(sent)) = sent.expect("the node answers") else {
                 panic!("the node sends the message");
             };

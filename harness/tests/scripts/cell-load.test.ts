@@ -17,6 +17,7 @@ import {
 	formatDay,
 	formatRealm,
 	formatSpread,
+	loadSection,
 	logsBetween,
 	marksOf,
 	messagesOf,
@@ -297,5 +298,47 @@ describe("what is read from disk", () => {
 			{ from: "KESTRL", to: ["@OSPREY"] },
 		]);
 		expect(messagesOf(join(root, "none"), DAY)).toEqual([]);
+	});
+
+	it("is a measure's section for the last whole day, by the logs and then by the presences", async () => {
+		const sessions = join(root, "section-sessions");
+		const mesh = join(root, "section-mesh");
+		mkdirSync(sessions, { recursive: true });
+		mkdirSync(join(mesh, "presence"), { recursive: true });
+		writeFileSync(
+			join(
+				sessions,
+				"2026-12-15T02-00-00-000Z_bbbbbbbb-0000-0000-0000-00000000bbbb.jsonl",
+			),
+			`${line(4)}\n${line(4)}\n`,
+		);
+		writeFileSync(
+			join(mesh, "presence", "kestrel.json"),
+			JSON.stringify({
+				addresses: ["KESTRL"],
+				machine: "kestrel",
+				load: said([handed(3, 4), handed(26, 1)]),
+			}),
+		);
+
+		const section = await loadSection(until + 1, { sessions, mesh });
+
+		expect(section.split("\n")[0]).toBe(`## Cell Load, ${DAY}`);
+		expect(section).toContain("1 cells, 1 cell-hours.");
+		expect(section).toContain("Most heard by one cell in an hour: 2, 2");
+		expect(section).toContain("1 cells said their day, 0 presences said none.");
+		expect(section).toContain("heaviest hour: 4, 4 of them unasked (KESTRL");
+	});
+
+	it("says a sessions folder it can't list in the logs' place, and still reads the presences", async () => {
+		const mesh = join(root, "section-mesh");
+
+		const section = await loadSection(until + 1, {
+			sessions: join(root, "no-sessions"),
+			mesh,
+		});
+
+		expect(section).toContain("This machine's session logs could not be read");
+		expect(section).toContain("1 cells said their day");
 	});
 });

@@ -3,7 +3,7 @@
 //! unit as times, a count, fixed words and stamps, with no word of a
 //! call. A stand-in answers as the daemon on a socket made here.
 
-use std::io::{ErrorKind, Write};
+use std::io::{ErrorKind, Read, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -44,7 +44,9 @@ impl Drop for Folder {
 
 /// A stand-in for call-transcripts' daemon at `socket`, which answers
 /// the one ask it is sent with `answer` under the ask's own id, and
-/// hands on what it was asked.
+/// hands on what it was asked. It hangs up only once the program has,
+/// as the daemon does: one that hung up first could close on a
+/// program still writing, which fails that program by chance.
 fn daemon(socket: &Path, answer: Value) -> Receiver<Value> {
     let listener = UnixListener::bind(socket).expect("the calls' socket is made");
     let (heard, asked) = mpsc::channel();
@@ -63,8 +65,27 @@ fn daemon(socket: &Path, answer: Value) -> Receiver<Value> {
         let _ = writeln!(stream, "{}", json!({"id": "another", "records": []}));
         let _ = writeln!(stream, "{answer}");
         let _ = heard.send(ask);
+        let _ = std::io::copy(&mut stream, &mut std::io::sink());
     });
     asked
+}
+
+/// A stand-in at `socket` that takes whatever the program's first
+/// write brought, answers that there are no calls and hangs up at
+/// once, handing on what that first write held.
+fn hasty(socket: &Path) -> Receiver<String> {
+    let listener = UnixListener::bind(socket).expect("the calls' socket is made");
+    let (heard, first) = mpsc::channel();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let mut held = [0_u8; 4096];
+        let read = stream.read(&mut held).unwrap_or(0);
+        let _ = writeln!(stream, "{}", json!({"id": "senses", "records": []}));
+        let _ = heard.send(String::from_utf8_lossy(&held[..read]).into_owned());
+    });
+    first
 }
 
 /// A call's record as the daemon serves one, started `started` and
@@ -237,6 +258,31 @@ fn a_socket_named_from_the_runtime_folder_is_found_there() {
         Some(&folder.0),
     );
 
+    assert!(output.status.success(), "{}", erred(&output));
+    assert_eq!(
+        lines(&output),
+        [json!({"unit": "calls/desk/calls", "fields": {"underway": 0}})]
+    );
+}
+
+// The daemon answers an ask the moment its line is whole. An ask sent
+// a piece at a time could be answered and hung up on between two
+// pieces, and the program would end as though no daemon were there:
+// on a loaded machine one did, at the line's end.
+#[test]
+fn the_ask_is_sent_whole_so_a_daemon_that_answers_at_once_is_heard() {
+    let folder = Folder::new();
+    let first = hasty(&folder.socket());
+
+    let output = read(&folder, &["calls/desk/calls"]);
+
+    let sent = first.recv().expect("the stand-in was asked");
+    assert!(
+        sent.ends_with('\n'),
+        "the first write stopped short of the line's end: {sent:?}"
+    );
+    let ask: Value = serde_json::from_str(&sent).expect("the ask is one line of JSON");
+    assert_eq!(ask, json!({"id": "senses", "ask": "list", "kind": "call"}));
     assert!(output.status.success(), "{}", erred(&output));
     assert_eq!(
         lines(&output),

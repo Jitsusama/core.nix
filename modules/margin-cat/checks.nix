@@ -37,6 +37,7 @@ onLinux {
           ./MarginCatChases.js
           ./MarginCatFalls.js
           ./MarginCatFloats.js
+          ./MarginCatFollows.js
           ./MarginCatGames.js
           ./MarginCatLedges.js
           ./MarginCatLetters.js
