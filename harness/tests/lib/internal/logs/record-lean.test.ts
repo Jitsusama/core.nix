@@ -233,11 +233,59 @@ describe("an entry said lean", () => {
 						type: "toolCall",
 						id: "call-1",
 						name: "bash",
-						arguments: { command: "z".repeat(1024) },
+						arguments: { command: "z".repeat(1024), timeout: 30 },
 					},
 				],
 				stopReason: "toolUse",
 			},
+		});
+	});
+
+	// A number, a yes or no and a nothing are a few bytes each, and
+	// most calls are given one: left out, most calls read as short.
+	it("keeps of a call each thing given that is a number, a yes or no or nothing, and none that is a list", () => {
+		const lean = leanEntry({
+			type: "message",
+			id: "e3",
+			message: {
+				role: "assistant",
+				content: [
+					{
+						type: "toolCall",
+						id: "call-1",
+						name: "read",
+						arguments: {
+							path: "a.rs",
+							offset: 0,
+							limit: null,
+							whole: false,
+							far: true,
+							ratio: 1.5,
+							paths: ["a.rs"],
+							within: { from: 1 },
+						},
+					},
+				],
+			},
+		});
+
+		expect(lean.message).toEqual({
+			role: "assistant",
+			content: [
+				{
+					type: "toolCall",
+					id: "call-1",
+					name: "read",
+					arguments: {
+						path: "a.rs",
+						offset: 0,
+						limit: null,
+						whole: false,
+						far: true,
+						ratio: 1.5,
+					},
+				},
+			],
 		});
 	});
 
@@ -650,6 +698,9 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 				],
 			}),
 			"a call given words that each fit": called({ command: most }),
+			"a call given a number, a yes or no and nothing beside its words": called(
+				{ command: "ls", timeout: 30, background: false, cwd: null },
+			),
 			"a call given nothing": called(undefined),
 			"a call given null": called(null),
 			"a picture given with no kind": message({
@@ -696,7 +747,11 @@ describe("an entry said lean says whether a page's reader holds all of it", () =
 			"a call given a character the bound falls within": called({
 				command: `${"x".repeat(1023)}é`,
 			}),
-			"a call given what is no string": called({ command: "ls", timeout: 30 }),
+			"a call given a list": called({ command: "ls", paths: ["a.rs"] }),
+			"a call given names within a name": called({
+				command: "ls",
+				env: { A: "b" },
+			}),
 			"a call given no list of names": called("ls"),
 			"a call that passed and printed": answer(false, [
 				{ type: "text", text: "ok" },
