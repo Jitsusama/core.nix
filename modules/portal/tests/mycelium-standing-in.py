@@ -72,8 +72,8 @@ AFAR = "wren"
 # The one place work starts in here, a zone, which the node takes by its
 # name; and the places listed, a zone that only begins with that one's last
 # step before it.
-ZONE = "//system/reef"
-PLACES = ["~/src/core.nix", "//system/reef-build", ZONE]
+ZONE = "//strait/reef"
+PLACES = ["~/src/core.nix", "//strait/reef-build", ZONE]
 # What the portal names the place of work that begins in no repository; the
 # work that has no machine to run on, with the node's why; and the work that
 # starts there, with the node's why no cloud machine takes it.

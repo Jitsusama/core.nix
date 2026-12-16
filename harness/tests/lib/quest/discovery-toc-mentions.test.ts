@@ -142,6 +142,27 @@ describe("discoverQuests", () => {
 		);
 	});
 
+	it("reads a folder named by a hypha's own prefix as it reads a quest's", () => {
+		writeQuest({
+			id: "HYPH-20260603-AAA111",
+			parent: null,
+			title: "Named as a hypha",
+		});
+		writeQuest({
+			id: "QEST-20260603-BBB222",
+			parent: "HYPH-20260603-AAA111",
+			title: "Named as a quest",
+		});
+
+		const { index, errors } = discoverQuests(root);
+
+		expect(errors).toEqual([]);
+		expect([...index.quests.keys()].sort()).toEqual([
+			"HYPH-20260603-AAA111",
+			"QEST-20260603-BBB222",
+		]);
+	});
+
 	it("accepts documents in their canonical kind subdirectory", () => {
 		writeQuest({
 			id: "QEST-20260603-AAA111",

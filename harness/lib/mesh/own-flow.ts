@@ -606,7 +606,7 @@ function textOf(content: unknown): string {
  * command's result. The mesh hands a peer's word to pi as one of
  * these, never as a user's message.
  */
-const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
+export const BRINGS_WORK = new Set(["mesh", "mesh-glances", "job-results"]);
 
 /**
  * What the `entries` of a session's branch say of its flow: when the

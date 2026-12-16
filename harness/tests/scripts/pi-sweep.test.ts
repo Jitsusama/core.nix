@@ -385,7 +385,7 @@ it(
 );
 
 it(
-	"counts quests' scratch folders by the quests it read, removing none",
+	"counts hyphae's scratch folders by the hyphae it read, removing none",
 	async () => {
 		const { home } = freshHome();
 		const quests = join(
@@ -429,16 +429,16 @@ it(
 
 		expect(code, "the code it exited with").toBe(0);
 		expect(journal).toContain(
-			`pi-sweep: quests' scratch folders under ${scratch}, counted and not weighed: 2 of 2; ` +
-				"of a quest concluded or retired 1 (0 top a week quiet, 1 a checkout within three folders); " +
-				"of a quest under way 0 (0 top a week quiet, 0 a checkout within three folders); " +
-				"of no quest read 1 (0 top a week quiet, 0 a checkout within three folders); " +
-				"quests not read whole 0 (0 top a week quiet, 0 a checkout within three folders); " +
-				"not a quest's folder 0; would not list 0; not reached in time 0",
+			`pi-sweep: hyphae's scratch folders under ${scratch}, counted and not weighed: 2 of 2; ` +
+				"of a hypha autolysed or regressed 1 (0 top a week quiet, 1 a checkout within three folders); " +
+				"of a hypha under way 0 (0 top a week quiet, 0 a checkout within three folders); " +
+				"of no hypha read 1 (0 top a week quiet, 0 a checkout within three folders); " +
+				"hyphae not read whole 0 (0 top a week quiet, 0 a checkout within three folders); " +
+				"not a hypha's folder 0; would not list 0; not reached in time 0",
 		);
 		expect(
 			existsSync(join(scratch, done, "clone", ".git")),
-			"the finished quest's scratch still stands",
+			"the finished hypha's scratch still stands",
 		).toBe(true);
 	},
 	CASE_MS,

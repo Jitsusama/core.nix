@@ -400,7 +400,7 @@ PLACING = "in: "
 NO_SUCH_PLACE = "zz"
 NO_PLACE = "no place matches zz"
 NAMES_A_PLACE = "reef"
-PLACE = "//system/reef"
+PLACE = "//strait/reef"
 # What opens a `:Sprout` line that names its place itself.
 SPROUTS_IN = ":Sprout ++in="
 # A `:Sprout` line, typed on one already begun, that opens on a folder of
@@ -408,7 +408,7 @@ SPROUTS_IN = ":Sprout ++in="
 # lists, as Tab writes it.
 SPROUTS_AT_HOME = "Sprout ~/s"
 AT_HOME = ":Sprout ~/src/core.nix"
-BEGINS_WITH_IT = "//system/reef-build"
+BEGINS_WITH_IT = "//strait/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # Work that names no place and has no machine to run on, as the stand-in for
 # the node's command reads its words, what the line says of it and the

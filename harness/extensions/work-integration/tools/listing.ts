@@ -29,6 +29,7 @@ import {
 	GUARD_WORDS,
 	HAND_LOCKED,
 	plainWords,
+	SET_ASIDE_GOES,
 	StuckAside,
 	setAsideWhole,
 	strandedDir,
@@ -655,7 +656,7 @@ async function setUnreadAside(
 			? " This machine couldn't say whether anything still worked in it, so look there for anything that did."
 			: "";
 	return say(
-		`${GLYPH.named} Released ${found.identity.key} by setting it aside whole at ${displayPath(aside)}: git won't run in it outside the sandbox, so what it holds couldn't be read, and every file in it was kept. ${PARTED[shape]}${keptAs}${ledByPath ? " Its link named that repository by a whole path, where the tree no longer is: the repository is a folder in what was set aside." : ""}${unsure} ${RUN_NO_GIT}. ${because}.`,
+		`${GLYPH.named} Released ${found.identity.key} by setting it aside whole at ${displayPath(aside)}: git won't run in it outside the sandbox, so what it holds couldn't be read, and every file in it was kept. ${PARTED[shape]}${keptAs}${ledByPath ? " Its link named that repository by a whole path, where the tree no longer is: the repository is a folder in what was set aside." : ""}${unsure} ${RUN_NO_GIT}. Copy out what is wanted: ${SET_ASIDE_GOES}. ${because}.`,
 		{ ok: true, released: found.identity.key, aside },
 	);
 }

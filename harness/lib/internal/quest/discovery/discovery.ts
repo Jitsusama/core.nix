@@ -49,7 +49,7 @@ import { basename, dirname } from "node:path";
 import { hosted } from "../../../core/session/host.ts";
 import type { QuestDoc, QuestDocumentDoc } from "../../../quest/types.ts";
 import { cacheDir } from "../../paths.ts";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId, isId } from "../creation/id.ts";
 import {
 	codeKey,
 	leaveSeed,
@@ -348,7 +348,7 @@ function questsNamed(
 	const folderOf = (dir: string) => entryUnder(questsRoot, dir);
 	for (const id of ids) {
 		if (typeof id !== "string" || !isId(id)) continue;
-		if (prefixOf(id) !== "QEST") asked.add(`${id}.md`);
+		if (!isHyphaId(id)) asked.add(`${id}.md`);
 		else {
 			const dir = result.index.quests.get(id)?.dir;
 			named.add((dir && folderOf(dir)) || id);

@@ -15,6 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+	cameSaidOf,
 	countLines,
 	type KeptLine,
 	keepLine,
@@ -74,6 +75,42 @@ describe("a line a quest holds", () => {
 
 		expect(files()).toEqual(["lines-2026-12-16-from-tern.md"]);
 		expect(readLines(questDir).lines).toEqual([typed]);
+	});
+
+	it("keeps who the mesh says sent a carried line, and says it beside the session it names", () => {
+		const words = "who keeps the tide table?";
+		const own = line(words, { came: { need: "9c41d2aa" }, sentBy: "K3STRL" });
+		const other = line("and the lamp oil?", {
+			came: { need: "9c41d2ab" },
+			sentBy: "0SPR3Y",
+		});
+
+		keepLine(questDir, own, here);
+		keepLine(questDir, other, here);
+
+		expect(readLines(questDir).lines).toEqual([own, other]);
+		expect(cameSaidOf(own)).toBe(
+			"typed to K3STRL on kestrel, carried here by need 9c41d2aa, which that session sent",
+		);
+		expect(cameSaidOf(other)).toBe(
+			"typed to K3STRL on kestrel, carried here by need 9c41d2ab, which 0SPR3Y sent",
+		);
+		expect(cameSaidOf(line(words, { came: { need: "9c41d2aa" } }))).toBe(
+			"typed to K3STRL on kestrel, carried here by need 9c41d2aa",
+		);
+	});
+
+	it("keeps no sender that would not stay one field of its entry", () => {
+		const typed = line("who keeps the tide table?", {
+			came: { need: "9c41d2aa" },
+			sentBy: "0SPR3Y\n- by: within",
+		});
+
+		keepLine(questDir, typed, here);
+
+		const [held] = readLines(questDir).lines;
+		expect(held?.came).toEqual({ need: "9c41d2aa" });
+		expect(held?.sentBy, "a sender of two rows").toBeUndefined();
 	});
 
 	it("keeps its words as typed: lines, fences and headings of its own", () => {

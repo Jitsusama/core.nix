@@ -411,7 +411,7 @@ mod tests {
     fn the_places_found_are_gone_through_on_the_line_and_one_is_taken_as_typed() {
         let mut modes = asked();
         pressed(&mut modes, &typed("co"));
-        let places = ["~/src/core", "~/src/core.nix", "//areas/core/kelp"];
+        let places = ["~/src/core", "~/src/core.nix", "//atoll/core/kelp"];
         modes.places_found("co", false, found(&places));
         assert_eq!(line(&modes), "~/src/core");
         assert_eq!(noted(&modes), ["1 of 3", FOR]);
@@ -422,11 +422,11 @@ mod tests {
             (key(KeyCode::Tab, NONE), "~/src/core.nix", "2 of 3"),
             (
                 key(KeyCode::Char('n'), CONTROL),
-                "//areas/core/kelp",
+                "//atoll/core/kelp",
                 "3 of 3",
             ),
             (key(KeyCode::Tab, NONE), "~/src/core", "1 of 3"),
-            (key(KeyCode::BackTab, NONE), "//areas/core/kelp", "3 of 3"),
+            (key(KeyCode::BackTab, NONE), "//atoll/core/kelp", "3 of 3"),
             (key(KeyCode::Char('p'), CONTROL), "~/src/core.nix", "2 of 3"),
         ];
         for (step, writes, which) in steps {
@@ -459,8 +459,8 @@ mod tests {
     #[test]
     fn the_last_place_is_written_first_where_he_went_back() {
         let mut modes = asked();
-        modes.places_found("", true, found(&["~/src/core", "//system"]));
-        assert_eq!(line(&modes), "//system");
+        modes.places_found("", true, found(&["~/src/core", "//strait"]));
+        assert_eq!(line(&modes), "//strait");
         assert_eq!(noted(&modes), ["2 of 2", FOR]);
     }
 
@@ -474,7 +474,7 @@ mod tests {
         assert_eq!(noted(&modes), ASKS);
         // One is written already, which a second answer leaves.
         modes.places_found("cor", false, found(&["~/src/core", "~/src/coral"]));
-        modes.places_found("~/src/core", false, found(&["//system"]));
+        modes.places_found("~/src/core", false, found(&["//strait"]));
         assert_eq!(line(&modes), "~/src/core");
         assert_eq!(noted(&modes), ["1 of 2", FOR]);
         // He left the ask: the line is gone, and stays gone.

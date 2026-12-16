@@ -286,6 +286,22 @@ describe("a hypha named by its tag", () => {
 		expect(withTagsNamed(call, root("QEST-20261128-F0BKO3"))).toBe(call);
 	});
 
+	it("is found by a long id under the prefix its folder doesn't carry", () => {
+		const old = root("QEST-20261128-F0BKO3");
+		expect(
+			withTagsNamed({ action: "extend", id: "HYPH-20261128-F0BKO3" }, old),
+		).toEqual({ action: "extend", id: "QEST-20261128-F0BKO3" });
+
+		const renamed = root("HYPH-20261128-F0BKO3");
+		expect(
+			withTagsNamed({ action: "extend", id: "QEST-20261128-F0BKO3" }, renamed),
+		).toEqual({ action: "extend", id: "HYPH-20261128-F0BKO3" });
+		expect(withTagsNamed({ action: "extend", id: "F0BKO3" }, renamed)).toEqual({
+			action: "extend",
+			id: "HYPH-20261128-F0BKO3",
+		});
+	});
+
 	it("stays as said where no hypha here, or more than one, ends in it", () => {
 		const none = { action: "extend", id: "F0BKO3" };
 		expect(withTagsNamed(none, root())).toBe(none);

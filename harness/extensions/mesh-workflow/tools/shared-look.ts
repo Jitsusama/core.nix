@@ -23,7 +23,7 @@
 
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { Exec } from "../../../lib/core/exec/index.ts";
-import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import {
 	askShare,
 	quotedShare,
@@ -63,7 +63,7 @@ export async function sharedSaid(
 	if (copy === undefined || !sharesFromHere(how.env ?? process.env)) return "";
 	const quest = copy.quest;
 	// It goes to the command as an argument.
-	if (!isId(quest) || prefixOf(quest) !== "QEST") return "";
+	if (!isHyphaId(quest)) return "";
 	const asked = await askShare(how.asking ?? shareAsker(signal), quest);
 	const again = ` \`mycelium share ${quest}\` asks again; where it answers the same, a${NEED}`;
 	const unknown =

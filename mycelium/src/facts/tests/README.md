@@ -97,7 +97,8 @@ The tests of what a machine says of itself past those in
   its last, and of no more than 64 machines at once.
 - `says_what_it_starts_under.rs`: what a machine says the harness
   its sessions start under was built from; how long a measure waits
-  for its reading of the link is in the folder beside it
+  for its reading of the link, and that a build's file is read
+  where its look found it, are in the folder beside it
   (`says_what_it_starts_under/README.md`). A measure says the commit
   the build its profile names says and the second the profile was
   pointed at it, by the link's own time; a profile pointed at another
@@ -109,7 +110,9 @@ The tests of what a machine says of itself past those in
   nothing. A file is read only where its way ends at a file in its
   build: one that ends outside it, or at a link to nowhere, says
   nothing and the log is told which, with where it ends or which
-  link. A file that names no commit whole is no
+  link. A build under a home reached by a link, its profile a link
+  through another named from where it stands, is read as any, by a
+  case of its own. A file that names no commit whole is no
   fact and the log is told why, once however often the machine is
   measured, and eight such lines an hour at the most, on a list of
   the build's file's own: the eight spend no line a fault of the
