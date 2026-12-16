@@ -132,6 +132,51 @@ describe("pi-carry left", () => {
 		]);
 	});
 
+	// Its arrival is still pulling its files across from here.
+	it("stays in flight, and says where, while a machine's word says its arrival is under way", async () => {
+		const one = machine();
+		logOf(one.home, WENT);
+		done(one.into, WENT);
+		saidHome(one.workspaces, "tern", WENT, { arriving: true });
+
+		const said = await piCarrySaid(one.env, "left", "--session", WENT);
+
+		expect(said.code).toBe(0);
+		expect(linesOf(said.stdout)).toEqual([
+			{
+				session: WENT,
+				left: "flight",
+				quests: [QUEST],
+				at: expect.any(String),
+				to: "tern",
+			},
+		]);
+	});
+
+	// The machine it went to has closed it and carried it back: until
+	// its arrival here is recorded, this machine holds the copy on its way.
+	it("stays in flight where a newer done file of it from another machine lies here", async () => {
+		const one = machine();
+		logOf(one.home, WENT);
+		const went = done(one.into, WENT);
+		saidHome(one.workspaces, "tern", WENT, { whole: true });
+		const back = done(handoverOf(one.workspaces, QUEST, "tern"), WENT);
+		const later = Date.parse(went.at) / 1000 + 5;
+		utimesSync(back.file, later, later);
+
+		const said = await piCarrySaid(one.env, "left", "--session", WENT);
+
+		expect(said.code).toBe(0);
+		expect(linesOf(said.stdout)).toEqual([
+			{
+				session: WENT,
+				left: "flight",
+				quests: [QUEST],
+				at: expect.any(String),
+			},
+		]);
+	});
+
 	it("says carrying of a session whose carry is staged here and has written no done file", async () => {
 		const one = machine();
 		logOf(one.home, WENT);
