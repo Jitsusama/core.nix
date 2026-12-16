@@ -441,6 +441,7 @@ fn roomier<'a>(one: &Placed<'a>) -> Option<&'a str> {
 
 #[cfg(test)]
 mod tests {
+    mod ranked;
     use super::*;
     use crate::balance::Load;
     use crate::placement::{Decision, Judgement, Loads, Work};
