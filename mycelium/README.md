@@ -300,6 +300,8 @@ The harness mesh's messages and presence, carried between machines:
   count whole beside the cores taken wherever `one_fewer` is
   weighed, and toward `one_more` only once the longest has waited
   900 seconds: a burst the next pass places asks for no machine.
+  Nor do they where the lists said are short of no machine, however
+  long a run has waited: it waits on what a machine more won't give.
   `cores_taken` stays what the machines weighed carry. No
   `one_fewer` is said while the longest has waited 900 seconds or
   more, or while a machine said it more than 600 seconds from now,
@@ -416,7 +418,15 @@ The harness mesh's messages and presence, carried between machines:
   in which the machine holds sessions where it held none, or none
   where it held some, or holds none and has a core or more taken, as
   by a run lent to it: a machine just emptied, or just done with its
-  work, is quiet for twenty minutes before it would stop. Until
+  work, is quiet for twenty minutes before it would stop. One line
+  that holds nothing doesn't begin them again: a line whose `held`
+  says no verdict, fewer than eight `readings` and no `taken`, while
+  its own `verdict` is `one_fewer` and its emptiest that machine,
+  holding sessions or none as before with no work in hand, the pack
+  neither `short` nor keeping it. Its watch is short of readings of
+  the machines weighed and nothing else, as when one of them read
+  stale for a look, so the count is carried past it, seven such
+  lines together at the most, and it says no `would`. Until
   they pass, as in a line with no `held`, there is no `would`, so a
   line without one says the watch holds nothing, hasn't held it long
   enough or wasn't looking, and doesn't say which. Its `machine` is

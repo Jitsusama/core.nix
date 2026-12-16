@@ -24,8 +24,9 @@
  * that its provider withheld or that has no words; of a picture
  * that it stood there and its `mimeType` where that is shaped as a
  * kind, never its `data`; of a
- * call its `id`, its `name` and the start of each argument that is
- * a string; of a model's turn why it ended (`stopReason`) and the
+ * call its `id`, its `name`, the start of each argument that is
+ * a string and each that is a number, a yes or no or nothing, as
+ * given; of a model's turn why it ended (`stopReason`) and the
  * start of its `errorMessage`; of a tool's answer the call it
  * answers (`toolCallId`), its `toolName` and `isError`, each
  * picture it held as a place, and only where it failed the start of
@@ -64,6 +65,12 @@
  * cross, as the whole record says them, and so does what a model
  * thought, whole as what it wrote is. A call's argument names, and
  * how many it has, are not bounded.
+ *
+ * A call's number, yes or no and nothing are kept since most calls
+ * are given one beside their words (a time allowed, where to read
+ * from), and with each left out most calls said they were short: a
+ * page then asked for each again, whole, to gain a few bytes. A
+ * list, or names within a name, is still left out: it has no bound.
  */
 
 import { isRecord } from "../record.ts";
@@ -261,12 +268,14 @@ function leanPart(part: unknown, pass: Pass): Record<string, unknown>[] {
 	// Words given as no list of names are left out, where any were.
 	if (!isRecord(given) && given !== undefined && given !== null)
 		pass.short = true;
-	const starts = Object.entries(said).flatMap(([name, value]) => {
-		if (typeof value === "string")
-			return [[name, startOf(value, pass)] as const];
-		pass.short = true;
-		return [];
-	});
+	const starts = Object.entries(said).flatMap(
+		([name, value]): (readonly [string, unknown])[] => {
+			if (typeof value === "string") return [[name, startOf(value, pass)]];
+			if (isPlain(value)) return [[name, value]];
+			pass.short = true;
+			return [];
+		},
+	);
 	return [
 		{
 			type: "toolCall",
@@ -274,6 +283,17 @@ function leanPart(part: unknown, pass: Pass): Record<string, unknown>[] {
 			arguments: Object.fromEntries(starts),
 		},
 	];
+}
+
+/**
+ * Whether `value` is a number, a yes or no or nothing: a few bytes
+ * however it is said, and said again here as the log's writer said
+ * it, so it is kept as given.
+ */
+function isPlain(value: unknown): value is number | boolean | null {
+	return (
+		value === null || typeof value === "number" || typeof value === "boolean"
+	);
 }
 
 /** The words `from` holds under each of `names`, where it holds any. */

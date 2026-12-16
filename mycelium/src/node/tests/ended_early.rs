@@ -14,6 +14,8 @@ use crate::node::Shared;
 use crate::store::memory::Memory;
 use crate::wire::{Answer, By, Sprout};
 
+mod afar;
+
 /// What a sprout that named no start is told it can do, where its
 /// program ended early.
 const ELSEWHERE: &str = "; a sprout asked again naming another machine begins it elsewhere";

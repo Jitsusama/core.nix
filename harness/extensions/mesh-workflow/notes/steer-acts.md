@@ -141,7 +141,12 @@ In place of words ([Steer](steer.md)), a steer may carry an
   `recommended` and `allowOther`); a tabbed one says only its
   words. An answer for a want that has ended, with a value it
   doesn't offer, or with words where it takes none answers
-  nothing, and the window says so in a line. A want keeps its id
+  nothing, and the window says so in a line. The inbox reads no
+  answer a cell or the machine signed, and the session gives one
+  to no ask should it ever be handed one, since an ask takes an
+  answer as the person's: the window says it as one for a
+  question no longer asked, and its talk is said failed. A want
+  keeps its id
   as asks are raised over one another, so each ask says which
   raising it is (`raised`, a count, in `ask`), and an answer
   may name the one it read as `raised`: it is then taken only

@@ -66,6 +66,7 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 			"Cells with a question put here in two hours and unanswered: 0.",
 			"This hypha's unchecked plan items: 0. Live hyphae under it: 0.",
 			"Cells this session started in the last day: 0.",
+			"Questions and findings put here by address in the last hour: not known, by not known cells.",
 			"A cell starts a cell itself for a piece of work with an outcome of its own, asking nobody, its maker recorded; the only bound is the node's own start limit. mesh_sprout starts one from its words.",
 		]);
 	});
@@ -87,6 +88,8 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 			plan_unchecked: 0,
 			live_under: 0,
 			started: 0,
+			sought: null,
+			sought_by: null,
 			signs: ["summarizing"],
 		};
 		expect(recorded()).toEqual([line]);
@@ -200,6 +203,47 @@ describe("a session whose work has outgrown it, at a standing call", () => {
 			"Cells with a question put here in two hours and unanswered: 3.",
 		);
 		expect(recorded()[0]?.signs).toEqual(["waited-on"]);
+	});
+
+	// A cell many others bring their asks to answers each as it comes,
+	// so none waits, and it is a funnel all the same.
+	it("is told once five cells put it fifteen questions and findings in an hour, though none waits", async () => {
+		const session = loaded();
+		world.mesh = {
+			cell: "YDS9X3",
+			unanswered: [],
+			waits: 0,
+			sought: { count: 15, by: 5 },
+		};
+
+		const told = await session.stands();
+
+		expect(told?.split("\n")[5]).toBe(
+			"Questions and findings put here by address in the last hour: 15, by 5 cells.",
+		);
+		expect(recorded()[0]).toMatchObject({
+			sought: 15,
+			sought_by: 5,
+			signs: ["sought"],
+		});
+	});
+
+	it("is told nothing for fifteen put by four cells, nor where the mesh counts none", async () => {
+		const session = loaded();
+		world.mesh = {
+			cell: "YDS9X3",
+			unanswered: [],
+			waits: 0,
+			sought: { count: 15, by: 4 },
+		};
+		const four = await session.stands();
+		world.mesh = { cell: "YDS9X3", unanswered: [], waits: 0 };
+
+		expect([four, await session.stands(), recorded()]).toEqual([
+			undefined,
+			undefined,
+			[],
+		]);
 	});
 
 	// The block is the harness's own and says nobody wrote it, so how

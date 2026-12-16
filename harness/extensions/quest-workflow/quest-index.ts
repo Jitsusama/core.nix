@@ -47,6 +47,12 @@ import {
 	discoverQuestsAfresh,
 	type QuestIndex,
 } from "../../lib/internal/quest/discovery/discovery.ts";
+import {
+	askTakenUp,
+	type LeftBehind,
+	leftBehind,
+	type TakenUp,
+} from "../../lib/internal/quest/discovery/left-behind.ts";
 import { extractSectionParagraph } from "../../lib/internal/quest/documents/quest-doc.ts";
 import {
 	ancestorTreesOf,
@@ -131,6 +137,12 @@ export interface QuestIndexEntry {
 	/** The folder a new session for it opens in. */
 	readonly start: string;
 	readonly updated: string;
+	/**
+	 * Set where a worker machine left it behind: the machine it was found
+	 * on and when it last moved, for a reader to draw it apart from the
+	 * quests work goes on in. Its priority stands as its README says.
+	 */
+	readonly leftBehind?: LeftBehind;
 }
 
 /** One concluded or retired quest, as the desktop finds it. */
@@ -171,10 +183,16 @@ let again = false;
  * stand, from one walk of the store: this index and the ended quests.
  * The list of orchestrators an earlier install left is emptied on the
  * way (desktop/orchestrators.ts). Calls made while one is under way
- * fold into one more pass after it. A list that can't be built or written leaves the last one standing: no
- * quest action waits on it or fails for it.
+ * fold into one more pass after it. A list that can't be built or
+ * written leaves the last one standing: no quest action waits on it or
+ * fails for it. Each pass asks the node once which quests it took up
+ * from worker machines, so the open list says which of them were left
+ * behind.
  */
-export function keepDesktopListsCurrent(questsRoot: string): Promise<void> {
+export function keepDesktopListsCurrent(
+	questsRoot: string,
+	takenUp: () => Promise<TakenUp | undefined> = askTakenUp,
+): Promise<void> {
 	if (running) {
 		again = true;
 		return running;
@@ -199,6 +217,7 @@ export function keepDesktopListsCurrent(questsRoot: string): Promise<void> {
 					join(stateDir("mesh-workflow"), "presence"),
 				);
 				const records = loadRecords();
+				const taken = await takenUp();
 				writeWhenChanged(questIndexPath(), {
 					quests: questsIn(
 						index,
@@ -207,6 +226,7 @@ export function keepDesktopListsCurrent(questsRoot: string): Promise<void> {
 						undefined,
 						lastQuests(records),
 						(session) => presences.of(session)?.at,
+						taken,
 					),
 				});
 				writeWhenChanged(endedQuestsPath(), {
@@ -240,6 +260,8 @@ export function questsIn(
 	lastQuestOf: (sessionId: string) => string | undefined = () => undefined,
 	/** When each session last said it was on the mesh, ISO. */
 	presentAt: (sessionId: string) => string | undefined = () => undefined,
+	/** What the node says of the quests it took up from worker machines. */
+	taken?: TakenUp,
 ): QuestIndexEntry[] {
 	const found: QuestIndexEntry[] = [];
 	const seen = new Set<string>();
@@ -285,6 +307,7 @@ export function questsIn(
 						: lastLive;
 				const resume = reopened && { ...reopened, ...(at ? { at } : {}) };
 				const swarm = fm.aliases.find((alias) => alias.type === "swarm")?.value;
+				const left = leftBehind(taken, id);
 				found.push({
 					id,
 					address: questAddress(id),
@@ -308,6 +331,7 @@ export function questsIn(
 					...(resume ? { resume } : {}),
 					start,
 					updated: fm.updated,
+					...(left ? { leftBehind: left } : {}),
 				});
 			}
 			visit(id);

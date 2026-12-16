@@ -24,7 +24,7 @@ export const STANDING_TOOL = {
 	promptSnippet:
 		"Keep the pinned Landed, Now and Waiting on lines above the input current with standing, so the person sees where things are without asking.",
 	promptGuidelines: [
-		'Call standing when something lands, when what you are doing changes, and when you start or stop waiting on someone, a job or a time; give only the lines that changed, and clear Waiting on with "" once what it names has come.',
+		'Call standing when something lands, when what you are doing changes, and when you start or stop waiting on someone, a job, a merge or a machine (a time only as the bound of such a wait, or one the person passed in); give only the lines that changed, and clear Waiting on with "" once what it names has come.',
 		"The person reads a Landed line as something they can use now, so say where a change is: merged and still to reach their machine, or live on it.",
 		"Write each standing line for the person in plain words, at most about 80 characters: no ids, paths or code.",
 	],

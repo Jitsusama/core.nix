@@ -140,6 +140,8 @@ mod passes;
 use passes::accept_passes;
 mod feeding;
 mod fences;
+mod forage_cells;
+use forage_cells::forage_cells;
 mod formed;
 pub use formed::Formed;
 pub(crate) mod document;
@@ -7978,6 +7980,8 @@ struct Inner {
     /// counted apart from every other ([`Shared::goes_beside`]); kept
     /// only while the node runs.
     beside: run_beside::Going,
+    /// The cells last made for the forages ([`forage_cells`]).
+    forage_cells: forage_cells::Kept,
 }
 
 /// What a node sees bringing its ended sessions back, for judging a
@@ -8710,13 +8714,10 @@ fn keep_forages(
         wanted,
         said.sessions.subscribe(),
         move || {
-            forage_cells(
-                &state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-                &machine,
-                &starts,
-            )
+            let state = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            forage_cells(&state, &machine, &starts).to_vec()
         },
         said.forages.clone(),
     ));
@@ -9851,77 +9852,6 @@ fn named_by(session: &mut Session, line: &BookLine) {
     session.asked_by = naming.asked_by.map(Box::new);
 }
 
-/// The cells of `machine` that work on a quest, each with what its forage
-/// is made of, ordered by address. A cell was started by the cell this
-/// node's book of `starts` says asked for its hold, by the session that
-/// claimed the asker as it started it, else by the orchestrator its
-/// presence names, and the forage says which. It split from and into the
-/// cells its presence names, and serves and relies on the needs it lists,
-/// each kept only where it reads. It names the other living sessions of
-/// its quest, of any machine, and the one whose forage says the quest's
-/// purpose in its place where another holds it ([`hub::doubles`]).
-fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<forage::Cell> {
-    // The book names a hold's starter only where one living session
-    // claims it, as each reader of it that judges an end or a
-    // reopening does.
-    let sessions = inner.state.shared_sessions();
-    let each = || sessions.iter().map(AsRef::as_ref);
-    let starters = starts.starters().but_shared(claims(each()));
-    // Judged of every session held, whatever machine runs it, so a
-    // cell here is told of its double elsewhere, and the one the book
-    // started holds the quest's purpose.
-    let doubled = hub::doubles(each(), |session| {
-        session
-            .held
-            .as_deref()
-            .and_then(|held| starters.of(&session.machine, held))
-            .is_some()
-    });
-    let mut cells: Vec<forage::Cell> = each()
-        .filter(|session| session.machine == machine)
-        .filter_map(|session| {
-            let started = session
-                .held
-                .as_deref()
-                .and_then(|held| starters.of(machine, held))
-                .map(str::to_owned);
-            let lineage = &session.presence["lineage"];
-            let split_from = lineage["split_from"]
-                .as_str()
-                .filter(|address| forage::is_address(address))
-                .map(str::to_owned);
-            let quest = session.quest.clone()?;
-            // Only a living one of a double is told it: one parked or
-            // ended keeps its own purpose and names none.
-            let double = doubled
-                .get(&quest)
-                .filter(|double| double.ids.contains(&session.id));
-            Some(forage::Cell {
-                doubles: double
-                    .map(|double| double.others(&session.id))
-                    .unwrap_or_default(),
-                borrows: double
-                    .filter(|double| double.holder != session.id)
-                    .map(|double| double.holder_address.clone()),
-                quest,
-                address: session.address.clone(),
-                session: session.id.clone(),
-                started_by_book: started.is_some(),
-                started_by: started.or_else(|| {
-                    let by = session.orchestrated_by.as_ref();
-                    by.filter(|address| forage::is_address(address)).cloned()
-                }),
-                split_from,
-                split_into: forage::addresses(&lineage["split_into"]),
-                serves: forage::joins(&session.presence["serves"]),
-                relies: forage::joins(&session.presence["relies"]),
-            })
-        })
-        .collect();
-    cells.sort_by(|one, other| one.address.cmp(&other.address));
-    cells
-}
-
 impl Inner {
     /// What a node of `realm` holds as it starts: nothing, but the crossings
     /// its log says were judged before it restarted, which aren't handed
@@ -10203,7 +10133,7 @@ impl<S: Store> Shared<S> {
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
-            arrangements: arrangements::kept_beside(&carries, &hello.realm, &asks),
+            arrangements: arrangements::beside(&carries, &hello.realm, &asks, sharing.as_ref()),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
@@ -10249,7 +10179,7 @@ impl<S: Store> Shared<S> {
             untold: Arc::default(),
             acts: Arc::default(),
             unread: Arc::default(),
-            spawners: Arc::default(),
+            spawners: Arc::new(asker::Spawners::on(&hello.machine)),
             tends: Arc::default(),
             hosts,
             orchestrations,
@@ -23881,7 +23811,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
+            (self.run_afar(&machine, (who_asked, session.as_deref()), (asked, input))).await?
         };
         if let Some(lent) = &lent {
             lent.began();
@@ -26559,6 +26489,8 @@ mod tests {
     mod words_passed;
     // And that a reader of the sessions is handed those held.
     mod held_shared;
+    // And that the forages' cells are made again only for a move.
+    mod forages_made;
     // And that a making reads again only what moved.
     mod kept_read;
     // And what its log is told of a mission that is not kept.
@@ -55494,7 +55426,7 @@ esac
         )
         .await;
         assert!(
-            forged.is_err_and(|why| why.contains("no pi host")),
+            forged.is_err_and(|why| why.contains("no spawner")),
             "a command below the host can't say the spawner for it"
         );
         let overlong = ask(
