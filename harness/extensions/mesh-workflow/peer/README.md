@@ -77,9 +77,11 @@ another in a circle.
   its repository's network (`../landing-notes.ts`), and a session
   that hears that note for a change its quest's record keeps writes
   the change as said, so a merge made on another machine, a squash
-  or a rebase among them, is never told to the person as one that
+  or a rebase among them, is not told to the person as one that
   told them nothing. It is heard as each message is taken, live and
   at a start's catch-up, whether or not the note reaches the
-  session, and it writes the change's judgement alone. A note heard
+  session, and it writes the change's judgement alone, so a note
+  forged in a landing's form hides that one line from the person
+  and says nothing landed. A note heard
   after the net already said the merge untold mends nothing, and a
   session that starts later than its catch-up reaches hears none.
