@@ -76,7 +76,12 @@ import type { BashOperations } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../core/session/host.ts";
 import { systemProgram } from "../sandbox/system-program.ts";
 import { shellHere } from "./shell-here.ts";
-import { registerSpawner, type Spawned, startOf } from "./spawner-register.ts";
+import {
+	registerSpawner,
+	type Spawned,
+	startOf,
+	type Told,
+} from "./spawner-register.ts";
 import {
 	type ScopeSetting,
 	sayUnscoped,
@@ -133,6 +138,19 @@ const FAILED = "e".charCodeAt(0);
  */
 export const RESAY_MS = 30_000;
 
+/**
+ * How long after a spawner's first word to its node is refused or goes
+ * unanswered the word is said again, the first of three sooner sayings
+ * before the pace falls back to RESAY_MS.
+ */
+export const SOON_FIRST_MS = 1000;
+
+/** The second of the three sooner sayings, counted as the first is. */
+export const SOON_SECOND_MS = 3000;
+
+/** The third and last of the three sooner sayings, counted as the first is. */
+export const SOON_THIRD_MS = 9000;
+
 /** The variable naming the quest a command's work is for. */
 const QUEST_VARIABLE = "PI_QUEST";
 
@@ -184,7 +202,7 @@ export interface SpawnerOptions {
 	 * Tell the machine's node the session a started spawner serves; by
 	 * default on the node's socket (registerSpawner).
 	 */
-	register?: (spawned: Spawned, session: string) => Promise<void>;
+	register?: (spawned: Spawned, session: string) => Promise<Told>;
 	/**
 	 * When a process started, in clock ticks since boot, read once as a
 	 * spawner starts; by default from /proc (startOf).
@@ -232,6 +250,12 @@ export interface SpawnerOperations extends BashOperations {
 	 * it says it keeps. Asked once and waited on without holding pi's loop.
 	 */
 	spares(): Promise<boolean>;
+	/**
+	 * Say the session of the spawner serving now to the node again, at
+	 * once rather than at its next pace, answering what became of the
+	 * word; unsaid where no spawner serves or its load names no session.
+	 */
+	resay(): Promise<Told>;
 }
 
 /** How a command ended, as pi-spawner reports it. */
@@ -303,6 +327,7 @@ export function spawnedBy(
 			exec: (command, cwd, settings) => fallback.exec(command, cwd, settings),
 			retire: () => undefined,
 			spares: async () => true,
+			resay: async () => "unsaid",
 		};
 	}
 	const kill = options.kill ?? killGroup;
@@ -502,6 +527,7 @@ export function spawnedBy(
 			keeps ??= (options.asksKeeps ?? spawnerKeeps)(program);
 			return await keeps;
 		},
+		resay: async () => "unsaid",
 	};
 }
 

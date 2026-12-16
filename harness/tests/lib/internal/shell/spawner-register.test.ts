@@ -400,8 +400,88 @@ describe("a host telling the node a spawner's session", () => {
 				// Past the test's own limit, so only giving up at once passes.
 				patience: 60_000,
 			}),
-		).resolves.toBeUndefined();
+		).resolves.toBe("unsaid");
 		expect(said, "what the host said").toEqual([]);
+	});
+});
+
+describe("what a host is answered became of the word", () => {
+	/** What a telling of `answer`'s node comes to, the spawner going by `name`. */
+	async function told(answer: Parameters<typeof node>[0], name = "pi-spawner") {
+		const stand = node(answer);
+		await stand.listening;
+		return registerSpawner(SPAWNED, "s-one", {
+			socket: stand.socket,
+			proc: procWith(SPAWNER, name),
+			patience: SHORT_PATIENCE_MS,
+			namePatience: SHORT_PATIENCE_MS,
+			say: () => undefined,
+		});
+	}
+
+	it("is taken, where the node takes it", async () => {
+		await expect(told('{"Ok":"Spawned"}')).resolves.toBe("taken");
+	});
+
+	it.each<[string, Parameters<typeof node>[0]]>([
+		["refuses it", '{"Err":"no host proves the session"}'],
+		["answers neither way", '{"Ok":"Other"}'],
+		["never answers", false],
+		["hangs up", "hang up"],
+	])("is refused, where the node %s", async (_, answer) => {
+		await expect(told(answer)).resolves.toBe("refused");
+	});
+
+	it("is refused again for a reason the host said before and says no more", async () => {
+		const stand = node('{"Err":"no host proves the session"}');
+		await stand.listening;
+		const said: string[] = [];
+		const options = {
+			socket: stand.socket,
+			proc: procWith(SPAWNER, "pi-spawner"),
+			say: (line: string) => said.push(line),
+		};
+
+		await registerSpawner(SPAWNED, "s-one", options);
+		const again = await registerSpawner(SPAWNED, "s-one", options);
+
+		expect(again, "what became of the second saying").toBe("refused");
+		expect(said, "what the host said").toHaveLength(1);
+	});
+
+	it("is refused, where the spawner is late to its name before a node that listens", async () => {
+		await expect(told('{"Ok":"Spawned"}', "sh")).resolves.toBe("refused");
+	});
+
+	it("is unsaid, where the spawner is late to its name and no node listens", async () => {
+		await expect(
+			registerSpawner(SPAWNED, "s-one", {
+				socket: join(folder(), "none.sock"),
+				proc: procWith(SPAWNER, "sh"),
+				namePatience: SHORT_PATIENCE_MS,
+			}),
+		).resolves.toBe("unsaid");
+	});
+
+	it("is unsaid, where /proc doesn't hold the spawner", async () => {
+		const stand = node();
+		await stand.listening;
+
+		await expect(
+			registerSpawner(SPAWNED, "s-one", {
+				socket: stand.socket,
+				proc: folder(),
+			}),
+		).resolves.toBe("unsaid");
+	});
+
+	it("is unsaid, where no node is named", async () => {
+		await expect(
+			registerSpawner(SPAWNED, "s-one", {
+				socket: undefined,
+				proc: procWith(SPAWNER, "pi-spawner"),
+			}),
+		).resolves.toBe("unsaid");
 	});
 });
 

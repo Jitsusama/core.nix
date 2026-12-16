@@ -82,6 +82,14 @@ export interface Spawned {
 	started: number;
 }
 
+/**
+ * What became of one saying of a spawner's session: the node took the
+ * word; it refused it, answered nothing or the spawner was late to its
+ * name, so the word is worth saying again; or nothing was said, since no
+ * node stands to be told or the spawner has gone.
+ */
+export type Told = "taken" | "refused" | "unsaid";
+
 /** Where registration looks and asks; each defaults to the real thing. */
 export interface RegisterOptions {
 	/** The node's socket, or nothing where no realm is named. */
@@ -107,33 +115,34 @@ export async function registerSpawner(
 	spawned: Spawned,
 	session: string,
 	options: RegisterOptions = {},
-): Promise<void> {
+): Promise<Told> {
 	const { pid, started } = spawned;
 	const proc = options.proc ?? "/proc";
 	const patience = options.patience ?? REGISTER_PATIENCE_MS;
 	const namePatience = options.namePatience ?? NAME_PATIENCE_MS;
 	const socket = "socket" in options ? options.socket : nodeSocket();
-	if (socket === undefined) return;
+	if (socket === undefined) return "unsaid";
 	const named = await namedSpawner(pid, proc, performance.now() + namePatience);
-	if (named === "gone") return;
+	if (named === "gone") return "unsaid";
 	// A late name is said only where a node listens to be told it.
-	if (named === "late" && !(await listening(socket))) return;
+	if (named === "late" && !(await listening(socket))) return "unsaid";
 	const why =
 		named === "late"
 			? `pi-spawner didn't go by its own name within ${namePatience} ms`
 			: await refusalOf(socket, { pid, started, session }, patience);
-	if (why === undefined) return;
+	if (why === undefined) return "unsaid";
 	// A spawner's pid, or the session, makes no reason of its own, and a
 	// reason is kept only as far as it's said.
 	const reason = cut(why.split(session).join("").replace(/\d+/g, ""));
-	if (saidRefusals.has(reason) || saidRefusals.size > REFUSALS_SAID) return;
+	if (saidRefusals.has(reason) || saidRefusals.size > REFUSALS_SAID)
+		return "unsaid";
 	saidRefusals.add(reason);
 	const say = options.say ?? ((line) => process.stderr.write(line));
 	if (saidRefusals.size > REFUSALS_SAID) {
 		say(
 			`pi-spawner's host has said ${REFUSALS_SAID} reasons the mycelium node refused, and says no more until it restarts\n`,
 		);
-		return;
+		return "unsaid";
 	}
 	// Whoever answers on the socket wrote it, so no control, format or
 	// line-breaking character reaches the host's journal.
@@ -141,6 +150,7 @@ export async function registerSpawner(
 	say(
 		`pi-spawner's session isn't named to the mycelium node, so its commands are told no conversation: ${said}\n`,
 	);
+	return "unsaid";
 }
 
 /** How much of a refusal's reason is said, at most, in characters. */
