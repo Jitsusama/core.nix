@@ -86,7 +86,10 @@ function leaves(to, wanted) {
         Mail.show(to, Mail.HELD.stands, "loads", { held: null, puppy: Mail.posed(
             Mail.DRAWN.posts[Trots.STOOD], now.puppy.x, "laden", now.puppy.faces) });
     }
-    if (wanted.laid) {
+    if (now.puppy.set === "laden" && (now.puppy.lifted ?? 0) !== 0 && !runs) {
+        // On another top than hers, with no way to her from it.
+        Leaps.quits(to);
+    } else if (wanted.laid) {
         now.seen = 0;
         Rounds.goes(to, 1);
     } else if (runs) {

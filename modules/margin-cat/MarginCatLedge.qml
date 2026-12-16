@@ -131,6 +131,9 @@ Item {
     // ledge is drawn at her seat to be, on another: it may float or lie
     // part off the glass, and so be none of the tiles she tells.
     property var perch: null
+    // Its way to her seat to be where her way climbed, as last found
+    // (Hops.heads), and that seat.
+    property var leapt: null
 
     // Whether anything is on the ledge, and whether the puppy is about on
     // it, which her screen holds its visit at play off for, since there
@@ -300,7 +303,11 @@ Item {
         // there with its bag on, the ledge is drawn at her new seat once
         // she sits and it stands there packed, with no step of its own,
         // and it walks to her along the top (Rounds.follows).
-        const onward = up && !lay.here ? Letters.onward(lies, laidOn(Letters.bound(now)),
+        // Stood on another top than hers, where her way climbed, it has
+        // no way along hers: only a hop to it, or the air.
+        const apart = stands.puppy?.set === "laden" && (stands.puppy.lifted ?? 0) !== 0;
+        const onward = up && !lay.here && !apart
+            ? Letters.onward(lies, laidOn(Letters.bound(now)),
             packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }) : null;
         const set = Letters.draws(lay, onward !== null && packed);
         if (JSON.stringify(set.drawn) !== JSON.stringify(drawnAt))
@@ -316,7 +323,7 @@ Item {
         // Joel, 2026-12-16: "the puppy, when moving across windows, needs
         // to jump like the kitty instead of disappearing and reappearing").
         const next = up && !set.here && onward === null ? bound(now, lay.laid) : null;
-        const heads = next?.tops ? Follows.heads(lies,
+        const heads = next?.tops && !apart ? Follows.heads(lies,
             Object.assign(laidOn({ x: next.x, y: next.y }), { column: next.column }),
             packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 }, next.tops)
             : null;
@@ -331,10 +338,20 @@ Item {
         // her new top it goes after her from top to top (Hops.heads,
         // Leaps.goes), never off the screen and in again.
         const bent = up && onward === null && heads === null ? bound(now, lay.laid) : null;
-        const hops = bent?.tiles && !bent.tops ? Hops.heads(lies,
+        // Its way is found from where it stands with its bag on; afoot
+        // on that way, or come to her top before she has sat, the way
+        // found last stands, so nothing sets it off anew.
+        const there = bent !== null && drawnAt !== null && Letters.there(drawnAt, bent);
+        const finds = Boolean(bent?.tiles) && !bent.tops
+            && (!there || stands.puppy?.set === "laden");
+        const found = finds ? Hops.heads(lies,
             Object.assign(laidOn({ x: bent.x, y: bent.y }), { column: bent.column }),
-            packed ? stands.puppy : stands.puppy && { x: Mail.OVER, faces: -1 },
+            stands.puppy?.set === "laden" ? stands.puppy
+                : stands.puppy && { x: Mail.OVER, faces: -1 },
             { tiles: bent.tiles, perch: perch ?? drawnOn }) : null;
+        const hops = found ?? (there && leapt?.to === [bent.x, bent.y].join()
+            && !(set.here && finds) ? leapt.hops : null);
+        leapt = hops === null ? null : { to: [bent.x, bent.y].join(), hops };
         if (hops !== null && packed && drawnAt !== null && !Letters.there(drawnAt, bent)) {
             perch = perch ?? drawnOn;
             drawnAt = { x: bent.x, y: bent.y };
@@ -361,7 +378,7 @@ Item {
         // She's off for another window, or sat by now at a seat that isn't
         // along its top: the puppy goes after her at once (Posts.leaves).
         const off = now.departing || (lay.laid !== null && onward === null);
-        const wanted = Letters.wants(up, { here: set.here && hops === null, waited,
+        const wanted = Letters.wants(up, { here: set.here && hops === null && !apart, waited,
             stands: Letters.grounded(now),
             left: wentBy, came, off, along }, { held: lies, free });
         const wants = JSON.stringify(wanted);

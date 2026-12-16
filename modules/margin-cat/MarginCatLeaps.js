@@ -224,6 +224,39 @@ function lacks(to, from, her) {
     return Math.max(0, Math.ceil(her.sits + Follows.BEAT - frames));
 }
 
+// Sat with its bag on, it's up through the drawing it sat down by and
+// stood a moment.
+function rouses(to) {
+    if (!sat(to.now.puppy)) {
+        return;
+    }
+    const { x, faces } = to.now.puppy;
+    Mail.show(to, Mail.HELD.eases, "follows", { puppy: Mail.posed(
+        (to.now.held === null ? SAT.bag : SAT.both).downs, x, "laden", faces) });
+    Rounds.stood(to, x, faces);
+    Mail.show(to, Mail.HELD.stands, "follows", {});
+}
+
+// Stood or sat on another top than hers with no way to her from it, as
+// where her mind changed while it waited, it goes after her by the air
+// from where it stands: up from its seat, then its spring over the
+// screen's top (Rounds.springs), in sight until it's whole over it.
+function quits(to) {
+    const up = levels(to);
+    const begun = to.steps.length;
+    const bears = to.now.held !== null;
+    rouses(to);
+    lifts(to, begun, up);
+    const { x, faces } = to.now.puppy;
+    const shim = { slow: to.slow,
+        screen: Object.assign({}, to.screen, { top: to.screen.top - up }) };
+    const steps = Rounds.springs(shim, { x, facing: faces }, bears)
+        .map(step => Object.assign({}, step, { y: step.y + up }));
+    to.steps.push({ ms: Trots.lasts(steps), beat: "goes", way: steps, bears, past: 1,
+        stands: raised(Mail.copied(to.now), up), rest: false });
+    Object.assign(to.now, { puppy: null, held: null, seen: to.now.seen + (bears ? 1 : 0) });
+}
+
 // Its legs played from where it stands, after watching her go `wait`
 // frames more: up from its seat, each run turned to first where it
 // faces the other way, with a jump over each gap (Follows.jumps), and
@@ -260,13 +293,7 @@ function plays(to, chase, wait) {
             Rounds.about(to);
         }
     };
-    if (sat(to.now.puppy)) {
-        const { x, faces } = to.now.puppy;
-        Mail.show(to, Mail.HELD.eases, "follows", { puppy: Mail.posed(
-            (bears ? SAT.both : SAT.bag).downs, x, "laden", faces) });
-        Rounds.stood(to, x, faces);
-        Mail.show(to, Mail.HELD.stands, "follows", {});
-    }
+    rouses(to);
     Follows.watches(to, wait);
     for (const leg of chase.legs) {
         if (leg.hops) {

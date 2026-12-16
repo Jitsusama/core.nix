@@ -194,8 +194,7 @@ function heads(lies, at, puppy, around) {
     const side = stands < at.seat.x + at.wide / 2 ? -1 : 1;
     const near = sided(told, side);
     const other = near === null || near.stacked ? sided(told, -side) : null;
-    return other !== null && other.stacked && (near === null || other.ran + NEAR < near.ran)
-        ? other : near;
+    return other?.stacked && (near === null || other.ran + NEAR < near.ran) ? other : near;
 }
 
 // How far its `legs` run along tops in all, from `x`.

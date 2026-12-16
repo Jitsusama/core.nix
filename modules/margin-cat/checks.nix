@@ -28,7 +28,9 @@ onLinux {
   # the letters beside it and the puppy's round with the mail, as
   # tests/margin-cat-letters.qml holds them, and how it follows the cat
   # with them, as tests/margin-cat-rounds.qml holds it, and runs after it
-  # in sight, as tests/margin-cat-follows.qml holds it, in Qt's own engine.
+  # in sight, as tests/margin-cat-follows.qml holds it, and leaps after it
+  # where its way climbs, as tests/margin-cat-leaps.qml holds it, in Qt's
+  # own engine.
   the-margin-cat-sits-above-its-column =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -70,6 +72,7 @@ onLinux {
           ./tests/margin-cat-follows.qml
           ./tests/margin-cat-games.qml
           ./tests/margin-cat-journeys.qml
+          ./tests/margin-cat-leaps.qml
           ./tests/margin-cat-letters.qml
           ./tests/margin-cat-one-screen.qml
           ./tests/margin-cat-pets.qml
