@@ -19,6 +19,9 @@ What `../sensing.rs` keeps apart from itself, each a module of it:
   move, and at most once in 120 s, naming every unit that moved since.
 - `rolled.rs`: the session a cell's log rolled over from, as its
   presence names it and only where that one has gone.
+- `sensed_by.rs`: what a receptor's record says the node counted of
+  the cells it reads for: the units wanted of its source, the cells
+  that hold a taken sense of it, and how often it fed them.
 - `shut.rs`: what each cell is taken to sense where no unit is open on
   the machine: nothing, each sense refused saying so.
 - `table.rs`: the table of senses taken again as its file is

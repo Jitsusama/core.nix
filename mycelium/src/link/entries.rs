@@ -21,7 +21,11 @@
 //! proved, a worker's too: its node judges a session with the
 //! machine the link proved, and answers none of them as the
 //! person's. An `asker` that is no session's id, a null among
-//! them, is refused here, never read as none.
+//! them, is refused here, never read as none. Where the asking
+//! end says its node judged that session to run looser than
+//! strictly fenced (`looser`), this end hands that word on as it
+//! came: it is the asking machine's own, this machine's node is
+//! the one that weighs it, and it is said only with an `asker`.
 //!
 //! No more than [`AT_ONCE`] are answered over one link at a time,
 //! and no more than [`FOLLOWS_AT_ONCE`] of those that follow, which
@@ -79,6 +83,23 @@ pub struct Wanted {
     #[serde(default, deserialize_with = "asker_said")]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub asker: Option<String>,
+    /// Whether that session's own machine's node judged it to run
+    /// looser than strictly fenced. Left out when not, and where
+    /// no session asks.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub looser: bool,
+}
+
+/// The session that asks a session's entries of another machine,
+/// as its own machine's node proved and judged it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Asker {
+    /// The session, by its id.
+    pub session: String,
+    /// Whether its node judged it to run looser than strictly
+    /// fenced, so the machine asked may read it a session its
+    /// own node keeps and may send.
+    pub looser: bool,
 }
 
 /// Reads an `asker` that is said. A null is one said, of no id's
@@ -94,8 +115,13 @@ where
 impl Wanted {
     /// `entries` as the session `asker` asks them, or as none does.
     #[must_use]
-    pub const fn by(asker: Option<String>, entries: Entries) -> Self {
-        Self { entries, asker }
+    pub fn by(asker: Option<Asker>, entries: Entries) -> Self {
+        let looser = asker.as_ref().is_some_and(|one| one.looser);
+        Self {
+            entries,
+            asker: asker.map(|one| one.session),
+            looser,
+        }
     }
 }
 
@@ -217,12 +243,22 @@ impl<S: Store> End<S> {
     /// proved, and said `made` where this machine's record names
     /// that machine as its maker; the node judges whom it answers.
     /// Where a session asks, `by` its id, the ask is handed on as
-    /// that session's, and refused where `by` is no id.
+    /// that session's, and refused where `by` is no id; `looser`
+    /// is handed on with it, and dropped where no session asks.
     /// While [`AT_ONCE`] of its kind are being answered the next
     /// is refused, and so is the next that follows while
     /// [`FOLLOWS_AT_ONCE`] of those are ([`Entering::busy`]): a
     /// session's asks and the machine's are each a kind.
-    pub(super) fn entries_here(&mut self, ask: u64, asked: Entries, by: Option<String>) {
+    pub(super) fn entries_here(&mut self, asks: Frame) {
+        let Frame::Entries {
+            ask,
+            asked,
+            asker: by,
+            looser,
+        } = asks
+        else {
+            return;
+        };
         let here = self.here.clone();
         let node = if self.proven {
             let unasked = || format!("{here} says no session's entries over this link");
@@ -262,6 +298,7 @@ impl<S: Store> End<S> {
                 asked,
                 proven,
                 made,
+                looser,
             }),
             None => Request::EntriesFor(EntriesFor {
                 from,

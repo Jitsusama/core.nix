@@ -21,6 +21,10 @@ import { onLineNotice } from "../../../lib/internal/session/line-notice.ts";
 import { onFaultRoadTaken } from "../../../lib/internal/session/merge-faults.ts";
 import { onNoModel } from "../../../lib/internal/session/no-model.ts";
 import {
+	isOwnFlowAsk,
+	OWN_FLOW_ASK,
+} from "../../../lib/internal/session/own-flow-ask.ts";
+import {
 	isOwnOnMeshAsk,
 	OWN_ON_MESH_ASK,
 } from "../../../lib/internal/session/own-on-mesh.ts";
@@ -62,6 +66,12 @@ import {
 	ownChangesBeside,
 } from "../../../lib/mesh/looks/own-changes.ts";
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
+import {
+	askedUnanswered,
+	questGroupIn,
+	thereToRead,
+	webOf,
+} from "../../../lib/mesh/own-flow.ts";
 import { putHereUnanswered, waitsNamed } from "../../../lib/mesh/own-record.ts";
 import { holderSteers } from "../../../lib/mesh/parked.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
@@ -474,6 +484,40 @@ export function onBus(m: MeshState, f: Handing) {
 			now,
 		);
 		data.waits = waitsNamed(own.leases, now);
+	});
+
+	// A session's flow reading asks the same of its flow: the cells live
+	// on its mission, there to read what is put to them, and what holds
+	// it on the mesh.
+	m.pi.events?.on(OWN_FLOW_ASK, (data: unknown) => {
+		if (!isOwnFlowAsk(data) || !m.peer || data.session !== m.peer.session)
+			return;
+		const one = m.peer;
+		const own = ownOnMesh(one);
+		const now = Date.now();
+		const live = m.live;
+		const others = thereToRead(
+			m.presences.all(),
+			one.session,
+			live && ((session: string) => live.has(session)),
+		);
+		data.cell = one.signature;
+		data.web = webOf(
+			{
+				questGroup: questGroupIn(one.scopes),
+				...(data.asker === undefined ? {} : { asker: data.asker }),
+			},
+			others,
+		);
+		data.questions = putHereUnanswered(
+			own.messages,
+			own.aliases,
+			own.addresses,
+			now,
+		).length;
+		data.asked = askedUnanswered(own.messages, own.aliases, own.addresses, now);
+		data.waits = waitsNamed(own.leases, now);
+		data.paused = one.paused;
 	});
 
 	/**

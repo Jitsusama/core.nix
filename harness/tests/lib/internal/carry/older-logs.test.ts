@@ -543,7 +543,7 @@ describe("the session told of the older logs an arrival left", () => {
 	const told = (root: string) =>
 		takeSteers(inboxOf(root, sessionAddress(SESSION)), "1").steers;
 	const UNTIL =
-		"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder opens it in place of the one that came, and a carry of the session at rest may take it for the session's log. Carry on where you left off, and say so to the person where it matters to what they do next.";
+		"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder, or reading pi's store itself where the log lies directly in it, opens it in place of the one that came, and a carry of the session at rest may take it for the session's log. Carry on where you left off, and say so to the person where it matters to what they do next.";
 
 	it("is told each and why in one steer, as the machine's pi-carry and never the person", () => {
 		const root = folder(made, "steer");
@@ -660,7 +660,7 @@ describe("the session told of the older logs an arrival left", () => {
 	});
 
 	const SEEN =
-		"An older log there is one pi started in its folder opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
+		"An older log there is one pi started in its folder, or reading pi's store itself where it lies directly in it, opens in place of the one that came: once the place can be looked at, as where its mode is put right, rename any log of the session there to end otherwise than .jsonl, once nothing uses it.";
 	const ON =
 		"Carry on where you left off, and say so to the person where it matters to what they do next.";
 

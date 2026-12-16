@@ -45,6 +45,8 @@ another in a circle.
 - `commands.ts`: how the peer draws on screen, and its `/host` and
   `/mesh` commands.
 - `local.ts`: what the mesh tools see of the peer.
+- `need-cell.ts`: the spend bound of a session a need started,
+  held at its own tool calls and the start of its runs.
 - `looks.ts`: asking hosts about the person's looks, and resolving
   those whose change or quest ended.
 - `looks-again.ts`: the looks a rollover's handing on left
@@ -54,6 +56,9 @@ another in a circle.
   carry's records couldn't be read, and where they lie.
 - `carry-tells.ts`: how what a carry says reaches the session, as
   a note in its own conversation before that is carried.
+- `carry-stops.ts`: which background jobs an ordered carry's close
+  stops for good, the end it leaves of each, and which its note
+  names.
 - `own-landed.ts`: asking hosts how the changes a quest's own
   sessions proposed stand, a session a quest at a time and at once
   when one of them lands, for the count on the quest's strip. One

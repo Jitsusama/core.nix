@@ -27,6 +27,7 @@
 import type { QuestIndex } from "../internal/quest/discovery/discovery.ts";
 import { askerSaid } from "../internal/quest/fields/asker.ts";
 import { missionFrom } from "../internal/quest/fields/mission.ts";
+import { isRecord } from "../internal/record.ts";
 import type { QuestFrontMatter } from "../quest/index.ts";
 import { FROM_PERSON, isAddress } from "./address.ts";
 import { isCurrent, type Lease } from "./lease.ts";
@@ -36,7 +37,13 @@ import {
 	ownChanges,
 } from "./looks/own-landed.ts";
 import type { Message } from "./message.ts";
-import { openCount, openOnQuest, questsListed } from "./open-on-quest.ts";
+import {
+	type OpenOnQuest,
+	openCount,
+	openOnQuest,
+	questsListed,
+} from "./open-on-quest.ts";
+import { stretchOf } from "./own-flow.ts";
 import type { Asker, OwnReading } from "./own-reading.ts";
 import { unanswered } from "./unanswered.ts";
 
@@ -162,6 +169,63 @@ export function ownRecordCounted(
 		...(mission ? { mission } : {}),
 		...onMesh,
 	};
+}
+
+/**
+ * What a session that ends unfinished leaves on `quest`, as the
+ * records in `places` hold it (remains.ts): what stands open by kind,
+ * as the seal counts it, with the quest's folder and title where the
+ * machine holds the quest.
+ */
+export function ownLeft(
+	places: OwnRecordPlaces,
+	quest: string,
+): {
+	readonly open: OpenOnQuest;
+	readonly dir?: string;
+	readonly title?: string;
+} {
+	const { held, index } = questHeld(places.quests, quest);
+	const title = index?.quests.get(quest)?.doc.title;
+	return {
+		open: openOnQuest(
+			{
+				questDir: held?.dir,
+				index,
+				ownChanges: places.ownChanges,
+				waiting: places.waiting,
+			},
+			quest,
+		),
+		...(held ? { dir: held.dir } : {}),
+		...(title === undefined ? {} : { title }),
+	};
+}
+
+/**
+ * The stretch the mission of the session on `quest` sets before quiet
+ * reads as a sign (own-flow.ts), in milliseconds: what its README
+ * states, or a day where it states none. Nothing where its mission
+ * stands by design, and nothing where that can't be told: for a
+ * session on no quest, which is on no mission and is most often a
+ * window the person opened; where the quest can't be read; and where
+ * its README says its mission stands but states it not whole. Not
+ * knowing leans toward saying nothing.
+ */
+export function ownStretch(
+	places: Pick<OwnRecordPlaces, "quests">,
+	quest: string | undefined,
+): number | undefined {
+	if (quest === undefined) return undefined;
+	const { held } = questHeld(places.quests, quest);
+	if (held === undefined) return undefined;
+	const mission = missionOf(held.said);
+	const extra: unknown = held.said._extra;
+	const stands =
+		mission === undefined
+			? isRecord(extra) && "standing" in extra
+			: mission.end !== "condition";
+	return stretchOf(held.said._extra, stands);
 }
 
 /**

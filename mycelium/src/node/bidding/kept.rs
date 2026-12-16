@@ -288,15 +288,16 @@ impl Biddings {
     }
 
     /// Each bidding standing at `now` as the daemon interface holds it,
-    /// heard when it was bid. Its id is its change and its person as one
-    /// list's text, which no two share.
+    /// heard when it was bid and laid out as the file lays it. Its id is
+    /// its change and its person as one list's text, which no two share.
     pub fn records(&self, now: Timestamp) -> BTreeMap<String, daemon::Record> {
         self.lock()
             .values()
             .filter(|kept| stands(&kept.bid, now))
-            .filter_map(|Kept { bid, .. }| {
+            .filter_map(|kept| {
+                let bid = &kept.bid;
                 let id = Value::from(vec![bid.change.as_str(), bid.person.as_str()]).to_string();
-                let fields = serde_json::to_value(bid).ok()?;
+                let fields = serde_json::to_value(kept.laid()).ok()?;
                 let heard = bid.at.as_millisecond();
                 Some((
                     daemon::key(KIND, &id),

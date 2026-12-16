@@ -25,7 +25,7 @@
 //! stands: one of the account's own stamped over a week ago has its copy
 //! let go within the hour, and is taken again as it is next asked for.
 
-use std::collections::{BTreeMap, BTreeSet, VecDeque};
+use std::collections::{BTreeSet, VecDeque};
 use std::io;
 use std::sync::{Arc, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
@@ -34,8 +34,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{Facts, Folders, day_of, id_parts, is_record_name, now, safe, sent_at};
-use crate::group::Group;
-use crate::listed::{LONGEST_GROUP, MOST_GROUPS};
+use crate::listed::{LONGEST_GROUP, MOST_GROUPS, group_said};
 use crate::mesh;
 use crate::store::folder::{Folder, Stamp};
 use crate::store::tidy::{KEPT, stamped};
@@ -120,7 +119,7 @@ enum Why {
     Large,
     /// Another account laid it, saying what no worker's session may.
     Beyond,
-    /// Another account laid it, inviting beyond its session's quest.
+    /// Another account laid it, inviting to no group a worker may say to.
     Invites,
     /// Another account laid it, as nobody held here.
     Unheld,
@@ -168,7 +167,7 @@ impl Why {
             }
             Self::Invites => {
                 "another account laid it or may write it in place, and it invites to a \
-                 group that is not its session's own quest"
+                 group a worker's session may not say to"
             }
             Self::Unheld => {
                 "another account laid it or may write it in place, and no session held \
@@ -229,11 +228,8 @@ struct Unjudged;
 /// Whom the sessions this node holds a presence of answer to.
 #[derive(Debug, Default)]
 struct Answered {
-    /// Each name a session held here answers to, lower-cased, with
-    /// the group of each quest a presence answering to it names: two
-    /// may answer to one name a while, as one started in another's
-    /// place does.
-    here: BTreeMap<String, BTreeSet<Group>>,
+    /// Each name a session held here answers to, lower-cased.
+    here: BTreeSet<String>,
     /// Each name a session held elsewhere answers to, lower-cased.
     elsewhere: BTreeSet<String>,
 }
@@ -352,14 +348,6 @@ fn outnumbers(said: &Value) -> bool {
     let long = |target: &Value| target.as_str().is_some_and(|one| one.len() > LONGEST_GROUP);
     (said.get("to").and_then(Value::as_array))
         .is_some_and(|to| to.len() > MOST_GROUPS || to.iter().any(long))
-}
-
-/// The quest's group a presence that says `body` names as its own, as
-/// a worker's socket reads one.
-fn quest_of(body: &Value) -> Option<Group> {
-    let quest = body.get("quest").and_then(Value::as_str)?;
-    let tail = quest.rsplit('-').next()?;
-    mesh::group_for(&format!("#quest/{}", tail.to_lowercase()))
 }
 
 /// The names a session `session` whose presence says `body` answers
@@ -568,15 +556,17 @@ impl Folders {
         if held.elsewhere.contains(&from) {
             return Ok(Some(Why::Taken));
         }
-        let Some(quests) = held.here.get(&from) else {
+        if !held.here.contains(&from) {
             return Ok(Some(Why::Unheld));
-        };
+        }
+        // As a worker's socket judges one: an invite nobody can join
+        // would mislead its sender.
         let invited = match said.get("invite") {
             None | Some(Value::Null) => return Ok(None),
-            Some(invite) => invite.as_str().and_then(mesh::group_for),
+            Some(invite) => invite.as_str().and_then(group_said),
         };
-        let own = invited.is_some_and(|invited| quests.contains(&invited));
-        Ok((!own).then_some(Why::Invites))
+        let may = invited.is_some_and(|group| mesh::beyond_a_worker(&group).is_none());
+        Ok((!may).then_some(Why::Invites))
     }
 
     /// Whether `said`, a file another account laid in the closed
@@ -724,10 +714,7 @@ impl Folders {
             if facts.machine.is_some() {
                 held.elsewhere.extend(names);
             } else {
-                let quest = quest_of(&body);
-                for name in names {
-                    held.here.entry(name).or_default().extend(quest.clone());
-                }
+                held.here.extend(names);
             }
         }
         let held = Arc::new(held);

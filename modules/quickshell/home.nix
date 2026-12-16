@@ -2414,7 +2414,7 @@ in
                 builtins.toJSON (lib.getExe (pkgs.callPackage ../looks/package.nix { }))
               }
               // The sound a want makes, an answer he didn't wait for makes and
-              // a message to Joel makes, what plays them, and what says a call
+              // a notice that needs Joel makes, what plays them, and what says a call
               // is on; "" for none.
               readonly property var sounds: ${
                 object {

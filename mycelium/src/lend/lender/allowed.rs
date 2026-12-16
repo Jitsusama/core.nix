@@ -8,6 +8,7 @@ use serde::Deserialize;
 
 use crate::lend::Lend;
 use crate::lend::serve::{HANDED_ON, MOST_BODY};
+use crate::unlike::Kind as Unlike;
 
 use super::named::{Named, Whom};
 use super::refusal::{LENDS_NOTHING_TO, Refusal, name_only_said, refused, refused_elsewhere};
@@ -36,15 +37,16 @@ pub(super) fn allowed(
 ) -> Result<(Asking, Budget, Limits), Refusal> {
     let mut written = lender.written()?;
     if let Some(why) = lender.cut_off_why(machine) {
-        return Err(refused(403, why));
+        return Err(refused(403, why).unlike(Unlike::LendCutOff));
     }
+    let unnamed = |why: String| refused(403, why).unlike(Unlike::LendNotNamed);
     let vm = match written.names(machine) {
         Named::By(vm) => vm,
-        Named::ByNone => return Err(refused(403, format!("{LENDS_NOTHING_TO}{machine}"))),
-        Named::BySeveral(doubled) => return Err(refused(403, doubled.why(machine))),
+        Named::ByNone => return Err(unnamed(format!("{LENDS_NOTHING_TO}{machine}"))),
+        Named::BySeveral(doubled) => return Err(unnamed(doubled.why(machine))),
     };
     if !booked && matches!(vm.whom, Whom::Name(_)) {
-        return Err(refused(403, name_only_said(machine)));
+        return Err(unnamed(name_only_said(machine)));
     }
     let named = match lend.budget.as_deref() {
         None => vm.budget.clone(),
@@ -53,10 +55,8 @@ pub(super) fn allowed(
         }
         Some(asked) => {
             used.budget = Some(vm.budget.clone());
-            return Err(refused_elsewhere(
-                403,
-                format!("{machine} may not borrow through the budget {asked}"),
-            ));
+            let why = format!("{machine} may not borrow through the budget {asked}");
+            return Err(refused_elsewhere(403, why).unlike(Unlike::LendBudget));
         }
     };
     used.budget = Some(named.clone());
@@ -69,13 +69,12 @@ pub(super) fn allowed(
     })?;
     used.service = budget.kind;
     if !METHODS.contains(&lend.method.as_str()) {
-        return Err(refused(403, format!("a lend may not ask {}", lend.method)));
+        let why = format!("a lend may not ask {}", lend.method);
+        return Err(refused(403, why).unlike(Unlike::LendPath));
     }
     if !(spoken(&lend.path) && budget.paths.iter().any(|path| within(&lend.path, path))) {
-        return Err(refused(
-            403,
-            format!("{machine} may not ask for {}", lend.path.escape_debug()),
-        ));
+        let why = format!("{machine} may not ask for {}", lend.path.escape_debug());
+        return Err(refused(403, why).unlike(Unlike::LendPath));
     }
     let mut headers = Vec::new();
     for (name, value) in &lend.headers {
@@ -92,10 +91,8 @@ pub(super) fn allowed(
         .decode(&lend.body)
         .map_err(|_| refused(400, "a lend's body isn't base64"))?;
     if body.len() > MOST_BODY {
-        return Err(refused(
-            413,
-            format!("a lend's body is at most {MOST_BODY} bytes"),
-        ));
+        let why = format!("a lend's body is at most {MOST_BODY} bytes");
+        return Err(refused(413, why).unlike(Unlike::LendCost));
     }
     used.request_bytes = body.len();
     let spending = match budget.kind {
@@ -143,10 +140,9 @@ fn spending(
     let modelled = serde_json::from_slice::<Modelled>(body).unwrap_or_default();
     used.model.clone_from(&modelled.model);
     let most_a_day = usd_a_day.and_then(millionths).ok_or_else(|| {
-        refused(
-            403,
-            format!("this machine's lend caps no spend of {machine}'s, so it lends it no model"),
-        )
+        let why =
+            format!("this machine's lend caps no spend of {machine}'s, so it lends it no model");
+        refused(403, why).unlike(Unlike::LendBudget)
     })?;
     // A budget handed here spends the money of the machine that handed
     // it, whose spend-watch is its own and not this machine's, so the
@@ -155,10 +151,8 @@ fn spending(
         (Some(_), _) => None,
         (None, Some(watched)) => Some(watched),
         (None, None) => {
-            return Err(refused(
-                403,
-                format!("the budget {named} names none in spend-watch, so it lends no model"),
-            ));
+            let why = format!("the budget {named} names none in spend-watch, so it lends no model");
+            return Err(refused(403, why).unlike(Unlike::LendBudget));
         }
     };
     let model = used
@@ -171,27 +165,25 @@ fn spending(
         .copied()
         .filter(|price| price.is_one())
         .ok_or_else(|| {
-            refused(
-                403,
-                format!(
-                    "the model {} has no price in this machine's lend",
-                    model.escape_debug()
-                ),
-            )
+            let why = format!(
+                "the model {} has no price in this machine's lend",
+                model.escape_debug()
+            );
+            refused(403, why).unlike(Unlike::LendModel)
         })?;
-    let most = modelled.most()?;
+    let unbounded = |refusal: Refusal| refusal.unlike(Unlike::LendCost);
+    let most = modelled.most().map_err(unbounded)?;
     if most > price.most_output() {
-        return Err(refused(
-            400,
-            format!(
-                "a request of {model} may ask at most {} tokens, not {most}",
-                price.most_output()
-            ),
-        ));
+        let why = format!(
+            "a request of {model} may ask at most {} tokens, not {most}",
+            price.most_output()
+        );
+        return Err(unbounded(refused(400, why)));
     }
-    modelled.at_the_models_prices()?;
+    modelled.at_the_models_prices().map_err(unbounded)?;
     if let Some(watched) = watched {
-        spend_watch_allows(lender.runtime.as_deref(), watched)?;
+        spend_watch_allows(lender.runtime.as_deref(), watched)
+            .map_err(|refusal| refusal.unlike(Unlike::LendSpendWatch))?;
     }
     let asked = u64::try_from(body.len()).unwrap_or(u64::MAX);
     used.meter = Some(Meter::default());
@@ -220,19 +212,40 @@ struct Modelled {
     max_output_tokens: Option<u64>,
     stream: Option<bool>,
     /// The service tier it asks to be made at, which sets its price.
+    #[serde(default, deserialize_with = "asked")]
     service_tier: Option<serde_json::Value>,
     /// How many answers a chat completion's request asks, each of which
     /// may run to its most tokens.
+    #[serde(default, deserialize_with = "asked")]
     n: Option<serde_json::Value>,
     /// The earlier answer a responses request goes on from, whose whole
     /// conversation its upstream asks with.
+    #[serde(default, deserialize_with = "asked")]
     previous_response_id: Option<serde_json::Value>,
     /// The conversation its upstream keeps that a responses request
     /// goes on.
+    #[serde(default, deserialize_with = "asked")]
     conversation: Option<serde_json::Value>,
     /// The prompt a responses request asks with: one its upstream
     /// keeps, named by its id, where it is no string.
+    #[serde(default, deserialize_with = "asked")]
     prompt: Option<serde_json::Value>,
+}
+
+/// The word `said` hands of a model's request, as it was written:
+/// none where it says nothing. A map of the name the library keeps
+/// for a word's text is the map its upstream is handed, never that
+/// text read again. One written that can't be read at all fails its
+/// request's whole reading, so the request names nothing and is
+/// refused.
+fn asked<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Option<serde_json::Value>, D::Error> {
+    let (word, past) = crate::heard::word_or_past(said)?;
+    if past {
+        return Err(serde::de::Error::custom(
+            "a word of a model's request can't be read",
+        ));
+    }
+    Ok((!word.is_null()).then_some(word))
 }
 
 impl Modelled {

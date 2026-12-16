@@ -21,6 +21,7 @@ pub struct Television {
     /// gives them: those it answered as an app at its screen's last look
     /// or one before and hasn't said it hasn't since. None until one
     /// answers, so none while its asks are only held to make again, and
+    /// none again past a few failed looks in a row until one answers;
     /// ids `apps.txt` doesn't name left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub apps: Vec<ScreenApp>,

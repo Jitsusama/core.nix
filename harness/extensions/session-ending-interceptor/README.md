@@ -26,7 +26,7 @@ guard, which blocks by default:
   noting that production restarts then, and each cost the reply and a
   turn. So the rule is said up front instead, in the resident prompt
   where a realm is named: never ask the person to end a machine's
-  sessions while others are live there, and tell the orchestrator.
+  sessions while others are live there, and send what needs it to `person`.
   A reply's text and calls are still read, for what the person reads
   beside a later call.
 
@@ -326,5 +326,6 @@ beside it.
 
 ## Where an Ask Goes Instead
 
-To the session's orchestrator, which schedules a disruption with the
-person once the sessions on that machine are ended or carried.
+To `person`, the person's path: their steward puts a disruption to
+them once the sessions on that machine are ended or carried. Until 16
+December it went to the session's orchestrator.

@@ -9,7 +9,11 @@
 //! keeper may not hear is told to no one here, as it counts in nothing
 //! said again. No cell is told that takes no other's pain: one that has
 //! ended, one kept apart, the person's own window, and one the routes
-//! say never to send to.
+//! say never to send to. The closer is told at the address its cell has
+//! now, and not at all where the address the pain went to is another
+//! cell's since: found by the address the pain kept, a cell that took
+//! that address over was sent his words of a pain it never held, and one
+//! that left it was told nothing (round 20261216T044800, F8).
 //!
 //! Still wrong, each a cell not told: a pain a ledger line carries goes
 //! to no owner, so its closer is told nothing; and the closer is the
@@ -32,6 +36,22 @@ fn takes(address: &str, cells: &BTreeMap<String, Cell>, routes: &Routes) -> bool
         .filter(|cell| cell.live && cell.address.eq_ignore_ascii_case(address))
         .peekable();
     live.peek().is_some() && live.all(|cell| !cell.his_own) && !routes.keeps_apart(address)
+}
+
+/// The address now of the cell a pain went `to`, as `renamed` gives it,
+/// or none where that address is one a cell has now and another went by
+/// before: nothing kept says which of the two the pain went to.
+fn now_of(
+    to: &str,
+    cells: &BTreeMap<String, Cell>,
+    renamed: &BTreeMap<String, String>,
+) -> Option<String> {
+    let now = route::now_at(to, renamed);
+    let left_by_another = cells.values().any(|cell| {
+        !cell.address.eq_ignore_ascii_case(now)
+            && cell.before.iter().any(|was| was.eq_ignore_ascii_case(now))
+    });
+    (!left_by_another).then(|| now.to_owned())
 }
 
 /// What the closer is told of `pain`, which says `earlier` again and
@@ -76,7 +96,7 @@ fn word(
 /// that ran past its limit may have gone, so it isn't said twice.
 pub(super) fn tell(
     ears: &Ears,
-    (routes, cells): (&Routes, &BTreeMap<String, Cell>),
+    (routes, cells, renamed): (&Routes, &BTreeMap<String, Cell>, &BTreeMap<String, String>),
     kept: &mut [Heard],
     told: Told<'_>,
     send: &mut dyn FnMut(&str, &str) -> Sent,
@@ -93,12 +113,13 @@ pub(super) fn tell(
             return None;
         }
         let earlier = again::fell(pain, kept, told)?;
-        let closer = earlier.to.as_deref()?;
-        if closer.eq_ignore_ascii_case(owner) || !takes(closer, cells, routes) {
+        let closer = now_of(earlier.to.as_deref()?, cells, renamed)?;
+        let its_own = closer.eq_ignore_ascii_case(route::now_at(owner, renamed));
+        if its_own || !takes(&closer, cells, routes) {
             return None;
         }
         let word = word(pain, earlier, owner, cells, ears.offset_s);
-        Some((closer.to_owned(), word))
+        Some((closer, word))
     };
     let waiting: Vec<(usize, String, String)> = kept
         .iter()

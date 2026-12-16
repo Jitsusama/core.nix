@@ -1048,6 +1048,24 @@
       "heard": 1797249597000,
       "here": true,
       "name": "harbour",
+      "node": {
+        "since": 1797163200,
+        "seconds": 600,
+        "processor": 0.012,
+        "read": 2404352,
+        "written": 10700000,
+        "read_calls": 99,
+        "read_calls_bytes": 26192,
+        "memory": 56782848,
+        "sent": 3200000,
+        "disk": 16384000,
+        "busy_sessions": 0,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "booted": {
         "at": "2026-12-13T11:59:57Z",
@@ -1092,6 +1110,24 @@
       "heard": 1797249597000,
       "here": false,
       "name": "heron",
+      "node": {
+        "since": 1797076800,
+        "seconds": 600,
+        "processor": 0.004,
+        "read": 120000,
+        "written": 40000,
+        "read_calls": 12,
+        "read_calls_bytes": 4096,
+        "memory": 61000000,
+        "sent": 1500000,
+        "disk": 12000000,
+        "busy_sessions": 0,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "booted": {
         "at": "2026-12-12T11:59:57Z",
@@ -1140,6 +1176,24 @@
       "heard": 1797249597000,
       "here": false,
       "name": "osprey",
+      "node": {
+        "since": 1797076800,
+        "seconds": 600,
+        "processor": 0.31,
+        "read": 24000000,
+        "written": 5200000,
+        "read_calls": 840,
+        "read_calls_bytes": 9100000,
+        "memory": 88000000,
+        "sent": 41000000,
+        "disk": 15000000,
+        "busy_sessions": 2,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",
@@ -1183,6 +1237,18 @@
       "heard": 1797249597000,
       "here": false,
       "name": "tern",
+      "node": {
+        "since": 1797249560,
+        "seconds": 40,
+        "memory": 41000000,
+        "sent": 0,
+        "disk": 16384,
+        "bar": {
+          "processor": 0.05,
+          "read": 10000000,
+          "written": 1000000
+        }
+      },
       "measured_at": "2026-12-14T11:59:57Z",
       "state": "ready",
       "os": "NixOS 26.11 (Zokor)",

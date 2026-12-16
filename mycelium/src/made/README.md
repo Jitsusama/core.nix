@@ -10,5 +10,7 @@ What `../made.rs` keeps apart from itself for its length:
 - `released.rs`: a make's release as the book keeps it: the line
   it writes, the name it takes off the lists of agents' machines,
   and the reading of what was last released at a place.
+- `stop.rs`: asking a provider's program to stop a machine it
+  made, which keeps its disks, and to start again one it stopped.
 
 `tests` holds the cases of `../made.rs` kept in files of their own.

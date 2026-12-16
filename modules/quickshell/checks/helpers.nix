@@ -767,6 +767,7 @@ let
         "Timekeeping.qml"
         "Words.qml"
         "launcher/Explainer.qml"
+        "launcher/Letter.qml"
         "launcher/LetterPile.qml"
         "launcher/NoticeAsks.qml"
         "launcher/Now.qml"

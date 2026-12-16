@@ -139,9 +139,9 @@ fn a_bidding_over_a_link_the_other_machine_dialled_is_taken_from_the_maker_alone
 }
 
 // A machine this one made holds what its sessions hold, so its word
-// of what the person bid is never taken. Today a link whose way
-// releases the other end shows no carries and so is refused as not
-// this machine's own; the refusal is its own all the same, and stands
+// of what the person bid is never taken. A link whose way releases
+// the other end shows no carries, and so is refused as not this
+// machine's own; the refusal is its own all the same, and stands
 // whatever such a link is ever said to show, or to be made by.
 #[test]
 fn a_bidding_is_taken_from_no_machine_this_one_made_whatever_else_is_so_of_it() {
@@ -337,9 +337,10 @@ fn one_the_node_keeps_none_of_is_said_of_its_whys_first_tenth_and_ten_times_as_m
     let forged = format!("one line\nmycelium: another{}", "z".repeat(300));
     let line = (Unkepts::default().heard(Unkept::Refused, "tern", &forged)).expect("its first");
     assert!(
-        line.contains(": one line mycelium: another") && !line.contains('\n'),
-        "what ends a line is a blank in the one line said: {line:?}"
+        line.contains(": one line mycelium: another"),
+        "what ends a line is a blank in the line said: {line:?}"
     );
+    assert!(!line.contains('\n'), "the line said is one line: {line:?}");
     let parted = "one line\u{2028}mycelium: a second\u{2029}a third\u{202e}turned";
     let unparted = Unkepts::default().heard(Unkept::Refused, "tern", parted);
     assert_eq!(

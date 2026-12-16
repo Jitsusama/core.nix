@@ -36,7 +36,8 @@
 //!
 //! And of its own start, once, where the daemon itself reads as a
 //! session's: every show it passes on is then refused by its window,
-//! and nothing else would say why.
+//! and nothing else would say why. And once it answers its socket,
+//! how long that took, which is what a restart of it is timed to.
 
 use std::io;
 use std::time::Duration;
@@ -234,6 +235,21 @@ pub(crate) fn asked_by(caller: Option<&Caller>) -> String {
     }
 }
 
+/// Tells `journal` the daemon is ready, its socket answered from now,
+/// and how long that `took` from its start. Health times a service's
+/// restart from systemd stopping it to this line (../health), and
+/// only to its start where it says none, which leaves out the
+/// windows it must hear before it answers.
+pub fn ready(journal: &Journal, took: Duration) {
+    journal.tell(INFO, &ready_in(took));
+}
+
+/// The daemon's ready line, in the words health reads one by: how
+/// long its start `took`, in whole milliseconds.
+fn ready_in(took: Duration) -> String {
+    format!("ready in {} ms", took.as_millis())
+}
+
 /// What the journal is told as the daemon starts, where `own` says
 /// its own process reads as a pi session's: a window reads who
 /// passed it a show, which is the daemon, and refuses each one. None
@@ -314,6 +330,20 @@ mod tests {
 
     use super::*;
     use crate::caller::refusal;
+
+    #[test]
+    fn the_ready_line_says_whole_milliseconds_as_health_reads_them() {
+        assert_eq!(
+            ready_in(Duration::from_micros(37_900)),
+            "ready in 37 ms",
+            "health reads a whole number between «in» and «ms»"
+        );
+        assert_eq!(
+            ready_in(Duration::from_secs(2)),
+            "ready in 2000 ms",
+            "a start of seconds is said in milliseconds too"
+        );
+    }
 
     #[test]
     fn a_start_is_said_only_where_the_daemon_reads_as_a_sessions() {

@@ -157,7 +157,7 @@ function follows(way, stops, now) {
             // A ledge has no gaps to leap, and no columns given, it walks at the height it's at.
             along(way, stop.x, stop.row === 0 ? now : []);
         } else if (stop.kind === "floor") {
-            Ways.falls(way, onto);
+            Ways.falls(Object.assign(way, { turn: 0 }), onto);
             holds(way, "lands", MarginCat.LANDS);
         } else if (stop.kind === "side") {
             // Along the screen's bottom to under it, from there.

@@ -111,6 +111,8 @@ export async function inspect(said: () => string): Promise<Inspector> {
 			: undefined;
 	const answered = (answer: unknown): unknown =>
 		field(field(answer, "result"), "value");
+	// How many times timers were asked for, so each asking's group is its own.
+	let asked = 0;
 	return {
 		send,
 		evaluate: async (expression) =>
@@ -118,34 +120,49 @@ export async function inspect(said: () => string): Promise<Inspector> {
 				await send("Runtime.evaluate", { expression, returnByValue: true }),
 			),
 		timersCalling: async (name) => {
+			let count: unknown;
 			// Every Timeout the heap holds, by their prototype, then those set
-			// and calling `name`; a cleared one is marked destroyed.
-			const prototype = field(
-				field(
-					await send("Runtime.evaluate", {
-						expression:
-							"(() => { const t = setTimeout(() => {}, 1); clearTimeout(t); return Object.getPrototypeOf(t); })()",
+			// and calling `name`; a cleared one is marked destroyed. What the
+			// inspector hands back it also holds, each fired timer and the
+			// code it called with it, until it is let go: on 16 December eight
+			// runs of reload-frees that counted after asking this found a
+			// replaced version's fired timer held by «DevTools console» alone.
+			// So all of it is asked for in a group, and the group let go.
+			const objectGroup = `timers-calling-${++asked}`;
+			try {
+				const prototype = field(
+					field(
+						await send("Runtime.evaluate", {
+							expression:
+								"(() => { const t = setTimeout(() => {}, 1); clearTimeout(t); return Object.getPrototypeOf(t); })()",
+							objectGroup,
+						}),
+						"result",
+					),
+					"objectId",
+				);
+				const timers = field(
+					field(
+						await send("Runtime.queryObjects", {
+							prototypeObjectId: prototype,
+							objectGroup,
+						}),
+						"objects",
+					),
+					"objectId",
+				);
+				count = answered(
+					await send("Runtime.callFunctionOn", {
+						objectId: timers,
+						functionDeclaration:
+							"function (name) { return this.filter((t) => !t._destroyed && typeof t._onTimeout === 'function' && t._onTimeout.name === name).length; }",
+						arguments: [{ value: name }],
+						returnByValue: true,
 					}),
-					"result",
-				),
-				"objectId",
-			);
-			const timers = field(
-				field(
-					await send("Runtime.queryObjects", { prototypeObjectId: prototype }),
-					"objects",
-				),
-				"objectId",
-			);
-			const count = answered(
-				await send("Runtime.callFunctionOn", {
-					objectId: timers,
-					functionDeclaration:
-						"function (name) { return this.filter((t) => !t._destroyed && typeof t._onTimeout === 'function' && t._onTimeout.name === name).length; }",
-					arguments: [{ value: name }],
-					returnByValue: true,
-				}),
-			);
+				);
+			} finally {
+				await send("Runtime.releaseObjectGroup", { objectGroup });
+			}
 			if (typeof count !== "number") {
 				throw new Error(`the inspector counted no timers calling ${name}`);
 			}

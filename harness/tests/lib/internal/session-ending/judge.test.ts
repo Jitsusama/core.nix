@@ -44,6 +44,11 @@ describe("an ask on a named machine", () => {
 
 		expect(reason).toContain("log out on kestrel");
 		expect(reason).toContain("EWUL44 (busy)");
+		// What needs it goes to the person's path, never to a cell above.
+		expect(reason).toContain(
+			"Ask only once none is left there: send what needs it to person (mesh_send to: person), to put to them once those sessions are ended or carried.",
+		);
+		expect(reason).not.toContain("orchestrator");
 	});
 
 	it("is refused for an idle session too, and one whose link dropped", () => {

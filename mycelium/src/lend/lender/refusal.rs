@@ -2,6 +2,8 @@
 //! which a refusal of the asking machine itself is known from one of a
 //! single request.
 
+use crate::unlike::Kind as Unlike;
+
 /// A refusal, as it is said to the borrower.
 #[derive(Debug)]
 pub(super) struct Refusal {
@@ -12,6 +14,22 @@ pub(super) struct Refusal {
     /// reach. A lend handed here goes to the machine that handed it
     /// only then ([`super::answer_handed`]).
     pub(super) elsewhere: bool,
+    /// The difference it is between a machine lent to and one made
+    /// for the person, which holds its own keys, where it is one
+    /// ([`crate::unlike`]): none of a fault of this machine's, nor of
+    /// a request no upstream would take.
+    pub(super) unlike: Option<Unlike>,
+}
+
+impl Refusal {
+    /// The refusal, counted as the difference `kind` where it is said
+    /// to its borrower.
+    pub(super) fn unlike(self, kind: Unlike) -> Self {
+        Self {
+            unlike: Some(kind),
+            ..self
+        }
+    }
 }
 
 pub(super) fn refused(status: u16, why: impl Into<String>) -> Refusal {
@@ -19,6 +37,7 @@ pub(super) fn refused(status: u16, why: impl Into<String>) -> Refusal {
         status,
         why: why.into(),
         elsewhere: false,
+        unlike: None,
     }
 }
 

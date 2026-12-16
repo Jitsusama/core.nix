@@ -4,11 +4,12 @@
 #[cfg(target_os = "linux")]
 mod by_night {
     use crate::counting_by_night::{
-        NIGHT, begins, counting, declaring, found, heard_only, hearing, still, until,
+        NIGHT, begins, counting, declaring, found, heard_only, hearing, still, tick, until,
+        until_past, until_sensing,
     };
     use crate::counting_held::{pass, tried};
     use crate::counting_kinds::{answering, taken_up_at};
-    use crate::daemon::{Home, walks};
+    use crate::daemon::{Home, on_battery, walks};
     use crate::store_kept::{DUMPED, declares, dumps, nix};
     use disk_guard::accounting::{Counted, kept};
     use disk_guard::config::Config;
@@ -219,6 +220,41 @@ mod by_night {
             2,
             "the one stood down and the next night's"
         );
+    }
+
+    // The three days' bound lets a count run on a battery, and the
+    // store's read that count owes still waits for the charger: begun
+    // on the battery, it would be stood down a step later for no
+    // power to spare and its listing thrown away.
+    #[test]
+    fn a_count_the_bound_let_run_leaves_the_stores_read_to_the_charger() {
+        let home = Home::new();
+        let (stand_in, _) = places(&home);
+        let mut guard = home.guard(declaring_the_system(&home));
+        counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
+        still(&mut guard);
+        let heard = hearing(&mut guard);
+        // The stand-in's dump would go on for ten minutes.
+        fs::write(stand_in.join("dump-waits"), "").unwrap();
+        guard.step(&tick(NIGHT, 200), &on_battery(100)).unwrap();
+        let bound = NIGHT + 3.0 * 86_400.0;
+        let counted = || !walks(&home, "account").is_empty();
+        let unmet = || "the count the bound let begin journaled as it ends".to_owned();
+        until_sensing(&mut guard, bound, 300, &on_battery(51), &counted, &unmet);
+        for step in 2000..2004 {
+            guard.step(&tick(bound, step), &on_battery(51)).unwrap();
+        }
+        heard_only(&heard, &[]);
+        assert_eq!(
+            dumps(&stand_in),
+            0,
+            "no listing is asked for on the battery"
+        );
+        fs::remove_file(stand_in.join("dump-waits")).unwrap();
+        let read = || !walks(&home, "store").is_empty();
+        let unmet = || "the store's read journaled on the charger".to_owned();
+        until_past(&mut guard, bound, 3000, &read, &unmet);
+        assert_eq!(dumps(&stand_in), 1, "and one on the charger");
     }
 
     #[test]

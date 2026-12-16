@@ -13,20 +13,20 @@ use super::gives_up::{Frees, until_freed};
 use crate::facts::work_disk::in_time::Reads;
 
 /// What the log knows the disk these cases read as.
-const DISK: &str = "a disk the cases of the pace read";
+pub(super) const DISK: &str = "a disk the cases of the pace read";
 
 /// How long a read that is held is waited for here: not at all,
 /// since it answers nothing until its case frees it.
-const NO_WAIT: Duration = Duration::ZERO;
+pub(super) const NO_WAIT: Duration = Duration::ZERO;
 
 /// How long a read that is to answer is waited for here: far past
 /// what a busy machine takes to give one.
-const ANSWERS: Duration = Duration::from_secs(30);
+pub(super) const ANSWERS: Duration = Duration::from_secs(30);
 
 /// A read that answers only once what it gives beside is dropped,
 /// as a case does when it ends and as it fails, and that gives up
 /// aloud where half a minute frees it of nothing ([`until_freed`]).
-fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
+pub(super) fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
     let (free, wait) = until_freed();
     let read = move || {
         wait();
@@ -37,7 +37,7 @@ fn held() -> (Frees, impl FnOnce() -> u8 + Send + 'static) {
 
 /// What the log is told as a read of `folder` isn't done in time,
 /// `untold` more having gone untold since it was last told so.
-fn out(folder: &Path, untold: u64) -> String {
+pub(super) fn out(folder: &Path, untold: u64) -> String {
     let untold = match untold {
         0 => String::new(),
         untold => format!(
@@ -53,7 +53,7 @@ fn out(folder: &Path, untold: u64) -> String {
 }
 
 /// What the log is told once that read is found ended.
-fn ended(folder: &Path) -> String {
+pub(super) fn ended(folder: &Path) -> String {
     format!(
         "the read of {DISK} at {} that wasn't done within 0 s has ended, so it is read anew",
         folder.display()
@@ -61,11 +61,10 @@ fn ended(folder: &Path) -> String {
 }
 
 /// A read of `folder` asked `after` the case began that isn't done
-/// in time, then freed, and found ended by a read that answers:
-/// that one is asked again for as long as [`ANSWERS`], this thread
-/// yielding between, since the freed read ends on a thread of its
-/// own, a moment after it is freed.
-fn late(reads: &Reads<u8>, folder: &Path, began: Instant, after: u64) {
+/// in time, then freed, and found ended by a read that answers,
+/// asked once: the freed read ends on a thread of its own, which
+/// is waited for by no clock ([`Frees::ended`]).
+pub(super) fn late(reads: &Reads<u8>, folder: &Path, began: Instant, after: u64) {
     let asked = began + Duration::from_secs(after);
     let (free, read) = held();
     assert_eq!(
@@ -73,16 +72,12 @@ fn late(reads: &Reads<u8>, folder: &Path, began: Instant, after: u64) {
         None,
         "a read that is held isn't done in time, {after} s on"
     );
-    drop(free);
-    let until = Instant::now() + ANSWERS;
-    let anew = std::iter::repeat_with(|| {
-        std::thread::yield_now();
-        reads.within(DISK, folder, (ANSWERS, asked), || 1)
-    })
-    .take_while(|_| Instant::now() < until)
-    .flatten()
-    .next();
-    assert_eq!(anew, Some(1), "and is read anew once it has ended");
+    free.ended();
+    assert_eq!(
+        reads.within(DISK, folder, (ANSWERS, asked), || 1),
+        Some(1),
+        "and is read anew once it has ended"
+    );
 }
 
 // A read that isn't done in time sooner than ten minutes after the

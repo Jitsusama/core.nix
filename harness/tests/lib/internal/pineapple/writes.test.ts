@@ -1497,14 +1497,28 @@ describe("writeInTool", () => {
 	it("reads a spawn, a council or a fleet as a start of agents", () => {
 		const start = (tool: string, input: unknown) =>
 			writeInTool(tool, input, HERE, TREES);
-		expect(start("quest", { action: "spawn-tab" })).toEqual({
-			action: "quest spawn-tab",
+		const inoculation = { action: "hypha inoculate", kind: "start" };
+		// The tool's name and the one it had, in the word said now, the
+		// word kept and the three the tool rewords: a stop holds each.
+		expect(
+			[
+				start("hypha", { action: "inoculate" }),
+				start("hypha", { action: "inoculate", layout: "tab" }),
+				start("quest", { action: "inoculate" }),
+				start("quest", { action: "spawn" }),
+				start("quest", { action: "spawn-tab" }),
+				start("hypha", { action: "spawn-window" }),
+			],
+			"every way a session says an inoculation",
+		).toEqual(Array.from({ length: 6 }, () => inoculation));
+		expect(start("hypha", { action: "reopen-sessions", force: true })).toEqual({
+			action: "hypha reopen-sessions",
 			kind: "start",
 		});
-		expect(start("quest", { action: "reopen-sessions", force: true })).toEqual({
-			action: "quest reopen-sessions",
-			kind: "start",
-		});
+		expect(
+			start("hypha", { action: "inoculate", dryRun: true }),
+		).toBeUndefined();
+		expect(start("hypha", { action: "germinate" })).toBeUndefined();
 		expect(start("quest", { action: "reopen-sessions" })).toBeUndefined();
 		expect(start("quest", { action: "spawn", dryRun: true })).toBeUndefined();
 		expect(start("quest", { action: "journal" })).toBeUndefined();
@@ -1526,6 +1540,42 @@ describe("writeInTool", () => {
 		expect(
 			writeInTool("mesh_sprout", { words: "build the reef" }, HERE, TREES),
 		).toEqual({ action: "mesh_sprout", kind: "start" });
+	});
+
+	// A need no live cell holds starts a cell with nobody's word, so the
+	// send that could is held while a stop holds starts.
+	it("reads a question or a finding sent to a need with what it is about as a start of agents, and no other send", () => {
+		const send = (input: object) =>
+			writeInTool("mesh_send", input, HERE, TREES);
+		const said = { text: "Who keeps the fonts?", about: "fonts" };
+
+		expect(send({ to: "need", intent: "question", ...said })).toEqual({
+			action: "mesh_send to need",
+			kind: "start",
+		});
+		expect(send({ to: "5HJZ8Z, Need", intent: "finding", ...said })).toEqual({
+			action: "mesh_send to need",
+			kind: "start",
+		});
+		expect(send({ to: "need", intent: "fyi", ...said })).toBeUndefined();
+		expect(send({ to: "5HJZ8Z", intent: "question", ...said })).toBeUndefined();
+		expect(send({ to: "#need", intent: "question", ...said })).toBeUndefined();
+		expect(send({ intent: "question", ...said })).toBeUndefined();
+	});
+
+	// A need said by its text alone starts no cell, so a stop of starts
+	// leaves it to reach the live cell that works on it.
+	it("sees no start in a need that says only its text", () => {
+		const send = (about?: string) =>
+			writeInTool(
+				"mesh_send",
+				{ to: "need", intent: "question", text: "Who keeps the fonts?", about },
+				HERE,
+				TREES,
+			);
+
+		expect(send()).toBeUndefined();
+		expect(send("  ")).toBeUndefined();
 	});
 
 	it("sees no write in reading tools", () => {

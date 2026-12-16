@@ -68,8 +68,9 @@ folder for each thing asked.
   place, or that no ask of its asker's does it and whom they tell.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
-  what lets a room beside this one run here, what a run says sent
-  back, and what a node's asks are told of a machine that knows no
+  what lets a room beside this one run here, how a run a worker this
+  machine dialled asks is handed on strictly fenced, what a run says
+  sent back, and what a node's asks are told of a machine that knows no
   run.
 - `senses.rs`: what a room asks to be told of an outside source its
   maker's machine reads, as the machine that reads it answers. The
@@ -79,6 +80,10 @@ folder for each thing asked.
   folder above sends the ask and waits on its answer, and
   `asking.rs` frames it and holds the asks made of an end too old to
   answer, which the link keeps here beside those it answers.
+- `sprouts.rs`: a lane a worker sprouts on the machine that dialled
+  it. Which of a worker's starts is one, how it is handed to this
+  machine's node said proven, and the words a worker's other starts
+  are refused in, which name it.
 - `starting.rs`: the starting of a session another machine asks.
   Which starts an end answers and how each is let, the arrival of a
   carried session and the mark it is let on, a gate's start, and the
@@ -96,6 +101,10 @@ folder for each thing asked.
   and the look that carries replies back. The rules of a steer and of
   a talk followed are in
   `steers.rs` in the folder above until it moves in.
+- `unlike.rs`: the asks an end answers no because the other end is
+  a worker's, counted on this machine as refusals a machine made for
+  the person wouldn't meet. Which ask is which kind, and the counting
+  of one as it is refused; the count itself is the crate's `unlike.rs`.
 - `unproved.rs`: the words an end nothing proved is told of the
   proof it wants: those of what would prove one a ways-written
   line's place alone reached, where there are any, which each

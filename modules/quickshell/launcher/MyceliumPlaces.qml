@@ -1,12 +1,13 @@
 pragma ComponentBehavior: Bound
 // Agents' places as the agents daemon serves them ready, each a watch of its own
 // (modules/agents/contract/README.md's The Places): the top's eight parts while the launcher
-// is open, each place a step holds for as long as it's held, and Home's one record while the
-// launcher is shut. A row is drawn as served and nothing here orders, counts or words one. The
-// one thing chosen is where a step goes, which Mycelium.js says: under its row, through a door
-// to another thing's page, or to a place of the launcher's own, whose row Agents lends. Apart
-// from Agents.qml so tests/mycelium-places.qml holds it over the seam's fixture with the
-// provider stood in. Long because a step, a door, a row lent and a cell found all read the
+// is open, each place a step holds for as long as it's held and the one the selection rests
+// on ahead of its step, and Home's one record while the launcher is shut. A row is drawn as
+// served and nothing here orders, counts or words one. The one thing chosen is where a step
+// goes, which Mycelium.js says: under its row, through a door to another thing's page, or to
+// a place of the launcher's own, whose row Agents lends. Apart from Agents.qml so
+// tests/mycelium-places.qml holds it over the seam's fixture with the provider stood in.
+// Long because a step, a door, a row lent and a cell found all read the
 // one set of watches held and the rows made of them: split, each part would be handed the
 // others' state, and a watch let go would have to be told to them all.
 import QtQuick
@@ -30,8 +31,9 @@ Scope {
     // drawers of the cells last found for a search nobody is making (a council,
     // 2026-12-14).
     onOpenChanged: {
-        if (!open)
-            searchRests();
+        if (open)
+            return;
+        searchRests();
     }
     // Agents' own make of an act, `(ready, key, act, row)` to its row, else null: Go To,
     // Talk and an answer are the shell's to do, which no served act form says.
@@ -64,6 +66,11 @@ Scope {
     // What the shell's report is told of a press as it's stamped, `(line)`, as Agents says
     // it (Pressed.reported); by default nothing is said.
     property var pressSaid: null
+    // What the shell's report is told of a step, `(line)`: as it first holds a place, the
+    // line the journal is told (Mycelium.stepSaid), and before it, that the place watched
+    // ahead has answered (Mycelium.aheadSaid), which a test waits on where it would guess
+    // how long a rest and an answer take. By default only the journal is told, the first.
+    property var stepSaid: null
     // How often Home's record is told while the launcher is shut, in milliseconds.
     property int shutPace: 10000
 
@@ -196,8 +203,10 @@ Scope {
             answer => then(Mycelium.named(answer, name)));
     }
 
-    // A place a step holds, watched while it's held. Its rows stay held once it's left, so a
-    // step back draws them at once, and the least lately held is let go past `keptMost`.
+    // A place a step holds, watched while it's held, or the one the selection rests on,
+    // watched ahead of its step (`ahead`). A place a step held keeps its rows once it's
+    // left, so a step back draws them at once, and past `keptMost` one is let go (`follow`);
+    // one only watched ahead keeps none once the watch moves off it (`watchAhead`).
     Component {
         id: stepped
 
@@ -209,8 +218,7 @@ Scope {
             // Cells is watched while a search stands too: its rows count the cells by
             // how they stand, so they move as any cell does, which is what asks again
             // for the cells found (ReadyRows' `findsApart`).
-            live: places.open && (places.wanted.includes(one.place)
-                || (one.findsApart && places.searchedLast !== ""))
+            live: places.open && (places.shows(one) || places.ahead === one.place)
             make: (row, key) => places.made(one, row, key)
             actMade: (key, act, row) => places.own(one, key, act, row)
             stamp: (key, ask) => places.sent(ask)
@@ -220,8 +228,15 @@ Scope {
             maker: places.maker
             drawn: places.maker.launcherOpen
             onHeard: {
-                places.doorNamed(one);
-                places.moved += 1;
+                // A place watched ahead of its step holds what it hears and tells nothing:
+                // no step shows its rows, and the step into it reads them as it's taken.
+                // But a door a held part lists is named by its page's head, so one that
+                // head names anew is told, whoever watches the page.
+                const named = places.doorNamed(one);
+                if (named || places.shows(one))
+                    places.moved += 1;
+                else if (places.ahead === one.place && typeof places.stepSaid === "function")
+                    places.stepSaid(Mycelium.aheadSaid(one.place));
             }
             onSearched: words => places.answered(one, words)
             onLeftUnanswered: places.maker.leftUnanswered()
@@ -232,6 +247,8 @@ Scope {
     readonly property var watched: ({})
     readonly property var heldLately: []
     readonly property int keptMost: 8
+    // Which of them a step has held, by place: the rest were only watched ahead.
+    readonly property var steppedInto: ({})
     property int moved: 0
 
     // Cells is kept from the start, since a cell is found from home by its search, which
@@ -439,6 +456,73 @@ Scope {
     readonly property string wantedSaid: wanted.join("\n")
     onWantedSaidChanged: follow()
 
+    // The place the selection rests on is watched ahead of the step into it, so Return
+    // finds its rows held and draws them in the step's own frame. Watched only once held,
+    // a place's first answer came a round trip after that frame and was told as a second
+    // change for the key, presented 72 to 83 ms from it on his laptop, past his 50 ms bar
+    // (his journal, 2026-12-15; B3QV1X, c52e911a). The rest is the launcher's own, one for
+    // every place (its `restsOn`, Pacing.selectionRest), so an arrow tapped or held down a
+    // list begins no watch for a row it passes, and a Return sooner after its arrow than
+    // that rest and the daemon's answer fills late still (B3QV1X, 46894b01). The place
+    // rested on last stays watched while the selection moves, until the next has rested:
+    // the step into it moves the selection too, and a watch let go then would be asked
+    // anew as the step holds it, and answered a second time. It holds records and makes no
+    // row of them, asks what a step's watch would, so reads nothing a shared screen
+    // withholds, and is one place at a time, let go with all it holds as the watch moves
+    // off it unless a step holds it or held it before (`watchAhead`), so the places kept
+    // (`keptMost`) are those he stepped into and a share begins with none he never saw. Only
+    // while a step holds Agents (`inside`): a row his typing found at home, rested on,
+    // begins no watch, and lets go the one a rest inside Agents left standing. And only a
+    // place none of whose records is held (`keeps`): one kept from a step before draws them
+    // as it's stepped into and asks no drawer ahead, since only a place shown asks any, so
+    // a rest on its row begins no watch either (Mycelium.aheadOf; B3QV1X, c228b58e). It is
+    // let go as the steps change or he leaves Agents for home, whatever rests next: kept
+    // until the next rest, it stayed watched through a step into another place and through
+    // typing at home, for as long as no row rested (a council, 2026-12-16). Retired once
+    // on a reading of his journal that took the rows' frame, 69 ms after his Return, for
+    // the step's own, which had come at 14 (B3QV1X, cc05fca5, c228b58e).
+    property string ahead: ""
+    readonly property bool inside: open
+        && Mycelium.within((maker.launcher?.held ?? []).map(step => step.row), maker)
+    // Shut is not inside either, so a shut launcher holds no place to watch ahead, which
+    // it would ask for again as it next opened, of a row nothing rests on.
+    onInsideChanged: {
+        if (!inside)
+            watchAhead("");
+    }
+    // Moves the watch ahead to `place`, "" for none, and lets the place it leaves go with
+    // all it holds where no step holds it or held it before (Mycelium.passedBy): its
+    // watch ends here, and what it held would be drawn, as old as it then is, by a step
+    // taken later. Cells is kept whatever is held, its search asked on its connection.
+    function watchAhead(place) {
+        const was = ahead;
+        ahead = place;
+        const kept = steppedInto[was] === true || was === "cells";
+        if (was in watched && Mycelium.passedBy(was, place, wanted, kept))
+            forget(was);
+    }
+    // Whether any record of a place is held, its headline as much as a row: a place that
+    // lists nothing now is answered and held all the same.
+    function keeps(place) {
+        return Object.keys(watched[place]?.held ?? {}).length > 0;
+    }
+    readonly property var restsOn: open ? maker.launcher?.restsOn ?? null : null
+    onRestsOnChanged: {
+        const rests = inside ? Mycelium.rested(restsOn) : "";
+        const rested = restsOn === null ? ahead
+            : Mycelium.aheadOf(rests, ahead, keeps(rests));
+        if (rested === ahead)
+            return;
+        watchAhead(rested);
+        follow();
+    }
+    // Whether a place's rows are shown: a step holds it, or it is Cells while a search
+    // stands, whose rows count the cells by how they stand, so they move as any cell does,
+    // which is what asks again for the cells found (ReadyRows' `findsApart`).
+    function shows(one) {
+        return wanted.includes(one.place) || (one.findsApart && searchedLast !== "");
+    }
+
     // What the field says in its ask's place while he stands in a place whose headline has
     // a side, which it has only while the node doesn't answer: that side as words, so the
     // figures under it are said to be old where he reads them (B3QV1X, 7e8187a6). The top's
@@ -466,9 +550,52 @@ Scope {
     }
     readonly property int minuteLong: 60000
 
-    // Watches each place newly held, and lets go the doors and the places left longest.
+    // The places the steps held as they were last followed, so the one a step newly shows
+    // is known, and what is told of it: whether its rows stood for the step's own frame,
+    // held ahead or kept from before, or were asked as it was taken and come a round trip
+    // on, so the steps that fill late can be counted at home (B3QV1X, c228b58e). Only the
+    // place the step shows, the last held: a door holds its part and its page in one step
+    // and draws the page alone. An opening onto the steps he left is told as one too, its
+    // rows kept from before, which is what its first frame draws.
+    readonly property var steppedNow: []
+    function stepTold(place) {
+        const line = Mycelium.stepSaid(place, keeps(place), place === ahead);
+        console.info(line);
+        if (typeof stepSaid === "function")
+            stepSaid(line);
+    }
+    // Lets a place go with all that is held of it.
+    function forget(place) {
+        const at = heldLately.indexOf(place);
+        if (at >= 0)
+            heldLately.splice(at, 1);
+        watched[place].destroy();
+        delete watched[place];
+        delete actsHeld[place];
+        // What a place lent, and each row it made a line for want of one, held the served
+        // row after the place went, read at every change of a collection.
+        delete lentOut[place];
+        delete lentAs[place];
+        delete bare[place];
+        delete steppedInto[place];
+    }
+
+    // Watches each place newly held or rested on, and lets go the doors and the places left
+    // longest.
     function follow() {
-        for (const place of wanted) {
+        const shown = wanted[wanted.length - 1] ?? "";
+        if (Mycelium.served(shown) && !steppedNow.includes(shown))
+            stepTold(shown);
+        // The steps changed: the place watched ahead is one a step holds now, or one he
+        // stepped past, and either way is watched ahead no more.
+        if (wanted.join("\n") !== steppedNow.join("\n"))
+            watchAhead("");
+        steppedNow.length = 0;
+        wanted.forEach(place => steppedNow.push(place));
+        // Read of the steps as they stand, since this runs as they change, before a
+        // binding to them is made again.
+        const now = Mycelium.watchedWith(wanted, ahead);
+        for (const place of now) {
             if (!Mycelium.served(place))
                 continue;
             if (!(place in watched))
@@ -477,6 +604,8 @@ Scope {
             if (at >= 0)
                 heldLately.splice(at, 1);
             heldLately.push(place);
+            if (wanted.includes(place))
+                steppedInto[place] = true;
         }
         actsSoon();
         const held = (maker.launcher?.held ?? []).map(step => step.row?.key ?? "");
@@ -489,20 +618,13 @@ Scope {
             else if (!walked[part] && !held.includes(partRow(part)?.key ?? ""))
                 delete doors[part];
         }
+        // Cells is kept whatever is held, as its search is asked on its connection.
+        const kept = now.concat(["cells"]);
         while (heldLately.length > keptMost) {
-            const at = heldLately.findIndex(place => !wanted.includes(place)
-                && place !== "cells");
-            if (at < 0)
+            const left = Mycelium.letGo(heldLately, kept, ahead);
+            if (left === "")
                 break;
-            const [left] = heldLately.splice(at, 1);
-            watched[left].destroy();
-            delete watched[left];
-            delete actsHeld[left];
-            // What a place lent, and each row it made a line for want of one, held the
-            // served row after the place went, read at every change of a collection.
-            delete lentOut[left];
-            delete lentAs[left];
-            delete bare[left];
+            forget(left);
         }
     }
 
@@ -1149,11 +1271,15 @@ Scope {
     // the page of a row found is, so the daemon says what it's called, never the walk.
     function doorNamed(ready) {
         const name = headName(ready);
+        let named = false;
         for (const part of Object.keys(doors)) {
             const door = doors[part];
-            if (door.watches === ready.place && name !== "" && door.name !== name)
+            if (door.watches === ready.place && name !== "" && door.name !== name) {
                 doors[part] = Object.assign({}, door, { name: name });
+                named = true;
+            }
         }
+        return named;
     }
 
     // What a place watched is called in the head it was served, "" before one is read.
