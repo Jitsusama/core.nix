@@ -94,6 +94,8 @@ function spawner(commands: string[] = []): SpawnerOperations & {
 			ops.resaid += 1;
 			await new Promise<void>((said) => {
 				begins = said;
+				// A real pause is the point: that no read begins meanwhile is an
+				// absence, with no event to wait on.
 				setTimeout(said, SAYING_MS);
 			});
 			begins = undefined;
