@@ -213,6 +213,8 @@ mod variants;
 mod vouch;
 mod waiting;
 mod walked;
+#[cfg(any(target_os = "linux", target_os = "macos"))]
+mod walked_here;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]
