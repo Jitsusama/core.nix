@@ -17960,7 +17960,7 @@ mod tests {
         assert_eq!(kestrel.message(&ended), None, "and so do its answers");
     }
 
-    #[tokio::test]
+    #[tokio::test(start_paused = true)]
     async fn two_ends_with_a_week_each_catch_up_through_a_narrow_pipe() {
         let skiff = Memory::default();
         let kestrel = Memory::default();
@@ -17969,8 +17969,8 @@ mod tests {
             said(&skiff, &recent(5000, "WCJQSG", n), "@20KSI7");
             said(&kestrel, &recent(5000, "20KSI7", n), "@WCJQSG");
         }
-        // A pipe narrower than one message, so neither end can write its
-        // backlog without the other reading.
+        // A pipe narrower than a message: an end writes only as the
+        // other reads. The clock is paused, so only a deadlock fails.
         apart_since(&skiff, &kestrel, 60_000);
         let _link = linked(&skiff, &kestrel, 64);
         until(&skiff, |store| store.message_ids(0).len() == 2 * many).await;
