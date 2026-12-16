@@ -54,6 +54,7 @@ import {
 import { armedAct } from "../../lib/core/work/sweep-armed.ts";
 import type { Walked } from "../../lib/core/work/sweep-light.ts";
 import { sweepLine } from "../../lib/core/work/sweep-line.ts";
+import { SWEEP_NUMBERS } from "../../lib/core/work/sweep-numbers.ts";
 import { keptForGit } from "../../lib/core/work/sweep-refused.ts";
 import {
 	SWEEP_REST_MS,
@@ -71,9 +72,8 @@ import {
 	machineBooted,
 } from "../../lib/internal/machine/booted.ts";
 import { everyRealmsDir, stateDir } from "../../lib/internal/paths.ts";
-import { discoverQuests } from "../../lib/internal/quest/discovery/discovery.ts";
+import { questSealed } from "../../lib/internal/quest/discovery/sealed.ts";
 import { sessionsNobodyClosed } from "../../lib/internal/quest/sessions/loaded.ts";
-import { isSealedStatus } from "../../lib/internal/quest/status.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import { unattendedExec } from "../../lib/internal/sandbox/unattended-exec.ts";
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
@@ -393,6 +393,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let holds: SweepHolds | undefined;
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
+	const parkedPassed: ParkedPassed = new Map();
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -474,7 +475,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			...(asks.betweenIdleTakes === undefined
 				? {}
 				: { treesDir: cutTreeDir() }),
-			...useSigns(),
+			...useSigns(machineBooted, parkedPassed),
 		});
 		// Only a sweep that asked saves: one that rested or found another
 		// running asked nothing. One that stood down part way saves too:
@@ -491,7 +492,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			asks.rested?.(outcome.rested);
 			return "rested";
 		}
-		line = said(outcome);
+		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder
@@ -637,21 +638,42 @@ export function logSweep(line: Record<string, unknown>, at = Date.now()): void {
 function inFinishedQuest(gitDir: string): boolean {
 	const within = relative(questWorkspacesRoot(), gitDir);
 	if (within.startsWith("..") || isAbsolute(within)) return false;
-	const id = within.split(sep)[0] ?? "";
-	// Scratch folders are the machine's, and their quest may be any realm's.
-	for (const dir of everyRealmsDir("data", "quest-workflow")) {
-		const { index } = discoverQuests(join(dir, "quests"));
-		const status = index.quests.get(id)?.doc.frontMatter.status;
-		if (status !== undefined) return isSealedStatus(status);
-	}
-	return false;
+	return questSealed(within.split(sep)[0] ?? "");
+}
+
+/**
+ * The parked sessions whose folder a run no longer counted as in use,
+ * by session, each with the rule that left it out.
+ */
+type ParkedPassed = Map<string, "aged" | "sealed">;
+
+/**
+ * What a run's line says of the parked sessions whose folders kept
+ * nothing: how many days a park keeps one, and how many were past it
+ * or on a finished quest. Nothing where there were none.
+ */
+function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
+	if (passed.size === 0) return {};
+	const whys = [...passed.values()];
+	return {
+		parkedFolders: {
+			heldDays: SWEEP_NUMBERS.parkedFolderDays,
+			aged: whys.filter((why) => why === "aged").length,
+			sealed: whys.filter((why) => why === "sealed").length,
+		},
+	};
 }
 
 /**
  * What tells a tree is in use on this machine beyond its record's
- * owners, for whatever takes trees whose owners have ended.
+ * owners, for whatever takes trees whose owners have ended. Given
+ * `parkedPassed`, it is filled with each parked session whose folder
+ * the run left out.
  */
-export function useSigns(booted: Booted = machineBooted): UseSigns {
+export function useSigns(
+	booted: Booted = machineBooted,
+	parkedPassed?: ParkedPassed,
+): UseSigns {
 	// One census for both signs, since each asks every presence again,
 	// and one reading of every process's folder for the sweep.
 	let present: Promise<readonly Presence[]> | undefined;
@@ -662,7 +684,10 @@ export function useSigns(booted: Booted = machineBooted): UseSigns {
 	};
 	return {
 		liveSessions: () => liveSessions(onTheMesh, booted),
-		sessionFolders: () => sessionFolders(onTheMesh),
+		sessionFolders: () =>
+			sessionFolders(onTheMesh, (session, why) =>
+				parkedPassed?.set(session, why),
+			),
 		standingIn: () => {
 			standing ??= standingIn();
 			return standing;

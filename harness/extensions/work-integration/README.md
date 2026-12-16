@@ -569,6 +569,28 @@ with 2,061 cost 29 s and 19 s a take, so a run took 20 of 1,800.
 Dropping a merged branch with `git branch -D` still reads them all,
 but that cost 0.27 s with 1,130, and detached snapshots, most of
 what a sweep takes, have no branch to drop.
+A tree a session's folder lies in is kept while that session may work
+there again: one on the mesh, one nobody closed, one a host keeps
+for its resume, and one parked, which a wake takes up where it left.
+A parked session's folder counts for seven days from its park, and
+not at all once its quest is concluded or retired. It had no clock:
+on 16 December a Mac kept 44 trees for sessions parked up to a
+month, some on quests long concluded. No boot starts the seven days
+again, as one does the day a parked session keeps the trees its
+record names, or a machine booted each week would free nothing. The
+tree then goes by the rules above, so work is put aside, never
+removed; a session woken later cuts its tree again at its branch,
+without what its builds left there. The log line's `parkedFolders`
+says the days, and how many parked sessions were past them (`aged`)
+or on a finished quest (`sealed`).
+
+The numbers these newer rules go by are rows of one table
+(`lib/core/work/sweep-numbers.ts`):
+
+| Row                | Number | What it bounds                                  |
+| ------------------ | ------ | ----------------------------------------------- |
+| `parkedFolderDays` | 7      | Days a parked session's folder keeps its tree   |
+
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was
 carried to another machine, where it lives on though no process here

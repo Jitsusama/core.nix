@@ -16,12 +16,17 @@ import { readdir, readlink } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { everyRealmsDir } from "../../internal/paths.ts";
 import { MACHINES_OWN } from "../../internal/process/pid-namespace.ts";
-import { foldersOfSessionsNobodyClosed } from "../../internal/quest/sessions/loaded.ts";
+import { questSealed } from "../../internal/quest/discovery/sealed.ts";
+import {
+	foldersOfSessionsNobodyClosed,
+	type ParkedFolders,
+} from "../../internal/quest/sessions/loaded.ts";
 import { rosterFolders } from "../../internal/session/host-holds.ts";
 import { census } from "../../mesh/liveness.ts";
 import { createPresences, type Presence } from "../../mesh/presence.ts";
 import { resolvedPath } from "./in-use.ts";
 import { listedOpenFiles } from "./open-files.ts";
+import { PARKED_FOLDER_HOLDS_MS } from "./sweep-numbers.ts";
 
 /**
  * How long a session a crash or a signal took away keeps its trees:
@@ -48,10 +53,25 @@ export async function presentNow(): Promise<readonly Presence[]> {
  * The folders live sessions work in, wherever they run: those on the
  * mesh now, those nobody closed or that are parked, and those a host
  * keeps for its resume, whose folder is no process's working folder.
+ * A parked session's counts for {@link PARKED_FOLDER_HOLDS_MS} from its
+ * park, and not once its quest is concluded or retired; `passed` hears
+ * of each left out for either.
  */
 export async function sessionFolders(
 	onTheMesh: () => Promise<readonly Presence[]>,
+	passed?: ParkedFolders["passed"],
 ): Promise<string[]> {
+	// Asked once a quest however many of its sessions are parked.
+	const sealed = new Map<string, boolean>();
+	const parks: ParkedFolders = {
+		since: Date.now() - PARKED_FOLDER_HOLDS_MS,
+		sealed: (quest) => {
+			const known = sealed.get(quest) ?? questSealed(quest);
+			sealed.set(quest, known);
+			return known;
+		},
+		...(passed === undefined ? {} : { passed }),
+	};
 	const [present, recorded] = await Promise.all([
 		onTheMesh(),
 		Promise.all(
@@ -59,6 +79,7 @@ export async function sessionFolders(
 				foldersOfSessionsNobodyClosed(
 					join(dir, "sessions"),
 					Date.now() - LOST_HOLDS_FOR_MS,
+					parks,
 				),
 			),
 		),
