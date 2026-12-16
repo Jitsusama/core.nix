@@ -30,6 +30,11 @@
  * takes the answer with it, so the session sweeps all of it again until
  * the next one is asked.
  *
+ * While the node holds the presence, each refusal this harness makes
+ * the session because its machine is a cloud room is said on the same
+ * connection, by its kind's name, for the node to count
+ * (`worker-unlike.ts`). It is written and never waited on.
+ *
  * The node judges everything a worker says (who it may write to, as
  * whom, which intents), so nothing here decides what reaches it. What
  * it hands over is judged here only as far as keeping it safely: an id
@@ -51,6 +56,11 @@ import { createLeaseSayer, type LeaseSayerOptions } from "./worker-leases.ts";
 import { eventFrom, isBareId, replyFrom, saidAlready } from "./worker-said.ts";
 import { type TidyKind, tidiesIn } from "./worker-tidies.ts";
 import { uncountedIn, uncountedText } from "./worker-uncounted.ts";
+import {
+	createUnlikeSayer,
+	type UnlikeKind,
+	unlikeSaidBy,
+} from "./worker-unlike.ts";
 
 /** How long a dropped connection waits before it is first opened again. */
 export const FIRST_RETRY_MS = 1000;
@@ -195,6 +205,7 @@ type Awaited =
 	| { readonly kind: "presence"; readonly groups: readonly string[] }
 	| { readonly kind: "leases" }
 	| { readonly kind: "tidies" }
+	| { readonly kind: "unlike"; readonly said: UnlikeKind }
 	| { readonly kind: "send"; readonly message: Message };
 
 /** Opens a session's link to its node's worker socket. */
@@ -308,6 +319,20 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		write(held, { Tidies: {} });
 	};
 
+	/**
+	 * Say a refusal this harness made to the node, where it holds the
+	 * presence: one made while it holds none is not counted, since the
+	 * node refuses the ask on a connection with no presence.
+	 */
+	const unlike = createUnlikeSayer();
+	const sayUnlike = (kind: UnlikeKind) => {
+		if (closed || !holding || !unlike.says(kind)) return;
+		if (held === undefined || held.connecting) return;
+		awaited.push({ kind: "unlike", said: kind });
+		write(held, { Unlike: { kind } });
+	};
+	unlikeSaidBy(sayUnlike);
+
 	const sendOn = (socket: Socket, message: Message) => {
 		awaited.push({ kind: "send", message });
 		write(socket, { Send: { message } });
@@ -340,6 +365,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			tidying = kinds.length > 0;
 			return tell(() => options.tidies?.(kinds));
 		}
+		if (asked.kind === "unlike") return unlike.answered(asked.said, line);
 		if (asked.kind === "presence") {
 			if (reply.ok) {
 				retries.hold = firstRetry;
@@ -447,6 +473,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 				tell(() => options.tidies?.([]));
 			}
 			leases.dropped();
+			unlike.dropped();
 			watching?.destroy();
 			const unanswered = awaited
 				.splice(0)
@@ -609,6 +636,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		close() {
 			if (closed) return;
 			closed = true;
+			unlikeSaidBy(undefined, sayUnlike);
 			leases.close();
 			clearTimeout(again);
 			clearTimeout(watchAgain);

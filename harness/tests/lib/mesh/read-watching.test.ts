@@ -4,12 +4,14 @@
  * the kind is given.
  */
 import { describe, expect, it } from "vitest";
+import type { Job } from "../../../lib/jobs/host.ts";
 import {
 	APART_MS,
 	countUnitRead,
 	newReadWatching,
 	type ReadWatching,
 	rearmWords,
+	takeUpUnitRead,
 	WATCHES_MOST,
 	WITHIN_MS,
 } from "../../../lib/mesh/read-watching.ts";
@@ -29,29 +31,38 @@ function counting(state: ReadWatching = newReadWatching()) {
 		later: clock.later,
 		wait: () => Promise.resolve(),
 	};
+	const word = (unit: string): Word => ({
+		unit,
+		promised: Promise.resolve(true),
+		note: () => `watched: ${unit}`,
+		ended: () => false,
+		heard: () => true,
+		carry: { what: () => undefined, handed: () => {} },
+		rearm: () => {
+			rearmed.push(unit);
+		},
+	});
 	const watch =
 		(unit: string) =>
 		(ended: (why: WordEnd) => void): Word => {
 			begun.push(unit);
 			ends.set(unit, ended);
-			return {
-				unit,
-				promised: Promise.resolve(true),
-				note: () => `watched: ${unit}`,
-				ended: () => false,
-				heard: () => true,
-				carry: { what: () => undefined, handed: () => {} },
-				rearm: () => {
-					rearmed.push(unit);
-				},
-			};
+			return word(unit);
 		};
+	/** A job as a host gives one to carried work. */
+	const job: Job = {
+		id: "j1",
+		signal: new AbortController().signal,
+		finish: () => {},
+		onDelivered: () => {},
+		withdraw: () => false,
+	};
 	/** One look at `unit`, twenty seconds after the last. */
 	const look = (unit: string) => {
 		clock.advance(APART_MS);
 		return countUnitRead(state, unit, deps, watch(unit));
 	};
-	return { state, clock, begun, rearmed, ends, look };
+	return { state, clock, begun, rearmed, ends, look, word, job };
 }
 
 describe("a session's reads of one unit", () => {
@@ -119,6 +130,29 @@ describe("how many units of a kind are watched at once", () => {
 		const watched = await watchedOf(counting(newReadWatching(4)), 6);
 
 		expect(watched).toEqual(["u0", "u1", "u2", "u3"]);
+	});
+
+	// A record arrives through a quest's handover, and names as many
+	// units as whoever wrote it liked.
+	it("counts the watches a move carried in, taken up or running", () => {
+		const stage = counting(newReadWatching(2));
+		const started: string[] = [];
+		const take = (unit: string) =>
+			takeUpUnitRead(stage.state, { now: stage.clock.now }, (held) => ({
+				start: () => {
+					started.push(unit);
+					held(stage.word(unit));
+				},
+			}));
+
+		const first = take("u0");
+		const second = take("u1");
+		expect(take("u2"), "a third, with two taken up").toBeUndefined();
+		first?.start(stage.job);
+		second?.start(stage.job);
+
+		expect(take("u3"), "a third, with two running").toBeUndefined();
+		expect(started).toEqual(["u0", "u1"]);
 	});
 
 	it("has room again once a watch is over", async () => {

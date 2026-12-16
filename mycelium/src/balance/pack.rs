@@ -614,12 +614,14 @@ mod tests {
 
     use crate::balance::{HELD_FROM, Reading, WINDOW, Watch, follow, read};
     use crate::declared::Kept;
-    use crate::facts::{self, Machine, Readiness, Sources};
+    use crate::facts::{Machine, Readiness};
     use crate::record::Session;
-    use crate::room::{Cores, InHand, Pressure, Room, Takes};
+    use crate::room::Cores;
+    use machines::{machine, pressed, sized};
 
     mod emptiest_first;
     mod half;
+    mod machines;
     mod runs;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
@@ -627,71 +629,6 @@ mod tests {
 
     fn now() -> jiff::Timestamp {
         NOW.parse().expect("a time")
-    }
-
-    /// A machine that costs money and takes work, of 96 cores and 384
-    /// GiB, saying now that its runs in hand `said` this many cores,
-    /// that `busy` of its cores are, that `used` GiB of its memory are
-    /// and that it `holds` this many sessions.
-    fn machine(name: &str, said: u32, busy: f64, used: u64, holds: u32) -> Machine {
-        let mut machine = facts::measure(name, &Sources::nowhere());
-        machine.state = Readiness::Ready;
-        machine.measured_at = NOW.to_owned();
-        machine.cpu.cores = Some(96);
-        machine.cpu.busy = Some(busy);
-        machine.memory = Some(384 * GIB);
-        machine.holds = Some(holds);
-        machine
-            .declared
-            .get_or_insert_with(Default::default)
-            .costs_money = true;
-        machine.room = Some(Room {
-            said_at: NOW.to_owned(),
-            memory_available: (384 - used) * GIB,
-            pressure: Pressure {
-                cpu: 0.0,
-                memory: 0.0,
-                io: 0.0,
-            },
-            takes: Takes {
-                builds: 1,
-                vm_tests: 1,
-            },
-            over: Some(Vec::new()),
-            saturated: None,
-            cpu_minute: None,
-            memory_full_minute: None,
-            io_full_minute: None,
-            in_hand: Some(InHand {
-                running: u32::from(said > 0),
-                waiting: 0,
-                cores: Cores { said, unsaid: 0 },
-                waiting_cores: None,
-                turned_away: None,
-                memory: None,
-                waiting_memory: None,
-            }),
-            lent: None,
-            store_main_age: None,
-            lacks: None,
-            lacks_unsaid: None,
-        });
-        machine
-    }
-
-    /// `machine` with `cores` and as many GiB of memory, `used` of them.
-    fn sized(mut machine: Machine, cores: u32, used: u64) -> Machine {
-        let memory = u64::from(cores) * GIB;
-        machine.cpu.cores = Some(cores);
-        machine.memory = Some(memory);
-        machine.room.as_mut().expect("a room").memory_available = memory - used * GIB;
-        machine
-    }
-
-    /// `machine` under pressure, so over a limit and with no room.
-    fn pressed(mut machine: Machine) -> Machine {
-        machine.room.as_mut().expect("a room").pressure.cpu = 80.0;
-        machine
     }
 
     fn pack(machines: &[Machine]) -> Value {

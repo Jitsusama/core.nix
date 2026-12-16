@@ -36,7 +36,7 @@ import {
 import { oneLine } from "../../lib/core/work/stranded.ts";
 import { checkoutNamedBy } from "../../lib/core/work/sweep-branches.ts";
 import { everyRealmsDir, whyRealmsUnlisted } from "../../lib/internal/paths.ts";
-import { isId, prefixOf } from "../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
 	type DiscoveryResult,
 	discoverQuests,
@@ -314,7 +314,7 @@ function whyQuestLeftOut(
 		[...walk.index.quests.values()].map((quest) => quest.dir),
 	);
 	for (const name of names) {
-		if (!isId(name) || prefixOf(name) !== "QEST") continue;
+		if (!isHyphaId(name)) continue;
 		const dir = join(store, name);
 		if (walked.has(dir) || held?.has(dir) || beingMade(dir)) continue;
 		return `the quest at ${dir} can't be read for its claims: ${whyLeftOut(dir, walk)}`;

@@ -70,7 +70,7 @@ import {
 } from "node:fs";
 import { join, sep } from "node:path";
 import { WRITING, writeWhole } from "../write-whole.ts";
-import { isId, prefixOf } from "./creation/id.ts";
+import { isHyphaId } from "./creation/id.ts";
 import { questLockFolder } from "./lock-folder.ts";
 import { journalIn, noteQuestWrite } from "./write-journal.ts";
 
@@ -327,7 +327,7 @@ export function questJournal(): string | undefined {
  */
 function questDirOf(path: string): string | undefined {
 	const parts = path.split(sep);
-	const quests = parts.map((part) => isId(part) && prefixOf(part) === "QEST");
+	const quests = parts.map((part) => isHyphaId(part));
 	const at = quests.lastIndexOf(true);
 	return at < 0 ? undefined : parts.slice(0, at + 1).join(sep);
 }
@@ -338,9 +338,7 @@ function questDirOf(path: string): string | undefined {
  * of a write, and right wherever no quests root lies in such a folder.
  */
 function questOf(path: string): string | undefined {
-	return path
-		.split(sep)
-		.find((part) => isId(part) && prefixOf(part) === "QEST");
+	return path.split(sep).find((part) => isHyphaId(part));
 }
 
 /**

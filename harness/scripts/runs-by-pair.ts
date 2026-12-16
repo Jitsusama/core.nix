@@ -99,13 +99,17 @@ export function named(machine: string): string {
 }
 
 /**
- * A reason as it is counted: each machine made by number, each quoted
- * word and each number said as a placeholder, so one refusal met on
- * thirty machines is one line, cut where a line of the report ends.
+ * A reason as it is counted: each quest's id, each machine made by
+ * number, each quoted word and each number said as a placeholder, so
+ * one refusal met on thirty machines or for thirty quests is one
+ * line, cut where a line of the report ends. A quest's id is read
+ * first, since the date in it would else read as a made machine's
+ * number.
  */
 export function reason(why: string): string {
 	const said = why
 		.replace(/\s+/g, " ")
+		.replace(/\b(?:QEST|HYPH)-\d{8}-[A-Z0-9]+\b/g, "QUEST")
 		.replace(/[\w.-]+-\d{8,}/g, "MADE")
 		.replace(/"[^"]*"/g, '"…"')
 		.replace(/\d+/g, "N")

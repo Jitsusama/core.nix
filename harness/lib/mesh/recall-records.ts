@@ -25,7 +25,7 @@
  */
 
 import { constants, type Dirent } from "node:fs";
-import { open, readdir } from "node:fs/promises";
+import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
 import {
 	FORMER_JOURNEY_FILE,
@@ -72,7 +72,7 @@ const BOUNDS: ReadBounds = {
 const DOCUMENT_FOLDERS = ["plans", "research", "briefs", "reports"];
 
 /** A quest's folder by its name. */
-const QUEST_FOLDER = /^QEST-\d{8}-[A-Z0-9]{6}$/;
+const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]{6}$/;
 
 /** A journey's entry: a list item opening with its day in bold. */
 const JOURNEY_ENTRY = /^[-*]\s+\*\*(\d{4}-\d{2}-\d{2})[^*]*\*\*:?\s*/;
@@ -156,19 +156,35 @@ async function textOf(path: string, most: number): Promise<FileRead> {
 	}
 }
 
-/** A folder's entries, or none where it is missing or unreadable. */
-async function entriesOf(folder: string): Promise<Dirent[]> {
+/**
+ * The entries of the folder `within` a quest's `folder`, or none where
+ * it is missing, unreadable or reached through a link. A listing
+ * follows a link, and what it lists is then opened by a path through
+ * it, so a `plans` pointing elsewhere would hand the asking session
+ * passages of markdown outside the quest, past a fence that keeps them
+ * from it. So each folder on the way is looked at itself, and a quest
+ * whose documents' folder is a link is read without its documents.
+ */
+async function entriesOf(folder: string, within: string): Promise<Dirent[]> {
 	try {
-		return await readdir(folder, { withFileTypes: true });
+		let at = folder;
+		for (const part of within.split("/")) {
+			at = join(at, part);
+			if (!(await lstat(at)).isDirectory()) return [];
+		}
+		return await readdir(at, { withFileTypes: true });
 	} catch {
 		// A quest with no such folder has nothing there to read.
 		return [];
 	}
 }
 
-/** The plain markdown files of a folder, newest name first, links left out. */
-async function markdownIn(folder: string): Promise<string[]> {
-	return (await entriesOf(folder))
+/**
+ * The plain markdown files of the folder `within` a quest's `folder`,
+ * newest name first, links left out.
+ */
+async function markdownIn(folder: string, within: string): Promise<string[]> {
+	return (await entriesOf(folder, within))
 		.filter((one) => one.isFile() && one.name.endsWith(".md"))
 		.map((one) => one.name)
 		.sort()
@@ -327,14 +343,14 @@ async function recordOf(
 		...(await linesIn(folder, JOURNEY_FILE, "journey", pass)),
 		...(await linesIn(folder, FORMER_JOURNEY_FILE, "journey", pass)),
 	];
-	const days = await markdownIn(join(folder, JOURNEY_FOLDER));
+	const days = await markdownIn(folder, JOURNEY_FOLDER);
 	for (const name of newest(days, pass.bounds.journeyFiles, pass)) {
 		lines.push(
 			...(await linesIn(folder, `${JOURNEY_FOLDER}/${name}`, "journey", pass)),
 		);
 	}
 	for (const kind of DOCUMENT_FOLDERS) {
-		const names = await markdownIn(join(folder, kind));
+		const names = await markdownIn(folder, kind);
 		for (const name of newest(names, pass.bounds.documents, pass)) {
 			lines.push(
 				...(await linesIn(folder, `${kind}/${name}`, "document", pass)),

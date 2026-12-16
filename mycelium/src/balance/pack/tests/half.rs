@@ -4,6 +4,7 @@
 
 use serde_json::{Value, json};
 
+use super::machines::using;
 use super::{Machine, Reading, Session, machine, now, pack, read, sized, verdict};
 
 /// Four machines of ninety-six cores, osprey taking `taken` of its
@@ -46,6 +47,31 @@ fn the_verdict_turns_exactly_where_a_half_of_the_others_is_taken() {
         ),
         (json!("as_is"), json!("skiff")),
         "the work of the one that would go moves to the others, so it is counted"
+    );
+}
+
+/// Runs ask three to six times the cores they use, and a machine is
+/// weighed by what it uses: counted by what was asked, these four
+/// would want a fifth.
+#[test]
+fn runs_that_asked_much_and_use_little_fill_their_machine_by_what_they_use() {
+    let asked_all = |busy: u32| {
+        let mut four = four(0);
+        four[1] = using(machine("skiff", 96, 0.0, 40, 0), busy);
+        four
+    };
+    let at_work = pack(&asked_all(20));
+    assert_eq!(
+        (at_work["cores_taken"].clone(), at_work["verdict"].clone()),
+        (json!(21.0), json!("one_fewer")),
+        "runs that said every core of skiff and use twenty take twenty, beside tern's one"
+    );
+    let asleep = pack(&asked_all(0));
+    assert_eq!(
+        asleep["emptiest"].clone(),
+        json!({"machine": "skiff", "sessions": 0, "cores": 96, "cores_taken": 1.0}),
+        "a run in hand that uses nothing still takes a core, so its machine is at work \
+         and the watch doesn't stop it"
     );
 }
 

@@ -35,6 +35,7 @@ parts live; it does not name every file.
 | `src/state/paths.rs`      | a path as those files keep it, and as the status tells it |
 | `src/sizes.rs`            | what surveys sized, by each entry's stamp, kept on disk  |
 | `src/uses_kept.rs`        | what uses each source, kept whole and by what changed since |
+| `src/walked.rs`, `walked/records.rs`, `walked/bulk.rs` | a disk with no trees, counted by walking its classes' roots |
 | `src/uses_kept/tests.rs`  | that keeping's cases, which read its private parts       |
 | `src/uses_kept/tests/edges.rs` | its cases at the edges: what is said, and what no guard writes |
 | `src/marks.rs`            | the targets each walk of a root found, kept for the marks |
@@ -2088,7 +2089,8 @@ parts live; it does not name every file.
   machine's guard counts a Btrfs disk from its own trees
   (`BTRFS_IOC_TREE_SEARCH_V2`, which asks for root): every subvolume's
   files' runs, each placed in the class whose root lies nearest above the
-  file and tallied once. A run only one place names is its own, what
+  file and tallied once. A disk that keeps no such trees, as a Mac's, is
+  counted as «A Disk Counted by Walking» says. A run only one place names is its own, what
   deleting it gives back; one another names too is shared. What two
   classes share is counted once as shared between classes, so the
   classes' own, that and what isn't counted sum to the data stored. Data
@@ -3897,6 +3899,16 @@ parts live; it does not name every file.
   file there without Apple's entitlement, so no older build is dated or
   offered; nothing freezes a writer yet; there's no scope for a linking run;
   and Time Machine's local snapshots are thinned once nearly full.
+  The machine's guard takes the build folders a Nix build that died
+  left, as on Linux: a build user owns their files, so no account can.
+  A folder is named by the process that made it, and a Mac hands a
+  number out again within the day, so one stays only while the process
+  of that number is one of Nix's and began before the folder did.
+  Where an installer manages Nix, nix-darwin's settings aren't that
+  Nix's, so the folder is taken as Nix's default: a machine that moved
+  it names a `nix-builds` source of its own. A build folder the journal
+  says stayed since a process works in it is one the number called dead
+  and the look before the taking caught.
   macOS keeps no stall averages, so room is the kernel's own word on
   memory: a listing that can wait needs 35% free, as `memory_pressure`
   prints it, at the normal level; dedupe waits out a warning; critical
@@ -4009,5 +4021,53 @@ where the charger has just gone, and the guard acts on a charger plugged in one 
 later than it reads. A reading that alternates at every look stays as it was first taken.
 `src/moments.rs` holds what a look takes of the power, `src/linux.rs` the reading, and
 `src/serve.rs` the loop that keeps it.
+
+## A Disk Counted by Walking
+
+A Btrfs disk is counted by its trees, which say what every subvolume holds alone and what it
+shares. A Mac's disk keeps no trees a count could read, so there `sudo disk-guard account --count`
+walks each class's roots a folder at a time and lays every file's bytes to the class whose root
+is nearest above it. `src/walked.rs` holds the walk, `src/walked/bulk.rs` a Mac's reading of a
+folder and `src/walked/records.rs` how that answer is parsed. A Mac's guard counts only when
+asked.
+
+- **What a file takes.** One call to macOS answers for many entries of a folder: what each file
+  takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
+  says. No file is opened or read, and no folder is opened through a link.
+- **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
+  whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
+  their names' order and a folder's entries in theirs, so it is the same copy every time. A
+  clone is known by its filesystem and its number, as a file of several names is, which is
+  counted at the first.
+- **A copy written to.** macOS makes a copy that is written to a clone of its own, and it and
+  the file it was copied from then each say they hold less alone than they take, with nothing
+  to say they share the rest with each other. Laid to each, that rest would be counted twice,
+  so it is laid to no class and stays in what no class counted; a note says how much of each
+  class it is at most.
+- **What the figures mean.** A class holds what the walk met, once. Bytes a file shares with a
+  clone under no root are counted too, and what deleting a class would give back isn't said: the
+  count's first note says so every time. Nothing is said as shared, within a class or between
+  classes.
+- **What can't be read.** A root the walk can't open or can't list, one that is a link or
+  reached through one, one that is neither a folder nor a file, and one its folder lists under
+  another spelling than the one declared, is named in a note with why, and a class none of
+  whose roots was read is left out, so its bytes stay in what no class counted and never read
+  as nothing. What can't be read beneath a root is counted and the first named: its class
+  holds more than is said. A file that doesn't say what it takes is such a one, and an answer
+  that ends before what it says it holds fails its whole folder. A root that isn't there holds
+  nothing.
+- **Which disk.** A root's disk is asked of the folder the walk holds open, never of its path,
+  so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
+  every root is on another disk is that disk's to count and isn't said here; a disk no class
+  has a root on isn't counted at all, and the command says so.
+- **Where it stops.** At another class's root, which is walked for its own class; at another
+  disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
+  with the word to declare it as a root; and 128 folders down, each folder on the way being
+  held open. A root inside another class's root is known by its path as declared: on a
+  filesystem that opens a folder under more than one spelling, declare it as the disk spells
+  it, or its files are counted in both classes.
+
+For such a count the account's `runs`, `subvolumes` and `read` say the files counted, the roots
+given and the roots read.
 
 [1]: ../disk-account/AGENTS.md

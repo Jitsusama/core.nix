@@ -20,6 +20,7 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { keptPriority } from "../../lib/core/quest/said.ts";
+import { thisMachine } from "../../lib/internal/machine/machine.ts";
 import {
 	type AsyncMutex,
 	createMutex,
@@ -31,6 +32,10 @@ import {
 	signingGaveUp,
 } from "../../lib/internal/quest/discovery/discovery.ts";
 import { questKeepsHome } from "../../lib/internal/quest/documents/kept-home.ts";
+import {
+	linesAnswer,
+	pageWithLines,
+} from "../../lib/internal/quest/documents/person-lines-said.ts";
 import { sayConcluded } from "../../lib/internal/quest/fields/concluded.ts";
 import { setJournalSession } from "../../lib/internal/quest/fields/structural-journal.ts";
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
@@ -39,7 +44,9 @@ import { askSigning } from "../../lib/internal/session/signing.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { logOf } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
+import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
 import { budgetSweep } from "./verbs/budget-sweep.ts";
@@ -98,6 +105,7 @@ import {
 } from "./verbs/session-membership.ts";
 import {
 	currentSessionId,
+	ok,
 	type QuestResult,
 	type QuestToolParams,
 	refuse,
@@ -293,6 +301,7 @@ const NAMED_ONLY: ReadonlySet<string> = new Set([
 	"need-remove",
 	"budget",
 	"mission",
+	"lines",
 	"think",
 	"draft",
 	"build",
@@ -318,6 +327,39 @@ const NAMED_ONLY: ReadonlySet<string> = new Set([
 	"recent",
 	"necromass",
 ]);
+
+/**
+ * Read the lines the person typed that the quest `id` names, else the
+ * loaded one, holds whole, or set what stands against one
+ * (lib/internal/quest/documents/person-lines-said.ts).
+ */
+function lines(state: QuestState, params: QuestToolParams): QuestResult {
+	const target = addressOf(state, params.id, { focused: false });
+	if ("refusal" in target) return refuse(target.refusal);
+	if (target.documentId) {
+		return refuse(
+			`${target.documentId} is a document; a quest holds the person's lines. Name its quest, ${target.questId}, instead.`,
+		);
+	}
+	const answer = linesAnswer(target.questId, target.questDir, params, {
+		machine: thisMachine(),
+	});
+	return "refused" in answer
+		? refuse(answer.refused)
+		: ok(answer.said, { count: answer.count });
+}
+
+/** A quest's page, as `show` answered it, with its count of the person's lines under it. */
+function withLinesUnder(
+	state: QuestState,
+	id: string | undefined,
+	shown: QuestResult,
+): QuestResult {
+	if (!shown.ok) return shown;
+	const target = addressOf(state, id, { focused: false });
+	if ("refusal" in target) return shown;
+	return { ...shown, message: pageWithLines(shown.message, target.questDir) };
+}
 
 /** What a call acts on: the ids it names, else the focused document or quest. */
 function targetsOf(state: QuestState, params: QuestToolParams): string[] {
@@ -463,7 +505,9 @@ async function dispatch(
 				params.query?.trim() ||
 				(params.id && subdirForDocumentId(params.id))
 				? read(state, params)
-				: show(state, params);
+				: show(state, params).then((shown) =>
+						withLinesUnder(state, params.id, shown),
+					);
 		case "config":
 			return config(state, params);
 		case "list":
@@ -495,7 +539,12 @@ async function dispatch(
 		case "budget-sweep":
 			return budgetSweep(state, ctx, params, signal);
 		case "mission":
-			return mission(state, params);
+			return mission(state, params, {
+				session: currentSessionId(ctx, undefined),
+				log: logOf(ctx),
+			});
+		case "lines":
+			return lines(state, params);
 		case "orchestrate":
 			return orchestrate(state, params, true);
 		case "unorchestrate":

@@ -91,8 +91,9 @@ pub(super) struct Asked {
     /// whether the log holds any before it.
     pub(super) first: Option<String>,
     pub(super) earlier: bool,
-    /// The entries said, where they are ones before those read.
-    pub(super) block: Vec<String>,
+    /// The last entry said whole, which an answer that was cut is
+    /// asked on after.
+    pub(super) last: Option<String>,
 }
 
 /// An ask the node is answering.
@@ -190,10 +191,10 @@ impl Wire {
             } else if entered == "Ended" {
                 (answer.asked.whole, answer.over) = (true, true);
             } else if let Some(after) = entered["Cut"]["after"].as_str() {
-                // A block of the talk before is cut at an entry older
-                // than every one read: what the record gains is still
+                // The talk before is cut at an entry older than
+                // every one read: what the record gains is still
                 // asked for after its newest.
-                if !matches!(answer.wants, Wants::Before(_)) {
+                if !matches!(answer.wants, Wants::Rest(_)) {
                     self.last = Some(after.to_owned());
                 }
                 answer.over = true;
@@ -207,10 +208,9 @@ impl Wire {
 
     /// Takes each whole line of the reader's that `held` holds, and
     /// leaves what follows the last line break to be added to. The
-    /// entries they tell the record gained are given in their
-    /// order; entries before those read are told as none gained,
-    /// and kept in `asked` as they are, as is where the reader
-    /// says it is caught up to.
+    /// entries they tell are given in their order, and only those
+    /// the record gained are read on after. Where the reader says
+    /// it is caught up to is kept in `asked`.
     pub(super) fn takes(
         &mut self,
         held: &mut Vec<u8>,
@@ -237,12 +237,11 @@ impl Wire {
             let Some(id) = entry["id"].as_str() else {
                 continue;
             };
-            if matches!(wants, Wants::Before(_)) {
-                asked.block.push(entry.to_string());
-            } else {
+            if !matches!(wants, Wants::Rest(_)) {
                 self.last = Some(id.to_owned());
-                told.push_back(entry.to_string());
             }
+            asked.last = Some(id.to_owned());
+            told.push_back(entry.to_string());
         }
         told
     }

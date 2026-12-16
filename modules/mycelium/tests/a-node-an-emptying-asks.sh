@@ -35,7 +35,12 @@
 # marked `carry-lost.QUEST`, taken and never landed, counts among
 # those where turns are counted. A case may say what the list of
 # machines holds once a carry was first taken (`machines-after-carry`,
-# a jq filter over that list).
+# a jq filter over that list). A carry marked `carry-part.QUEST` is
+# made in part, once: the sessions of the quest the mark names, an
+# address a line, are told and land, the rest are told nothing, and
+# the carry is refused in the node's words for one made in part. One
+# marked `carry-handed.QUEST` says after its answer, in the node's
+# line of whom it handed, the addresses the mark names, a line each.
 set -euo pipefail
 : "${WORK:?the folder a case keeps its marks in}"
 echo "$*" >>"$WORK/calls"
@@ -148,7 +153,37 @@ carry)
 		echo "its session holds a lease, so it stays" >&2
 		exit 1
 	fi
+	if [[ -s "$WORK/carry-part.$quest" ]]; then
+		told=$(jq -Rsc 'split("\n") | map(select(. != ""))' "$WORK/carry-part.$quest")
+		rm "$WORK/carry-part.$quest"
+		into="$WORK/arrivals/$quest/outbox.from-$to"
+		mkdir -p "$into"
+		at=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+		for id in $(jq -r --arg quest "$quest" --argjson told "$told" '.Ok.Sessions[]
+			| select(.quest == $quest and (.address as $at | $told | index($at) != null))
+			| .id' "$WORK/sessions"); do
+			echo "{\"at\":\"$at\",\"whole\":true}" >"$into/$id.arrival.json"
+		done
+		rest=$(jq -r --arg quest "$quest" --argjson told "$told" '[.Ok.Sessions[]
+			| select(.quest == $quest and .machine == "kestrel"
+				and (.address as $at | $told | index($at) == null))
+			| .address] | join(", ")' "$WORK/sessions")
+		jq -c --arg quest "$quest" --arg to "$to" --argjson told "$told" '
+			.Ok.Sessions |= map(if .quest == $quest
+					and (.address as $at | $told | index($at) != null)
+				then .machine = $to else . end)' "$WORK/sessions" >"$WORK/sessions.next"
+		mv "$WORK/sessions.next" "$WORK/sessions"
+		went=$(jq -r 'join(", ")' <<<"$told")
+		echo "$rest couldn't be told to hand over: it is in a turn; told by then, and carried" \
+			"on to $to: $went; told nothing, and still on kestrel:" \
+			"$rest; ask the carry again once those told have left, and it takes the rest" >&2
+		exit 1
+	fi
 	echo "{\"Ok\":{\"Carrying\":{\"quest\":\"$quest\",\"to\":\"$to\"}}}"
+	if [[ -s "$WORK/carry-handed.$quest" ]]; then
+		jq -Rsc --arg to "$to" '{step: "handed", state: "done", machine: $to, sessions: [],
+			handed: (split("\n") | map(select(. != "")))}' "$WORK/carry-handed.$quest"
+	fi
 	if [[ -e "$WORK/machines-after-carry" ]]; then
 		jq -c -f "$WORK/machines-after-carry" "$WORK/machines" >"$WORK/machines.next"
 		mv "$WORK/machines.next" "$WORK/machines"
