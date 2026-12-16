@@ -5,7 +5,9 @@
  * the megabytes one gave on 9 December, when the case still read its
  * heap, with the bound set under zero so that it read every time; the
  * rest are made up, as are the marks. The case reads a count of scripts
- * now, against a mark of one, and the rule is the same.
+ * now, against a mark of one, and the rule is the same. What the case
+ * judges a count by, a copy kept or let go, is held in
+ * kept-copy.test.ts, so nothing here reads a size.
  */
 
 import { describe, expect, it } from "vitest";
