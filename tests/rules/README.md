@@ -32,7 +32,7 @@ and 29 February 1900 among them, and take core's own.
 `every-source-follows-the-launchers-open-waiting/` is the list of a check
 kept with what it holds, the launcher's in `modules/quickshell/checks/core.nix`:
 its list is here so merge-net and `waiting.nix` know it as they know the rest.
-`checks.nix` runs all seventeen on core itself, and
+`checks.nix` runs all eighteen on core itself, and
 `bash tools/rules-here/rules-here.sh` runs those that are a script over the
 tree on the working copy in about a minute, naming the rest.
 
@@ -77,7 +77,14 @@ reads the scripts Nix wrappers build as well as the crates' programs, and
 `commands-agree-refuses-an-unlisted-unit-option` sees its reading of what
 starts a command fail on stand-in units and a Mac's stand-in jobs, and on
 the levels of `commands-agree-stand-in.sh` it can't reach.
-Every rule but `every-ruff-exception-hides-a-finding` is also given to other
+`every-rules-file-can-be-said-whole` holds each folder's AGENTS.md to the
+16 KB core's harness says to a session whole, since every session working in
+a folder reads its rules first and nothing but a limit takes a rule out; its
+list holds each file's size in kilobytes, and it first sees itself name just
+the files of a planted tree that are too long, grown or no longer waiting.
+Every rule but `every-ruff-exception-hides-a-finding`,
+`every-rules-file-can-be-said-whole` and `every-timed-step-allows-for-load`,
+which are core's alone, is also given to other
 repositories built on core, through `core.lib` in `flake.nix`, each but
 `every-script-finds-what-it-imports` and `no-change-raises-a-held-count`
 with a waiting list of their own. The first judges only what their treefmt
@@ -96,6 +103,7 @@ removal shows in their treefmt check once they take core.
 | `every-fixed-wait-says-why`                      | a sleep in a test says what it waits through                  |
 | `every-failed-read-says-why`                     | a file read whose failure becomes nothing says why            |
 | `every-timed-step-allows-for-load`               | a bound on a test step's time allows for a busy host          |
+| `every-rules-file-can-be-said-whole`             | an AGENTS.md is within what a session is told whole           |
 | `every-assert-says-what-was-wrong`               | an assertion that can't show each side says what was wrong    |
 | `every-test-runs-or-fails`                       | a test that can't run fails rather than passing               |
 | `every-suppression-says-why`                     | a lint suppression says why, where it's made                  |

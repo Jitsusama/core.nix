@@ -1,4 +1,4 @@
-// Drives the knock for a message to Joel (modules/quickshell/Knocks.qml)
+// Drives the knock for a notice that needs Joel (modules/quickshell/Knocks.qml)
 // through what holds it, with niri, the shell's options, held notices and
 // what the sessions say of him stood in for. Its first knock is made on
 // the shell's own clocks, the two a desktop runs, and the rest at a time
@@ -58,7 +58,7 @@ ShellRoot {
     function chimed(chimes, alarms, after) {
         const before = Niri.spawns.length;
         root.time += after ?? 2000;
-        Knocks.chime(chimes, alarms);
+        Knocks.chime(alarms, chimes ? [7] : []);
         return Niri.spawns.slice(before);
     }
 
