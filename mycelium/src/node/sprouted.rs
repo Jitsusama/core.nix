@@ -103,6 +103,20 @@ fn told(unproved: Unproved, named: bool) -> String {
     format!("{}{can}{line}", unproved.why)
 }
 
+/// What a sprout is answered for `reply`, its start's that began no
+/// session to prove: as it is, but one `asking` marks as refused
+/// since no machine takes it and none is made for it, which is told
+/// apart by its code, in the refusal's own words, so a program that
+/// asked for the cloud may begin it elsewhere.
+fn unbegun(reply: Result<Response, String>, asking: &asking_hold::Asking) -> Answer {
+    match reply {
+        Err(why) if asking.no_machine.load(Ordering::Relaxed) => {
+            Answer::Refused(flow::Refusal::new(flow::Code::NoMachine, why))
+        }
+        other => other.into(),
+    }
+}
+
 impl<S: Store> Shared<S> {
     /// Starts a session of new work held in no window, as `mycelium
     /// sprout` asks, in the folder its asker would find: judged on the
@@ -252,12 +266,7 @@ impl<S: Store> Shared<S> {
                 self.logs(|log| left_out.tell_proved(&began, &logged, log));
                 proved.map_err(|unproved| told(unproved, named)).into()
             }
-            // Told apart by its code, in the refusal's own words, so a
-            // program that asked for the cloud may begin it elsewhere.
-            Err(why) if read.no_machine.load(Ordering::Relaxed) => {
-                Answer::Refused(flow::Refusal::new(flow::Code::NoMachine, why))
-            }
-            other => other.into(),
+            other => unbegun(other, &read),
         }
     }
 
