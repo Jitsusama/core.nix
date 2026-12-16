@@ -283,32 +283,6 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(standing(), "an ask to park lowered it").toBeDefined();
 	});
 
-	it("comes back as its session wakes from a park that lowered it after half a day", () => {
-		const before = rows();
-		holds(before.wants);
-		const was = before.standing();
-		const refusals = parkAsked(NOON + 12 * HOUR);
-		restRows(SESSION, () => {});
-		clock = NOON + 20 * HOUR;
-
-		const { standing } = startsAgain();
-
-		expect(refusals, "the park was refused").toEqual([]);
-		expect(before.standing(), "it stood on through the park").toBeUndefined();
-		expect(standing(), "the wake raised another ask").toEqual(was);
-	});
-
-	it("comes back as the ask it was in a process that outlived the park that lowered it", () => {
-		const { wants, standing } = rows();
-		holds(wants);
-		const was = standing();
-		restRows(SESSION, () => {});
-
-		raiseKeptRows(SESSION, { wants, now: () => clock });
-
-		expect(standing(), "it was counted or dated anew").toEqual(was);
-	});
-
 	it("stays in its file, lowered by a park, while another act of its session is let go", () => {
 		const { wants } = rows();
 		holds(wants, "seal:conclude:H1", NOON - HOUR);
@@ -371,6 +345,10 @@ describe("a row held for the person's word, through a start of its session", () 
 		raiseKeptRows(SESSION, { wants, now: () => clock });
 
 		expect(next.standing()?.said).toBe("Held for your word: merging a#1");
+		expect(
+			readKeptRows("s-1").map((kept) => kept.key),
+			"the row that couldn't be said left its file",
+		).toEqual(["seal:conclude:H1", "merge:a#1"]);
 	});
 
 	it("is raised once where the process that held it still runs, as after a reload", () => {

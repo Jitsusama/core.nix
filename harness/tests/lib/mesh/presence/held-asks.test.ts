@@ -14,9 +14,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { localPeer } from "../../../../lib/mesh/peer.ts";
+import { localPeer, type Peer } from "../../../../lib/mesh/peer.ts";
 import {
 	createPresences,
+	type Presence,
 	presenceFileName,
 } from "../../../../lib/mesh/presence.ts";
 import type { Want } from "../../../../lib/mesh/want.ts";
@@ -53,6 +54,26 @@ const row: Want = {
 /** This session's presence, as another process reads it from its file. */
 const read = () => createPresences(join(root, "presence")).of(session);
 
+/**
+ * This session's surroundings, and each record a peer in them
+ * publishes, in order: a reader may hear any one of them.
+ */
+function recorded() {
+	const at = surroundingsAt(root);
+	const records: Presence[] = [];
+	const publish = (one: Presence) => {
+		records.push(one);
+		at.presences.publish(one);
+	};
+	return { at: { ...at, presences: { ...at.presences, publish } }, records };
+}
+
+/** Whether `one` says the row's ask or names it as held. */
+const saysOrNames = (one: Presence) =>
+	one.wants?.id === want ||
+	one.heldAsks?.some((held) => held.want === want && held.raised === 7) ===
+		true;
+
 describe("the asks a session holds and says no more, in its presence", () => {
 	it("are missing while it holds none, and never an empty list", () => {
 		const peer = localPeer(surroundingsAt(root));
@@ -80,27 +101,52 @@ describe("the asks a session holds and says no more, in its presence", () => {
 		expect(read()?.heldAsks).toEqual([{ want, raised: 7 }]);
 	});
 
-	it("stand in the presence a park leaves, whichever was said first", () => {
-		const peer = localPeer(surroundingsAt(root));
-		peer.want(row);
+	it.each<[string, (peer: Peer) => void]>([
+		[
+			"the park's word",
+			(peer) => {
+				peer.park("/run/wake");
+				peer.holds([{ want, raised: 7 }]);
+				peer.settle("approval");
+			},
+		],
+		[
+			"the names",
+			(peer) => {
+				peer.holds([{ want, raised: 7 }]);
+				peer.settle("approval");
+				peer.park("/run/wake");
+			},
+		],
+	])(
+		"stand in every record of a park and in what it leaves, where %s came first",
+		(_first, parks) => {
+			const { at, records } = recorded();
+			const peer = localPeer(at);
+			peer.want(row);
+			records.length = 0;
 
-		peer.park("/run/wake");
-		peer.holds([{ want, raised: 7 }]);
-		peer.settle("approval");
-		peer.end();
+			parks(peer);
+			peer.end();
 
-		expect(read()).toMatchObject({
-			state: "parked",
-			heldAsks: [{ want, raised: 7 }],
-		});
-		expect(read()).not.toHaveProperty("wants");
-	});
+			expect(
+				records.filter((one) => !saysOrNames(one)),
+				"a record lacked the ask and its name",
+			).toEqual([]);
+			expect(read()).toMatchObject({
+				state: "parked",
+				heldAsks: [{ want, raised: 7 }],
+			});
+			expect(read()).not.toHaveProperty("wants");
+		},
+	);
 
 	it("are carried on by the session that wakes, until it says what it holds", () => {
-		const at = surroundingsAt(root);
+		const { at, records } = recorded();
 		const parked = localPeer(at);
 		parked.holds([{ want, raised: 7 }]);
 		parked.park("/run/wake");
+		records.length = 0;
 
 		// The process their pick woke: it holds nothing yet.
 		const woken = localPeer(at);
@@ -111,9 +157,11 @@ describe("the asks a session holds and says no more, in its presence", () => {
 		woken.holds([]);
 
 		expect(first?.state, "it read as parked still").not.toBe("parked");
-		expect(first?.heldAsks, "a record lacked the ask and its name").toEqual([
-			{ want, raised: 7 },
-		]);
+		expect(
+			records.filter((one) => !saysOrNames(one)),
+			"a record lacked the ask and its name",
+		).toEqual([]);
+		expect(records.length, "it published nothing").toBeGreaterThan(2);
 		expect(again).toMatchObject({
 			wants: { id: want },
 			heldAsks: [{ want, raised: 7 }],

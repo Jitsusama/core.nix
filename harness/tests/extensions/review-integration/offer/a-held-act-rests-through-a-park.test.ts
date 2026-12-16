@@ -11,7 +11,7 @@
  * for its presence to name through the park; the start their pick
  * wakes raises it as the row it was and says none rests; and an
  * answer that reaches the session before that start has the row
- * raised for it.
+ * raised for it, where one that reaches it as it parks does not.
  */
 
 import { describe, expect, it } from "vitest";
@@ -53,17 +53,18 @@ const over = async (pulls: number[], started = true) => {
 		};
 		if (whose === ID) said.push({ held, stood: row() });
 	});
-	if (started) {
+	const start = async () => {
 		await made.stub.lifecycle.get("session_start")?.(
 			{ type: "session_start", reason: "startup" },
 			HEADLESS,
 		);
-	}
+	};
+	if (started) await start();
 	const offer = (pull: number, action: string) =>
 		made.call("review_offer", pull, { action }, HEADLESS);
 	const emit = (name: string) =>
 		made.stub.pi.events.emit(name, { session: ID, addresses: [] });
-	return { ...made, offer, row, said, emit };
+	return { ...made, offer, row, said, emit, start };
 };
 
 /** How a reader of presences knows the row `stood` says. */
@@ -87,16 +88,30 @@ describe("an act held for the person's word, as its session parks", () => {
 		expect(row(), "a parked session's row stood on").toBeUndefined();
 	});
 
-	it("is left as it stands by a park of another session", async () => {
+	it("is left as it stands by a park of another session, its taking back and an answer to it", async () => {
 		const { offer, row, said, stub } = await over([72]);
 		await offer(72, "close");
 		const was = row();
 		const before = said.length;
 
-		stub.pi.events.emit(PARKING, { session: "another", addresses: [] });
+		for (const name of [PARKING, PARK_UNDONE, HELD_ASKS_DUE]) {
+			stub.pi.events.emit(name, { session: "another", addresses: [] });
+		}
 
 		expect(row()).toEqual(was);
 		expect(said).toHaveLength(before);
+	});
+
+	it("rests on, named, for an answer that reaches its session between the park's word and its end", async () => {
+		const { offer, row, said, emit } = await over([77]);
+		await offer(77, "close");
+		const was = row();
+		emit(PARKING);
+
+		emit(HELD_ASKS_DUE);
+
+		expect(row(), "a session about to go raised it again").toBeUndefined();
+		expect(said.at(-1)?.held).toEqual([nameOf(was)]);
 	});
 
 	it("stands again as the row it was where the park is taken back, and is named no more", async () => {
@@ -145,13 +160,13 @@ describe("an act held for the person's word, as its session parks", () => {
 		first.emit(PARKING);
 		processEnds();
 		// Loaded and not yet started: another extension reads the inbox first.
-		const { row, said, stub, emit } = await over([75], false);
+		const { row, said, stub, emit, start, offer } = await over([75], false);
 		expect(row(), "a load raised it").toBeUndefined();
 
 		emit(HELD_ASKS_DUE);
 
 		expect(row(), "its start, its words or its count moved").toEqual(was);
-		expect(said.at(-1)?.held).toEqual([]);
+		expect(said, "a load that started nothing said what rests").toEqual([]);
 		const taken = answerWant(
 			nameOf(was).want,
 			{ value: was?.ask?.choices[0]?.value ?? "" },
@@ -162,6 +177,11 @@ describe("an act held for the person's word, as its session parks", () => {
 		expect(stub.sent.at(-1)).toMatchObject({
 			content: expect.stringMatching(/closing Harbour\/world#75.*do it now/su),
 		});
+		// The start that follows keeps their yes and raises nothing.
+		await start();
+		expect(row(), "the start raised it again").toBeUndefined();
+		expect(said.at(-1)?.held).toEqual([]);
+		expect(await offer(75, "close")).not.toContain("wrote this change");
 	});
 
 	it("says none rests as a session with nothing held starts", async () => {

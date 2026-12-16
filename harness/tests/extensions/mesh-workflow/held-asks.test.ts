@@ -13,7 +13,7 @@
  */
 
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MeshState } from "../../../extensions/mesh-workflow/peer/mesh.ts";
 import { createSteerer } from "../../../extensions/mesh-workflow/peer/steerer.ts";
 import {
@@ -21,9 +21,28 @@ import {
 	type GivenAnswer,
 	sessionWants,
 } from "../../../lib/internal/session/wants.ts";
-import { createPresences } from "../../../lib/mesh/presence.ts";
+import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
 import { inboxOf } from "../../../lib/mesh/steer.ts";
 import { fixture, noNode, session, startSession } from "./support/mesh.ts";
+
+// Each record a session publishes, in order: a reader may hear any
+// one of them, where a case reads only the last.
+const published = vi.hoisted(() => [] as unknown[]);
+vi.mock("../../../lib/mesh/presence.ts", async (importOriginal) => {
+	const real =
+		await importOriginal<typeof import("../../../lib/mesh/presence.ts")>();
+	return {
+		...real,
+		createPresences: (...given: Parameters<typeof real.createPresences>) => {
+			const made = real.createPresences(...given);
+			const publish = (one: Presence) => {
+				published.push(one);
+				made.publish(one);
+			};
+			return { ...made, publish };
+		},
+	};
+});
 
 const since = "2026-12-16T10:41:05.000Z";
 const want = `approval@${since}`;
@@ -112,11 +131,25 @@ describe("the asks a session's presence says it holds and says no more", () => {
 		before.emit("session:held-asks:v1", { session, held });
 		before.emit("session:parking:v1", { session, addresses: [] });
 
+		published.length = 0;
+
 		await startSession(noNode(), {}, [], undefined, undefined, (emit) => {
 			emit("session:wants:v1", row);
 			emit("session:held-asks:v1", { session, held: [] });
 		});
 
+		const own = (published as Presence[]).filter(
+			(one) => one.session === session,
+		);
+		expect(own.length, "its start published nothing").toBeGreaterThan(0);
+		expect(
+			own.filter(
+				(one) =>
+					one.wants?.id !== want &&
+					one.heldAsks?.some((named) => named.want === want) !== true,
+			),
+			"a record lacked the ask and its name",
+		).toEqual([]);
 		expect(presence()).toMatchObject({ wants: { id: want } });
 		expect(presence()).not.toHaveProperty("heldAsks");
 	});

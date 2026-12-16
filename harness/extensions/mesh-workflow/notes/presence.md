@@ -117,12 +117,14 @@ raising: the two a reader knows an ask by, beside the
 session's address. Several rows of one session share a
 `want` and differ in `raised`. They are named first in a
 record that still says the ask and on until the record after
-the one that says it again, so every record that lacks the
-ask names it: a park says them before it lowers the row,
-whichever of the park's word and the names lands first, and
-the session that wakes carries them from what the park left
-until its start has raised its rows. A presence that names
-one keeps its row on the person's list whatever its `state`;
+the one that says it again, so from a park's word to the
+wake every record that lacks the ask names it: a park says
+them before it lowers the row, whichever of the park's word
+and the names lands first, one its wake follows at once
+too, and the session that wakes carries them from what the
+park left until its start has raised its rows. A presence
+that names one keeps its row on the person's list whatever
+its `state`;
 their answer is a steer that wakes a parked session, which
 raises the row as the ask it was before the answer is given
 to it. Missing while it holds none, never an empty list;
@@ -132,7 +134,21 @@ ask of its session was never said, so a reader that knows an
 ask only once it is said keeps no row for it; an answer
 taken off the inbox between a park's word and its process's
 end finds the row lowered, as any steer taken then finds a
-session about to go. Its `code` is what its harness runs and whether
+session about to go; a restart in place says no park, so
+its rows are named by nothing and the first records of the
+process that follows lack both until its start raises them;
+where another approval of the session, as a look, is raised
+before its rows at the wake, a row stands under that one's
+start, its name goes, and the answer that woke the session
+is taken by nothing; nothing takes a name back for a parked
+session no wake reaches, as one parked before its machine
+booted, and its answer waits in its inbox until the session
+is next started; the file a parked session's rows are kept
+in goes after thirty days unwritten, its names standing; in
+a host, a session woken in another process than the one it
+parked in reads what the park left from a mirror, as it
+reads `paused` and its senses, and names nothing where the
+mirror has yet to list it. Its `code` is what its harness runs and whether
 it follows its install, as the reload workflow's follower says
 them over the bus (`lib/mesh/presence-code.ts`): `runs`, the
 version, a commit or the name of the folder it was loaded

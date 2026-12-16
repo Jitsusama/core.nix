@@ -1384,15 +1384,11 @@ export function localPeer(at: Surroundings): Peer {
 		settle(kind) {
 			if (!wanting.delete(kind)) return false;
 			publish();
-			// A park lowers a row after it says it parks, where it hears
-			// of the park second: what it leaves lands before the park too.
-			if (parked) at.presences.settle();
 			return true;
 		},
 		holds(held) {
 			heldAsks = heldAsksFrom(held);
 			publish();
-			if (parked) at.presences.settle();
 		},
 		sense(sense) {
 			senses.set(sense.id, sense);

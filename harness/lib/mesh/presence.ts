@@ -243,12 +243,13 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * lowered as its session parks, and a reader that keeps an ask only
 	 * while a presence says it would take that for the ask taken back.
 	 * Named first in a record that still says the ask, and on until the
-	 * record that says it again, so every record that lacks the ask
-	 * names it: a presence that names one keeps its row on the person's
-	 * list whatever its state, and their answer wakes a parked session,
-	 * which raises the row before it takes the answer. Missing while
-	 * it holds none, once it has ended, and from a peer whose harness
-	 * doesn't say.
+	 * record that says it again, so from a park's word to the wake
+	 * every record that lacks the ask names it (a restart in place
+	 * says no park and names none): a presence that names one keeps
+	 * its row on the person's list whatever its state, and their
+	 * answer wakes a parked session, which raises the row before it
+	 * takes the answer. Missing while it holds none, once it has
+	 * ended, and from a peer whose harness doesn't say.
 	 */
 	readonly heldAsks?: readonly HeldAsk[];
 	/**

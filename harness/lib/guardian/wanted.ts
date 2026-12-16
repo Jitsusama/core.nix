@@ -83,6 +83,7 @@ import {
 	sessionCell,
 	sessionKeyOf,
 	sessionSlot,
+	withSession,
 } from "../core/session/index.ts";
 import { type HeldAsk, heldWant } from "../internal/session/held-asks.ts";
 import { isParkAsk } from "../internal/session/park.ts";
@@ -418,10 +419,15 @@ export function noteWanted(
  * A session that carries on from another, as after its log rolled
  * onto a fresh one, takes that one's rows first, named by `before`.
  * The file is written only where what stands differs from what it
- * said, so one that couldn't be read is left as it lies. `row` gives
+ * said, so one that couldn't be read is left as it lies, and so is
+ * one a row of which couldn't be said: the next start says it. A
+ * row this process held before keeps the time it has stood from, so
+ * a park taken back holds the next park no longer. `row` gives
  * the wants and the clock, where they are not the session's own. The
  * session is named by its context, or by its id alone where an
- * answer that woke it asks before its start has said a context.
+ * answer that woke it asks before its start has said a context:
+ * its rows are raised as that session whoever calls, since what
+ * reads an inbox in a host stands in no session.
  */
 export function raiseKeptRows(
 	session: SessionRef,
@@ -430,10 +436,21 @@ export function raiseKeptRows(
 ): void {
 	const id = idOf(session);
 	if (id === undefined) return;
+	withSession(id, () => raiseKept(session, id, row, before));
+}
+
+/** Raise what the file of the session `id` names holds, as that session. */
+function raiseKept(
+	session: SessionRef,
+	id: string,
+	row: Pick<HeldRow, "wants" | "now">,
+	before: string | undefined,
+): void {
 	const now = (row.now ?? Date.now)();
 	const state = wanted(session);
 	if (before !== undefined) takeKeptRows(before, id);
 	const read = readKeptRows(id);
+	let unsaid = false;
 	for (const kept of read) {
 		const has = state.held.get(kept.key);
 		if (has !== undefined && (has.lower !== undefined || has.left)) continue;
@@ -459,15 +476,20 @@ export function raiseKeptRows(
 				typed,
 				...raised,
 				row: words,
-				stood: now,
+				...(has === undefined
+					? { stood: now }
+					: has.stood === undefined
+						? {}
+						: { stood: has.stood }),
 			});
 		} catch {
 			// A row that can't be said is left to be asked anew when its
 			// act is next tried: the rest of the start goes on.
+			unsaid = true;
 		}
 	}
 	const stands = rowsOf(state);
-	if (!isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
+	if (!unsaid && !isDeepStrictEqual(stands, read)) writeKeptRows(id, stands);
 	sweepKeptRows(now, GONE_FOR_MS, id);
 }
 

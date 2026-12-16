@@ -21,6 +21,8 @@ import {
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
+import { type Host, installHost } from "../../../lib/core/session/host.ts";
+import { withSession } from "../../../lib/core/session/index.ts";
 import { keptRowsDir, readKeptRows } from "../../../lib/guardian/kept-rows.ts";
 import {
 	forgetWanted,
@@ -35,7 +37,9 @@ import {
 import type { HeldAsk } from "../../../lib/internal/session/held-asks.ts";
 import {
 	createWants,
+	forgetWants,
 	onWants,
+	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
@@ -204,6 +208,37 @@ describe("a row held for the person's word, through a park of its session", () =
 		expect(heardOfPick.at(-1)).toContain("do it now");
 	});
 
+	// A shared host runs many sessions, and an answer is read off an
+	// inbox by a watcher that stands in none of them.
+	it("comes back on its own session's wants where a host runs it and nothing says which session asks", () => {
+		const before = rows();
+		holdsClose(before.wants);
+		const was = before.standing();
+		parks();
+		const uninstall = installHost({ kind: "pi-durable" } as unknown as Host);
+
+		try {
+			const heard: WantEvent[] = [];
+			const bus = createEventBus();
+			onWants(bus, (want) => heard.push(want));
+			withSession("s-1", () => sessionWants().bind(bus));
+
+			raiseKeptRows("s-1");
+
+			expect(heard.at(-1), "no row was raised").toMatchObject({
+				kind: "approval",
+				since: was?.since,
+				said: was?.said,
+			});
+			expect(restingAsks("s-1"), "it was named on").toEqual([]);
+			expect(readKeptRows("s-1"), "its file lost it").toHaveLength(1);
+		} finally {
+			forgetWanted(SESSION);
+			withSession("s-1", () => forgetWants());
+			uninstall();
+		}
+	});
+
 	it("stands again as the ask it was where the park was taken back", () => {
 		const { wants, standing } = rows();
 		holdsClose(wants);
@@ -214,6 +249,19 @@ describe("a row held for the person's word, through a park of its session", () =
 
 		expect(standing(), "it was counted or dated anew").toEqual(was);
 		expect(restingAsks(SESSION), "it was named on").toEqual([]);
+	});
+
+	it("holds the next park no longer for a park taken back", () => {
+		const { wants } = rows();
+		holdsClose(wants);
+		clock = NOON + 12 * HOUR + MINUTE;
+		parks();
+
+		raiseKeptRows(SESSION, { wants, now: () => clock });
+
+		const ask = { session: "s-1", refusals: [] as string[] };
+		rowsHoldPark(SESSION, () => clock + MINUTE)(ask);
+		expect(ask.refusals, "it held the session half a day more").toEqual([]);
 	});
 
 	it("is named beside each other row of its session, under one want and by its own count", () => {
