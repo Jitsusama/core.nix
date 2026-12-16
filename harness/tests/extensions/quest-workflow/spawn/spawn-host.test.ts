@@ -41,6 +41,7 @@ import {
 	isSigningAsk,
 	SIGNING_ASK,
 } from "../../../../lib/internal/session/signing.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
 import { fakePi, typedTo } from "../../../support/fake-pi.ts";
@@ -135,7 +136,7 @@ async function serveNode(machine: string, gone = false) {
 		});
 	});
 	await new Promise<void>((done) =>
-		server.listen(join(runtime, "mycelium", "home.sock"), done),
+		server.listen(socketName(join(runtime, "mycelium", "home.sock")), done),
 	);
 	return {
 		asked,
@@ -1603,6 +1604,42 @@ describe("spawn into a host", () => {
 		const undone = await report();
 		expect(undone).toContain(
 			"Projects whose runs are timed: none read, since the workplace section of this machine's package config isn't in the shape read, where timedProjects, spelt so, is",
+		);
+		expect(undone).toContain("The person's own machine: tern, which");
+	});
+
+	// And the heavy builders and checkouts only a place knows: what the
+	// config tells, or that it tells none and what the queue reads in
+	// their place, so the person who set them can see they took.
+	it("says the heavy builders and checkouts in the config's report, as told or as read where none is", async () => {
+		const { state } = await questNamed("Alpha");
+		const report = async () =>
+			said(
+				await handle(state, fakePi(), fakeCtx("spawner"), { action: "config" }),
+			);
+
+		const untold = await report();
+		expect(untold).toContain(
+			"Heavy builders: none told, so read as the queue knew them before a config told any: ",
+		);
+		expect(untold).toContain(
+			"Heavy checkouts: none told, so read as the queue knew them before a config told any: ",
+		);
+		setSections({
+			workplace: {
+				heavyBuilders: [{ program: "forge", builds: ["make"] }],
+				heavyCheckouts: [],
+			},
+		});
+		const told = await report();
+		expect(told).toContain("Heavy builders: forge (builds make)\n");
+		expect(told).toContain("Heavy checkouts: none, as told\n");
+		setSections({
+			workplace: { ownMachine: "tern", heavyBuilders: [{ program: "forge" }] },
+		});
+		const undone = await report();
+		expect(undone).toContain(
+			"Heavy builders: none read, since the workplace section of this machine's package config isn't in the shape read, where heavyBuilders, spelt so, is",
 		);
 		expect(undone).toContain("The person's own machine: tern, which");
 	});

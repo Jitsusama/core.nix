@@ -92,6 +92,7 @@ import { fenceDevCopies, gitGlobalIn, thisPi } from "../fence/fence-dev.ts";
 import { DIRENV_VARIABLE, fencedDirenv } from "../fence/fence-direnv.ts";
 import type { Disk } from "../fence/fence-disk.ts";
 import { dockerHoldsCredentials } from "../fence/fence-docker.ts";
+import { gatewayKeyVariables } from "../fence/fence-gateway-key.ts";
 import { gcloudDoorLaid } from "../fence/fence-gcloud-door.ts";
 import {
 	fenceGcloudSsh,
@@ -986,7 +987,9 @@ export function makeFoldersFirst(
  * hands its own: a fence or a strict sandbox whose machine's rows
  * can't be read runs nothing, and says which file and how. A fence
  * runs nothing either in a working folder that lies in a folder it
- * empties, and says which.
+ * empties, and says which. The same reading names the variables the
+ * model gateway's key goes under, which no command in the agent fence
+ * is handed (`fence-gateway-key.ts`).
  */
 export function wrapFor(
 	sandbox: Sandbox,
@@ -1171,6 +1174,8 @@ export function wrapFor(
 				...made,
 				passed: { ...CLOUD_COUNTED, ...DELTA_COUNTED },
 			});
+			// Of the one reading that told the machine's rows.
+			const withheld = gatewayKeyVariables(home, machine.keyVariables);
 			const tooMany =
 				counted > BWRAP_MOST_ARGS
 					? `The fence would hand bubblewrap at least ${counted} arguments, past the ${BWRAP_MOST_ARGS} it takes; they grow with the trees this session holds, so release the ones it is done with.`
@@ -1210,6 +1215,7 @@ export function wrapFor(
 				const cloud = {
 					...made,
 					passed: { ...passed, ...delta, ...workerSocketPassed(workerSocket) },
+					withheld,
 				};
 				const guarded = guardedIn(watched);
 				const planted = recordedInShell(

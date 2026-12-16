@@ -90,15 +90,19 @@ may write, since a node refuses a mesh that one may.
 - `main.rs`: what is asked, and one size run from the home laid to the
   node stopped.
 - `home.rs`: the home a node runs over, the node as a process, and what
-  it holds read from `/proc`.
+  it holds read from `/proc`, with what the machine's processors and
+  this bench's own process took beside it.
 - `spread.rs`: a realm spread over machines: a worker's node for
   each, the way from the person's node to it, what they took
   between them, and their logs kept where a link went.
 - `crossed.rs`: what crossed the links of a spread realm while it
   was held, as each node counts what it sent (`mycelium health`):
   the bytes a second the person's own line would carry were the
-  workers elsewhere, and how much of what the person's node sent was
-  one worker's words passed on to another.
+  workers elsewhere and linked to it alone, and how much of what the
+  person's node sent was one worker's words passed on to another.
+  Each node says its links' bytes by machine, so what the workers
+  sent the person's node is said apart from what they sent each
+  other.
 - `cells.rs`: the realm's cells: their presences, quests and the
   messages a node of that size finds as it starts.
 - `passing.rs`: cells that come and go beside a spread realm's
@@ -121,7 +125,10 @@ may write, since a node refuses a mesh that one may.
   each minute kept for the person's node to serve, and both the count
   afresh and the one kept are held to two seconds.
 - `bounds.rs`: a measure, its bound and where the bound is from, the
-  table, the count and the result file.
+  table, the count and the result file. Every node of a run is on
+  one machine, so a row is also held to that machine having
+  processors to spare: where it had none the count says so, since
+  what is past its bound there may be the machine's.
 
 ## What It Leaves Out
 

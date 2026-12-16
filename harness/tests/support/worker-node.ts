@@ -8,6 +8,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach } from "vitest";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import { ENVELOPE, type Message } from "../../lib/mesh/message.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
 import {
@@ -111,7 +112,7 @@ export async function node(answer: Answer): Promise<Node> {
 		});
 	});
 	const listening = server;
-	await new Promise<void>((done) => listening.listen(path, done));
+	await new Promise<void>((done) => listening.listen(socketName(path), done));
 	return heard;
 }
 
@@ -155,8 +156,22 @@ export function heardAs(one: Message): Message {
 	return { ...one, hosted: true };
 }
 
+/** How long a link opened here first waits to open a dropped connection again. */
+export const RETRY_MS = 10;
+
 /** How far apart a link opened here says its leases. */
 export const LEASES_SPACED_MS = 40;
+
+/**
+ * How long a link opened here lets its node stay out of reach before it
+ * tells its session: no time at all, unless a test says one.
+ */
+let unreachedGraceMs = 0;
+
+/** Has the next link opened here tell a node out of reach only after `ms`. */
+export function tellsUnreachedAfter(ms: number): void {
+	unreachedGraceMs = ms;
+}
 
 /** How long after a list's first refusal a link opened here tries again. */
 export const LEASES_AGAIN_MS = 30;
@@ -207,7 +222,8 @@ export function linked(
 		reachedAgain: () => {
 			session.reachedAgain += 1;
 		},
-		retryMs: 10,
+		retryMs: RETRY_MS,
+		unreachedGraceMs,
 		...(mostLine === undefined ? {} : { mostLine }),
 		...(leases
 			? {
@@ -246,6 +262,7 @@ export function useStandInNode(): void {
 			join(process.env[SOCKET_ROOT] ?? tmpdir(), "worker-link-"),
 		);
 		path = join(dir, "worker.sock");
+		unreachedGraceMs = 0;
 	});
 	afterEach(async () => {
 		link?.close();

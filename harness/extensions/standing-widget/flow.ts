@@ -48,7 +48,9 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { hosted } from "../../lib/core/session/index.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { startedItself } from "../../lib/internal/reload/started-again.ts";
 import { askOwnFlow } from "../../lib/internal/session/own-flow-ask.ts";
+import { questAddress, sessionAddress } from "../../lib/mesh/address.ts";
 import {
 	type FlowLine,
 	type FlowSigns,
@@ -176,7 +178,13 @@ export async function flowAtRest(
 		readonly now: number;
 	},
 ): Promise<FlowTold | undefined> {
-	const log = flowInLog(at.entries);
+	const quest = await places.questOf(at.session);
+	// Only a word put to an address of its own is flow (own-flow.ts).
+	const own = [
+		sessionAddress(at.session),
+		...(quest === undefined ? [] : [questAddress(quest)]),
+	];
+	const log = flowInLog(at.entries, own);
 	if (log.lastAt === undefined) return undefined;
 	const quietMs = at.now - log.lastAt;
 	if (quietMs < SHORTEST_STRETCH_MS) return undefined;
@@ -201,7 +209,6 @@ export async function flowAtRest(
 		}
 	}
 	if (at.waitingOn) return undefined;
-	const quest = await places.questOf(at.session);
 	const record = {
 		quests: quest === undefined ? "" : await places.questsOf(quest),
 		ownChanges: places.ownChanges,
@@ -314,7 +321,10 @@ export function flowWatch(
 	pi.on("session_start", (_event, ctx) => {
 		stop();
 		if (!ctx.hasUI && !hosted()) return;
-		began = Date.now();
+		// A start the session made itself, to take a harness laid for it,
+		// reopened nothing, so it waits out no half hour.
+		const branch = ctx.sessionManager.getBranch();
+		began = startedItself(branch, Date.now()) ? 0 : Date.now();
 		timer = setInterval(() => {
 			look(ctx).catch(() => {
 				// A context gone stale or a record that can't be read says

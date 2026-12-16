@@ -222,6 +222,9 @@ pub struct Inputs {
     pub budgets: Option<Value>,
     /// The harness's orchestrators file, or none.
     pub orchestrators: Option<Value>,
+    /// The daily measure's files of what each quest delivered, read as
+    /// a cell's page is made and no sooner (delivered.rs).
+    pub missions: crate::delivered::Kept,
     /// Whether the screen is shared, so no amount is said.
     pub sharing: bool,
     /// The harness's restore.json, or none.
@@ -315,6 +318,9 @@ pub struct Inputs {
     /// was. Cells' headline says it (`cells_place.rs`), so a search that
     /// stands is asked again when a cell it found may read otherwise.
     pub heard_at: i64,
+    /// What the last weighing of what was heard found, which the loop
+    /// counts for the minute's line (turns.rs) and nothing made reads.
+    pub weighing: crate::turns::Weighing,
 }
 
 /// Landed's records as last made, which only `landed` reads or keeps.

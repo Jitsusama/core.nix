@@ -37,7 +37,7 @@ import {
 } from "../../support/review-extension.ts";
 
 /** What every merge here asks with: no merge goes through without a line for its person. */
-const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
+const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const KEY = "delta:quay/world";
 const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
@@ -189,7 +189,7 @@ describe("a change that merged where its attachment can't be let go", () => {
 		expect(merges, "it merged once").toEqual(["merged"]);
 		expect(text).toMatch(
 			new RegExp(
-				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
+				`^✔ quay/world#438 merged at deadbeefcafe\\. ${UNGATED} What undoes it, to tell the person with what changed: ${UNDO}\\. Whether their machine runs it yet, to tell them beside anything they could type or press: not known here, since quay/world is on a host that is never asked what their machines hold of it\\. It is still attached here, since letting go of it failed \\(.*EACCES.*\\): detach it, or later calls take it for the change in play\\.$`,
 				"u",
 			),
 		);

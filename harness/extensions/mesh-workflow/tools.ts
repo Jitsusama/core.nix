@@ -100,6 +100,7 @@ import {
 import { MOST_READ, read } from "./tools/read.ts";
 import { RECALL_TOOL, recall } from "./tools/recall.ts";
 import {
+	asAModelSaid,
 	type SendParams,
 	send,
 	sendAcross,
@@ -242,7 +243,7 @@ export function registerTools(
 			unsentIsAnError(
 				await (params.realm?.trim()
 					? sendAcross(at, params)
-					: send(at, params)),
+					: send(at, asAModelSaid(params))),
 			),
 		),
 		// Under /mesh quiet the session's own sends leave the screen too.

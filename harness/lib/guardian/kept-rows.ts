@@ -28,19 +28,13 @@
  * written by a pi and by no command a session ran.
  */
 
-import {
-	readdirSync,
-	readFileSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { sweepUnwritten } from "../internal/files/swept-daily.ts";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
 import { isRaising } from "../internal/session/wants.ts";
-import { clearWriting, writeWhole } from "../internal/write-whole.ts";
+import { writeWhole } from "../internal/write-whole.ts";
 
 /**
  * The furthest a time lies from 1970, in ms, and is still a date. It
@@ -53,9 +47,6 @@ const STAGED_FOR_MS = 60 * 1000;
 
 /** How often the folder is swept, in ms: once a day for the machine. */
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
-
-/** The file whose time says when the folder was last swept. */
-const SWEPT = ".swept";
 
 /** A row as its session's file holds it while its act waits. */
 export interface KeptRow {
@@ -202,17 +193,6 @@ export function takeKeptRows(
 	writeKeptRows(from, [], dir);
 }
 
-/** Whether the folder was swept within a day of `now`. */
-function sweptLately(dir: string, now: number): boolean {
-	try {
-		const at = statSync(join(dir, SWEPT)).mtimeMs;
-		return at <= now && now - at < SWEEP_EVERY_MS;
-	} catch {
-		// Never swept, as far as can be told: sweep.
-		return false;
-	}
-}
-
 /**
  * Take away each file nothing wrote to in `forMs`, but the one of
  * the session `but` names, and what a writer that died left staged:
@@ -226,25 +206,10 @@ export function sweepKeptRows(
 	but: string,
 	dir = keptRowsDir(),
 ): void {
-	if (sweptLately(dir, now)) return;
-	const own = fileOf(dir, but);
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-		writeFileSync(join(dir, SWEPT), "");
-		utimesSync(join(dir, SWEPT), now / 1000, now / 1000);
-	} catch {
-		// No folder yet: nothing was ever kept.
-		return;
-	}
-	clearWriting(dir, now - STAGED_FOR_MS);
-	for (const name of names) {
-		const file = join(dir, name);
-		if (!name.endsWith(".json") || file === own) continue;
-		try {
-			if (now - statSync(file).mtimeMs >= forMs) rmSync(file, { force: true });
-		} catch {
-			// Gone meanwhile, by another session's sweep.
-		}
-	}
+	sweepUnwritten(dir, now, {
+		every: SWEEP_EVERY_MS,
+		staged: STAGED_FOR_MS,
+		unwritten: forMs,
+		but: fileOf(dir, but),
+	});
 }

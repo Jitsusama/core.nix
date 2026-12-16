@@ -34,7 +34,9 @@
 //! lived a moment longer would read each of those as a session that
 //! ended by itself; so an end nobody asked is kept beside its line
 //! with its time, and the line goes only once the machine has
-//! outlived that end. One whose session stands in a newer hold goes
+//! outlived that end. It is then laid aside for a day, where no
+//! boot and no look reads it, for a regrow alone to take back
+//! ([`past`]). One whose session stands in a newer hold goes
 //! once its own hold is gone, and no sooner: a session's id is its
 //! seat's own word, so a seat in another hold that says it takes no
 //! line of a hold that still lies here, and both are kept (a
@@ -92,6 +94,8 @@ use crate::declared::Kind;
 use crate::hold;
 use crate::record::Session;
 use crate::store::Store;
+
+mod past;
 
 /// The folder the lines are kept in, beside the record of carries.
 const FOLDER: &str = "comes-back";
@@ -418,8 +422,14 @@ impl Kept {
     /// a plain file, read never through a link, no longer than
     /// [`LINE_MOST`]. Where none does, why.
     fn line(folder: &OwnedFd, id: &str) -> Result<Line, String> {
+        Self::line_as(folder, id, "json")
+    }
+
+    /// As [`Self::line`], of the file the hold `id` names of the
+    /// kind `kind`: a line, or one laid aside ([`past`]).
+    fn line_as(folder: &OwnedFd, id: &str, kind: &str) -> Result<Line, String> {
         let flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-        let file = rustix::fs::openat(folder, format!("{id}.json"), flags, Mode::empty())
+        let file = rustix::fs::openat(folder, format!("{id}.{kind}"), flags, Mode::empty())
             .map_err(|error| format!("it can't be opened: {}", io::Error::from(error)))?;
         let file = fs::File::from(file);
         let about = (file.metadata()).map_err(|error| format!("it can't be looked at: {error}"))?;
@@ -495,6 +505,12 @@ impl Kept {
     /// than is read back, or the folder or the file can't be
     /// written.
     pub(super) fn keep(&self, line: &Line) -> io::Result<()> {
+        self.keep_as(line, "json")
+    }
+
+    /// As [`Self::keep`], under the name the hold's id gives a file
+    /// of the kind `kind`.
+    fn keep_as(&self, line: &Line, kind: &str) -> io::Result<()> {
         if !hold::is_an_id(&line.id) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
@@ -503,7 +519,7 @@ impl Kept {
         }
         let said = Self::said(line)?;
         let folder = self.made_open()?;
-        let (writing, kept) = (format!(".{}.new", line.id), format!("{}.json", line.id));
+        let (writing, kept) = (format!(".{}.new", line.id), format!("{}.{kind}", line.id));
         // One left under that name, by a write that never ended or
         // by another, goes first: a link there is removed, never
         // followed, and the file is made new.
@@ -532,10 +548,15 @@ impl Kept {
     ///
     /// When a line is there and can't be removed.
     pub(super) fn take_away(&self, id: &str) -> io::Result<()> {
+        self.take_as(id, "json")
+    }
+
+    /// As [`Self::take_away`], of the file of the kind `kind`.
+    fn take_as(&self, id: &str, kind: &str) -> io::Result<()> {
         let Some(folder) = self.there()? else {
             return Ok(());
         };
-        match rustix::fs::unlinkat(&folder, format!("{id}.json"), AtFlags::empty()) {
+        match rustix::fs::unlinkat(&folder, format!("{id}.{kind}"), AtFlags::empty()) {
             Ok(()) | Err(Errno::NOENT) => Ok(()),
             Err(error) => Err(error.into()),
         }
@@ -569,6 +590,7 @@ impl<S: Store> Shared<S> {
         };
         folder.trees_gone(&self.held);
         self.before_swept(&folder, &kept);
+        folder.asides_swept(&kept, now);
         let mut kept: HashMap<String, Line> =
             (kept.into_iter().map(|line| (line.id.clone(), line))).collect();
         let stood_in = self.session_holds(&folder, &boot, sessions, &mut kept);
@@ -614,8 +636,8 @@ impl<S: Store> Shared<S> {
             }
             let said = line.ended.as_deref().or(outcome.map(|one| one.at.as_str()));
             let ended = said.and_then(|at| at.parse::<jiff::Timestamp>().ok());
-            if ended.is_some_and(|ended| now.duration_since(ended) >= OUTLIVED) {
-                self.forget(&folder, line, "it ended, and this machine outlived it");
+            if let Some(ended) = ended.filter(|ended| now.duration_since(*ended) >= OUTLIVED) {
+                self.lay_aside(&folder, line, ended);
             } else if line.ended.is_none() {
                 let ended = Some(ended.unwrap_or(now).to_string());
                 self.keep_line(

@@ -42,14 +42,7 @@
  * the session leaves and writes it where the session lands.
  */
 
-import {
-	readdirSync,
-	rmSync,
-	statSync,
-	utimesSync,
-	writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
+import { sweepUnwritten } from "../../lib/internal/files/swept-daily.ts";
 import { scrubSecrets } from "../../lib/internal/secrets/secrets.ts";
 import {
 	isKept,
@@ -63,6 +56,7 @@ import {
 	type TakenAsk,
 	writeKept,
 } from "../../lib/internal/session/kept-wants.ts";
+import { LINE_ASK } from "../../lib/internal/session/line-ask.ts";
 import { sessionLogHeader } from "../../lib/internal/session/log-header.ts";
 import { rolledFrom } from "../../lib/internal/session/rollover.ts";
 import {
@@ -78,7 +72,6 @@ import {
 	type WantMore,
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
-import { clearWriting } from "../../lib/internal/write-whole.ts";
 import { askedOnlyByClosing } from "./asking.ts";
 
 /** How long a write may take before what it staged is taken for left behind. */
@@ -87,22 +80,8 @@ const STAGED_FOR_MS = 60 * 1000;
 /** How often the folder is swept, whichever session starts. */
 const SWEEP_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** The file in the folder whose time says when it was last swept. */
-const SWEPT = ".swept";
-
 /** The name a roll's record carries a session's kept wants under. */
 export const WANTS_CARRY = "away-wants";
-
-/** Whether the folder was swept within the day before `now`. */
-function sweptLately(dir: string, now: number): boolean {
-	try {
-		const at = statSync(join(dir, SWEPT)).mtimeMs;
-		return at <= now && now - at < SWEEP_EVERY_MS;
-	} catch {
-		// Never swept, as far as can be told: sweep.
-		return false;
-	}
-}
 
 /**
  * Remove the files nothing wrote to in {@link KEPT_FOR_MS}, and what a
@@ -111,26 +90,11 @@ function sweptLately(dir: string, now: number): boolean {
  * list the folder again.
  */
 export function sweepKept(now: number, dir = keptWantsDir()): void {
-	if (sweptLately(dir, now)) return;
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-		writeFileSync(join(dir, SWEPT), "");
-		utimesSync(join(dir, SWEPT), now / 1000, now / 1000);
-	} catch {
-		// No folder yet: nothing was ever kept.
-		return;
-	}
-	clearWriting(dir, now - STAGED_FOR_MS);
-	for (const name of names) {
-		if (!name.endsWith(".json")) continue;
-		const file = join(dir, name);
-		try {
-			if (now - statSync(file).mtimeMs >= KEPT_FOR_MS) rmSync(file);
-		} catch {
-			// Gone as it was looked at, which is what the sweep is for.
-		}
-	}
+	sweepUnwritten(dir, now, {
+		every: SWEEP_EVERY_MS,
+		staged: STAGED_FOR_MS,
+		unwritten: KEPT_FOR_MS,
+	});
 }
 
 /**
@@ -187,6 +151,17 @@ function moreOf(
 		...(parts === undefined ? {} : { parts }),
 	};
 }
+
+/**
+ * `more` as an ask says it: with the ask of no choices that takes the
+ * person's own words, so they can answer it where they are. A reply
+ * marked `Needs you:` and a run ended blocked are asks; an answer kept
+ * to be read asks nothing, and held calls wait for them to be back.
+ */
+const asking = (more: WantMore | undefined): WantMore => ({
+	...more,
+	ask: LINE_ASK,
+});
 
 /** Where a session's kept wants are read and written. */
 export interface KeptStore {
@@ -517,7 +492,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 				held.delete(kind);
 			}
 			if (kind !== "question") {
-				wants.say(kind, said, now, asked, heldCall);
+				const takes = kind === "blocked" ? asking(undefined) : undefined;
+				wants.say(kind, said, now, asked, heldCall, false, takes);
 				keep(kind, said, now, asked, false);
 				return;
 			}
@@ -537,7 +513,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			const forgot = forget();
 			// Its parts are this saying's; when it first stood is the ask's.
 			const saying = moreOf(first, more?.parts);
-			wants.say(kind, said, began, asked, heldCall, false, saying);
+			wants.say(kind, said, began, asked, heldCall, false, asking(saying));
 			const wrote = held.get(kind);
 			keep(kind, said, began, asked, false, undefined, true, saying);
 			if (before) {
@@ -640,6 +616,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			if (session() === undefined) return;
 			for (const kept of held.values()) {
 				if (stands(kept.kind) || kept.look !== undefined) continue;
+				const more = moreOf(kept.firstSince, kept.parts);
 				wants.say(
 					kept.kind,
 					kept.said,
@@ -647,7 +624,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					kept.asked,
 					false,
 					kept.answered === true,
-					moreOf(kept.firstSince, kept.parts),
+					kept.answered === true ? more : asking(more),
 				);
 			}
 			if (held.size > 0) save();
