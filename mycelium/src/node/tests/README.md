@@ -914,7 +914,9 @@ areas sharing one would hide one from a reader:
   login alone and kept a line each use; a carry to another of the
   person's own machines, as the node itself holds it, is asked
   nothing; and only a machine that keeps its maker and declares
-  itself a worker carries one its judge wasn't asked of. With the
+  itself a worker carries one its judge wasn't asked of.
+  `shown/README.md` says what its parts hold, a typed line and a
+  run sent on to another machine. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -2010,14 +2012,18 @@ areas sharing one would hide one from a reader:
   names it hosted where the word came first; a word naming no plain
   word, one from a process in no hold here and one from a hold
   that runs a session of its own are refused, the machine first
-  and what to do last, and hold nothing.
+  and what to do last, and hold nothing. `tends/worker_socket.rs`
+  holds the same word said at the worker socket.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
   pins and when it was written) lists no hold and is passed on to
   each watch as a whole judgement would make it, a session on
-  another machine too, the hold found of it kept. Any other word
-  moved, and a session come or ended, judges whole. Words passed on
+  another machine too, the hold found of it kept. So is one that
+  moves a word no judgement reads, as its machine's load, the jobs
+  it waits on or a word no harness says yet. A word a judgement
+  reads moved, one a link wrote among them, and a session come or
+  ended, judge whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
   A judgement lists what is held once, and not at all while the
   folder of holds stands as it was listed. A word only a session's own

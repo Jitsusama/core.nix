@@ -14,13 +14,13 @@ A surface of theirs asks the node to keep one with
 
 | Field | What it is |
 | --- | --- |
-| `host` | the host the author asks on, by its name, such as `harbour.example`: 1 to 100 letters, each an ASCII letter that shows, the last no dot |
+| `host` | the host the author asks on, by its name, such as `harbour.example`: 1 to 100 letters, each an ASCII letter that shows, the first no `-`, the last no dot |
 | `author` | the author's login there: 1 to 100 such letters |
 | `repository` | the one repository, as its host names it, such as `wren/oars`: 1 to 200 such letters |
 | `paths` | the paths it is narrowed to, a list of 32 at the most, empty for the whole repository |
 | `mode` | `post` or `show` |
 | `state` | `stands`, or `ended` to end the one kept |
-| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters |
+| `by` | what made it, in the surface's own word, such as `press`: 1 to 64 letters that show, the first no `-`, with no blank at either end |
 | `surface` | which of the person's surfaces asks, as `"Sprout"`'s `surface` says one: a word of 1 to 32 lowercase letters |
 
 A path is said from its repository's top, as `charts/tide`: 1 to 300
@@ -43,7 +43,11 @@ repository where that one says it was made later. It answers
 The node keeps one arrangement of the person with an author for a
 repository of a host, and holds those three names blind to ASCII
 case: `Wren/Oars` and `wren/oars` are one, kept as the newest write
-said it. An arrangement is ended by an ask that says
+said it. It is held to those names and never to the account behind
+them: where a login is renamed the arrangement stays with the old
+name, and covers whoever takes that name next until the person ends
+it; and two logins a host tells apart by case alone are one here. An
+arrangement is ended by an ask that says
 `ended` of the same three; what else that ask says is kept with it
 and covers nothing.
 
@@ -66,6 +70,11 @@ kept` where the ask was read, and nothing is kept:
 - ``no arrangement is kept: `host` holds a letter no name on a host
   does; a name is ASCII letters that show``, and so for `author` and
   `repository`;
+- ``no arrangement is kept: `host` begins with `-`, which a tool
+  handed it reads as other than a name``, and so for `author`,
+  `repository` and `by`;
+- ``no arrangement is kept: `by` holds a letter that doesn't show``,
+  or ``… `by` begins or ends with a blank``;
 - ``no arrangement is kept: `host` ends with a dot``;
 - ``no arrangement is kept: `paths` are 32 at the most``;
 - ``no arrangement is kept: path 3 of `paths` is 1 to 300 letters``,
@@ -80,6 +89,10 @@ kept` where the ask was read, and nothing is kept:
 - `no arrangement is kept: this node's file of arrangements couldn't
   be written (WHY), so what it held stands; ask again once it can
   be`, WHY being the system's own word for what failed;
+- `no arrangement is kept: this node's file of arrangements couldn't
+  be copied aside first (WHY), so what it held stands; ask again once
+  it can be`, where the node's start left entries of the file out
+  and the copy kept of them before the first write can't be made;
 - `no arrangement is kept: this node couldn't read its file of
   arrangements when it started and has left it as it is; its log
   says why, and it keeps an arrangement once the file is put right
@@ -99,13 +112,23 @@ then bring back what stood there. An arrangement that stands never
 lapses: it stands until the person ends it. At most 1024 are kept,
 standing and ended together; a new one past that takes the place of
 the one ended longest ago, and where none is ended it is refused. A
+node whose file lists more as it starts keeps them and says so in
+its log, and each one made then lets ended ones go until 1024 are
+kept or none is ended. A
 file that doesn't parse is moved aside as the node starts, as
 `arrangements-<realm>.json.bad.<millis>`; one that can't be opened,
 or moved, is left as it is and never written, and every ask is
 refused until it is put right and the node starts again. An entry
 that reads as no arrangement is left out by itself, and the log says
-how many were: an arrangement that can't be read whole covers
-nothing.
+how many were and which, by their places in the list counted from 1:
+an arrangement that can't be read whole covers nothing. So is one
+that shares its three names with another the file lists that stands
+in its place. The first write after a start that left any out drops
+them, so the file as it stood is copied beside it first, as
+`arrangements-<realm>.json.left-out.<millis>`. As it starts the node
+also says in its log how many arrangements stand to post and for
+which authors, the first 16 named, so one laid in the file by no
+press shows there.
 
 Of two arrangements for one author and repository the later `at`
 stands. Of two made at the same instant the ended one stands, then
@@ -133,8 +156,8 @@ author's repository, one that is ended, and a node that knows no
 such kind, all read as no arrangement: the request is held for the
 person. A session that has the worker socket alone lists and watches
 the kind there, as here
-([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
-December 2026; a strict one reads none.
+([The Worker Socket](the-worker-socket.md#the-worker-socket)); a
+strict one reads none.
 
 A link's end hands its node an arrangement the machine at its other
 end told it with `{"Arranged": {"from", "arrangement"}}`: `from` is

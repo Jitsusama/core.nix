@@ -18,7 +18,7 @@ import type { Exec } from "../exec/index.ts";
  * each hook that call runs, whose own git then says whole ids too.
  *
  * The queue lets the dry run past the walks' turn by its exact words
- * (world-git-walks.ts's `DRY_PUSH`), these among them: a word changed
+ * (walk-steps.ts's `DRY_PUSH`), these among them: a word changed
  * here is changed there, and publish-check's case holds the two
  * together. A git older than 2.31 reads `no` as no number and ends
  * every such call; none that old is run here.

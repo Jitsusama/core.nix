@@ -66,6 +66,8 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
 	"scripts/idle-cells-cache.ts": () =>
 		import("../../../scripts/idle-cells-cache.ts"),
+	"scripts/idle-cells-day.ts": () =>
+		import("../../../scripts/idle-cells-day.ts"),
 	"scripts/idle-cells-log.ts": () =>
 		import("../../../scripts/idle-cells-log.ts"),
 	"scripts/idle-cells-realm.ts": () =>
@@ -112,6 +114,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
 	"scripts/waits-on-one.ts": () => import("../../../scripts/waits-on-one.ts"),
+	"scripts/what-left.ts": () => import("../../../scripts/what-left.ts"),
 	"scripts/where-sessions-run.ts": () =>
 		import("../../../scripts/where-sessions-run.ts"),
 	"scripts/windows-elsewhere.ts": () =>

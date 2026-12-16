@@ -1,10 +1,10 @@
 # Mycelium
 
 A nimble core for agent networks. One small node runs on each machine,
-whether it is the one Joel sits at, one on his network or one in a cloud,
-and the nodes of a realm make one network of agents that talk and share in
-groups. A node with no links is the whole network, so nothing here needs a
-cloud.
+whether it is the one a person sits at, one on their network or one in
+a cloud, and the nodes of a realm make one network of agents that talk
+and share in groups. A node with no links is the whole network, so
+nothing here needs a cloud.
 
 ## What It Does Today
 
@@ -251,12 +251,12 @@ The harness mesh's messages and presence, carried between machines:
   may use on them and the
   `cores_taken`, counted as a run that names its cores is placed (on
   one that says its cores busy, by those and not by what its runs
-  asked, from 17 December 2026) and
+  asked) and
   held on each between none and all of its cores; their `memory` and
   the `memory_used`, in bytes; the `overhead_cores` kept free between
   them, which is the cores of the two largest of them (`overhead_by`
-  `two_largest`; it was `largest`, the cores of one, before 16
-  December 2026) until a realm declares the number; and the `emptiest`,
+  `two_largest`; a node from before this says `largest`, the cores of
+  one) until a realm declares the number; and the `emptiest`,
   the one holding the fewest sessions, then with the fewest cores
   taken, then first by name, where there are two or more, passing
   over each that declares itself `kept`, which is never the one to
@@ -269,7 +269,7 @@ The harness mesh's messages and presence, carried between machines:
   keeps nothing by it: its host says it. Work
   may fill half of the cores left once the overhead is set aside:
   the share a machine may spend of its own processors and still
-  take more, `ROOM_PROCESSOR`, 0.5 (0.75 before 16 December 2026).
+  take more, `ROOM_PROCESSOR`, 0.5 (0.75 in a node from before this).
   Its `verdict` is `one_more` where more cores than that are taken,
   or where no machine that takes sessions has space for more (none
   at all, where none takes sessions), so fewer than three machines
@@ -291,10 +291,12 @@ The harness mesh's messages and presence, carried between machines:
   didn't weigh, which the next reading weighs as it stands. Each
   is left out of a line where it says nothing.
   `unplaced` is what machines SAY they hold for placing on others,
-  summed as `runs`, `cores` and `longest_seconds` over each ready
-  machine that says it, weighed or not: a machine silent, or on a
+  summed as `runs`, `cores` and `longest_seconds` over each machine
+  counted that says it, weighed or not: a machine silent, or on a
   build that says no such thing, counts as none, so the figure is a
-  floor, and a line leaves it out where none says it. Its cores
+  floor, and a line leaves it out where none says it. `said_by`
+  names the machines whose words made the sum, in the order read,
+  so a look tells whose word moved a verdict. Its cores
   count whole beside the cores taken wherever `one_fewer` is
   weighed, and toward `one_more` only once the longest has waited
   900 seconds: a burst the next pass places asks for no machine.
@@ -309,8 +311,12 @@ The harness mesh's messages and presence, carried between machines:
   largest weighed machine's cores, rounded up, one at the least,
   and never more than `unplaced.machines_short`, the sum of what
   machines say their placers' lists are short of, where any says
-  it: so it may be none. A node that acts on it starts one at a
-  look and reads again.
+  it: so it may be none. Where none says it the cores held
+  unplaced still ask for `one_more` and raise `more` by none: it
+  counts what the weighed machines' own cores are short, since a
+  word that names no list is a file any command of its machine's
+  account may write. A node that acts on it starts one at a look
+  and reads again.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
@@ -341,7 +347,13 @@ The harness mesh's messages and presence, carried between machines:
   reads is kept again, or no run in hand is left whose cores nothing
   says or covers. Its `weighed`
   names the machines weighed, in order, those in `unsaid` among
-  them. A reading acts on
+  them. A machine out of reach is counted by the last it said
+  while that is no older than may be placed by, two and a half
+  minutes, and its node hasn't said it left: it is weighed, named
+  as refusing or summed in `unplaced` as if it were ready, its row
+  saying `ready` false the while, so a node that starts again on a
+  new build moves no verdict. One stopped is never counted.
+  A reading acts on
   nothing, and a verdict is one minute's word, which one run starting
   or ending turns. So in each line `--follow` writes, the pack's
   `held` says what the follower's watch holds of it, as `{"verdict":
@@ -713,6 +725,11 @@ The harness mesh's messages and presence, carried between machines:
   realm's node serves it as the kind `vita`, one small record at any
   number of cells, and each count a line of its day (UTC) beside it,
   with how long it took to count and what the node served before it.
+  Each thing wrong in a count kept says how many kept minutes running
+  it has stood (`minutes`), going on from the count kept before, so a
+  surface tells a wrong that lasts from one gone at the next count; a
+  minute with no count neither adds to that nor ends it, and carries
+  what stood before it as `stood`. A count read afresh says none.
   Fourteen days' lines stay: an older day's file goes as the first
   count of a new day is kept.
   A minute the node gave it no count, as one too busy to answer in
@@ -917,9 +934,9 @@ mycelium --realm work holds
 mycelium --realm work holds 5b992038 attach
 ```
 
-Bare `mycelium` says what it is, an example and where its help is;
-`mycelium --help` lists every command, and each command's `--help` says
-what it does in a line and gives an example to type.
+Bare `mycelium` prints its help, every command under a heading, and so
+does a command typed with none of those under it; each command's
+`--help` says what it does in a line and gives an example to type.
 
 ## Lineage
 

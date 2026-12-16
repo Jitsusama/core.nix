@@ -66,7 +66,6 @@ extensions/mesh-workflow/moving.ts QUIET_REST_MS
 extensions/mesh-workflow/moving.ts RELEASE_WAIT_MS
 extensions/mesh-workflow/needs-command.ts OPEN_TIMEOUT_MS
 extensions/mesh-workflow/ordered-carry.ts ORDERED_LOOK_MS
-extensions/mesh-workflow/ordered-carry.ts ORDERED_WAIT_MS
 extensions/mesh-workflow/ordered-carry.ts REFUSE_WRITE_MS
 extensions/mesh-workflow/pausing.ts CLOCKS_DIFFER_MS
 extensions/mesh-workflow/pausing.ts HEARD_WITHIN_MS
@@ -695,7 +694,6 @@ lib/internal/quest/reopening/ask-json.ts ASK_MS
 lib/internal/quest/reopening/hand-over.ts ANSWER_MS
 lib/internal/quest/reopening/reopen-in-place.ts SETTLE_PATIENCE_MS
 lib/internal/quest/sessions/first-words.ts FIRST_WORDS_FOR_MS
-lib/internal/quest/sessions/necromass.ts OWN_WORDS_LOOK_MS
 lib/internal/quest/sessions/necromass.ts OWN_WORDS_WAIT_MS
 lib/internal/quest/sessions/process-liveness.ts PROBE_TIMEOUT_MS
 lib/internal/quest/sessions/process-liveness.ts START_TOLERANCE_MS

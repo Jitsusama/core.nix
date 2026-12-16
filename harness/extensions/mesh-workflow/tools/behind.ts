@@ -31,6 +31,17 @@ const WORTH =
 	" This is the harness's reading, one thing it judges an act in their name by: no proof of who asked, and no word of what they asked for.";
 
 /**
+ * How the line names the `surface` a node proved asked a start: a
+ * program of theirs by its word, and the command by its own name,
+ * since it is no program they hold as they hold a launcher.
+ */
+function askedBy(surface: string | undefined): string {
+	if (surface === undefined) return "";
+	if (surface === "command") return ", by the mycelium sprout command";
+	return `, from their ${surface}`;
+}
+
+/**
  * The line mesh_groups says of who is behind its session, as `read`.
  * A node that has not said is no word that nobody is, so the line
  * says a later call may read otherwise of that alone.
@@ -49,9 +60,7 @@ function behindText(read: BehindRead): string {
 	if (behind.cell !== undefined) {
 		return `\nPerson behind: yes, by one start alone. ${node} says the cell ${behind.cell} said they were behind it as it asked this session's start. That word goes no further: a session this one starts is not theirs by it.${WORTH}`;
 	}
-	const surface =
-		behind.surface === undefined ? "" : `, from their ${behind.surface}`;
-	return `\nPerson behind: yes. ${node} says they asked this session's start${surface}.${WORTH}`;
+	return `\nPerson behind: yes. ${node} says they asked this session's start${askedBy(behind.surface)}.${WORTH}`;
 }
 
 /**

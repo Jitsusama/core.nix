@@ -1974,7 +1974,7 @@ mod tests {
         assert_eq!(
             landed_by_session([("6EAC3DA6", note)], |a| a != "6EAC3DA6", quest_of),
             BTreeMap::from([("core.nix#6020".to_owned(), "ZINAWZ".to_owned())]),
-            "a merge's rounds went to a session that has ended rather than its quest"
+            "a merge's rounds went to a session that has ended rather than its hypha"
         );
     }
 

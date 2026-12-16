@@ -82,6 +82,6 @@ it("says a config that can't be read once between the queue and the guards", asy
 		afterAWorldBuild: 1,
 	});
 	expect(warned[0]).toMatch(
-		/^No World build is refused on this machine, and none of its runs is timed: /u,
+		/^No heavy build is refused on this machine, and none of its runs is timed: /u,
 	);
 });
