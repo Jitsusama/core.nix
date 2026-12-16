@@ -285,6 +285,31 @@ floating over the side it falls down; the puppy on his mail round still
 goes behind his room's edge, where at play he bounds or drops in (The
 Puppy's Visit at Play).
 
+## Her Butterfly
+
+At rest it perches side on, its wings shut upright over its back. Its
+body and its two feelers were drawn in the outline's dark, which the
+gap's ground swallows, so what showed was a pale shape with no head; and
+flying, its wings-up drawing was one pale slab a side with a line down
+the middle, as a beetle's wing cases are from above (Joel, 16 December:
+"the butterfly looks better, but still not good enough. it often still
+reminds me of a beetle").
+
+Perched, it has a teal body under its wings now, two feet, and two short
+feelers with a lighter tip each reaching out before its head; its fore
+wing is rounder and a row taller, over a hind wing shown whole. Wings up,
+it is drawn as its other two beats are, an upper and a lower wing a side
+with a waist between, only narrower, so no drawing of its beat is a slab.
+
+Shown the drawings with nothing said of what they are, one reader took
+the perched one for a butterfly or a moth first (60 in a hundred, a snail
+or a sprout after), a second took the three of its beat for one (80 in a
+hundred, the narrow one alone "a small X, a bow tie"), and a third, at
+his laptop's size, was sure or fairly sure of each but the narrow one.
+None said a beetle. Known wrong: perched, its body and feet can read as a
+stem it sits on; and whether it is a butterfly to him is his to say, so
+that stays owed.
+
 ## The Drawings Between Her Poses
 
 Between her sit, where she faces him, and anything in profile, her whole
