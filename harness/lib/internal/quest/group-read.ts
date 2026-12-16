@@ -35,6 +35,10 @@
  * open file, and it must lie under the attachments' own real path, read
  * once as the walk starts; and a file with more than one name is left
  * as it is. Each file so left is said, with why.
+ *
+ * A file or folder named for a secret is passed over as a dotted name
+ * is: a node refuses to hand such a name to a worker, so the group's
+ * read of it would carry nothing on and only open it.
  */
 
 import {
@@ -52,6 +56,7 @@ import {
 	statSync,
 } from "node:fs";
 import { join } from "node:path";
+import { namesASecret } from "../carry/scratch-goes.ts";
 
 /** A folder's bits where it is shared by group: setgid, read and search. */
 const SHARED_BY_GROUP = 0o2050;
@@ -147,7 +152,8 @@ function givenBelow(dir: string, shared: Shared, depth: number): number {
 	}
 	let given = 0;
 	for (const name of names) {
-		if (name.startsWith(".")) continue;
+		// A name no node hands a worker gains nothing by the group's read.
+		if (name.startsWith(".") || namesASecret(name)) continue;
 		const path = join(dir, name);
 		const wants = wantedOf(path, shared);
 		if (wants === undefined) continue;
