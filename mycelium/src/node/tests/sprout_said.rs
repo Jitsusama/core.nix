@@ -427,6 +427,10 @@ fn each_code_a_refusal_bears_has_its_clause_word_for_word() {
         (flow::Code::NotText, crossing),
         (flow::Code::Unheard, crossing),
         (flow::Code::Unreached, crossing),
+        (
+            flow::Code::NoMachine,
+            "no machine takes it and none is made for it",
+        ),
     ];
     for (code, clause) in clauses {
         assert_eq!(
