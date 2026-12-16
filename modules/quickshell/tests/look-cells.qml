@@ -1197,17 +1197,19 @@ QtObject {
                 target: "s-ROOM01", choices: [], asks: false, copy: null }, more))])]));
             return [all.waiting.length + all.reading.length, all.history.length];
         };
+        const past = openable({ waiting: [], reading: [],
+            history: [Object.assign({}, firstOf({}), { state: "opened" })] });
         expect("a look that asks nothing and would open only its session's window, a room's "
             + "file or diff that leads there among them, is on neither list, where one "
             + "that asks, names a page or a copy that opens here, offers a choice or takes "
-            + "his words stays, and one no longer waiting stays in History",
+            + "his words stays, and one he opened stays in History",
             [stoodAs({}), stoodAs({ kind: "diff" }),
                 stoodAs({ kind: "file", target: "/room/a.md" }), stoodAs({ asks: true }),
                 stoodAs({ kind: "page", target: `${site}/disk/` }),
                 stoodAs({ kind: "file", copy: copyOf({}) }),
                 stoodAs({ choices: [{ value: "yes", label: "Yes" }] }),
-                stoodAs({ words: true }), stoodAs({ state: "resolved" })],
-            [[0, 0], [0, 0], [0, 0], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0], [0, 1]]);
+                stoodAs({ words: true }), past.history.length],
+            [[0, 0], [0, 0], [0, 0], [1, 0], [1, 0], [1, 0], [1, 0], [1, 0], 1]);
         // A want's look that its session's presence says too: read, both leave.
         const aWant = (title, address) => ({ title: title, want: { address: address } });
         const newsTwin = listed([seat("2AF2DH", [said({ id: "news", kind: "terminal",
