@@ -112,9 +112,9 @@ pub const OVER_MEMORY_PRESSURE: f64 = 10.0;
 /// The most a machine with room may stall, 0 to 1.
 pub const ROOM_STALL: f64 = 0.25;
 
-/// The most of its processors a machine with room may spend, 0 to 1: a
-/// quarter of its cores free.
-pub const ROOM_PROCESSOR: f64 = 0.75;
+/// The most of its processors a machine with room may spend, 0 to 1,
+/// and of their cores the machines that cost money may ([`pack`]).
+pub const ROOM_PROCESSOR: f64 = 0.5;
 
 /// The most memory a machine with room may use, 0 to 1.
 pub const ROOM_MEMORY: f64 = 0.8;
