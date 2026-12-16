@@ -1,7 +1,21 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	symlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	countingMarker,
+	idleDayPath,
+} from "../../extensions/observability-workflow/idle-day.ts";
 import {
 	countHere,
 	formatIdleCells,
@@ -11,12 +25,14 @@ import {
 	DAY_MOST_BYTES,
 	type DaySums,
 	daySums,
+	daySumsAt,
 	daySumsFrom,
-	daysLines,
+	daysLine,
 	isDaySums,
 	readDays,
 	SAMPLES_MOST,
 	sumDays,
+	writeSums,
 } from "../../scripts/idle-cells-day.ts";
 import {
 	call,
@@ -38,7 +54,10 @@ function woken(clock: string): string[] {
 	];
 }
 
-/** A machine's day: a start, two wakes from a park and one by a job, no run calling a tool. */
+/**
+ * A machine's day: a start, two wakes from a park, one by context
+ * alone that only set a wait again, and one by a job; the last cold.
+ */
 function kestrelsDay() {
 	return idleCells({
 		day: DAY,
@@ -53,11 +72,15 @@ function kestrelsDay() {
 					call("10:00:20", { cost: 0.25 }),
 					...woken("12:00:00"),
 					call("12:00:30", { cost: 0.75 }),
+					delivered("14:00:00", [{ intent: "fyi", to: ["#harbour"] }]),
+					call("14:00:05", { cost: 0.5, tools: [{ name: "standing" }] }),
+					call("14:00:10", { cost: 1.5 }),
 					said("16:00:00", JOB),
-					call("16:00:01"),
+					call("16:00:01", { read: 0, write: 100_000, cost: 2 }),
 				]),
 			],
 		]),
+		logsUnread: 2,
 		live: [],
 	});
 }
@@ -79,36 +102,54 @@ function ospreysDay(over: Partial<DaySums> = {}): DaySums {
 		waited: { wakes: 0, cost: 0 },
 		notMeant: { wakes: 1, cost: 0.25 },
 		parked: { wakes: 1, cost: 0.1, actMs: [10_500], first: [0.1] },
+		logsUnread: 0,
 		...over,
 	};
 }
 
 describe("a machine's day of idle cells as sums", () => {
-	it("says the day in numbers, with each parked wake's time and first cost", () => {
-		const sums = daySums(kestrelsDay());
-		expect(sums).toMatchObject({
+	it("says each sum as the count it comes from says it", () => {
+		const count = kestrelsDay();
+		const s = count.sums;
+		expect(daySums(count)).toEqual({
 			schema: "idle-day.v1",
 			day: DAY,
 			machine: "kestrel",
+			at: count.at,
 			cells: 1,
-			wakes: 4,
-			nothing: { wakes: 4 },
+			restHours: Number(s.idleHours.toFixed(2)),
+			heldHours: Number((s.idleHours - s.parkedHours).toFixed(2)),
+			cost: 5.1,
+			wakes: 5,
+			cold: { wakes: 1, cost: 2 },
+			nothing: { wakes: 4, cost: 3.1 },
+			waited: { wakes: 1, cost: 2 },
+			notMeant: { wakes: 1, cost: 2 },
 			parked: {
 				wakes: 2,
 				cost: 1,
 				actMs: [20_500, 30_500],
 				first: [0.25, 0.75],
 			},
+			logsUnread: 2,
 		});
-		expect(isDaySums(sums), "what it writes is what it reads").toBe(true);
+		expect(
+			[s.idleHours > s.parkedHours, s.parkedHours > 0],
+			"the day held both rest with a process and rest parked",
+		).toEqual([true, true]);
+	});
+
+	it("writes what it reads, in less than a file may hold", () => {
+		const sums = daySums(kestrelsDay());
+		expect(daySumsFrom(JSON.stringify(sums))).toEqual(sums);
 		expect(JSON.stringify(sums).length).toBeLessThan(DAY_MOST_BYTES);
 	});
 
 	it("carries no session, address or path of the machine", () => {
-		const said = JSON.stringify(daySums(kestrelsDay()));
-		expect(said).not.toContain("awake");
-		expect(said).not.toContain("TERN");
-		expect(said).not.toContain("/");
+		const text = JSON.stringify(daySums(kestrelsDay()));
+		expect(text).not.toContain("awake");
+		expect(text).not.toContain("TERN");
+		expect(text).not.toContain("/");
 	});
 
 	it("thins the times it carries evenly where there were more than it holds", () => {
@@ -124,9 +165,10 @@ describe("a machine's day of idle cells as sums", () => {
 					"awake",
 					counted([
 						call("00:30:00"),
+						// Each takes a second longer than the last, from ten.
 						...Array.from({ length: 100 }, (_, nth) => [
 							...woken(`${minute(nth)}:00`),
-							call(`${minute(nth)}:${10 + (nth % 40)}`),
+							call(`${minute(nth)}:${10 + Math.floor(nth / 2.5)}`),
 						]).flat(),
 					]),
 				],
@@ -138,6 +180,11 @@ describe("a machine's day of idle cells as sums", () => {
 		expect([actMs[0], actMs.at(-1)], "the least and the most are kept").toEqual(
 			[10_500, 49_500],
 		);
+		const steps = actMs.slice(1).map((ms, nth) => ms - (actMs[nth] ?? 0));
+		expect(
+			[Math.min(...steps), Math.max(...steps)],
+			"no stretch of them is skipped: each step is one or two seconds",
+		).toEqual([1000, 2000]);
 	});
 
 	it.each([
@@ -146,11 +193,20 @@ describe("a machine's day of idle cells as sums", () => {
 		["a machine's name no node takes", { machine: "a b/../c" }],
 		["a time that is none", { at: "soon" }],
 		["a count below zero", { wakes: -1 }],
+		["half a wake", { wakes: 9.5 }],
 		["a sum that is no number", { cost: "12" }],
+		["a cost past any day's", { cost: 1e300 }],
+		["more cells than a machine holds", { cells: 1e9 }],
+		["more hours at rest than its cells had in the day", { restHours: 73 }],
+		["more hours holding a process than at rest", { heldHours: 41 }],
+		["more cold wakes than wakes", { cold: { wakes: 10, cost: 4 } }],
+		["a tally costing more than the day", { nothing: { wakes: 1, cost: 13 } }],
 		["a tally with a field missing", { cold: { wakes: 2 } }],
+		["no word of logs left unread", { logsUnread: undefined }],
 		[
 			"more times than a day carries",
 			{
+				wakes: 40,
 				parked: {
 					wakes: 40,
 					cost: 1,
@@ -158,6 +214,14 @@ describe("a machine's day of idle cells as sums", () => {
 					first: [],
 				},
 			},
+		],
+		[
+			"more times than it had wakes from a park",
+			{ parked: { wakes: 1, cost: 0.1, actMs: [1, 2], first: [] } },
+		],
+		[
+			"a time longer than a week",
+			{ parked: { wakes: 1, cost: 0.1, actMs: [8 * 86_400_000], first: [] } },
 		],
 		[
 			"a time that is words",
@@ -182,9 +246,10 @@ describe("several machines' days as one", () => {
 		expect(sum).toMatchObject({
 			machines: ["kestrel", "osprey"],
 			cells: 4,
-			wakes: 13,
-			cold: { wakes: 2, cost: 4 },
-			nothing: { wakes: 5 },
+			wakes: 14,
+			cold: { wakes: 3, cost: 6 },
+			nothing: { wakes: 5, cost: 3.6 },
+			logsUnread: 2,
 			parked: { wakes: 3, meant: 3, actMedianMs: 20_500, firstMedian: 0.25 },
 		});
 	});
@@ -200,20 +265,26 @@ describe("several machines' days as one", () => {
 	});
 
 	it("says them as one line that names how many machines and which", () => {
-		const [line, ...more] = daysLines(
+		const line = daysLine(
 			DAY,
 			sumDays(DAY, [daySums(kestrelsDay()), ospreysDay()]),
 		);
-		expect(more).toEqual([]);
 		expect(line).toMatch(
-			/^- \*\*Across the machines that said their 2026-11-12:\*\* 2 of them, 4 cells, /,
+			/^- \*\*Across the other machines that said their 2026-11-12:\*\* 2 of them, 4 cells, /,
 		);
-		expect(line).toContain("13 wakes: 2 cold for $4.00;");
+		expect(line).toContain("14 wakes: 3 cold for $6.00;");
 		expect(line).toContain(
 			"those 3 took a median of 20.5 seconds to the cell's first act, the first call a median of $0.25",
 		);
-		expect(line).toContain("The machines: kestrel, osprey.");
-		expect(daysLines(DAY, undefined), "none gathered, no line").toEqual([]);
+		expect(line).toContain(
+			"The machines: kestrel, osprey. They left 2 logs unread, so the sum is short of those.",
+		);
+	});
+
+	it("says so where no machine has said the day", () => {
+		expect(daysLine(DAY, undefined)).toBe(
+			"- **Across the other machines that said their 2026-11-12:** none has said it here yet.",
+		);
 	});
 });
 
@@ -227,9 +298,11 @@ describe("the days gathered from other machines", () => {
 	});
 
 	/** Keep `text` as `machine`'s sums of the day, as the gatherer files them. */
-	function gathered(machine: string, text: string, day = DAY): void {
+	function gathered(machine: string, text: string, day = DAY): string {
 		mkdirSync(join(root, machine), { recursive: true });
-		writeFileSync(join(root, machine, `${day}.idle.json`), text);
+		const path = join(root, machine, `${day}.idle.json`);
+		writeFileSync(path, text);
+		return path;
 	}
 
 	it("are read a folder a machine, each as its folder's machine", () => {
@@ -250,6 +323,17 @@ describe("the days gathered from other machines", () => {
 		expect(readDays(DAY, root)).toEqual([]);
 	});
 
+	it("leave out a folder no machine is named as, and a file that is a link or a folder", () => {
+		gathered("a machine", JSON.stringify(ospreysDay()));
+		const real = gathered("osprey", JSON.stringify(ospreysDay()), "kept");
+		mkdirSync(join(root, "skiff"));
+		symlinkSync(real, join(root, "skiff", `${DAY}.idle.json`));
+		mkdirSync(join(root, "tern", `${DAY}.idle.json`), { recursive: true });
+		writeFileSync(join(root, "stray"), "no folder");
+		expect(daySumsAt(real), "the file itself reads").toEqual(ospreysDay());
+		expect(readDays(DAY, root)).toEqual([]);
+	});
+
 	it("are none where no such folder stands, and the count then says no line", async () => {
 		expect(readDays(DAY, join(root, "none"))).toBeUndefined();
 		const count = await countHere(
@@ -259,24 +343,120 @@ describe("the days gathered from other machines", () => {
 			() => undefined,
 		);
 		expect(count.days).toBeUndefined();
-		expect(formatIdleCells(count)).not.toContain("Across the machines");
+		expect(formatIdleCells(count)).not.toContain("Across the other machines");
 	});
 
-	it("are summed with this machine's own day by the count, its own counted here", async () => {
-		const day = "2099-01-01";
+	it("are summed by the count for its day and the day before, this machine's own left out", async () => {
+		const asked: string[] = [];
 		const count = await countHere(
-			day,
-			Date.parse("2099-01-02T00:00:00.000Z"),
+			"2099-01-02",
+			Date.parse("2099-01-03T00:00:00.000Z"),
 			() => [],
-			() => [
-				ospreysDay({ day }),
-				ospreysDay({ day, machine: hostname(), wakes: 500 }),
-			],
+			(day) => {
+				asked.push(day);
+				return day === "2099-01-02"
+					? [ospreysDay({ day, machine: hostname(), wakes: 500 })]
+					: [
+							ospreysDay({ day }),
+							ospreysDay({ day, machine: hostname(), wakes: 500 }),
+						];
+			},
 		);
-		expect(count.days?.machines).toEqual([hostname(), "osprey"].sort());
-		expect(count.days?.wakes, "its own gathered day is not added").toBe(9);
-		expect(formatIdleCells(count)).toContain(
-			`- **Across the machines that said their ${day}:** 2 of them`,
+		expect(asked).toEqual(["2099-01-02", "2099-01-01"]);
+		expect(
+			count.days?.map(({ day, sum }) => [day, sum?.machines, sum?.wakes]),
+			"its own gathered day is in neither, so the first has none",
+		).toEqual([
+			["2099-01-02", undefined, undefined],
+			["2099-01-01", ["osprey"], 9],
+		]);
+		const report = formatIdleCells(count);
+		expect(report).toContain(
+			"- **Across the other machines that said their 2099-01-02:** none has said it here yet.",
+		);
+		expect(report).toContain(
+			"- **Across the other machines that said their 2099-01-01:** 1 of them",
 		);
 	});
+});
+
+describe("the count run to write a day's sums", () => {
+	let home: string;
+	beforeEach(() => {
+		home = mkdtempSync(join(tmpdir(), "idle-sums-"));
+	});
+	afterEach(() => {
+		rmSync(home, { recursive: true, force: true });
+	});
+
+	it("writes them whole where the machine keeps them, and takes its claim away", () => {
+		const folder = join(home, "idle-day");
+		mkdirSync(folder);
+		const path = idleDayPath(DAY, folder);
+		writeFileSync(countingMarker(path), "1\n");
+
+		expect(writeSums(kestrelsDay(), folder)).toBe(path);
+
+		expect(daySumsAt(path)).toEqual(daySums(kestrelsDay()));
+		expect(existsSync(countingMarker(path)), "its claim is gone").toBe(false);
+	});
+
+	/** Run the script as a session starts it, on a machine with no logs. */
+	function run(day: string): { status: number; out: string } {
+		const script = fileURLToPath(
+			new URL("../../scripts/idle-cells.ts", import.meta.url),
+		);
+		try {
+			const out = execFileSync(
+				process.execPath,
+				[
+					"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+					script,
+					"--day",
+					day,
+					"--sums",
+				],
+				{
+					env: {
+						...process.env,
+						XDG_STATE_HOME: join(home, "state"),
+						PI_CODING_AGENT_DIR: join(home, "agent"),
+					},
+					encoding: "utf8",
+					stdio: ["ignore", "pipe", "pipe"],
+				},
+			);
+			return { status: 0, out };
+		} catch (error) {
+			const failed = error as { status?: number; stderr?: string };
+			return { status: failed.status ?? -1, out: failed.stderr ?? "" };
+		}
+	}
+
+	it("counts a closed day and writes a file home would keep", () => {
+		const ran = run(DAY);
+		expect(ran.out).toMatch(/^Wrote the sums of 2026-11-12 to /);
+		const path = ran.out.trim().replace(/^.* to (.*)\.$/, "$1");
+		expect(path, "under the state home it was told").toMatch(
+			new RegExp(`^${join(home, "state")}/.*/idle-day/${DAY}\\.json$`),
+		);
+		const text = readFileSync(path, "utf8");
+		expect(daySumsFrom(text)).toMatchObject({
+			schema: "idle-day.v1",
+			day: DAY,
+			machine: hostname(),
+			cells: 0,
+			wakes: 0,
+		});
+	}, 30_000);
+
+	it("refuses a day that hasn't closed, before it counts", () => {
+		const today = new Date().toISOString().slice(0, 10);
+		const ran = run(today);
+		expect([ran.status, ran.out.trim()]).toEqual([
+			2,
+			`${today} hasn't closed, so its sums aren't written.`,
+		]);
+		expect(existsSync(join(home, "state")), "nothing was written").toBe(false);
+	}, 30_000);
 });

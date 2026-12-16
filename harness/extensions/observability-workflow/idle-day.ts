@@ -9,26 +9,43 @@
  * the one somebody ran the count on by hand.
  *
  * A cell kept to run the count on each machine is one more cell to
- * keep. So the sessions already there do it: the first to end a run
- * after a UTC day has closed, on a machine where that day isn't
- * counted, starts the count for it once, apart from itself, and the
- * count writes the day's sums to one file (`idle-day/<day>.json` in
- * this package's state), from where a machine's day is taken home. A
- * file being counted is claimed by a marker beside it, so two
- * sessions ending together start one count; a marker left by a count
- * that died is taken over once it is half an hour old.
+ * keep. So the sessions already there do it: a session that ends a
+ * run where a closed UTC day of the last seven isn't counted starts
+ * the count for the newest such day, apart from itself, and the count
+ * writes the day's sums to one file (`idle-day/<day>.json` in this
+ * package's state), from where a machine's day is taken home. Seven,
+ * since that is how far back home asks a machine for its days: a
+ * machine quiet for a day, or stopped and started again, still says
+ * the days it slept through.
  *
- * A machine where no session ends a run after a day closed counts
- * that day when one next does, and at home nothing here runs: the
- * timer counts there.
+ * A day being counted is claimed by a marker beside its file, so two
+ * sessions ending together start one count. A marker half an hour old
+ * was left by a count that died, and is taken over by one session
+ * alone; after three starts a day is given up, since a count that
+ * fails three times fails the same way a fourth. What a count prints
+ * is kept beside the day (`<day>.log`), so one that failed says why.
+ *
+ * At home nothing here runs: the timer counts there.
  */
 
 import { spawn } from "node:child_process";
-import { closeSync, mkdirSync, openSync, rmSync, statSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+	closeSync,
+	mkdirSync,
+	openSync,
+	readFileSync,
+	renameSync,
+	rmSync,
+	statSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { stateDir } from "../../lib/internal/paths.ts";
+import { CALL_VARIABLE } from "../../lib/internal/shell/reap.ts";
 import { workerSocket } from "../../lib/mesh/worker-socket.ts";
 
 const DAY_MS = 86_400_000;
@@ -45,6 +62,12 @@ export const DAY_SETTLES_MS = 10 * 60_000;
  * this old belongs to a count that died.
  */
 export const COUNTING_STALE_MS = 30 * 60_000;
+
+/** How many closed days back a machine counts, as home asks for them. */
+export const DAYS_BACK = 7;
+
+/** How often a day's count is started before the day is given up. */
+export const COUNT_STARTS_MOST = 3;
 
 /** Where a machine keeps the sums of its `day`, a UTC date. */
 export function idleDayPath(
@@ -65,41 +88,73 @@ function writtenAt(path: string): number | undefined {
 	}
 }
 
-/**
- * The UTC day before `now`, where it has settled and `folder` holds
- * no sums of it; nothing where it is counted or too fresh to be.
- */
-export function dayToCount(now: number, folder: string): string | undefined {
-	const today = Math.floor(now / DAY_MS) * DAY_MS;
-	if (now - today < DAY_SETTLES_MS) return undefined;
-	const day = new Date(today - DAY_MS).toISOString().slice(0, 10);
-	return writtenAt(idleDayPath(day, folder)) === undefined ? day : undefined;
-}
-
 /** The marker that says the sums at `path` are being counted. */
 export function countingMarker(path: string): string {
 	return `${path}.counting`;
 }
 
+/** Where what the count of the sums at `path` printed is kept. */
+export function countLog(path: string): string {
+	return path.replace(/\.json$/, ".log");
+}
+
+/** How often the count a marker claims was started; none where it can't be read. */
+function startsSaid(marker: string): number {
+	try {
+		const starts = Number(readFileSync(marker, "utf8").trim());
+		return Number.isInteger(starts) && starts > 0 ? starts : 0;
+	} catch {
+		// No marker, or one that can't be read: no start is known of.
+		return 0;
+	}
+}
+
+/**
+ * The newest closed UTC day of the last {@link DAYS_BACK} before
+ * `now` that `folder` holds no sums of and that isn't given up, or
+ * nothing where each is counted. The day before `now` is left until
+ * it has settled.
+ */
+export function dayToCount(now: number, folder: string): string | undefined {
+	const today = Math.floor(now / DAY_MS) * DAY_MS;
+	const settled = now - today >= DAY_SETTLES_MS;
+	for (let back = settled ? 1 : 2; back <= DAYS_BACK; back += 1) {
+		const day = new Date(today - back * DAY_MS).toISOString().slice(0, 10);
+		const path = idleDayPath(day, folder);
+		if (writtenAt(path) !== undefined) continue;
+		if (startsSaid(countingMarker(path)) >= COUNT_STARTS_MOST) continue;
+		return day;
+	}
+	return undefined;
+}
+
 /**
  * Claim the count of the sums at `path`: true where this call made
  * the marker, or took over one a dead count left; false where a
- * count is under way or the marker can't be made.
+ * count is under way, another session took the marker over first or
+ * it can't be made. The marker says how often the count was started
+ * and is dated `now`, the clock the claim was asked by.
  */
 export function claimCount(path: string, now: number): boolean {
 	const marker = countingMarker(path);
 	const left = writtenAt(marker);
-	if (left !== undefined) {
-		if (now - left < COUNTING_STALE_MS) return false;
-		rmSync(marker, { force: true });
-	}
+	const starts = startsSaid(marker);
 	try {
+		if (left !== undefined) {
+			if (now - left < COUNTING_STALE_MS) return false;
+			// A rename takes it for one session alone: a second that saw it
+			// stale finds nothing to rename, and claims nothing.
+			const taken = `${marker}.${randomUUID()}`;
+			renameSync(marker, taken);
+			rmSync(taken, { force: true });
+		}
 		mkdirSync(dirname(path), { recursive: true });
-		closeSync(openSync(marker, "wx"));
+		writeFileSync(marker, `${starts + 1}\n`, { flag: "wx" });
+		utimesSync(marker, now / 1000, now / 1000);
 		return true;
 	} catch {
-		// Another session made it first, or the folder can't be written:
-		// this one counts nothing, and the next run's end asks again.
+		// Another session made or took it first, or the folder can't be
+		// written: this one counts nothing, and the next run's end asks.
 		return false;
 	}
 }
@@ -109,22 +164,34 @@ const SCRIPT = fileURLToPath(
 	new URL("../../scripts/idle-cells.ts", import.meta.url),
 );
 
-/** Start the count of `day` apart from this session, and leave it. */
-function startCount(day: string): void {
-	const count = spawn(
-		process.execPath,
-		[
-			"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
-			SCRIPT,
-			"--day",
-			day,
-			"--sums",
-		],
-		{ detached: true, stdio: "ignore" },
-	);
-	// A count that can't start leaves its marker, which goes stale.
-	count.on("error", () => undefined);
-	count.unref();
+/**
+ * Start the count of `day` apart from this session, and leave it:
+ * `script` run by this very node, what it prints kept in `log`.
+ */
+export function startCount(
+	day: string,
+	log: string = countLog(idleDayPath(day)),
+	script: string = SCRIPT,
+): void {
+	const out = openSync(log, "a");
+	try {
+		const count = spawn(
+			process.execPath,
+			[
+				"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+				script,
+				"--day",
+				day,
+				"--sums",
+			],
+			{ detached: true, stdio: ["ignore", out, out] },
+		);
+		// A count that can't start leaves its marker, which goes stale.
+		count.on("error", () => undefined);
+		count.unref();
+	} finally {
+		closeSync(out);
+	}
 }
 
 /** What the count's start is made of, so a case can stand in for each. */
@@ -132,16 +199,19 @@ export interface CountsItsDay {
 	readonly env?: NodeJS.ProcessEnv;
 	readonly now?: () => number;
 	readonly folder?: string;
-	readonly start?: (day: string) => void;
+	readonly start?: (day: string, log: string) => void;
 }
 
 /**
- * Have this session, on a worker machine, start the count of the day
- * before as a run of its own ends, where nothing has counted it.
+ * Have this session, on a worker machine, start the count of a closed
+ * day nothing has counted as a run of its own ends, one day each.
+ * Never a pi that a session's command started: it is told the worker
+ * socket too, and ends with its command, and its count with it,
+ * leaving a claim nothing counts under for half an hour.
  */
 export function countsItsDay(pi: ExtensionAPI, made: CountsItsDay = {}): void {
 	const env = made.env ?? process.env;
-	if (workerSocket(env) === undefined) return;
+	if (workerSocket(env) === undefined || env[CALL_VARIABLE]) return;
 	const now = made.now ?? Date.now;
 	const folder = made.folder ?? stateDir("idle-day");
 	const start = made.start ?? startCount;
@@ -149,7 +219,8 @@ export function countsItsDay(pi: ExtensionAPI, made: CountsItsDay = {}): void {
 		try {
 			const day = dayToCount(now(), folder);
 			if (day === undefined) return;
-			if (claimCount(idleDayPath(day, folder), now())) start(day);
+			const path = idleDayPath(day, folder);
+			if (claimCount(path, now())) start(day, countLog(path));
 		} catch {
 			// A count is never worth a run's end: the next one asks again.
 		}

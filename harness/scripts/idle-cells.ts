@@ -23,21 +23,14 @@
 import {
 	createReadStream,
 	type Dirent,
-	mkdirSync,
 	readdirSync,
 	readFileSync,
-	renameSync,
-	rmSync,
 	statSync,
 	writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline";
-import {
-	countingMarker,
-	idleDayPath,
-} from "../extensions/observability-workflow/idle-day.ts";
 import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
@@ -52,11 +45,11 @@ import {
 } from "./idle-cells-cache.ts";
 import {
 	type DaySums,
-	type DaysSum,
-	daySums,
-	daysLines,
+	daysLine,
+	type MachinesDay,
 	readDays,
 	sumDays,
+	sumsRun,
 } from "./idle-cells-day.ts";
 import {
 	CACHE_WINDOW_MS,
@@ -187,10 +180,12 @@ export interface IdleCells {
 	 */
 	readonly realms?: readonly RealmRead[];
 	/**
-	 * This machine's day and each other's that was gathered here, as
-	 * one; missing where no machine's day is gathered, as on a worker.
+	 * The other machines' days that were gathered here, summed for the
+	 * day counted and for the day before it, each with nothing where
+	 * no machine has said that day; missing where no machine's day is
+	 * gathered at all, as on a worker machine.
 	 */
-	readonly days?: DaysSum;
+	readonly days?: readonly MachinesDay[];
 	/** Logs written since the day began that couldn't be read. */
 	readonly logsUnread: number;
 	readonly knownWrong: readonly string[];
@@ -425,7 +420,7 @@ export function formatIdleCells(count: IdleCells): string {
 		`- **Wakes not meant for the cell:** ${s.notMeant.wakes}, begun by a mesh message that was context only, sent to more than it and answering nothing, for ${dollars(s.notMeant.cost)}.`,
 		suspendedLine(s.suspended),
 		...cacheLines(s.afterRestart, s.shortKept),
-		...daysLines(count.day, count.days),
+		...(count.days ?? []).map(({ day, sum }) => daysLine(day, sum)),
 		"",
 		"| Woken by | Wakes | Their runs cost |",
 		"|---|---|---|",
@@ -692,25 +687,20 @@ export async function countHere(
 			memoryHeld,
 		),
 	});
-	const far = gathered(day);
-	if (far === undefined) return count;
-	// Its own day is counted here and now, whatever was gathered of it.
-	const others = far.filter((one) => one.machine !== machine);
-	return { ...count, days: sumDays(day, [daySums(count), ...others]) };
-}
-
-/**
- * Write the sums of a count's day where this machine keeps them,
- * whole or not at all, and take away the marker that claimed them.
- */
-function writeSums(count: IdleCells): string {
-	const path = idleDayPath(count.day);
-	const made = `${path}.${process.pid}`;
-	mkdirSync(dirname(path), { recursive: true });
-	writeFileSync(made, `${JSON.stringify(daySums(count))}\n`);
-	renameSync(made, path);
-	rmSync(countingMarker(path), { force: true });
-	return path;
+	// The day counted, which machines at rest since it closed haven't
+	// said yet, and the day before it, which by now they have.
+	const before = new Date(Date.parse(`${day}T00:00:00.000Z`) - DAY_MS)
+		.toISOString()
+		.slice(0, 10);
+	const days: MachinesDay[] = [];
+	for (const one of [day, before]) {
+		const far = gathered(one);
+		if (far === undefined) return count;
+		// Its own day is the count above, whatever was gathered of it.
+		const others = far.filter((sums) => sums.machine !== machine);
+		days.push({ day: one, sum: sumDays(one, others) });
+	}
+	return { ...count, days };
 }
 
 const USAGE =
@@ -742,17 +732,19 @@ async function main(): Promise<void> {
 		console.error(USAGE);
 		process.exit(2);
 	}
-	const count = await countHere(day, now);
 	if (args.includes("--sums")) {
-		// A day's sums are taken home once and never asked for again, so
-		// none is written of a day that hasn't closed.
-		if (Date.parse(`${day}T00:00:00.000Z`) + DAY_MS > now) {
-			console.error(`${day} hasn't closed, so its sums aren't written.`);
-			process.exit(2);
-		}
-		console.log(`Wrote the sums of ${day} to ${writeSums(count)}.`);
+		// The sums hold nothing of a realm or of other machines' days.
+		const own = () =>
+			countHere(
+				day,
+				now,
+				() => [],
+				() => undefined,
+			);
+		process.exitCode = await sumsRun(day, now, own);
 		return;
 	}
+	const count = await countHere(day, now);
 	const said = args.includes("--json")
 		? `${JSON.stringify(count)}\n`
 		: formatIdleCells(count);
