@@ -305,9 +305,10 @@ QtObject {
             [once.map(rows => rows.length), made.length,
                 twice.map((rows, at) => rows.every((row, nth) => row === once[at][nth]))],
             [[3, 2], 22, [true, true]]);
-        Expect.same("From a Link stands alone; In's acts and the cloud's each say a word",
-            [Wheres.alike("link"), Wheres.alike("in"), Wheres.alike("cloud")],
-            ["", "start-new-work:in", "start-new-work:cloud"]);
+        Expect.same("From a Link and With No Repository each stand alone; In's acts and the "
+            + "cloud's each say a word",
+            ["link", "words", "in", "cloud"].map(id => Wheres.alike(id)),
+            ["", "", "start-new-work:in", "start-new-work:cloud"]);
         // The view's own source, which the check copies beside this file: no check
         // makes Agents' view with a node's places behind it short of a VM, so its
         // rows are read to be made through both, each kind in a keeper of its own,

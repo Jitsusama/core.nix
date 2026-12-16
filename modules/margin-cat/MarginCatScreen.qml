@@ -706,6 +706,10 @@ PanelWindow {
         function onViewDragged(drag) {
             window.dragTold(drag);
         }
+
+        function onSwitchDragged(drag) {
+            window.liftTold(drag);
+        }
     }
     // A view under his fingers (Joel, 2026-12-14: "when i use my touchpad to
     // move my window over and haven't committed to it yet, the cat stays
@@ -781,6 +785,81 @@ PanelWindow {
                 window.undrag();
             }
         }
+    }
+    // Workspaces under his fingers (MarginCatCarried.js's liftHeard): all
+    // of a workspace goes up or down with it, so whatever the cat stands
+    // on, it and all that plays or lies beside it are drawn as far down
+    // from its place as niri says the workspace in front is from its
+    // rest. Let go, that springs to nought from where it was and as fast,
+    // on niri's spring, and the move niri's word of the next workspace
+    // sets off runs from rest on the same spring, so the two add to the
+    // one slide niri draws. What's kept of it, how far down it's drawn
+    // now in logical pixels, and whether it's drawn afresh each frame.
+    property var liftKept: Carried.undragged()
+    property real lifted: 0
+    property bool liftRuns: false
+    function liftSet(frame: var): void {
+        liftKept = frame.kept;
+        lifted = frame.by;
+        liftRuns = frame.runs;
+    }
+    // niri's word of a screen's workspaces dragged. Never in the overview,
+    // where it's away; and under the launcher's card, where nothing draws
+    // a frame beside his keys, it's put where niri said as each word comes.
+    function liftTold(drag: var): void {
+        if (space === null || (drag.held && Niri.overview))
+            return;
+        const now = Date.now();
+        const kept = Carried.liftHeard(liftKept, drag, space.id,
+            { now, behind: MarginCat.behind(frameMs, "slide") });
+        if (kept === null)
+            return;
+        liftSet(stilled && !byHand ? Carried.dragPut(kept)
+            : Carried.dragFrame(kept, now, spring, slideMs));
+        say();
+    }
+    FrameAnimation {
+        running: window.liftRuns
+        onTriggered: window.liftSet(Carried.dragFrame(window.liftKept, Date.now(),
+            window.spring, window.slideMs))
+    }
+    // What lay or stood beside it as a move to another workspace set off
+    // rides off with the workspace it left (Joel, 2026-12-16: "same with
+    // the dog & mail &etc"): its yarn, the puppy and what lies on its
+    // ledge stay as they were, drawn as far down as niri's slide has
+    // carried that workspace (Stacked.leftBy), where a fade had left them
+    // standing on the glass as its window went. The slide done, they're
+    // out of sight and are dropped. Whether one rides off now, how far
+    // down it's drawn, and whether the ground under the ledge slides, by
+    // a move or under his fingers, which the ledge holds its row still for.
+    property bool ridesOff: false
+    property real rodeOff: 0
+    readonly property bool sliding: ridesOff || liftKept.phase !== "rests"
+    onMovingChanged: {
+        if (moving === null)
+            rodeAway();
+    }
+    // What rides off drawn where the slide has it `t` ms into the move.
+    function rodeTo(t: real): void {
+        if (!ridesOff)
+            return;
+        const off = Stacked.leftBy(moving, t, { spring: Theme.motion.spring,
+            slowdown: Theme.motion.slowdown, height: modelData.height, ratio });
+        if (off === null)
+            rodeAway();
+        else
+            rodeOff = off;
+    }
+    function rodeAway(): void {
+        if (!ridesOff)
+            return;
+        for (const fade of [puppyFades, yarnFades, yarnWasFades])
+            fade.stop();
+        puppyAt = yarnAt = yarnWas = null;
+        puppyLeft = yarnLeft = yarnWasLeft = 1;
+        yarnKept = false;
+        rodeOff = 0;
+        ridesOff = false;
     }
     readonly property var spring: Object.assign({}, Theme.motion.spring,
         { slowdown: Theme.motion.slowdown })
@@ -1049,6 +1128,9 @@ PanelWindow {
     // once niri says the new workspace's column (steer).
     function moveTo(way: int): void {
         landedOn = null;
+        // Before its play is halted, which would fade what rides off.
+        rodeAway();
+        ridesOff = true;
         halt();
         // A close is owned only by the walks it set going.
         closedOn = null;
@@ -1065,6 +1147,8 @@ PanelWindow {
         begunAt = window.FramePresentation.framesBegun;
         byHand = false;
         goes(mover);
+        if (Launched.up)
+            rodeAway();
     }
 
     // A move's plan from `from` to its seat `to` over the new workspace's
@@ -1173,8 +1257,10 @@ PanelWindow {
         spaceWas = space;
         if (was === null || space === null || was.id === space.id)
             return;
-        // A view dragged was the workspace's it left.
+        // A view dragged was the workspace's it left, and workspaces still
+        // held as niri says the next in front were let go onto it.
         undrag();
+        liftTold(Carried.liftLetGo(liftKept));
         const way = Math.sign(space.idx - was.idx);
         const kept = place === null ? "nowhere" : way === 0 ? "level"
             : window.scene.asleep ? "asleep" : Niri.overview ? "overview"
@@ -1727,6 +1813,8 @@ PanelWindow {
     readonly property bool yarnLies: yarnKept && yarnAt !== null && !yarnFades.running
     onYarnLiesChanged: say()
     onGoingChanged: {
+        if (ridesOff)
+            return;
         if (puppyAt !== null && !puppyFades.running && going?.kind !== "puppy")
             goes(puppyFades);
         if (yarnAt === null || yarnFades.running)
@@ -1879,6 +1967,11 @@ PanelWindow {
                 undrag();
             }
         }
+        if (stilled && !byHand && liftRuns)
+            liftSet(Carried.dragPut(liftKept));
+        // No frame of the slide is asked under the card: they go at once.
+        if (stilled && !byHand)
+            rodeAway();
         if (stilled && puppyFades.running && !byHand)
             goes(puppyFades);
         // The puppy's fade is never held: it went at once above.
@@ -2006,6 +2099,7 @@ PanelWindow {
         id: mover
         onTriggered: {
             const t = mover.elapsedTime * 1000;
+            window.rodeTo(t);
             const now = Paths.frame(window.moving, t);
             // A hold with no seat yet holds on a moment for one niri
             // says late (Paths.holdsOn), where it is, rather than going
@@ -2067,6 +2161,7 @@ PanelWindow {
         // window's view.
         transform: Translate {
             x: window.snapped(window.aside)
+            y: window.snapped(window.lifted + window.rodeOff)
         }
         pixel: window.pixel
         ratio: window.ratio
@@ -2096,7 +2191,8 @@ PanelWindow {
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,
-            riding: window.carry !== null
+            riding: window.carry !== null,
+            sliding: window.sliding
         })
         carded: window.stilled
         visited: window.puppyAt !== null
@@ -2272,8 +2368,9 @@ PanelWindow {
             y: place.y,
             // Where it's drawn, behind its place as a scroll carries it.
             // and aside of it as far as a gesture drags its window's view.
-            drawn: { x: place.x + lag.x + aside, y: place.y + lag.y },
+            drawn: { x: place.x + lag.x + aside, y: place.y + lag.y + lifted },
             aside,
+            lifted,
             size: window.size,
             air: window.air,
             // A cell of its ways, in logical pixels, which its air is only where the gap has room.
@@ -2430,14 +2527,14 @@ PanelWindow {
         // drawing leaves clear there, and a leap in a gap no deeper than
         // it is tall still rises (Joel, 2026-12-14: "the cat's jump looks
         // very low").
-        y: !window.place ? 0
+        y: window.snapped(window.lifted) + (!window.place ? 0
             : window.moving !== null
             ? Math.round(window.place.y * window.ratio) / window.ratio
             : Math.round(MarginCat.drawnDown(window.place.y + window.lag.y,
                 window.height - window.size,
                 MarginCat.over(window.handed ? "" : window.pose || window.scene.posed,
                     window.drawn, window.stepped?.clears === true),
-                window.pixel) * window.ratio) / window.ratio
+                window.pixel) * window.ratio) / window.ratio)
         width: window.size
         height: window.size
 
@@ -2533,9 +2630,12 @@ PanelWindow {
         width: at ? window.snapped(at.within.right) - window.snapped(at.within.left) : 0
         height: parent.height
         clip: true
-        // With its room, as far aside as a gesture drags the cat's window.
+        // With its room, as far aside as a gesture drags the cat's window
+        // and as far down as one drags its workspace, or niri slides the
+        // one it left.
         transform: Translate {
             x: window.snapped(window.aside)
+            y: window.snapped(window.lifted + window.rodeOff)
         }
         opacity: remains
         visible: at !== null
@@ -2597,7 +2697,8 @@ PanelWindow {
         id: yarnHit
 
         x: window.yarnAt ? window.snapped(window.yarnAt.x) + window.snapped(window.aside) : 0
-        y: window.yarnAt ? window.snapped(window.yarnAt.y) : 0
+        y: window.yarnAt ? window.snapped(window.yarnAt.y)
+            + window.snapped(window.lifted + window.rodeOff) : 0
         width: window.yarnKept && window.yarnAt !== null ? window.size : 0
         height: width
 

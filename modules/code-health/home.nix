@@ -4,7 +4,8 @@
 # the machine, fetching nothing, and writes the day's figures to
 # ~/.local/state/code-health/<date>.json: long files and crowded folders
 # that don't say why, suppressions, lines repeated from elsewhere, tests
-# in quarantine and the points of docs/daemons.md daemons still break;
+# in quarantine, the points of docs/daemons.md daemons still break and the
+# lines its lists still let name what builds on it;
 # lint rules turned off, files nothing reaches, folders with no note and
 # VM test lines; what a machine repository still owes core, the modules
 # on its list of those any machine could use, the lines in them and its

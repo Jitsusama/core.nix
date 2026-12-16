@@ -24,7 +24,7 @@ const FLAGS: [&str; 9] = [
 
 /// Every measure it reads (measure.rs, merges.rs, and main.rs's stray
 /// owners).
-pub const MEASURES: [&str; 25] = [
+pub const MEASURES: [&str; 26] = [
     "crowded-folders",
     "daemons-waiting",
     "duplicated-lines",
@@ -35,6 +35,7 @@ pub const MEASURES: [&str; 25] = [
     "long-files",
     "module-lines-for-core",
     "modules-for-core",
+    "names-held",
     "paths-into-core",
     "quarantined-tests",
     "shared-files",
