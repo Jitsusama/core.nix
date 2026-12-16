@@ -129,6 +129,28 @@ fn a_group_asked_with_none_of_its_commands_shows_its_help_and_is_asked_wrongly()
     }
 }
 
+// A group whose line goes on past it and still names none of its
+// commands asked wrongly, whatever the group says typed alone.
+#[test]
+fn a_group_whose_line_goes_on_and_names_none_of_its_commands_is_asked_wrongly() {
+    for realm in REALMS {
+        let ran = mycelium(&["web", "QEST-20261112-HARBOR"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        assert!(
+            stderr.contains("Usage: mycelium web"),
+            "{realm:?}: {stderr}"
+        );
+
+        let ran = mycelium(&["hyphae", "lst"], realm);
+        let stderr = said(&ran.stderr);
+        assert_eq!(ran.status.code(), Some(64), "{realm:?}: {stderr}");
+        assert!(ran.stdout.is_empty(), "{realm:?}: {}", said(&ran.stdout));
+        assert!(stderr.contains("'lst'"), "it names the word: {stderr}");
+    }
+}
+
 #[test]
 fn a_journal_stream_inherited_onto_another_stderr_marks_no_line() {
     // Held programs and services pass JOURNAL_STREAM on to what they

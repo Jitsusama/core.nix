@@ -625,8 +625,8 @@ reader.
   and nothing printed where a word is no source (64), or where no
   node answers, its socket can't be dialled or it says what is no
   unit (1)
-- `receptors_listed.rs`: `mycelium receptors` alone and `mycelium
-  receptors list` against a stand-in node: the rows `mycelium cells`
+- `receptors_listed.rs`: `mycelium receptors list` against a
+  stand-in node: the rows `mycelium cells`
   draws under its receptors through a pipe and the lines it prints
   for them with `-o json`, each byte for byte; a table at a terminal,
   each count under its words, what it fed this hour going first at a
