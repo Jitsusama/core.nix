@@ -104,6 +104,36 @@ pub fn wanted(here: bool, testing: bool, elsewhere: bool) -> [bool; BRAKED.len()
     ELSEWHERE.map(|there_too| here || testing || (elsewhere && there_too))
 }
 
+/// Whether the machine running on its battery brakes each slice of
+/// [`BRAKED`], by its place there: builds and jobs, which are agents'
+/// work, and not the agents, whose slice holds the kitty that draws the
+/// window Joel is at.
+pub const BATTERY: [bool; BRAKED.len()] = [true, true, false];
+
+/// What a slice of [`BATTERY`] is held to while the machine runs on its
+/// battery: one processor's time, in microseconds each second.
+pub const BATTERY_QUOTA: u64 = 1_000_000;
+
+/// Which slices of [`BRAKED`] are braked, by their places there: those
+/// `calls` brake, as [`wanted`] says, and on `battery` those of
+/// [`BATTERY`].
+pub fn braked(calls: [bool; BRAKED.len()], battery: bool) -> [bool; BRAKED.len()] {
+    let _ = battery;
+    calls
+}
+
+/// What each slice of [`BRAKED`] is held to while braked, by its place
+/// there: its own of `quotas` where `calls` brake it, [`BATTERY_QUOTA`]
+/// where the `battery` does, and the lesser where both do.
+pub fn held(
+    calls: [bool; BRAKED.len()],
+    battery: bool,
+    quotas: [u64; BRAKED.len()],
+) -> [u64; BRAKED.len()] {
+    let _ = (calls, battery);
+    quotas
+}
+
 /// A quota systemd reads as none.
 const UNLIMITED: u64 = u64::MAX;
 
@@ -310,6 +340,14 @@ impl Brake {
             self.lost[place] = Some(now);
         }
         lost
+    }
+
+    /// Takes `quotas` as what each slice `wanted` braked is held to from
+    /// now. One standing braked at another the brake asked of it before
+    /// is due again, since what brakes it has changed: the battery
+    /// beginning or ending under a call, or a call under the battery.
+    pub fn asks(&mut self, wanted: [bool; BRAKED.len()], quotas: [u64; BRAKED.len()]) {
+        let _ = (wanted, quotas);
     }
 
     /// Whether every slice stands as `wanted` says of its place.
@@ -1130,6 +1168,141 @@ mod tests {
         assert_eq!(
             small, 6_000_000,
             "the three on 6 processors aren't held to 2 each"
+        );
+    }
+
+    // On 15 December the laptop ran 34 minutes off its dock at 34 W with
+    // a terminal and a browser in use, 303% of one processor drawn by
+    // what wasn't Joel's, 87% of it by programs in jobs.slice.
+    #[test]
+    fn the_battery_brakes_builds_and_jobs_and_never_the_agents() {
+        assert_eq!(
+            braked(NONE, true),
+            [true, true, false],
+            "on battery builds and jobs weren't braked alone"
+        );
+        assert_eq!(braked(NONE, false), NONE, "on mains a slice was braked");
+        assert_eq!(
+            braked(wanted(true, false, false), true),
+            ALL,
+            "a call on battery left a slice free"
+        );
+        assert_eq!(
+            held(NONE, true, QUOTAS),
+            [BATTERY_QUOTA, BATTERY_QUOTA, 4_000_000],
+            "on battery builds and jobs weren't held to one processor each"
+        );
+        assert_eq!(
+            held(ALL, true, QUOTAS),
+            [BATTERY_QUOTA, BATTERY_QUOTA, 4_000_000],
+            "a call on battery loosened builds or jobs, or tightened the agents"
+        );
+        assert_eq!(
+            held(ALL, false, QUOTAS),
+            QUOTAS,
+            "a call on mains wasn't held to the call's own quotas"
+        );
+        // On 2 processors a call holds each to one, the battery's own.
+        assert_eq!(
+            held(ALL, true, quotas(2, SHARES)),
+            [1_000_000; BRAKED.len()],
+            "the lesser of two equal quotas wasn't either"
+        );
+    }
+
+    #[test]
+    fn the_battery_beginning_under_a_call_tightens_the_brake_and_its_end_loosens_it() {
+        let now = Instant::now();
+        let calls = wanted(true, false, false);
+        let mut brake = let_go();
+        // A call on mains: each slice at the call's own quota.
+        let on_mains = held(calls, false, QUOTAS);
+        brake.asks(braked(calls, false), on_mains);
+        for place in brake.due(braked(calls, false), now) {
+            brake.stood(place, true, on_mains[place], Some("max 100000\n"));
+            brake.set(place, true);
+        }
+        assert!(brake.stands(ALL), "the call's brake didn't stand");
+        // The dock goes: builds and jobs are due again, the agents aren't.
+        let on_battery = held(calls, true, QUOTAS);
+        brake.asks(braked(calls, true), on_battery);
+        let read = |_| Some("400000 100000\n".to_owned());
+        assert!(
+            brake
+                .check(read, braked(calls, true), on_battery, now)
+                .is_empty(),
+            "a slice about to be tightened was said found let go mid-call"
+        );
+        assert_eq!(
+            brake.due(braked(calls, true), now),
+            [0, 1],
+            "the battery beginning under a call didn't set builds and jobs again"
+        );
+        for place in [0, 1] {
+            let stood = brake.stood(place, true, on_battery[place], Some("400000 100000\n"));
+            assert_eq!(stood, None, "the call's own quota was taken for a hand's");
+            assert_eq!(
+                quota_for(true, on_battery[place], stood),
+                BATTERY_QUOTA,
+                "the battery under a call didn't hold the slice to one processor"
+            );
+            brake.set(place, true);
+        }
+        // Back on the dock mid-call: the call's own quota again.
+        brake.asks(braked(calls, false), on_mains);
+        assert_eq!(
+            brake.due(braked(calls, false), now),
+            [0, 1],
+            "the battery ending under a call didn't loosen builds and jobs"
+        );
+        for place in [0, 1] {
+            let stood = brake.stood(place, true, on_mains[place], Some("100000 100000\n"));
+            assert_eq!(stood, None, "the battery's own quota was taken for a hand's");
+            assert_eq!(quota_for(true, on_mains[place], stood), 4_000_000);
+            brake.set(place, true);
+        }
+        // The call ends on mains: nothing stood, so every processor is back.
+        for place in brake.due(NONE, now) {
+            let back = brake.stood(place, false, on_mains[place], Some("400000 100000\n"));
+            assert_eq!(
+                quota_for(false, on_mains[place], back),
+                u64::MAX,
+                "a brake of the battery's and a call's left a quota behind"
+            );
+            brake.set(place, false);
+        }
+        assert!(brake.stands(NONE), "the slices weren't let go");
+    }
+
+    #[test]
+    fn a_brake_standing_at_the_quota_asked_is_not_set_again() {
+        let now = Instant::now();
+        let wanted = braked(NONE, true);
+        let quotas = held(NONE, true, QUOTAS);
+        let mut brake = let_go();
+        brake.asks(wanted, quotas);
+        for place in brake.due(wanted, now) {
+            brake.stood(place, true, quotas[place], Some("max 100000\n"));
+            brake.set(place, true);
+        }
+        brake.asks(wanted, quotas);
+        assert!(
+            brake.due(wanted, now).is_empty(),
+            "a brake held at the battery's quota was set again each look"
+        );
+    }
+
+    // A sorter that stopped on battery left builds and jobs at the
+    // battery's quota, which is its own as the call's is.
+    #[test]
+    fn a_new_sorter_lets_go_of_the_batterys_brake_left_behind() {
+        let now = Instant::now();
+        let left = Brake::found(|_| Some("100000 100000\n".to_owned()), QUOTAS);
+        assert_eq!(
+            left.due(NONE, now),
+            [0, 1],
+            "the battery's brake left on builds and jobs wasn't let go, or the \
+             agents' one processor, somebody's, was"
         );
     }
 
