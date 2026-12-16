@@ -3167,16 +3167,21 @@ Scope {
     // category's Shortcuts) is said once. A collection standing in a place
     // of its own, as the file picker's lists /, says it after its title
     // while nothing below it is held, as each folder below says its own,
-    // so the path never loses where he is (VKCF3Z, 2026-11-05).
-    readonly property var path: {
+    // so the path never loses where he is (VKCF3Z, 2026-11-05). A step
+    // whose row `keeps` is one the path never folds (Crumbs.js), as the
+    // menu a thing that needs him is filed in.
+    readonly property var pathSteps: {
         const steps = held.reduce((said, step) => {
             const own = step.row.title ?? step.row.name;
-            const last = said.length > 0 ? said[said.length - 1] : "";
-            return own.toLowerCase() === last.toLowerCase() ? said : said.concat([own]);
+            const last = said.length > 0 ? said[said.length - 1].text : "";
+            return own.toLowerCase() === last.toLowerCase() ? said
+                : said.concat([{ text: own, keeps: step.row.keeps === true }]);
         }, []);
         const place = held.length === 1 ? held[0].row.from?.collection?.place : undefined;
-        return typeof place === "string" && place !== "" ? steps.concat([place]) : steps;
+        return typeof place === "string" && place !== ""
+            ? steps.concat([{ text: place, keeps: false }]) : steps;
     }
+    readonly property var path: pathSteps.map(step => step.text)
 
     // Words with their first letter a capital, as a row's name starts.
     function capitalised(words) {
@@ -18263,8 +18268,9 @@ Scope {
                         // words carrying lines, as a talk does, never run
                         // down over the rows.
                         chips: home ? [{ text: Words.field.home ?? "", yields: false }]
-                            : root.path.map(step => ({ text: step.replace(/\s+/g, " ").trim(),
-                                yields: /^[~/]/.test(step) }))
+                            : root.pathSteps.map(step => ({
+                                text: step.text.replace(/\s+/g, " ").trim(),
+                                yields: /^[~/]/.test(step.text), keeps: step.keeps }))
                         // Asked only where the line asks something in
                         // particular, as a name to save by or a file a
                         // program wants: on a find, the mark and the caret

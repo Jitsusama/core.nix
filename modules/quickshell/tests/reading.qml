@@ -202,10 +202,32 @@ QtObject {
         expect("what's whole, step by step", same(crumbs(deep, 330).whole,
             [true, false, true, true]), crumbs(deep, 330).whole);
         expect("no steps, nothing", same(said([], 100), []), said([], 100));
+        // A step that keeps never folds, as the menu a thing is filed in:
+        // the path is cut from its root first, the steps beside the kept
+        // one and then the first, and never the kept one (E6N55C's brief,
+        // 2026-12-15: "never the category or the count").
+        const menued = ["Now", "For You", "Needs You", "Receipts Filed by Trip"]
+            .map(text => ({ text, yields: false, keeps: text === "Needs You" }));
+        expect("a kept step stays as those before it fold", same(said(menued, 480),
+            ["Now", "\u2026", "Needs You", "Receipts Filed by Trip"]), said(menued, 480));
+        expect("and as the first joins the mark", same([said(menued, 430), said(menued, 100)],
+            Array(2).fill(["\u2026", "Needs You", "Receipts Filed by Trip"])),
+            JSON.stringify([said(menued, 430), said(menued, 100)]));
+        expect("a kept step is whole", same(crumbs(menued, 430).whole,
+            [false, false, true, true]), crumbs(menued, 430).whole);
+        const between = ["Files", "Documents", "Taxes 2025", "March", "Receipts"]
+            .map(text => ({ text, yields: false, keeps: text === "Taxes 2025" }));
+        expect("steps either side of a kept one fold to a mark each", same(said(between, 370),
+            ["Files", "\u2026", "Taxes 2025", "\u2026", "Receipts"]), said(between, 370));
+        expect("the least a path says counts its kept steps whole",
+            same([Crumbs.crumbsLeast(menued, width, 30), Crumbs.crumbsLeast(between, width, 30),
+                Crumbs.crumbsLeast(deep, width, 30)], [440, 370, 200]),
+            JSON.stringify([menued, between, deep].map(steps =>
+                Crumbs.crumbsLeast(steps, width, 30))));
         // Every text the path measures is listed before, so a surface can
         // draw each to measure it as it's drawn.
         const unlisted = [];
-        for (const steps of [asked, home, there, deep]) {
+        for (const steps of [asked, home, there, deep, menued, between]) {
             const listed = Crumbs.crumbTexts(steps);
             const noting = text => {
                 if (!listed.includes(text) && !unlisted.includes(text))

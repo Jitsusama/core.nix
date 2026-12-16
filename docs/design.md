@@ -2960,8 +2960,9 @@ backlog going one at a time. i think Super+n might be better than Super+o
 for that"), in place of a list called Desktop (the same day: "i don't
 really want the concept of a list of desktop things though, they are never
 related to my desktop anyways. also, i really only care to step through
-the important stuff"). A letter is a place of the launcher's, under For
-You, so -, Escape, d, the drawer and the foot are the launcher's own.
+the important stuff"). A letter is a place of the launcher's, in For
+You's Needs You, so -, Escape, d, the drawer and the foot are the
+launcher's own.
 
 - **What opens.** What waits on his answer first, the one that has waited
   longest leading, then what only he can do, then what is only to read.
@@ -2978,12 +2979,15 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   letter only while the one its notice tells is the one people wait on
   him in: where an invitation he hasn't answered starts first, no letter
   names it or joins its call.
-- **What it says, each in its place.** The path names what triggered it,
-  and after it, where a place's hint stands, where it is among those
-  waiting ("· 1 of 4"), muted and never cut, since the head keeps that
-  room whatever the path's length. Under the head's hairline and over the
+- **What it says, each in its place.** The path names where it's filed
+  and what triggered it ("For You › Needs You › Receipts Filed by
+  Trip"), and after it, where a place's hint stands, where it is among
+  those waiting ("· 1 of 4"), muted. A path too long is cut from its
+  root first, then the name from its end; never Needs You, a step the
+  path keeps, nor the count, whose room the head keeps whatever the
+  path's length. Under the head's hairline and over the
   rows, in the card itself, stands what led to it in its source's own
-  words, on the names' column at Words, four lines at the most, or
+  words, on the names' column at Words, three lines at the most, or
   plainly that its session left that out, in the launcher's voice (Joel,
   2026-12-11: "the iteeem tells me nothing about what they are wanting to
   let me know"). Under those words one line at Note says how it stands:
@@ -2996,20 +3000,28 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   drawer goes with the row it belongs to (Joel, 2026-12-14: "it is also
   super important if I am given a choice dialog that I have the context
   needed to handle it in that dialog"). It takes its height from the
-  rows' room, one to three rows of the eight, and words past its four
-  lines end in an ellipsis and are whole one Return away, where they
-  were written. No part names the thing again or says nobody: a part it
-  doesn't have isn't said, and nothing is said twice, so the row saying
-  what it is has no drawer and nothing after its line.
+  rows' room and never hides a row for it: with more rows than its three
+  lines leave room for it gives its lines back, down to one over how it
+  stands, so Put It Off is never a scroll away until a thing has four
+  answers. Words past its lines are cut at a whole word, an ellipsis
+  after it, and only then does the row saying what it is hold a drawer,
+  those words whole in their paragraphs. No part names the thing again
+  or says nobody: a part it doesn't have isn't said, and nothing is said
+  twice, so the row saying what it is has nothing after its line.
   The first row is what it is, its line, the card's one strong, and it
   carries no number, since it's his to stand on and none of what he
   chooses among: the rows under it count from one, so the answers read
   1, 2, 3 and a count reaches the row drawn with it. Under it stand what
-  ends it, the rows the thing has in For You or in Now, an answer saying
-  what follows it, the recommended one first and said so in words; the
-  one row that is the way in isn't listed, being the first row's own
-  Return. While one stands after it the foot names the key that opens
-  it, "Super+N next", among its keys.
+  ends it, the rows the thing has in For You or in Now: the answers, the
+  recommended one first and said so in words, then Deal With It, then
+  Put It Off. An answer says what follows it: after its name where
+  that's a phrase a row can say, 48 characters at the most, and else in
+  its drawer, whole and nothing else, so moving down the answers he
+  reads where each leads at the side while what led to them stays above.
+  The one row that is the way in isn't listed, being the first row's own
+  Return, nor is the door to its cell's page, which is one more way in.
+  While one stands after it the foot names the key that opens it,
+  "Super+N next", among its keys.
 - **Return never answers unread.** The cursor opens on what it is, never
   on an answer, and Return there is the way in: its session, where a
   thing is done, a meeting's call, a place of the launcher's. Super+N

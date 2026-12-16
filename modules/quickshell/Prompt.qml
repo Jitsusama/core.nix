@@ -1398,7 +1398,7 @@ Item {
             : Math.max(0, line - typingRoom, Math.min(least, line));
     }
     readonly property var crumbSteps: chips.map(chip =>
-        ({ text: chip.text, yields: chip.yields === true }))
+        ({ text: chip.text, yields: chip.yields === true, keeps: chip.keeps === true }))
     // Every way the path's steps may be said, each as a Text draws it: a
     // face's metrics leave out the title's axes, and a face hinted fully
     // draws in whole pixels, so a width scaled from the face's measure

@@ -6,5 +6,7 @@
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an
   answer or an act that changes things; and says over its rows what led to an ask, what it
   holds up and since when, or plainly that its session left out what led to it, where it is
-  among those waiting after its path, and the key for the next on the foot while one stands
+  among those waiting after its path, and the key for the next on the foot while one stands;
+  lists under what it is what he chooses among, never its way in nor the door to its cell; and
+  says what follows an answer after its name where that's a phrase, else whole at its side
 ''

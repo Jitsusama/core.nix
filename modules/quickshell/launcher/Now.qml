@@ -4847,6 +4847,8 @@ Provider {
             note: note,
             empty: Words.of(id).empty,
             nested: true,
+            // The path never folds the menu a thing is filed in (Crumbs.js).
+            keeps: true,
             // It regroups what For You listed in one run, so the catalogue
             // counts no step for it (Launcher.qml's catalogueWalked).
             regroups: true,

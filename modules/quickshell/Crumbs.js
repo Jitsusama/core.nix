@@ -29,8 +29,11 @@ function crumbTexts(steps) {
 // the first and the last fold into one mark, those nearest the first
 // going first; then the first says fewer words, or joins the mark. The
 // last, where Joel is, is said whole, or a folder's path there down to
-// its last folder. Gives what each drawn step
-// `said`, and whether each step is said `whole`.
+// its last folder. A step that `keeps` never folds, as the category a
+// thing is filed in doesn't: the path is cut from its root first, then
+// the last name from its end where it's drawn (E6N55C's brief,
+// 2026-12-15: "never the category or the count"). Gives what each drawn
+// step `said`, and whether each step is said `whole`.
 function crumbs(steps, room, width, between) {
     if (steps.length === 0) {
         return { said: [], whole: [] };
@@ -50,8 +53,8 @@ function crumbs(steps, room, width, between) {
         const said = [];
         const whole = [];
         texts.forEach((text, at) => {
-            const fold = text === Reading.FOLDED
-                || (at > 0 && at <= folded && at < texts.length - 1);
+            const fold = text === Reading.FOLDED || (at > 0 && at <= folded
+                && at < texts.length - 1 && steps[at].keeps !== true);
             whole.push(!fold && text === steps[at].text);
             if (!(fold && said[said.length - 1] === Reading.FOLDED)) {
                 said.push(fold ? Reading.FOLDED : text);
@@ -83,8 +86,9 @@ function crumbs(steps, room, width, between) {
 
 // How wide the path is at the least it says before its first step gives
 // way: every step at its least, and the steps between the first and the
-// last folded into one mark. The ask and where Joel is stay whole down to
-// this, and what's typed scrolls in what's left (VKCF3Z, 2026-11-06).
+// last folded into one mark, but for one that `keeps`, whole with a mark
+// for those either side of it. The ask and where Joel is stay whole down
+// to this, and what's typed scrolls in what's left (VKCF3Z, 2026-11-06).
 function crumbsLeast(steps, width, between) {
     if (steps.length === 0) {
         return 0;
@@ -92,8 +96,12 @@ function crumbsLeast(steps, width, between) {
     const least = (step, at) => (step.yields
         ? Reading.pathWays(step.text, width, at === steps.length - 1).pop() : step.text);
     const said = [least(steps[0], 0)];
-    if (steps.length > 2) {
-        said.push(Reading.FOLDED);
+    let marked = false;
+    for (const step of steps.slice(1, -1)) {
+        if (step.keeps === true || !marked) {
+            said.push(step.keeps === true ? step.text : Reading.FOLDED);
+        }
+        marked = step.keeps !== true;
     }
     if (steps.length > 1) {
         said.push(least(steps[steps.length - 1], steps.length - 1));
