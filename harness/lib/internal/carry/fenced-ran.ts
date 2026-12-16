@@ -23,7 +23,10 @@ export interface FencedLimits {
 	readonly size: number;
 	/** How long it may run, in milliseconds. */
 	readonly clockMs: number;
-	/** Aborted as its session ends, which ends the run. */
+	/**
+	 * Aborted as its session ends, which ends the run; left out, the
+	 * signal of the call the carry runs for is its ending.
+	 */
 	readonly ending?: AbortSignal;
 }
 

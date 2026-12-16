@@ -34,7 +34,8 @@
  * Not held: a run is killed by its process group, at its clock, past
  * its size or as its session ends, so what left the group runs on
  * inside the fence it was started in, and a pi killed outright ends
- * nothing.
+ * nothing. What left the group holds no carry, though: a run that is
+ * stopped is read no further, so it answers as its shell ends.
  */
 
 import { spawn } from "node:child_process";
@@ -42,6 +43,7 @@ import { createWriteStream, rmSync } from "node:fs";
 import { Transform, Writable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import {
+	callSignal,
 	EXIT_ABORTED,
 	EXIT_SAID_TOO_MUCH,
 	EXIT_TIMED_OUT,
@@ -81,7 +83,10 @@ export function fenceLaid(drawn: Sandbox): boolean {
 /**
  * The runs a carry makes for `place`'s session inside `drawn`, its
  * sandbox, under the ssh guard `guard` reads; nothing where no fence
- * is laid for it or its guard can't be read, so nothing is run there.
+ * is laid for it, so nothing is run there. Throws where one is laid
+ * and its guard can't be read: nothing is run then either, but a
+ * caller that took it for no fence would let a session go without
+ * the work a moment later would have brought.
  */
 export async function fencedFor(
 	place: { readonly session: string; readonly cwd: string },
@@ -90,7 +95,11 @@ export async function fencedFor(
 ): Promise<Fenced | undefined> {
 	if (!fenceLaid(drawn)) return undefined;
 	const started = await sessionCommand(place, drawn, guard);
-	if (!started) return undefined;
+	if (!started) {
+		throw new Error(
+			"this session's ssh guard couldn't be read, so nothing is started inside its fence",
+		);
+	}
 	return {
 		into: (command, file, limits) =>
 			keptAs(file, (sink) => ran(started, place.cwd, command, limits, sink)),
@@ -150,59 +159,83 @@ function ran(
 	sink: Writable,
 ): Promise<FencedRan> {
 	return new Promise((done) => {
-		const { shell, args } = shellHere();
-		const child = spawn(shell, [...args, RUN_FENCE_TEXT], {
-			cwd,
-			env: { ...started.env, [FENCE_TEXT]: started.text(command) },
-			detached: true,
-			stdio: ["ignore", "pipe", "ignore"],
-		});
-		let bytes = 0;
-		let stopped: number | undefined;
-		const stop = (code: number) => {
-			// The first reason stands: a run past its size is not also late.
-			stopped ??= code;
-			try {
-				if (child.pid) process.kill(-child.pid, "SIGKILL");
-			} catch {
-				// It ended as it was to be killed.
-			}
-		};
-		const clock = setTimeout(() => stop(EXIT_TIMED_OUT), limits.clockMs);
-		clock.unref();
-		const aborted = () => stop(EXIT_ABORTED);
-		limits.ending?.addEventListener("abort", aborted, { once: true });
-		if (limits.ending?.aborted) aborted();
-
-		const counted = new Transform({
-			transform(chunk: Buffer, _encoding, next) {
-				if (bytes + chunk.length > limits.size) {
-					stop(EXIT_SAID_TOO_MUCH);
-					next(new Error("It wrote past its size."));
-					return;
-				}
-				bytes += chunk.length;
-				next(null, chunk);
-			},
-		});
-		const kept = pipeline(child.stdout, counted, sink).then(
-			() => true,
-			() => {
-				// A sink that failed keeps nothing, so nothing more is waited for.
-				stop(EXIT_UNKEPT);
-				return false;
-			},
-		);
-		let answered = false;
-		const ended = async (code: number) => {
-			if (answered) return;
-			answered = true;
-			clearTimeout(clock);
-			limits.ending?.removeEventListener("abort", aborted);
-			const whole = await kept;
-			done({ code: stopped ?? (whole ? code : EXIT_UNKEPT), bytes });
-		};
-		child.once("error", () => void ended(EXIT_UNSTARTED));
-		child.once("close", (code) => void ended(code ?? EXIT_SIGNALLED));
+		try {
+			running(started, cwd, command, limits, sink, done);
+		} catch {
+			// Node throws where it can start no process at all, as for a
+			// text longer than a process may be given: no run to wait for.
+			done({ code: EXIT_UNSTARTED, bytes: 0 });
+		}
 	});
+}
+
+/** Starts the run {@link ran} answers, calling `done` once with how it ended. */
+function running(
+	started: SessionCommand,
+	cwd: string,
+	command: string,
+	limits: FencedLimits,
+	sink: Writable,
+	done: (ran: FencedRan) => void,
+): void {
+	const { shell, args } = shellHere();
+	const child = spawn(shell, [...args, RUN_FENCE_TEXT], {
+		cwd,
+		env: { ...started.env, [FENCE_TEXT]: started.text(command) },
+		detached: true,
+		stdio: ["ignore", "pipe", "ignore"],
+	});
+	let bytes = 0;
+	let stopped: number | undefined;
+	let answered = false;
+	let kept: Promise<boolean> = Promise.resolve(false);
+	const stop = (code: number) => {
+		// The first reason stands: a run past its size is not also late.
+		stopped ??= code;
+		try {
+			if (child.pid) process.kill(-child.pid, "SIGKILL");
+		} catch {
+			// It ended as it was to be killed.
+		}
+		// What left the group may hold the pipe open for good, and a
+		// child closes only once its pipes have: read no further.
+		child.stdout?.destroy();
+	};
+	const clock = setTimeout(() => stop(EXIT_TIMED_OUT), limits.clockMs);
+	clock.unref();
+	const ending = limits.ending ?? callSignal();
+	const aborted = () => stop(EXIT_ABORTED);
+	const ended = async (code: number) => {
+		if (answered) return;
+		answered = true;
+		clearTimeout(clock);
+		ending?.removeEventListener("abort", aborted);
+		const whole = await kept;
+		done({ code: stopped ?? (whole ? code : EXIT_UNKEPT), bytes });
+	};
+	// Listened for before anything may throw: unheard, it ends the process.
+	child.once("error", () => void ended(EXIT_UNSTARTED));
+	child.once("close", (code) => void ended(code ?? EXIT_SIGNALLED));
+	ending?.addEventListener("abort", aborted, { once: true });
+	if (ending?.aborted) aborted();
+
+	const counted = new Transform({
+		transform(chunk: Buffer, _encoding, next) {
+			if (bytes + chunk.length > limits.size) {
+				stop(EXIT_SAID_TOO_MUCH);
+				next(new Error("It wrote past its size."));
+				return;
+			}
+			bytes += chunk.length;
+			next(null, chunk);
+		},
+	});
+	kept = pipeline(child.stdout, counted, sink).then(
+		() => true,
+		() => {
+			// A sink that failed keeps nothing, so nothing more is waited for.
+			stop(EXIT_UNKEPT);
+			return false;
+		},
+	);
 }

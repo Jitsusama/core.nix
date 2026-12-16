@@ -186,7 +186,7 @@ export async function arriveTree(
 		return {
 			...line,
 			did: "refused",
-			why: `Its done file names the origin ${tree.origin}, which git would hand to a program named for ${helper}, so it isn't given to git.`,
+			why: `Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
 		};
 	}
 	const judge = () =>

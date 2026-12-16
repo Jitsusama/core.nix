@@ -23,8 +23,9 @@
  * `apart` where no carry takes it by its folder and the session goes
  * as it always did: in no checkout, the home folder, a folder a
  * room's shared trees are reached through or in the work tool's
- * trees, each of which goes by a road of its own or is the person's; a folder outside home, which on a room is a
- * checkout every session there shares; a worktree linked to a
+ * trees, each of which goes by a road of its own or is the
+ * person's; a folder outside home, which on a room is a checkout
+ * every session there shares; a worktree linked to a
  * checkout elsewhere, or a submodule, which is a part of another's
  * checkout and where sessions a hypha's own tree was cut for are
  * started, who leave today and must still; one on no branch, as the
@@ -51,8 +52,9 @@
  * to run, so no git of this process is started in it: it is `fenced`,
  * and its session's carry reads and takes it by a pi-carry run
  * inside that session's fence (start-fenced.ts), which reads it with
- * {@link checkoutRead} as it is read here. A repository inside the checkout that
- * the index names is entered by the git that takes the changes
+ * {@link checkoutRead} as it is read here. A repository inside the
+ * checkout that the index names is entered by the git that takes
+ * the changes
  * whatever it is told, so one whose git folder lies in the work tree,
  * where a fenced command writes, refuses the checkout; a submodule as
  * git makes one keeps its git folder in the checkout's own.
@@ -98,6 +100,7 @@ import { count } from "../../ui/count.ts";
 import { guardsGitFolder } from "../fence/fence.ts";
 import { isGone } from "../files/errno.ts";
 import { ROOM_TREES_LINK } from "./arrival-place.ts";
+import { HELPER_ORIGIN, helperIn } from "./handover.ts";
 import { SHARE_TAKES, sized } from "./log-copy.ts";
 import { messageOf } from "./message.ts";
 import { sparseOf } from "./sparse.ts";
@@ -576,12 +579,14 @@ async function gitRead(
 			"Its settings name another folder as its work tree (core.worktree), so git would read that folder's files as its own: unset that setting first.",
 		);
 	}
-	if (
-		((await asks("config", "--get", "remote.origin.url")) ?? "").trim() === ""
-	) {
+	const origin = (await asks("config", "--get", "remote.origin.url")) ?? "";
+	if (origin.trim() === "") {
 		throw new Refused(
 			"It has no origin, so the other machine has nowhere to clone it from.",
 		);
+	}
+	if (helperIn({ origin: origin.trim() }) !== undefined) {
+		throw new Refused(HELPER_ORIGIN);
 	}
 	const sparse = await sparseOf(async (...words) =>
 		(await asks(...words))?.trim(),

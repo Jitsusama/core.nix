@@ -49,6 +49,7 @@ import type { Fenced } from "./fenced-ran.ts";
 import { fencedFor } from "./fenced-run.ts";
 import { withinHome } from "./handover.ts";
 import { folderAt } from "./held-once.ts";
+import { messageOf } from "./message.ts";
 import { fencedRead } from "./start-fenced.ts";
 import {
 	addedSaid,
@@ -85,6 +86,35 @@ export type FenceOf = (place: {
 /** The fence this process's sessions run their commands in. */
 const fenceHere: FenceOf = (place) => fencedFor(place, sandboxFor());
 
+/**
+ * The checkout `stands` names, read inside its session's fence as
+ * `fence` lays it for `place`, and the runs that read it; nothing
+ * where no fence is laid. A fence that is laid and couldn't be
+ * started reads as a checkout that couldn't be read, which keeps its
+ * session: taken for no fence, it would go without its work.
+ */
+async function readFenced(
+	fence: FenceOf,
+	place: { readonly session: string; readonly cwd: string },
+	folder: string,
+): Promise<
+	{ readonly read: StartFolder; readonly fenced?: Fenced } | undefined
+> {
+	let fenced: Fenced | undefined;
+	try {
+		fenced = await fence(place);
+	} catch (error) {
+		return {
+			read: {
+				kind: "unread",
+				why: `Its read is run inside this session's fence, which couldn't be started: ${messageOf(error)}.`,
+			},
+		};
+	}
+	if (fenced === undefined) return undefined;
+	return { read: await fencedRead(fenced, folder), fenced };
+}
+
 /** Throws, saying why, where `read`, of the checkout `cwd` lies in, keeps its session here. */
 function keptFor(cwd: string, read: StartFolder): void {
 	if (read.kind !== "refused" && read.kind !== "unread") return;
@@ -118,24 +148,23 @@ export async function startTakenBy(
 	};
 	if (taken.some(holds)) return undefined;
 	const stands = await startFolderRead(exec, cwd, places);
-	const fenced =
-		stands.kind === "fenced" ? await fence({ session, cwd: real }) : undefined;
-	if (stands.kind === "fenced" && fenced === undefined) {
-		return { folder: stands.folder, stays: NO_FENCE };
+	let read: StartFolder = stands;
+	let fenced: Fenced | undefined;
+	if (stands.kind === "fenced") {
+		const place = { session, cwd: real };
+		const inside = await readFenced(fence, place, stands.folder);
+		if (inside === undefined) return { folder: stands.folder, stays: NO_FENCE };
+		({ read, fenced } = inside);
 	}
-	const read =
-		stands.kind === "fenced" && fenced !== undefined
-			? await fencedRead(fenced, stands.folder)
-			: stands;
 	keptFor(cwd, read);
 	if (read.kind !== "brought") return undefined;
 	const place = join(places.trees, nameFor(read.folder, session));
-	const { folder, linked, inside, added } = read;
+	const { folder, linked, added } = read;
 	return {
 		folder,
 		place,
 		linked,
-		inside,
+		inside: read.inside,
 		added,
 		...(fenced === undefined ? {} : { fenced }),
 	};

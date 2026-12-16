@@ -14,10 +14,13 @@
  * a folder that couldn't be read the why goes to stderr. Any exit but
  * 0 means the session stays. A checkout whose git settings a fenced
  * command can write is asked nothing here, since this runs as the
- * person with no session's fence to read it in: it answers 0, saying
- * that the session's own carry reads it inside its fence and brings
- * it or is refused for it then. What it reads, and what it never starts
- * or writes, is start-folder.ts's.
+ * person with no session's fence to read it in: it answers
+ * {@link BRINGS_BY_FENCE}, saying that the session's own carry reads
+ * it inside its fence and brings it or is refused for it then, and
+ * that a session with no fence goes without it. That is no 0, since
+ * 0 never means work left behind: whoever asks keeps the session,
+ * unless it knows its sessions run fenced. What it reads, and what
+ * it never starts or writes, is start-folder.ts's.
  *
  * It is asked of a folder alone, with no session named, so it can't
  * see a tree the session holds by a record: asked of one, it says no
@@ -34,7 +37,7 @@ import { isAbsolute } from "node:path";
 import type { Exec } from "../../core/exec/index.ts";
 import { codesShown, oneLine } from "../../mesh/one-line.ts";
 import { cutTreeDir } from "../work-records.ts";
-import { ASKED_WRONGLY, BRINGS_UNREAD } from "./help.ts";
+import { ASKED_WRONGLY, BRINGS_BY_FENCE, BRINGS_UNREAD } from "./help.ts";
 import {
 	addedSaid,
 	linkedSaid,
@@ -112,6 +115,7 @@ export async function bringsAnswered(
 		return BRINGS_UNREAD;
 	}
 	await printed(bringsSaid(folder, read));
+	if (read.kind === "fenced") return BRINGS_BY_FENCE;
 	return read.kind === "apart" || read.kind === "refused" ? 1 : 0;
 }
 

@@ -25,6 +25,15 @@ export const NO_BEGINNING = 65;
  */
 export const BRINGS_UNREAD = 66;
 
+/**
+ * What `pi-carry brings` exits with where only the session's own
+ * carry can say: a checkout read inside that session's fence, which
+ * a session with no fence leaves behind. Not 0, so whoever asks and
+ * doesn't know of it keeps the session, and not 1, so whoever knows
+ * its sessions run fenced may let one go.
+ */
+export const BRINGS_BY_FENCE = 2;
+
 /** What `pi-carry --help` says, each line within 72 columns. */
 export const CARRY_HELP = `pi-carry carries a quest's work from one of the person's machines
 to another, as \`mycelium carry\` asks it. A carry, an arrival and a
@@ -88,9 +97,12 @@ Forms:
            worktree linked to the checkout. Of a checkout whose
            git settings a sandboxed command can write, outside
            the folders the fence keeps them in, it starts no git
-           and exits 0: that session's carry reads it inside the
+           and exits ${BRINGS_BY_FENCE}: that session's carry reads it inside the
            session's fence, and brings it or is refused for it
-           by that read
+           by that read, where a session whose commands run in
+           no fence goes and leaves it behind. Any exit but 0
+           means the session stays, unless whoever asks knows
+           its sessions run fenced and lets ${BRINGS_BY_FENCE} go
   reads    for a session's own carry to run inside that session's
            fence, and nobody else: print as one JSON line what
            the carry would do with the checkout whose top is

@@ -59,7 +59,12 @@ import {
 	EXIT_SAID_TOO_MUCH,
 	EXIT_TIMED_OUT,
 } from "../../core/exec/index.ts";
-import { codesShown, cutWhole, plainQuotes } from "../../mesh/one-line.ts";
+import {
+	codesShown,
+	cutWhole,
+	oneLine,
+	plainQuotes,
+} from "../../mesh/one-line.ts";
 import { isRecord } from "../record.ts";
 import { quoted } from "../sandbox/sandbox-shell.ts";
 import { WRITING } from "../write-whole.ts";
@@ -86,10 +91,16 @@ const FENCED_READ_MS = 90_000;
  * How long the making of a bundle and a patch inside a fence may
  * take. Git hashes every changed file and packs every commit no
  * remote has, up to what the share carries of each, and a filter the
- * checkout names runs on each file; ten minutes is past any seen,
- * and a carry that waits longer holds its session shut.
+ * checkout names runs on each file; seven minutes is past any seen.
+ * A carry holds its session a quarter hour at most (under-way.ts)
+ * and reads such a checkout twice before it packs it, so the three
+ * runs take ten minutes of that at their longest and leave five for
+ * the rest of the carry.
  */
-const FENCED_PACK_MS = 10 * 60_000;
+export const FENCED_PACK_MS = 7 * 60_000;
+
+/** The exit of a shell that found a command and couldn't run it, which is how a fence that runs nothing in a folder ends one. */
+const EXIT_NOT_RUN = 126;
 
 /** The most bytes read of a line a run inside a fence says: a read's answer, a pack's first line. */
 const SAID_MOST = 64 * 1024;
@@ -118,6 +129,9 @@ function endedSaid(code: number, clockMs: number): string {
 	if (code === EXIT_SAID_TOO_MUCH) return "wrote more than a carry takes";
 	if (code === EXIT_ABORTED) return "was ended as its session ended";
 	if (code === EXIT_UNKEPT) return "wrote what couldn't be kept here";
+	if (code === EXIT_NOT_RUN) {
+		return "wasn't run: this session's fence starts nothing in that folder, or couldn't start it";
+	}
 	return `ended ${code}`;
 }
 
@@ -140,15 +154,17 @@ function countIn(value: unknown): number | undefined {
 }
 
 /**
- * A why said inside a fence, as it is said on: cut, its control
- * characters as codes, inside quotes it can't close, and marked as
- * words nothing checked, so a sentence written there reads as no
- * instruction of the machine's.
+ * A why said inside a fence, as it is said on: on one line, what
+ * breaks one or draws as nothing folded away, cut, inside quotes it
+ * can't close, and marked as words nothing checked, so a sentence
+ * written there reads as no instruction of the machine's.
  */
 function whySaid(why: unknown): string {
 	const text =
 		typeof why === "string" && why.trim() !== "" ? why : "It gave no why.";
-	const shown = cutWhole(plainQuotes(codesShown(text)), WHY_SAID);
+	// Cut before it is folded: a line may hold 64 KiB of it.
+	const folded = oneLine(text.slice(0, 4 * WHY_SAID));
+	const shown = cutWhole(plainQuotes(codesShown(folded)), WHY_SAID);
 	return `Its read, run inside this session's fence, said, in words nothing checked: "${shown}"`;
 }
 
@@ -324,7 +340,7 @@ export async function packedAway(
 		}
 		if (helperIn(tree) !== undefined) {
 			return no(
-				`${made} weren't taken: its origin names a program for git to start, so no machine would take it.`,
+				`${made} weren't taken: its origin names a program for git to start, which no machine takes from a done file.`,
 			);
 		}
 		if (tree.bundle !== undefined) {

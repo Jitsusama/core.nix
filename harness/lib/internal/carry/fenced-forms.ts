@@ -21,28 +21,58 @@
  * bundle's bytes follow, then the patch's, and nothing after. Both
  * are made as any tree's are (carry-away.ts), in a folder of this
  * run's own under the temporary folder a fence gives its commands,
- * which is taken away as the run ends.
+ * which is taken away as the run ends. A run its carry stopped at
+ * its clock is killed and takes nothing away, so each `packs` first
+ * takes away such folders older than any run may be.
  *
  * Each exits 0 once it has said its line, whatever the line says,
  * and with what an asking that is wrong gets otherwise: whoever
  * reads it takes a line only from a run that ended 0.
  */
 
-import { createReadStream, mkdtempSync, statSync } from "node:fs";
+import { createReadStream, mkdtempSync, readdirSync, statSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
-import { pipeline } from "node:stream/promises";
 import { spawnExec } from "../../core/exec/index.ts";
 import { tidyTree } from "../files/remove-tree.ts";
 import { carryTreeAway } from "./carry-away.ts";
 import { ASKED_WRONGLY } from "./help.ts";
+import { FENCED_PACK_MS } from "./start-fenced.ts";
 import { checkoutRead, startReads } from "./start-folder.ts";
 
 /** The session a pack made here is named for: it names files only this run reads. */
 const PACKED_FOR = "packed";
 
+/** What the folder a `packs` makes its files in is named by, under the temporary folder. */
+const PACKS = "pi-carry-packs-";
+
+/**
+ * Takes away the folders earlier `packs` left under `temporary`: a
+ * carry stops a pack at its clock by killing it, which takes nothing
+ * away, and every try of that carry would leave another bundle. One
+ * twice as old as that clock is no run's still going; a younger one
+ * may be a pack of another session of the same hypha, and stays.
+ */
+export function stalePacksGone(temporary: string, now = Date.now()): void {
+	let names: string[] = [];
+	try {
+		names = readdirSync(temporary);
+	} catch {
+		// A folder that can't be listed holds nothing this can take away.
+	}
+	for (const name of names) {
+		if (!name.startsWith(PACKS)) continue;
+		try {
+			const folder = join(temporary, name);
+			if (now - statSync(folder).mtimeMs > 2 * FENCED_PACK_MS) tidyTree(folder);
+		} catch {
+			// Another run took it away first.
+		}
+	}
+}
+
 /** Writes `said` to standard output, answering once its reader took it. */
-function written(said: string): Promise<void> {
+function written(said: string | Buffer): Promise<void> {
 	return new Promise((resolve, reject) => {
 		process.stdout.write(said, (error) => (error ? reject(error) : resolve()));
 	});
@@ -98,7 +128,11 @@ export async function packsAnswered(
 		await line({ ...read });
 		return 0;
 	}
-	const scratch = mkdtempSync(join(tmpdir(), "pi-carry-packs-"));
+	stalePacksGone(tmpdir());
+	const scratch = mkdtempSync(join(tmpdir(), PACKS));
+	// What git and the carry's own reads make as they go lies in it
+	// too, so one folder holds all a killed run leaves.
+	process.env.TMPDIR = scratch;
 	try {
 		const carried = await carryTreeAway(
 			spawnExec(),
@@ -131,9 +165,14 @@ export async function packsAnswered(
 			bundle: bundled,
 			patch: patched,
 		});
+		// Each piece waited for, as the line is: the exit that follows
+		// drops what the reader hasn't taken, and the sizes then don't
+		// add up to what it read.
 		for (const file of files) {
 			if (file === undefined) continue;
-			await pipeline(createReadStream(file), process.stdout, { end: false });
+			for await (const piece of createReadStream(file)) {
+				await written(piece as Buffer);
+			}
 		}
 		return 0;
 	} finally {

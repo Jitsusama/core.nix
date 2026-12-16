@@ -53,6 +53,8 @@ import {
 	doneFileOf,
 	type HandedTree,
 	type Handover,
+	HELPER_ORIGIN,
+	helperIn,
 	readHandover,
 	sizesIn,
 	underHome,
@@ -738,6 +740,7 @@ export async function carryTreeAway(
 			"Its origin is written with no address, so the other machine has nowhere to clone it from.",
 		);
 	}
+	if (helperIn({ origin }) !== undefined) return no(HELPER_ORIGIN);
 	// Before anything is written, so a refused tree leaves nothing behind.
 	const sparse = await sparseOf(ask);
 	if (sparse !== undefined && "why" in sparse) return no(sparse.why);
