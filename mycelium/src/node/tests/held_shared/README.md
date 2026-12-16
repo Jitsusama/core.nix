@@ -1,9 +1,14 @@
 # What Is Laid on the Sessions as They Are Read
 
 The tests of `../held_shared.rs` that are of a list of the sessions
-and not of the sessions the node holds, each a module of it that
-shares its helpers:
+and not of the sessions the node holds, or of what one kind's records
+see of them, each a module of it that shares its helpers:
 
+- `carries_sighted.rs`: what the carries' records see of the sessions
+  held. They lay down where a session runs only for the sessions and
+  the quests their carries name, and for none where no carry is
+  shown; sessions no carry names, of a quest none names, add nothing
+  to what is laid down, and the carry shown stands as it stood.
 - `uses_said.rs`: what a list of the sessions says each held
   session's hold uses. A session of this machine in a hold of its own
   says `uses`: when it was read, since when the hold stands, and its
