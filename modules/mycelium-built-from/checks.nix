@@ -6,8 +6,10 @@
 # where its folder can't be made. Neither boots a machine: that the
 # step runs as a machine starts, after /etc is laid and with /var/lib
 # there, and what the clock reads as the unit runs, is read on the
-# first machine that takes it.
+# first machine that takes it. The third reads a Mac's evaluation the
+# same way.
 {
+  bareDarwin,
   bareNixos,
   holds,
   lib,
@@ -59,6 +61,18 @@ let
   given = bareNixos [ self.nixosModules.mycelium-built-from ];
   # The node's reader, whose two paths are these two.
   reader = builtins.readFile ../../mycelium/src/facts/built_from.rs;
+  # A Mac handed the same, and what its activation runs last.
+  mac =
+    commit: floor:
+    bareDarwin [
+      (import ./darwin.nix { inherit commit floor; })
+    ];
+  last = machine: plain machine.config.system.activationScripts.postActivation.text;
+  # The command by its name alone: a Mac's build of it is another.
+  command = "/bin/mycelium-system-since";
+  macRuns = machine: words: lib.hasInfix "${command} ${words} ||" (last machine);
+  macSilent = machine: !says machine && !lib.hasInfix command (last machine);
+  macGiven = bareDarwin [ self.darwinModules.mycelium-built-from ];
 in
 onLinux {
   # A machine whose configuration imports the module, handed a commit
@@ -129,6 +143,52 @@ onLinux {
         )
         && lib.hasInfix ''commit: "/etc/${file}".into()'' reader
         && lib.hasInfix ''since: "${moment}".into()'' reader
+      );
+
+  # A Mac whose configuration imports the module says the same commit
+  # in the same file and runs the same command, with the same words,
+  # as the last step of its activation, which nix-darwin runs after it
+  # lays /etc; it lays no unit for a boot, since a Mac's activation
+  # runs at a switch alone. Handed no whole commit or no floor it lays
+  # neither, and the module core gives a Mac is handed the flake's own
+  # commit and moment.
+  mycelium-a-mac-says-the-commit-its-system-was-built-from =
+    holds "mycelium-a-mac-says-the-commit-its-system-was-built-from"
+      (
+        "A Mac handed a whole commit doesn't say it alone in /etc/mycelium/system.json and "
+        + "keep when it first met it as its activation's last step, handed that commit, the "
+        + "node's file and the commit's moment; or one handed none, a short one, one with more "
+        + "after it, no floor, nought or one in text lays something; or the module core gives "
+        + "a Mac isn't handed the flake's own commit and moment."
+      )
+      (
+        says (mac one made)
+        && said (mac one made) == { commit = one; }
+        && macRuns (mac one made) "${one} ${moment} ${toString made}"
+        && lib.hasInfix "couldn't be kept" (last (mac one made))
+        && lib.all (commit: macSilent (mac commit made)) [
+          null
+          (lib.substring 0 39 one)
+          (lib.toUpper one)
+          "${one}-dirty"
+          "${one}0"
+        ]
+        && lib.all (floor: macSilent (mac one floor)) [
+          null
+          0
+          (-1)
+          1.5
+          (toString made)
+        ]
+        && (
+          if self ? rev then
+            said macGiven == {
+              commit = self.rev;
+            }
+            && macRuns macGiven "${self.rev} ${moment} ${toString self.lastModified}"
+          else
+            macSilent macGiven
+        )
       );
 
   # The command the step runs writes one whole line the first time it

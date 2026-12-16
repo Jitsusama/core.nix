@@ -1,19 +1,22 @@
 # The Commit a System Was Built From
 
-What a NixOS machine says of the core its system was built from, for the
-node on it to read and tell its peers: the commit, and when this machine
-first ran a system of that commit.
+What a machine says of the core its system was built from, for the node
+on it to read and tell its peers: the commit, and when this machine
+first ran a system of that commit. A NixOS machine and a Mac say it in
+the same two files.
 
 | File            | What it holds                                               |
 | --------------- | ----------------------------------------------------------- |
 | `nixos.nix`     | the module: the commit's file; a step and a unit keep when  |
+| `darwin.nix`    | a Mac's: the same file; its activation's last step keeps it |
 | `since.nix`     | the step's command, one build for the module and its check  |
 | `since.sh`      | that command: one line, written once for each commit        |
 | `since-test.sh` | the cases the command and the step are held to              |
 | `checks.nix`    | what a machine handed a commit lays, and the command's run  |
 
-A machine takes it by importing `nixosModules.mycelium-built-from` from
-the core its system is built on. No role or example imports it: a machine
+A machine takes it by importing `nixosModules.mycelium-built-from`, or a
+Mac `darwinModules.mycelium-built-from`, from the core its system is
+built on. No role or example imports it: a machine
 built in core's own checks would carry the commit under test, differ at
 every commit from itself at the commit before, and read as changed by
 every change. The check that every module meets the others in an example
@@ -76,10 +79,26 @@ what it couldn't keep is in its journal
 line the node would refuse, or one from before the commit was made, is
 written again.
 
+## What a Mac Lays
+
+The same two files, by the same command with the same refusals. What
+differs is when the command runs: nix-darwin runs a system's activation
+at a switch alone, and the command is its last step, after `/etc` is
+laid. What a Mac runs as it starts lays `/etc` and no step of a
+module's, so no unit runs the command once more in a boot: a Mac first
+meets a commit by a switch, with its clock long set, and a boot of the
+same system finds the line kept. A Mac whose first activation of a
+commit read a clock before the commit was made keeps no moment until its
+next switch.
+
+Unread on a Mac until the first one takes it: that `/var/lib` is made
+there as the command expects, and that syncing the line's folder, the
+command's last act, ends well on macOS's file system; if it doesn't, the
+line is kept and the activation says it couldn't be.
+
 ## What It Doesn't Do
 
-A Mac says nothing: nix-darwin has its own activation, and what a Mac's
-system can keep, and where, is not settled here. No check boots a machine
+No check boots a machine
 with it; the first machine that takes it is where the step and the unit
 are read, and where `systemctl list-dependencies --after
 time-sync.target` says whether anything there waits for a set clock.
