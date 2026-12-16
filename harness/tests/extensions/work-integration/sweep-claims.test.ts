@@ -27,8 +27,8 @@ import {
 	judgedProviders,
 	registerTreeSweeps,
 	sweepAndLog,
-	useSigns,
 } from "../../../extensions/work-integration/sweep.ts";
+import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import type { Exec } from "../../../lib/core/exec/index.ts";
 import {
 	lockBusyMessage,
