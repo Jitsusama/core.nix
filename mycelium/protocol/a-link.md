@@ -3958,8 +3958,8 @@ link, as a hello it can't read does, a line that isn't JSON or holds
 no frame's shape, and a frame naming its kind twice: such a frame may
 be the answer an ask waits on, which only the link's drop then
 answers. An `Away`, a `Back`, a `Bidding` and an `Arrangement` are
-the four known kinds let go so, each said once a link at the most, since no ask
-waits on any.
+the four known kinds let go so, each said once a link at the most,
+since no ask waits on any.
 A link that skipped a share may have missed a file it names,
 so it never takes the other end's `HandedOver` as holding all it said.
 A change that can't keep
