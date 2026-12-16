@@ -302,6 +302,9 @@ the person is shown before ending it carries its words bare.
   `unanswered` lists those still waiting.
 - [Subjects](notes/subjects.md): the subjects a session says it
   works on, which a need is routed by.
+- [A Need Nobody Holds](notes/need-starts.md): a need no live
+  cell works on starts a cell of its own, and what holds that
+  start.
 - [Quiet](notes/quiet.md): attention decides what the model
   reads; quiet decides only what the person sees.
 - [Damping](notes/damping.md): what a message is worth is held

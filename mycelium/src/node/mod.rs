@@ -151,6 +151,7 @@ mod hung_up;
 mod hyphae;
 pub(crate) mod idle;
 mod joins;
+mod judged_apart;
 mod kinds;
 pub use kinds::HOLDS;
 mod laying;
@@ -8299,6 +8300,10 @@ impl Reads {
 struct Judgements {
     begun: std::sync::atomic::AtomicU64,
     ended: watch::Sender<u64>,
+    /// Whether a pass was asked for by more than a telling of a
+    /// presence since the last began, so the next judges
+    /// ([`judged_apart`]).
+    whole: std::sync::atomic::AtomicBool,
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
@@ -10622,39 +10627,6 @@ impl<S: Store> Shared<S> {
         );
     }
 
-    /// Judges every session again as [`Shared::read_sessions`] does, off
-    /// the node's one thread, then tells `judged` whether what this machine
-    /// holds is at work. Its reads open every presence and what is held,
-    /// which on a busy disk waits for seconds; the node's loop, waiting,
-    /// took no client. One judgement runs at a time, and any number asked
-    /// while it does become one more after it, since it reads them all.
-    /// It answers the judging begun, or none where one already runs.
-    fn judge_sessions_apart(&self) -> Option<tokio::task::JoinHandle<()>> {
-        if !self.judging.begin() {
-            return None;
-        }
-        let shared = self.clone();
-        Some(tokio::task::spawn_blocking(move || {
-            let judging = Reading(&shared.judging);
-            loop {
-                // Numbered before it reads, so a pass numbered past what
-                // an ask saw began reading after that ask.
-                let pass = shared
-                    .judgements
-                    .begun
-                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-                    + 1;
-                shared.read_sessions();
-                shared.judgements.ended.send_replace(pass);
-                // A node whose loop has ended keeps nothing awake.
-                let _ = shared.judged.send(shared.holds_work());
-                if !judging.0.again() {
-                    break;
-                }
-            }
-        }))
-    }
-
     /// Judges every session again each time one comes to be held twice
     /// by a far machine, or no longer is ([`Asks::twice_moved`]),
     /// for as long as the node runs: what the record says of it moves
@@ -10800,6 +10772,11 @@ impl<S: Store> Shared<S> {
     /// ([`KeptSession`]), so only the sessions that moved are made again and
     /// compared with the ones held.
     fn read_sessions(&self) {
+        drop(self.sessions_read());
+    }
+
+    /// Judges as [`Self::read_sessions`] says: what it listed as held.
+    fn sessions_read(&self) -> Vec<hold::Held> {
         let began = tokio::time::Instant::now();
         self.returns_first();
         let returns = (self.returns_now(), self.held_before.all());
@@ -10830,29 +10807,7 @@ impl<S: Store> Shared<S> {
             let is_made = |session: &str| made.contains(session);
             (self.returns).with_no_session(&returns.0, is_made, &self.machine, &held)
         };
-        let twice = self.asks.twice();
-        let mut inner = self.lock();
-        let presences = &reading.presences;
-        let within = &mut *inner;
-        let placing = (
-            &mut within.state,
-            &within.joins,
-            self.machine.as_str(),
-            &twice,
-        );
-        let events = (self.judgements).set(placing, presences, (judged, lines), &last);
-        self.heard_judged(&reading, || within.state.sessions());
-        // Said while the sessions it set are still held, so a look
-        // at what a room's seats are owed reads them with this
-        // judgement's word and no other's.
-        self.rouse_judging(began, &reading);
-        if !events.is_empty() {
-            self.said.sessions_moved();
-        }
-        for event in events {
-            inner.send_all(&event);
-        }
-        drop(inner);
+        self.set_judged(&reading, (judged, lines), &last, Some(began));
         // A room's seat that parked with a line owed it is woken, and
         // one that ran on long enough to take its line is owed it no
         // more.
@@ -10860,6 +10815,7 @@ impl<S: Store> Shared<S> {
         // A seat or a hold found anew has its line kept now, and not
         // at the minute's look.
         self.keep_sessions_lines(&held);
+        held
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -13399,9 +13355,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// This machine's receptors as the daemon interface holds them:
-    /// those the node serves ([`Sensing::keeps`]), each saying how many
-    /// units are wanted of it where the node knows
-    /// ([`Sensing::wanted_of`]). One left out is said in the log, once.
+    /// those the node serves ([`Sensing::keeps`]), each saying what the
+    /// node counted of the cells it reads for where the node knows
+    /// ([`Sensing::counted_of`]). One left out is said in the log, once.
     fn receptor_records(&self) -> BTreeMap<String, serde_json::Value> {
         let mut held = self
             .receptors
@@ -13412,9 +13368,8 @@ impl<S: Store> Shared<S> {
             said!("{line}");
         }
         held.retain(|source, _| self.sensing.keeps(source));
-        receptor::records(&held, &self.machine, |source| {
-            self.sensing.wanted_of(source)
-        })
+        let now = jiff::Timestamp::now().as_millisecond();
+        receptor::records(&held, &self.machine, |of| self.sensing.counted_of(of, now))
     }
 
     /// Each of the latest messages of every group as a record: the one
@@ -13823,7 +13778,7 @@ impl<S: Store> Shared<S> {
     fn changed(&self, change: Change) {
         match change {
             Change::Message(id) => self.read_message(&id),
-            Change::Presence => drop(self.judge_sessions_apart()),
+            Change::Presence => drop(self.presence_told()),
             Change::Rescan => {
                 // Every message is listed off the node's one thread, as
                 // at start, and so are the sessions, one judgement at a
@@ -13838,17 +13793,16 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether what this machine holds is at work, by what is held, the
-    /// jobs queued and the sessions as last judged: a folder and a file
-    /// read, so asked off the node's loop.
-    fn holds_work(&self) -> bool {
-        let held = hold::held(&self.held);
+    /// Whether what this machine holds is at work, by `held`, what a
+    /// judgement just listed as held, the jobs queued and the sessions
+    /// as last judged: a file read, so asked off the node's loop.
+    fn holds_work(&self, held: &[hold::Held]) -> bool {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now().as_second();
         let queued = place::queue()
             .map(|queue| room::queued_by(&queue, now))
             .unwrap_or_default();
-        awake::at_work(&self.machine, &held, &sessions, &queued)
+        awake::at_work(&self.machine, held, &sessions, &queued)
     }
 
     /// What the node does each minute: it measures this machine, hands its
@@ -27110,6 +27064,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what a telling of a presence costs, by what it moved.
+    mod words_passed;
     // And what its log is told of a mission that is not kept.
     mod missions_told;
     // And what a shut launcher's watch hears of a session that works.

@@ -302,9 +302,9 @@ opens itself, which never took a proxy.
   away (below), or in a minute its look failed,
   which keeps the last look for the next and is said once a cause; its
   `apps` stay those the last look answered as apps through five failed
-  looks in a row, and are none after. Such a minute reads as an input
-  does: the Apps row says nothing beside it, and each app is offered
-  to open alone. A TV
+  looks in a row, each minute read as an input, each app offered
+  alone; from the sixth, said once, none, and the Apps row says not
+  known yet. A TV
   heard once is remembered, in `$XDG_STATE_HOME/net/televisions.json`
   across restarts, written when a TV says something new or the file
   holds an entry that isn't a TV's answer, which is said once by the
@@ -747,11 +747,11 @@ offers `power standby` again, never the bare key or a wake.
   hardware address, broadcast and to its last address, then asks its
   page about once a second, each ask at most 2 s, until it says `on` or
   15 s pass, sending the wake again before each ask after the first,
-  since Wi-Fi sends a broadcast unacknowledged and one can be lost. A
-  TV eero gives no address is sent its wake by broadcast alone,
-  answered with `heard` false, since net can't hear it wake. A TV on
-  Wi-Fi hears it only with Power On with Mobile turned on in its
-  network settings, which the refusal says.
+  since Wi-Fi can lose an unacknowledged broadcast. A TV with no
+  address is sent it by broadcast alone, answered `heard` false. Away
+  from home nothing is sent, and another box answering at the address
+  is said as such. A TV on Wi-Fi hears a wake only with Power On with
+  Mobile on, which the refusal says.
 
 Its tests talk to a TV played on a local socket without TLS
 (`remote_tests.rs`); no real TV is reached by any check.

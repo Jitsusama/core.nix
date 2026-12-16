@@ -27,7 +27,7 @@ use super::super::{
 use super::{
     ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
 };
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
 
 /// How long an app opened has to come on screen, or one closed to stop:
@@ -498,14 +498,15 @@ fn settled(
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
 /// home, or away before the record says so, the box at the TV's address
-/// is sent nothing unless it gives the TV's own hardware address.
+/// is sent nothing unless it gives the TV's own hardware address. It
+/// answers the app it acted on, so a caller needn't match the word again.
 pub fn act(
     context: &Context,
     network: &Network,
     device: &Device,
     act_word: &str,
     word: &str,
-) -> Result<(), Failure> {
+) -> Result<ScreenApp, Failure> {
     let act = Act::named(act_word).ok_or_else(|| unknown(device, act_word))?;
     // Said before what the TV's state is, as the caller's own mistake.
     if word.split_whitespace().next().is_none() {
@@ -546,8 +547,12 @@ pub fn act(
             Err(words) => waiting.failed(&words),
         };
     }
-    let (answer, words) = ended_as(device, act, word, acted)?;
-    said(context, &answer, &words)
+    let (app, answer, words) = ended_as(device, act, word, acted)?;
+    said(context, &answer, &words)?;
+    Ok(ScreenApp {
+        id: app.id,
+        name: app.name,
+    })
 }
 
 /// How the wait shown once an act is sent ends: done once the app stands
@@ -572,15 +577,15 @@ fn wait_end(
     }
 }
 
-/// What an act's end comes to: the answer and its line where the app
-/// stands as asked, or the failure. One sent that didn't come to stand
-/// so fails, worth trying again, so no act not done exits 0.
+/// What an act's end comes to: the app, the answer and its line where
+/// the app stands as asked, or the failure. One sent that didn't come to
+/// stand so fails, worth trying again, so no act not done exits 0.
 fn ended_as(
     device: &Device,
     act: Act,
     word: &str,
     acted: Result<(App, Ended), Unacted>,
-) -> Result<(Value, String), Failure> {
+) -> Result<(App, Value, String), Failure> {
     match acted {
         Ok((app, Ended::Unsettled { unanswered, heard })) => {
             Err(unsettled(device, act, &app, unanswered.as_deref(), heard))
@@ -588,7 +593,8 @@ fn ended_as(
         Ok((app, ended)) => {
             let already = ended == Ended::Already;
             let words = line(act, already, &device.name, &app.name);
-            Ok((answer(device, act, &app, already), words))
+            let answer = answer(device, act, &app, already);
+            Ok((app, answer, words))
         }
         Err(unacted) => Err(unacted_as(device, act, word, unacted)),
     }

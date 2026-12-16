@@ -23,7 +23,10 @@ its length, each a module of it:
   own; it stays on that worker where it says it tolerates the
   emptying or the worker only would rather not, and is sent to no
   other where the worker costs nothing or refuses by a key of its
-  own; and work that names a worker itself is held to none.
+  own; and work that names a worker itself is held to none. Work
+  that needs a machine of the person's own by name goes nowhere, but
+  for the machine that made its worker, which it goes to; one that
+  would only rather that machine stays on the worker.
 - `judged.rs`: what the placements log keeps of how each machine was
   judged: no list of preferences met where the work prefers nothing,
   a line kept before the list was reads by its count, and work

@@ -38,6 +38,11 @@ fn given_up(hour: &Hour) -> bool {
     hour.troubles.iter().any(|t| t.contains("gave up"))
 }
 
+/// The hour's file at `place`, as cadence reads it for the keeper's card.
+fn card(place: &Place) -> String {
+    fs::read_to_string(place.root.join("state/hour.json")).expect("the hour")
+}
+
 #[test]
 fn a_pain_hours_old_in_a_cell_kept_apart_still_goes_to_its_owner_alone() {
     let said = [user("old", "2026-11-16T15:00:00.000Z", "no, that's broken")];
@@ -339,6 +344,65 @@ fn a_cell_no_longer_kept_apart_has_its_pains_ledgered_as_before() {
             place.heard()
         );
     }
+}
+
+/// A cell that took a new address, and is kept apart by it, had the
+/// pains sent to its old one judged by the old: their session gone from
+/// the node's list, they bore no mark, so the hour named the cell by the
+/// new address and quoted him, and the misses ledger's line moved to it.
+/// A pain is judged by the address its cell has now, and no line moves
+/// to one kept apart (round 20261216T035852, F14, F21).
+#[test]
+fn a_pain_sent_to_a_cell_since_readdressed_and_kept_apart_is_named_and_quoted_nowhere() {
+    let words = "no, i keep saying the budget sheet is broken";
+    let place = Place::new("readdressed-apart");
+    routed(&place, r#""apart":[]"#);
+    let said = [user("e1", "2026-11-16T19:50:00.000Z", words)];
+    place.log("src", "s-live", Path::new("/home/j/src"), &said);
+    let (before, _) = run(&place, CELLS, true);
+    assert!(
+        place.pains_ledgered().contains(r#""owner":"ABC123""#)
+            && before.worst.as_deref() == Some(words),
+        "the pain wasn't quoted, sent to ABC123 and ledgered under it, so this case proves \
+         nothing: {before:?} {}",
+        place.pains_ledgered()
+    );
+    routed(&place, r#""apart":["sec001"]"#);
+    let moved = r#"{"Ok":{"Sessions":[
+        {"id":"s-next","address":"SEC001","state":"busy",
+         "presence":{"addresses":["SEC001","ABC123"]}},
+        {"id":"s-void","address":"VOID01","state":"idle"}]}}"#;
+    let (hour, _) = run_at(&place, moved, true, AT + 600_000);
+    let heard = place.heard();
+    assert_eq!(
+        heard[0].apart_in.as_deref(),
+        Some("SEC001"),
+        "a pain wasn't marked by the address the cell it went to has now: {heard:?}"
+    );
+    assert_eq!(
+        (
+            hour.worst.as_deref(),
+            hour.again_latest.as_deref(),
+            hour.sent_to.len(),
+            hour.again_of.len(),
+            hour.open
+        ),
+        (None, None, 0, 0, 1),
+        "the hour quoted a pain sent to a cell since kept apart by a new address, or named \
+         that cell, or lost its open count: {hour:?}"
+    );
+    let written = card(&place);
+    for kept_back in ["budget sheet", "SEC001", "ABC123"] {
+        assert!(
+            !written.contains(kept_back),
+            "the hour's file held {kept_back} of a cell since kept apart: {written}"
+        );
+    }
+    let ledger = place.pains_ledgered();
+    assert!(
+        ledger.contains(r#""owner":"ABC123""#) && !ledger.contains("SEC001"),
+        "the misses ledger's line moved to an address kept apart, or went: {ledger}"
+    );
 }
 
 /// A misses ledger whose folder isn't there gives no answer, as one that
