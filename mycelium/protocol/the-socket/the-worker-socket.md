@@ -478,6 +478,29 @@ opening a connection is refused. A node from before this, which may
 tidy none of them, answers `{"Err": "not an ask of the worker
 socket: ..."}`, which this one never answers to `{"Tidies": {}}`,
 so on those words a harness sweeps them all.
+`{"Unlike": {"kind": <name>}}` says a refusal the session's own
+harness made because its machine is a worker's, on the connection
+that holds its presence, so the node counts it beside those it makes
+itself (a machine's `unlike`, in the socket's own page). It carries
+the kind's name and nothing else: a key beside it is no ask of the
+worker socket, so no word a session wrote rides a count, and what
+the count says the kind is about and who was last refused are the
+node's own words, the second the address the connection is present
+under. Only a kind this build lists as a harness's is taken,
+`harness:spawn`, `harness:git`, `harness:carry-git` and
+`harness:reload`; any other name is refused, naming those, since
+every other kind is counted where the node refuses it. Answered
+`{"Ok": {"Counted": {"kind": <name>}}}`. One hold has a kind
+counted twice a UTC day at the most, one under the bar a count
+rides with, so a harness that says one over and over raises no
+kind past its bar by itself: the next is dropped and answered
+`{"Ok": {"Uncounted": {"kind": <name>, "most": 2}}}`. A node that
+starts again counts each hold from nothing. One opening a
+connection is refused. A node from before this answers
+`{"Err": "not an ask of the worker socket: ..."}`, which this one
+never answers to `{"Unlike": {"kind": <name>}}` alone, so on those
+words a harness takes its refusal as not counted and says no more
+to that node.
 `{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
 <bool>}}` names the command the hold its asker runs in, found as
 `EndOwn` finds it, starts with next, as its

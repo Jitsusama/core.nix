@@ -4,7 +4,7 @@
 //! machine didn't declare. A stand-in answers as the daemon on a socket
 //! made here.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -133,7 +133,13 @@ fn started(
     let mut child = command.spawn().expect("google-senses starts");
     let mut input = child.stdin.take().expect("its input");
     for unit in wanted {
-        writeln!(input, "{}", json!({"unit": unit, "fields": {}})).expect("a unit is wanted");
+        // A run google-senses refuses ends before its input is read, and
+        // under load that end can come first. The pipe being closed then
+        // is not the rig failing, since a case judges the run's end.
+        match writeln!(input, "{}", json!({"unit": unit, "fields": {}})) {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => break,
+            wrote => wrote.expect("a unit is wanted"),
+        }
     }
     drop(input);
     child.wait_with_output().expect("google-senses ends")

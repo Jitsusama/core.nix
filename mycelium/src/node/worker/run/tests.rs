@@ -259,14 +259,29 @@ async fn a_run_refused_the_machine_it_names_is_counted_each_time() {
     let state = dir.path().join("state");
     keeps_in(&mut skiff, &state);
     let _tern = skiff.asks.running_as("tern", Vec::new());
-    for machine in ["kestrel", "gull", "wren"] {
-        let why = refused(&skiff, on(machine)).await;
-        assert!(why.contains("runs nothing there"), "{why}");
+    for (machine, lacks) in [
+        (
+            "osprey",
+            "its record doesn't declare it a worker, as one lent or paid for is declared",
+        ),
+        (
+            "skiff",
+            "it is this machine, where its session runs a command itself",
+        ),
+        ("wren", "no link here reaches it now"),
+    ] {
+        assert_eq!(
+            refused(&skiff, on(machine)).await,
+            format!(
+                "{machine:?} is no room beside skiff that a run here may name, since {lacks}, \
+                 so 5e551011 runs nothing there: it could be tern"
+            ),
+        );
     }
     assert_eq!(
         counted(&state),
         [("socket:run-there".to_owned(), 2)],
-        "its maker and a machine unknown here, each as it is refused, and \
+        "one a person works at and its own machine, each as it is refused, and \
          not wren, which no link reaches now for a session anywhere"
     );
 }

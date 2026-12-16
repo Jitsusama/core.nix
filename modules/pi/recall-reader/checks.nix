@@ -27,13 +27,17 @@ let
   laid = home: lib.filter (build: (build.name or null) == "pi-recall-reader-laid") home.home.packages;
   # Where the system lays that link for the account.
   link = "/etc/profiles/per-user/someone/share/mycelium/readers/recalls";
+  # And the link to the reader of one session's entries.
+  entriesLink = "/etc/profiles/per-user/someone/share/mycelium/readers/entries";
 in
 onLinux {
   # The reader, as core builds it from the harness's source, run by the
   # words a node is handed, loads and answers a search from a log; and
   # so does the link a home lays to it among its packages, gathered by
   # the paths the system links as it gathers an account's, which a node
-  # handed the link runs.
+  # handed the link runs. The same of the reader of one session's
+  # entries, by its words and by its link: it says a log's header, its
+  # entries and that it is caught up.
   pi-recall-reader-answers =
     let
       gathered = pkgs.buildEnv {
@@ -46,6 +50,9 @@ onLinux {
       ${lib.getExe pkgs.bash} ${./answers.sh} \
         ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).words}
       ${lib.getExe pkgs.bash} ${./answers.sh} ${gathered}/share/mycelium/readers/recalls
+      ${lib.getExe pkgs.bash} ${./says.sh} \
+        ${lib.escapeShellArgs (pkgs.callPackage ./package.nix { }).entriesWords}
+      ${lib.getExe pkgs.bash} ${./says.sh} ${gathered}/share/mycelium/readers/entries
       touch $out
     '';
 }
@@ -57,11 +64,15 @@ onLinux {
   # `jitsusama.pi.recallReader` names where the system lays it, a
   # machine handing its node that is warned of nothing and its node is
   # started with it, and a home that can't ask its system lays none and
-  # is given the reader's own words, each path its store path.
+  # is given the reader's own words, each path its store path. The same
+  # holds of the reader of one session's entries, which the same link
+  # farm lays beside it and `jitsusama.pi.recordReader` names, and
+  # which pi hands no node by itself.
   pi-lays-its-reader-by-a-link =
     let
-      inherit ((workstation.pkgs.callPackage ./package.nix { })) words;
+      inherit ((workstation.pkgs.callPackage ./package.nix { })) words entriesWords;
       offered = home: home.jitsusama.pi.recallReader;
+      entriesOffered = home: home.jitsusama.pi.recordReader;
       # A machine in the realm that hands its node what pi offers.
       handing =
         machine:
@@ -70,6 +81,7 @@ onLinux {
           {
             jitsusama.mycelium = inRealm // {
               recallsWith = config.jitsusama.pi.recallReader;
+              entriesWith = config.jitsusama.pi.recordReader;
             };
           }
         );
@@ -87,11 +99,16 @@ onLinux {
           ];
         }
       );
-      warned = home: lib.filter (lib.hasInfix "recallsWith") home.warnings;
+      warned =
+        home:
+        lib.filter (
+          warning: lib.hasInfix "recallsWith" warning || lib.hasInfix "entriesWith" warning
+        ) home.warnings;
       said = lib.escapeShellArg (builtins.toJSON [ link ]);
+      entriesSaid = lib.escapeShellArg (builtins.toJSON [ entriesLink ]);
     in
     holds "pi-lays-its-reader-by-a-link"
-      "A home whose system links its account's packages, on Linux or on a Mac, doesn't lay a link to pi's reader of its sessions' logs among them or doesn't offer the path the system lays it at as the one word of jitsusama.pi.recallReader, a machine handing its node that word is warned of it or its node isn't started with it, or a home that can't ask its system lays a link or is offered other than the reader's own words by their store paths."
+      "A home whose system links its account's packages, on Linux or on a Mac, doesn't lay a link to pi's reader of its sessions' logs among them, or one to its reader of one session's entries, or doesn't offer the path the system lays each at as the one word of jitsusama.pi.recallReader and of jitsusama.pi.recordReader, a machine handing its node those words is warned of one or its node isn't started with them, pi hands a node a reader of entries by itself, or a home that can't ask its system lays a link or is offered other than each reader's own words by their store paths."
       (
         offered (on workstation inRealm) == [ link ]
         && offered (on macWorkstation inRealm) == [ link ]
@@ -107,6 +124,17 @@ onLinux {
             (handing macWorkstation).launchd.agents.mycelium.config.ProgramArguments
         && laid alone == [ ]
         && offered alone == words
+        && entriesOffered (on workstation inRealm) == [ entriesLink ]
+        && entriesOffered (on macWorkstation inRealm) == [ entriesLink ]
+        && lib.hasInfix " --entries-with ${entriesSaid} " (
+          toString (handing workstation).systemd.user.services.mycelium.Service.ExecStart
+        )
+        &&
+          lib.elem (builtins.toJSON [ entriesLink ])
+            (handing macWorkstation).launchd.agents.mycelium.config.ProgramArguments
+        && (on workstation inRealm).jitsusama.mycelium.entriesWith == null
+        && entriesOffered alone == entriesWords
+        && lib.hasSuffix "/scripts/pi-record.ts" (lib.last entriesWords)
       );
 
   # pi tells mycelium its reader on a Linux machine in a realm, each
