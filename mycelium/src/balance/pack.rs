@@ -73,6 +73,7 @@ mod emptiest_first;
 mod held;
 mod reached;
 pub(super) mod unplaced;
+mod waited;
 
 pub use emptiest_first::Emptiest;
 pub use held::VerdictHeld;
@@ -419,6 +420,7 @@ pub(super) fn read(
         roomy: counted.iter().filter(|one| roomy(one)).count(),
         overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
         unplaced: unplaced::read(machines, now),
+        waited: waited::read(machines, now),
         ..Pack::default()
     };
     let mut weighed = Vec::new();

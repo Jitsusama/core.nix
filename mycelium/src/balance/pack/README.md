@@ -14,3 +14,5 @@ What `../pack.rs` keeps in files of their own:
 - `unplaced.rs`: the runs machines say they hold for placing on
   others, summed; when they stop one fewer; and how many machines
   more the cores are short by.
+- `waited.rs`: the runs nodes say they turned away for want of cores
+  or memory, summed, which no verdict reads.
