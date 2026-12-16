@@ -308,8 +308,11 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
     }
     // Each name once, so a name several share is still offered for a
     // word it starts with, as `nearest` offers a start held by one alone.
+    // A handle-shaped name is no name, and offering it would name its
+    // device by asking this again.
     let mut names: Vec<String> = Vec::new();
-    for name in devices.iter().map(|device| device.name.to_lowercase()) {
+    let unhandled = devices.iter().filter(|device| !handle(&device.name));
+    for name in unhandled.map(|device| device.name.to_lowercase()) {
         if !names.contains(&name) {
             names.push(name);
         }
