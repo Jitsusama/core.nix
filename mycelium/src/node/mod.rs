@@ -10682,7 +10682,6 @@ impl<S: Store> Shared<S> {
     fn carry_records(&self) -> BTreeMap<String, serde_json::Value> {
         let since = shown_since();
         let now = jiff::Timestamp::now();
-        let sightings = self.sightings();
         let here = self.carries_here(since).into_iter().map(|carry| {
             let seen = self.handed(&carry);
             (self.machine.clone(), carry, seen)
@@ -10701,7 +10700,9 @@ impl<S: Store> Shared<S> {
                     .map(|(carry, seen)| (machine.clone(), carry, seen))
                     .collect::<Vec<_>>()
             });
-        here.chain(heard)
+        let carries: Vec<_> = here.chain(heard).collect();
+        let sightings = self.sightings_for(carries.iter().map(|(_, carry, _)| carry));
+        (carries.into_iter())
             .map(|(machine, carry, seen)| {
                 let seen = sightings.seen(&carry, seen);
                 let mut fields = kept::fields(&carry, &kept::judged(&carry, &seen, now));
@@ -12329,18 +12330,6 @@ impl<S: Store> Shared<S> {
                 said!("the carries {machine} told of can't be let go: {error}");
             }
         }
-    }
-
-    /// Where the node's state sees each session, by its id, and each
-    /// quest, for judging carries, with the sessions other machines ran
-    /// that it let go as ended.
-    fn sightings(&self) -> kept::Sightings {
-        let sessions = self.lock().state.shared_sessions();
-        sightings_of(
-            sessions,
-            &self.store.gone(),
-            jiff::Timestamp::now().as_millisecond(),
-        )
     }
 
     /// Where each session seen running, or parked, runs, by its id: all
