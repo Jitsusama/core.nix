@@ -19,7 +19,15 @@
 # on a later boot, and sshd reads only the files kept, deciding nothing
 # at login. So metadata changed after the provider made the VM, as
 # anyone holding the project's account may change it and then reset the
-# VM, lets nobody in.
+# VM, lets nobody in by a key.
+#
+# It keeps no such holder off the machine, though. A machine built as
+# nixpkgs' Compute Engine image fetches the metadata's startup script
+# at every boot and runs it as root, which is how a provider gives its
+# machines a script of its own, and this module turns that neither on
+# nor off. Whoever may set a VM's metadata and reset it is root on it:
+# what is held here is that no account and no key comes of the
+# metadata by itself, not that the project's account is kept out.
 #
 # A repository that makes machines imports this into the machine its
 # image is built from, and says the rest of that machine itself: its

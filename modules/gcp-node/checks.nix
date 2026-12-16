@@ -9,7 +9,13 @@
   ...
 }:
 let
-  node = bareNixos [ self.nixosModules.gcp-node ];
+  # The module beside nixpkgs' own Compute Engine image, which a made
+  # machine is built as and which turns on what the module turns off:
+  # alone, a machine has no OS Login or guest agent for it to force off.
+  node = bareNixos [
+    self.nixosModules.gcp-node
+    ../gcp-image/as-compute-image.nix
+  ];
   inherit (node) config pkgs;
   unit = config.systemd.services.node-keys;
   # What node-keys asks the metadata with, written here word for word
