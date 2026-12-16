@@ -521,7 +521,8 @@ impl Kept {
     /// offers none, as his words alone. One whose answer was lost with a
     /// daemon is found by what it says as well, and says so on, having
     /// no answer to hand. It is let go instead, with a line, where the
-    /// ask under that id says otherwise now, his words being to the
+    /// ask under that id says otherwise now, or shows him otherwise
+    /// than what was kept did (`shows_alike`), his words being to the
     /// other, and where it is a yes past `YES_STANDS_MS`. Where the
     /// node took his answer and this is another raising, or says
     /// otherwise, it is another ask and the answer is let go unsaid.
