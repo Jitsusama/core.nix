@@ -520,6 +520,10 @@ fn compare(
         // The tree's phase ends here, before the build beside it is waited
         // for, which the run says as the build's own.
         let took = began.elapsed();
+        // Nothing evaluates past here once the base is had, which a tree
+        // that failed early didn't wait for; the build beside goes on.
+        let _ = before.had();
+        turn::evaluated();
         let building = building.map(|began| {
             began.map(|build| {
                 build

@@ -8,9 +8,47 @@
 //! reads before an evaluation (`pressure.rs`) could rise, and a session
 //! was killed for memory at 00:26. So a run evaluating here takes a turn,
 //! a lock every run on the machine shares, and the rest wait for it.
+//!
+//! A machine that builds for itself gives the far side's run one of its
+//! four turns instead, which nix-offload holds for it (its
+//! `changed/turns/back.rs` says why four). That turn bounds the memory
+//! of evaluating, so the run says when it has evaluated ([`evaluated`])
+//! and builds with the turn given back to the next gate.
 
-use std::fs::{File, TryLockError};
+use std::fs::{File, OpenOptions, TryLockError};
+use std::io::Write;
 use std::path::Path;
+
+/// The variable naming the pipe a run says it has evaluated on, as
+/// nix-offload sets it where it holds a turn for the run.
+const EVALUATED: &str = "CHANGED_CHECKS_EVALUATED";
+
+/// Says this run has evaluated, where it was told a pipe to say so on,
+/// so whoever holds a turn for it gives the turn back while it builds.
+pub fn evaluated() {
+    if let Some(pipe) = std::env::var_os(EVALUATED) {
+        told(Path::new(&pipe));
+    }
+}
+
+/// Writes the letter that says a run has evaluated to the pipe at
+/// `pipe`, which is opened as it is found and never made: its reader
+/// made it and holds it open, so the opening waits on nobody. A pipe
+/// that can't be written costs the run nothing but its turn held to
+/// its end, which is said.
+fn told(pipe: &Path) {
+    let said = OpenOptions::new()
+        .write(true)
+        .open(pipe)
+        .and_then(|mut pipe| pipe.write_all(b"e"));
+    if let Err(error) = said {
+        eprintln!(
+            "changed-checks: couldn't say it had evaluated on {}, so its turn is held \
+             until it ends: {error}",
+            pipe.display()
+        );
+    }
+}
 
 /// Take the turn the lock at `path` gives, calling `waiting` once first
 /// when another run holds it. The turn lasts until what's given is
@@ -66,5 +104,21 @@ mod tests {
         drop(held);
         assert_eq!(heard.recv_timeout(Duration::from_secs(5)), Ok("taken"));
         waiter.join().unwrap();
+    }
+
+    #[test]
+    fn a_run_that_has_evaluated_says_so_where_it_was_told_to_and_makes_nothing() {
+        let scratch = Scratch::new("turn-evaluated");
+        std::fs::create_dir_all(&scratch).unwrap();
+        let pipe = scratch.join("evaluated");
+        told(&pipe);
+        assert!(!pipe.exists(), "it made what it was to say so on");
+        std::fs::write(&pipe, "").unwrap();
+        told(&pipe);
+        assert_eq!(
+            std::fs::read(&pipe).unwrap(),
+            b"e",
+            "the letter its reader takes"
+        );
     }
 }

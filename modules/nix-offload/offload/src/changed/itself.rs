@@ -30,7 +30,8 @@
 //! hook carries; a folder of the run's own for its checkout, since the
 //! sessions of one machine share `/tmp` and each may count its processes
 //! from 1; and output read as bytes. A fourth is its caller's to take: a
-//! turn at evaluating, of the machine's four (`turns.rs`).
+//! turn at evaluating, of the machine's four (`turns.rs`), which the
+//! run gives back once it says it has evaluated (`turns/back.rs`).
 //!
 //! A lent builder's sshd ended the shell's session when the link went,
 //! and its sweep took the checkout. Here a process of the run's own
@@ -52,6 +53,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use terminal_kit::Failure;
 
+use super::turns::back::{self, Back};
 use crate::ended::usage;
 use crate::there::{self, Sending};
 
@@ -477,9 +479,15 @@ pub fn ran(sending: &Sending) -> io::Result<i32> {
 /// each line it prints as it comes, and gives its status and what it
 /// printed. A line is passed on as the bytes it is and kept with what
 /// isn't UTF-8 replaced: read as text, one such byte ended the reading
-/// with the shell still running.
-pub fn run(sending: &Sending) -> io::Result<(i32, String)> {
+/// with the shell still running. Its `turn` here is given back once the
+/// run says it has evaluated, on a pipe in its own folder, and as this
+/// returns where it says nothing.
+pub fn run(sending: &Sending, turn: Vec<fs::File>) -> io::Result<(i32, String)> {
     let mut shell = shell(sending, Gone::Now)?;
+    let turn = Back::watched(&shell.apart.folder, turn);
+    if let Some(pipe) = turn.named() {
+        shell.command.env(back::NAMED, pipe);
+    }
     shell.command.stdout(Stdio::piped());
     let mut running = shell.started()?;
     let mut printed = Vec::new();
@@ -537,6 +545,34 @@ mod tests {
         let mut said: Vec<&str> = said.lines().collect();
         said.sort_unstable();
         assert_eq!(said, GITS, "git names other variables than the shell loses");
+    }
+
+    #[test]
+    fn a_run_that_says_it_has_evaluated_gives_its_turn_back_before_it_ends() {
+        let folder = tempfile::tempdir().unwrap();
+        let at = folder.path().join("turn");
+        let held = fs::File::create(&at).unwrap();
+        held.try_lock().expect("a turn nobody holds yet");
+        let asked = fs::File::open(&at).unwrap();
+        // It says so, then goes on until the case writes to its gate, a
+        // pipe, so the turn is asked after while the run still goes.
+        let gate = folder.path().join("gate");
+        let made = Command::new("mkfifo").arg(&gate).status().unwrap();
+        assert!(made.success(), "the gate's pipe");
+        let sending = Sending {
+            command: format!(
+                "printf e > \"${}\"; read -r word < '{}'; echo \"went on to $word\"",
+                back::NAMED,
+                gate.display()
+            ),
+            bundle: None,
+        };
+        let going = std::thread::spawn(move || run(&sending, vec![held]));
+        let given = crate::testing::soon(|| !there::taken_elsewhere(&asked));
+        fs::write(&gate, "its build\n").unwrap();
+        let ran = going.join().expect("the run ended whole").unwrap();
+        assert_eq!(ran, (0, "went on to its build\n".to_owned()));
+        assert!(given, "the turn was held until the run ended");
     }
 
     #[test]

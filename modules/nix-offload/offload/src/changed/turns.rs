@@ -22,6 +22,7 @@ use std::sync::OnceLock;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+pub mod back;
 mod stood;
 
 /// How many runs go from this machine to builders at once.
@@ -78,7 +79,8 @@ pub fn note_asker() {
     ASKER.get_or_init(std::os::unix::process::parent_id);
 }
 
-/// What a run here is given: its turn, held while its files are, none of
+/// What a run here is given: its turn, held while its files are, which
+/// is until the run has evaluated (`back.rs`), none of
 /// them where it couldn't be had and the run goes on without; or why it
 /// isn't run here, for its asker to take it to a machine with room.
 #[derive(Debug)]
@@ -125,7 +127,8 @@ impl Waits {
 
 /// A turn at running a run here, on a machine that builds for itself,
 /// its files under `turns`: one of [`EACH`], as a lent builder takes of
-/// one machine's. Until 4 December it took none, so as many evaluated
+/// one machine's, given back once the run has evaluated
+/// ([`back::Back`]). Until 4 December it took none, so as many evaluated
 /// at once as were asked: a gate that took nine minutes alone took 14
 /// to 33 beside three more. A run that doesn't ask to wait isn't waited
 /// for: with all held it's [`Here::Away`] at once, for its asker to
