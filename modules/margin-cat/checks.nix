@@ -90,19 +90,19 @@ onLinux {
         var pixels = ${
           builtins.toJSON (
             pkgs.lib.genAttrs [
-              "yarn"
-              "yarnRollingA"
-              "yarnRollingB"
-              "yarnRollingC"
-              "yarnThread"
-              "yarnUnwindingA"
-              "yarnUnwindingB"
-              "yarnUnwindingC"
               "butterfly"
               "butterflyFanned"
               "butterflyHalf"
               "butterflyOpen"
               "butterflyUp"
+              "yarn"
+              "yarnRollingA"
+              "yarnRollingB"
+              "yarnRollingC"
+              "yarnUnwindingA"
+              "yarnUnwindingB"
+              "yarnUnwindingC"
+              "yarnThread"
             ] (name: glyphs.${name}.pixels)
           )
         };
