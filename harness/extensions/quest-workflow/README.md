@@ -325,7 +325,20 @@ shipped and tested.
   to adopt. `tree-release` and `tree-expand` take `cwd` the same way,
   as a path inside the tree to act on; with several trees on the
   quest they refuse rather than pick one, and a path that names
-  none of them is refused with the list. `tree-expand` pointed at
+  none of them is refused with the list. A tree whose record names
+  another machine is that machine's to release or expand, with one
+  exception: a tree the quest cut whose folder stands on this
+  machine, with no record of this machine's at its path, is
+  released here. A tree moved between machines stands so wherever
+  its path is the same on both, since only cutting or adopting one
+  writes a record. It gets a plain release and no more
+  (`verbs/tree-ended.ts`), since only its path says the folder
+  here is the tree the quest cut: force isn't taken for it, its
+  provider is never told its work has ended, and one its provider
+  refuses is answered with what to do that needs nobody's word.
+  No record is dropped, and the answer names the machines whose
+  records stay and says the folder each names may no longer stand
+  there. `tree-expand` pointed at
   a git tree the quest has no record of adopts it first, as
   `tree-adopt` would, refusing one another quest holds or a
   repository's main checkout, since adding a zone changes nothing
@@ -964,12 +977,36 @@ while it waits its turn leaves without running.
   moved before then, and a started session that makes no quest
   of its own leave no `split-told`; and a lead's word is told
   from no record, so a start a lead asked for counts.
+- The hypha a sprout's start made from its seed is retired when
+  its session quits with nothing written under it
+  (`sessions/seeded-hypha-end.ts`): no tree, no other session, no
+  alias but the sprout's marks and its seed's link, a Journey that
+  holds only its making, and no file in its folder or its scratch
+  folder beyond its README, harness log, Journey and sessions. Its
+  Journey says which session quit and that nothing was written.
+  Only where the session's node, asked at the quit, names the
+  cell that asked its start and nobody behind it, and its log
+  holds no line of the person's: a start they asked, one whose
+  asking cell said they were behind it, and one no node vouches
+  for all leave it standing. A reload, a park, a swap and a
+  signal that takes the session away close nothing, nor does a
+  session with no record of how it ended; a pi that is killed
+  runs none of this, and no sweep takes what it leaves.
 - A quest the person asked for closes with something open only
   on their word (`verbs/seal-asked.ts`). A quest says who asked
   for it as it is made, in its front matter's `asker`: `person`
   where a line of theirs stands in the session that makes it,
-  else the address of the quest that session is on, else
-  nothing. A quest is theirs where it says `person`, or says
+  else the address of the quest that session is on, else the
+  cell its node says asked the session's start
+  (`sessions/cell-asked-at-birth.ts`), else nothing. The cell is
+  named also where it said the person was behind it, which says
+  whose voice a post may carry and not who asked for the work,
+  and never where the node may say the person asked the start.
+  It is named by its hypha's address, or by its session's own
+  where it has no hypha: that one ends with its session, and
+  reads as an asker that ended once the session's presence names
+  its end (`lib/mesh/own-flow.ts`).
+  A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
@@ -1018,7 +1055,8 @@ while it waits its turn leaves without running.
   two looks in a row, no turn runs, no message waits and nothing
   is typed in the prompt, it shuts pi down and its window closes
   with it. In a host, the host closes it, and its journal names
-  the quest that ended it. A session with no quest loaded, or one that loaded
+  the hypha that ended it and the session that sealed it, where this
+  machine's journal of such changes says which did. A session with no quest loaded, or one that loaded
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.

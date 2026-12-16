@@ -16,6 +16,11 @@
  * half a file. Every time in it is milliseconds since 1970, and each
  * change carries the name it is said by, so a reader parses no host's
  * address.
+ *
+ * The gathering is also the day's pass over each quest with spend
+ * (lib/mesh/looks/changes-shared.ts): what this machine keeps of a
+ * quest's changes goes beside the quest's record for its other
+ * machines, and what they wrote there is read into the rows.
  */
 
 import { join } from "node:path";
@@ -33,7 +38,7 @@ import {
 import { questTitles } from "../extensions/spend-workflow/reports.ts";
 import { spawnExec } from "../lib/core/exec/index.ts";
 import { thisMachine } from "../lib/internal/machine/machine.ts";
-import { stateDir } from "../lib/internal/paths.ts";
+import { questsDir, stateDir } from "../lib/internal/paths.ts";
 import { writeWhole } from "../lib/internal/write-whole.ts";
 import { builtFromAt } from "../lib/mesh/built-from.ts";
 import { ownChangesBeside } from "../lib/mesh/looks/own-changes.ts";
@@ -70,6 +75,7 @@ export async function missionsNow(
 		built: await builtFromAt(),
 		gh: run,
 		titleOf: questTitles(),
+		shared: { quests: questsDir(), machine: thisMachine() },
 	});
 }
 
