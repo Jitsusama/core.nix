@@ -57,7 +57,7 @@ describe("what the cell that claims a line is sent", () => {
 			"is named in his words",
 		);
 
-		expect(bare.endsWith("[The line ends.]")).toBe(true);
+		expect(bare).toMatch(/\[The line ends\.\]$/u);
 	});
 });
 

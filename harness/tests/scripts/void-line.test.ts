@@ -140,7 +140,7 @@ describe("the door over a mesh folder", () => {
 			text: "his line",
 			re: "1765893990000-K3STRL-7-aa11bb22",
 		});
-		expect(sent.id.endsWith(`-${sent.short}`)).toBe(true);
+		expect(sent.id.slice(-sent.short.length - 1)).toBe(`-${sent.short}`);
 		expect(door.whole(sent.short)).toBe(sent.id);
 		expect(door.whole("ffffffff")).toBeUndefined();
 	});

@@ -250,7 +250,7 @@ describe("placing a pull request by the zone it touches", () => {
 		const placement = placeLine(text, sources([GIT, ZONED], mesh, {}));
 
 		expect(placement.candidates.map((c) => c.address)).toContain("2AF2DH");
-		expect(placement.candidates.some((c) => c.claim)).toBe(false);
+		expect(placement.candidates.filter((c) => c.claim)).toEqual([]);
 	});
 
 	it("puts the zone's owner before the session that wrote of it", () => {

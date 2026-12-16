@@ -87,6 +87,7 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/ts-import-specifiers.ts": () =>
 		import("../../../scripts/ts-import-specifiers.ts"),
 	"scripts/void-cost.ts": () => import("../../../scripts/void-cost.ts"),
+	"scripts/void-line.ts": () => import("../../../scripts/void-line.ts"),
 	"scripts/void-owner.ts": () => import("../../../scripts/void-owner.ts"),
 	"scripts/where-sessions-run.ts": () =>
 		import("../../../scripts/where-sessions-run.ts"),
