@@ -663,8 +663,11 @@ reader.
   once; and any other refusal, or that one of an ask that never said
   the word, asked no second time
 - `sprouted_drawn.rs`: what `mycelium sprout` says as it starts a
-  session, through a pipe each line after the command's name, at a
-  terminal the same where JSON is asked for, and the ending the same
+  session, through a pipe each line after the command's name and at
+  a terminal where it started under the done mark with what opens it
+  under that, the line to type alone and whole; the line that says
+  it is asking giving way to what came of it, every word kept in its
+  order, and the ending the same
 - `sprouted_named.rs`: `mycelium sprout` from a worker's session
   naming a model, what its machine must be, the cell its work comes
   from and a name for its start, each sent to the worker socket below
