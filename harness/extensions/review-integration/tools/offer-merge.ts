@@ -54,12 +54,7 @@ import {
 } from "../merge-gate.ts";
 import { forgetQueued, noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
-import {
-	fencedFromRepoGate,
-	type RepoGate,
-	repoGate,
-	unearnedStatus,
-} from "../repo-gate.ts";
+import { repoGate, unearnedStatus } from "../repo-gate.ts";
 import type { AwaitingAsk } from "../runs-yet.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
 import { handOver } from "./offer-handed.ts";
@@ -461,11 +456,8 @@ async function gated(
 	const read = await bound.proposal();
 	const head = read?.headCommit;
 	const base = read?.base ?? "";
-	const fromRepo = async (): Promise<RepoGate> =>
-		gating.sandbox === undefined
-			? repoGate(change.repo.key, base, gating.cwd, gating.run)
-			: { kind: "none", why: fencedFromRepoGate(gating.sandbox) };
-	const gate = here.kind === "gate" ? here : await fromRepo();
+	const gate =
+		here.kind === "gate" ? here : await repoGate(change.repo.key, base, gating);
 	if (gate.kind === "none") return { unnamed: gate.why };
 	if (gate.kind === "malformed") {
 		return { refused: `${gate.problem} Not merged.` };

@@ -68,7 +68,7 @@ export const REPO_GATE_FILE = ".pi/merge-gate.json";
 const READ_MS = 30_000;
 
 /** What a repository says of its gate, as its checkout reads. */
-export type RepoGate =
+type RepoGate =
 	/** It names none that can be read here, and why. */
 	| { readonly kind: "none"; readonly why: string }
 	| ({ readonly kind: "gate" } & Gate)
@@ -89,25 +89,23 @@ function ended(ran: GateRun): string {
 }
 
 /**
- * Why a session whose commands run in `sandbox` reads no gate from a
- * repository: said as the reason none ran.
- */
-export function fencedFromRepoGate(sandbox: string): string {
-	return `this session's commands run in the ${sandbox} sandbox, where a command may have written what the repository's gate is read from, so it is neither read nor run outside it`;
-}
-
-/**
  * The gate `repo` names for itself, read in the checkout at `cwd` from
  * the file as origin's own branch holds it there, or as origin's
  * `base` does where the clone doesn't say which branch is origin's own.
+ * A session whose commands run in `sandbox` reads none, and that is
+ * said as the reason none ran.
  */
 export async function repoGate(
 	repo: string,
 	base: string,
-	cwd: string,
-	run: RunGate,
+	{ cwd, run, sandbox }: { cwd: string; run: RunGate; sandbox?: string },
 ): Promise<RepoGate> {
 	const none = (why: string): RepoGate => ({ kind: "none", why });
+	if (sandbox !== undefined) {
+		return none(
+			`this session's commands run in the ${sandbox} sandbox, where a command may have written what the repository's gate is read from, so it is neither read nor run outside it`,
+		);
+	}
 	if (!(await isFolder(cwd))) return none(`${cwd} is no folder`);
 	const unread = (what: string, ran: GateRun): RepoGate => ({
 		kind: "malformed",
