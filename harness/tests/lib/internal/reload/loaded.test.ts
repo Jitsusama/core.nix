@@ -7,7 +7,7 @@ import {
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
 	commitNamed,
@@ -114,6 +114,158 @@ describe("the version that runs, in one word", () => {
 
 	it("is the name of the folder it was loaded from where it is no checkout, as an install names a version by its commit", () => {
 		expect(runsOf({ root: `/opt/harness/versions/${SHA}` })).toBe(SHA);
+	});
+
+	// A reader at home counts who runs what by a commit's first letters
+	// (K205V7 49500c06): a rebuild's name whole read as another code.
+	it("is the commit alone for a rebuild of a version, whose folder's name adds when it was made", () => {
+		expect(runsOf({ root: `/opt/harness/versions/${SHA}+1795740138` })).toBe(
+			SHA,
+		);
+	});
+
+	it("is the folder's name whole where that names no commit, and no commit made of it", () => {
+		expect(runsOf({ root: "/srv/kestrel/harness" })).toBe("harness");
+		expect(
+			runsOf({ root: `/srv/kestrel/harness-0.1.0-${SHA.slice(0, 8)}` }),
+		).toBe(`harness-0.1.0-${SHA.slice(0, 8)}`);
+		expect(runsOf({ root: "/srv/kestrel/built+1795740138" })).toBe(
+			"built+1795740138",
+		);
+	});
+});
+
+// A machine that lays the harness as a build of its own, a folder named
+// for the build and not for a commit, has the build say the commit it
+// was made from in a file. On 16 December every session on such a
+// machine said its folder's name as its version: 183 of the 228
+// presences one machine held, beside 36 that said a commit.
+describe("the commit a build says it was made from", () => {
+	const FILE = join("share", "agentic-harness", "commit");
+	const made: string[] = [];
+	let repo: string | undefined;
+	afterEach(() => {
+		for (const dir of made.splice(0))
+			rmSync(dir, { recursive: true, force: true });
+		if (repo) disposeRepo(repo);
+		repo = undefined;
+	});
+
+	/** A folder of its own, named as a build is and not by a commit. */
+	function folder(): string {
+		const dir = mkdtempSync(join(tmpdir(), "harness-0.1.0-"));
+		made.push(dir);
+		return dir;
+	}
+
+	/** A build whose file holds `text`. */
+	function buildSaying(text: string | Buffer): string {
+		const build = folder();
+		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
+		writeFileSync(join(build, FILE), text);
+		return build;
+	}
+
+	it("is read from the build's own file, whole, and said as the version and where the code is said", async () => {
+		const build = buildSaying(`${SHA}\n`);
+
+		const loaded = await readLoaded(build, undefined);
+
+		expect(runsOf(loaded), "the version it says it runs").toBe(SHA);
+		expect(describeLoaded(NAME, loaded)).toBe(
+			`${NAME} runs ${homely(build)} at ${SHA.slice(0, 12)}, not its install: pi's settings name no install of it.`,
+		);
+		expect(loaded.head, "no checkout's HEAD is made of it").toBeUndefined();
+		expect(loaded.uncommitted).toBeUndefined();
+	});
+
+	it("is read with no line's end after it, and through a link onto the build", async () => {
+		const build = buildSaying(SHA);
+		const link = join(folder(), "node-harness");
+		symlinkSync(build, link);
+
+		expect(runsOf(await readLoaded(build, undefined))).toBe(SHA);
+		expect(runsOf(await readLoaded(link, link)), "through the link").toBe(SHA);
+	});
+
+	it("is nothing where the file holds less or more than a commit whole", async () => {
+		const said = [
+			["nothing", ""],
+			["a commit's start", `${SHA.slice(0, 12)}\n`],
+			["one letter short", `${SHA.slice(1)}\n`],
+			["one letter over", `${SHA}0\n`],
+			["capitals", `${SHA.toUpperCase()}\n`],
+			["a space before it", ` ${SHA}\n`],
+			["a word after it", `${SHA} dirty\n`],
+			["two line's ends", `${SHA}\n\n`],
+			["a second line", `${SHA}\n${SHA}\n`],
+			["a carriage return", `${SHA}\r\n`],
+		] as const;
+		for (const [what, text] of said) {
+			const build = buildSaying(text);
+			const loaded = await readLoaded(build, undefined);
+			expect(loaded, what).toEqual({ root: build });
+			expect(runsOf(loaded), what).toBe(basename(build));
+		}
+	});
+
+	it("is nothing where the build holds no such file, or a folder in its place", async () => {
+		const none = folder();
+		const asFolder = folder();
+		mkdirSync(join(asFolder, FILE), { recursive: true });
+
+		expect(await readLoaded(none, undefined)).toEqual({ root: none });
+		expect(await readLoaded(asFolder, undefined)).toEqual({ root: asFolder });
+		expect(await readLoaded(join(none, "gone"), undefined)).toEqual({
+			root: join(none, "gone"),
+		});
+	});
+
+	// What another may lay at the end of a link is never said as the
+	// build's own word, as the node that lays a build reads its file.
+	it("is nothing where the file's way ends outside the build", async () => {
+		const outside = buildSaying(`${SHA}\n`);
+		const byFile = folder();
+		mkdirSync(join(byFile, "share", "agentic-harness"), { recursive: true });
+		symlinkSync(join(outside, FILE), join(byFile, FILE));
+		const byFolder = folder();
+		symlinkSync(join(outside, "share"), join(byFolder, "share"));
+		const nowhere = folder();
+		mkdirSync(join(nowhere, "share", "agentic-harness"), { recursive: true });
+		symlinkSync(join(nowhere, "gone"), join(nowhere, FILE));
+
+		expect(await readLoaded(byFile, undefined), "the file a link out").toEqual({
+			root: byFile,
+		});
+		expect(
+			await readLoaded(byFolder, undefined),
+			"a folder on its way a link out",
+		).toEqual({ root: byFolder });
+		expect(await readLoaded(nowhere, undefined), "a link onto nothing").toEqual(
+			{ root: nowhere },
+		);
+	});
+
+	it("is read where the file's way ends at a file in the build itself", async () => {
+		const build = folder();
+		mkdirSync(join(build, "share", "agentic-harness"), { recursive: true });
+		writeFileSync(join(build, "built-from"), `${SHA}\n`);
+		symlinkSync(join(build, "built-from"), join(build, FILE));
+
+		expect(runsOf(await readLoaded(build, undefined))).toBe(SHA);
+	});
+
+	it("is left unread in a checkout, which says its own HEAD", async () => {
+		repo = await freshRepo();
+		const within = join(repo, "harness");
+		mkdirSync(join(within, "share", "agentic-harness"), { recursive: true });
+		writeFileSync(join(within, FILE), `${SHA}\n`);
+		const head = await git(repo, "rev-parse", "HEAD");
+
+		const loaded = await readLoaded(within, undefined);
+
+		expect(loaded.head).toBe(head);
+		expect(runsOf(loaded), "the checkout's commit, not the file's").toBe(head);
 	});
 });
 
