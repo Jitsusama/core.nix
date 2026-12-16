@@ -25,6 +25,7 @@ from record_list import (
     Json,
     Listed,
     counted,
+    growth,
     marked,
     open_lines,
     plain,
@@ -176,7 +177,7 @@ def section(
             word
             for word in (
                 f"{open_lines(quest)} open",
-                marked(quest),
+                growth(quest),
                 f"last touched {touched}" if touched else "",
                 whose(quest, on),
             )
@@ -251,7 +252,7 @@ def head(found: Record) -> list[str]:
     ]
     return [
         f"OPEN WORK WITH NO LIVE OWNER: {tally(found.unheld)}",
-        f"DRIVING OR ACTIVE AMONG THEM: {tally(moving)}",
+        f"APICAL OR VEGETATIVE AMONG THEM: {tally(moving)}",
         f"ENDED WITH LINES LEFT AND NO OWNER: {tally(found.left)}",
         "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: "
         + counted(len(found.quiet), "hypha"),
@@ -274,7 +275,7 @@ def left_part(found: Record, said: dict[str, Json]) -> list[str]:
         ),
     ]
     for quest in found.left:
-        about = f"{open_lines(quest)} left, was {marked(quest)}, ended {day(quest.get('moved'))}"
+        about = f"{open_lines(quest)} left, was {growth(quest)}, ended {day(quest.get('moved'))}"
         lines += block(quest, about, said, MOST_LEFT_SHOWN)
     return lines
 
@@ -319,7 +320,7 @@ def rests_part(found: Record, said: dict[str, Json]) -> list[str]:
         return []
     lines = [f"PUT DOWN BY ITS OWNER: {tally(found.rests)}"]
     for quest in sorted(found.rests, key=order):
-        lines += titled(quest, f"{open_lines(quest)} open, {marked(quest)}", said)
+        lines += titled(quest, f"{open_lines(quest)} open, {growth(quest)}", said)
     return lines
 
 
@@ -358,7 +359,7 @@ def quiet_part(found: Record, on: dict[str, list[Cell]], said: dict[str, Json]) 
     ]
     for quest in sorted(found.quiet, key=order):
         touched = day(quest.get("moved"))
-        about = f"{marked(quest)}, last touched {touched or 'at no time kept'}, {whose(quest, on)}"
+        about = f"{growth(quest)}, last touched {touched or 'at no time kept'}, {whose(quest, on)}"
         lines += titled(quest, about, said)
     return lines
 
@@ -373,9 +374,9 @@ def text(found: Record, kept: Listed, on: dict[str, list[Cell]], said: dict[str,
         )
     titles = {quest["id"]: plain(quest.get("title"))[:MOST_OF_A_LINE] for quest in kept.quests}
     parts_ = [
-        section("DRIVING OR ACTIVE", by_mark["moving"], on, said),
-        section("QUEUED", by_mark["queued"], on, said),
-        section("ON THE BENCH, SOMEDAY OR UNMARKED", by_mark["later"], on, said),
+        section("APICAL OR VEGETATIVE", by_mark["moving"], on, said),
+        section("PRIMORDIAL", by_mark["queued"], on, said),
+        section("SCLEROTIAL, LATENT OR UNMARKED", by_mark["later"], on, said),
         left_part(found, said),
         asks_part(found, titles),
         rests_part(found, said),

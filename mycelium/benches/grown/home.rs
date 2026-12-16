@@ -7,7 +7,7 @@ use std::fs;
 use std::io;
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{self, Child, Command, Stdio};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
@@ -331,7 +331,9 @@ pub fn living(socket: &Path) -> Option<usize> {
     }
 }
 
-/// What the node's process held and took while a realm was held.
+/// What the node's process held and took while a realm was held, and
+/// beside it what the machine's processors and this bench's own
+/// process took.
 #[derive(Default)]
 pub struct Sampled {
     /// The most memory it held at a reading, in bytes.
@@ -348,6 +350,9 @@ pub struct Sampled {
     /// The share of the machine's processors in use between each two
     /// readings, by every process on it.
     machine: Vec<f64>,
+    /// When this bench's own process was first read and last, and the
+    /// processor time it had taken at each, in clock ticks.
+    own: Option<((Instant, f64), (Instant, f64))>,
 }
 
 impl Sampled {
@@ -366,10 +371,16 @@ impl Sampled {
             self.machine.iter().sum::<f64>() / to_f64(self.machine.len())
         };
         let fullest = self.machine.iter().copied().fold(0.0, f64::max);
+        // Read once or never, it took no time that can be said: no row
+        // then, since none of one would read as a rig at rest.
+        let own = self.own.and_then(|((began, first), (ended, last))| {
+            let seconds = ended.duration_since(began).as_secs_f64();
+            (seconds > 0.0).then(|| (last - first) / TICKS_A_SECOND / seconds)
+        });
         let moved = self
             .moved
             .map_or(0, |(first, last)| last.saturating_sub(first));
-        vec![
+        let mut measures = vec![
             Measure::said("node", "read and written, whole hold", mb(moved), "MB"),
             Measure::said("node", "memory held, most", mb(self.held), "MB"),
             Measure::said("node", "memory, high water", mb(self.high_water), "MB"),
@@ -400,7 +411,23 @@ impl Sampled {
                  to spare each waits on the others and the row's times are the machine's \
                  (this bench's bar)",
             ),
-        ]
+        ];
+        if let Some(own) = own {
+            measures.push(
+                Measure::said(
+                    "rig",
+                    "this bench's own process, processor, mean",
+                    own * 100.0,
+                    "% of one",
+                )
+                .noted(
+                    "this one process alone, which holds every cell's connection and \
+                     watch and times what it hears; the `mycelium` commands it runs \
+                     are in no row but the machine's",
+                ),
+            );
+        }
+        measures
     }
 
     /// When the five busiest readings began, counted from the first,
@@ -458,6 +485,10 @@ pub fn sampled_until(pid: u32, done: &AtomicBool) -> Sampled {
                 .push((busy - busy_before) / (all - all_before));
         }
         machine = read;
+        if let Some(taken) = ticks(process::id()) {
+            let first = sampled.own.map_or((now, taken), |(first, _)| first);
+            sampled.own = Some((first, (now, taken)));
+        }
         sampled.held = sampled.held.max(status(pid, "VmRSS:").unwrap_or(0));
         sampled.high_water = sampled.high_water.max(status(pid, "VmHWM:").unwrap_or(0));
         let open = fs::read_dir(format!("/proc/{pid}/fd")).map_or(0, Iterator::count);
