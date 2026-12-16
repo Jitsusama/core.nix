@@ -435,6 +435,24 @@ in
       ]
     )
   )
+  # How it takes a cell to stand that holds its quest: the five words it
+  # reads as up to take a turn, which the node takes as standings to
+  # list by, so one the node respells fails here before every cell that
+  # stands so reads as holding nothing.
+  (holds ../open-quests/record_list.py
+    [ "UP = {\"moving\", \"quiet\", \"needs-you\", \"stuck\", \"paused\"}" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--standing"
+        "moving,quiet,needs-you,stuck,paused"
+        "--output"
+        "json"
+      ]
+    )
+  )
   # The gatherer of made machines' necromass: the machines and the
   # sessions the node lists, and a run of `sh` on a machine it made, in
   # a folder every machine has, saying what it tolerates where that

@@ -249,14 +249,22 @@ onLinux {
   # over two hours old, and where words kept of quests are there and
   # can't be read; replaces a link laid where the record goes and clears
   # what a stopped pass left; and refuses a realm named in no shape one
-  # has before any node is asked (tests/open-work-record-test.py), as
-  # the command itself, built.
+  # has before any node is asked; holds nothing by a cell its node says
+  # parked, or by one out of reach since a time ahead of the clock;
+  # lists last each ended quest a kept word settles, with the word;
+  # shows the newest two hundred lines the person said and counts the
+  # rest; writes nothing where the record would be larger than its
+  # readers take; says its figures aren't written where they can't be;
+  # and reads a list the list's own program wrote, with the quest that
+  # one left unread (tests/open-work-record-test.py), as the commands
+  # themselves, built.
   open-work-record-says-what-no-live-cell-holds =
     pkgs.runCommandLocal "open-work-record-says-what-no-live-cell-holds"
       { nativeBuildInputs = [ pkgs.python3 ]; }
       ''
         python3 ${./tests/open-work-record-test.py} \
-          ${pkgs.callPackage ./record.nix { }}/bin/open-work-record
+          ${pkgs.callPackage ./record.nix { }}/bin/open-work-record \
+          ${pkgs.callPackage ./package.nix { }}/bin/open-quests
         touch $out
       '';
 
@@ -269,9 +277,9 @@ onLinux {
   # it; with the settings named here and no other, and nothing in its
   # environment, so in the background, under a bound on its memory and
   # its time, and in no fence of its own, which the node would take for
-  # an agent's. One
-  # whose machine runs no node, or that names no folder, lays neither
-  # the unit nor the timer, and its list starts nothing.
+  # an agent's, and skipped where no list has been written yet. One
+  # whose machine runs no node, with a folder named or none, lays
+  # neither the unit nor the timer, and its list starts nothing.
   open-work-is-recorded-where-a-node-runs =
     let
       inherit (noded.systemd.user) services timers;
@@ -297,12 +305,13 @@ onLinux {
         && !((home.systemd.user.services.open-quests.Unit or { }) ? OnSuccess);
     in
     holds "open-work-is-recorded-where-a-node-runs"
-      "An account that names a folder for the list of open quests, on a machine that runs a node, doesn't write the record of open work into it after each list and again at forty past, from the list and what the node of each realm it runs says of its cells, with its figures and the words kept of quests beside it, isn't started by the list's success, writes it outside background.slice, with no bound on its memory or its time or with a setting beyond those or a word in its environment, which the node may take for an agent's fence, catches up on an hour slept through or has a timer nothing starts; or an account whose machine runs no node, or that names no folder, lays the unit or its timer, or has its list start one."
+      "An account that names a folder for the list of open quests, on a machine that runs a node, doesn't write the record of open work into it after each list and again at forty past, from the list and what the node of each realm it runs says of its cells, with its figures and the words kept of quests beside it, isn't started by the list's success, writes it outside background.slice, with no bound on its memory or its time or with a setting beyond those or a word in its environment, which the node may take for an agent's fence, fails where no list has been written yet, catches up on an hour slept through or has a timer nothing starts; or an account whose machine runs no node, with a folder named or none, lays the unit or its timer, or has its list start one."
       (
         lib.hasInfix "/bin/open-work-record write --list /kept/ledger --into /kept/ledger/open-work.txt --counts /kept/ledger/open-work-counts.json --words /kept/ledger/open-work-words.json --node /nix/store/" line
         && lib.hasSuffix "/bin/mycelium --realm harbour --realm strand" line
         && services.open-quests.Unit.OnSuccess == [ "open-work-record.service" ]
         && !(unit.Unit ? After)
+        && unit.Unit.ConditionPathExists == "/kept/ledger/open-quests.json"
         && unit.Service.Slice == "background.slice"
         && unit.Service.MemoryHigh == "128M"
         && unit.Service.RuntimeMaxSec == "2min"

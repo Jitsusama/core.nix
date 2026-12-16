@@ -6,9 +6,12 @@ found, for the three that read the file: the open-work page, the launcher's row,
 takes its first two lines as counts, and `open-work`, which shows the opening and ends it
 at the first part headed at the margin by a figure.
 
-Every line is a hundred columns wide at the most and breaks no word, since `open-work` joins
-lines by a space, and every word shown has passed through `plain`. No part is unbounded: a
-quest shows three of its lines, an ended one ten, and each line is cut at a word.
+Every line breaks no word, since `open-work` joins lines by a space, so it is a hundred
+columns wide at the most but where one word is longer than that; every word shown has
+passed through `plain`. A quest shows three of its lines, an ended one ten, each line is
+cut at a word, and of what the person said the newest two hundred lines are shown and the
+rest counted. The quests a part lists are as many as the list holds, so the record whole is
+held under what its readers take where it is laid (open-work-record.py).
 """
 
 import datetime as dt
@@ -31,10 +34,13 @@ from record_list import (
 # The record's lines are written this wide, as `open-work` sets them again to a terminal.
 WIDTH = 100
 # How many of a quest's open lines are shown, how many of an ended quest's, and how much of
-# what was said of one. The record's readers turn one past a mebibyte away.
+# what was said of one, and how many of the lines the person said.
 MOST_SHOWN = 3
 MOST_LEFT_SHOWN = 10
 MOST_OF_A_WORD = 600
+MOST_ASKS_SHOWN = 200
+# The record's readers turn one past a mebibyte away (open-work-page.py, open-work).
+MOST_RECORD = 1024 * 1024
 ENDS = "End of the record."
 MOVING = {"driving", "active"}
 
@@ -224,7 +230,12 @@ def head(found: Record) -> list[str]:
         ),
         worded if found.worded else "",
         home if found.home else "",
-        f"Ended with lines left and settled: {tally(found.settled)}." if found.settled else "",
+        (
+            f"Ended with lines left that a kept word settles: {tally(found.settled)}, listed "
+            "last with the word."
+            if found.settled
+            else ""
+        ),
         *found.notes,
     ]
     return [
@@ -270,7 +281,13 @@ def asks_part(found: Record, titles: dict[str, str]) -> list[str]:
             "  ",
         ),
     ]
-    for line in found.asks:
+    earlier = len(found.asks) - MOST_ASKS_SHOWN
+    if earlier > 0:
+        rest = counted(earlier, "earlier line")
+        lines.append(
+            wrap(f"Shown are the newest {MOST_ASKS_SHOWN}; not shown, {rest}.", "  ", "  ")
+        )
+    for line in found.asks[-MOST_ASKS_SHOWN:]:
         try:
             at = dt.datetime.fromisoformat(plain(line.get("at"))).astimezone(dt.UTC)
         except ValueError:
@@ -291,6 +308,25 @@ def rests_part(found: Record, said: dict[str, Json]) -> list[str]:
     lines = [f"PUT DOWN BY ITS OWNER: {tally(found.rests)}"]
     for quest in sorted(found.rests, key=order):
         lines += titled(quest, f"{open_lines(quest)} open, {marked(quest)}", said)
+    return lines
+
+
+def settled_part(found: Record, said: dict[str, Json]) -> list[str]:
+    """Give the ended quests whose lines a kept word settles, each with that word."""
+    if not found.settled:
+        return []
+    lines = [
+        f"ENDED WITH LINES LEFT THAT A KEPT WORD SETTLES: {tally(found.settled)}",
+        wrap(
+            "Each of these quests ended with a line still unticked, and a word kept of it says "
+            "whose that line is or that it is closed. None is counted above.",
+            "  ",
+            "  ",
+        ),
+    ]
+    for quest in found.settled:
+        how = plain(said.get(quest["id"], {}).get("as"))[:MOST_OF_A_LINE]
+        lines += titled(quest, f"{open_lines(quest)} left, kept as {how}", said)
     return lines
 
 
@@ -332,6 +368,7 @@ def text(found: Record, kept: Listed, on: dict[str, list[Cell]], said: dict[str,
         asks_part(found, titles),
         rests_part(found, said),
         quiet_part(found, on, said),
+        settled_part(found, said),
     ]
     lines = head(found)
     # Each part is headed at the margin by its figure, after an empty line: that pair is

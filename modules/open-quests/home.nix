@@ -184,6 +184,10 @@ let
     services.open-work-record = {
       Unit = {
         Description = "Writes the record of open work, with what no live cell holds";
+        # No list written yet is nothing to read, which is no failure: the
+        # timer's pass before an account's first list is skipped. A list
+        # that came and went stale still fails, its index standing.
+        ConditionPathExists = "${into}/open-quests.json";
       };
       Service = {
         Type = "exec";
@@ -364,9 +368,12 @@ in
       runs a node (`jitsusama.mycelium.realm`) writes it here after
       each list, and again at forty past the hour, from the list and
       what each of its realms' nodes says of its cells, with its
-      figures beside it as `open-work-counts.json`,
+      figures beside it as `open-work-counts.json`, the file a program
+      that judges them is pointed at (as `jitsusama.cadence.openWork`),
       reading `open-work-words.json` there for what was said of a quest
-      by whoever answers for it, where one is kept. On an account whose
+      by whoever answers for it, where one is kept. Another machine that
+      wrote the record into this folder stops before this one starts,
+      since both lay it under one name. On an account whose
       machine runs none, the record is kept on the other machine and
       comes back into this folder. Either way an account that serves
       local sites lays it as their page `open-work/` every quarter of

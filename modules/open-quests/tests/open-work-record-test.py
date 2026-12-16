@@ -1,11 +1,12 @@
 """Run open-work-record over a list as open-quests lays one and a stand-in node, for checks.nix.
 
 Each case lays a list in a folder, says what the node of each realm answers, runs the program
-as its unit does, and reads the record it writes and the figures beside it. Long because
+as its unit does, and reads the record it writes and the figures beside it. One case has
+open-quests itself lay the list, so the two programs are held to one shape. Long because
 every case is one thing the record says or one thing a pass refuses, each run against the
 command as it is built, over the one stand-in list and node laid here.
 
-usage: open-work-record-test.py OPEN-WORK-RECORD
+usage: open-work-record-test.py OPEN-WORK-RECORD OPEN-QUESTS
 """
 
 from __future__ import annotations
@@ -100,7 +101,9 @@ def told(to: str, text: str) -> Json:
 
 def ago(minutes: int) -> str:
     """Give the time so many minutes back, as a node says when a cell went out of reach."""
-    return (NOW - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+    # By the clock as the case runs, since a pass weighs it against the clock as it runs.
+    now = dt.datetime.now(dt.UTC)
+    return (now - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
 
 
 @dataclass(frozen=True)
@@ -108,6 +111,7 @@ class Kept:
     """A folder a list is laid in, the node standing in beside it, and the program."""
 
     program: str
+    lister: str
     root: Path
 
     @property
@@ -158,7 +162,7 @@ class Kept:
             "version": 2,
             "at": LISTED,
             "quests": len(quests),
-            "unread": 0,
+            "unread": [],
             "unread_documents": 0,
             "parts": [self.part("open-quests-a-00.json", quests)],
             "left": {
@@ -278,8 +282,11 @@ def a_cell_up_to_take_a_turn_holds_its_quest(kept: Kept) -> None:
 
 
 def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) -> None:
-    kept.lists([quest(name, 1) for name in ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE")])
+    names = ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "GGGGGG", "HHHHHH")
+    kept.lists([quest(name, 1) for name in names])
     far = session("BBBBBB", "BBBBBB", "unreachable", "cloud-7")
+    # As a node says a cell that parked before its machine went out of reach.
+    napped = session("FFFFFF", "FFFFFF", "unreachable", "laptop") | {"parked": True}
     kept.node_says(
         [
             session("AAAAAA", "AAAAAA", "dormant", "laptop"),
@@ -287,11 +294,18 @@ def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) ->
             session("CCCCCC", "CCCCCC", "unreachable") | {"unreachable_since": ago(29)},
             session("DDDDDD", "DDDDDD", "unreachable"),
             session("EEEEEE", "EEEEEE", "unreachable") | {"unreachable_since": "at no time"},
+            napped | {"unreachable_since": ago(1)},
+            session("GGGGGG", "GGGGGG", "paused") | {"parked": True},
+            # Out of reach since an hour ahead of this clock, as a clock put right leaves one.
+            session("HHHHHH", "HHHHHH", "unreachable") | {"unreachable_since": ago(-60)},
             session("ELSEWH", "ZZZZZZ"),
         ]
     )
     record = kept.written()
-    assert counted(record) == ((4, 4), (4, 4))
+    assert counted(record) == ((7, 7), (7, 7))
+    assert "its cell FFFFFF is unreachable and parked on laptop\n" in record
+    assert "its cell GGGGGG is paused and parked on desk\n" in record
+    assert "[HHHHHH]" in record, "a cell out of reach since a time yet to come holds nothing"
     assert "last touched Mon 5 Jan, its cell AAAAAA is dormant on laptop\n" in record
     assert "last touched Mon 5 Jan, its cell BBBBBB is unreachable on cloud-7\n" in record
     assert "[CCCCCC]" not in record, "a cell a minute out of reach holds its quest"
@@ -414,24 +428,39 @@ def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) 
     assert "    Said of it: Put to two cells, neither has answered.\n" in record
     assert "    Said of it: ASLEEP took its lines.\n" in record, "a taker that sleeps holds none"
     assert "    - Line 9 of JJJJJJ.\n      and 2 more\n" in record
-    assert "Ended with lines left and settled: 10 items in 5 quests." in prose(record)
-    for settled in ("BBBBBB", "DDDDDD", "GGGGGG", "IIIIII"):
-        assert f"[{settled}]" not in record
+    settled = "ENDED WITH LINES LEFT THAT A KEPT WORD SETTLES: 10 items in 5 quests"
+    assert f"{settled[0]}{settled[1:].lower()}, listed last with the word." in prose(record)
+    unowned, worded = record.split(f"\n\n2. {settled}\n")
+    for name in ("BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "IIIIII"):
+        assert f"[{name}]" not in unowned, f"{name}'s lines are settled by a word"
+        assert f"[{name}]" in worded, f"{name} is named with the word that settles it"
+    assert (
+        "\n  The Quest BBBBBB  [BBBBBB]\n"
+        "    2 left, kept as closed\n"
+        "    Said of it: Closed on his word.\n"
+    ) in worded
+    assert "[GGGGGG]" not in record, "an ended quest that left nothing is in no part"
 
 
 def what_the_person_said_to_a_quest_no_live_cell_holds_is_listed(kept: Kept) -> None:
     quests = [quest("AAAAAA", 1), quest("BBBBBB", 1), quest("CCCCCC"), quest("DDDDDD", 1)]
+    quests.append(quest("EEEEEE"))
     said = [
         told("BBBBBB", "Said to a quest a cell is on."),
         told("AAAAAA", "Please \x1b[31mdo the thing."),
         told("CCCCCC", "word " * 80),
         told("DDDDDD", "Said to a quest a live cell is kept as carrying."),
+        told("EEEEEE", "Said to a quest a live cell carries that leaves nothing open."),
         {"at": 7, "quest": "no quest at all", "text": "Said to nothing listed."},
     ]
     kept.lists(quests, lines=said)
-    kept.said({"DDDDDD": {"as": "taken", "cell": "BBBBBB"}})
+    taken = {"as": "taken", "cell": "BBBBBB"}
+    kept.said({"DDDDDD": taken, "EEEEEE": taken})
     kept.node_says([session("BBBBBB", "BBBBBB")])
     record = kept.written()
+    carried = "only by a live cell kept as carrying them: DDDDDD, EEEEEE."
+    assert carried in prose(record), "a quest a live cell carries is that cell's, lines or none"
+    assert record.split("\n")[3].rsplit(": ", 1)[-1] == "1 quest"
     assert "\n\n2. SAID TO A QUEST NO LIVE CELL HOLDS NOW: 2 lines\n" in record
     assert (
         "\n  Mon 5 Jan 10:00 UTC, to SESS01, on The Quest AAAAAA  [AAAAAA]\n"
@@ -530,16 +559,18 @@ def words_are_shown_without_what_steers_a_terminal_or_turns_a_line(kept: Kept) -
     steered = quest("AAAAAA", 1, title="A \x1b[31mred\x1b[0m title\u202e turned\nabout")
     steered["documents"][0]["items"][0]["text"] = "Line\twith\x07a bell\u2028and a break"
     kept.lists([steered])
-    kept.said({"AAAAAA": {"as": "named", "said": "said\x1b]0;x\x07 so"}})
+    # A control of the second set, a mark that shows as nothing, and half a pair.
+    odd = "said\x1b]0;x\x07 so\x9b far\u200band\ud800 on"
+    kept.said({"AAAAAA": {"as": "named", "said": odd}})
     kept.node_says(
         [session("ELSEWH", "ZZZZZZ"), session("AAAAAA", "AAAAAA", "dor\x1bmant", "a\u202emachine")]
     )
     record = kept.written()
     assert "  A [31mred [0m title turned about  [AAAAAA]\n" in record
     assert "    - Line with a bell and a break\n" in record
-    assert "    Said of it: said ]0;x so\n" in record
+    assert "    Said of it: said ]0;x so far and on\n" in record
     assert "its cell AAAAAA is dor mant on a machine\n" in record
-    assert re.findall(r"[\x00-\x09\x0b-\x1f\x7f\u2028\u202e]", record) == []
+    assert re.findall(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u200b-\u200f\u2028-\u202e]", record) == []
 
 
 def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
@@ -551,6 +582,9 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
             quest("DDDDDD", 5),
             quest("EEEEEE", 6),
             quest("FFFFFF"),
+            quest("IIIIII", 7),
+            quest("JJJJJJ", 8, priority="someday"),
+            quest("KKKKKK", 9, priority="soonish"),
         ],
         [quest("GGGGGG", 1, ended=True), quest("HHHHHH", 2, ended=True)],
         [told("AAAAAA", "An ask.")],
@@ -559,7 +593,7 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
     kept.node_says([session("DDDDDD", "DDDDDD"), session("ELSEWH", "ZZZZZZ")])
     ran = kept.run()
     assert ran.stdout == (
-        "9 items in 3 quests with no live owner, 5 items in 1 quest held, "
+        "33 items in 6 quests with no live owner, 5 items in 1 quest held, "
         "1 item in 1 quest left by quests that ended, 1 quest quiet, of 2 sessions\n"
     )
     figures = json.loads(kept.figures.read_text())
@@ -568,12 +602,12 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
     for figure in ("open_work_no_live_owner", "asks_no_live_owner"):
         assert figures.pop(figure).pop("means"), f"{figure} says what it counts"
     assert json.loads(kept.figures.read_text())["open_work_no_live_owner"] | {"means": ""} == {
-        "count": 9,
-        "quests": 3,
+        "count": 33,
+        "quests": 6,
         "target": 0,
-        "driving_or_active": 2,
+        "driving_or_active": 9,
         "queued": 3,
-        "bench_or_someday": 4,
+        "bench_or_someday": 21,
         "means": "",
     }
     assert figures == {
@@ -592,7 +626,8 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
 
 
 def what_the_list_left_unread_is_said_and_counted(kept: Kept) -> None:
-    index = kept.lists([quest("AAAAAA", 1)], unread=2, unread_documents=1)
+    unread = ["QEST-20260101-UNREAD", "QEST-20260102-UNREAD"]
+    index = kept.lists([quest("AAAAAA", 1)], unread=unread, unread_documents=1)
     index["left"] |= {"more": 3, "unread_documents": 4}
     kept.indexed(index)
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
@@ -601,7 +636,7 @@ def what_the_list_left_unread_is_said_and_counted(kept: Kept) -> None:
         "for, so this record is short of them."
     )
     assert short in prose(kept.written())
-    assert json.loads(kept.figures.read_text())["quests_unread"] == index["unread"]
+    assert json.loads(kept.figures.read_text())["quests_unread"] == len(unread)
     kept.lists([quest("AAAAAA", 1)])
     assert "The list left" not in kept.written()
 
@@ -732,6 +767,9 @@ def a_part_that_is_a_link_or_no_plain_file_is_not_read(kept: Kept) -> None:
     part.unlink()
     os.mkfifo(part)
     kept.refused("open-quests-a-00.json is no plain file")
+    part.unlink()
+    part.mkdir()
+    kept.refused("open-quests-a-00.json is no plain file")
 
 
 def words_that_are_there_and_cant_be_read_end_the_pass(kept: Kept) -> None:
@@ -779,6 +817,69 @@ def a_link_laid_where_the_record_goes_is_replaced_and_never_written_through(kept
     ]
 
 
+def of_what_the_person_said_the_newest_lines_are_shown_and_the_rest_counted(kept: Kept) -> None:
+    said = [
+        told("AAAAAA", f"Line {at} said.") | {"at": f"2026-01-05T10:{at // 60:02}:{at % 60:02}Z"}
+        for at in range(205)
+    ]
+    kept.lists([quest("AAAAAA", 1)], lines=said)
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    record = kept.written()
+    assert "\n\n2. SAID TO A QUEST NO LIVE CELL HOLDS NOW: 205 lines\n" in record
+    assert "  Shown are the newest 200; not shown, 5 earlier lines.\n" in record
+    assert "    - Line 4 said.\n" not in record
+    assert "    - Line 5 said.\n" in record
+    assert "    - Line 204 said.\n" in record
+    assert json.loads(kept.figures.read_text())["asks_no_live_owner"]["count"] == len(said)
+
+
+def a_record_larger_than_its_readers_take_is_not_laid(kept: Kept) -> None:
+    kept.lists([quest("AAAAAA", 1)])
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    kept.written()
+    # Four thousand quests with nothing left and nobody on them, each under a long title.
+    many = [quest(f"Q{at:05}", title=f"{at} " + "word " * 46) for at in range(4000)]
+    kept.lists(many)
+    kept.refused("the record would hold ")
+
+
+def figures_that_cant_be_written_are_said_beside_a_record_that_was(kept: Kept) -> None:
+    kept.lists([quest("AAAAAA", 1)])
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    kept.figures.mkdir()
+    ran = kept.run()
+    said = "open-work-record: the record is written, its figures are not: "
+    assert (ran.returncode, ran.stdout) == (1, ""), ran.stderr
+    assert ran.stderr.startswith(said), ran.stderr
+    assert kept.record.read_text().endswith(f"\n\n{ENDS}"), "the record is whole all the same"
+    assert list(kept.figures.iterdir()) == [], "nothing is laid where the figures go"
+    left = [laid.name for laid in kept.folder.iterdir() if laid.name.endswith(".new")]
+    assert left == [], "a pass that failed left what it was writing"
+
+
+def a_list_the_lists_own_program_wrote_is_read(kept: Kept) -> None:
+    quests = kept.root / "quests"
+    front = "---\nid: {id}\nkind: quest\nparent: null\nstatus: active\npriority: driving\n---\n"
+    held, unread = "QEST-20260101-LISTED", "QEST-20260102-UNREAD"
+    (quests / held).mkdir(parents=True)
+    body = "# A Quest the List Wrote\n\n## Next\n\n- [ ] Say who carries it\n"
+    (quests / held / "README.md").write_text(front.format(id=held) + body)
+    # One whose README is a pipe, which the list names as unread and never waits on.
+    (quests / unread).mkdir()
+    os.mkfifo(quests / unread / "README.md")
+    kept.folder.mkdir()
+    asks = [kept.lister, "write", "--quests", str(quests), "--into", str(kept.folder)]
+    laid = subprocess.run(asks, capture_output=True, text=True, check=False, timeout=LONGEST)
+    assert laid.returncode == 0, laid.stderr
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    record = kept.written()
+    assert counted(record) == ((1, 1), (1, 1))
+    assert "\n  A Quest the List Wrote  [LISTED]\n    1 open, driving, last touched " in record
+    assert "    - Say who carries it\n" in record
+    assert "The list left 1 quest unread, so this record is short of them." in prose(record)
+    assert json.loads(kept.figures.read_text())["quests_unread"] == 1
+
+
 def a_realm_named_in_no_shape_a_realm_has_is_refused_unasked(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 1)])
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
@@ -818,11 +919,15 @@ def main() -> None:
         a_part_that_is_a_link_or_no_plain_file_is_not_read,
         words_that_are_there_and_cant_be_read_end_the_pass,
         a_link_laid_where_the_record_goes_is_replaced_and_never_written_through,
+        of_what_the_person_said_the_newest_lines_are_shown_and_the_rest_counted,
+        a_record_larger_than_its_readers_take_is_not_laid,
+        figures_that_cant_be_written_are_said_beside_a_record_that_was,
+        a_list_the_lists_own_program_wrote_is_read,
         a_realm_named_in_no_shape_a_realm_has_is_refused_unasked,
     ]
     for case in cases:
         with tempfile.TemporaryDirectory() as root:
-            case(Kept(sys.argv[1], Path(root)))
+            case(Kept(sys.argv[1], sys.argv[2], Path(root)))
         print(f"ok  {case.__name__}")
 
 

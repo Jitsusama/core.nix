@@ -44,7 +44,8 @@ NODE_WAIT = 30
 OLDEST = 2 * 60 * 60
 AHEAD = 10 * 60
 # How long a cell out of reach holds its quest, in seconds: a machine drops off the network
-# for a minute far more often than it goes for good.
+# for a minute far more often than it goes for good. A node keeps a mark dated up to a day
+# ahead of its clock; one further ahead of this clock than a list may be holds nothing.
 OUT_OF_REACH = 30 * 60
 # How much of one line a node or a list said is kept.
 MOST_OF_A_LINE = 240
@@ -113,14 +114,14 @@ def raw(path: pathlib.Path, most: int) -> bytes:
     except OSError as fault:
         why = f"{path.name} can't be read: {fault.strerror}"
         raise UnwrittenError(why) from fault
+    # It is weighed before it is read as a file: a folder opens, and can't be read as one.
+    about = os.fstat(opened)
+    if not stat.S_ISREG(about.st_mode) or about.st_size > most:
+        os.close(opened)
+        plain_file = stat.S_ISREG(about.st_mode)
+        why = f"{path.name} is {'larger than such a file is' if plain_file else 'no plain file'}"
+        raise UnwrittenError(why)
     with os.fdopen(opened, "rb") as file:
-        about = os.fstat(file.fileno())
-        if not stat.S_ISREG(about.st_mode):
-            why = f"{path.name} is no plain file"
-            raise UnwrittenError(why)
-        if about.st_size > most:
-            why = f"{path.name} is larger than such a file is"
-            raise UnwrittenError(why)
         return file.read(most + 1)[:most]
 
 
@@ -171,6 +172,11 @@ def parts(folder: pathlib.Path, named: object, counts: str) -> list[Json]:
 def number(value: object) -> int:
     """Give a count the list's index holds, or none for what is no count."""
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
+
+
+def so_many(value: object) -> int:
+    """Give how many quests the list's index names by their ids, as those it left unread."""
+    return len(value) if isinstance(value, list) else 0
 
 
 def when(stamp: object) -> dt.datetime | None:
@@ -224,7 +230,7 @@ def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
         quests=[quest for quest in quests if its_quest(quest.get("id"))],
         left=[quest for quest in ended if its_quest(quest.get("id"))],
         lines=lines,
-        unread=number(index.get("unread")),
+        unread=so_many(index.get("unread")),
         cut_short=number(index.get("unread_documents")) + number(left.get("unread_documents")),
         more=number(left.get("more")),
     )
@@ -238,7 +244,7 @@ def lately(since: object, now: dt.datetime) -> bool:
         at = dt.datetime.fromisoformat(since)
     except ValueError:
         return False
-    return at.tzinfo is not None and (now - at).total_seconds() < OUT_OF_REACH
+    return at.tzinfo is not None and -AHEAD <= (now - at).total_seconds() < OUT_OF_REACH
 
 
 def its_session(line: object) -> TypeIs[Json]:
@@ -253,12 +259,17 @@ def cell(line: Json, now: dt.datetime) -> Cell | None:
         return None
     # A session holds its quest by how it stands alone. Its address and its machine are
     # only said beside it, so one that names neither in a shape this reads still holds.
+    # One its node says parked runs no longer however it stands, as the node's own reading
+    # of who lives has it (mycelium/src/networks/doubled.rs): paused and since parked, or
+    # parked before its machine went out of reach.
+    parked = line.get("parked") is True
+    far = standing == FAR and lately(line.get("unreachable_since"), now)
     return Cell(
         name=name.upper() if isinstance(name, str) and ADDRESS.fullmatch(name) else "",
-        standing=plain(standing)[:MOST_OF_A_LINE],
+        standing=plain(standing)[:MOST_OF_A_LINE] + (" and parked" if parked else ""),
         machine=plain(line.get("machine"))[:MOST_OF_A_LINE],
         quest=quest if its_quest(quest) else "",
-        up=standing in UP or (standing == FAR and lately(line.get("unreachable_since"), now)),
+        up=not parked and (standing in UP or far),
     )
 
 
@@ -266,7 +277,7 @@ def asked(node: str, realm: str, now: dt.datetime) -> tuple[list[Cell], int]:
     """Ask a realm's node which sessions are there, and count those said in no shape read."""
     words = [node, "--realm", realm, "cells", "--all", "--output", "json"]
     try:
-        said = subprocess.run(  # noqa: S603 the node's own command, named to this as a path
+        said = subprocess.run(  # noqa: S603 the node's command as told, with words written here
             words, capture_output=True, check=False, timeout=NODE_WAIT
         )
     except subprocess.TimeoutExpired as fault:

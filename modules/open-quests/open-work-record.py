@@ -18,8 +18,9 @@ A cell holds its quest while it is up to take a turn: standing `moving`, `quiet`
 `stuck` or `paused`, in the words its node counts a standing by. One `dormant` holds nothing.
 One `unreachable` is a cell this node can't see now, which says nothing of how it stands
 where it runs: it holds its quest for half an hour from when it went out of reach, so a
-machine a minute off the network names nothing unheld, and holds nothing after that. The
-record says which a cell is and where.
+machine a minute off the network names nothing unheld, and holds nothing after that. One
+its node says parked holds nothing however it stands: it runs no longer. The record says
+which a cell is and where.
 
 The record opens with its counts and what it was read from. Its parts follow, each headed at
 the margin by a figure, as `1. DRIVING OR ACTIVE: ...`, which is where `open-work` ends the
@@ -32,6 +33,8 @@ opening it shows. In this order:
 - each line the person said these last days to a session on a quest no live cell holds
   now, which may be an ask nobody carries;
 - each open quest its owner put down, by the words kept of it, counted apart;
+- each quest that ended leaving lines a kept word settles, with that word, so it can be
+  weighed;
 - each quest still marked open that leaves no line open and has no live cell on it, or on
   any quest under it: nothing in its record says whether it is done or was dropped.
 
@@ -47,16 +50,17 @@ that is there says a record was written.
 
 `--words` names a file of what was said of a quest by whoever answers for it, which no file
 of the quest's own holds: `{"quests": {ID: {"as": HOW, "said": WORDS, "cell": ADDRESS}}}`.
-`taken` with a `cell` gives an open quest to that cell while it is live; a list of cells that
+`taken` with a `cell` gives an open quest, with lines left or none, to that cell while it
+is live; a list of cells that
 carry it between them gives it to them while every one is live, since the lines of one that
 is not are then nobody's. Such a quest is counted apart from one a cell is on, and named, so
 a word that holds it can be weighed. `rests` lists an open quest as put down by its owner.
 `closed`, `done`, `taken` and `rests` each settle what an ended quest left, which then is
-counted and not listed: a taker carries those lines in a plan of its own quest, where they
-are weighed as that quest's, so `taken` with no `cell` settles them, and with one it settles
-them while every cell named is live. Any other word, as `named`, is shown beside its quest
-and settles nothing. The file is whatever a session wrote, so it is read as data alone, and
-a word shaped otherwise is left out and counted.
+counted apart and listed last with the word: a taker carries those lines in a plan of its
+own quest, where they are weighed as that quest's, so `taken` with no `cell` settles them,
+and with one it settles them while every cell named is live. Any other word, as `named`, is
+shown beside its quest and settles nothing. The file is whatever a session wrote, so it is
+read as data alone, and a word shaped otherwise is left out and counted.
 
 The list's folder is one another machine has a hand in. Every file is read through no link,
 as a plain file under a bound, and each part against the size and SHA-256 its index names,
@@ -65,7 +69,8 @@ characters left out. The record is written whole or not at all, through no link.
 
 A pass writes nothing and fails, saying why, where the list can't be read whole or is of a
 shape this doesn't read; where the list is more than two hours old, since a record made
-from it would be dated now and read as new; where the words kept of quests are there and
+from it would be dated now and read as new; where the record would be larger than its
+readers take; where the words kept of quests are there and
 can't be read, since every quest they hold would then be counted as nobody's; where a node
 can't be asked; and where the nodes together list no session, or list sessions and name no
 quest on any. The record that stands keeps saying what it said, and its page says how old
@@ -98,7 +103,7 @@ from record_list import (
     plain,
     words,
 )
-from record_text import Record, short_of, tally, text
+from record_text import MOST_RECORD, Record, short_of, tally, text
 
 # A realm's name as the node takes one. It is handed to the node as a word of its own, so
 # one that opens with a dash, which the node would read as a flag, is none.
@@ -154,8 +159,9 @@ def judged(
     for quest in quests:
         word = said.get(quest["id"], {})
         if not open_lines(quest):
+            # One with nothing left that a live cell is kept as carrying is that cell's.
             if not live_below(quest["id"], children, live):
-                found.quiet.append(quest)
+                (found.worded if carried(word, answers) else found.quiet).append(quest)
         elif live.get(quest["id"]):
             found.held.append(quest)
         elif carried(word, answers):
@@ -240,7 +246,9 @@ def counts(found: Record, kept: Listed, now: dt.datetime) -> Json:
 
 def lay(path: pathlib.Path, holds: bytes) -> None:
     """Write a file whole or not at all, through a file of its own and no link."""
-    # One name, so what a pass that was stopped left there is cleared by the next.
+    # One name, so what a pass that was stopped left there is cleared by the next. A pass
+    # is one at a time, as a unit's runs are: one made by hand beside the unit's could move
+    # the other's half-written file into place.
     new = path.with_name(f".{path.name}.new")
     with contextlib.suppress(FileNotFoundError):
         new.unlink()
@@ -292,7 +300,11 @@ def write(told: argparse.Namespace) -> Record:
     ended(found, kept.left, cells, said)
     unheld_asks(found, kept.lines, on)
     found.notes = [*short_of(found, kept, away), note]
-    lay(told.into, text(found, kept, on, said).encode())
+    record = text(found, kept, on, said).encode()
+    if len(record) > MOST_RECORD:
+        why = f"the record would hold {len(record)} bytes, more than its readers take"
+        raise UnwrittenError(why)
+    lay(told.into, record)
     if told.counts:
         try:
             lay(told.counts, json.dumps(counts(found, kept, now), indent=1).encode() + b"\n")
