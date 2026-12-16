@@ -629,6 +629,13 @@
       # pi, built from the pi pkgs gives.
       lib.windowedPi = pkgs: import ./modules/pi/windowed-pi { inherit pkgs; };
 
+      # How a repository built on core gives the machines its provider makes
+      # for mycelium the keeper of the keys their sshd lets in:
+      # `core.lib.nodeKeys pkgs` is node-keys, built with the pkgs the made
+      # machine is, which that machine runs as root before sshd starts
+      # (modules/node-keys/src/lib.rs says what it lets in).
+      lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
+
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
       # exempt = [ ... ]; }` is a check that fails on a link or a backticked
