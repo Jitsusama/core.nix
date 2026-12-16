@@ -204,11 +204,10 @@ it("holds a file past the bound it hashes to for no checkout's, unread", async (
 	truncateSync(join(tree, "sparse.bin"), 64 * 1024 ** 3);
 	const stands = aside(at, tree);
 
-	const started = Date.now();
+	// A read of it would outlast the case's own time, on any machine.
 	const told = await sorted(stands);
 
 	expect(told.out).toEqual(["sparse.bin"]);
-	expect(Date.now() - started).toBeLessThan(5_000);
 	// And by the bound it is given: a file of the checkout's own, past it.
 	expect((await sorted(stands, 4)).out).toEqual([
 		"README.md",

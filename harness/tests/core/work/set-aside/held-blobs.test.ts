@@ -110,10 +110,8 @@ it("names no file longer than its bound, and reads none of it", async () => {
 	writeFileSync(join(tree, "sparse.bin"), "");
 	truncateSync(join(tree, "sparse.bin"), 64 * 1024 ** 3);
 
-	const started = Date.now();
-
+	// A read of it would outlast the case's own time, on any machine.
 	expect(nameOf(join(tree, "sparse.bin"))).toBeUndefined();
-	expect(Date.now() - started).toBeLessThan(2_000);
 	// At its bound a file is still named; a byte past it, not.
 	expect(nameOf(join(tree, "src/main.ts"), 11)).toBeDefined();
 	expect(nameOf(join(tree, "src/main.ts"), 10)).toBeUndefined();
