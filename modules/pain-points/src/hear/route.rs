@@ -18,8 +18,9 @@ use crate::hear::heard::Heard;
 use crate::hear::troubles::CELLLESS_AT_MOST_MS;
 use serde::Deserialize;
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs;
-use std::path::Path;
+
+mod file;
+pub use file::{Routes, shows_set_up};
 
 /// How many pains one finding names; the rest wait for the next run.
 pub const NAMED_AT_MOST: usize = 5;
@@ -176,110 +177,10 @@ pub fn renamed(
         .collect()
 }
 
-/// What the routes file, beside the listener's state, says: who findings
-/// are from, where those no live cell takes go, and who keeps the misses
-/// ledger.
-///
-/// A key it doesn't know is refused rather than skipped, so "nevr" can't
-/// leave the void unguarded.
-#[derive(Debug, Default, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct Routes {
-    #[serde(default)]
-    pub from: Option<String>,
-    #[serde(default)]
-    pub fallback: Option<String>,
-    #[serde(default)]
-    pub ledgers: Option<String>,
-    /// Cells nothing is ever sent to, the void's among them, so a void
-    /// begun somewhere its folder doesn't say is still never written to.
-    #[serde(default)]
-    pub never: Vec<String>,
-    /// Read for nothing now. It named the cells the keeper was only told
-    /// of a pain sent to; the keeper hears of no pain an owner was sent,
-    /// so every cell is as one named here was. The key is still taken, as
-    /// a routes.json naming it would else be refused whole and send
-    /// nothing.
-    #[serde(default, rename = "told")]
-    pub(super) _told: Vec<String>,
-    /// Cells whose work lies outside the ledgers, as his own errands do:
-    /// a pain said in one goes to that cell alone, never the fallback
-    /// nor the keeper, and isn't written into the misses ledger, since
-    /// its owner carries it and the misses ledger doesn't hold that
-    /// work. A build from before this key refuses the file whole,
-    /// so take `apart` out of routes.json before rolling back past it.
-    #[serde(default)]
-    pub apart: Vec<String>,
-}
-
-impl Routes {
-    /// Whether `address` is one nothing is ever sent to, in any case.
-    pub fn refuses(&self, address: &str) -> bool {
-        self.never.iter().any(|n| n.eq_ignore_ascii_case(address))
-    }
-
-    /// Whether the keeper hears nothing of a pain sent to `address`, in
-    /// any case: never the fallback's, which went to no owner of its own,
-    /// nor the ledgers' keeper's, which each late pain goes to for the
-    /// misses ledger (#6842's round, F170).
-    pub fn keeps_apart(&self, address: &str) -> bool {
-        let named = |n: &Option<String>| {
-            n.as_deref()
-                .is_some_and(|n| n.eq_ignore_ascii_case(address))
-        };
-        !named(&self.fallback)
-            && !named(&self.ledgers)
-            && self.apart.iter().any(|n| n.eq_ignore_ascii_case(address))
-    }
-
-    /// Why routes.json can't be used, when it's there but can't be read.
-    pub fn trouble(state: &Path) -> Option<String> {
-        // Only a routes file that isn't there is a listener nobody set up;
-        // one there but unreadable, or naming no one to send as, is a
-        // listener set up wrong, which must not read as a quiet hour.
-        let text = match fs::read(state.join("routes.json")) {
-            Ok(text) => text,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return None,
-            Err(e) => {
-                return Some(format!(
-                    "routes.json can't be read ({e}), so nothing was sent"
-                ));
-            }
-        };
-        match serde_json::from_slice::<Self>(&text) {
-            Err(e) => Some(format!(
-                "routes.json can't be read ({e}), so nothing was sent"
-            )),
-            Ok(routes) if routes.from.is_none() => {
-                Some("routes.json names no one to send as, so nothing was sent".into())
-            }
-            Ok(_) => None,
-        }
-    }
-
-    /// Whether anything may be sent: only with someone to send as, and
-    /// cells named never to send to, as a routes file that names none
-    /// most likely lost the void's line rather than meant it.
-    pub fn sends(&self) -> bool {
-        self.from.is_some() && !self.never.is_empty()
-    }
-
-    /// Whether routes.json is there and yet nothing may be sent: such
-    /// routes may have lost the cells they keep apart, so a run under
-    /// them can't say which pains the keeper may hear.
-    pub fn mute(&self, state: &Path) -> bool {
-        let gone = fs::metadata(state.join("routes.json"))
-            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
-        !self.sends() && !gone
-    }
-
-    /// The routes file in the listener's state, or none named.
-    pub fn read(state: &Path) -> Self {
-        fs::read(state.join("routes.json"))
-            .ok()
-            .and_then(|text| serde_json::from_slice(&text).ok())
-            .unwrap_or_default()
-    }
+/// The address the cell a pain went `to` has now, where `renamed` names
+/// one for the address it went by then; else `to` as it stands.
+pub fn now_at<'a>(to: &'a str, renamed: &'a BTreeMap<String, String>) -> &'a str {
+    renamed.get(&to.to_uppercase()).map_or(to, String::as_str)
 }
 
 /// Each session `mycelium sessions` prints, read on its own, so one in a
