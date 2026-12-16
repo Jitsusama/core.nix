@@ -17,7 +17,10 @@
 //! with a node's socket, since the daemon asks only its own node,
 //! and a place spelled as the daemon takes none: it takes a whole
 //! path or one plain word, and the command reads a repository
-//! named by its host and a folder below his home as well.
+//! named by its host and a folder below his home as well. So is
+//! work asked with no need for a cloud machine into a place named
+//! by a word: the daemon takes a name only for work that starts
+//! elsewhere than here, and the command takes one either way.
 //!
 //! Once the daemon has the line, the work is its to answer for and
 //! is never asked again by the command, whatever follows: a daemon
