@@ -120,15 +120,13 @@ impl<Out: Write> Window<Out> {
     /// Says the ends that have stood by `at` on the row under the
     /// line, where no note stands there: one by its name and the
     /// number that says what it was, more by how many. One taken
-    /// off the list since, or that he has looked at or is on, is
-    /// said no more.
+    /// off the list since, or that he has looked at, is said no
+    /// more.
     pub(in crate::window) fn says_ends_stood(&mut self, at: Instant) {
         let stood = self.rejoins.ends.stood(at);
         let ended = self.ended();
-        let unsaid = |address: &&String| {
-            let looked = self.rejoins.looked.has(address);
-            ended.contains(address) && !looked && **address != self.cell.address
-        };
+        let looked = |address: &String| self.rejoins.looked.has(address);
+        let unsaid = |address: &&String| ended.contains(address) && !looked(address);
         let unsaid: Vec<&String> = stood.iter().filter(unsaid).collect();
         if self.modes.note.is_some() {
             return;
