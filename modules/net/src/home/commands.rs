@@ -162,7 +162,7 @@ fn pair() -> Help {
         "the same, the code typed when asked, so it stays out of the shell's history",
     )
     .example(
-        "home devices 'Living Room' pair",
+        "home devices Lounge pair",
         "the Apple TV shows a code, and pairs once it's typed",
     )
     .exit(
