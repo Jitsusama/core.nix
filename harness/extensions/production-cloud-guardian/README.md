@@ -187,8 +187,8 @@ back ask first, and records the rest without stopping the work.
   language's file, one not read for sure, as where a quote is
   left open at a line's end or a javascript `/` stands where
   a pattern may open, and one that gives `print`, a standard
-  stream or `console` to something else count every name, as
-  before. The panel
+  stream or `console` to something else, or names `__doc__`
+  or `globals`, count every name, as before. The panel
   and the refusal name the files read, those that hold what is
   asked about first, and the panel those left unread past a limit.
   Where files went unread and nothing read reaches production, the
@@ -1085,8 +1085,10 @@ gets past. It also misses:
   by other means than `sys.stdout =`, `redirect_stdout` or
   `dup2`, a logger's handler among them; `log` or `logger` is
   the script's name for something that runs what it is
-  handed; or another file takes the kept string from this
-  one. So does one whose javascript pattern stands where a
+  handed; another file takes the kept string from this
+  one; or the program reads its own file for a comment and
+  runs it, by `open(__file__)`, `import.meta.url` or a
+  function's `toString()`. So does one whose javascript pattern stands where a
   division may, after a name or a closing bracket, or whose
   template inside a template holds a quote or a `//` that
   is taken for the text's own, which may blank what follows

@@ -94,13 +94,19 @@ const PYTHON_FORMATS = /^(json\.dumps|str|repr)$/;
 /** Calls that only make text of what they are handed, in javascript. */
 const JAVASCRIPT_FORMATS = /^(JSON\.stringify|String)$/;
 
-/** A python text that gives a name of what prints to something else. */
+/**
+ * A python text that gives a name of what prints to something else,
+ * may do so through the names in hand, or reads its own docstring.
+ */
 const PYTHON_REBINDS =
-	/\b(def|as|class)\s+print\b|\bimport\b.*\bprint\b|\bprint\s*=(?!=)|\bsetattr\b|\bsys\.(stdout|stderr)\s*=(?!=)|\bredirect_std|\bdup2\b/;
+	/\b(def|as|class)\s+print\b|\bimport\b.*\bprint\b|\bprint\s*:?=(?!=)|\b(for|lambda)\b[^:\n]*\bprint\b[^(\n]*:|\bdef\b.*[(,]\s*\*{0,2}print\s*[,)=:]|\b(setattr|globals|__builtins__|__doc__)\b|\bsys\.(stdout|stderr)\s*=(?!=)|\bredirect_std|\bdup2\b/;
 
-/** A javascript text that gives a name of what prints to something else. */
+/**
+ * A javascript text that gives a name of what prints to something
+ * else, or hands `console` on where it may be given one.
+ */
 const JAVASCRIPT_REBINDS =
-	/\b(console|process\.(stdout|stderr))(\.\w+)?\s*=(?!=)|\b(function|class)\s+console\b/;
+	/\b(console|process\.(stdout|stderr))(\.\w+)?\s*=(?!=)|\b(function|class)\s+console\b|\bconsole\s*\[|\bassign\(\s*console\b|[(,]\s*console\s*[,)=]/;
 
 /** A print's `file=` that names no standard stream. */
 const PRINTS_ELSEWHERE = /^file\s*=\s*(?!sys\.(stdout|stderr)\b)/;
