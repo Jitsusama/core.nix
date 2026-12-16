@@ -76,6 +76,7 @@ import {
 } from "./discovery-reads.ts";
 import {
 	discoverQuestsUncached,
+	entriesUnder,
 	entryUnder,
 	merged,
 	movedNames,
@@ -506,11 +507,7 @@ function journaledSince(
 	if (file === undefined) return "started afresh";
 	const read = journalSince(file, slot.journal);
 	if (read === "started afresh") return read;
-	const names = new Set<string>();
-	for (const dir of read.dirs) {
-		const name = entryUnder(questsRoot, dir);
-		if (name) names.add(name);
-	}
+	const names = entriesUnder(questsRoot, read.dirs);
 	if (names.size > JOURNALED_MOST_QUESTS) return "started afresh";
 	return { names, mark: read.mark };
 }
@@ -585,7 +582,9 @@ function caughtUp(
 		sayUnplaced();
 		void startSigning(questsRoot);
 	}
-	const names = new Set([...named, ...(written ?? [])]);
+	// A write to another root's quest names no entry of this one.
+	const wrote = entriesUnder(questsRoot, written ?? []);
+	const names = new Set([...named, ...wrote]);
 	// Other processes' writes, by the journal; one that started afresh
 	// is read by a signing whose mark starts it again, begun no sooner
 	// than `SIGN_AGAIN_AFTER_MS` after the last, so a journal that keeps

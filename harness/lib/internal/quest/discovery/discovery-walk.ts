@@ -161,6 +161,22 @@ export function entryUnder(questsRoot: string, path: string): string {
 	return inside.split(sep)[0] ?? "";
 }
 
+/**
+ * The root entries the paths in `paths` sit in: none for a path not
+ * under the root, as a quest folder of another root's is.
+ */
+export function entriesUnder(
+	questsRoot: string,
+	paths: Iterable<string>,
+): Set<string> {
+	const names = new Set<string>();
+	for (const path of paths) {
+		const name = entryUnder(questsRoot, path);
+		if (name) names.add(name);
+	}
+	return names;
+}
+
 /** Parent-to-children adjacency over `quests`, in their order. */
 function childrenOf(
 	quests: ReadonlyMap<string, QuestEntry>,

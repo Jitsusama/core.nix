@@ -241,17 +241,18 @@ const WRITES = Symbol.for("agentic-harness.quest-writes");
 type WriteCount = Record<symbol, number | undefined>;
 
 /**
- * Where the process logs which quest each counted write landed in,
- * beside the count and shared the same way. A copy of this file loaded
- * before the log counts without logging, which `questsWrittenSince`
+ * Where the process logs which quest folder each counted write landed
+ * in, beside the count and shared the same way. A copy of this file
+ * loaded before the log counts without logging, and one that logged a
+ * quest's id alone logs elsewhere, each of which `questsWrittenSince`
  * sees as a write it can't place.
  */
-const WRITTEN = Symbol.for("agentic-harness.quest-writes-placed");
+const WRITTEN = Symbol.for("agentic-harness.quest-writes-placed-by-folder");
 
-/** A counted write: the count it made, and the quest it landed in. */
+/** A counted write: the count it made, and the quest folder it landed in. */
 interface PlacedWrite {
 	readonly count: number;
-	readonly quest: string | undefined;
+	readonly dir: string | undefined;
 }
 
 type WriteLog = Record<symbol, PlacedWrite[] | undefined>;
@@ -271,9 +272,9 @@ function wrote(path: string): void {
 	const logs = globalThis as WriteLog;
 	const log = logs[WRITTEN] ?? [];
 	logs[WRITTEN] = log;
-	log.push({ count, quest: questOf(path) });
-	if (log.length > WRITES_LOGGED) log.splice(0, log.length - WRITES_LOGGED);
 	const dir = questDirOf(path);
+	log.push({ count, dir });
+	if (log.length > WRITES_LOGGED) log.splice(0, log.length - WRITES_LOGGED);
 	const journal = dir === undefined ? undefined : questJournal();
 	if (dir !== undefined && journal !== undefined) noteQuestWrite(journal, dir);
 }
@@ -305,32 +306,30 @@ export function questJournal(): string | undefined {
 }
 
 /**
- * The quest folder `questOf` names for `path`, as the whole path to
- * it: undefined for a path in no quest.
+ * The quest folder that holds `path`, as the whole path to it: the
+ * folder nearest the file that is named as a quest. A path in none,
+ * as a session's record, is in no quest.
+ *
+ * The nearest, since nothing here knows where a quests root lies and
+ * a root can itself lie in a folder named as a quest, as every root a
+ * test makes in a quest session's temporary folder does. Whoever reads
+ * the folder places it under its own root (`entryUnder`), which gives
+ * the root's entry discovery reads again, even for a quest misplaced
+ * inside another, and nothing for a folder of another root.
  */
 function questDirOf(path: string): string | undefined {
 	const parts = path.split(sep);
-	const at = parts.findIndex((part) => isId(part) && prefixOf(part) === "QEST");
+	const quests = parts.map((part) => isId(part) && prefixOf(part) === "QEST");
+	const at = quests.lastIndexOf(true);
 	return at < 0 ? undefined : parts.slice(0, at + 1).join(sep);
 }
 
 /**
- * The quest folder that holds `path`: the outermost folder on it named
- * as a quest, which is the quests root's entry discovery reads again,
- * even for a quest misplaced inside another. A path in none, as a
- * session's record, is in no quest.
- */
-function questOf(path: string): string | undefined {
-	return path
-		.split(sep)
-		.find((part) => isId(part) && prefixOf(part) === "QEST");
-}
-
-/**
- * The quests this process wrote to since its count stood at `since`,
- * by id; none for writes outside any quest. Undefined when a write
- * since can't be placed: one counted by code that logs nothing, or
- * older than the log keeps.
+ * The quest folders this process wrote to since its count stood at
+ * `since`, each as `questDirOf` names it, for the caller to place
+ * under its quests root; none for writes outside any quest. Undefined
+ * when a write since can't be placed: one counted by code that logs
+ * nothing, or older than the log keeps.
  */
 export function questsWrittenSince(
 	since: number,
@@ -340,9 +339,9 @@ export function questsWrittenSince(
 	const log = (globalThis as WriteLog)[WRITTEN] ?? [];
 	const placed = log.filter((write) => write.count > since);
 	if (placed.length !== now - since) return undefined;
-	const quests = new Set<string>();
-	for (const write of placed) if (write.quest) quests.add(write.quest);
-	return quests;
+	const dirs = new Set<string>();
+	for (const write of placed) if (write.dir) dirs.add(write.dir);
+	return dirs;
 }
 
 /**
