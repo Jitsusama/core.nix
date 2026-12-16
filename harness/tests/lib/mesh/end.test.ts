@@ -13,7 +13,10 @@ const owner = { pid: 4242, startedAt: 1, startTicks: 99 };
 
 describe("ending a session by address", () => {
 	it("finds a target for a session's own end alone", () => {
-		expect(Object.keys(ending)).toEqual(["selfEndTarget"]);
+		expect(Object.keys(ending).sort()).toEqual([
+			"OWN_END_OTHERWISE",
+			"selfEndTarget",
+		]);
 	});
 });
 
