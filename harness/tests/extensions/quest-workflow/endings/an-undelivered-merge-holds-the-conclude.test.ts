@@ -270,7 +270,10 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(row(), "they were asked again inside the half day").toBeUndefined();
 	});
 
-	it("is lowered by a conclude that goes on since a cell asked for the hypha", async () => {
+	// Its session holds a line of theirs, so naming a cell frees nothing:
+	// a row a cell's seal lowers is in
+	// a-cell-started-hypha-names-its-asker.test.ts.
+	it("stands on where its record comes to name a cell, since they wrote in its session", async () => {
 		const { state, concludes, proposed, becomesACells, row } = await quest(
 			NOON - MINUTE,
 		);
@@ -279,10 +282,11 @@ describe("a row that stands from before, over a hypha of theirs", () => {
 		expect(row(), "no row stood to be lowered").toBeDefined();
 		becomesACells();
 
-		succeeded(await concludes());
+		const held = await concludes();
 
-		expect(state.questStatus).toBe("concluded");
-		expect(row(), "a row stood on over a cell's hypha").toBeUndefined();
+		expect(held.ok, "it concluded on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("concluded");
+		expect(row(), "the row was lowered").toBeDefined();
 	});
 
 	it("is lowered by a retire that goes on since a cell asked for the hypha", async () => {

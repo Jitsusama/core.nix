@@ -78,7 +78,15 @@
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody
- * reads would hold a quest open for good. The session is told of a
+ * reads would hold a quest open for good. One a cell asked for is
+ * held as theirs all the same where a line of their own stands in
+ * the log of the session that closes it: its record names the cell
+ * for good, so work they took up after it was made would close on
+ * the session's word, and the log is read as it closes, as it was
+ * as the hypha was made. And one whose record names no asker, read
+ * as a cell's by the cell its work split from, is held as theirs
+ * where the session's node may say they asked its start
+ * ({@link startTheirsAtSeal}). The session is told of a
  * pick through the load that hears rows (extensions/
  * review-integration), which this package always loads beside this
  * one.
@@ -103,7 +111,11 @@ import {
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { primaryPlanItemsIn } from "../../../lib/internal/quest/documents/plan-drift.ts";
-import { ASKER, askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
+import {
+	ASKER,
+	askerRead,
+	askerSaid,
+} from "../../../lib/internal/quest/fields/asker.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { personSpokeIn } from "../../../lib/internal/session/person-behind.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
@@ -125,6 +137,7 @@ import {
 } from "../../../lib/mesh/looks/undelivered.ts";
 import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
+import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
 import {
@@ -165,6 +178,26 @@ export function sealWaitsOnWord(
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 
 /**
+ * Why a hypha is held as the person's: how the refusal that holds
+ * `named` opens, and what its row says after its own «since».
+ */
+const HELD_AS_THEIRS = {
+	asked: {
+		opens: (named: string) => `The person asked for ${named}`,
+		since: "you asked for this quest",
+	},
+	start: {
+		opens: (named: string) =>
+			`The person may have asked for ${named}: its record names no asker, and this session's node names no cell as the one that asked its start`,
+		since: "no node says a cell asked for it",
+	},
+	wrote: {
+		opens: (named: string) => `The person wrote in the session of ${named}`,
+		since: "you wrote in its session",
+	},
+} as const;
+
+/**
  * What a quest made now in `session`, whose loaded quest is `loaded`,
  * says of who asked for it: the person, where a line of theirs
  * stands in its log; else the quest the session is on, by its
@@ -190,11 +223,46 @@ export async function askerAtBirth(
  * Whether the person asked for the quest `id` under `questsRoot`: by
  * what it says of its asker, else by what the nearest quest above it
  * says. One that says nothing, with nothing above it that does, is
- * theirs, as is one that can't be read.
+ * theirs, as is one that can't be read. One that names no asker and
+ * says the cell its work split from is that cell's
+ * (lib/internal/quest/fields/asker.ts).
  */
 function askedByPerson(questsRoot: string, id: string): boolean {
 	const said = askerSaid(discoverQuests(questsRoot).index, id);
 	return said === undefined || said === FROM_PERSON;
+}
+
+/**
+ * Whether the hypha the call closes may be the person's by its
+ * session's start, asked of the node as the hypha closes: only of one
+ * whose record names no asker and is read as a cell's by the cell its
+ * work split from. That line is written also for a start the person
+ * asked through a cell, and the record keeps no mark of which, so on a
+ * worker machine the node is asked once more who asked this session's
+ * start (../sessions/cell-asked-at-birth.ts), and the hypha is theirs
+ * where it names no cell: it may say they asked, or it gives no
+ * answer. On a machine that names no worker socket there is no node
+ * to ask, and the split stands as the seed's word did. What a session
+ * is told of its own record, and what its own end reads, ask no node
+ * and go by the split alone (lib/mesh/own-record.ts): this is the
+ * stricter of the two.
+ */
+export async function startTheirsAtSeal(
+	state: QuestState,
+	params: QuestToolParams,
+): Promise<boolean> {
+	const quest = state.questId;
+	if (
+		!quest ||
+		params.dryRun === true ||
+		!(params.id ?? "").split(",").some((id) => id.trim() === quest) ||
+		workerSocket() === undefined
+	) {
+		return false;
+	}
+	const read = askerRead(discoverQuests(state.questsRoot).index, quest);
+	if (read?.split !== true) return false;
+	return (await cellAskedAtBirth()) === undefined;
 }
 
 /**
@@ -415,7 +483,8 @@ export function saidWithSeal(
  * goes on where the call names no id that is the loaded quest's (a
  * list that names it is a call that does), or names a document, where
  * the seal would refuse it anyway, where a conclude finds nothing
- * open, where the quest is a session's, where their yes stands, and
+ * open, where the quest is a session's and no line of the person's
+ * stands in this session's log, where their yes stands, and
  * where nothing shows the session's rows to them. What the quest
  * merged that is `undelivered` is open with the rest, where the
  * caller asked ({@link undeliveredAtSeal}), and the changes it
@@ -429,6 +498,8 @@ export function saidWithSeal(
  * in its window takes it. A seal that goes on, and a conclude so
  * told, lower each row of the hypha's that stood from before, but a
  * conclude so told leaves one they answered by keeping it open.
+ * `startTheirs` says the hypha may be theirs by its session's start,
+ * where the caller asked ({@link startTheirsAtSeal}).
  */
 export function sealHeld(
 	state: QuestState,
@@ -437,6 +508,7 @@ export function sealHeld(
 	params: QuestToolParams,
 	undelivered?: Undelivered,
 	askedAt?: number,
+	startTheirs = false,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -474,8 +546,17 @@ export function sealHeld(
 	}
 	if (noPersonHere() || !wantsShown()) return goesOn();
 	// A cell's hypha is its cell's to close, whatever a row said of it
-	// while its record named the person.
-	if (!askedByPerson(state.questsRoot, quest)) return goesOn();
+	// while its record named the person: but not one whose start they
+	// may have asked, or whose session they wrote in, since work they
+	// asked for or took up is not closed without them.
+	const why = askedByPerson(state.questsRoot, quest)
+		? HELD_AS_THEIRS.asked
+		: startTheirs
+			? HELD_AS_THEIRS.start
+			: personSpokeIn(logOf(session))
+				? HELD_AS_THEIRS.wrote
+				: undefined;
+	if (why === undefined) return goesOn();
 	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
 	// A record that is not whole refuses the conclude by itself, and
 	// says what to put right: no row is raised for a call that can't go.
@@ -486,6 +567,7 @@ export function sealHeld(
 		return undefined;
 	}
 	const named = state.questTitle ? `the quest ${state.questTitle}` : quest;
+	const theirs = why.opens(named);
 	const with_ = (whom: string) => SAID_TOGETHER.format(open(whom));
 	if (mergeAlone) {
 		// All that is open is what it merged that is not on a machine of
@@ -498,7 +580,7 @@ export function sealHeld(
 		}
 		const each = SAID_TOGETHER.format(notOnSaid(notOn, notOn.length));
 		return refuse(
-			`The person asked for ${named}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
+			`${theirs}, and all that is open of it is ${each}: merged, not delivered. No row is raised for the person and nothing is asked of them, since no word of theirs puts a change on a machine: don't ask them another way. Rest, and conclude by the same call, which asks their machines afresh each time, once each change is on every machine named with it: that needs no word of theirs.`,
 		);
 	}
 	if (action === "conclude") keepOpenItems(session, quest, state.questDir);
@@ -523,7 +605,7 @@ export function sealHeld(
 				? {
 						yes: action === "conclude" ? "Conclude It" : "Retire It",
 						leave: KEEP_IT_OPEN,
-						since: "you asked for this quest",
+						since: why.since,
 						typed,
 						replaces: true,
 					}
@@ -536,13 +618,13 @@ export function sealHeld(
 	}
 	if (!asks) {
 		return refuse(
-			`The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.`,
+			`${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. No row is raised for them by this call. Close what is open and conclude again, which needs no word of theirs; or, where it should close with that open, conclude by the same call with a \`reason\` that says why: that raises a row in their launcher, which says what is open and your reason.`,
 		);
 	}
 	const held = `The ${action} is held on a row in their launcher, and you are told their answer at once: on their yes, ${action} by the same call. Don't ask them another way.`;
 	return refuse(
 		action === "conclude"
-			? `The person asked for ${named}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`
-			: `The person asked for ${named}, so this session's word alone doesn't retire it. ${held}`,
+			? `${theirs}, and it has ${with_("the person")}, so this session's word alone doesn't conclude it. ${held} Or close what is open and conclude again, which needs no word of theirs.`
+			: `${theirs}, so this session's word alone doesn't retire it. ${held}`,
 	);
 }

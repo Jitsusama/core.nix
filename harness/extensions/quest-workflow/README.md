@@ -1019,7 +1019,19 @@ while it waits its turn leaves without running.
   takes it: the word of whoever started pi, which no node
   vouches for.
   A quest is theirs where it says `person`, or says
-  nothing and no quest above it names an address. Where a
+  nothing and no quest above it names an address. A hypha made
+  before its record named a cell says no `asker`, so the cell
+  its `split-from` names is read as its asker
+  (`lib/internal/quest/fields/asker.ts`), and the session's own
+  record and end go by that. `split-from` is written also for a
+  start the person asked through a cell, so as such a hypha
+  closes on a worker machine its node is asked once more who
+  asked the session's start, and it is held as theirs where the
+  node may say they did or gives no answer: the stricter of the
+  two readings. And a hypha a cell asked for is held as theirs
+  where a line of their own stands in the log of the session
+  that closes it, so work they took up after it was made is not
+  closed without them. Where a
   session concludes its own quest of theirs with items of its
   plan unchecked, child quests live, changes it proposed open
   (each asked of its host as the quest concludes, so one merged

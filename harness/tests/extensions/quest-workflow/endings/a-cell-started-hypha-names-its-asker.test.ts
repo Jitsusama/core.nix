@@ -17,6 +17,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { SessionManager } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pendingWords } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import { cellAskedAtBirth } from "../../../../extensions/quest-workflow/sessions/cell-asked-at-birth.ts";
@@ -25,7 +26,7 @@ import { questAddress } from "../../../../lib/mesh/address.ts";
 import { WORKER_SOCKET_VARIABLE } from "../../../../lib/mesh/worker-socket.ts";
 import { dir, node, useStandInNode } from "../../../support/worker-node.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
-import { succeeded } from "../_helpers.ts";
+import { refused, succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
 const AT = 1_796_763_809_000;
@@ -59,6 +60,9 @@ const NOBODYS = JSON.stringify({
 /** Who a hypha's README says asked for it, or nothing where it says none. */
 const askerIn = (path: string) =>
 	/^asker: "?([^"\n]+)"?$/mu.exec(readFileSync(path, "utf8"))?.[1];
+
+/** Why a session says it closes a hypha with something open. */
+const WHY = "no longer wanted";
 
 /** The words a start hands a session, which are whoever started pi's. */
 const STARTED_WITH = "You are started for one small head.";
@@ -95,16 +99,23 @@ const onAWorker = () =>
 /**
  * A session on a worker machine whose log holds `lines`, the first
  * the words its start handed it: the verbs asked of it, a hypha made
- * in it by `title` answering its README's path, and the row it raised.
+ * in it by `title` answering its README's path, the row it raised,
+ * and a line the person `types` into it.
  */
 const session = (lines: readonly string[] = [STARTED_WITH]) => {
 	onAWorker();
-	const { state, act, row } = theirSession(root, lines, true);
+	const { state, ctx, act, row } = theirSession(root, lines, true);
+	const types = (content: string) =>
+		(ctx.sessionManager as SessionManager).appendMessage({
+			role: "user",
+			content,
+			timestamp: Date.now(),
+		});
 	const makes = async (title: string) => {
 		const made = succeeded(await act({ action: "create", title }));
 		return (made.details as { path: string }).path;
 	};
-	return { state, act, row, makes };
+	return { state, act, row, makes, types };
 };
 
 /** How many times the stand-in node was asked who asked the start. */
@@ -165,6 +176,182 @@ describe("the first hypha made by a session a cell started", () => {
 		expect(sealed.message).toContain("concluded anyway");
 		expect(state.questStatus).toBe("concluded");
 		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+
+	it("lowers a row that stood while its record named nobody, as it retires on the session's word", async () => {
+		await node(() => [NOBODYS]);
+		const { state, act, row, makes } = session();
+		const readme = await makes("Calm Water");
+		const asked = { action: "retire", id: state.questId ?? "", reason: WHY };
+		await act({ ...asked, action: "retire" });
+		expect(row(), "no row stood to be lowered").toBeDefined();
+		writeFileSync(
+			readme,
+			readFileSync(readme, "utf8").replace(/^id: /mu, "asker: CELL42\nid: "),
+		);
+
+		succeeded(await act({ ...asked, action: "retire" }));
+
+		expect(askerIn(readme)).toBe("CELL42");
+		expect(row(), "a row stood on over a cell's hypha").toBeUndefined();
+	});
+
+	it("retires on the session's word, and raises no row", async () => {
+		await node(() => [cellAsked()]);
+		const { state, act, row, makes } = session();
+		await makes("Calm Water");
+
+		succeeded(
+			await act({ action: "retire", id: state.questId ?? "", reason: WHY }),
+		);
+
+		expect(state.questStatus).toBe("retired");
+		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+});
+
+// Work the person took up is not closed without them: the hypha's
+// record names the cell for good, so the session's log is read as it
+// closes, as it was read as the hypha was made.
+describe("a cell's hypha whose session the person then wrote in", () => {
+	it("is held for their word at a conclude with an item of its plan unchecked, which says they wrote in its session", async () => {
+		await node(() => [cellAsked()]);
+		const { state, act, row, makes, types } = session();
+		const readme = await makes("Calm Water");
+		await act({ action: "think", kind: "plan", note: "scope" });
+		await act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+		types("and mend the far gate too");
+
+		const held = await act({
+			action: "conclude",
+			id: state.questId ?? "",
+			reason: WHY,
+		});
+
+		expect(askerIn(readme), "its record still names the cell").toBe("CELL42");
+		expect(held.ok, "it concluded on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("concluded");
+		const told = refused(held).guidance;
+		expect(told).toContain("The person wrote in the session of");
+		expect(told).not.toContain("The person asked for");
+		expect(row()?.said).toContain("Held for your word");
+		expect(row()?.asked).toContain("since you wrote in its session");
+	});
+
+	it("is held for their word at a retire", async () => {
+		await node(() => [cellAsked()]);
+		const { state, act, row, makes, types } = session();
+		await makes("Calm Water");
+		types("and mend the far gate too");
+
+		const held = await act({
+			action: "retire",
+			id: state.questId ?? "",
+			reason: WHY,
+		});
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(state.questStatus).not.toBe("retired");
+		expect(row()?.said).toContain("Held for your word");
+	});
+
+	it("concludes on the session's word once nothing of it is open", async () => {
+		await node(() => [cellAsked()]);
+		const { state, act, row, makes, types } = session();
+		await makes("Calm Water");
+		types("and mend the far gate too");
+
+		succeeded(await act({ action: "conclude", id: state.questId ?? "" }));
+
+		expect(state.questStatus).toBe("concluded");
+		expect(row(), "a row was raised with nothing open").toBeUndefined();
+	});
+});
+
+// A hypha made before its record named a cell says no asker, and says
+// the cell its work split from: also where the person asked the start
+// through a cell, so the node is asked of the start as it closes.
+describe("a hypha a cell-started session made before its record named an asker", () => {
+	/** Make one, its record left naming the cell it split from alone. */
+	const madeBefore = async (made: ReturnType<typeof session>) => {
+		const readme = await made.makes("Calm Water");
+		const kept = readFileSync(readme, "utf8");
+		writeFileSync(readme, kept.replace(/^asker: .*\n/mu, ""));
+		expect(kept).toMatch(/^split-from: "?CELL42"?$/mu);
+		expect(askerIn(readme)).toBeUndefined();
+		return made.state.questId ?? "";
+	};
+
+	it("retires on the session's word where its node says a cell asked the start, and raises no row", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+
+		succeeded(await made.act({ action: "retire", id, reason: WHY }));
+
+		expect(made.state.questStatus).toBe("retired");
+		expect(made.row(), "a row was raised").toBeUndefined();
+	});
+
+	it("concludes on the session's word with an item of its plan unchecked, and raises no row", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+		await made.act({ action: "think", kind: "plan", note: "scope" });
+		await made.act({ action: "draft", title: "The plan" });
+		writeFileSync(
+			made.state.documentPath ?? "",
+			"# The plan\n\n## Work\n- [ ] open item\n",
+		);
+
+		succeeded(await made.act({ action: "conclude", id, reason: WHY }));
+
+		expect(made.state.questStatus).toBe("concluded");
+		expect(made.row(), "a row was raised").toBeUndefined();
+	});
+
+	it("retires on the session's word on a machine that names no worker socket, where no node can be asked", async () => {
+		await node(() => [cellAsked()]);
+		// With no node to doubt them, the words a start hands a session
+		// read as the person's own, so this one's log holds none.
+		const made = session([]);
+		const id = await madeBefore(made);
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, "");
+
+		succeeded(await made.act({ action: "retire", id, reason: WHY }));
+
+		expect(made.row(), "a row was raised").toBeUndefined();
+	});
+
+	it("is held for their word where its node no longer answers, and says no node names a cell", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+		vi.stubEnv(WORKER_SOCKET_VARIABLE, join(root, "gone.sock"));
+
+		const held = await made.act({ action: "retire", id, reason: WHY });
+
+		expect(refused(held).guidance).toContain("The person may have asked for");
+		expect(made.state.questStatus).not.toBe("retired");
+		expect(made.row()?.asked).toContain(
+			"since no node says a cell asked for it",
+		);
+	});
+
+	it("is held for their word where the person wrote in its session", async () => {
+		await node(() => [cellAsked()]);
+		const made = session();
+		const id = await madeBefore(made);
+		made.types("and mend the far gate too");
+
+		const held = await made.act({ action: "retire", id, reason: WHY });
+
+		expect(held.ok, "it was retired on the session's word").toBe(false);
+		expect(made.row()?.asked).toContain("since you wrote in its session");
 	});
 });
 

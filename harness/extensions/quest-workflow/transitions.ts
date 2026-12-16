@@ -96,6 +96,7 @@ import {
 	rewordedAtSeal,
 	saidWithSeal,
 	sealHeld,
+	startTheirsAtSeal,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
@@ -576,8 +577,19 @@ async function dispatch(
 				params,
 				signal,
 			);
+			// A record that names a cell only by the cell its work split from
+			// says nothing of who asked the start, so its node is asked.
+			const startTheirs = await startTheirsAtSeal(state, params);
 			return (
-				sealHeld(state, ctx, params.action, params, undelivered, askedAt) ??
+				sealHeld(
+					state,
+					ctx,
+					params.action,
+					params,
+					undelivered,
+					askedAt,
+					startTheirs,
+				) ??
 				saidWithSeal(
 					await concludeOrRetire(
 						state,
