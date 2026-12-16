@@ -87,20 +87,19 @@ struct Team<'a> {
 /// address, else as its lead's window is, and goes by the name in the
 /// swarm that quest gives it. `parked` are the sessions parked on
 /// `here`, this machine, which a team counts as `Attention::of` says.
-pub fn teams(
-    sessions: &[Session],
+pub fn teams<'a>(
+    sessions: impl IntoIterator<Item = &'a Session> + Clone,
     quests: &BTreeMap<String, Value>,
     parked: &HashSet<String>,
     here: &str,
     heard: impl Fn(&str) -> i64,
 ) -> Vec<(String, i64, Value)> {
     // Judged once of each, since every count and every worst reads it.
-    let stood: Stood<'_> = sessions
-        .iter()
+    let stood: Stood<'_> = (sessions.clone().into_iter())
         .filter_map(|session| Some((session.id.as_str(), Attention::of(session, parked, here)?)))
         .collect();
     let living: Vec<&Session> = sessions
-        .iter()
+        .into_iter()
         .filter(|session| stood.contains_key(session.id.as_str()))
         .collect();
     let renamed = renamed(&living);

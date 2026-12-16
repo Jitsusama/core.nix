@@ -179,6 +179,8 @@ it("says so where the file can't be written, the run's line told all the same", 
 
 	expect(told.map((line) => line.replace(/: .*$/s, ""))).toEqual([
 		expect.stringMatching(/^ran in/),
+		// The folder standing where its file goes is none the harness writes.
+		"found 1 folder in the work state folder that the harness never wrote, and takes nothing of it",
 		"its file of the trees it kept was not written",
 	]);
 	expect(existsSync(join(work(), "sweep.log")), "its line is on file").toBe(

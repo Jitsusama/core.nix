@@ -358,9 +358,7 @@ async function standingIn(): Promise<string[]> {
  * gives no answer. A run with none keeps every park marker and every
  * parked session's trees, so the line is where that shows.
  */
-export function bootedSaid(
-	booted: Booted = machineBooted,
-): Record<string, unknown> {
+function bootedSaid(booted: Booted = machineBooted): Record<string, unknown> {
 	const at = booted();
 	return { booted: at === undefined ? null : new Date(at).toISOString() };
 }
@@ -368,21 +366,35 @@ export function bootedSaid(
 /**
  * What a run's line says of the signs it was judged by: the parks whose
  * folders kept nothing, the sessions the node's word ended, those a
- * tree `taken` this run was cut for named first, and the boot.
+ * tree `taken` this run was cut for named first, and the boot. One
+ * call over one hearing, so the session's sweep file, at the most
+ * lines a file may hold, spends one line on them.
  */
 export function signsSaid(
-	passed: ParkedPassed,
-	ended: NodeEnded,
+	heard: SignsHeard,
 	taken: readonly { sessions?: readonly string[] }[],
 ): Record<string, unknown> {
 	return {
-		...parkedSaid(passed),
+		...parkedSaid(heard.parked),
 		...nodeEndedSaid(
-			ended,
+			heard.ended,
 			taken.flatMap((tree) => tree.sessions ?? []),
 		),
 		...bootedSaid(),
 	};
+}
+
+/** What a run hears as its signs are asked, for its line to say. */
+export interface SignsHeard {
+	/** The parked sessions whose folders counted for nothing. */
+	readonly parked: ParkedPassed;
+	/** What the node's word ended, or why it couldn't be used. */
+	readonly ended: NodeEnded;
+}
+
+/** A run's hearing before any sign is asked: nobody left out or ended. */
+export function signsHeard(): SignsHeard {
+	return { parked: new Map(), ended: { sessions: new Set() } };
 }
 
 /** When this boot began, where the machine will say. */

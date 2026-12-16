@@ -74,14 +74,9 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
-import {
-	agedParks,
-	type NodeEnded,
-	type ParkedPassed,
-	signsSaid,
-	useSigns,
-} from "./use-signs.ts";
+import { agedParks, signsHeard, signsSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
 const FIRST_SWEEP_MS = 3 * 60 * 1000;
@@ -390,15 +385,16 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let taken: string[] = [];
 	let branchesGone: string[] = [];
 	let asides: SweptAside[] = [];
+	// What the journal hears of the trees set aside whole (sweep-set-aside.ts).
+	let setAsideTold: string[] = [];
 	let end: SweepEnd = "failed";
 	let swept: SweepOutcome | undefined;
 	// Who claims what, as this run was answered, for the file of its keeps.
 	let holds: SweepHolds | undefined;
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
-	const parkedPassed: ParkedPassed = new Map();
-	const nodeEnded: NodeEnded = { sessions: new Set() };
-	const signs = useSigns(machineBooted, parkedPassed, { ended: nodeEnded });
+	const heard = signsHeard();
+	const signs = useSigns(machineBooted, heard.parked, { ended: heard.ended });
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -503,15 +499,14 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			outcome.skipped === undefined
 				? await tendLeftFolders(
 						outcome.taken,
-						agedParks(parkedPassed),
+						agedParks(heard.parked),
 						signs.busyAmong,
 					)
 				: {};
-		line = {
-			...said(outcome),
-			...signsSaid(parkedPassed, nodeEnded, outcome.taken),
-			...left,
-		};
+		line = { ...said(outcome), ...signsSaid(heard, outcome.taken), ...left };
+		const aside = await setAsideCounted(outcome);
+		line = { ...line, ...aside.line };
+		setAsideTold = aside.told;
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder
@@ -572,6 +567,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 					...(keptMostFor === undefined ? {} : { keptMostFor }),
 				}),
 			);
+			for (const one of setAsideTold) asks.told?.(one);
 		} catch {
 			// A journal that takes no line: the log holds it, and the holders
 			// are still told what was taken.
@@ -623,6 +619,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			// A journal that takes no line: the last file's date says its age.
 		}
 	}
+	// Last, in a line of its own, so a long take holds nothing above.
+	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
 	return end;
 }
 

@@ -3617,7 +3617,7 @@ fn main() -> ExitCode {
         realm,
         socket,
         action,
-    } = match Command::try_parse() {
+    } = match helped::asked() {
         Ok(command) => command,
         Err(error) => return made_said::no_call(&error).unwrap_or_else(|| asked_wrongly(&error)),
     };
@@ -3777,7 +3777,7 @@ fn asked_of(words: &[String]) -> String {
 
 /// The names [`asked_of`] walks to, and the command it reaches.
 fn reached(words: &[String]) -> (Vec<String>, clap::Command) {
-    let mut command = Command::command();
+    let mut command = helped::every_help_laid(Command::command());
     command.build();
     let mut asked = vec![command.get_name().to_owned()];
     let mut words = words.iter().skip(1);
@@ -4177,7 +4177,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
         Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Say(said) => receptor_said(said, realm),
+            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
             ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
             ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
         },
@@ -8305,7 +8305,7 @@ fn sprout(
     use std::io::IsTerminal as _;
     // A quest named is held to a quest's id here, and the taints it
     // tolerates to what a sprout may name, before either socket is asked.
-    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0) {
+    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0, below.is_some()) {
         return quest_refused(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
@@ -8321,28 +8321,14 @@ fn sprout(
     let cwd = std::env::current_dir()?;
     let folder = match asked
         .folder
+        .clone()
         .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
         Some(Err(twice)) => return refusing(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
-    let mut sprouting = Sprout {
-        words: asked.words,
-        folder,
-        from: asked.from,
-        on: asked.on,
-        needs: asked.needs,
-        tolerates: asked.tolerates.clone(),
-        cwd: Some(cwd.clone()),
-        model: asked.model,
-        typed: sprouting::typed_as_fits(asked.typed.as_deref()),
-        behind: asked.behind,
-        quest: asked.quest,
-        unattended: asked.unattended.into(),
-        once: None,
-        surface: None,
-    };
+    let mut sprouting = asked.asks(folder, &cwd);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.

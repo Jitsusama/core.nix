@@ -1280,7 +1280,12 @@ def answered_in_place(desktop: Desktop, since: str) -> None:
         "push",
         "joel",
     ), said
-    desktop.as_account("qs ipc call launcher collection off")
+    # An answer leaves the launcher open on what's left, and under its card the cat's walk
+    # stands still, with the puppy's going behind it: closed here as Joel closes it, so
+    # what a caller waits for next is never held under a card nobody shuts. It was told
+    # into a place named off, which no collection is and which moves nothing while open,
+    # and a walk caught mid-step kept the puppy a minute (a run of 2026-12-16).
+    desktop.close_launcher()
 
 
 def test_a_sessions_action_is_in_needs_you_once_as_its_item(desktop: Desktop) -> None:

@@ -311,6 +311,33 @@ QtObject {
                 [false, false, true, true], [false, true, false, false], "Eleven."]);
     }
 
+    // The choice he may agree to at a press (Letters.goesWith): only of a want that
+    // lists no answer, takes his own words and says the one it would choose.
+    function agrees(failures) {
+        const yes = "Yes, go with your choice: {part}.";
+        const worded = { want: "question@1", choices: [], own: true };
+        const asks = (answers, recommended) => Letters.goesWith({ answers,
+            parts: recommended === undefined ? undefined : { recommended } }, yes);
+        check(failures, "an ask that lists no answer, takes his words and says the one it "
+            + "would choose is agreed to in words that say the choice as its session wrote "
+            + "it, ended once",
+            [asks(worded, " the first trip "), asks(worded, "Keep both."),
+                asks(worded, "keep it\u2026")],
+            [{ choice: "the first trip", words: "Yes, go with your choice: the first trip." },
+                { choice: "Keep both.", words: "Yes, go with your choice: Keep both." },
+                { choice: "keep it\u2026", words: "Yes, go with your choice: keep it\u2026" }]);
+        const listing = Object.assign({}, worded,
+            { choices: [{ value: "first", label: "The First Trip" }] });
+        check(failures, "and no other is: one saying no choice, one that takes no words of "
+            + "his, one listing answers, whose choice is a row, one serving none at all, "
+            + "and none where the words that agree are gone",
+            [asks(worded, " "), asks(worded), asks(Object.assign({}, worded, { own: false }),
+                "the first trip"), asks(listing, "the first trip"), asks(null, "the first trip"),
+                Letters.goesWith({ answers: worded, parts: { recommended: "x" } }, undefined),
+                Letters.goesWith(null, yes)],
+            [null, null, null, null, null, null, null]);
+    }
+
     // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's
     // band 48 with 12 over one set apart, a line of what led to it 24, with 12 over and
     // under them all and one line under them saying how it stands.
@@ -361,6 +388,7 @@ QtObject {
     function run() {
         const failures = [];
         rooms(failures);
+        agrees(failures);
         ways(failures);
         kinds(failures);
         order(failures);

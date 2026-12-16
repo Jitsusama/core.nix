@@ -10,6 +10,12 @@
 //! take «not read» for «none». The swarm is well only where nothing that
 //! can be wrong is and all of that was read.
 //!
+//! One group is read from no node: how the realm's sessions ended in
+//! the last day in the mycelium's own words, from the lines each
+//! machine's necromass leaves in the humus ([`humus`]), since a node's
+//! record of an end is its own machine's and says only what became of
+//! a process.
+//!
 //! The node is asked once: every kind on one connection, each narrowed
 //! to the fields the count reads, so a realm of thousands of cells
 //! answers in kilobytes. A follower keeps each minute's count for a node
@@ -26,10 +32,11 @@ use serde_json::{Map, Value, json};
 mod day;
 mod drawn;
 mod followed;
+mod humus;
 
 pub use day::{BOUND_MS, DAY_SCHEMA, day, drawn_day};
 pub use drawn::drawn;
-pub use followed::{KIND, NOW_FILE, follow, served, unanswered};
+pub use followed::{DAYS_KEPT, KIND, NOW_FILE, follow, forget, served, unanswered};
 
 /// The count's shape, as its `schema` says it.
 pub const SCHEMA: &str = "mycelium.vita/1";
@@ -105,6 +112,19 @@ pub fn read(socket: &Path, realm: &str, within: Duration) -> io::Result<Value> {
         .map(|(id, (kind, _))| (kind, given(answers.remove(&id).unwrap_or_default())))
         .collect();
     Ok(count(realm, Timestamp::now(), &Read(read)))
+}
+
+/// Writes into `count` how the realm's sessions ended in the day before
+/// it was read, as the humus at `humus` says (`necromass`): asked after
+/// the node is, and apart, so what a count took of the node is timed
+/// without it. A count that says no time it was read is left as it is.
+pub fn ends_said(count: &mut Value, humus: &Path) {
+    let Some(at) = count["at"].as_str().map(str::to_owned) else {
+        return;
+    };
+    if let Ok(now) = at.parse() {
+        count["necromass"] = humus::ended(humus, now, &at);
+    }
 }
 
 /// The records `answer` lists, or the node's words for why it lists none.
