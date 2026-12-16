@@ -170,7 +170,10 @@ fn counts_that_span_under_a_minute_say_no_rate() {
 // and 1 MB written a minute at rest, and 1% of a core and 0.25 MB
 // more for each session busy at once over the seconds counted, to
 // 15% and 5 MB at the most. What it may read stays 10 MB a minute. A
-// node that read no session's presence says the bar of one at rest.
+// node that read no session's presence says the bar of one at rest,
+// and a count that read none takes nothing from one that did. So
+// many busy that their share would pass what a count holds say the
+// most, never a share begun again from nought.
 #[test]
 fn the_bar_a_node_says_is_raised_by_each_busy_session_and_no_further_than_ruled() {
     let home = tempfile::tempdir().expect("a folder");
@@ -192,6 +195,7 @@ fn the_bar_a_node_says_is_raised_by_each_busy_session_and_no_further_than_ruled(
         (11, 0.15, 3_750_000),
         (16, 0.15, 5_000_000),
         (17, 0.15, 5_000_000),
+        (429_496_730, 0.15, 5_000_000),
         (4_000_000_000, 0.15, 5_000_000),
     ] {
         assert_eq!(
@@ -200,6 +204,20 @@ fn the_bar_a_node_says_is_raised_by_each_busy_session_and_no_further_than_ruled(
             "with {busy} busy at once"
         );
     }
+    let counted = json!({
+        "since": at - 120,
+        "counts": [
+            {"at": at - 120, "processor": 0, "busy_sessions": 2},
+            {"at": at - 60, "processor": 1},
+            {"at": at, "processor": 2},
+        ],
+    });
+    let said = node(home.path(), &counted.to_string());
+    assert_eq!(
+        (&said["busy_sessions"], &said["bar"]),
+        (&json!(2), &raised(0.07, 1_500_000)),
+        "two counts that read no presence take nothing from the one that did"
+    );
 }
 
 // Counts fall a moment over a minute apart, so the ten minutes take
