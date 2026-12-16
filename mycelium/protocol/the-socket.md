@@ -98,6 +98,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
+| `{"Send": {"from", "groups", "intent", "text", "re", "program"}}` | `{"Sent": message}`, said under the node's own name for a program that is no session, or refused (below) |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
@@ -154,6 +155,28 @@ the first and `held-nowhere` for the second, and no link says it to
 another machine. A message to the machine-wide group, one said while
 the reading of presences came up short, and one said on a worker that
 made a machine still standing are not judged so, and go as before.
+
+A `Send` carrying `program` is a line a program of this machine says
+that is no session, and so has no name another machine takes a line
+under. `program` is that program's label, 1 to 32 of `a` to `z`, `0`
+to `9` and `-`, and the `from` beside it is empty: the node writes
+the message under its own name, `mycelium@<machine>` with each `-` of
+the machine's name an `_`, and keeps the label as the message's
+`program`, a key only a node writes. So a reader tells a program's
+line by a node's name and that key together, and which program by the
+label alone. The node holds the line as its own, as it does what it
+says of itself, and it goes wherever a node's own line goes; it is
+not judged as a worker's `Send` above is. It is said only for a
+process the kernel names, of the node's own account, that runs in no
+hold kept here, since a session says under its own name. Any other
+asker is answered `Err` in one line that ends with what to say in its
+place, and so is a label that is none, refused whole and never cut, a
+`from` that names a sender and a `realm` other than the node's; none
+of them keeps anything. A node's name is no peer's address, so an
+answer by address to a program's line reaches nobody, and its sayer
+is told so: a line to that name names no group, and is refused as it
+is said. A `Send` with no `program` is written and read as it was
+before the key.
 
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
@@ -2008,8 +2031,11 @@ what it read last to each measure made between, so `power` and
 `accelerators` may be half a minute old and the length of their
 reading. Only a whole listing is kept: one that couldn't be made,
 that had an entry, a card's driver or a file past reading, a
-peripheral's own battery's aside, or that found no accelerator is
-said as it was found and read again at the next measure. Its
+peripheral's own battery's aside, that held a supply saying no
+kind, or that found no accelerator is said as it was found and
+read again at the next measure. A file past reading says nothing
+of its supply, so mains whose `online` can't be read count as not
+plugged in for that one measure. Its
 `booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came

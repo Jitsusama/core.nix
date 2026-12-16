@@ -14805,7 +14805,7 @@ impl<S: Store> Shared<S> {
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
-            Request::Send(draft) => self.sent(&draft),
+            Request::Send(said) => self.sent(&said),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
@@ -25203,16 +25203,11 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Sensed { cell, after }) => shared.sensed(cell, after).await.into(),
         // A receptor's cell is named `<source>@<machine>`, and only the
         // node holding it speaks as it, so no client is a name with @.
-        Ok(Request::Send(draft)) if draft.from.contains('@') => Answer::Err(
+        Ok(Request::Send(said)) if said.draft.from.contains('@') => Answer::Err(
             "only the node speaks as a name with @ in it, such as a receptor's".to_owned(),
         ),
-        Ok(Request::Send(draft))
-            if draft
-                .realm
-                .as_ref()
-                .is_some_and(|realm| *realm != shared.realm) =>
-        {
-            shared.send_across(draft).await
+        Ok(Request::Send(said)) if said.crosses(&shared.realm) => {
+            shared.send_across(said.draft).await
         }
         // A crossing is another realm's node handing on what it took,
         // and its receptors' signals stay with it.
@@ -26808,6 +26803,9 @@ mod tests {
     mod nowhere;
     // And a line that would reach nobody, judged as it is said.
     mod no_further;
+    // And a line a program says, and a send read as it always was.
+    mod program;
+    mod send_read;
     // And who says how lines fare where a listing tells processes.
     mod fares_listed;
     // And whether the person is at the machine that made this one.
@@ -44999,7 +44997,7 @@ esac
                 proposes: false,
             };
             sender
-                .ask(&Request::Send(forged))
+                .ask(&Request::Send(forged.into()))
                 .expect("the node answers")
         });
         let answered = tokio::time::timeout(PATIENCE, answered)
@@ -45059,10 +45057,10 @@ esac
             };
             let mut send = |draft| sender.ask(&Request::Send(draft)).expect("the node answers");
             (
-                send(said(Some(proposing.as_str()), true)),
-                send(said(None, true)),
-                send(said(Some(""), true)),
-                send(said(Some(answering.as_str()), false)),
+                send(said(Some(proposing.as_str()), true).into()),
+                send(said(None, true).into()),
+                send(said(Some(""), true).into()),
+                send(said(Some(answering.as_str()), false).into()),
             )
         });
         let (proposal, unasked, empty, answer) = tokio::time::timeout(PATIENCE, replies)
@@ -56708,7 +56706,7 @@ esac
                 realm: None,
                 proposes: false,
             };
-            let sent = sender.ask(&Request::Send(draft));
+            let sent = sender.ask(&Request::Send(draft.into()));
             let Ok(Response::Sent(sent)) = sent.expect("the node answers") else {
                 panic!("the node sends the message");
             };
