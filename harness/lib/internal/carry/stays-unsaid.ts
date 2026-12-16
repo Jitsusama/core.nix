@@ -1,9 +1,10 @@
 /**
  * What a carry leaves on this machine that its session isn't told of
- * otherwise: the files git ignores in each tree it takes, the facts
- * remembered in the session's folder while no quest was loaded, and
- * what of its quest's scratch folder its archive leaves out
- * (stays-scratch.ts).
+ * otherwise: each tree it leaves whole because it is on no branch
+ * (stays-off-branch.ts), the files git ignores in each tree it takes,
+ * the facts remembered in the session's folder while no quest was
+ * loaded, and what of its quest's scratch folder its archive leaves
+ * out (stays-scratch.ts).
  *
  * A carry takes a tree's changes as git sees them, untracked files
  * included and ignored ones left out (changes.ts), and a quest's
@@ -55,6 +56,7 @@ import {
 	whyNotRun,
 } from "./room-git.ts";
 import { headOf } from "./stays-here.ts";
+import { type OffBranch, offBranchIn } from "./stays-off-branch.ts";
 import {
 	type ScratchThere,
 	type ScratchUnlisted,
@@ -103,6 +105,8 @@ export interface StaysUnsaid {
 	readonly to: string;
 	/** This machine. */
 	readonly here: string;
+	/** The trees it leaves whole because each is on no branch. */
+	readonly offBranch?: readonly OffBranch[];
 	readonly ignored: readonly (IgnoredThere | Unlisted)[];
 	/**
 	 * The facts remembered in `folder` under no quest, where any are, or
@@ -233,8 +237,9 @@ async function looseHere(folder: string): Promise<number> {
 
 /**
  * What the session of the carry `leaving` is told it leaves here
- * unsaid, or nothing where it leaves none. A tree on no branch isn't
- * read: it stays here whole, which the carry itself says.
+ * unsaid, or nothing where it leaves none. A tree on no branch stays
+ * here whole, so it is read for its commit and what is changed there
+ * and not for what git ignores in it.
  */
 export async function whatStaysUnsaid(
 	leaving: Leaving,
@@ -242,14 +247,18 @@ export async function whatStaysUnsaid(
 	// As the carry's own git runs: on a room, a tree's settings put aside.
 	const exec = ownSettingsAsideOnRoom(leaving.exec, leaving.room);
 	const ignored: (IgnoredThere | Unlisted)[] = [];
+	const offBranch: OffBranch[] = [];
 	for (const tree of leaving.trees) {
-		if ((await headOf(exec, tree)).kind !== "branch") continue;
+		const head = await headOf(exec, tree);
+		if (head.kind === "none") offBranch.push(await offBranchIn(exec, tree));
+		if (head.kind !== "branch") continue;
 		const there = await ignoredIn(exec, tree);
 		if (there !== undefined) ignored.push(there);
 	}
 	return saidOfWhatStays({
 		to: leaving.to,
 		here: leaving.here,
+		offBranch,
 		ignored,
 		loose: await looseOf(leaving),
 		scratch:
@@ -346,19 +355,43 @@ export async function looseIn(
 
 /** What the session is told of `stays`, or nothing where nothing does. */
 export function saidOfWhatStays(stays: StaysUnsaid): string | undefined {
+	const to = oneLine(stays.to);
 	const lines = [
+		...(stays.offBranch ?? []).map((one) => offBranchLine(one, to)),
 		...stays.ignored.map(ignoredLine),
 		...looseLine(stays.loose),
 		...scratchLine(stays.scratch),
 	];
 	if (lines.length === 0) return undefined;
-	const to = oneLine(stays.to);
 	const here = oneLine(stays.here);
 	return [
 		`A carry to ${to} takes what git tracks or would add in each tree, the quest's facts and its scratch folder but for what is named here. These stay on ${here}:`,
 		...lines,
 		`Make again on ${to} whatever of these is needed, or have it copied from ${here} while that machine stands.`,
 	].join("\n");
+}
+
+/**
+ * The line for a tree on no branch: the commit it is at, which is
+ * what to cut it again at on `to`, and whether anything changed in it
+ * stays here with it.
+ */
+function offBranchLine(one: OffBranch, to: string): string {
+	const at =
+		one.commit === undefined
+			? "Git couldn't name its commit"
+			: `It is at ${one.commit}`;
+	const lead = `- ${codesShown(one.tree)}: it is on no branch, so it stays whole. ${at}`;
+	if (typeof one.changed !== "number") {
+		return `${lead}; git couldn't say what is changed there: ${reasonSaid(one.changed.unread)}`;
+	}
+	if (one.changed > 0) {
+		const stay = one.changed === 1 ? "stays" : "stay";
+		return `${lead}, and ${counted(one.changed, "path")} changed or never added there ${stay} with it.`;
+	}
+	return one.commit === undefined
+		? `${lead}, and nothing is changed there.`
+		: `${lead} with nothing changed: where it is wanted on ${to}, cut it there at that commit.`;
 }
 
 /**

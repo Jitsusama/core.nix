@@ -9,7 +9,10 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import type { Exec } from "../../../../lib/core/exec/index.ts";
-import { whatStaysUnsaid } from "../../../../lib/internal/carry/stays-unsaid.ts";
+import {
+	saidOfWhatStays,
+	whatStaysUnsaid,
+} from "../../../../lib/internal/carry/stays-unsaid.ts";
 import {
 	cloneIgnoringLogs,
 	detach,
@@ -96,5 +99,40 @@ describe("what a session is told of a tree its carry leaves on no branch", () =>
 			`- ${tree}: it is on no branch, so it stays whole. It is at ${at} with nothing changed: where it is wanted on skiff, cut it there at that commit.`,
 			`- ${going}: 1 path git ignores: "run.log"`,
 		]);
+	});
+});
+
+describe("the line for a tree on no branch whose commit git couldn't name", () => {
+	const said = (changed: number | { readonly unread: string }) =>
+		saidOfWhatStays({
+			to: "skiff",
+			here: "odysseus",
+			offBranch: [{ tree: "/home/app", changed }],
+			ignored: [],
+		})?.split("\n")[1];
+
+	it("says so, and what is changed there all the same", () => {
+		expect(said(0)).toBe(
+			"- /home/app: it is on no branch, so it stays whole. Git couldn't name its commit, and nothing is changed there.",
+		);
+		expect(said(3)).toBe(
+			"- /home/app: it is on no branch, so it stays whole. Git couldn't name its commit, and 3 paths changed or never added there stay with it.",
+		);
+	});
+
+	it("lets no tree or reason start a line of its own", () => {
+		const lines = saidOfWhatStays({
+			to: "skiff",
+			here: "odysseus",
+			offBranch: [
+				{ tree: "/home/a\n- pp", changed: { unread: "fatal:\n- no index" } },
+			],
+			ignored: [],
+		})?.split("\n");
+
+		expect(lines).toHaveLength(3);
+		expect(lines?.[1]).toBe(
+			"- /home/a\\x0a- pp: it is on no branch, so it stays whole. Git couldn't name its commit; git couldn't say what is changed there: fatal: - no index",
+		);
 	});
 });

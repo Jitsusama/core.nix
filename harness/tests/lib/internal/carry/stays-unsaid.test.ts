@@ -262,15 +262,17 @@ describe("what a carry about to go leaves here unsaid", () => {
 		expect(told).toEqual([]);
 	});
 
-	// A tree on no branch stays here whole, and the carry itself says so.
-	it("reads no tree that is on no branch", async () => {
+	// A tree on no branch stays here whole, what git ignores in it too.
+	it("reads a tree on no branch for its commit, and not for what git ignores", async () => {
 		const tree = await treeIgnoring();
 		written(tree, ".env", "TOKEN=1\n");
 		await git(tree, "checkout", "-q", "--detach");
 
-		expect(
-			await whatStaysUnsaid(leaving([tree], async () => 0)),
-		).toBeUndefined();
+		const said = await whatStaysUnsaid(leaving([tree], async () => 0));
+
+		expect(said?.split("\n")).toHaveLength(3);
+		expect(said).toContain(`- ${tree}: it is on no branch, so it stays whole.`);
+		expect(said).not.toContain("git ignores");
 	});
 
 	it("says why where the facts couldn't be counted, and still names what is ignored", async () => {
