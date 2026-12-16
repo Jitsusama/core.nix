@@ -235,12 +235,30 @@ describe("a worker machine's session, idle", () => {
 		expect(kept).toBe(0);
 	});
 
-	it("is not parked where it was started with a flag its wake would drop", () => {
-		const { clock, watched } = clocked(WORKER, { args: ["-e", "./x.ts"] });
+	it("is parked though its launcher started it with flags of its own, which a wake gets again", async () => {
+		// What every session of one worker machine ran with on 16
+		// December, when the clock read them as lost and parked none.
+		const { clock, watched } = clocked(WORKER, {
+			args: [
+				"--no-extensions",
+				"--no-approve",
+				"--session-dir",
+				"/sessions",
+				"-e",
+				"/harness/extensions/mesh-workflow",
+				"--skill",
+				"/harness/skills",
+				"--tools",
+				"read,bash",
+				"--session",
+				SESSION,
+			],
+		});
 		clock.at += PARK_AFTER_MS;
 
-		expect(watched.look()).toBe("its wake would drop -e");
-		expect(kept).toBe(0);
+		expect(watched.look(), "nothing holds it").toBeUndefined();
+		await until("it to exit as parked", () => exits.length > 0);
+		expect(kept, "its node was asked to keep its hold").toBe(1);
 	});
 
 	it("starts no program while something else holds the park, or its log isn't written", () => {
