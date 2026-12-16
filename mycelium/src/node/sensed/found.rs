@@ -245,8 +245,7 @@ impl Tray {
         } = &mut *held;
         machines.let_go();
         let (mut room, mut full, mut why) = (reads.room(units.keys()), false, None);
-        let (mut roused, mut asked, from) = (false, false, *seq);
-        let wakes = by.wakes();
+        let (mut roused, mut asked, from, wakes) = (false, false, *seq, by.wakes());
         for line in lines {
             let said = match reads.line(line) {
                 Ok(said) => said,
