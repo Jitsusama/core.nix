@@ -31,14 +31,17 @@ export const GLANCES = "mesh-glances";
 export const GLANCE = "mesh-glance";
 
 /**
- * The customType of the log entry for a message under a receptor's name
- * the node didn't vouch for, dropped unshown.
+ * The customType of the log entry for a message under a name only the
+ * node speaks as that the node didn't vouch for: a receptor's, dropped
+ * unshown, and a node's own, read as any peer's (peer/vouched.ts).
  */
 export const UNVOUCHED = "mesh-unvouched";
 
 /**
- * The customType of the log entry for a node's word that a session on
- * another machine answers to an address this one signed with, after
+ * The customType of the log entry for a line under a node's name that
+ * a session on another machine answers to an address this one signed
+ * with, which its own node bore out or, on a worker, couldn't be asked
+ * (peer/vouched.ts), after
  * which it signs as itself until it starts or reloads again, and for
  * its own node's refusal of a presence, after which it answers to the
  * address no longer: written only when the word moved its signature,

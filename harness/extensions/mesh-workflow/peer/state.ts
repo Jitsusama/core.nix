@@ -51,6 +51,7 @@ import { releaseThroughHost } from "../../../lib/mesh/host-close.ts";
 import { createBoard, type LeaseEvent } from "../../../lib/mesh/lease.ts";
 import { ownPid, senderIdentity } from "../../../lib/mesh/message.ts";
 import { meshTransport } from "../../../lib/mesh/node-transport.ts";
+import { nodeWordOf, vouchingNode } from "../../../lib/mesh/node-word.ts";
 import { createAwaiting, createOwing } from "../../../lib/mesh/owed.ts";
 import { createPresences } from "../../../lib/mesh/presence.ts";
 import { createReadFront } from "../../../lib/mesh/reading.ts";
@@ -84,6 +85,7 @@ import {
 	REACHED_AGAIN,
 	refusalText,
 	type WorkerLink,
+	type WorkerLinkOptions,
 } from "../../../lib/mesh/worker-link.ts";
 import { presentedPresences } from "../../../lib/mesh/worker-presences.ts";
 import {
@@ -127,8 +129,10 @@ export function createState(
 	hubTiming: HubTiming = {},
 ): MeshState {
 	const messages = join(paths.mesh, "messages");
+	// What a node's socket tells is held as its word (node-word.ts).
+	const nodeWord = nodeWordOf(env);
 	// Its arrivals come through the node, so hearing one reads no file.
-	const local = meshTransport(paths.mesh);
+	const local = meshTransport(paths.mesh, nodeWord.told);
 	// On a machine that keeps no mesh of its own, the node behind its worker
 	// socket carries what is sent and heard (lib/mesh/worker-link.ts).
 	// A presence the node refused for an address another session holds
@@ -170,6 +174,7 @@ export function createState(
 		pi,
 		env,
 		messages,
+		nodeWord.told,
 		local,
 		sends,
 		() => holds.now(),
@@ -220,7 +225,9 @@ export function createState(
 	// Everything here reads a receptor's name as nothing, but delivery and
 	// mesh_read, which ask the node to vouch for it (lib/mesh/receptor.ts).
 	const { transport, asWrittenOff, asWrittenOffNow, asWrittenNow } =
-		heedingNoReceptor(workerLink ? sends.over(workerLink) : local);
+		heedingNoReceptor(
+			vouchingNode(workerLink ? sends.over(workerLink) : local, nodeWord),
+		);
 	// A host writes presence and leases off its thread; one that can't
 	// land is said once in the session's log and the host's journal, and
 	// written again.
@@ -650,6 +657,8 @@ export function createState(
 		lookAgainMs,
 		hubTiming,
 		transport,
+		nodeWord,
+		unmovedSaid: new Set(),
 		asWrittenOff,
 		asWrittenOffNow,
 		asWrittenNow,
@@ -731,14 +740,15 @@ export function createState(
 
 /**
  * The link to the node's worker socket where the machine names one, each
- * message it hears kept in the folder at `messages`, and each refusal
- * shown without starting a turn, a presence refused for an address
- * another holds told to `heldAway`; none where it names none.
+ * message it hears said to `told` and kept in the folder at `messages`, and
+ * each refusal shown without starting a turn, a presence refused for an
+ * address another holds told to `heldAway`; none where it names none.
  */
 function workerLinkFor(
 	pi: ExtensionAPI,
 	env: NodeJS.ProcessEnv,
 	messages: string,
+	told: WorkerLinkOptions["told"],
 	local: Transport,
 	sends: WorkerSends,
 	leases: () => readonly unknown[] | undefined,
@@ -749,10 +759,10 @@ function workerLinkFor(
 ): WorkerLink | undefined {
 	const socket = workerSocket(env);
 	if (socket === undefined) return undefined;
-	const keep = keptIn(messages);
 	return createWorkerLink({
 		socket,
-		keep,
+		keep: keptIn(messages),
+		told,
 		went: sends.went,
 		leases,
 		leasesUntaken,

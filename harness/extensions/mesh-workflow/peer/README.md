@@ -23,6 +23,10 @@ another in a circle.
   through the steer inboxes.
 - `hearing.ts`: who is still there, taking each message once, judging
   the attention it gets, and chasing what went unanswered.
+- `vouched.ts`: what the machine's node vouches for of the messages
+  heard, settled before any is routed: a receptor's signal, the
+  node's own question, and a line that a session elsewhere holds
+  this one's address.
 - `heavy.ts`: leasing the files, checkouts and heavy work a session's
   tool calls change and run.
 - `start.ts`: a session starting as a peer: what every start

@@ -88,6 +88,13 @@ export interface Message {
 	 * each later state of it. Older readers ignore it and read the text.
 	 */
 	readonly omni?: Omni;
+	/**
+	 * That this machine's node vouched for it as its own word, said
+	 * under its own name (see node-word.ts). Set only in memory, by the
+	 * transport that read it: no file carries it and `messageFrom` reads
+	 * none, so a message as written never has it.
+	 */
+	readonly saidByNode?: true;
 }
 
 /** What a sender says; the mesh adds the rest. */

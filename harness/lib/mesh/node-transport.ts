@@ -53,26 +53,34 @@ function spread(ms: number): number {
  * follows; and another realm's node may follow a folder of its own, so
  * its sessions read theirs, as their presence does. `PI_MESH_NODE=off`
  * hears by the folder, should the node's word ever be doubted, without
- * stopping the node.
+ * stopping the node. `told` hears each message the node's watch says.
  */
-export function meshTransport(mesh: string): Transport {
+export function meshTransport(
+	mesh: string,
+	told?: (message: Message) => void,
+): Transport {
 	const folder = folderTransport(join(mesh, "messages"));
-	return nodeTransport(folder, () => {
+	const socket = () => {
 		if (process.env.PI_MESH_NODE === "off") return undefined;
 		if (sessionRealm().kind !== "home") return undefined;
 		if (mesh !== stateDir("mesh-workflow")) return undefined;
 		return homeNodeSocket();
-	});
+	};
+	return nodeTransport(folder, socket, {}, told);
 }
 
 /**
  * The folder transport `folder`, hearing through the node whose socket
  * `socket` names, or the folder itself while none is named or answers.
+ * `told` hears each message the node's watch says, and none the folder
+ * alone holds, for whoever tells the node's word from a file's
+ * (node-word.ts).
  */
 export function nodeTransport(
 	folder: Transport,
 	socket: () => string | undefined,
 	times: NodeTimes = {},
+	told: (message: Message) => void = () => {},
 ): Transport {
 	const againMs = times.againMs ?? NODE_AGAIN_MS;
 	const readyMs = times.readyMs ?? NODE_READY_MS;
@@ -144,6 +152,7 @@ export function nodeTransport(
 					heard(message) {
 						if (node !== watch) return;
 						keep(message);
+						told(message);
 						arrived(message.id);
 					},
 					ended() {

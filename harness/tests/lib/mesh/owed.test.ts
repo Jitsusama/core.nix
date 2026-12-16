@@ -48,6 +48,13 @@ describe("whether a message owes its sender an answer", () => {
 		);
 	});
 
+	it("doesn't as one its machine's node vouched for as its own, which no cell answers", () => {
+		expect(
+			owesAnswer(question({ from: "mycelium@osprey", saidByNode: true })),
+			"the node's own question is owed an answer",
+		).toBe(false);
+	});
+
 	// HBZALA, 16 December: a name is only what its sender wrote, so one
 	// shaped as a node's says nothing of who asked.
 	it.each(["mycelium@osprey", "MYCELIUM@room_7", "machine"])(

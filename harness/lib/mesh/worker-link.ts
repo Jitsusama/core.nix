@@ -123,6 +123,11 @@ export interface WorkerLinkOptions {
 	/** Keep a message the watch heard where the session reads messages. */
 	readonly keep: (message: Message) => void;
 	/**
+	 * Hear a message the watch told, as the node said it and before it is
+	 * kept, for whoever tells the node's word from a file's (node-word.ts).
+	 */
+	readonly told?: (message: Message) => void;
+	/**
 	 * The last message a session was handed under `address`, if any: its
 	 * own marker, which outlives a reload and a successor's start.
 	 */
@@ -482,6 +487,11 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 		retries.watch = firstRetry;
 		taken("watch");
 		const own = presence?.addresses ?? [];
+		// A node's own line is in the folder already, by the node's hand,
+		// so it is only said to whoever tells the node's word by it.
+		for (const message of said.unkept ?? []) {
+			tell(() => options.told?.(message));
+		}
 		for (const message of said.messages) {
 			// Heard from elsewhere, its pid names a process on another
 			// machine, so it is kept as a hosted one, read by address alone:
@@ -490,6 +500,7 @@ export function createWorkerLink(options: WorkerLinkOptions): WorkerLink {
 			// no hosted mark), which holds while a worker can't have the node
 			// vouch for one; a link that vouches must mark these another way.
 			try {
+				options.told?.(message);
 				options.keep({ ...message, hosted: true });
 			} catch (error) {
 				refuse({ what: "unkept", id: message.id, why: String(error) });

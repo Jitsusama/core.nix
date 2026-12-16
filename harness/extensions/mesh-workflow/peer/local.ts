@@ -115,6 +115,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							}
 						: {}),
 					served: (ids) => servedAt(nodeSocket(m.env), ids),
+					nodeWord: m.nodeWord,
 					goneElsewhere: (address) => {
 						const claims = m.paths.claims;
 						return claims ? goneElsewhere(address, claims) : undefined;

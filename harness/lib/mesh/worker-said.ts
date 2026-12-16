@@ -47,12 +47,22 @@ export function replyFrom(line: string): Reply {
 
 /** What a line a watch heard comes to. */
 type Heard =
-	| { readonly kind: "messages"; readonly messages: readonly Message[] }
+	| {
+			readonly kind: "messages";
+			readonly messages: readonly Message[];
+			/**
+			 * Those told under an id no file is named by, where any were:
+			 * a node's own lines, whose ids hold its name, `@` and all,
+			 * and which it keeps in the folder itself where it tells them.
+			 */
+			readonly unkept?: readonly Message[];
+	  }
 	| { readonly kind: "refused"; readonly why: string };
 
 /**
  * The messages a watch's line carries, its first reply's included, which
  * carries none; a refusal says why, and any other line carries none.
+ * One under an id that isn't bare is told apart, never to be kept.
  */
 export function eventFrom(line: string): Heard {
 	const read = parsed(line);
@@ -62,14 +72,14 @@ export function eventFrom(line: string): Heard {
 	const many = record(read.MessagesChanged)?.messages;
 	const one = record(read.Message)?.message;
 	const bodies = Array.isArray(many) ? many : one !== undefined ? [one] : [];
+	const told = bodies
+		.map(messageFrom)
+		.filter((message): message is Message => message !== undefined);
+	const unkept = told.filter((message) => !isBareId(message.id));
 	return {
 		kind: "messages",
-		messages: bodies
-			.map(messageFrom)
-			.filter(
-				(message): message is Message =>
-					message !== undefined && isBareId(message.id),
-			),
+		messages: told.filter((message) => isBareId(message.id)),
+		...(unkept.length > 0 ? { unkept } : {}),
 	};
 }
 

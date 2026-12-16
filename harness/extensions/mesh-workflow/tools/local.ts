@@ -18,6 +18,7 @@ import {
 import { type Message, senderIdentity } from "../../../lib/mesh/message.ts";
 import type { NeedAsked, NeedRecord } from "../../../lib/mesh/need-route.ts";
 import type { Tie } from "../../../lib/mesh/node.ts";
+import type { NodeWord } from "../../../lib/mesh/node-word.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { Presence, Presences } from "../../../lib/mesh/presence.ts";
 import type { Served } from "../../../lib/mesh/receptor.ts";
@@ -85,6 +86,12 @@ export interface Local {
 	 * receptor's name (lib/mesh/receptor.ts). Without it, none is vouched.
 	 */
 	readonly served?: Served;
+	/**
+	 * What the machine's node said at a socket under its own name, which
+	 * alone makes a line its word (lib/mesh/node-word.ts). Without it, a
+	 * line under a node's name is a peer's.
+	 */
+	readonly nodeWord?: NodeWord;
 	/**
 	 * One message as it lies, a receptor's name and all, for a reader that
 	 * vouches for what it shows, read off the thread. Without it,
