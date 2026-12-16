@@ -95,6 +95,23 @@ describe("which logs a span holds", () => {
 		});
 	});
 
+	// 16 December: a cloud machine's host kept 51 of 77 logs at the root.
+	it("lists a log kept at the sessions folder's own root beside those in folders", () => {
+		const here = logHere("s-here", DAY_MS);
+		const atRoot = join(sessionsDir, "2026-10-01T10-00-00-000Z_s-root.jsonl");
+		writeFileSync(atRoot, '{"type":"session","id":"s-root"}\n');
+		const stale = join(sessionsDir, "2026-08-01T10-00-00-000Z_s-old.jsonl");
+		writeFileSync(stale, '{"type":"session","id":"s-old"}\n');
+		utimesSync(atRoot, new Date(NOW - DAY_MS), new Date(NOW - DAY_MS));
+		utimesSync(stale, new Date(NOW - 40 * DAY_MS), new Date(NOW - 40 * DAY_MS));
+		writeFileSync(join(sessionsDir, "notes.txt"), "no log");
+		mkdirSync(join(sessionsDir, "a-folder.jsonl"));
+
+		expect(
+			sessionLogs(NOW - 7 * DAY_MS, { sessionsDir, indexPath }).here.sort(),
+		).toEqual([here, atRoot].sort());
+	});
+
 	it("passes over an index line cut short", () => {
 		writeFileSync(
 			indexPath,
