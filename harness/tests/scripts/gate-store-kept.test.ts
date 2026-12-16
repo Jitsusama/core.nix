@@ -70,13 +70,17 @@ interface Kept {
 	readonly repo: string;
 }
 
-/** A store as a gate's first run makes it, holding nothing yet. */
-async function kept(): Promise<Kept> {
+/**
+ * A store as a gate's first run made it `madeAgo` before now, days by
+ * default, holding nothing yet.
+ */
+async function kept(madeAgo = 5 * DAY_MS): Promise<Kept> {
 	const state = folder(made, "state");
 	const home = join(state, "pi", "agentic-harness.pi", "merge-gate");
 	const store = join(home, "objects.git");
 	mkdirSync(home, { recursive: true });
 	await git(home, "init", "-q", "--bare", store);
+	aged(join(store, "HEAD"), madeAgo);
 	const repo = await freshRepo("gate-store");
 	made.push(repo);
 	return { state, home, store, repo };
@@ -417,6 +421,26 @@ describe("what the gates' store is collected of", () => {
 			"merge-gate: the gates' store is collected",
 		);
 		expect(await holds(on, fresh)).toBe(true);
+	});
+
+	it("counts a store never collected from when it was made, so a new one waits its day", async () => {
+		const on = await kept(HOUR_MS);
+		const main = await held(on, "landed");
+		named(on, main, MINUTE_MS);
+		const stray = strayBlob(on, "left by a gate long ended\n", 2 * DAY_MS);
+
+		const answered = await tidied(on);
+
+		expect(answered.code, answered.said).toBe(0);
+		expect(answered.said).not.toContain("collected");
+		expect(await holds(on, stray), "in the store's first day").toBe(true);
+		expect(age(join(on.home, "collected"))).toBeGreaterThan(HOUR_MS / 2);
+
+		aged(join(on.home, "collected"), 25 * HOUR_MS);
+		const nextDay = await tidied(on);
+
+		expect(nextDay.code, nextDay.said).toBe(0);
+		expect(await holds(on, stray), "a day on").toBe(false);
 	});
 
 	it("collects nothing while a gate fetches a commit it has named", async () => {
