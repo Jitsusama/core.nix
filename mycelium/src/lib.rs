@@ -72,6 +72,7 @@
 //! - [`from_before`]: what a session is told where the node behind its
 //!   worker socket was started before what it asked there
 //! - [`health`]: how a realm's network stands, for a daily read
+//! - [`vita`]: the swarm's health as one count of a node's records
 //! - [`timings`]: how long each carry, resume and fork took, step by
 //!   step
 //! - [`place`]: where a node keeps things on its machine
@@ -177,6 +178,7 @@ pub mod unanswered;
 pub mod unlike;
 pub mod update;
 pub mod viewed;
+pub mod vita;
 pub(crate) mod wake;
 pub mod watching;
 pub mod web;

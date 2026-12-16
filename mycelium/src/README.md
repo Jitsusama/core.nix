@@ -109,6 +109,8 @@ reader finds the file before reading any.
   session may hear and say to.
 - `unanswered.rs`: each question and hold still waiting.
 - `swarm/`, `health.rs`: the teams and the links, read in a terminal.
+- `vita.rs`, `vita/`: the swarm's health as one count of the node's
+  records, and that count drawn for a person.
 
 ## Sensing
 
