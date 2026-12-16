@@ -462,6 +462,10 @@ impl Lights {
             self.again = None;
         }
         if node != self.node || (node.is_some() && self.speakers.is_none() && !self.resting()) {
+            // Their wait ends as they're asked, whatever comes of it: one
+            // left standing, already over, would wake this at every turn
+            // for speakers that can't be opened.
+            self.again = None;
             self.speakers = node.as_deref().and_then(|node| Speakers::open(node).ok());
             if self.speakers.is_some() {
                 if self.unanswered == 0 {
