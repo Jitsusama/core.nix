@@ -162,9 +162,12 @@ const NAME = /^[A-Za-z0-9_.-]{1,60}$/u;
  */
 const NO_WORD = /[«»`"\u200b-\u200f\u2028-\u202f\u2060-\u2069\ufeff]/gu;
 
-/** The six words a program's pain is kept by, of what it said. */
+/**
+ * The six words a program's pain is kept by, of what it said: made
+ * alike again once the marks are out, as a line read back is held to.
+ */
 function programWords(said: string): string {
-	return signatureWords(said).replace(NO_WORD, "").replace(/ +/gu, " ").trim();
+	return signatureWords(signatureWords(said).replace(NO_WORD, ""));
 }
 
 /**

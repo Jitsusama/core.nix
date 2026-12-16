@@ -40,6 +40,7 @@ import {
 	type Met,
 	type PainKind,
 	SIGN,
+	signatureWords,
 	signOf,
 	TOOL,
 	WORDS_MAX,
@@ -102,7 +103,10 @@ function isKind(value: unknown): value is PainKind {
 /**
  * Whether `row` is a line this file keeps: a tool and a session that
  * read as ones, a program's name where and only where a program said
- * it, and the signature of its own kind, tool and words.
+ * it, the signature of its own kind, tool and words, and words that
+ * are six made alike as an answer's are. Anything of the account can
+ * write the file and work a signature out, so a line written there
+ * says no more to a session than a real one could.
  */
 function isKept(row: Pain): boolean {
 	return (
@@ -110,7 +114,8 @@ function isKept(row: Pain): boolean {
 		SESSION.test(row.session) &&
 		(row.session === PROGRAM) === row.tool.startsWith(PROGRAM_NAMED) &&
 		SIGN.test(row.sign) &&
-		row.sign === signOf(row.kind, row.tool, row.words)
+		row.sign === signOf(row.kind, row.tool, row.words) &&
+		row.words === signatureWords(row.words)
 	);
 }
 

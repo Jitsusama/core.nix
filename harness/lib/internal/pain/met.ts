@@ -138,18 +138,9 @@ export const TOOL = /^[A-Za-z0-9_.:-]{1,80}$/u;
 /** What a signature reads as: it is also part of a file's name. */
 export const SIGN = /^pain-[0-9a-f]{10}$/u;
 
-/**
- * The first line of `text` that says anything, with what differs from
- * one call to the next made alike, cut to its first words.
- */
-export function signatureWords(text: string): string {
-	const first =
-		text
-			.split("\n")
-			.find((line) => line.trim() !== "")
-			?.trim()
-			.slice(0, FIRST_LINE_MAX) ?? "";
-	return first
+/** One reading of `line`: what differs made alike, cut to its first words. */
+function madeAlike(line: string): string {
+	return line
 		.replace(
 			/«[^»]*»|"[^"]*"|`[^`]*`|(?<![\p{L}\p{N}])'[^']*'(?![\p{L}\p{N}])/gu,
 			"Q",
@@ -166,6 +157,32 @@ export function signatureWords(text: string): string {
 		.join(" ")
 		.slice(0, WORDS_MAX)
 		.trimEnd();
+}
+
+/**
+ * The first line of `text` that says anything, with what differs from
+ * one call to the next made alike, cut to its first words. What it
+ * answers it makes of its own answer again, so a line read back is
+ * held to being words this made.
+ */
+export function signatureWords(text: string): string {
+	const first =
+		text
+			.split("\n")
+			.find((line) => line.trim() !== "")
+			?.trim()
+			.slice(0, FIRST_LINE_MAX) ?? "";
+	let words = madeAlike(first);
+	// A cut can leave the end of a word reading as an id. Each further
+	// reading that changes the words shortens them, so this ends.
+	for (
+		let again = madeAlike(words);
+		again !== words;
+		again = madeAlike(words)
+	) {
+		words = again;
+	}
+	return words;
 }
 
 /** The signature of a pain of `kind` from `tool` that opens with `words`. */
