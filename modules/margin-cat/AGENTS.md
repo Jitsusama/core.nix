@@ -1609,7 +1609,9 @@ His bag is now a satchel bigger than a letter both ways, worn on his back with e
 seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
 
 - Held by `margin-cat-letters.qml`: "his bag is wider and taller than a letter"
-- Owed since 2026-12-16: her corners gone over again; never climbing the screen's side where
+- Held by `margin-cat-journeys.qml`: "bent over a corner each drawing is at most 15
+  degrees on from the one before"
+- Owed since 2026-12-16: never climbing the screen's side where
   a window has none; she, the puppy and the mail staying on their window as a workspace
   slides; nothing cut off at a window's edge; the butterfly never a beetle; the yarn wound,
   dropped in from above, unravelling off the window's side to the screen's bottom; and the
