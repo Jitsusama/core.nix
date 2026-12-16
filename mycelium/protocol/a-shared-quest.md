@@ -38,7 +38,9 @@ lines taken away: where it has no whole that names a number, or
 one that names a file beside it for two of its parts; where the
 shared folders of its scratch moved, which the disk guard
 reads from the whole alone, or its journey, the machines carrying
-its README alone, or what it waits on or was ended by, or a
+its README alone, or what it waits on or was ended by, or whether
+it is shared only as a quest above another or its own record still
+waits to move aside, or a
 machine is first named as holding some of the quest or as having
 changed a file of its record or of its scratch; where its lines
 would pass the larger of half the whole's bytes and 65,536 bytes;
