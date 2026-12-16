@@ -4721,8 +4721,11 @@ machine's records name that isn't there, is refused as `` tern can't
 begin this in /home/worker, which is no folder there; ask again
 naming a folder that is: --folder /var/empty names one ``.
 A run a worker machine beside asked, which may name no folder, is told
-neither: it begins in the scratch of its quest or is refused as
-beginning nowhere. Where the account its launcher runs it as can't enter
+neither: it begins in the scratch of its quest, or at a commit in
+the folder this machine laid for it, read again as it is entered,
+or is refused as beginning nowhere, `the folder it would enter
+isn't the one its commit was laid in` where what was laid there
+leads elsewhere. Where the account its launcher runs it as can't enter
 that scratch, a run a machine beside hands on is refused before anything
 runs, in words that name no folder to ask with: `` tern can't begin
 this in /srv/scratch/QEST-20261206-TIDING/tmp, since its launcher
@@ -11595,9 +11598,11 @@ leaves one (above, the road `run`) is asked of a session's run at
 a commit and never of the person's own, which it would be were
 the person's read as the agent's it is fenced as. `mycelium run`
 refuses `--folder` and `--input`
-beside `--commit` as they are typed. A worker machine's session can't
-ask one yet: its worker socket takes no `"commit"`, and `mycelium
-run` says so with nothing asked. A node that places it on another
+beside `--commit` as they are typed. A worker machine's session asks
+one of its worker socket, as it asks any run of a machine it names:
+the machine, the commit and the command beside it ([The Worker
+Socket](the-socket/the-worker-socket.md#the-worker-socket)), which its node asks
+itself as the run above. A node that places it on another
 machine asks it of the link that reaches it with the `"command"`
 empty again beside `"commit"` as it came.
 
