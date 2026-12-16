@@ -292,9 +292,9 @@ onLinux {
   # its cells leading each list and the rest standing back.
   # And the map's acts (acts-live-test.py), through a server that answers
   # the acting name: the map opened under a plain name gone there once
-  # with its cell, a key pausing the open cell as a steer from him, a stop
-  # asked at its second press, a press with the pointer, the node's
-  # refusal in its own words, and no act drawn or asked where none may be.
+  # with its cell, a key pausing the open cell as a steer from him, a
+  # press with the pointer, no act drawn or asked that the feed doesn't
+  # name, the node's refusal in its own words, and none where none may be.
   # The node's feed is the one home.nix declares for a machine in a realm, so
   # the server under test passes the page exactly what a machine's does, and
   # dropping a field of a forage the map draws (its cell, purpose, documents

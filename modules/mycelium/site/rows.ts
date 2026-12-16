@@ -225,7 +225,7 @@ function aside({ kind, lead, named, rest, note }: Aside): string {
  * The ways out of a thing open, each a link wearing its own key, and after
  * them what he can do to it where it is, each a press wearing its key: a
  * press and no link, since it changes the session and goes nowhere. The
- * acts are drawn only on a page that may ask them (acting.ts).
+ * acts are only those this page may ask (acts.ts).
  */
 function ways(found: readonly Way[], acts: readonly Act[]): string {
   const links = found.map(

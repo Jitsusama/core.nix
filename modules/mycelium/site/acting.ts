@@ -18,7 +18,7 @@
 
 import { act, type Offered, type Outcome, offered } from "../../local-sites/kit/act.ts";
 import type { Reaching } from "../../local-sites/kit/feed.ts";
-import type { ActName } from "./acts.ts";
+import { type ActName, allow } from "./acts.ts";
 
 /** The feed whose daemon steers a session: the node's. */
 const FEED = "node";
@@ -131,8 +131,10 @@ function pressOf(button: HTMLElement): Press | null {
 
 /** What the page lends its acts: where they are pressed, where it says, and how it goes. */
 interface Parts {
-  /** The page's root, which wears `acting` while the server lets this page act. */
+  /** The page's root, where every press on an act is heard. */
   readonly root: HTMLElement;
+  /** Draws the page again, once what it may ask is known. */
+  readonly redraw: () => void;
   /** Says `words` at the foot. */
   readonly say: (words: string) => void;
   /** The page's address, and a way to go to another in its place. */
@@ -159,7 +161,8 @@ function hearActs(parts: Parts, reaching: Reaching = {}): void {
         return;
       }
       may = new Set(heard.acts);
-      parts.root.classList.toggle("acting", may.size > 0);
+      allow(may);
+      parts.redraw();
     },
     reaching,
   );

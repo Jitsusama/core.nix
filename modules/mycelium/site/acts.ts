@@ -1,8 +1,10 @@
 // What Joel can do to a session from the cell the map opens: the acts the
 // sites' server takes for one (modules/local-sites/src/act.rs), talk
 // aside, each with its word and its key, and which of them a cell is
-// offered by how it stands. Reckoned from the cell alone, so it can be
-// tried alone; acting.ts asks the node for one, and rows.ts draws them.
+// offered by how it stands, among those the server lets this page ask.
+// Reckoned from the cell and that list alone, so it can be tried alone;
+// acting.ts asks the server which and the node for one, and rows.ts
+// draws them.
 
 import type { Cell } from "./words.ts";
 
@@ -52,10 +54,23 @@ const ACT_KEYS: Readonly<Record<ActName, string>> = {
 const TWICE: ReadonlySet<ActName> = new Set(["stop", "close"]);
 
 /**
- * What he can do to a session where it is. One out of reach is offered
- * nothing, since no steer reaches it; one parked can be woken or closed,
- * and has no turn to pause or stop; any other can be paused, or resumed
- * where it is paused, parked, stopped and closed.
+ * The acts the sites' server lets this page ask: none until it has said
+ * (acting.ts), and none ever on a page it bars or of a feed that names
+ * none, so a cell is offered only what a press on it could do.
+ */
+let may: ReadonlySet<string> = new Set();
+
+/** Takes `acts` as those this page may ask from now on. */
+function allow(acts: Iterable<string>): void {
+  may = new Set(acts);
+}
+
+/**
+ * What he can do to a session where it is, of what this page may ask.
+ * One out of reach is offered nothing, since no steer reaches it; one
+ * parked can be woken or closed, and has no turn to pause or stop; any
+ * other can be paused, or resumed where it is paused, parked, stopped
+ * and closed.
  */
 function actsOf(cell: Cell): Act[] {
   if (cell.out !== undefined) {
@@ -64,14 +79,16 @@ function actsOf(cell: Cell): Act[] {
   const hold: ActName = cell.paused === true ? "resume" : "pause";
   const names: readonly ActName[] =
     cell.standing === "dormant" ? ["wake", "close"] : [hold, "park", "stop", "close"];
-  return names.map((act) => ({
-    act,
-    address: cell.address,
-    words: ACT_WORDS[act],
-    key: ACT_KEYS[act],
-    twice: TWICE.has(act),
-  }));
+  return names
+    .filter((act) => may.has(act))
+    .map((act) => ({
+      act,
+      address: cell.address,
+      words: ACT_WORDS[act],
+      key: ACT_KEYS[act],
+      twice: TWICE.has(act),
+    }));
 }
 
 export type { Act, ActName };
-export { actsOf };
+export { actsOf, allow };

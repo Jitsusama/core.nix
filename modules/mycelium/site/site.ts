@@ -464,6 +464,7 @@ windowChanges({
 footStands(element(".foot", HTMLParagraphElement));
 hearActs({
   root,
+  redraw: () => draw(),
   say,
   here: () => location.href,
   go: (to) => location.replace(to),

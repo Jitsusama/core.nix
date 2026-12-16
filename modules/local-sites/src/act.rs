@@ -47,6 +47,59 @@ pub const PATIENCE: Duration = Duration::from_secs(5);
 /// The most characters of the node's own words a page is told.
 const WORDS: usize = 200;
 
+/// The most characters of an act's name or of its address a kept line
+/// holds as a page said them.
+const SAID_MOST: usize = 64;
+
+/// What a kept line says where a page named no act or no address.
+const UNSAID: &str = "unsaid";
+
+/// The line the server keeps for an act a page asked, taken or not, so
+/// that what was done to a session from a page can be read afterwards:
+/// the `act` and the `address` as the page said them, the `origin` its
+/// handshake said, and what came of it, read from the `answer` the page
+/// is given. A talk's words are never in it. Whatever a page said stands
+/// on the one line, cut to [`SAID_MOST`] characters a part, so no page
+/// writes a line of its own making.
+pub fn kept(origin: &str, act: &str, address: &str, answer: &Value) -> String {
+    let came = match (answer.get("acted"), answer.get("error")) {
+        (Some(acted), _) => acted.get("machine").and_then(Value::as_str).map_or_else(
+            || "done".to_owned(),
+            |machine| format!("done on {}", lined(machine, SAID_MOST)),
+        ),
+        (None, Some(error)) => {
+            let part = |name| error.get(name).and_then(Value::as_str).unwrap_or(UNSAID);
+            format!(
+                "{}: {}",
+                lined(part("code"), SAID_MOST),
+                lined(part("message"), 2 * WORDS)
+            )
+        }
+        (None, None) => "answered neither that it was done nor why not".to_owned(),
+    };
+    format!(
+        "act: {} for {}, asked by a page at {origin}: {came}",
+        lined(act, SAID_MOST),
+        lined(address, SAID_MOST)
+    )
+}
+
+/// `words` as they stand on one line: `most` characters of them, each
+/// that would end or bend a line a space, and [`UNSAID`] where there are
+/// none.
+fn lined(words: &str, most: usize) -> String {
+    let lined: String = words
+        .chars()
+        .take(most)
+        .map(|each| if each.is_control() { ' ' } else { each })
+        .collect();
+    if lined.trim().is_empty() {
+        UNSAID.to_owned()
+    } else {
+        lined
+    }
+}
+
 /// An act the gate passed: its name, one of [`ACTS`], the address of the
 /// session it is for, in capitals, and a talk's words.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -281,6 +334,54 @@ mod tests {
             told["error"]["message"].as_str().map(str::len),
             Some(200),
             "the node's words are told to a most"
+        );
+    }
+
+    #[test]
+    fn the_line_kept_for_an_act_says_who_asked_what_and_what_came_of_it() {
+        let origin = "http://live.localhost:8484";
+        let done = json!({"id": 1, "acted": {"act": "pause", "address": "SKIFF7",
+            "machine": "kestrel"}});
+        assert_eq!(
+            kept(origin, "pause", "SKIFF7", &done),
+            "act: pause for SKIFF7, asked by a page at http://live.localhost:8484: \
+             done on kestrel"
+        );
+        let refused = json!({"id": 2, "error": {"code": "refused",
+            "message": "this feed takes no stop"}});
+        assert_eq!(
+            kept(origin, "stop", "SKIFF7", &refused),
+            "act: stop for SKIFF7, asked by a page at http://live.localhost:8484: \
+             refused: this feed takes no stop"
+        );
+    }
+
+    #[test]
+    fn what_a_page_said_stands_on_the_one_kept_line_and_no_further() {
+        let refused = json!({"error": {"code": "refused", "message": "no\nact: forged"}});
+        let line = kept(
+            "http://localhost:1",
+            "stop\nact: close",
+            &"A".repeat(90),
+            &refused,
+        );
+        assert_eq!(
+            line.lines().count(),
+            1,
+            "a page wrote a line of its own: {line}"
+        );
+        assert_eq!(
+            line,
+            format!(
+                "act: stop act: close for {}, asked by a page at http://localhost:1: \
+                 refused: no act: forged",
+                "A".repeat(64)
+            )
+        );
+        assert_eq!(
+            kept("http://localhost:1", "", " ", &json!({})),
+            "act: unsaid for unsaid, asked by a page at http://localhost:1: \
+             answered neither that it was done nor why not"
         );
     }
 

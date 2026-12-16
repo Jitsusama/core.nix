@@ -504,13 +504,7 @@
 }
 
 /* What he can do to a session where it is follows its ways out on their
-   line, each a press set as a way is: a word and its key, no box. They are
-   drawn only on a page the server lets act (acting.ts), so none is shown
-   that would be refused. */
-:root:not(.acting) .ways .acts {
-  display: none;
-}
-
+   line, each a press set as a way is: a word and its key, no box. */
 .ways button {
   padding: 0;
   border: 0;

@@ -169,6 +169,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
     // Why the page may not act, kept from the origin its handshake says,
     // which is all the gate is told of who asks.
     let mut barred = None;
+    let mut said = String::new();
     let unframed = |headers: &mut tungstenite::http::HeaderMap| {
         if asker.acting {
             let policy = tungstenite::http::HeaderValue::from_static(UNFRAMED.1);
@@ -186,6 +187,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             .and_then(|origin| origin.to_str().ok());
         if let Some(origin) = origin.filter(|origin| door.admits(origin)) {
             barred = door.bars(origin);
+            origin.clone_into(&mut said);
             unframed(response.headers_mut());
             Ok(response)
         } else {
@@ -203,6 +205,7 @@ fn open(server: &Server, asker: Asker, (name, feed): (&String, &Feed)) {
             feed,
             barred,
             acting,
+            origin: said,
         };
         page::serve(socket, &opened, &server.upstreams);
     }
