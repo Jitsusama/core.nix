@@ -352,14 +352,14 @@ fn own(
         }
         // His answer to what a session asks while it is unheard is kept
         // for when it says the ask again, never steered at it now.
-        if let Some(kept) = wants.kept_answer(said, now) {
+        if let Some(kept) = wants.kept_answer_by(said, node.as_deref(), now, pressed) {
             return Some(match kept {
                 Ok((address, answer)) => {
                     let at = i64::try_from(now).unwrap_or(0);
                     let _ = told.send(Heard::KeptAnswer(address.clone(), answer, at));
                     json!({"kept": address})
                 }
-                Err(why) => json!({"error": {"code": "not-an-ask", "message": why}}),
+                Err(refused) => refused,
             });
         }
         if let Some(answered) = wants.answer_by(said, node.as_deref(), now, pressed) {
@@ -557,6 +557,7 @@ fn started(words: Words, paths: &Paths, starts: Keeping) -> Inputs {
             .map(|id| id.trim().to_owned())
             .unwrap_or_default(),
         kept: Kept::read(&paths.kept),
+        missions: agents::delivered::Kept::beside(&paths.orchestrators),
         home: std::env::var("HOME").unwrap_or_default(),
         read: Reading::read(&paths.landed).unwrap_or_else(|| Reading::from_shell(&paths.shells)),
         arrangement: Arrangement::read(&paths.arrangement)
@@ -792,3 +793,7 @@ mod sprouts;
 #[cfg(test)]
 #[path = "main_pressed_tests.rs"]
 mod pressed;
+
+#[cfg(test)]
+#[path = "main_bid_tests.rs"]
+mod bid;

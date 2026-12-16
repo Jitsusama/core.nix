@@ -41,6 +41,7 @@ import {
 	isSigningAsk,
 	SIGNING_ASK,
 } from "../../../../lib/internal/session/signing.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
 import { HostClientUnloaded } from "../../../../lib/mesh/host-control.ts";
 import { fakePi, typedTo } from "../../../support/fake-pi.ts";
@@ -135,7 +136,7 @@ async function serveNode(machine: string, gone = false) {
 		});
 	});
 	await new Promise<void>((done) =>
-		server.listen(join(runtime, "mycelium", "home.sock"), done),
+		server.listen(socketName(join(runtime, "mycelium", "home.sock")), done),
 	);
 	return {
 		asked,

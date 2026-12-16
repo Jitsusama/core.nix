@@ -74,6 +74,7 @@ const proposal: Change = {
 /** A backend whose merge ends as `ending` says, counting its merges. */
 function backend(ending: "merged" | "enqueued") {
 	const merges: unknown[] = [];
+	const edits: unknown[] = [];
 	const provider = stubProvider({
 		id: "delta",
 		priority: 50,
@@ -93,7 +94,10 @@ function backend(ending: "merged" | "enqueued") {
 			},
 			authoring: {
 				propose: unused("propose a change"),
-				edit: unused("edit a change"),
+				edit: async (_change: unknown, edit: unknown) => {
+					edits.push(edit);
+					return proposal;
+				},
 				close: unused("close a change"),
 				merge: async (
 					_change: unknown,
@@ -107,7 +111,7 @@ function backend(ending: "merged" | "enqueued") {
 			},
 		},
 	});
-	return { provider, merges };
+	return { provider, merges, edits };
 }
 
 /** Write `review` as the package config's review section. */
@@ -268,6 +272,43 @@ describe("a merge where this machine names no gate for the repo", () => {
 
 		expect(merges, "turned back, nothing merged").toEqual([]);
 		expect(text).toContain(`⊘ ${UNGATED}\n\n▶ quay/world#438`);
+	});
+});
+
+// Handed to whoever merges it, a change is not merged here, so the
+// gate a merge must pass is not run and nothing is said of one.
+describe("a merge handed to another, where the repo's gate would refuse", () => {
+	const REFUSING = {
+		merge: {
+			gates: { [KEY]: { command: "false", minutes: 1, base: "queued" } },
+		},
+	};
+
+	it("leaves its line without running the gate", async () => {
+		const { provider, merges, edits } = backend("merged");
+		registerReviewProvider(provider);
+		reviewIs(REFUSING);
+
+		const { text, details } = await merged({ handed: true });
+
+		expect(text).toContain("quay/world#438 handed to whoever merges it");
+		expect(text).not.toContain("gate");
+		expect(details).toEqual({ ok: true, merged: false, handed: true });
+		expect(edits, "the line was written").toHaveLength(1);
+		expect(merges, "nothing merged").toEqual([]);
+	});
+
+	it("leaves nothing where the person turns it back, and shows them the line", async () => {
+		const { provider, merges, edits } = backend("merged");
+		registerReviewProvider(provider);
+
+		const { text } = await merged({ handed: true }, { ctx: turningBack() });
+
+		expect(text).toContain(
+			"merges nothing: written under its description for whoever merges it\n> Landing line: Nothing to see or try.",
+		);
+		expect(edits, "the description is as it was").toEqual([]);
+		expect(merges).toEqual([]);
 	});
 });
 

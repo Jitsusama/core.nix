@@ -162,7 +162,7 @@ describe("a key of the heavy work that can't be read", () => {
 			BEFORE_TOLD,
 		);
 		expect(here.warned).toEqual([
-			`warning: No heavy build and no elsewhere run is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. ${AS_BEFORE("builders and checkouts")}: this machine's package config couldn't be read. ${NAMES}`,
+			`warning: No heavy build is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. ${AS_BEFORE("builders and checkouts")}: this machine's package config couldn't be read. ${NAMES}`,
 		]);
 	});
 

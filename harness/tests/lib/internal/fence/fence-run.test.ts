@@ -53,6 +53,8 @@ import type { GrantPlace } from "../../../../lib/internal/sandbox/machine-grants
 import { sandboxFor } from "../../../../lib/internal/sandbox/sandbox.ts";
 import { quoted } from "../../../../lib/internal/sandbox/sandbox-shell.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
+import { fromItsFolder } from "./support/socket-from-its-folder.ts";
 
 describe("reading how pi-fence was asked", () => {
 	it("takes the working directory when no folder is named", () => {
@@ -740,6 +742,12 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			join(home, ".docker", "config.json"),
 			JSON.stringify({ auths: { "ghcr.io": { auth: "bm90LWEtbG9naW4=" } } }),
 		);
+		const profile = join(home, ".config/google-chrome");
+		const key = join(home, ".config/agentic-harness/chrome-cookie-key");
+		mkdirSync(join(profile, "Default"), { recursive: true });
+		mkdirSync(dirname(key));
+		writeFileSync(join(profile, "Default/Cookies"), "sealed\n");
+		writeFileSync(key, "sealed\n");
 		try {
 			const made = fenceRunText(
 				{ kind: "strict", folder: work, words: ["true"] },
@@ -747,6 +755,11 @@ describe("Linux's strict fence, for npm's and Docker's logins", () => {
 			);
 			if (!("text" in made)) throw new Error(JSON.stringify(made));
 			const copy = join(runtime, "pi-fence", "npmrc");
+
+			// The package's hidden list is laid for strict as for the fence,
+			// so a strict command lists neither a browser's profile nor the key.
+			expect(rootIn(made.text)).toContain(`'--tmpfs' '${profile}'`);
+			expect(rootIn(made.text)).toContain(`'--ro-bind' '/dev/null' '${key}'`);
 
 			expect(rootIn(made.text)).toContain(
 				`'--ro-bind' '${copy}' '${join(home, ".npmrc")}'`,
@@ -953,7 +966,7 @@ function serve(path: string): Promise<Server> {
 			socket.once("data", () => socket.end("HTTP/1.0 204 No Content\r\n\r\n"));
 		});
 		server.once("error", fail);
-		server.listen(path, () => settle(server));
+		server.listen(socketName(path), () => settle(server));
 	});
 }
 
@@ -995,7 +1008,15 @@ describe.skipIf(curl === undefined || !fenceLaid())(
 						path.slice(1),
 						"http://x/",
 					]
-				: [curl ?? "curl", "-sS", "--unix-socket", path, "http://x/"];
+				: // From inside the socket's folder, by its name: curl takes no
+					// path past what a Unix address holds, and a session's temp
+					// folder puts these past it.
+					fromItsFolder(
+						path,
+						curl ?? "curl",
+						["-sS", "--unix-socket", "{}", "http://x/"],
+						COULDNT_CONNECT,
+					);
 
 		beforeAll(async () => {
 			// Not resolved further: a Unix socket's path may be at most 107

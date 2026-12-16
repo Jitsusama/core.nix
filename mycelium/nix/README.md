@@ -19,7 +19,10 @@ How the repository is built and checked, read by `flake.nix`:
   `--name-raised FOLDER` each line of the two lists FOLDER's lack or
   count lower, and, of `tests/old-words.txt`, the words the crate is
   letting go by the file, which a case of `tests/sources` counts, the
-  sum where it is above FOLDER's, with each line that rose or arrived
+  sum where it is above FOLDER's, with each line that rose or arrived;
+  with `--against FOLDER`, main's tree, it runs as with nothing and
+  refuses as well, in the merge gate's words, what `--name-raised`
+  names, so a writer meets a raised row before a push
 - `cargo-for-agents.nix` and `cargo-for-agents.sh`: the dev shell's cargo,
   which sends an agent's whole suite to a lent builder through
   `nix-offload`, and `cargo-for-agents-test.sh`, its cases

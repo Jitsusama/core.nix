@@ -128,12 +128,7 @@ Pieces, so a change to one piece touches that piece's note.
   says which peers have it and which not yet, and under each
   one withdrawn, what replaced it. Under each question it
   asked, it says who answered and in which message, who is
-  answering, or for how long it has gone unanswered. Under each
-  pivot it sent, it says who can't take it up (a session asks a
-  question re it), who has it by read marker or by anything else
-  it sent re the pivot, who not yet, and whose take-up is
-  unknown, being on another machine, whose marker stays there.
-  It keeps
+  answering, or for how long it has gone unanswered. It keeps
   the newest that fit in 12 KB, at most 50, and names the
   oldest shown, so `before` with that id reads on.
 - `mesh_join`, `mesh_leave` and `mesh_groups`: the groups this
@@ -211,7 +206,9 @@ Pieces, so a change to one piece touches that piece's note.
   weight. It sends nothing and costs no cell a turn. A need said
   with an `about` that finds no live cell is answered the same
   way at the end of its refusal, shorter: two records, read for
-  at most three seconds. A pass reads within bounds (twenty
+  at most three seconds; so is one that went to a cell found by
+  one word alone while other words of it found nobody, after
+  the word of where it went. A pass reads within bounds (twenty
   seconds, each file's first 4 MB, a quest's newest sixty
   journey days and forty documents) and opens only plain files,
   never a link; its answer says how many quests were read, read
@@ -492,7 +489,8 @@ Under `$XDG_STATE_HOME/pi/agentic-harness.pi/mesh-workflow/`:
 - `recalls/`: one file a UTC day, a line for each recall: who
   asked, the need's words that a record says, each record named
   with the cells on its quest then, how many records were read,
-  and whether the tool or a lost need asked
+  and whether the tool or a need asked (a lost one, or one a
+  single word found a cell for)
   (`lib/mesh/recall-kept.ts`). No passage is kept. It goes with
   the day's needs, a week on.
 - `bearings/`: one file per named group that keeps a bearing,

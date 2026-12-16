@@ -158,11 +158,8 @@ impl Ledger {
         if let Some(entry) = self.files.remove(key) {
             versions.push(entry.version);
         }
-        for held in self.theirs.values_mut() {
-            if let Some(theirs) = held.remove(key) {
-                versions.push(theirs.version);
-            }
-        }
+        let theirs = self.theirs.take_from_each(key);
+        versions.extend(theirs.into_iter().map(|theirs| theirs.version));
         if versions.is_empty() {
             return;
         }

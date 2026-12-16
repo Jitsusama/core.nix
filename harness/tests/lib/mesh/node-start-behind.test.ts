@@ -9,6 +9,7 @@ import { createServer, type Server } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { socketName } from "../../../lib/internal/socket-name.ts";
 import { startAt } from "../../../lib/mesh/node.ts";
 import { SOCKET_ROOT } from "../../setup/temp-root.ts";
 
@@ -42,7 +43,9 @@ async function refusing(asked: { Start: Record<string, unknown> }[]) {
 		});
 	});
 	const serving = server;
-	await new Promise<void>((listening) => serving.listen(socket, listening));
+	await new Promise<void>((listening) =>
+		serving.listen(socketName(socket), listening),
+	);
 	return socket;
 }
 

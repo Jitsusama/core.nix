@@ -200,7 +200,7 @@ it("hands the words to what asks whether a command sends its whole run", async (
 
 	queuedCommand("npm test", tideline);
 
-	expect(sends.far).toEqual([{ told: { timedProjects: ["tideline"] } }]);
+	expect(sends.far).toEqual([{ timedProjects: ["tideline"] }]);
 });
 
 // The same read tells the heavy builders and checkouts, and the

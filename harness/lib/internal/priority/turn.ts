@@ -79,15 +79,10 @@ export interface Queueing {
 	 */
 	readonly load1?: () => number;
 	/**
-	 * Whether a command run from a folder, for the quest its session has
-	 * loaded, sends its whole run to another machine (send.ts's
-	 * `sendsWholeRun`).
+	 * Whether a command run from a folder sends its whole run to
+	 * another machine (send.ts's `sendsWholeRun`).
 	 */
-	readonly sendsWholeRun?: (
-		command: string,
-		cwd: string,
-		quest: string | undefined,
-	) => boolean;
+	readonly sendsWholeRun?: (command: string, cwd: string) => boolean;
 	/**
 	 * What this machine's config last told the session of its place
 	 * (`told-workplace.ts`): the words that name a timed project's
@@ -274,7 +269,7 @@ export function queuedCommand(
 	const sent =
 		kind !== "world-walk" &&
 		cwd !== undefined &&
-		(queueing.sendsWholeRun?.(command, cwd, quest) ?? false);
+		(queueing.sendsWholeRun?.(command, cwd) ?? false);
 	const walk = kind === "world-walk" ? walkOf(command, where) : undefined;
 	// The class the checkout's push gate will rank it by, so it waits among the
 	// walks by the same: from the command, else the environment its shell

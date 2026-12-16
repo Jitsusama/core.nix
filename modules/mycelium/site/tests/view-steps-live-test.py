@@ -531,8 +531,10 @@ def test_the_list_of_keys_stands_clear_of_the_foot(
         assert clear >= 0, f"the list of keys lies {-clear} px over the foot"
 
 
-# The most of half a window's height the map's card may take, its groups in two columns.
-SHARE_IN_COLUMNS = 0.4
+# The most of half a window's height the map's card may take, its groups in two columns:
+# under one another they take three fifths of it, and in two columns, with the acts on an
+# open cell among them, a little over two.
+SHARE_IN_COLUMNS = 0.45
 
 
 # In half a window the map's three groups stood under one another, the card 57 per cent of

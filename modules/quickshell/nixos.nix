@@ -269,6 +269,7 @@ in
           patches = (old.patches or [ ]) ++ [
             ./activation-token.patch
             ./bluetooth-finds-bluez-late.patch
+            ./bluetooth-reads-an-adapter-anew.patch
             ./bluetooth-rssi-and-failures.patch
             ./desktop-entries-heard-only-when-theirs.patch
             ./fileview-quiet.patch

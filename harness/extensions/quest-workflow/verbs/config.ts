@@ -6,11 +6,12 @@
  * back to a built-in default, so the user can see and trust what
  * the harness is doing without guessing paths. Given a `ref`, it sets a
  * quest's own setting instead: how its sessions hear the mesh, the
- * subjects they say they work on, or whether it is the person's
- * steward; given only an `id`, it says all three.
+ * subjects they say they work on, whether it is the person's steward,
+ * or the quest whose Context it works to; given only an `id`, it says
+ * all four.
  */
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { hosted, sessionEnv } from "../../../lib/core/session/index.ts";
@@ -35,6 +36,14 @@ import { appendJourneyByPath } from "../../../lib/internal/quest/documents/appen
 import { parseQuestFrontMatter } from "../../../lib/internal/quest/documents/frontmatter.ts";
 import { mutateQuestFrontMatter } from "../../../lib/internal/quest/fields/mutate.ts";
 import { stewards } from "../../../lib/internal/quest/fields/orchestration.ts";
+import {
+	WORKS_TO,
+	worksTo,
+} from "../../../lib/internal/quest/fields/works-to.ts";
+import {
+	isQuest,
+	readmeFor,
+} from "../../../lib/internal/quest/workspace/above.ts";
 import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import {
 	settledChangeHost,
@@ -82,6 +91,7 @@ import {
 	summarizeQuestConfig,
 } from "../config.ts";
 import type { QuestState } from "../state.ts";
+import { defaultWorkspaceRoot } from "../workspace.ts";
 import { addressOf } from "./address.ts";
 import {
 	ok,
@@ -107,8 +117,14 @@ const STEWARD_USAGE =
 /** The ref that says whether a quest is the person's steward. */
 const STEWARD_REF = "steward=";
 
+/** The ref that names the quest whose Context a quest works to. */
+const WORKS_TO_REF = `${WORKS_TO}=`;
+
+/** How the report says a quest names the Context it works to. */
+const WORKS_TO_USAGE = `config with id and ref ${WORKS_TO_REF}QEST-… names the quest whose Context section a quest's sessions read in their prompt, any quest at all, which is told nothing and orders nothing by it; ${WORKS_TO_REF} clears it.`;
+
 /** Every setting a quest's own `ref` can name, for a refusal or report. */
-const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE}`;
+const USAGE = `${HEARS_USAGE} ${SUBJECTS_USAGE} ${STEWARD_USAGE} ${WORKS_TO_USAGE}`;
 
 /** How a quest's hearing reads, said as its sessions doing it. */
 const ONLY_PUT = "only what is put to them, glancing at the rest";
@@ -128,6 +144,9 @@ export async function config(
 	}
 	if (params.ref?.trim().startsWith(STEWARD_REF)) {
 		return setSteward(state, params);
+	}
+	if (params.ref?.trim().startsWith(WORKS_TO_REF)) {
+		return setWorksTo(state, params);
 	}
 	if (params.ref?.trim()) return setHearing(state, params);
 	if (params.id?.trim()) return hearingOf(state, params);
@@ -167,7 +186,7 @@ function hearingOf(state: QuestState, params: QuestToolParams): QuestResult {
 	if (!fm) {
 		return refuse(`${target.questId}'s README has no readable front matter.`);
 	}
-	const declare = `${subjectsSaid(target.questId, fm)}${stewardSaid(fm)}`;
+	const declare = `${subjectsSaid(target.questId, fm)}${stewardSaid(fm)}${worksToSaid(fm)}`;
 	const stray = fm._extra?.hears;
 	if (stray !== undefined) {
 		const said = JSON.stringify(stray);
@@ -409,6 +428,74 @@ function setSteward(state: QuestState, params: QuestToolParams): QuestResult {
 	return ok(
 		`${target.questId} now ${what}, from each session's next refresh of its quest.`,
 	);
+}
+
+/**
+ * Name the quest whose Context the quest `id` names (else the loaded
+ * one) works to, or none, on its front matter: its sessions read that
+ * section in their prompt from their next turn. One this machine holds
+ * no README of is refused, since nothing would be read of it, as is
+ * the quest itself, whose own Context stands by `context-stands`.
+ */
+function setWorksTo(state: QuestState, params: QuestToolParams): QuestResult {
+	const said = (params.ref?.trim() ?? "").slice(WORKS_TO_REF.length).trim();
+	if (said !== "" && !isQuest(said)) {
+		return refuse(
+			`Nothing changed: ${JSON.stringify(said)} is no quest's id. ${WORKS_TO_USAGE}`,
+		);
+	}
+	const target = questNamed(state, params);
+	if ("refusal" in target) return refuse(target.refusal);
+	if (said === target.questId) {
+		return refuse(
+			`Nothing changed: ${said} is the quest itself. Its own Context stands in its sessions' prompts where its README says context-stands: true.`,
+		);
+	}
+	// Read where its sessions' prompts read it: the quests root, or the
+	// copy a carry brought for this quest.
+	const held = readmeFor(state.questsRoot, said, {
+		workspaces: defaultWorkspaceRoot(),
+		quest: target.questId,
+	});
+	if (said !== "" && !existsSync(held.path)) {
+		return refuse(
+			`Nothing changed: this machine holds no README of ${said}, so nothing of its Context would be read here.`,
+		);
+	}
+	let changed = false;
+	const outcome = mutateQuestFrontMatter(target.questDir, (fm) => {
+		const stray = fm._extra?.[WORKS_TO];
+		if ((said === "" ? undefined : said) === stray) return undefined;
+		changed = true;
+		const { [WORKS_TO]: _dropped, ...others } = fm._extra ?? {};
+		return {
+			...fm,
+			_extra: said === "" ? others : { ...others, [WORKS_TO]: said },
+		};
+	});
+	if (!outcome.ok) return refuse(outcome.guidance);
+	const what =
+		said === ""
+			? "names no quest whose Context it works to"
+			: `works to ${said}'s Context`;
+	if (!changed) return ok(`${target.questId} already ${what}.`);
+	appendJourneyByPath(target.questDir, `It now ${what}.`);
+	return ok(
+		`${target.questId} now ${what}, from each session's next turn on it${said === "" ? "" : `: that section stands in their prompts, and ${said} is told nothing of it`}.`,
+	);
+}
+
+/**
+ * The quest whose Context a quest works to, said after its steward,
+ * naming one written by hand that names no quest, which is read as
+ * none.
+ */
+function worksToSaid(fm: QuestFrontMatter): string {
+	const named = worksTo(fm);
+	if (named !== undefined) return ` It works to ${named}'s Context.`;
+	const stray = fm._extra?.[WORKS_TO];
+	if (stray === undefined) return "";
+	return ` Its front matter says ${WORKS_TO}: ${JSON.stringify(stray)}, which names no other quest, so it works to no quest's Context.`;
 }
 
 /**

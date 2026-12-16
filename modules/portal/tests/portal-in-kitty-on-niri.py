@@ -400,7 +400,7 @@ PLACING = "in: "
 NO_SUCH_PLACE = "zz"
 NO_PLACE = "no place matches zz"
 NAMES_A_PLACE = "reef"
-PLACE = "//system/reef"
+PLACE = "//strait/reef"
 # What opens a `:Sprout` line that names its place itself.
 SPROUTS_IN = ":Sprout ++in="
 # A `:Sprout` line, typed on one already begun, that opens on a folder of
@@ -408,7 +408,7 @@ SPROUTS_IN = ":Sprout ++in="
 # lists, as Tab writes it.
 SPROUTS_AT_HOME = "Sprout ~/s"
 AT_HOME = ":Sprout ~/src/core.nix"
-BEGINS_WITH_IT = "//system/reef-build"
+BEGINS_WITH_IT = "//strait/reef-build"
 SPROUTED = "\u03c0 - Tidy the Old Room - core.nix"
 # Work that names no place and has no machine to run on, as the stand-in for
 # the node's command reads its words, what the line says of it and the
@@ -656,7 +656,7 @@ SEEN = "ROOMS1 2026-01-01T09:00:00\nOLDONE 2026-01-01T09:00:00\n"
 # on it, the id of the quest the cell that needs Joel works on, which that
 # quest's preview says, and the address of the one more cell that works on
 # it, which no row says but that cell's own.
-QUESTS = "each quest with a cell"
+QUESTS = "each hypha with a cell"
 QUEST = "QEST-20261203-BLD7HR"
 WITHIN = "DRAWER"
 # A word he said to one of that quest's two cells, which neither goes by and
@@ -2439,7 +2439,9 @@ def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
 
     The node's command says such work needs a repository, so the portal asks again with
     none, no key pressed. One work has no machine to run on, and the line says the node's
-    why. The other is on its way until the stand-in node is told it starts, and the row
+    why. The other no cloud machine takes, said by the node's code, so the portal asks
+    once more for no cloud machine, no key pressed, and nothing else starts it here; it
+    is on its way until the stand-in node is told it starts, and the row
     under the line says so, counted on; started, its cell isn't here, and that row says
     so, counted on, once the note that it started is put away. At its bound the line says
     once that none came, and the cell that comes after is said by its address and never
@@ -2460,7 +2462,7 @@ def to_no_place(desk: Desk, pictures: Path, socket: Path, on: str) -> None:
     press("-k", "Return")
     held(
         lambda: seconds(desk, ON_ITS_WAY) is not None,
-        "work that names no place hadn't been asked again with no repository and counted on",
+        "work no cloud machine takes hadn't been asked again with no repository and counted on",
     )
     glimpsed(desk, pictures, "30d2-sprouting-with-no-repository", ON_ITS_WAY)
     node_told(socket, STARTS)

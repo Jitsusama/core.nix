@@ -273,4 +273,4 @@ function follow(watching: Watching, hearing: Hearing, reaching: Reaching = {}): 
 }
 
 export type { Clock, Following, Hearing, Reaching, Socket, Standing, State, Watching };
-export { feedAddress, follow, STRAY, waitBefore };
+export { browserClock, browserSocket, feedAddress, follow, STRAY, waitBefore };

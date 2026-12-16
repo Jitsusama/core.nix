@@ -1,0 +1,389 @@
+/**
+ * The count of waits on one named cell or machine, read from this
+ * machine's own records with no pi session, as a timer or a hand does.
+ *
+ * It reads the mesh's messages (the folder's top and its day folders)
+ * and each session log written in the last days, makes the count
+ * `lib/mesh/waits-on-one.ts` describes, and prints it a row a day. A
+ * machine holds only what its own sessions said and heard, so each
+ * machine's count is its own: the same question heard on two machines
+ * is in both. `--json` writes the days and every wait and ask counted,
+ * for a reader to check a row against, or to join machines by id. A
+ * record that can't be read is passed over, never thrown: the daily
+ * measure carries this count and must still be written.
+ *
+ * Node runs it as it stands, stripping the types:
+ *
+ *   node scripts/waits-on-one.ts [--days N] [--json <file>]
+ *     [--mesh <folder>] [--sessions <folder>]
+ */
+
+import {
+	closeSync,
+	openSync,
+	readdirSync,
+	readFileSync,
+	readSync,
+	writeFileSync,
+} from "node:fs";
+import { hostname } from "node:os";
+import { basename, join } from "node:path";
+import { StringDecoder } from "node:string_decoder";
+import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
+import {
+	STANDING_ENTRY,
+	type Standing,
+} from "../extensions/standing-widget/standing.ts";
+import {
+	backupIndexPath,
+	sessionLogs,
+} from "../lib/internal/logs/session-logs.ts";
+import { stateDir } from "../lib/internal/paths.ts";
+import { isRecord } from "../lib/internal/record.ts";
+import type { Message } from "../lib/mesh/message.ts";
+import { readMessage } from "../lib/mesh/message-file.ts";
+import { aliasesIn } from "../lib/mesh/unanswered.ts";
+import {
+	type Ask,
+	addressIn,
+	asksOf,
+	type Counted,
+	countOf,
+	onceEach,
+	renderWaits,
+	type Said,
+	type Wait,
+	waitsOf,
+} from "../lib/mesh/waits-on-one.ts";
+
+const DAY_MS = 86_400_000;
+/** How many days a count reads unless told: what the mesh keeps. */
+const DAYS = 7;
+/** How much of a log is read at a time: logs pass 400 MB. */
+const CHUNK_BYTES = 1 << 22;
+const DAY_FOLDER = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * The messages in a mesh folder: its top and each day's folder, each
+ * once, in the order sent. A link to another machine can write a moved
+ * message back at the top, where it stays beside its day's copy.
+ */
+export function messagesIn(mesh: string): Message[] {
+	const folder = join(mesh, "messages");
+	const folders = [
+		folder,
+		...names(folder)
+			.filter((name) => DAY_FOLDER.test(name))
+			.map((name) => join(folder, name)),
+	];
+	const messages = new Map<string, Message>();
+	for (const one of folders) {
+		for (const name of names(one)) {
+			if (!name.endsWith(".json")) continue;
+			const message = readMessage(join(one, name));
+			if (message !== undefined) messages.set(message.id, message);
+		}
+	}
+	return [...messages.values()].sort((a, b) =>
+		a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+	);
+}
+
+function names(folder: string): string[] {
+	try {
+		return readdirSync(folder);
+	} catch {
+		// No such folder on this machine: it holds nothing.
+		return [];
+	}
+}
+
+/** A peer's presence, as far as the count reads it. */
+interface Presence {
+	readonly addresses: string[];
+	readonly session?: string;
+	readonly ended?: string;
+}
+
+/**
+ * The presences a mesh folder holds: the addresses each peer goes by,
+ * and which sessions are still there.
+ */
+function presencesIn(mesh: string): Presence[] {
+	const folder = join(mesh, "presence");
+	return names(folder).flatMap((name) => {
+		try {
+			const read: unknown = JSON.parse(
+				readFileSync(join(folder, name), "utf8"),
+			);
+			if (!isRecord(read) || !Array.isArray(read.addresses)) return [];
+			const addresses = read.addresses.filter(
+				(one): one is string => typeof one === "string",
+			);
+			return [
+				{
+					addresses,
+					...(typeof read.session === "string"
+						? { session: read.session }
+						: {}),
+					...(typeof read.ended === "string" ? { ended: read.ended } : {}),
+				},
+			];
+		} catch {
+			// Removed or half written as it was read: its peer is passed over.
+			return [];
+		}
+	});
+}
+
+/**
+ * Each line of a file, read `chunkBytes` at a time, so a large log is
+ * never held whole. A file that can't be opened gives nothing, and one
+ * that stops reading part-way gives what was read.
+ */
+export function eachLine(
+	path: string,
+	take: (line: string) => void,
+	chunkBytes = CHUNK_BYTES,
+): void {
+	let file: number;
+	try {
+		file = openSync(path, "r");
+	} catch {
+		// Removed since it was listed: nothing to read.
+		return;
+	}
+	try {
+		const chunk = Buffer.alloc(chunkBytes);
+		// A chunk may end inside a character, which the decoder keeps for the next.
+		const decoder = new StringDecoder("utf8");
+		let rest = "";
+		for (;;) {
+			const read = readSync(file, chunk, 0, chunkBytes, null);
+			if (read === 0) break;
+			const text = decoder.write(chunk.subarray(0, read));
+			const lines = (rest + text).split("\n");
+			rest = lines.pop() ?? "";
+			for (const line of lines) take(line);
+		}
+		if (rest !== "") take(rest);
+	} catch {
+		// A folder named as a log, or a disk error part-way: what was read stands.
+	} finally {
+		closeSync(file);
+	}
+}
+
+const STANDING_MARK = `"customType":"${STANDING_ENTRY}"`;
+const STAMP = /"timestamp":"([^"]+)"/g;
+const CUSTOM = '{"type":"custom"';
+
+/**
+ * An entry's own stamp, read from its line without parsing it. Pi
+ * writes a custom entry's stamp after its data and every other entry's
+ * before its body, so it is the last a custom line says and the first
+ * any other does: a stamp inside a tool's call or result is neither.
+ */
+function stampOf(line: string): number | undefined {
+	const stamps = [...line.matchAll(STAMP)].map(([, stamp]) => stamp);
+	const own = line.startsWith(CUSTOM) ? stamps.at(-1) : stamps[0];
+	const when = own === undefined ? Number.NaN : Date.parse(own);
+	return Number.isNaN(when) ? undefined : when;
+}
+
+/**
+ * What one session's log says of its «waiting on» line: each change of
+ * it, and the last moment the log holds.
+ */
+export function saidIn(path: string): {
+	session: string;
+	said: Said[];
+	ended: number;
+} {
+	const name = basename(path, ".jsonl");
+	const session = name.slice(name.lastIndexOf("_") + 1);
+	const said: Said[] = [];
+	let ended = 0;
+	eachLine(path, (line) => {
+		const when = stampOf(line);
+		if (when !== undefined) ended = Math.max(ended, when);
+		if (!line.includes(STANDING_MARK)) return;
+		let entry: unknown;
+		try {
+			entry = JSON.parse(line);
+		} catch {
+			// A live session's torn last line.
+			return;
+		}
+		if (!isRecord(entry) || entry.customType !== STANDING_ENTRY) return;
+		const standing = isRecord(entry.data) ? (entry.data as Standing) : {};
+		const waiting = standing.waitingOn;
+		const text = typeof waiting?.text === "string" ? waiting.text : "";
+		const at = typeof waiting?.at === "number" ? waiting.at : when;
+		if (at !== undefined) said.push({ session, at, line: text });
+	});
+	return { session, said, ended };
+}
+
+/** What a count was read from, what it made, and every wait and ask in it. */
+export interface Read extends Counted {
+	readonly machine: string;
+	readonly at: string;
+	readonly logs: number;
+	/** Sessions of the span whose log only the backup holds, which are not read. */
+	readonly logsAway: number;
+	readonly messages: number;
+	readonly waits: readonly Wait[];
+	readonly asks: readonly Ask[];
+}
+
+/**
+ * The count of the `days` UTC days up to `now`, from this machine's
+ * records. A line still standing in the log of a session that is on the
+ * mesh yet stands until `now`: a cell parked on its wait writes nothing
+ * while it waits, and its hours are the ones this counts.
+ */
+export function count(where: {
+	readonly mesh: string;
+	readonly sessions: string;
+	/** The backup's index, for how many sessions' logs are no longer here. */
+	readonly index: string;
+	readonly now: number;
+	readonly days: number;
+}): Read {
+	const since = (Math.floor(where.now / DAY_MS) - (where.days - 1)) * DAY_MS;
+	const messages = messagesIn(where.mesh);
+	const heard = new Set<string>();
+	for (const message of messages) {
+		heard.add(message.from);
+		for (const group of message.to) {
+			const address = addressIn(group);
+			if (address !== undefined) heard.add(address);
+		}
+	}
+	const presences = presencesIn(where.mesh);
+	const there = new Set(
+		presences.flatMap((one) =>
+			one.ended === undefined && one.session !== undefined ? [one.session] : [],
+		),
+	);
+	const { here: logs, away } = sessionLogs(since, {
+		sessionsDir: where.sessions,
+		indexPath: where.index,
+	});
+	const waits = onceEach(
+		logs.flatMap((log) => {
+			const { session, said, ended } = saidIn(log);
+			// No log ends after the count, whatever a stamp in it says.
+			const until = there.has(session) ? where.now : Math.min(ended, where.now);
+			return waitsOf(said, until, heard);
+		}),
+	).filter((wait) => wait.to >= since);
+	const asks = asksOf(messages, aliasesIn(presences));
+	return {
+		machine: hostname(),
+		at: new Date(where.now).toISOString(),
+		logs: logs.length,
+		logsAway: away.length,
+		messages: messages.length,
+		...countOf({ waits, asks, messages }, where.now, where.days),
+		waits,
+		asks: asks.filter((ask) => ask.at >= since),
+	};
+}
+
+/**
+ * The count over the `days` to `now` as one section of the daily
+ * measure, read from this machine's own mesh record and logs. A
+ * failure is said in the section's place rather than costing the
+ * morning its whole report.
+ */
+export function waitsSection(now: number, days: number): string {
+	try {
+		return renderWaits(
+			count({
+				mesh: stateDir("mesh-workflow"),
+				sessions: sessionsDir(),
+				index: backupIndexPath(),
+				now,
+				days,
+			}),
+		).replace(/^#/gm, "##");
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## Waits on One Named Cell or Machine\n\nNot counted this time: ${why}\n`;
+	}
+}
+
+const USAGE =
+	"Usage: node scripts/waits-on-one.ts [--days N] [--json <file>] [--mesh <folder>] [--sessions <folder>]";
+const OPTIONS = ["--days", "--json", "--mesh", "--sessions"] as const;
+
+/** What a run was told, or what in its arguments it can't take. */
+export type Told =
+	| {
+			readonly days: number;
+			readonly json?: string;
+			readonly mesh?: string;
+			readonly sessions?: string;
+	  }
+	| { readonly stray: readonly string[] };
+
+/**
+ * The options in `args`, or every argument that is not an option this
+ * takes with its value, so a mistyped run is refused rather than run as
+ * a full count: `--days` is a whole number of days, one at least.
+ */
+export function told(args: readonly string[]): Told {
+	const given = new Map<string, string>();
+	const stray: string[] = [];
+	for (let at = 0; at < args.length; at++) {
+		const arg = args[at] ?? "";
+		const value = args[at + 1];
+		const known = OPTIONS.some((one) => one === arg);
+		if (known && value !== undefined && !value.startsWith("--")) {
+			given.set(arg, value);
+			at++;
+		} else stray.push(arg);
+	}
+	const days = Number(given.get("--days") ?? DAYS);
+	if (!Number.isInteger(days) || days < 1) {
+		stray.push(`--days ${given.get("--days")}`);
+	}
+	if (stray.length > 0) return { stray };
+	const json = given.get("--json");
+	const mesh = given.get("--mesh");
+	const sessions = given.get("--sessions");
+	return {
+		days,
+		...(json === undefined ? {} : { json }),
+		...(mesh === undefined ? {} : { mesh }),
+		...(sessions === undefined ? {} : { sessions }),
+	};
+}
+
+function main(): void {
+	const run = told(process.argv.slice(2));
+	if ("stray" in run) {
+		console.error(`Not an option this takes: ${run.stray.join(" ")}\n${USAGE}`);
+		process.exit(2);
+	}
+	const counted = count({
+		mesh: run.mesh ?? stateDir("mesh-workflow"),
+		sessions: run.sessions ?? sessionsDir(),
+		index: backupIndexPath(),
+		now: Date.now(),
+		days: run.days,
+	});
+	process.stdout.write(renderWaits(counted));
+	process.stderr.write(
+		`read ${counted.logs} logs and ${counted.messages} messages on ${counted.machine}; ${counted.logsAway} sessions' logs are held only by the backup and were not read\n`,
+	);
+	if (run.json !== undefined) {
+		writeFileSync(run.json, `${JSON.stringify(counted, null, 1)}\n`);
+	}
+}
+
+if (import.meta.main) {
+	main();
+}

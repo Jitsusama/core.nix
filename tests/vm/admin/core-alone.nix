@@ -1,8 +1,9 @@
 # A machine built from core's outputs alone, in a realm of its own, runs the
 # mycelium, the harness and the portal: its node answers, a sprout begins a
 # session of the harness on it and says its address, the agents daemon lists
-# that session from the node, and the portal opens it, lists it and offers
-# the node's places for new work. The machine is examples/in-a-realm.nix,
+# that session from the node, and the portal opens it, offers the node's
+# places for new work, begins new work on that machine with no cloud
+# machine to take it, and lists both. The machine is examples/in-a-realm.nix,
 # written as a machine repository writes one, so nothing of a machine
 # repository's own is there to hold any of it up: until 16 December 2026 no
 # check booted such a machine, and where its harness came from, the one Nix

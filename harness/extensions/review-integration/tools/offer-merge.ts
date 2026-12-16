@@ -46,9 +46,10 @@ import {
 	missingCheckout,
 	type RunGate,
 } from "../merge-gate.ts";
-import { noteQueued } from "../queued.ts";
+import { forgetQueued, noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
+import { handOver } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
 import {
 	type Answer,
@@ -553,6 +554,9 @@ export async function merge(
 	// nothing merges unless the person can be told what changed for
 	// them, and so nothing reaches their important without it either.
 	if (personUnsaid(params)) return refuse(MERGE_NEEDS_PERSON);
+	// Another merges it: the line is left for them, and no gate of a
+	// merge is run for a merge this doesn't make.
+	if (params.handed) return handOver(ctx, bound, change, authoring, params);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -647,6 +651,13 @@ export async function merge(
 	// The change has merged by now, whatever the attachment's folder
 	// allows: one that can't be let go is said after that, with what
 	// to do, so the answer never reads as a merge that failed.
+	try {
+		// A line handed earlier was noted for a merge another makes: this
+		// merge says its own landing, so the note would say it twice.
+		forgetQueued(change);
+	} catch {
+		// The note stays, and its landing is said once more: never lost.
+	}
 	let letGo = false;
 	let stillAttached = "";
 	try {

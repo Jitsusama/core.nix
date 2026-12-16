@@ -13,7 +13,10 @@
 //! tool it called, so an entry is its parts. What a tool printed
 //! and the summary the model was given are held as far as the
 //! line says them: a node says another machine's entries lean,
-//! and those come short of both. What the model thought is held
+//! and those come short of both. Of what a tool printed an entry
+//! says which it holds (`Printed`), so whoever draws a call never
+//! shows one a node said lean as one that printed nothing. What
+//! the model thought is held
 //! whole from a log here, and from a node as far as the far
 //! machine's harness keeps it in a lean entry, which one from
 //! before 2026-12-14 doesn't. A picture is held as that it was
@@ -79,7 +82,7 @@ pub enum Part {
         tool: String,
         call: String,
         failed: bool,
-        printed: String,
+        printed: Printed,
     },
     /// A summary the model was given in place of the talk before.
     Compacted {
@@ -96,7 +99,67 @@ pub enum Part {
     Halted { failed: bool, said: String },
 }
 
+/// What a tool printed for a call, as far as an entry holds it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Printed {
+    /// All of it, which is nothing where the tool printed none.
+    Whole(String),
+    /// What a node's lean entry says of it: none of a call that
+    /// passed, and of one that failed its start. The log on the
+    /// session's machine holds the rest.
+    Lean(String),
+    /// Its start, where an entry asked for whole printed more
+    /// than one is held to ([`PRINT`]): `more` bytes of it follow
+    /// in the log on the session's machine.
+    Cut { held: String, more: usize },
+}
+
+/// The most an entry asked for whole holds of what one tool
+/// printed, in bytes: some five times what pi itself gives a model of
+/// a command's print, so that what a tool of another make
+/// printed by the megabyte is no megabyte in a buffer.
+pub const PRINT: usize = 256 * 1024;
+
+impl Printed {
+    /// What is held of it.
+    pub fn held(&self) -> &str {
+        let (Self::Whole(held) | Self::Lean(held) | Self::Cut { held, .. }) = self;
+        held
+    }
+}
+
 impl Entry {
+    /// This entry with what each tool printed in it held to
+    /// [`PRINT`], cut where a character ends.
+    pub(in crate::record) fn bounded(mut self) -> Self {
+        for part in &mut self.parts {
+            let Part::Result { printed, .. } = part else {
+                continue;
+            };
+            let whole = printed.held();
+            let mut kept = PRINT.min(whole.len());
+            while !whole.is_char_boundary(kept) {
+                kept -= 1;
+            }
+            if kept < whole.len() {
+                let (held, more) = (whole[..kept].to_owned(), whole.len() - kept);
+                *printed = Printed::Cut { held, more };
+            }
+        }
+        self
+    }
+
+    /// This entry as one a node said lean: what a tool printed in
+    /// it is held as far as such an entry says it.
+    pub(in crate::record) fn lean(mut self) -> Self {
+        for part in &mut self.parts {
+            if let Part::Result { printed, .. } = part {
+                *printed = Printed::Lean(printed.held().to_owned());
+            }
+        }
+        self
+    }
+
     /// The entry `line` is, as pi's log keeps one, given after the
     /// entry `before`: none for a line that is no entry, as a log's
     /// first is, which names its session.
@@ -155,7 +218,7 @@ fn held(entry: &Value) -> Vec<Part> {
                 tool: word(&message["toolName"]),
                 call: word(&message["toolCallId"]),
                 failed: message["isError"] == true,
-                printed: text(&message["content"]),
+                printed: Printed::Whole(text(&message["content"])),
             };
             with(vec![result], &message["content"])
         }
@@ -413,7 +476,7 @@ mod tests {
             tool: "read".to_owned(),
             call: "c1".to_owned(),
             failed: false,
-            printed: String::new(),
+            printed: Printed::Whole(String::new()),
         };
         let held = [result, pictured("image/webp")];
         assert_eq!(parts(shot), held, "a result that was only a picture");
@@ -434,18 +497,28 @@ mod tests {
                 "toolCallId": "c1", "toolName": "bash", "isError": failed,
                 "content": content}})
         };
-        let result = |failed: bool, printed: &str| {
+        let result = |failed: bool, printed: Printed| {
             [Part::Result {
                 tool: "bash".to_owned(),
                 call: "c1".to_owned(),
                 failed,
-                printed: printed.to_owned(),
+                printed,
             }]
         };
+        let whole = |held: &str| Printed::Whole(held.to_owned());
+        let short = |held: &str| Printed::Lean(held.to_owned());
         let said = json!([{"type": "text", "text": "one"}, {"type": "text", "text": "two"}]);
-        assert_eq!(parts(printed(json!(true), said)), result(true, "one\ntwo"));
-        let lean = printed(Value::Null, Value::Null);
-        assert_eq!(parts(lean), result(false, ""), "one a node said short");
+        let failed = printed(json!(true), said);
+        assert_eq!(parts(failed.clone()), result(true, whole("one\ntwo")));
+        let lean = |line: Value| entry(&line).lean().parts;
+        assert_eq!(lean(failed), result(true, short("one\ntwo")), "its start");
+        let passed = printed(Value::Null, Value::Null);
+        let none = result(false, whole(""));
+        assert_eq!(parts(passed.clone()), none, "one that printed nothing");
+        let unsaid = result(false, short(""));
+        assert_eq!(lean(passed), unsaid, "one a node said short");
+        let typed = entry(&typed("e1", "Run the gate"));
+        assert_eq!(typed.clone().lean(), typed, "no other part is short");
         let summed = |tokens: Value, summary: Value| {
             json!({"type": "compaction", "id": "e1", "tokensBefore": tokens,
                 "summary": summary})
@@ -460,6 +533,43 @@ mod tests {
         assert_eq!(parts(whole), summary(Some(398_013), "## Goal"));
         let short = summed(Value::Null, Value::Null);
         assert_eq!(parts(short), summary(None, ""), "one said short");
+    }
+
+    #[test]
+    fn what_a_tool_printed_past_what_an_entry_holds_is_cut_where_a_character_ends() {
+        let bounded = |print: &str| {
+            let said = json!({"role": "toolResult", "toolCallId": "c1", "toolName": "bash",
+                "content": [{"type": "text", "text": print}]});
+            let line = json!({"type": "message", "id": "e1", "message": said});
+            match entry(&line).bounded().parts.pop() {
+                Some(Part::Result { printed, .. }) => printed,
+                other => panic!("what a tool printed is one part, not {other:?}"),
+            }
+        };
+        let most = "a".repeat(PRINT);
+        assert_eq!(
+            bounded(&most),
+            Printed::Whole(most.clone()),
+            "the most held"
+        );
+        let (held, more) = (most.clone(), 3);
+        let longer = bounded(&format!("{most}bcd"));
+        assert_eq!(
+            longer,
+            Printed::Cut { held, more },
+            "and three bytes past it"
+        );
+        // A character of two bytes that the bound falls within is
+        // none of what is held.
+        let wide = format!("a{}", "é".repeat(PRINT / 2));
+        let (held, more) = (wide[..PRINT - 1].to_owned(), 2);
+        assert_eq!(
+            bounded(&wide),
+            Printed::Cut { held, more },
+            "no half character"
+        );
+        let typed = entry(&typed("e1", &format!("{most}bcd")));
+        assert_eq!(typed.clone().bounded(), typed, "no other part is cut");
     }
 
     #[test]

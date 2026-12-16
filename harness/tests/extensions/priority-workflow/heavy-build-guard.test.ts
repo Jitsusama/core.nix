@@ -190,7 +190,7 @@ describe("a heavy build on the person's machine", () => {
 
 		expect(session.warned).toHaveLength(1);
 		expect(session.warned[0]).toMatch(
-			/^warning: No heavy build and no elsewhere run is refused on this machine: /u,
+			/^warning: No heavy build is refused on this machine: /u,
 		);
 		expect(session.warned[0]).toContain("isn't in the shape read");
 	});

@@ -144,6 +144,9 @@ function activate(id: string, log: readonly unknown[] = []) {
 			},
 		}),
 	);
+	// What follows an ask once it is said is what these read, so the
+	// send-back before it (settle-first.ts) is off.
+	withSession(id, () => sessionEnv(ctx).set("PI_SETTLE_FIRST", "off"));
 	withSession(id, () => awayWorkflow(pi));
 	const fire = async (event: string, data: unknown = {}) => {
 		for (const handler of pi.recorded.handlers.get(event) ?? []) {

@@ -18,9 +18,8 @@ in (`walk-steps.ts`), and what kind of walk each is (`heavy-walks.ts`),
 which are heavy builds the person's machine sends away
 (`builds-away.ts`), which machine that is, which projects' runs are
 timed and which builders and checkouts are heavy, as its config tells
-them (`told-workplace.ts`, and `told-own-machine.ts` for the machine
-alone), the patterns a command is read by for what it tells
-(`told.ts`), what the queue knew of one place before a config could
+them (`told-workplace.ts`), the patterns a command is read by for
+what it tells (`told.ts`), what the queue knew of one place before a config could
 tell it, read for a key a machine's config doesn't tell yet
 (`told-before.ts`), how `quest config` says the two lists
 (`heavy-said.ts`), and which build a dev environment, word by

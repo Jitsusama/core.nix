@@ -17,6 +17,10 @@ mod heard;
 /// The change each case bids on.
 const TIDE: &str = "https://harbour.example/tide/pull/12";
 
+/// A showing as a harness names one: the sum of what a row showed, in
+/// 64 lowercase hex letters.
+const SHOWN: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
 /// A bid of `mode` on `change`, made by a press, that says `surface`
 /// asks it.
 fn bid(change: &str, mode: &str, surface: &str) -> Bid {
@@ -50,7 +54,7 @@ fn held(skiff: &Shared<Memory>, change: &str) -> Option<Bidding> {
 /// The bidding `answer` says was kept.
 fn kept(answer: Reply) -> Bidding {
     match answer {
-        Ok(Response::Bidding(kept)) => kept,
+        Ok(Response::Bidding(kept)) => *kept,
         other => panic!("wanted the bidding as kept: {other:?}"),
     }
 }
@@ -113,6 +117,59 @@ async fn a_bid_at_a_proved_surface_is_kept_and_answered_as_kept() {
         ids,
         [&id],
         "a list of the kind says it, by its change and person"
+    );
+}
+
+// The row a press is made on shows one draft of a review, and the
+// review posts that draft alone: the bid names it, in its harness's
+// sum of what was shown, and the node keeps the word whole, holding
+// it to a sum's shape and reading nothing in it. A press that names
+// none is kept as it always was, and takes the word away.
+#[tokio::test]
+async fn a_bid_that_names_its_showing_is_kept_with_it_and_one_in_another_shape_is_refused() {
+    let (skiff, _, _dir) = proving(By::Person);
+    let on = |showing: &str| -> Bid {
+        let mut said = serde_json::to_value(bid(TIDE, "post", "launcher")).expect("a bid");
+        said["showing"] = json!(showing);
+        serde_json::from_value(said).expect("a bid that names its showing reads")
+    };
+    for (showing, what) in [
+        (SHOWN[1..].to_owned(), "a letter short"),
+        (format!("{SHOWN}0"), "a letter long"),
+        (SHOWN.to_uppercase(), "in capitals"),
+        (SHOWN.replace('0', "g"), "with a letter that is no hex"),
+    ] {
+        let why = refused(&skiff, asked(&skiff, on(&showing)).await);
+        assert_eq!(
+            why, "no bidding is kept: `showing` is 64 lowercase hex letters",
+            "of a showing {what}"
+        );
+    }
+    let answered = kept(asked(&skiff, on(SHOWN)).await);
+    let said = serde_json::to_value(&answered).expect("a bidding writes");
+    assert_eq!(
+        said["showing"],
+        json!(SHOWN),
+        "the bidding answered: {said}"
+    );
+    assert_eq!(held(&skiff, TIDE), Some(answered), "it is held as answered");
+    let record = |skiff: &Shared<Memory>| {
+        let listed = daemon::Holds::records(skiff, "bidding").expect("the node holds the kind");
+        let mut listed = listed.into_values();
+        listed.next().expect("the bidding's record").value()
+    };
+    assert_eq!(
+        record(&skiff).get("showing"),
+        Some(&json!(SHOWN)),
+        "its record says the showing it was pressed on"
+    );
+    let plain = kept(asked(&skiff, bid(TIDE, "show", "launcher")).await);
+    let said = serde_json::to_value(&plain).expect("a bidding writes");
+    assert_eq!(said.get("showing"), None, "a press that names none: {said}");
+    assert_eq!(
+        record(&skiff).get("showing"),
+        None,
+        "and the record says the showing of the press before it"
     );
 }
 
@@ -296,6 +353,7 @@ fn told(mode: Mode, at: jiff::Timestamp) -> Bidding {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        showing: None,
     }
 }
 
@@ -339,7 +397,7 @@ async fn a_bid_and_an_arranging_at_the_socket_are_each_answered_by_what_keeps_it
         "an arranging is refused in an arrangement's words: {why}"
     );
     let heard = bidden("osprey", json!("post"));
-    let (surface, end) = ("answered by `of_a_surface`", "answered by `bidden_asked`");
+    let (surface, end) = ("answered by `of_a_surface`", "answered by `of_a_link`");
     for (plain, by) in [(show, surface), (arranged, surface), (heard, end)] {
         assert_eq!(
             skiff.answer(plain),

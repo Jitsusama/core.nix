@@ -11,10 +11,14 @@ one need, with no turn of its model and nobody's word
 
 - **The bar:** 60 messages put to the cell by address in the last
   hour, by five senders or more, and four times what the median of
-  the other live cells was put. A message to a group counts for
-  nobody, and nor does one naming more than five cells, one that
-  crossed from another realm or one under a receptor's name. A cell
-  that stood eases under 30. A session put 15 messages since
+  the other live cells was put. Of one sender's messages twelve count
+  toward it, the floor shared among five, so what one program says of
+  runs a cell laid itself makes no cell stand: on 16 December 2026 a
+  cell was put 208 in an hour, 199 of them so. A message to a group
+  counts for nobody, and nor does one naming more than five cells,
+  one that crossed from another realm, one under a receptor's name or
+  one a node or the person said. A cell that stood eases under 30,
+  counted the same way. A session put 15 messages since
   it started reads the hour before it started once and counts that
   too, since a new harness starts it again several times an hour; a
   session put fewer reads nothing. The
@@ -32,6 +36,13 @@ one need, with no turn of its model and nobody's word
   name only the cells that turned it away, never its asker. Where no
   other cell works on a word of it and the session may start one, a
   cell is started beside it ([A Need Nobody Holds](need-starts.md)).
+  A cell found that shares fewer than two words of it, or was itself
+  put 30 in the hour, is offered nothing and sent nothing: on 16
+  December a need went by the one word «work» to the two busiest
+  cells, which each spent a turn saying it was none of theirs. Such a
+  need is as one no cell holds: a cell is asked for beside the
+  strained one where the session may start one, and elsewhere it is
+  kept as `unneeded` with why, a try.
   The cell it reached may turn it away, and it goes on as any need
   does ([A Need Sent On](need-sent-on.md)), past two cells and not
   three: the asker's pass over itself takes one of the three places
@@ -48,7 +59,8 @@ one need, with no turn of its model and nobody's word
   nothing goes, and a need whose outcome was never kept is not put
   again. Putting it tells the session nothing.
 - **The record:** `strain/<UTC day>.jsonl` in the mesh folder, a
-  line a move: `stands` with the counts, the senders and how many
+  line a move: `stands` with the counts (`heard` whole, `spread` as
+  the bar reads it), the senders and how many
   cells the median is of, said again with `since` on each later day
   it still stands; `putting` with the need's id; `needed` with the
   id and the cell that took it or the lane started; `unneeded` with
@@ -58,6 +70,11 @@ one need, with no turn of its model and nobody's word
 
 ## What It Does Not Yet Hold
 
+- **Two shared words may still say nothing.** Words most cells' work
+  holds (the workflow's own, the repository's) count as any other, and
+  a need sent on after a «not mine» goes by routing's own rule, one
+  word or more. The needs record keeps the cell found though it was
+  sent nothing; the record of strains says what came of it.
 - **The session hears a taker's «not mine».** A cell that turns the
   need away answers its asker, as it must for the need to go on, so
   the overloaded cell is put one more message, about a need its

@@ -12,17 +12,19 @@ use crate::model::{Device, Network, Offline};
 /// its first address and what it reaches the network through, where the
 /// record says them, then its id, so the try line under them, which
 /// names the first by its id, reads against the listing, and the others
-/// have a word no lease moves too. A link names its ends by id, so a
-/// device whose id another bears says nothing of what it's through: its
-/// links can't be told from its namesake's.
+/// have a word no lease moves too. One of several bearing an id is said
+/// by its name and address instead, the two that differ: the id is the
+/// word refused, and a link names its ends by id, so it can't be told
+/// from its namesake's.
 fn told_apart(network: &Network, device: &Device) -> String {
-    let shared = network
-        .devices
-        .iter()
-        .filter(|each| each.id == device.id)
-        .nth(1)
-        .is_some();
-    let mut links = touching(network, device).filter(|_| !shared);
+    if !alone(network, device) {
+        let name = terminal_kit::layout::spaced(&device.name);
+        return match device.addresses.first() {
+            Some(address) => format!("{name} at {address}"),
+            None => name,
+        };
+    }
+    let mut links = touching(network, device);
     let through = links.find_map(|link| {
         let other = if link.a.device == device.id {
             &link.b
@@ -84,24 +86,23 @@ fn picking(network: &Network, device: &Device) -> String {
 const NAMED_UP_TO: usize = 32;
 
 /// The word a line to type names `device` by, so the line finds it again:
-/// its name, where `find_at` takes that name back to this very device,
-/// every character of it draws as itself and as no other, it's short
-/// enough to sit on one row, and it isn't read as an option; otherwise
-/// its id. A name two devices share in any case, one spelling another
-/// device's id or address, one opening with a hyphen or with a space at
-/// an end, or one holding a character `drawn` doesn't take, each falls
-/// back, so a line handed on reaches this device and no other. The id
-/// rather than an address, since `find_at` takes an id first and an id
-/// never moves, where a leased address can be another device's by the
-/// time a kept line runs; an address only where the id is another
-/// device's too, as two eero nodes eero gave no id share one, and there
-/// the name only where that id is this device's alone, since `find`
-/// taking the name to that id says nothing of which of them it reached.
+/// its name, where `find_at` takes that name back to this very device
+/// (itself, not one bearing its id), it reads as no handle, every
+/// character of it draws as itself, it's short enough to sit on one row,
+/// and it isn't read as an option; otherwise its id. A name two devices
+/// share in any case, one spelling an id or address in any case, one
+/// opening with a hyphen or with a space at an end, or one holding a
+/// character `drawn` doesn't take, each falls back, so a line handed on
+/// reaches this device and no other. The id rather than an address,
+/// since `find_at` takes an id first and an id never moves, where a
+/// leased address can be another device's by the time a kept line runs;
+/// an address only where the id is another device's too, as two eero
+/// nodes eero gave no id share one.
 #[must_use]
 pub fn naming(network: &Network, device: &Device) -> String {
     let name = device.name.as_str();
-    let finds = find(network, name).is_ok_and(|found| found.id == device.id);
-    if finds && alone(network, device) && typable(name) {
+    let finds = find(network, name).is_ok_and(|found| std::ptr::eq(found, device));
+    if finds && !handle(name) && !spells_one(network, name) && typable(name) {
         name.to_owned()
     } else {
         identifying(network, device)
@@ -118,6 +119,38 @@ fn identifying(network: &Network, device: &Device) -> String {
     } else {
         picking(network, device)
     }
+}
+
+/// Whether `word` reads as a handle rather than a name: an IP address, a
+/// hardware address bare, or an id net gives by one (`mac:`, `eero:`),
+/// in any case. `find_at` takes no device by such a name, so one that
+/// calls itself an absent device's handle isn't reached by the line the
+/// absent device's page handed on.
+fn handle(word: &str) -> bool {
+    let opens = |start: &str| {
+        word.get(..start.len())
+            .is_some_and(|said| said.eq_ignore_ascii_case(start))
+    };
+    let pairs: Vec<&str> = word.split(':').collect();
+    word.parse::<std::net::IpAddr>().is_ok()
+        || opens("mac:")
+        || opens("eero:")
+        || (pairs.len() == 6
+            && pairs
+                .iter()
+                .all(|pair| pair.len() == 2 && pair.chars().all(|c| c.is_ascii_hexdigit())))
+}
+
+/// Whether `name` spells, in any case, a device's id or address or an
+/// off device's id, which `find_at` matches as written: typed again in
+/// the other case it would reach that one.
+fn spells_one(network: &Network, name: &str) -> bool {
+    let spells = |word: &String| word.eq_ignore_ascii_case(name);
+    network
+        .devices
+        .iter()
+        .any(|device| spells(&device.id) || device.addresses.iter().any(spells))
+        || network.offline.iter().any(|off| spells(&off.id))
 }
 
 /// Whether no other device bears `device`'s id.
@@ -143,29 +176,36 @@ fn typable(name: &str) -> bool {
         && !name.ends_with(' ')
 }
 
-/// Whether a character of a name draws as itself and as no other: a
-/// printable ASCII one, a Latin letter with its accent drawn on it (the
-/// Latin-1 and Extended-A letters but the dotless i, the IJ ligatures,
-/// kra, 'n and long s, which pass for i, ij, k, 'n and f), or a CJK ideograph, kana or Hangul
+/// Whether a character of a name draws as itself: a printable ASCII
+/// one, a Latin letter with its accent drawn on it (the Latin-1 and
+/// Extended-A letters but those that pass for others: the dotless i,
+/// the IJ and OE ligatures, kra, 'n and long s, for i, ij, oe, k, 'n and
+/// f; the capital D with stroke, for the eth; and d, L, l and t with a
+/// caron drawn as an apostrophe), or a CJK ideograph, kana or Hangul
 /// syllable. Anything else names the device by its id: a control, a
 /// mark, joiner or blank of no width, a private or unassigned character,
 /// a blank letter that draws as a space (braille's empty pattern, the
 /// Hangul fillers), and a letter or sign that draws as a Latin one
 /// (Cyrillic and Greek o, the Kelvin sign, a right quote for an
-/// apostrophe), so a word typed again off the page finds the device it
-/// was read beside, and a device can't pass for another by one letter.
-/// A list of what is taken rather than of what is refused, since no
-/// table of look-alikes ends.
+/// apostrophe, a fullwidth form), so a word typed again off the page
+/// finds the device it was read beside. A list of what is taken rather
+/// than of what is refused, since no table of look-alikes ends; it
+/// narrows them rather than ending them, as a few kana and ideographs
+/// pass for each other (カ and 力), and a font may draw I as l.
 fn drawn(c: char) -> bool {
     matches!(
         c,
         ' '..='~'
             | '\u{c0}'..='\u{d6}'
             | '\u{d8}'..='\u{f6}'
-            | '\u{f8}'..='\u{130}'
+            | '\u{f8}'..='\u{10e}'
+            | '\u{111}'..='\u{130}'
             | '\u{134}'..='\u{137}'
-            | '\u{139}'..='\u{148}'
-            | '\u{14a}'..='\u{17e}'
+            | '\u{139}'..='\u{13c}'
+            | '\u{13f}'..='\u{148}'
+            | '\u{14a}'..='\u{151}'
+            | '\u{154}'..='\u{164}'
+            | '\u{166}'..='\u{17e}'
             | '\u{3041}'..='\u{3096}'
             | '\u{30a1}'..='\u{30fa}'
             | '\u{30fc}'
@@ -187,8 +227,9 @@ pub fn find<'a>(network: &'a Network, word: &str) -> Result<&'a Device, Failure>
 /// eero gives two phones the same one, and then the word is refused with
 /// where each one is and its id, offering the first one's id to choose
 /// by, as `naming` names a device whose name another shares. An id two
-/// bear, as eero nodes eero gave none share one, is refused the same
-/// way rather than taken to the first of them. One off
+/// bear, as eero nodes eero gave none share one, or an IP address two
+/// hold, is refused the same way rather than taken to the first of them;
+/// a word that reads as a handle is never taken as a name. One off
 /// the network is refused as off, since when as of `now`: by its id or
 /// a hardware address before any name of a device on, as eero's finder
 /// does, so a device on whose name spells an off one's address isn't
@@ -221,6 +262,17 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
         }
         [] => {}
     }
+    let holding: Vec<&Device> = devices
+        .iter()
+        .filter(|device| device.addresses.iter().any(|address| address == word))
+        .collect();
+    if holding.len() > 1 {
+        let said = format!(
+            "{} devices have the address {word}",
+            count(holding.len() as u64)
+        );
+        return Err(several(network, &holding, said).try_this("net devices"));
+    }
     if let Some(device) = devices.iter().find(at) {
         return Ok(device);
     }
@@ -234,9 +286,11 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
     if let Some(off) = offline::refusal(network, now, addressed) {
         return Err(off);
     }
+    // A handle no device holds now is no name, so a device calling itself
+    // an absent one's isn't reached by the line kept for that one.
     let sharing: Vec<&Device> = devices
         .iter()
-        .filter(|device| device.name.eq_ignore_ascii_case(word))
+        .filter(|device| !handle(word) && device.name.eq_ignore_ascii_case(word))
         .collect();
     match sharing.as_slice() {
         [device] => return Ok(device),
@@ -254,8 +308,11 @@ pub fn find_at<'a>(network: &'a Network, word: &str, now: u64) -> Result<&'a Dev
     }
     // Each name once, so a name several share is still offered for a
     // word it starts with, as `nearest` offers a start held by one alone.
+    // A handle-shaped name is no name, and offering it would name its
+    // device by asking this again.
     let mut names: Vec<String> = Vec::new();
-    for name in devices.iter().map(|device| device.name.to_lowercase()) {
+    let unhandled = devices.iter().filter(|device| !handle(&device.name));
+    for name in unhandled.map(|device| device.name.to_lowercase()) {
         if !names.contains(&name) {
             names.push(name);
         }

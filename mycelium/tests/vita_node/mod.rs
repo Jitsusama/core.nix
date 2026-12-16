@@ -2,7 +2,7 @@
 //! a node does, each kind with the records a test gives it.
 
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::net::UnixListener;
+use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -20,21 +20,25 @@ pub fn stand_in(path: &Path, held: Held) -> Arc<Mutex<Vec<Value>>> {
     let asked = Arc::new(Mutex::new(Vec::new()));
     let heard = asked.clone();
     std::thread::spawn(move || {
-        for stream in listener.incoming() {
-            let Ok(stream) = stream else { return };
-            let mut writing = stream.try_clone().expect("the socket clones");
-            for line in BufReader::new(stream).lines() {
-                let Ok(line) = line else { break };
-                let ask: Value = serde_json::from_str(&line).expect("a line of JSON is asked");
-                let answer = answered(&held, &ask);
-                heard.lock().expect("what was asked").push(ask);
-                if writeln!(writing, "{answer}").is_err() {
-                    break;
-                }
-            }
+        for stream in listener.incoming().map_while(Result::ok) {
+            served(stream, &held, &heard);
         }
     });
     asked
+}
+
+/// Answers each line asked on `stream` as a node holding `held` does,
+/// until whoever asks hangs up, keeping in `heard` each line asked.
+fn served(stream: UnixStream, held: &Held, heard: &Mutex<Vec<Value>>) {
+    let mut writing = stream.try_clone().expect("the socket clones");
+    for line in BufReader::new(stream).lines().map_while(Result::ok) {
+        let ask: Value = serde_json::from_str(&line).expect("a line of JSON is asked");
+        let answer = answered(held, &ask);
+        heard.lock().expect("what was asked").push(ask);
+        if writeln!(writing, "{answer}").is_err() {
+            return;
+        }
+    }
 }
 
 /// What a node holding `held` answers `ask`.
