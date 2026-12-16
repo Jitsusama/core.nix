@@ -846,8 +846,8 @@ reader.
   provider's program, and asking it for that hold
 - `terminal/`: one run of a command at a terminal of its own, how it
   ended and all it showed there, that `helped.rs`,
-  `receptors_listed.rs`, `refused.rs`, `sprouted_drawn.rs` and
-  `tabled.rs` share
+  `hyphae_listed.rs`, `receptors_listed.rs`, `refused.rs`,
+  `sprouted_drawn.rs` and `tabled.rs` share
 - `timed/`: one read of a holder's window that waits no longer than a
   patience and is made again, for what is left of it, where it was
   interrupted, that `windowed.rs`, `held.rs` and `gone.rs` share
