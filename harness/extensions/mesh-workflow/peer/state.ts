@@ -25,6 +25,7 @@ import { everyRealmsDir } from "../../../lib/internal/paths.ts";
 import { withQuestLock } from "../../../lib/internal/quest/io.ts";
 import { startAgainFor } from "../../../lib/internal/reload/start-again.ts";
 import { sandboxName } from "../../../lib/internal/sandbox/sandbox.ts";
+import { createAskings } from "../../../lib/internal/session/askings.ts";
 import { carriedEnvironment } from "../../../lib/internal/session/carried-environment.ts";
 import {
 	forgetUntrusted,
@@ -349,6 +350,7 @@ export function createState(
 	// What this session raised for the person, heard when it settles.
 	const settleWatch = waiting ? watchSettling(waiting) : undefined;
 	const wanting = new Map<WantKind, Want>();
+	const askings = createAskings();
 	const unlanded: Landing[] = [];
 	const undone: SessionEvent[] = [];
 	const unproposed: string[] = [];
@@ -675,6 +677,7 @@ export function createState(
 		waiting,
 		settleWatch,
 		wanting,
+		askings,
 		unlanded,
 		undone,
 		unproposed,

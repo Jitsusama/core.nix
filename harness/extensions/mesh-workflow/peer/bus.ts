@@ -250,6 +250,7 @@ export function onBus(m: MeshState, f: Handing) {
 
 	if (m.pi.events) {
 		onWants(m.pi.events, (event) => {
+			m.askings.heard(event);
 			if (event.said === null) {
 				m.wanting.delete(event.kind);
 				m.peer?.settle(event.kind);

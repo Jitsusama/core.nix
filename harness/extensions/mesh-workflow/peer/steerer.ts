@@ -21,6 +21,7 @@ import {
 	askWithdrawn,
 	WITHDRAW,
 } from "../../../lib/internal/session/approvals.ts";
+import type { Earlier } from "../../../lib/internal/session/askings.ts";
 import { userTextOf } from "../../../lib/internal/session/driven.ts";
 import { isMoveTarget } from "../../../lib/internal/session/move.ts";
 import type { RestartAsk } from "../../../lib/internal/session/park.ts";
@@ -56,6 +57,7 @@ import {
 	answerLookSteered,
 	answerSteered,
 	createSteering,
+	EARLIER_ENTRY,
 	LOOK_GONE,
 	markAnswer,
 	steerDelivery,
@@ -254,14 +256,30 @@ export function createSteerer(m: MeshState) {
 	 * read under the frame their talk comes under, so whatever asks
 	 * whose line it is knows it for theirs.
 	 */
-	const talkedInAnswer = (one: Steer, words: string, idle: boolean) => {
+	const talkedInAnswer = (
+		one: Steer,
+		words: string,
+		idle: boolean,
+		to?: Earlier,
+	) => {
 		const talk = { text: words, from: one.from, now: one.now };
-		m.pausing.talked(one.at, one.from);
+		// Words to an asking that gave way to another, or to none, answer
+		// nothing the session asks now: they are leave for nothing, and
+		// lift no pause of the person's.
+		if (to === undefined || to.asking === "again") {
+			m.pausing.talked(one.at, one.from);
+		}
 		const at = steerWrittenAt(one);
 		m.pi.events?.emit(PERSON_TALKED, {
 			intoRun: !idle,
 			...(at === undefined ? {} : { at }),
+			...(to === undefined ? {} : { earlier: to }),
 		});
+		// Counted: which of the three it was, and for which asking.
+		if (to !== undefined) {
+			const { want, raised } = one;
+			m.pi.appendEntry(EARLIER_ENTRY, { ...to, want, raised });
+		}
 		const busy = steerDelivery(talk, idle) === "steer";
 		steered(
 			steerText({ ...one, ...talk, act: undefined }, { busy }),
@@ -369,8 +387,12 @@ export function createSteerer(m: MeshState) {
 		if (one.look === undefined) {
 			// Their own words to an ask that offers no answer are a line of
 			// theirs to the session, which no open ask is there to take.
-			return answerSteered(one, sessionKeyOf(at), tell, (words) =>
-				talkedInAnswer(one, words, at.isIdle?.() ?? true),
+			return answerSteered(
+				one,
+				sessionKeyOf(at),
+				tell,
+				(words, to) => talkedInAnswer(one, words, at.isIdle?.() ?? true, to),
+				(want, raised) => m.askings.of(want, raised),
 			);
 		}
 		if (!(m.paths.looks && m.peer)) {

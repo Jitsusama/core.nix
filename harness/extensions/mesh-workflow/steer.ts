@@ -16,6 +16,7 @@ import { type FSWatcher, watch } from "node:fs";
 import { withSession } from "../../lib/core/session/index.ts";
 import { automatedHeader } from "../../lib/internal/automated.ts";
 import { coalescing } from "../../lib/internal/process/single-flight.ts";
+import type { Earlier } from "../../lib/internal/session/askings.ts";
 import { LINE } from "../../lib/internal/session/line-ask.ts";
 import { answerWant, SEEN } from "../../lib/internal/session/wants.ts";
 import {
@@ -265,6 +266,9 @@ export function steerText(steer: Steer, into: SteeredInto): string {
 export const ANSWER_GONE =
 	"An answer from outside this window came for a question it no longer asks, so nothing was answered.";
 
+/** The log entry that says words of the person's came for an asking that gave way. */
+export const EARLIER_ENTRY = "mesh-words-to-earlier-asking";
+
 /**
  * Give an `answer` steer to the open ask its want names, in `session`,
  * since a watcher's callback may run outside the session it serves.
@@ -273,20 +277,31 @@ export const ANSWER_GONE =
  * leaves them to be handed on (`lib/internal/session/line-ask.ts`):
  * the person's own go to `line`, which hands them to the session as
  * a line of theirs, and anyone else's are taken by nothing.
+ *
+ * Their own words to an asking of a question or a block that gave way
+ * before they arrived are handed to `line` too, with what `earlier`
+ * says became of that asking, so they are never lost: the session
+ * asked again or asked something else, and words written to what it
+ * asked before are still theirs to it (askings.ts). A pick, and
+ * anyone else's words, are taken by nothing as before.
  */
 export function answerSteered(
 	steer: Steer,
 	session: string | undefined,
 	tell: (text: string) => void,
-	line?: (words: string) => void,
+	line?: (words: string, to?: Earlier) => void,
+	earlier?: (want: string, raised: number | undefined) => Earlier | undefined,
 ): boolean {
 	const { want, given, raised } = steer;
 	const took =
 		want !== undefined &&
 		given !== undefined &&
 		withSession(session, () => answerWant(want, given, undefined, raised));
-	const words = took === LINE && line ? ownWordsIn(steer) : undefined;
-	if (words !== undefined) line?.(words);
+	const own = line ? ownWordsIn(steer) : undefined;
+	const gaveWay = took === false && own !== undefined && want !== undefined;
+	const to = gaveWay ? earlier?.(want, raised) : undefined;
+	const words = took === LINE || to !== undefined ? own : undefined;
+	if (words !== undefined) line?.(words, to);
 	const taken = took === true || words !== undefined;
 	if (!taken) tell(ANSWER_GONE);
 	return taken;
