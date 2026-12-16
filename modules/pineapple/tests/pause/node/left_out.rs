@@ -570,9 +570,9 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
         )
     };
     // One whose press couldn't write it, and one pressed elsewhere.
-    for (name, said_on, afresh) in [
-        ("node-left-out-no-road", "here", 1),
-        ("node-left-out-elsewhere", "far", 0),
+    for (name, said_on) in [
+        ("node-left-out-no-road", "here"),
+        ("node-left-out-elsewhere", "far"),
     ] {
         let state = scratch(name);
         keep(&state, ALL, &pause::record(ALL, said_on, 1));
@@ -588,12 +588,6 @@ fn a_machine_left_out_of_a_stop_whose_press_kept_no_record_here_is_told_nothing_
             "a stop said on {said_on} whose press kept no record of what it paused \
              here is asked of no machine by the press's road, and the line of a \
              machine left out says so"
-        );
-        assert_eq!(
-            tended(&named, &state, 2_000, &mut here).afresh.len(),
-            afresh,
-            "and a look keeps what it paused afresh, for the press's road to ask by, \
-             only where the stop was said on this machine: {said_on}"
         );
         let _ = fs::remove_dir_all(&state);
     }

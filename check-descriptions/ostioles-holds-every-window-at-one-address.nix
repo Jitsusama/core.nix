@@ -10,7 +10,8 @@
   that says more than is taken is read no further, names it follows no longer keep no window out
   however many there are and a place is free only once its thread has ended, a name laid over
   and over is said to the journal once, a folder that can't be watched is said so for each reason
-  it can't be and watched anew once it can be, it answers on the socket systemd hands it, and it
+  it can't be and watched anew once it can be, it answers on the socket systemd hands it, it
+  tells the journal once that it is ready, before its first answer and as health reads it, and it
   answers the examples the page of what an ostiole answers keeps of it as they read; and a show
   of a cell asked of it goes to a window already on the cell, else to the one touched last, or to
   the one named, is said back as that window answered or refused it, is refused at once where its
