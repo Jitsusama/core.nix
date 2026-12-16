@@ -13,6 +13,7 @@
 use std::fs;
 use std::io;
 use std::sync::atomic::Ordering;
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use notify::event::{Flag, MetadataKind, ModifyKind};
@@ -376,5 +377,70 @@ fn with_no_watch_standing_each_reading_lists_the_folder() {
         store.presence_listings() - listed,
         2,
         "each reading lists the folder while none watches it"
+    );
+}
+
+/// The title `store` reads of `session` at a scan of its presence
+/// folder made at `now`.
+fn title_at(store: &Folders, now: Instant, session: &str) -> Option<String> {
+    let records = store.presence_records_at(now);
+    let mut read = records.read.iter().map(|(body, _)| body);
+    let body = read.find(|body| body["session"] == session)?;
+    Some(body.get("title")?.as_str()?.to_owned())
+}
+
+// A pin: scans run beside each other, the node's one thread never
+// waiting on another's, and what an older one read of a file never
+// stands over what a newer one kept of it. The older is held, the
+// file moves and is read beside it, and a scan after both, told of
+// another file alone, holds the newer word.
+#[test]
+fn what_an_older_scan_read_never_stands_over_what_a_newer_one_kept() {
+    let (dir, store) = store();
+    let presence = dir.path().join("mesh/presence");
+    // A watch that stands, told here of each change as a watcher
+    // tells it.
+    let _watch = store.reading.watch();
+    let told = |session: &str| {
+        let path = presence.join(format!("{session}.json"));
+        let event = Event::new(EventKind::Any).add_path(path);
+        moves(&store.reading, &presence, &Ok(event));
+    };
+    let wrote = |title: &str| {
+        let said = json!({"session": "s-moving", "title": title});
+        write_over(&presence, "s-moving", &said);
+        told("s-moving");
+    };
+    let now = Instant::now();
+    let read = || title_at(&store, now, "s-moving");
+    wrote("first");
+    assert_eq!(read().as_deref(), Some("first"), "the first reading");
+    wrote("older");
+    let (begun, begins) = mpsc::channel();
+    let (open, opens) = mpsc::channel();
+    *store.scan_gate.lock().expect("the gate") = Some((begun, opens));
+    let held = std::thread::spawn({
+        let store = store.clone();
+        move || title_at(&store, now, "s-moving")
+    });
+    begins.recv_timeout(WITHIN).expect("the older scan is held");
+    wrote("newer");
+    assert_eq!(
+        read().as_deref(),
+        Some("newer"),
+        "a scan beside the held one reads what moved since"
+    );
+    open.send(()).expect("the held scan goes on");
+    assert_eq!(
+        held.join().expect("the held scan ends").as_deref(),
+        Some("newer"),
+        "the older scan answers what stands kept"
+    );
+    write_over(&presence, "s-beside", &far("s-beside"));
+    told("s-beside");
+    assert_eq!(
+        read().as_deref(),
+        Some("newer"),
+        "and a scan after both, told of another file alone, holds the newer word"
     );
 }

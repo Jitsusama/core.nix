@@ -10,4 +10,5 @@ Each file is a module of `../../folders.rs`'s tests:
   folder is listed whole once its watch failed, overflowed, told of
   the folder itself or named nothing, and a minute after its last
   listing, which finds a file nothing named: the log says the first
-  such file and the tenth, each with how many.
+  such file and the tenth, each with how many. What an older scan
+  read of a file never stands over what a newer one kept of it.
