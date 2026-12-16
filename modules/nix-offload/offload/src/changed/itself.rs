@@ -606,16 +606,18 @@ mod tests {
     }
 
     #[test]
-    fn a_run_with_no_turn_is_told_of_no_pipe_whatever_its_starter_was() {
+    fn a_run_with_no_turn_is_told_of_no_pipe() {
+        // That a starter's own pipe never reaches the run is `shell()`'s,
+        // held by `a_run_here_gets_a_builders_shell_rather_than_its_callers`
+        // (tests/there.rs); this holds only that none is named here.
         let folder = tempfile::tempdir().unwrap();
         let mut command = Command::new(SHELL);
-        untold(&mut command);
         let turn = told(&mut command, folder.path(), Vec::new());
         assert_eq!(turn.named(), None, "a pipe for a turn nobody holds");
-        let taken_off = command
+        let named = command
             .get_envs()
-            .any(|(name, value)| name == back::NAMED && value.is_none());
-        assert!(taken_off, "the variable reaches a run nobody watches");
+            .any(|(name, value)| name == back::NAMED && value.is_some());
+        assert!(!named, "a run nobody watches was told of a pipe");
     }
 
     #[test]
