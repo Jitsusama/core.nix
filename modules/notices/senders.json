@@ -1,7 +1,7 @@
 {
   "answering": ["battery", "calendar", "camera", "pi", "recorder", "tokens"],
   "stopping": ["battery", "disk guard"],
-  "unsaid": ["calendar"],
+  "unsaid": ["calendar", "tuple"],
   "senders": {
     "slack": { "program": "slack", "hue": "person", "name": "Slack" },
     "tuple": { "glyph": "call", "hue": "person", "name": "Tuple" },

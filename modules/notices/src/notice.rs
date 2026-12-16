@@ -4,7 +4,7 @@
 //! record (Y2YBTS, 2026-11-11: "cards and rows come off one record"), so
 //! its fields keep the names the shell's history gave them.
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Map, Value, json};
 
 /// The shell's own programs whose notices For You lists as what they ask,
@@ -54,6 +54,13 @@ pub enum Kind {
     Important,
     /// Somebody, or the machine, is stuck until he answers or acts.
     Needs,
+}
+
+/// A kind as it was kept, or none for a word this build doesn't know,
+/// as one a later build wrote: that notice then says no kind, where
+/// failing to read it would set the whole history aside.
+fn known<'de, D: Deserializer<'de>>(kept: D) -> Result<Option<Kind>, D::Error> {
+    Ok(serde_json::from_value(Value::deserialize(kept)?).ok())
 }
 
 /// One of the actions its sender offers, by the key the sender hears it
@@ -140,7 +147,7 @@ pub struct Notice {
     /// shell's own that For You lists as what they ask, and for a
     /// sender's the daemon can't tell the kind of: the shell places
     /// those itself.
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none", deserialize_with = "known")]
     pub notice_kind: Option<Kind>,
 
     pub read: bool,
@@ -403,6 +410,13 @@ mod tests {
         let kept: Notice = serde_json::from_str(r#"{"id": 3}"#).expect("it reads");
         assert_eq!(kept.notice_kind, None);
         assert!(of(None).get("noticeKind").is_none(), "a kind was made up");
+        // So does one kept with a word this build doesn't know, as a
+        // later build may write: failing on it would lose the history.
+        for later in [r#""pressing""#, "7", "null"] {
+            let kept = format!(r#"{{"id": 3, "noticeKind": {later}, "read": true}}"#);
+            let kept: Notice = serde_json::from_str(&kept).expect("it reads");
+            assert_eq!((kept.notice_kind, kept.read), (None, true), "{later}");
+        }
         // The kinds stand in the order of how much each asks of him.
         assert!(Kind::NoReaction < Kind::Interest && Kind::Interest < Kind::Important);
         assert!(Kind::Important < Kind::Needs && None < Some(Kind::NoReaction));
@@ -667,6 +681,7 @@ mod tests {
             chimes: true,
             followed: true,
             stands_for: Some(5),
+            notice_kind: Some(Kind::NoReaction),
             ..Notice::default()
         };
         let text = serde_json::to_string(&notice).expect("it's written");

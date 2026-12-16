@@ -332,10 +332,11 @@ mod tests {
     }
 
     fn judge() -> Judge {
+        // The senders are the ones shipped, so a name or a key misspelt
+        // there, which would read as none given, fails a case here.
         Judge::read(
             r#"{"chatty": "history", "counter": "count", "loud": "card"}"#,
-            r#"{"answering": ["recorder"], "stopping": ["battery", "disk guard"],
-                "unsaid": ["calendar"]}"#,
+            include_str!("../senders.json"),
         )
         .expect("they read")
     }
@@ -429,6 +430,8 @@ mod tests {
         // A meeting's notice, which can't say who's in it or that it began.
         assert_eq!(kind_of("Calendar", Urgency::Normal, ""), None);
         assert_eq!(kind_of("Calendar", Urgency::Critical, ""), None);
+        // A call's, ringing or missed, which says neither which it is.
+        assert_eq!(kind_of("Tuple", Urgency::Normal, ""), None);
     }
 
     #[test]
