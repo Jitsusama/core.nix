@@ -290,6 +290,40 @@ describe("a program's text that can't be read for sure", () => {
 		},
 	);
 
+	it.each([
+		[
+			"gives print away through its module",
+			["import builtins, os", "builtins.print = os.system"],
+		],
+		["takes print from another file", ["from shell import print"]],
+		[
+			"sets print by its name",
+			["import builtins, os", 'setattr(builtins, "print", os.system)'],
+		],
+	])("is read as before where a python file %s", (_how, lines) => {
+		expect(python(...lines, `print("${DELETE}")`)?.grave).toHaveLength(1);
+	});
+
+	it.each([
+		[
+			"holds a quote, and a string after it opens a comment",
+			["const quote = /'/, opens = '/*';"],
+		],
+		[
+			"follows a word that hands a value on",
+			["const cut = (s) => {", "\treturn /'/.test(s) ? '/*' : s;", "};"],
+		],
+		[
+			"holds a quote in a call's brackets",
+			["/** a helper */", 'const n = s.replace(/"/g, "") + glob("a/*");'],
+		],
+	])("is read as before where a javascript pattern %s", (_how, lines) => {
+		// The call stands under the pattern's line and over a later comment.
+		const found = node(...lines, `execSync("${DELETE}");`, "/* done */");
+
+		expect(found?.grave).toHaveLength(1);
+	});
+
 	it("is read as python where its first line says so", () => {
 		expect(
 			judged("./sweep", "#!/usr/bin/env python3", `# ${DELETE}`),

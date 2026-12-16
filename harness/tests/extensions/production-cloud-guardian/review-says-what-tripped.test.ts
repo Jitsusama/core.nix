@@ -41,6 +41,17 @@ const WRITES_OUT = [
 	"",
 ].join("\n");
 writeFileSync(join(folder, "gen.py"), WRITES_OUT);
+// Shell files that run it: what it prints may go on from inside them.
+writeFileSync(join(folder, "pipes.sh"), "#!/bin/bash\npython3 gen.py | sh\n");
+writeFileSync(
+	join(folder, "takes.sh"),
+	'#!/bin/bash\nset -e\nout=$(python3 gen.py)\neval "$out"\n',
+);
+writeFileSync(
+	join(folder, "writes.sh"),
+	"python3 gen.py > run.sh && sh run.sh\n",
+);
+writeFileSync(join(folder, "calls.sh"), "python3 gen.py\n");
 /** A program that runs the call, on its third line. */
 const RUNS = ["import os", "", `os.system("${DISABLE}")`, ""].join("\n");
 writeFileSync(join(folder, "rotate.py"), RUNS);
@@ -153,6 +164,12 @@ describe("a program that only writes out words naming a grave call", () => {
 		["adds what it prints to a file", "python3 gen.py >> run.sh"],
 		["writes its errors to a file", "python3 gen.py 2> run.sh"],
 		["writes both streams to a file", "python3 gen.py &> run.sh"],
+		["runs it beside a shell that reads it", "coproc python3 gen.py; sh <&p"],
+		["runs a shell file that pipes what it prints", "bash pipes.sh"],
+		["runs that file by its own name", "./pipes.sh"],
+		["runs a shell file that takes what it prints", "bash takes.sh"],
+		["runs a shell file that writes what it prints", "sh writes.sh"],
+		["runs it through a shell file, as before", "bash calls.sh"],
 	])("is held where the command %s", (_how, command) => {
 		expect(guardian.parse(command, here)?.grave).toHaveLength(1);
 	});
