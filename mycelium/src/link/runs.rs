@@ -1,5 +1,6 @@
 //! Runs across a link. A run the other end asks of this machine is
-//! handed to this machine's own node, pinned to this machine, and what it
+//! handed to this machine's own node, pinned to this machine by the end
+//! that hands it on but for a worker's that names another, and what it
 //! says is sent back a piece at a time, no faster than the asker takes
 //! it; a refusal names this machine, since the asker would otherwise read
 //! it as its own node's.
@@ -21,7 +22,6 @@ use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 
 use crate::lend::{Hands, Lent};
-use crate::placement::Need;
 use crate::run::fed::{self, Feed};
 use crate::wire::{Ran, Reply, Request, Response, Run};
 
@@ -116,7 +116,7 @@ impl Fed {
 }
 
 /// Hands a run the other end asks of `here` to this machine's node at
-/// `node`, pinned to this machine, and sends what it says to `back` as
+/// `node`, as its end placed it, and sends what it says to `back` as
 /// `ask`'s, a piece of output only once `window` lets it, until it ends or
 /// `stop` is dropped, which hangs up on the node and so stops it. A
 /// refusal names `here`, since the asker reads it as its own node's
@@ -127,12 +127,11 @@ impl Fed {
 /// it as naming no command, is said to be one.
 pub(super) async fn run(
     (node, here): (PathBuf, String),
-    mut run: Run,
+    run: Run,
     (ask, back): (u64, mpsc::UnboundedSender<RunSaid>),
     (window, fed): (Arc<Semaphore>, Option<mpsc::Receiver<Feed>>),
     mut stop: oneshot::Receiver<()>,
 ) {
-    run.work.needs.push(Need::Machine(here.clone()));
     let running = async {
         let (reading, mut writing) = tokio::net::UnixStream::connect(&node)
             .await

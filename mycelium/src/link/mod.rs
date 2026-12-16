@@ -4210,6 +4210,7 @@ impl<S: Store> End<S> {
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
+            Frame::Run { ask, run } if self.lent() => self.run_for_its_worker(ask, run),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -4345,8 +4346,10 @@ impl<S: Store> End<S> {
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
             // A sibling room's run is judged as it's answered
             // ([`Self::run_for_a_sibling`]), by the word of the end
-            // that made this machine.
-            Frame::Run { .. } if self.asks_as_a_sibling() => None,
+            // that made this machine, and one a worker this machine
+            // dialled asks is handed to its node strictly fenced
+            // ([`Self::run_for_its_worker`]).
+            Frame::Run { .. } if self.asks_as_a_sibling() || self.lent() => None,
             Frame::Run { ask, .. } => Some(self.run_refused(*ask)),
             Frame::Follow { talks } => Some(self.follow_refused(talks)),
             // Only a home node tells of another machine's session, so a
