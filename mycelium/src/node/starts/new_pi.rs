@@ -47,8 +47,10 @@ pub fn opens_a_new_pi(command: &[String]) -> bool {
 
 /// Whether `word` sets a variable a harness's held spawn gives a new pi,
 /// each named: a fenced sandbox and the mark that keeps it, its first
-/// text where that reads as a prompt, and the quest it loads and the
-/// token naming its first words, each a plain word. Anything else, such
+/// text where that reads as a prompt, the quest it loads and the
+/// token naming its first words, each a plain word, and that it draws
+/// no screen of its own, which only has it hand its session to its
+/// realm's host and tend it from its hold. Anything else, such
 /// as `PATH` or `NODE_OPTIONS`, could load code into pi or point it at
 /// a session, and no sandbox at all is never told.
 fn set_for_a_new_pi(word: &str) -> bool {
@@ -61,6 +63,7 @@ fn set_for_a_new_pi(word: &str) -> bool {
     match word.split_once('=') {
         Some(("PI_SANDBOX", value)) => matches!(value, "fence" | "strict"),
         Some(("PI_FENCE_DECLARED", value)) => value == "1",
+        Some(("PI_SCREEN", value)) => value == "none",
         Some(("QUEST_WORKFLOW_FIRST_TEXT", value)) => crate::sprout::reads_as_a_prompt(value),
         Some(("QUEST_WORKFLOW_AUTOLOAD_ID" | "QUEST_WORKFLOW_FIRST_WORDS", value)) => plain(value),
         _ => false,

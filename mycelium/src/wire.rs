@@ -736,6 +736,10 @@ pub enum Request {
         /// The session it serves.
         session: String,
     },
+    /// A tender's word that it tends a session a pi host here holds,
+    /// from the hold it runs in, kept while the connection stays open
+    /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
+    Tends(Tends),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -2266,6 +2270,8 @@ pub enum Response {
     Joined,
     /// The spawner said, registered for its session.
     Spawned,
+    /// The session is tended until its tender hangs up.
+    Tends,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),

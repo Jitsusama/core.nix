@@ -113,6 +113,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `"Present"` | `"Present"`, then held open while its process runs |
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
+| `{"Tends": {"session"}}` | `"Tends"`, then held open while the tender runs, from a program in the hold that tends the session (A Session's Tender) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
@@ -1881,8 +1882,10 @@ of the holder named, join as before. A session
 that runs among others in one pi host, whose presence says `hosted`
 (`host`, the host's own key, and `conversation`, the id that outlives
 the host's restarts), says its `host` and `conversation` too, and is
-never `held`: its process is the host's, which many share, so the
-host's holder is none of its own. A part of `hosted` it can't read is
+`held` by no process of its own: its process is the host's, which
+many share, so the host's holder is none of its own. It says `held`
+only where a hold here joins it by its command or tends it (A
+Session's Tender). A part of `hosted` it can't read is
 left out, as is all of it where the presence names as its `machine`
 the machine that reads it (A Link). Its `attach` is
 `mycelium --realm REALM attach --host HOST

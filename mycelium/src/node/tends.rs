@@ -1,49 +1,233 @@
 //! Which hold here tends which session a pi host here holds, as each
-//! session's tender says its own. Yet to be written: what the cases
-//! below name stands here in name alone, so they build and fail for
-//! want of it.
+//! session's tender says its own ([`crate::wire::Request::Tends`]): a
+//! session a host runs with no screen of pi's is in no hold by its
+//! own process, since its host is, so the light program left in the
+//! hold the node started it in says which session it tends, on a
+//! connection it keeps. While that connection stands and a presence
+//! here names the session hosted, the hold holds the session, as a
+//! hold that joins one does ([`crate::mesh::joined_by`]).
+//!
+//! The hold is never said: the node reads it of the process at the
+//! connection's other end, as the kernel names it and its forebears.
+//! The word names and no more. It ends nothing, starts nothing and
+//! grants nothing, and what a hold's end does to the session it
+//! tends is its tender's to do.
+//!
+//! The node keeps what tenders said only while it runs, and only
+//! while each connection stands, so a tender says its word again to
+//! a node that started again.
 
-use crate::wire::Tends;
+use std::sync::{Mutex, MutexGuard, PoisonError};
+
+use serde_json::Value;
+use tokio::io::BufReader;
+
+use super::{Shared, worker, write};
+use crate::store::{Presence, Store};
+use crate::wire::{Reply, Response, Tends};
+use crate::{hold, mesh};
+
+/// How much of a session's name a refusal says back, in bytes: a
+/// session's id whole, and no more of a longer plain word, so no
+/// refusal is as long as the name.
+const SAID_MOST: usize = 36;
+
+/// One tender's word that stands, by the key its connection was given.
+#[derive(Debug, Clone)]
+struct Tend {
+    key: u64,
+    hold: String,
+    session: String,
+}
+
+/// The words that stand, and the key the next is given.
+#[derive(Debug, Default)]
+struct Kept {
+    tends: Vec<Tend>,
+    next: u64,
+}
+
+/// Which hold tends which session now, one session a hold and one
+/// hold a session, so no more stand than this machine has holds.
+#[derive(Debug, Default)]
+pub(super) struct Standing(Mutex<Kept>);
+
+impl Standing {
+    fn kept(&self) -> MutexGuard<'_, Kept> {
+        // A panic while it is held leaves the words as they stood
+        // before the change that panicked.
+        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Keeps that `hold` tends `session`, answering the key its
+    /// connection lets it go by. A later word of the same hold takes
+    /// the place of its earlier one, whichever session that named.
+    ///
+    /// # Errors
+    ///
+    /// The other hold, where one tends `session` already.
+    pub(super) fn tend(&self, hold: &str, session: &str) -> Result<u64, String> {
+        let mut kept = self.kept();
+        let others = |one: &&Tend| one.session == session && one.hold != hold;
+        if let Some(other) = kept.tends.iter().find(others) {
+            return Err(other.hold.clone());
+        }
+        kept.tends.retain(|one| one.hold != hold);
+        let key = kept.next;
+        kept.next += 1;
+        kept.tends.push(Tend {
+            key,
+            hold: hold.to_owned(),
+            session: session.to_owned(),
+        });
+        Ok(key)
+    }
+
+    /// Lets go of the word keyed `key`, whose connection closed. One
+    /// a later word of its hold took the place of is gone already.
+    pub(super) fn leaves(&self, key: u64) {
+        self.kept().tends.retain(|one| one.key != key);
+    }
+
+    /// What of `held` tends `presence`'s session: the hold whose
+    /// tender's word names it and stands, where the presence is this
+    /// machine's and says a pi host holds its session. A word of a
+    /// session no such presence names holds nothing.
+    pub(super) fn tended_by<'held>(
+        &self,
+        presence: &Presence,
+        held: &'held [hold::Held],
+    ) -> Option<&'held hold::Held> {
+        let hosted = presence.body.get("hosted").is_some_and(Value::is_object);
+        if presence.elsewhere.is_some() || !hosted {
+            return None;
+        }
+        let kept = self.kept();
+        let tend = (kept.tends.iter()).find(|one| one.session == presence.session)?;
+        held.iter().find(|one| one.id == tend.hold)
+    }
+}
+
+/// Why `here` takes no word of a session named so.
+fn unnamed(here: &str) -> String {
+    let most = Tends::SESSION_MOST;
+    format!(
+        "{here} tends no session named so: a session is named in 1 to {most} bytes of letters, \
+         digits, `.`, `_` and `-`. Say the id its presence names it by."
+    )
+}
+
+/// Why `here` names no hold for `session`: `why` the node finds none
+/// its tender runs in.
+fn unheld(here: &str, session: &str, why: &str) -> String {
+    let session = said(session);
+    format!("{here} names no hold for {session}: {why}. Say it from a process a hold here runs.")
+}
+
+/// Why `here` names `hold` for no session it tends: `own`, a session
+/// of its own, runs in it.
+fn holds_its_own(here: &str, hold: &str, own: &str) -> String {
+    let own = said(own);
+    format!(
+        "{here} names {hold} for no session but {own}, which runs in it: a hold that runs a \
+         session tends no other. Say it from a hold that runs none."
+    )
+}
+
+/// Why `here` names no second hold for `session`: `other` tends it.
+fn tended_already(here: &str, session: &str, other: &str) -> String {
+    let session = said(session);
+    format!(
+        "{here} keeps {session} tended from {other}, whose tender still stands. End that hold \
+         first: `mycelium holds {other} end`."
+    )
+}
+
+/// `session` as a refusal says it back: its first [`SAID_MOST`] bytes.
+fn said(session: &str) -> &str {
+    let cut = (0..=session.len().min(SAID_MOST)).rev();
+    let end = cut.into_iter().find(|at| session.is_char_boundary(*at));
+    &session[..end.unwrap_or(0)]
+}
 
 /// What a tender is refused where the node reads no process at the
 /// other end of its connection.
 const UNTOLD: &str = "its node can't tell which process says it tends it";
 
-/// Which hold tends which session now.
-#[derive(Debug, Default)]
-pub(super) struct Standing;
-
-impl Standing {
-    /// Keeps that `hold` tends `session`, answering the key its
-    /// connection lets it go by.
-    pub(super) fn tend(&self, _hold: &str, _session: &str) -> Result<u64, String> {
-        todo!()
+impl<S: Store> Shared<S> {
+    /// What of `held` holds `presence`'s session here: its own hold,
+    /// one that joins it ([`super::held_here::hold_of`]), or one that
+    /// tends it ([`Standing::tended_by`]).
+    pub(super) fn hold_of<'held>(
+        &self,
+        presence: &Presence,
+        held: &'held [hold::Held],
+    ) -> Option<&'held hold::Held> {
+        super::held_here::hold_of(presence, held).or_else(|| self.tends.tended_by(presence, held))
     }
 
-    /// Lets go of the word keyed `key`, whose connection closed.
-    pub(super) fn leaves(&self, _key: u64) {
-        todo!()
+    /// Keeps the word that the process at the other end tends
+    /// `session`, from the one hold here it runs in, answering the
+    /// key its connection lets it go by.
+    async fn tended(&self, session: &str) -> Result<u64, String> {
+        let here = self.machine.as_str();
+        if !Tends::names_one(session) {
+            return Err(unnamed(here));
+        }
+        let Some(pid) = self.client else {
+            return Err(unheld(here, session, UNTOLD));
+        };
+        let client = (pid, self.client_started);
+        let (held, processes) = (self.held.clone(), self.processes.clone());
+        // Read off the node's serving thread, as a sprout's asker is.
+        let read = move || worker::asker_record(&held, client, &processes);
+        let record = match tokio::task::spawn_blocking(read).await {
+            Ok(read) => read.map_err(|why| unheld(here, session, &why))?,
+            Err(_) => return Err(unheld(here, session, UNTOLD)),
+        };
+        let its = std::slice::from_ref(&record);
+        let presences = self.store.presences();
+        let runs_there = |one: &&Presence| mesh::held_by(one, its).is_some();
+        if let Some(own) = presences.iter().find(runs_there) {
+            return Err(holds_its_own(here, &record.id, &own.session));
+        }
+        (self.tends.tend(&record.id, session))
+            .map_err(|other| tended_already(here, session, &other))
     }
 }
 
-/// Why `here` takes no word of a session named so.
-fn unnamed(_here: &str) -> String {
-    todo!()
-}
-
-/// Why `here` names no hold for `session`.
-fn unheld(_here: &str, _session: &str, _why: &str) -> String {
-    todo!()
-}
-
-/// Why `here` names `hold` for no session it tends.
-fn holds_its_own(_here: &str, _hold: &str, _own: &str) -> String {
-    todo!()
-}
-
-/// Why `here` names no second hold for `session`.
-fn tended_already(_here: &str, _session: &str, _other: &str) -> String {
-    todo!()
+/// Keeps a tender's word that it tends a session a pi host here
+/// holds, until the tender hangs up, judging the sessions again as
+/// it comes and as it goes. The hold is the one the process at the
+/// other end runs in, read once as the word comes: a tender that
+/// left its hold since is found at no later read, and its word goes
+/// with its connection.
+pub(super) async fn be_tending<S: Store>(
+    shared: &Shared<S>,
+    word: Tends,
+    lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
+    mut writing: tokio::net::unix::OwnedWriteHalf,
+) {
+    let key = match shared.tended(&word.session).await {
+        Ok(key) => key,
+        Err(refused) => {
+            // A tender that hung up already hears nothing either way.
+            let _ = write(&mut writing, &Reply::Err(refused)).await;
+            return;
+        }
+    };
+    shared.judge_sessions_apart();
+    if write(&mut writing, &Reply::Ok(Response::Tends))
+        .await
+        .is_ok()
+    {
+        // A tender says nothing more on it; its hanging up is its
+        // word's end. What it says anyway is read as bytes and
+        // dropped, as a join's is.
+        let _ = tokio::io::copy(&mut lines.into_inner(), &mut tokio::io::sink()).await;
+    }
+    shared.tends.leaves(key);
+    shared.judge_sessions_apart();
 }
 
 #[cfg(test)]
