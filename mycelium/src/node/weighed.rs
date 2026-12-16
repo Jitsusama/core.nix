@@ -297,6 +297,22 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// A stand-in for the tests that name it: the change that
+    /// carries a quest's sessions together gives it its body.
+    pub(super) fn let_each_first(&self, _asks: Vec<Ask>, _first: &mut Owing) -> Result<(), String> {
+        todo!("a quest's sessions are judged together")
+    }
+
+    /// A stand-in for the tests that name it: the change that
+    /// carries a quest's sessions together gives it its body.
+    pub(in crate::node) fn takes_them_all(
+        &self,
+        _to: &str,
+        _counted: (usize, &str),
+    ) -> Result<(), String> {
+        todo!("a quest's sessions are counted together")
+    }
+
     /// Asks the room a carry goes to what its first judging left
     /// owing (`first`), with no lock held, and keeps its yes there
     /// for the judging that follows; answers whether anything was

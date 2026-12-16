@@ -39,6 +39,7 @@ mod ordered;
 mod own_failed;
 pub(super) mod paced;
 mod stopped;
+pub(super) mod together;
 mod told;
 mod whys;
 
