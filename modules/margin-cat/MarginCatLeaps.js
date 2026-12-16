@@ -12,6 +12,7 @@
 .import "MarginCatHops.js" as Hops
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
+.import "MarginCatRests.js" as Rests
 .import "MarginCatRounds.js" as Rounds
 .import "MarginCatTrots.js" as Trots
 
@@ -118,14 +119,17 @@ function waits(to, faces) {
     };
     let left = WAITS.most;
     if (!sat(to.now.puppy)) {
-        Mail.halts(to, "follows", {});
-        still(WAITS.stands - 2 * Mail.HELD.halts);
+        const stands = Rests.spread(to, WAITS.stands, 0);
+        Rests.halts(to, "follows", {});
+        still(stands - 2 * Mail.HELD.halts);
         Mail.show(to, Mail.HELD.eases, "follows", seated(to, "downs", faces));
         Mail.show(to, WAITS.each, "follows", seated(to, "sits", faces));
-        left -= WAITS.stands + Mail.HELD.eases + WAITS.each;
+        left -= stands + Mail.HELD.eases + WAITS.each;
     }
-    for (; left > 0; left -= WAITS.wags + 2 * Mail.HELD.halts) {
-        still(WAITS.wags);
+    for (let nth = 1; left > 0; nth += 1) {
+        const wags = Rests.spread(to, WAITS.wags, nth);
+        left -= wags + 2 * Mail.HELD.halts;
+        still(wags);
         Mail.show(to, Mail.HELD.halts, "follows", seated(to, "wags", faces));
         Mail.show(to, Mail.HELD.halts, "follows", seated(to, "sits", faces));
     }
@@ -198,8 +202,8 @@ function hop(to, leg, bears) {
     const stood = (count, pose, where) => Rounds.held(to, count,
         { pose, x: where.x, y: where.up, facing: -1, jaws: air.jaws[pose === air.lands
             ? "lands" : "gathers"] });
-    const squat = far.springs ? SQUATS.springs
-        : leg.hops === "backs" ? SQUATS.backs : Mail.HELD.squats;
+    const squat = Rests.spread(to, far.springs ? SQUATS.springs
+        : leg.hops === "backs" ? SQUATS.backs : Mail.HELD.squats, 2);
     const flown = Array.from({ length: frames }, (_, nth) => {
         const name = part(time(nth + 0.5));
         const now = drawn[name];
@@ -211,7 +215,7 @@ function hop(to, leg, bears) {
     const settles = far.falls ? [Rounds.held(to, Rounds.AIRS.settles,
         { pose: air.settles, x: on.x, y: on.up, facing: -1 })] : [];
     return [stood(squat, air.gathers, off)].concat(flown,
-        [stood(Rounds.AIRS.lands, air.lands, on)], settles);
+        [stood(Rests.spread(to, Rounds.AIRS.lands, 1), air.lands, on)], settles);
 }
 
 // How many frames more a script's steps from `from` on must wait to
