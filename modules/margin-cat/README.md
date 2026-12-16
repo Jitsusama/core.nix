@@ -427,6 +427,15 @@ gone and the puppy's following begins from her next seat, even where
 that seat is where her last was; a swipe let go back where it began is
 no move, and the puppy goes on from the drawing it was held on.
 
+A jump of several workspaces at once, to one by its number or to a
+session picked in the launcher, was taken as a move of one. niri slides
+past all between in the one spring (its `monitor.rs`), so the workspace
+she left goes that many times as far in the same while: on a jump of
+three she and what rode off went a third as fast as her window, which
+left them behind it on the glass. The screen says how many now (`way`,
+the count down, under nought up), and she, her toys, the puppy and the
+mail go as far (`moves()`'s `lift`, `leftBy()`).
+
 Two workspaces down by two presses, the second before the first slide
 was done, dropped what was riding off where the slide had it, and put
 the ledge back on the glass to ride off a second time. niri's spring is
