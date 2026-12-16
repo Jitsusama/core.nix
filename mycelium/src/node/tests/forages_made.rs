@@ -1,7 +1,8 @@
 //! The cells a node makes for its forages, asked for again and
-//! again. The forages' keeper asks at each word a session says, and
-//! each thing the cells are made of, moved alone after they were
-//! made, shows in the cells asked for next.
+//! again. The forages' keeper asks at each word a session says, so
+//! the cells made stand while nothing they are made of moved, and
+//! each thing they are made of, moved alone after they were made,
+//! shows in the cells asked for next.
 
 use super::said_held::holds;
 use super::told_lost::started;
@@ -52,6 +53,35 @@ fn second_says(
     store.start_here("s-2", body, true);
     skiff.read_sessions();
     cells(skiff)
+}
+
+// The keeper asks at every word a session says, and nearly every
+// such word is one no cell is made of.
+#[tokio::test]
+async fn the_cells_are_the_ones_made_before_while_nothing_they_are_made_of_moved() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let store = Memory::default();
+    let skiff = judged(dir.path(), &store);
+    let asked = || forage_cells(&skiff.lock(), &skiff.machine, &skiff.starts);
+    let (first, again) = (asked(), asked());
+    assert_eq!(first.len(), 3, "a cell for each session");
+    assert_eq!(
+        again.as_ptr(),
+        first.as_ptr(),
+        "asked for twice with nothing moved, they are the very cells made the first time"
+    );
+    let mut body = says("s-2", "OAR002", 7002);
+    body["step"] = json!("reading");
+    body["usage"] = json!({"turns": {"today": 3}});
+    body["at"] = json!("2026-12-16T13:00:05Z");
+    store.start_here("s-2", body, true);
+    skiff.read_sessions();
+    let after = asked();
+    assert_eq!(
+        after.as_ptr(),
+        first.as_ptr(),
+        "a session said words no cell is made of, so they are those cells still"
+    );
 }
 
 #[tokio::test]

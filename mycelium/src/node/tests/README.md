@@ -2051,11 +2051,12 @@ areas sharing one would hide one from a reader:
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
 - `forages_made.rs`: the cells a node makes for its forages, asked
-  for again and again. Each thing they are made of, moved alone
-  after they were made, shows in the cells asked for next: a
-  session's joins, where it split from and into, its orchestrator,
-  its quest, whether it lives, whether it holds a subject, and the
-  book's word of who started its hold.
+  for again and again. They are the very cells made before while
+  nothing they are made of moved. Each thing they are made of,
+  moved alone after they were made, shows in the cells asked for
+  next: a session's joins, where it split from and into, its
+  orchestrator, its quest, whether it lives, whether it holds a
+  subject, and the book's word of who started its hold.
 - `program.rs`: a line a program of this machine says that is no
   session. A worker's node says it under its own name, each `-` of
   the machine an `_`, with the program's label under `program`,
