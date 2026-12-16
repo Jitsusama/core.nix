@@ -1,11 +1,39 @@
 //! A receptor's line in the cells ([`said`]): how it stands, what it
 //! brought in, and what its node counted of the cells it reads for.
+//! And the receptors' rows ([`rows`]), as the cells draw them under
+//! their heading and as `mycelium receptors list` prints them
+//! ([`receptors`]).
 
 use std::fmt::Write as _;
 
-use super::Cell;
+use super::{Cell, Is, Mycelium};
 use crate::receptor::fed::Fed;
-use crate::swarm::unmarked;
+use crate::swarm::{FAINT, GAP, Look, drawn_width, padded, unmarked};
+
+/// A row for each of `receptors`: two cells in, its name, padded to
+/// the widest of them, then how it stands.
+pub(super) fn rows(receptors: &[&Cell], look: &Look) -> Vec<String> {
+    let names = receptors.iter().map(|cell| unmarked(&cell.name));
+    let width = names
+        .map(|name| drawn_width(&name))
+        .max()
+        .unwrap_or_default();
+    let row = |receptor: &&Cell| {
+        let name = padded(&unmarked(&receptor.name), width);
+        format!("  {name}{GAP}{}", look.paint(FAINT, &said(receptor)))
+    };
+    receptors.iter().map(row).collect()
+}
+
+/// The row of each receptor among `mycelium`'s cells, as
+/// [`super::cells`] draws them under their heading, and nothing else
+/// of it: none where no receptor says how it stands.
+#[must_use]
+pub fn receptors(mycelium: &Mycelium, look: &Look) -> Vec<String> {
+    let receptors = mycelium.cells.iter();
+    let receptors: Vec<&Cell> = receptors.filter(|cell| cell.is == Is::Receptor).collect();
+    rows(&receptors, look)
+}
 
 /// How a receptor stands, and what it brought in today, as its line in
 /// the cells says it, on one line: then how many units cells want of

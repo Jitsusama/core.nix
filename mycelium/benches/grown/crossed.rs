@@ -6,7 +6,12 @@
 //! a network between the machines would carry, counted by the nodes
 //! themselves, and of what the person's node sent, how much it only
 //! passed from one worker to another: what a link between the two
-//! workers would take off the person's own line.
+//! workers would take off the person's own line. A node says each
+//! link's bytes by the machine at its other end too, so what a worker
+//! sent the person's node is read apart from what it sent the workers
+//! it links itself. A link says nothing until it has kept its first
+//! tally, so one silent at the first read is counted from its
+//! beginning, not the hold's, and how many were is said.
 
 use std::collections::BTreeMap;
 use std::io;
@@ -18,7 +23,7 @@ use std::time::Instant;
 use serde::Deserialize;
 
 use crate::bounds::Measure;
-use crate::home::{Home, figure, mb, to_f64};
+use crate::home::{Home, MACHINE, figure, mb, to_f64};
 
 /// How many nodes are asked at once for what they sent.
 const READERS: usize = 16;
@@ -48,6 +53,20 @@ struct Said {
     between: Count,
 }
 
+/// One link of a node, as `mycelium health` says it.
+#[derive(Deserialize)]
+struct Link {
+    /// The machine at its other end.
+    machine: String,
+    /// Whether it stands: `up` where it does.
+    #[serde(default)]
+    state: String,
+    /// What it has sent since it began: said only while it is up and
+    /// has kept a tally.
+    #[serde(default)]
+    sent: Option<Count>,
+}
+
 /// The line `mycelium health` prints, read no further than what was
 /// sent and whether the node answered.
 #[derive(Deserialize)]
@@ -55,6 +74,9 @@ struct Health {
     /// What went over the node's links.
     #[serde(default)]
     sent: Said,
+    /// Each link the node has.
+    #[serde(default)]
+    links: Vec<Link>,
     /// Said, as false, only where the node did not answer and the
     /// line is made of what was last kept.
     #[serde(default)]
@@ -68,6 +90,11 @@ struct Sent {
     whole: u64,
     /// What of it went from one worker to another, in bytes.
     between: u64,
+    /// What of it went over a link to the person's node, in bytes:
+    /// none of what the person's node itself sent.
+    home: u64,
+    /// How many links that stood had said nothing of what they sent.
+    silent: usize,
     /// Each kind of frame's bytes.
     kinds: BTreeMap<String, u64>,
 }
@@ -93,6 +120,18 @@ impl Sent {
         Ok(Self {
             whole: health.sent.bytes,
             between: health.sent.between.bytes,
+            home: health
+                .links
+                .iter()
+                .filter(|link| link.machine == MACHINE)
+                .filter_map(|link| link.sent.as_ref())
+                .map(|sent| sent.bytes)
+                .sum(),
+            silent: health
+                .links
+                .iter()
+                .filter(|link| link.state == "up" && link.sent.is_none())
+                .count(),
             kinds: health
                 .sent
                 .kinds
@@ -106,6 +145,8 @@ impl Sent {
     fn and(mut self, other: &Self) -> Self {
         self.whole += other.whole;
         self.between += other.between;
+        self.home += other.home;
+        self.silent += other.silent;
         for (kind, bytes) in &other.kinds {
             *self.kinds.entry(kind.clone()).or_default() += bytes;
         }
@@ -114,11 +155,14 @@ impl Sent {
 
     /// What went since `before` was read. A link that ended between
     /// the two reads counts anew from nothing, so what it sent before
-    /// it ended is lost to this, never counted twice.
+    /// it ended is lost to this, never counted twice; one silent at
+    /// `before` is counted from its beginning.
     fn since(&self, before: &Self) -> Self {
         Self {
             whole: self.whole.saturating_sub(before.whole),
             between: self.between.saturating_sub(before.between),
+            home: self.home.saturating_sub(before.home),
+            silent: before.silent,
             kinds: self
                 .kinds
                 .iter()
@@ -198,8 +242,10 @@ pub fn read(person: &Home, workers: &[&Home], mycelium: &Path) -> Crossed {
 
 /// What crossed the links between the read `before` and the read
 /// `after`, by the second: what the person's node sent and how much
-/// of it was one worker's for another, what the workers sent, and
-/// the two together as the line between them would carry it.
+/// of it was one worker's for another, what the workers sent, what
+/// the person's own line carried both ways (what its node sent and
+/// what each worker sent over its link to it), and, where the workers
+/// sent each other anything, that apart.
 pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measure> {
     let seconds = after.at.duration_since(before.at).as_secs_f64().max(1.0);
     let up = after.workers.since(&before.workers);
@@ -247,13 +293,41 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
         measures.push(
             Measure::said(
                 "links",
-                "over every link, both ways, a second",
-                megabits(down.whole + up.whole) / seconds,
-                "Mbit/s",
+                "the person's own line carried, both ways, a second",
+                kilobytes(down.whole + up.home) / seconds,
+                "kB/s",
             )
-            .noted("what the person's own line carries where every worker is elsewhere"),
+            .noted(
+                "what its node sent and what each worker sent over its link to it, \
+                 were every worker elsewhere",
+            ),
         );
     }
+    let between = up.whole.saturating_sub(up.home);
+    if between > 0 {
+        measures.push(
+            Measure::said(
+                "links",
+                "the workers sent each other, a second, all summed",
+                kilobytes(between) / seconds,
+                "kB/s",
+            )
+            .noted("over the links between workers: none of it on the person's line"),
+        );
+    }
+    let silent = up.silent + down.as_ref().map_or(0, |down| down.silent);
+    measures.push(
+        Measure::said(
+            "links",
+            "links that had said nothing of what they sent as the hold began",
+            to_f64(silent),
+            "",
+        )
+        .noted(
+            "each is counted from its own beginning, so over a short hold the lines \
+             above say too much",
+        ),
+    );
     let unread = usize::from(down.is_none()) + failed;
     let mut unread = Measure::said(
         "links",
@@ -272,11 +346,6 @@ pub fn measures(before: &Crossed, after: &Crossed, machines: usize) -> Vec<Measu
 /// exactly up to four terabytes.
 fn kilobytes(bytes: u64) -> f64 {
     figure(bytes / 1000)
-}
-
-/// `bytes` in megabits of a million.
-fn megabits(bytes: u64) -> f64 {
-    mb(bytes) * 8.0
 }
 
 /// `part` of `whole`, in hundredths, each read in whole kilobytes,

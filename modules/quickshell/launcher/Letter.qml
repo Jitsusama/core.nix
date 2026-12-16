@@ -106,16 +106,25 @@ Item {
     // line its source begins at a time: the whole, then the most whole
     // words that stand in `most` lines with an ellipsis after them
     // (Reading.js's mostFitting, which asks few of them). It says
-    // whether it cut to the pile that gave it its words (`cuts`).
+    // whether it cut to the pile that gave it its words (`cuts`). The
+    // last lines its source says it keeps (`says.keeps`) are never cut:
+    // the words over them are, as the line saying he answered this ask
+    // before stays under whatever is left of what led to it.
     function fit() {
         // Read from what it says and not from the properties above, which
         // may not have followed a change of it yet when this runs.
         const hung = says?.hung ?? [];
         const parted = says?.apart ?? [];
+        const source = whole.split("\n");
+        const keeps = Math.min(source.length, Math.max(0, Number(says?.keeps ?? 0)));
+        const tail = source.slice(source.length - keeps);
         const laid = text => {
             let from = 0;
             let over = 0;
-            return text.split("\n").map((said, at) => {
+            const all = text.split("\n");
+            return all.map((said, row) => {
+                // A kept line is its source's, wherever the cut over it left it.
+                const at = row >= all.length - keeps ? source.length - (all.length - row) : row;
                 probe.hung = hung[at] === true;
                 probe.text = "";
                 probe.text = said;
@@ -128,8 +137,9 @@ Item {
         };
         const taken = text => laid(text).reduce((sum, line) => sum + line.lines, 0);
         wholeLines = told ? taken(whole) : 0;
-        const parts = whole.split(" ");
-        const cutTo = count => Reading.cutAt(parts, count, "\u2026");
+        const parts = source.slice(0, source.length - keeps).join("\n").split(" ");
+        const cutTo = count => [Reading.cutAt(parts, count, "\u2026")].concat(tail)
+            .filter(line => line !== "").join("\n");
         shown = !told || wholeLines <= most ? whole
             : cutTo(Reading.mostFitting(parts.length - 1, count => taken(cutTo(count)) <= most));
         begun = told ? laid(shown) : [];

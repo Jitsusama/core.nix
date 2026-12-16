@@ -49,7 +49,7 @@ async function nodeSaying(more: object) {
 /** The seat of a session whose node says `more` of its start. */
 async function seatSaid(more: object) {
 	await nodeSaying(more);
-	return seatOf(session());
+	return seatOf(session(), "call-1");
 }
 
 /** They asked the start themselves, as a node says it. */
@@ -110,7 +110,7 @@ describe("a session asking a start", () => {
 		vi.stubEnv("PI_SANDBOX", "strict");
 		await nodeSaying(A_STARTERS);
 
-		const seat = await seatOf(session(TYPED_IN));
+		const seat = await seatOf(session(TYPED_IN), "call-1");
 
 		expect(seat).not.toHaveProperty("behind");
 	});
@@ -118,7 +118,7 @@ describe("a session asking a start", () => {
 	it("says it from the same session where it does not run strict", async () => {
 		await nodeSaying(A_STARTERS);
 
-		const seat = await seatOf(session(TYPED_IN));
+		const seat = await seatOf(session(TYPED_IN), "call-1");
 
 		expect(seat).toMatchObject({ behind: true });
 	});
@@ -127,10 +127,11 @@ describe("a session asking a start", () => {
 		vi.stubEnv("PI_SANDBOX", "strict");
 		const heard = await nodeSaying(THEIRS);
 
-		const seat = await seatOf(session());
+		const seat = await seatOf(session(), "call-1");
 
 		expect(heard.connections).toHaveLength(0);
-		expect(seat).toEqual({ worker: true, strict: true });
+		expect(seat).toMatchObject({ worker: true, strict: true });
+		expect(seat).not.toHaveProperty("behind");
 	});
 
 	it("says it from a session whose commands run in the fence", async () => {

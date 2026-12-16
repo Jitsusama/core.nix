@@ -334,8 +334,34 @@ export function roomLeft(said: SaidLoad | undefined, at: number): number {
 	if (said === undefined || said.now.hour !== hourOf(at)) {
 		return MOST_UNASKED_AN_HOUR;
 	}
-	if (said.now.byOthers > MOST_RUNS_FOR_OTHERS_AN_HOUR) return 0;
-	return Math.max(0, MOST_UNASKED_AN_HOUR - unasked(said.now));
+	return roomIn(said.now);
+}
+
+/** The room an hour that took `load` has left (see {@link roomLeft}). */
+function roomIn(load: Load): number {
+	if (load.byOthers > MOST_RUNS_FOR_OTHERS_AN_HOUR) return 0;
+	return Math.max(0, MOST_UNASKED_AN_HOUR - unasked(load));
+}
+
+/**
+ * Whether `next` tells a reader of a cell's presence something it acts
+ * on that `said`, the load the presence last carried, does not: its
+ * first word of a load, an hour that turned, room that ran out or came
+ * back, or a bar passed or come back within.
+ *
+ * A count that only moved tells nobody anything, and saying it costs
+ * every session on the machine: on 16 December a cell at rest laid its
+ * whole presence again for each message it heard, 87 of 225 records at
+ * rest on one machine inside 65 seconds, and every pi there parsed each
+ * again, which was by then most of what a pi at rest cost. The running
+ * count stays with the cell and in its log.
+ */
+export function tellsAnew(said: SaidLoad | undefined, next: SaidLoad): boolean {
+	if (said === undefined || said.now.hour !== next.now.hour) return true;
+	return (
+		(roomIn(said.now) === 0) !== (roomIn(next.now) === 0) ||
+		overBar(said.now).join() !== overBar(next.now).join()
+	);
 }
 
 /** Whether a value read from a presence is what a cell says of its load. */

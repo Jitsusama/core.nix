@@ -36,6 +36,7 @@ use crate::session::{self, Session};
 use crate::shut;
 use crate::starts_stopped::Stood;
 use crate::talks::Talk;
+use crate::turns::{self, Weighing};
 use crate::wants;
 
 /// Something a source said.
@@ -188,6 +189,51 @@ impl Heard {
             self,
             Self::Sessions(_) | Self::Windows(_) | Self::Workspaces(_) | Self::Screens(_)
         )
+    }
+
+    /// The source it came from, as the minute's line counts it
+    /// (turns.rs). Word that no file landed is a watch beginning or
+    /// ending (watching.rs's `follow`), told apart from a file. Either
+    /// is said to have moved where spend-watch's heartbeat is found gone
+    /// silent, or back, as it is taken: reading the files weighs that
+    /// too (`read_all`), and the first to weigh it takes the move.
+    pub fn name(&self) -> &'static str {
+        match self {
+            Self::Sessions(_) => "sessions",
+            Self::SessionsStand(_) => "sessions-stand",
+            Self::Jobs(_) => "jobs",
+            Self::Landings(_) => "landings",
+            Self::Quests(_) => "quests",
+            Self::Talks(_) => "talks",
+            Self::Teams(_) => "teams",
+            Self::Networks(_) => "networks",
+            Self::Carries(_) => "carries",
+            Self::CarriesStand(_) => "carries-stand",
+            Self::Measured(_) => "measured",
+            Self::ToDos(_) => "to-dos",
+            Self::Windows(_) => "windows",
+            Self::Workspaces(_) => "workspaces",
+            Self::Screens(_) => "screens",
+            Self::Files(landed) if landed.is_empty() => "watches",
+            Self::Files(_) => "files",
+            Self::Sharing(_) => "sharing",
+            Self::PutOff => "put-off",
+            Self::Forget(_) => "forget",
+            Self::JoinShut(..) => "join-shut",
+            Self::Joined(_) => "joined",
+            Self::Read(..) => "read",
+            Self::Opened(..) => "opened",
+            Self::KeepPlaces(_) => "keep-places",
+            Self::FedBack(_) => "fed-back",
+            Self::Inboxes(_) => "inboxes",
+            Self::PutOffWant(..) => "put-off-want",
+            Self::KeptAnswer(..) => "kept-answer",
+            Self::WantGiven(..) => "want-given",
+            Self::StartsMoved => "starts-moved",
+            Self::Starts(_) => "starts",
+            Self::StartsUnheard => "starts-unheard",
+            Self::Asked => "asked",
+        }
     }
 
     /// Whose doing it is, for the floor between makings (floor.rs). The
@@ -366,6 +412,9 @@ impl Inputs {
     /// Takes everything said at `at` (now, and the wall's milliseconds)
     /// into the inputs, saying whether the rows are to be made again, and
     /// the most any of it lifts of the floor between makings (floor.rs).
+    /// What it found is kept for the loop to count (turns.rs): each thing
+    /// heard and whether it moved, by which fields a session said did,
+    /// which files landed, and what moved with nothing heard of it.
     fn heard_all(
         &mut self,
         said: Vec<Heard>,
@@ -378,35 +427,56 @@ impl Inputs {
         // is weighed below.
         let mut moved = false;
         let mut lift = Lift::None;
+        let mut found = Weighing::default();
         for one in said {
-            let (places, whose) = (one.moves_places(), one.whose());
+            let (places, whose, name) = (one.moves_places(), one.whose(), one.name());
+            match &one {
+                Heard::Sessions(answer) => {
+                    let fields = turns::differing(&self.sessions, answer);
+                    found.fields.extend(fields);
+                }
+                Heard::Files(landed) => {
+                    let names = landed.iter().filter_map(|path| path.file_name());
+                    let names = names.map(|name| turns::spelt(&name.to_string_lossy()));
+                    found.files.extend(names);
+                }
+                _ => {}
+            }
             // A session's answer is stamped by the clock the rides are weighed by.
             let heard = match one {
                 Heard::Sessions(answer) => self.hear_sessions(&answer, paths, ms),
                 Heard::SessionsStand(stood) => self.sessions_stand(&stood, ms),
                 other => self.hear(other, paths),
             };
-            lift = lift.max(whose.lifts(heard));
+            if whose.lifts(heard) > lift {
+                (lift, found.lifted) = (whose.lifts(heard), Some(name));
+            }
             // Only windows that moved are waited on to be still, or every
             // session said again would make the rows once they were.
             if places && heard {
                 still.moved(now);
             }
             moved |= heard;
+            found.heard.push((name, heard));
         }
         // A watch that stopped says nothing as it does: its heartbeat
         // going silent is found at each wake, on the wait's own clock,
         // which a sleep stops as it stops the watch.
-        moved |= self.spend_watch.show(&mut self.spend, now);
+        let mut came = |by: &'static str, came: bool| {
+            found.came.extend(came.then_some(by));
+            came
+        };
+        moved |= came("spend-watch", self.spend_watch.show(&mut self.spend, now));
         // Only what was heard changes what a place is made from: windows
         // gone still and a time come due, weighed below, change none of it.
         if moved {
             self.stamp(ms);
         }
-        moved |= self.keep_when_still(still, paths, now);
+        moved |= came("still", self.keep_when_still(still, paths, now));
         // The wait's clock stops in a sleep, but the sessions said again
         // on waking weigh the wall's.
-        moved |= self.came_due(ms);
+        moved |= came("due", self.came_due(ms));
+        self.weighing = found;
         if moved {
             // What the sessions ask is kept before the rows are made of
             // it, so a making serves what stands while one is unheard.
@@ -441,7 +511,10 @@ impl Inputs {
     /// whose session came back without it, and an answer the node took
     /// for the session that ended is owed again.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
-        let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
+        // One whose presence says it ended asks nothing as a session
+        // that runs, whatever standing the record still says.
+        let running = self.sessions.records().map(|(_, one)| Session(one));
+        let live = session::in_order(running.filter(|one| ended_at(*one).is_none()), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
@@ -503,6 +576,15 @@ impl Inputs {
             })
             .map(|(address, _)| address.clone())
             .collect();
+        // A session that said it ended took back what its last word
+        // names no more, where no session heard says a newer one.
+        let heard_now =
+            |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
+        for (address, word) in last_words(&self.sessions, &heard_now) {
+            for line in self.kept_wants.taken_back(&address, &word) {
+                eprintln!("{line}");
+            }
+        }
         let stands = |address: &str| {
             if let Some(parked) = holding.get(address) {
                 return wants::kept::Heard::Holding { parked: *parked };
@@ -524,6 +606,7 @@ impl Inputs {
             .into_iter()
             .filter_map(|address| {
                 let said = saying.remove(&address)?;
+                self.kept_wants.said_by(&address, &said);
                 Some((address, said))
             })
             .collect();
@@ -537,7 +620,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                self.kept_wants.answered(address, answer, *now);
+                if self.kept_wants.answered(address, answer, *now)
+                    && let Some(line) = self.kept_wants.beside_stands(address)
+                {
+                    eprintln!("{line}");
+                }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {
@@ -987,6 +1074,76 @@ pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
     Some(read)
 }
 
+/// When the session of a record said it ended, where its presence
+/// says so (`ended`, a time): its last word, which the node lists
+/// for a while after (mycelium's src/node/worker).
+fn ended_at(one: Session) -> Option<i64> {
+    clock::ms_of(one.presence()?.get("ended")?)
+}
+
+/// Whether the session of a record says its end was chosen
+/// (`endChosen`): by his keys, a close or its own end of its work,
+/// which the harness says at no other end. One beginning again,
+/// carried or signalled says it ended too, and asks on once it is
+/// back, so its word takes nothing back.
+fn end_chosen(one: Session) -> bool {
+    let chose = one
+        .presence()
+        .and_then(|presence| presence.get("endChosen"));
+    chose == Some(&Value::Bool(true))
+}
+
+/// The newest last word of a chosen end (`end_chosen`) under each
+/// address no session heard now goes by (`heard_now`), by that
+/// address: which session said it, when it said it ended,
+/// and each thing it asks him still by then, its kind and its start:
+/// its presence's `wants`, everything in `wanting`, whoever that is
+/// for, and each ask it names as held for a wake (`heldAsks`, by the
+/// want's id, its kind and start), which a session started again
+/// raises anew. Naming more only keeps more.
+fn last_words(
+    sessions: &Held,
+    heard_now: &dyn Fn(&str) -> bool,
+) -> HashMap<String, wants::kept::LastWord> {
+    let mut words: HashMap<String, wants::kept::LastWord> = HashMap::new();
+    for (key, one) in sessions.records() {
+        let one = Session(one);
+        let address = capitals(one.address());
+        let (Some(ended), Some(presence)) = (ended_at(one), one.presence()) else {
+            continue;
+        };
+        if !end_chosen(one) {
+            continue;
+        }
+        let older = words
+            .get(&address)
+            .is_some_and(|word| word.ended_ms >= ended);
+        if address.is_empty() || heard_now(&address) || older {
+            continue;
+        }
+        let first = presence.get("wants").into_iter();
+        let beside = presence.get("wanting").and_then(Value::as_array);
+        let asked = first
+            .chain(beside.into_iter().flatten())
+            .filter_map(|wants| {
+                let since = clock::ms_of(&wants["since"])?;
+                Some((wants["kind"].as_str().unwrap_or("").to_owned(), since))
+            });
+        let held = presence.get("heldAsks").and_then(Value::as_array);
+        let held = held.into_iter().flatten().filter_map(|name| {
+            let (kind, since) = name["want"].as_str()?.split_once('@')?;
+            Some((kind.to_owned(), clock::ms_of(&Value::from(since))?))
+        });
+        let word = wants::kept::LastWord {
+            session: key.to_owned(),
+            ended_ms: ended,
+            still: asked.chain(held).collect(),
+        };
+        let _ = words.insert(address, word);
+    }
+    words
+}
+
 /// Holds `now` in place of what `held` was, saying whether it reads
 /// otherwise.
 fn took<T: PartialEq>(held: &mut T, now: T) -> bool {
@@ -1268,6 +1425,64 @@ pub(crate) mod tests {
         );
     }
 
+    // The hourly line never said which source asked for a making, so
+    // each weighing keeps what it found for the minute's (turns.rs).
+    #[test]
+    fn a_weighing_keeps_what_it_heard_and_what_of_it_moved() {
+        let paths = paths_in(&std::env::temp_dir().join("agents-weighing-kept"));
+        let mut inputs = Inputs::default();
+        let mut still = Still::default();
+        let now = Instant::now();
+        let ms = 1_794_312_000_000;
+        (inputs.made_on, inputs.made_at) = (clock::date_of(ms), ms);
+        let session = |step: &str| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:a", "standing": "running",
+                "presence": {"session": "a", "step": step}}]}),
+            )
+        };
+        let _ = inputs.heard_all(vec![session("reading")], &mut still, &paths, (now, ms));
+        let first = inputs.weighing.clone();
+        let said = vec![
+            session("writing"),
+            session("writing"),
+            Heard::Files(Vec::new()),
+            Heard::Files(vec![paths.budgets.clone()]),
+            Heard::Asked,
+        ];
+        let _ = inputs.heard_all(said, &mut still, &paths, (now, ms + 60_000));
+        let second = inputs.weighing.clone();
+        let _ = inputs.heard_all(Vec::new(), &mut still, &paths, (now, ms + 61_000));
+        assert_eq!(
+            (first, second, inputs.weighing.clone()),
+            (
+                Weighing {
+                    heard: vec![("sessions", true)],
+                    fields: vec!["new".to_owned()],
+                    ..Weighing::default()
+                },
+                Weighing {
+                    heard: vec![
+                        ("sessions", true),
+                        ("sessions", false),
+                        ("watches", false),
+                        ("files", false),
+                        ("asked", false)
+                    ],
+                    came: vec!["due"],
+                    fields: vec!["presence.step".to_owned()],
+                    files: vec!["budgets.json".to_owned()],
+                    lifted: Some("asked"),
+                },
+                Weighing::default()
+            ),
+            "a session first heard is new; then its step moved and the same said again \
+             didn't, a watch began and a file landed as it was held, and an ask of Joel's \
+             lifted the floor, a minute on, when a time came due; and a wait ended with \
+             nothing due found nothing"
+        );
+    }
+
     // The loop wakes each minute at least, so a wait that ends with
     // nothing said makes the rows only once a time came due.
     #[test]
@@ -1354,10 +1569,12 @@ pub(crate) mod tests {
         inputs.spend_watch.beat(Some(&beat), true, (started, noon));
         // Each wake's running time since the heartbeat was heard, in
         // seconds, and how far the wall's clock then says it is on.
-        let wake = |inputs: &mut Inputs, running: u64, wall: i64| {
+        let mut came = Vec::new();
+        let mut wake = |inputs: &mut Inputs, running: u64, wall: i64| {
             let at = (started + Duration::from_secs(running), noon + wall);
             let stamped = inputs.heard_at;
             let (moved, _) = inputs.heard_all(Vec::new(), &mut Still::default(), &paths, at);
+            came.push(inputs.weighing.came.clone());
             (moved, inputs.spend.is_some(), inputs.heard_at != stamped)
         };
         // The rows are made again each minute of the wall's clock
@@ -1384,6 +1601,11 @@ pub(crate) mod tests {
              the wake past two minutes of running time, the rows made again for it and \
              the stamp a standing search is asked again by moved, as it is by nothing \
              but what was heard; and nothing more to do at the next"
+        );
+        assert_eq!(
+            came[3],
+            ["spend-watch"],
+            "and the minute's line told the watch was what moved them (turns.rs)"
         );
     }
 
@@ -1531,6 +1753,18 @@ pub(crate) mod tests {
             (moved, inputs.arrangement != kept),
             (vec![true, false, true], true),
             "at rest first, at rest again where kept, at rest with another's window open"
+        );
+        // Weighed as the loop weighs it, the minute's line is told the
+        // places kept were what moved the rows (turns.rs).
+        inputs.windows.took(&json!({"records": [window(3)]}));
+        still.moved(start);
+        let at = (start + arrangement::STILL, 0);
+        let _ = inputs.heard_all(Vec::new(), &mut still, &paths, at);
+        let came = &inputs.weighing.came;
+        assert_eq!(
+            (came.contains(&"still"), came.contains(&"spend-watch")),
+            (true, false),
+            "the windows at rest elsewhere than kept"
         );
         // A file in the folder's way, so the kept places' write fails, and
         // fails the same when tried again.
@@ -2126,6 +2360,146 @@ pub(crate) mod tests {
             ),
             (&json!(true), &json!(true), true),
             "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
+    /// SKIFF's session as the node lists one that said it ended, on the
+    /// machine that made a worker machine's: no standing (a change
+    /// takes the one it had away), and the last presence it said,
+    /// whole, ended at `ended` and asking what `still` adds.
+    fn skiff_ended(ended: &str, still: &Value) -> Value {
+        let mut presence = json!({"addresses": ["SKIFF"], "ended": ended, "endChosen": true});
+        for (part, said) in still.as_object().into_iter().flatten() {
+            presence[part] = said.clone();
+        }
+        json!({"key": "session:a", "kind": "session", "here": false, "state": "ended",
+            "standing": null, "presence": presence})
+    }
+
+    /// What is served of SKIFF five seconds after its session, which
+    /// asked at noon, is listed anew as `last` says it: the want's
+    /// kind, whether it says its session unheard, and how many things
+    /// stand beside it; none where nothing is served.
+    fn skiff_after(asking: &Value, last: &[Value]) -> Option<(Value, Value, usize)> {
+        let folder = std::env::temp_dir().join(format!("agents-ended-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let said = Heard::Sessions(json!({"records": [asking]}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON);
+        let said = Heard::Sessions(json!({"changed": last}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON + 5_000);
+        let want = skiff_want(&inputs, NOON + 5_000);
+        let _ = fs::remove_dir_all(&folder);
+        want.map(|want| {
+            let beside = want["also"].as_array().map_or(0, Vec::len);
+            (want["wants"].clone(), want["unheard"].clone(), beside)
+        })
+    }
+
+    /// What SKIFF asks is let go once the node lists its session ended
+    /// by a last word that names the ask no more: the session took it
+    /// back as it ended for good, and three such rows stood on his list
+    /// with nobody to take an answer (2026-12-16). One the last word
+    /// still names stands, unheard; so does one asked since that end,
+    /// which is another session's; and one a session running under the
+    /// address says, whose word is the newer; and one the word names
+    /// as held for a wake, which a session started again raises anew.
+    /// A record closed says the same as one of no standing.
+    #[test]
+    fn an_ask_its_session_took_back_as_it_ended_is_let_go() {
+        let after = "2026-12-15T12:00:03.000Z";
+        let asked = skiff_asking()["presence"]["wants"].clone();
+        let naming = json!({"wants": asked});
+        let holding = json!({"heldAsks": [{"want": "question@2026-12-15T12:00:00.000Z",
+            "raised": 1}]});
+        let none = json!({});
+        let mut closed = skiff_ended(after, &none);
+        closed["standing"] = json!("closed");
+        let mut running = skiff_asking();
+        running["key"] = json!("session:b");
+        // An end nobody chose, as a session beginning again says one.
+        let mut unchosen = skiff_ended(after, &none);
+        unchosen["presence"]["endChosen"] = Value::Null;
+        // Its own session heard no more, and another's chosen end.
+        let unheard = json!({"key": "session:a", "standing": "closed", "presence": null});
+        let mut another = skiff_ended(after, &none);
+        another["key"] = json!("session:b");
+        let stands = Some((json!("question"), json!(true), 0));
+        assert_eq!(
+            (
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none)]),
+                skiff_after(&skiff_asking(), &[closed]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &naming)]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &holding)]),
+                skiff_after(
+                    &skiff_asking(),
+                    &[skiff_ended("2026-12-15T11:59:00.000Z", &none)]
+                ),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none), running]),
+                skiff_after(&skiff_asking(), &[unchosen]),
+                skiff_after(&skiff_asking(), &[unheard, another]),
+            ),
+            (
+                None,
+                None,
+                stands.clone(),
+                stands.clone(),
+                stands.clone(),
+                Some((json!("question"), Value::Null, 0)),
+                stands.clone(),
+                stands,
+            ),
+            "what is served of an ask once its session is listed ended, as (kind, unheard, \
+             how many beside), by a last word: naming it no more, the same of a closed \
+             record, naming it still, naming it held for a wake, said before it was \
+             asked, with a session running under the address that says it, saying no \
+             end was chosen, and the word of another session than asked it"
+        );
+    }
+
+    /// A session that ends for good settles what waited on his yes and
+    /// leaves its question in its last word (the harness): the yes is
+    /// taken back and the question stands, served first, unheard, as
+    /// the very ask it was beside.
+    #[test]
+    fn a_question_its_ended_session_still_names_stands_as_its_approval_goes() {
+        let question = json!({"kind": "question", "said": "Which tide?", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "ebb", "label": "Ebb"}]}});
+        let approval = json!({"kind": "approval", "said": "Land it?", "forPerson": true,
+            "since": "2026-12-15T12:00:00.000Z",
+            "ask": {"choices": [{"value": "yes", "label": "Yes"}]}});
+        let asking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, question]}});
+        let both = skiff_after(&asking, &[]);
+        let last = json!({"wants": question, "wanting": [question]});
+        let ended = skiff_ended("2026-12-15T12:00:03.000Z", &last);
+        // A look with choices is the harness's to resolve: no last
+        // word names one, so none is taken back for being unnamed.
+        let look = json!({"kind": "look", "said": "The page", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "keep", "label": "Keep It"}]}});
+        let looking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, look]}});
+        let emptied = skiff_ended("2026-12-15T12:00:03.000Z", &json!({}));
+        assert_eq!(
+            (
+                both,
+                skiff_after(&asking, &[ended]),
+                skiff_after(&looking, &[emptied])
+            ),
+            (
+                Some((json!("approval"), Value::Null, 1)),
+                Some((json!("question"), json!(true), 0)),
+                Some((json!("look"), json!(true), 0))
+            ),
+            "what is served of a session asking his yes and a question, as (kind, \
+             unheard, how many beside), while it runs and once its last word names the \
+             question alone; and of one asking his yes and a look with choices, once \
+             its last word names nothing"
         );
     }
 

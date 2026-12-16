@@ -140,6 +140,8 @@ mod passes;
 use passes::accept_passes;
 mod feeding;
 mod fences;
+mod forage_cells;
+use forage_cells::forage_cells;
 mod formed;
 pub use formed::Formed;
 pub(crate) mod document;
@@ -7978,6 +7980,8 @@ struct Inner {
     /// counted apart from every other ([`Shared::goes_beside`]); kept
     /// only while the node runs.
     beside: run_beside::Going,
+    /// The cells last made for the forages ([`forage_cells`]).
+    forage_cells: forage_cells::Kept,
 }
 
 /// What a node sees bringing its ended sessions back, for judging a
@@ -8710,13 +8714,10 @@ fn keep_forages(
         wanted,
         said.sessions.subscribe(),
         move || {
-            forage_cells(
-                &state
-                    .lock()
-                    .unwrap_or_else(std::sync::PoisonError::into_inner),
-                &machine,
-                &starts,
-            )
+            let state = state
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            forage_cells(&state, &machine, &starts).to_vec()
         },
         said.forages.clone(),
     ));
@@ -9851,77 +9852,6 @@ fn named_by(session: &mut Session, line: &BookLine) {
     session.asked_by = naming.asked_by.map(Box::new);
 }
 
-/// The cells of `machine` that work on a quest, each with what its forage
-/// is made of, ordered by address. A cell was started by the cell this
-/// node's book of `starts` says asked for its hold, by the session that
-/// claimed the asker as it started it, else by the orchestrator its
-/// presence names, and the forage says which. It split from and into the
-/// cells its presence names, and serves and relies on the needs it lists,
-/// each kept only where it reads. It names the other living sessions of
-/// its quest, of any machine, and the one whose forage says the quest's
-/// purpose in its place where another holds it ([`hub::doubles`]).
-fn forage_cells(inner: &Inner, machine: &str, starts: &starts::Starts) -> Vec<forage::Cell> {
-    // The book names a hold's starter only where one living session
-    // claims it, as each reader of it that judges an end or a
-    // reopening does.
-    let sessions = inner.state.shared_sessions();
-    let each = || sessions.iter().map(AsRef::as_ref);
-    let starters = starts.starters().but_shared(claims(each()));
-    // Judged of every session held, whatever machine runs it, so a
-    // cell here is told of its double elsewhere, and the one the book
-    // started holds the quest's purpose.
-    let doubled = hub::doubles(each(), |session| {
-        session
-            .held
-            .as_deref()
-            .and_then(|held| starters.of(&session.machine, held))
-            .is_some()
-    });
-    let mut cells: Vec<forage::Cell> = each()
-        .filter(|session| session.machine == machine)
-        .filter_map(|session| {
-            let started = session
-                .held
-                .as_deref()
-                .and_then(|held| starters.of(machine, held))
-                .map(str::to_owned);
-            let lineage = &session.presence["lineage"];
-            let split_from = lineage["split_from"]
-                .as_str()
-                .filter(|address| forage::is_address(address))
-                .map(str::to_owned);
-            let quest = session.quest.clone()?;
-            // Only a living one of a double is told it: one parked or
-            // ended keeps its own purpose and names none.
-            let double = doubled
-                .get(&quest)
-                .filter(|double| double.ids.contains(&session.id));
-            Some(forage::Cell {
-                doubles: double
-                    .map(|double| double.others(&session.id))
-                    .unwrap_or_default(),
-                borrows: double
-                    .filter(|double| double.holder != session.id)
-                    .map(|double| double.holder_address.clone()),
-                quest,
-                address: session.address.clone(),
-                session: session.id.clone(),
-                started_by_book: started.is_some(),
-                started_by: started.or_else(|| {
-                    let by = session.orchestrated_by.as_ref();
-                    by.filter(|address| forage::is_address(address)).cloned()
-                }),
-                split_from,
-                split_into: forage::addresses(&lineage["split_into"]),
-                serves: forage::joins(&session.presence["serves"]),
-                relies: forage::joins(&session.presence["relies"]),
-            })
-        })
-        .collect();
-    cells.sort_by(|one, other| one.address.cmp(&other.address));
-    cells
-}
-
 impl Inner {
     /// What a node of `realm` holds as it starts: nothing, but the crossings
     /// its log says were judged before it restarted, which aren't handed
@@ -10249,7 +10179,7 @@ impl<S: Store> Shared<S> {
             untold: Arc::default(),
             acts: Arc::default(),
             unread: Arc::default(),
-            spawners: Arc::default(),
+            spawners: Arc::new(asker::Spawners::on(&hello.machine)),
             tends: Arc::default(),
             hosts,
             orchestrations,
@@ -10486,9 +10416,9 @@ impl<S: Store> Shared<S> {
             .collect();
         let here = filed.iter().filter_map(taken);
         messages.extend(here.filter(|line| line.for_realm.is_none()));
-        // Held before they are counted below, as the ties' fold is kept
-        // by that count ([`tie::folded::Folded::at`]): counted first,
-        // a fold made between the two would stand without them.
+        // Held before the watches are told below: told first, one that
+        // asked between the two would read what is made of them without
+        // them, and be told of nothing more.
         self.lock().state.add_messages(messages);
         // A room's parked seat is woken for one that gives it a turn.
         self.rouse_read(landed, listing);
@@ -12893,22 +12823,6 @@ impl<S: Store> Shared<S> {
         aliases
     }
 
-    /// The ties of talk [`Self::tie_records`] says, at `now`, each cell
-    /// named as `aliases` says: the last fold of the day's messages
-    /// while it stands ([`tie::folded::Folded::at`]), so the ties, the
-    /// hubs and a weaving asked between two messages share one.
-    fn ties_named(&self, aliases: &woven::Who, now: i64) -> Arc<tie::folded::Fold> {
-        let told = || [*self.said.ties.borrow(), self.arrivals.noted_so_far()];
-        self.folded.at(told, (aliases, now), || {
-            #[cfg(test)]
-            FOLDS.set(FOLDS.get() + 1);
-            let messages = self.lock().state.shared_messages();
-            let mut made = tie::records(talk(messages.iter().map(AsRef::as_ref), aliases, now));
-            self.arrivals.ties(&mut made, now);
-            made
-        })
-    }
-
     /// Each subject the realm's running cells declare, and its hubs, the
     /// cells heard least lately first, by their own talk ([`hub::heard`]):
     /// the ties of talk alone, so what a receptor fed is no cell's talk.
@@ -13281,8 +13195,8 @@ impl<S: Store> Shared<S> {
             let now = tokio::time::Instant::now();
             let landed = self.landed(&message, now);
             inner.send_message(message);
-            // Counted once it is held, as the ties' fold is kept by the
-            // count ([`tie::folded::Folded::at`]).
+            // Told once it is held, so a watch that asks as it is told
+            // reads what is made of it.
             self.said.messages_moved();
             drop(inner);
             // A room's parked seat is woken for one that gives it a
@@ -13645,6 +13559,7 @@ impl<S: Store> Shared<S> {
         // forms one, so it weaves none: a weaving is for those who ask
         // to wait on, never the node's own loop.
         self.made_records(network::records, &[]);
+        self.folded.spent();
         self.said.minute_passed();
         self.settle_carries();
         // A name the node books at another place is a later make's,
@@ -13876,14 +13791,10 @@ impl<S: Store> Shared<S> {
             |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
         let tainted = self.demand.tainted();
-        self.store
-            .machines()
-            .into_iter()
-            .filter(|one| {
-                one.name != self.machine
-                    && !one.declared.as_ref().is_some_and(|said| said.has_left(now))
-                    && (booked(&one.name) || !unnamed.leaves_out(&one.name))
-            })
+        // Its own and those that left are the store's to leave out,
+        // which copies no row it doesn't answer.
+        (self.store.machines_staying(&self.machine, now).into_iter())
+            .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
                 // takes a room as placement does and nothing a machine
@@ -23900,7 +23811,7 @@ impl<S: Store> Shared<S> {
             // was counted; this stands behind that.
             return Err(begins_nowhere(&from, Some("it runs here or nowhere")));
         } else {
-            run_asked::afar(&self.asks, (&machine, &self.machine), asked, input).await?
+            (self.run_afar(&machine, (who_asked, session.as_deref()), (asked, input))).await?
         };
         if let Some(lent) = &lent {
             lent.began();
@@ -26518,6 +26429,7 @@ mod tests {
     // And a quest more than one living session works on at once.
     mod doubled;
     // And the node's lock, free while a fold reads the day's messages.
+    mod fold_hears;
     mod fold_unlocked;
     mod from_demand;
     mod read_abreast;
@@ -26577,6 +26489,8 @@ mod tests {
     mod words_passed;
     // And that a reader of the sessions is handed those held.
     mod held_shared;
+    // And that the forages' cells are made again only for a move.
+    mod forages_made;
     // And that a making reads again only what moved.
     mod kept_read;
     // And what its log is told of a mission that is not kept.
@@ -26604,6 +26518,8 @@ mod tests {
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;
+    // And that reading the others copies no row they leave out.
+    mod others_copied;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
@@ -55510,7 +55426,7 @@ esac
         )
         .await;
         assert!(
-            forged.is_err_and(|why| why.contains("no pi host")),
+            forged.is_err_and(|why| why.contains("no spawner")),
             "a command below the host can't say the spawner for it"
         );
         let overlong = ask(
@@ -74329,7 +74245,11 @@ esac
         shared.read_messages();
         assert_ne!(shared.tie_records(), ties, "a message come is in the ties");
         shared.hub_records();
-        assert_eq!(folds(), 2, "which are folded once more for it");
+        assert_eq!(
+            folds(),
+            1,
+            "which the fold kept heard, the day not read again"
+        );
         let gull = json!({"session": "s-gull", "addresses": ["GULL01"], "groups": [],
                "busy": true, "state": "working",
                "at": jiff::Timestamp::now().to_string()});
@@ -74339,14 +74259,14 @@ esac
         shared.tie_records();
         assert_eq!(
             folds(),
-            3,
-            "and once more as a cell comes, which names them"
+            2,
+            "and the day is folded once more as a cell comes, which names them"
         );
         let later = jiff::Timestamp::now().as_millisecond() + 60_000;
         shared.ties_named(&shared.who(), later);
         assert_eq!(
             folds(),
-            4,
+            3,
             "and once a minute has passed, in which a message may leave its hour"
         );
     }

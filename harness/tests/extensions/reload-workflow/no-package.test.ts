@@ -24,7 +24,7 @@ it("refuses a tree, queues nothing, and says the refusal for its node to count",
 	await expect(
 		requestReload("try it", "/trees/a-tree", none, () => {}),
 	).rejects.toThrow(
-		`pi's settings name no package entry for ${PACKAGE_NAME}, so a reload cannot swap a tree in. Start pi with \`-e /trees/a-tree\` instead.`,
+		`pi's settings name no package entry for ${PACKAGE_NAME}, so a reload cannot swap a tree in. Try the tree in a pi of its own, as a command: \`pi -p --no-session --no-extensions -e /trees/a-tree "<what to try>"\`.`,
 	);
 
 	expect(reloadSlot().request, "no reload is asked for").toBeUndefined();

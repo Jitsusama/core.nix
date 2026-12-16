@@ -47,18 +47,36 @@ import { basename, join, relative, sep } from "node:path";
 import { errnoOf } from "../files/errno.ts";
 import { cacheWorkspacesRoot } from "../quest/workspace/workspace-root.ts";
 import { messageOf } from "./message.ts";
+import { holdsOthers, WHY_OTHERS } from "./scratch-bulk.ts";
 import {
 	BOUNDS,
 	type Bounds,
 	isHarnessOwn,
 	isKeptAs,
 	isMadeAgain,
+	isTmpCache,
 	type Stayed,
 	type StayedSaid,
 	saidOf,
 	staysByName,
 	WHY,
 } from "./scratch-goes.ts";
+import {
+	type Entry,
+	KEEP_NAME,
+	KEEPS_NONE,
+	type Keep,
+	keepIn,
+	keptAt,
+	NOT_THERE,
+} from "./scratch-keep.ts";
+import {
+	bytesUnder,
+	isTagged,
+	WEIGHED_FOR_MS,
+	WEIGHED_MOST,
+	type Weighing,
+} from "./scratch-tagged.ts";
 import {
 	BLOCK,
 	endOfArchive,
@@ -170,6 +188,10 @@ interface Going {
 	readonly modified: number;
 	/** The quest's folder apart, where it was walked there. */
 	readonly apart?: Apart;
+	/** The session's list, as the walk read it: packed as it was read. */
+	readonly list?: Buffer;
+	/** Whether its session's list took it out of a folder left. */
+	readonly kept?: boolean;
 }
 
 /** The quest's folder apart from its scratch, with entries to walk. */
@@ -205,7 +227,8 @@ export async function packScratch(
 	packing: Packing,
 ): Promise<ScratchPacked | undefined> {
 	const bounds = packing.bounds ?? BOUNDS;
-	const plan = await planned(packing, bounds);
+	const until = Date.now() + WEIGHED_FOR_MS;
+	const plan = await planned(packing, bounds, { left: WEIGHED_MOST, until });
 	if (plan === undefined) return undefined;
 	const { within, stayed } = plan;
 	if (within.length === 0 && stayed.length === 0) return undefined;
@@ -246,11 +269,13 @@ export async function staysOf(
  * Walks the scratch, then the quest's folder apart: what goes within
  * the bounds, and what stays; nothing where the scratch isn't there
  * and that folder holds nothing. A scratch that is there and is no
- * folder stays whole.
+ * folder stays whole. Given `weigh`, each folder left as build output
+ * or as a cache says its bytes, as far as that has entries left.
  */
 async function planned(
 	packing: Packing,
 	bounds: Bounds,
+	weigh?: Weighing,
 ): Promise<
 	{ readonly within: readonly Going[]; readonly stayed: Stayed[] } | undefined
 > {
@@ -261,7 +286,12 @@ async function planned(
 		typeof top === "string" ? [{ path: "./", why: top }] : [];
 	const going: Going[] = [];
 	const own = typeof top === "object" ? top : [];
-	const plan = { going, stayed, bounds };
+	// A list is the plain file of that very name, in whatever case a disk folds.
+	const list = (entry: Dirent) => entry.name === KEEP_NAME && entry.isFile();
+	const keep = own.some(list) ? await keepIn(packing.scratch) : KEEPS_NONE;
+	stayed.push(...keep.amiss);
+	if (keep.read) going.push(listGoing(packing.scratch, keep.read));
+	const plan = { going, stayed, bounds, weigh, keep };
 	await gathered(packing, own, plan);
 	const apart = await apartOf(packing);
 	if (Array.isArray(apart)) {
@@ -274,7 +304,24 @@ async function planned(
 	if (top === undefined && going.length === 0 && stayed.length === 0) {
 		return undefined;
 	}
-	return { within: withinBytes(going, stayed, bounds), stayed };
+	const within = withinBytes(going, stayed, bounds);
+	// What a list took out of a folder left goes last, so a harness
+	// from before the list, which ends at the first such path, lays
+	// all the rest.
+	const last = within.filter((one) => one.kept);
+	return { within: [...within.filter((one) => !one.kept), ...last], stayed };
+}
+
+/**
+ * The session's list as the archive's first entry, holding the bytes
+ * the walk kept by: the machine it lands on reads it before any path
+ * it names, and a list written again since the walk changes nothing.
+ */
+function listGoing(scratch: string, read: NonNullable<Keep["read"]>): Going {
+	const at = join(scratch, KEEP_NAME);
+	const { held: list, modified } = read;
+	const size = list.length;
+	return { path: KEEP_NAME, at, folder: false, size, modified, list };
 }
 
 /**
@@ -314,6 +361,9 @@ interface Plan {
 	readonly going: Going[];
 	readonly stayed: Stayed[];
 	readonly bounds: Bounds;
+	readonly weigh: Weighing | undefined;
+	/** What the session's list keeps of the scratch itself. */
+	readonly keep: Keep;
 }
 
 /**
@@ -323,7 +373,8 @@ interface Plan {
  * scratch holds too, in whatever case, stays whole: laid where it
  * lands it would lie over the scratch's own. So does one under a
  * name of the harness's own, which the harness keeps only in the
- * scratch.
+ * scratch. The session's list speaks of the scratch alone, so of
+ * that folder it keeps nothing.
  */
 async function gathered(
 	packing: Packing,
@@ -331,18 +382,27 @@ async function gathered(
 	plan: Plan,
 	apart?: Apart & { readonly held: ReadonlySet<string> },
 ): Promise<void> {
-	const { going, stayed, bounds } = plan;
+	const { going, stayed, bounds, weigh } = plan;
+	const keep = apart ? KEEPS_NONE : plan.keep;
 	// A tree left is named only where it lies in the scratch itself, so
 	// one under the folder apart is walked as any folder there is.
 	const from = apart ? { ...packing, scratch: apart.root, left: [] } : packing;
 	const said = (path: string) => (apart ? `${apart.named}/${path}` : path);
 	for (const entry of entries) {
 		const whole = said(named(entry.name, entry));
+		if (entry.name === KEEP_NAME && (keep.read ?? keep.long) !== undefined) {
+			// A list that keeps by its lines went first, as it was read; one
+			// longer than a list is read stays, for its session to cut.
+			if (keep.long) stayed.push({ path: whole, why: keep.long });
+			continue;
+		}
 		if (isHarnessOwn(entry.name)) {
 			// The harness keeps its own in the scratch alone, so under the
 			// folder apart such a name is a session's, and stays named.
 			if (apart || !isKeptAs(entry.name, entry.isDirectory())) {
 				stayed.push({ path: whole, why: WHY.kept });
+			} else if (await holdsOthers(from.scratch, entry.name)) {
+				stayed.push({ path: whole, why: WHY_OTHERS });
 			}
 			continue;
 		}
@@ -355,7 +415,8 @@ async function gathered(
 		const own: Going[] = [];
 		const inside: Stayed[] = [];
 		const room = bounds.entries - going.length;
-		if (await walked(from, entry, "", { own, stayed: inside, room }, bounds)) {
+		const walk = { own, stayed: inside, room, weigh, keep };
+		if (await walked(from, entry, "", walk, bounds)) {
 			going.push(...own.map((one) => (apart ? { ...one, apart } : one)));
 			stayed.push(...inside.map((one) => ({ ...one, path: said(one.path) })));
 			continue;
@@ -434,7 +495,7 @@ async function whyNoFolder(scratch: string): Promise<string | undefined> {
 }
 
 /** `path` as a record names it: a folder's ends `/`. */
-function named(path: string, entry: Dirent): string {
+function named(path: string, entry: Entry): string {
 	return entry.isDirectory() ? `${path}/` : path;
 }
 
@@ -443,17 +504,23 @@ interface Walk {
 	readonly own: Going[];
 	readonly stayed: Stayed[];
 	readonly room: number;
+	/** The entries it may still weigh of what it leaves, where it weighs. */
+	readonly weigh: Weighing | undefined;
+	/** The paths its session keeps of what is left as made again. */
+	readonly keep: Keep;
 }
 
 /**
  * Walks `entry` of the folder `under` (none: the scratch itself),
  * gathering what goes of it and naming what stays; answers false,
  * the walk ended, once it would take more entries than there is room
- * for.
+ * for. A folder left as made again is named whole, with the bytes it
+ * holds less those its session keeps, and of it only the paths its
+ * session keeps are walked.
  */
 async function walked(
 	packing: Packing,
-	entry: Dirent,
+	entry: Entry,
 	under: string,
 	walk: Walk,
 	bounds: Bounds,
@@ -461,15 +528,30 @@ async function walked(
 	const path = under === "" ? entry.name : `${under}/${entry.name}`;
 	const at = join(packing.scratch, ...path.split("/"));
 	if (packing.taken.includes(at) || packing.left?.includes(at)) return true;
+	if (isTmpCache(path)) return true;
+	const kept = walk.keep.holds(path);
 	const why =
-		staysByName(entry.name, under === "") ??
-		(await staysAs(entry, at, path, bounds));
+		staysByName(entry.name, under === "", kept) ??
+		(await staysAs(entry, { at, path, kept }, bounds));
 	if (typeof why === "string") {
 		const made = isMadeAgain(
 			why,
 			entry.isDirectory() || entry.isSymbolicLink(),
 		);
-		walk.stayed.push({ path: named(path, entry), why, needed: !made });
+		// The temporary folder is counted for its session by its entries.
+		const weighed = made && entry.isDirectory() && why !== WHY.tmp;
+		const bytes =
+			weighed && walk.weigh ? await bytesUnder(at, walk.weigh) : undefined;
+		const took =
+			made && entry.isDirectory()
+				? await keptUnder(packing, path, walk, bounds)
+				: 0;
+		walk.stayed.push({
+			path: named(path, entry),
+			why,
+			needed: !made,
+			...(bytes === undefined ? {} : { bytes: Math.max(0, bytes - took) }),
+		});
 		return true;
 	}
 	if (walk.own.length >= walk.room) return false;
@@ -488,13 +570,61 @@ async function walked(
 }
 
 /**
- * Why `entry` at `at` stays by what it is, or its size and time where
- * it goes.
+ * Walks each path its session keeps under the folder `path`, which
+ * stays as made again, naming once each that stays whatever a list
+ * says and each where nothing stands; answers the bytes that go. A
+ * kept path with more entries than there is room for stays itself,
+ * named and needed, and the others go: the folder it lies in is
+ * still one made again.
+ */
+async function keptUnder(
+	packing: Packing,
+	path: string,
+	walk: Walk,
+	bounds: Bounds,
+): Promise<number> {
+	let took = 0;
+	const say = (one: Stayed) => {
+		const said = (was: Stayed) => was.path === one.path && was.why === one.why;
+		if (!walk.stayed.some(said)) walk.stayed.push(one);
+	};
+	for (const line of walk.keep.under(path)) {
+		const kept = await keptAt(packing.scratch, path, line);
+		if (kept === undefined || "why" in kept) {
+			say(kept ?? { path: line, why: NOT_THERE, needed: false });
+			continue;
+		}
+		const own: Going[] = [];
+		const stayed: Stayed[] = [];
+		const room = walk.room - walk.own.length;
+		const above = line.slice(0, line.lastIndexOf("/"));
+		const inside = { ...walk, own, stayed, room };
+		if (!(await walked(packing, kept, above, inside, bounds))) {
+			const why = WHY.pastEntries(bounds);
+			say({ path: named(line, kept), why, needed: true });
+			continue;
+		}
+		walk.own.push(...own.map((one) => ({ ...one, kept: true })));
+		walk.stayed.push(...stayed);
+		took += own.reduce((sum, one) => sum + one.size, 0);
+	}
+	return took;
+}
+
+/** Where an entry lies, and whether its session's list names it. */
+interface Lying {
+	readonly at: string;
+	readonly path: string;
+	readonly kept: boolean;
+}
+
+/**
+ * Why `entry` stays by what it is, or its size and time where it
+ * goes. A folder its session's list names goes whatever tag it holds.
  */
 async function staysAs(
-	entry: Dirent,
-	at: string,
-	path: string,
+	entry: Entry,
+	{ at, path, kept }: Lying,
 	bounds: Bounds,
 ): Promise<string | { readonly size: number; readonly modified: number }> {
 	if (entry.isSymbolicLink()) return WHY.link;
@@ -504,6 +634,7 @@ async function staysAs(
 		if (entry.isDirectory()) {
 			const inside = await lstat(join(at, ".git")).catch(() => undefined);
 			if (inside !== undefined) return WHY.checkout;
+			if (!kept && (await isTagged(at))) return WHY.cache;
 		}
 		const stood = await lstat(at);
 		if (entry.isFile() && stood.size > bounds.fileBytes)
@@ -538,7 +669,7 @@ function withinBytes(
 ): Going[] {
 	let total = going.reduce((sum, one) => sum + blocksOf(one), 2 * BLOCK);
 	const largest = going
-		.filter((one) => !one.folder)
+		.filter((one) => !one.folder && one.list === undefined)
 		.sort((a, b) => b.size - a.size);
 	const out = new Set<Going>();
 	for (const one of largest) {
@@ -578,7 +709,9 @@ async function written(
 	let size = 2 * BLOCK;
 	try {
 		for (const one of going) {
-			const read = one.folder ? Buffer.alloc(0) : await heldIn(one, held);
+			const read = one.folder
+				? Buffer.alloc(0)
+				: (one.list ?? (await heldIn(one, held)));
 			if (typeof read === "string") {
 				stayed.push({ path: saidAt(one), why: read });
 				continue;

@@ -409,10 +409,16 @@ mod said {
             8,
             "and no row for a largest that is listed: {out}"
         );
+        assert_eq!(said[1].len(), 4, "past the guard's budget: {out}");
+        // What isn't counted is the disk this case runs on less what
+        // the count holds, so whether that is past its kibibyte is
+        // the machine's to say; the five the case makes are past on any.
+        let past = 5 + usize::from(said[7].len() == 4);
+        let counted = format!("{past} hold more than their machine says they may.");
         for said in [
             "MAY HOLD",
             "OVER BY",
-            "5 hold more than their machine says they may.",
+            counted.as_str(),
             "The classes are as last counted",
         ] {
             assert!(out.contains(said), "{said:?} isn't said: {out}");

@@ -215,6 +215,11 @@ areas sharing one would hide one from a reader:
   a pi host that is none of the realm's, or as a conversation that
   is no plain word, is given no words either, and the log says
   which, once.
+- `fold_hears.rs`: the fold of the day's messages as one more
+  comes. The fold kept hears a message come after the last it
+  folded, read many at once or one alone, and says what a fold of
+  the day whole says; a receptor's feeding has no message read
+  again.
 - `fold_unlocked.rs`: the node's lock while the day's messages are
   folded into ties. Another reader takes it within the node's fold
   about as often as while the same messages are folded with no lock
@@ -909,7 +914,9 @@ areas sharing one would hide one from a reader:
   login alone and kept a line each use; a carry to another of the
   person's own machines, as the node itself holds it, is asked
   nothing; and only a machine that keeps its maker and declares
-  itself a worker carries one its judge wasn't asked of. With the
+  itself a worker carries one its judge wasn't asked of.
+  `shown/README.md` says what its parts hold, a typed line and a
+  run sent on to another machine. With the
   fixture that shows the sessions of the cases that stood before
   the rule to be work, and the word by which a case's node keeps
   no store.
@@ -2005,14 +2012,18 @@ areas sharing one would hide one from a reader:
   names it hosted where the word came first; a word naming no plain
   word, one from a process in no hold here and one from a hold
   that runs a session of its own are refused, the machine first
-  and what to do last, and hold nothing.
+  and what to do last, and hold nothing. `tends/worker_socket.rs`
+  holds the same word said at the worker socket.
 - `words_passed.rs`: what a telling of a presence costs the node.
   One that moves only the words a session says for a viewer (its
   step and what that is, its footer, what it has used, the lines it
   pins and when it was written) lists no hold and is passed on to
   each watch as a whole judgement would make it, a session on
-  another machine too, the hold found of it kept. Any other word
-  moved, and a session come or ended, judges whole. Words passed on
+  another machine too, the hold found of it kept. So is one that
+  moves a word no judgement reads, as its machine's load, the jobs
+  it waits on or a word no harness says yet. A word a judgement
+  reads moved, one a link wrote among them, and a session come or
+  ended, judge whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
   A judgement lists what is held once, and not at all while the
   folder of holds stands as it was listed. A word only a session's own
@@ -2042,6 +2053,13 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+- `forages_made.rs`: the cells a node makes for its forages, asked
+  for again and again. They are the very cells made before while
+  nothing they are made of moved. Each thing they are made of,
+  moved alone after they were made, shows in the cells asked for
+  next: a session's joins, where it split from and into, its
+  orchestrator, its quest, whether it lives, whether it holds a
+  subject, and the book's word of who started its hold.
 - `program.rs`: a line a program of this machine says that is no
   session. A worker's node says it under its own name, each `-` of
   the machine an `_`, with the program's label under `program`,
@@ -2054,3 +2072,9 @@ areas sharing one would hide one from a reader:
   and read in the bytes it always was, one with a key the node
   doesn't read answered as one without it, and one that can't be
   read refused in the words it was.
+- `others_copied.rs`: what reading the other machines costs a node
+  whose store keeps a row for each. The node's own row and the row
+  of a machine that left, by its own word or by the node's, are
+  copied for nobody; one the node said left that declares nothing
+  is copied still and reads out of reach, and one whose leaving
+  the node let go of is copied again, each as its row says it.

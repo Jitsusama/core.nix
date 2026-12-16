@@ -87,6 +87,7 @@ import {
 } from "./lifecycle.ts";
 import { keepMcpServersAcrossReloads } from "./mcp.ts";
 import { followLaid, type RoomFollower, stopFollowingLaid } from "./room.ts";
+import { reloadRules, settingsNameAPackage } from "./rules.ts";
 import {
 	COMMAND,
 	callOff,
@@ -368,11 +369,9 @@ export default function reloadWorkflow(pi: ExtensionAPI) {
 			"Reload this session's extensions, onto a worktree of this harness or back onto its install, once the current run ends. A tree is loaded in a pi of its own first and refused if it does not load. When the reload lands, a message says which code runs, and the run carries on.",
 		promptSnippet:
 			"Reload the session onto a harness worktree, or its install, and carry on.",
-		promptGuidelines: [
-			"When you change this harness's extensions, call reload with onto set to the worktree, then exercise the change yourself; do not ask the user to reload, and do not fire the changed code path before the reload lands.",
-			"After calling reload, end your turn with no further calls; the reload runs when the run ends, and a message starts the next turn.",
-			`Reload onto "${INSTALLED}" once the change is merged and the install updated, so the session stops running the tree.`,
-		],
+		// By whether this pi's settings name an install to swap a tree for:
+		// where they name none, the rules say what tries a tree instead.
+		promptGuidelines: reloadRules(settingsNameAPackage(), INSTALLED),
 		parameters: Type.Object({
 			reason: Type.String({
 				description:

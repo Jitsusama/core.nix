@@ -258,7 +258,7 @@ describe("the scripted model", () => {
 		});
 	});
 
-	// E6 reads mesh_end saying the child wrote it before it closed.
+	// A session is asked for one as its quest's end closes it.
 	it("writes a necromass line, calling nothing, when asked for one", async () => {
 		const asked = `Mesh message [0a1b2c3d] (pivot) from @E6P000:\n\n${ownWordsAsk("mesh_end from E6P000")}`;
 		expect(await answerTo([{ role: "user", content: asked }])).toEqual({
