@@ -411,8 +411,10 @@ function lays(was, now) {
 // her top has room for the puppy that holds it (REACH): on a shorter one
 // the letter stays on the pile, where he sees it, rather than held out
 // past the top's end, where he wouldn't; the side, whether the ground is
-// `gone` from under what lay there, and the ends the puppy `leaves` by
-// and `enters` by, as they were given. With something up it keeps the
+// `gone` from under what lay there, the ends the puppy `leaves` by and
+// `enters` by, as they were given, and whether it's to go `after` her at
+// once: she's `off` for another window, or sat there by now, and not
+// along the top it stands on. With something up it keeps the
 // side it's on, as it's laid there (`rows.held`, laid() on that side);
 // with nothing, it's laid afresh (`rows.free`, laid() on either).
 function wants(up, now, rows) {
@@ -421,7 +423,7 @@ function wants(up, now, rows) {
     const shown = count > 0 && lay.ends >= REACH;
     return { laid: now.here, count, waited: now.waited && shown, side: lay?.side ?? 0,
         gone: !(now.here || now.stands), leaves: now.here ? null : now.left ?? null,
-        enters: now.came ?? 0 };
+        enters: now.came ?? 0, after: !now.here && (now.off ?? false) };
 }
 
 // What her report says of the ledge as it `stands` (Mail.frame()), `lies`

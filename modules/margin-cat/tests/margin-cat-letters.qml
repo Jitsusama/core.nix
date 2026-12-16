@@ -159,15 +159,22 @@ QtObject {
             [Letters.wants(false, here, rows), Letters.wants(true, here, rows),
                 Letters.wants(true, away({}), rows), Letters.wants(true, away({ left: 1 }), rows),
                 Letters.wants(true, away({ stands: false }), rows)],
-            [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1 },
+            [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1,
+                after: false },
                 { laid: true, count: 4, waited: true, side: -1, gone: false, leaves: null,
-                    enters: -1 },
+                    enters: -1, after: false },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: null,
-                    enters: -1 },
+                    enters: -1, after: false },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: 1,
-                    enters: -1 },
+                    enters: -1, after: false },
                 { laid: false, count: 0, waited: false, side: -1, gone: true, leaves: null,
-                    enters: -1 }]);
+                    enters: -1, after: false }]);
+        expect("he's to go after her at once only as she's off for another window",
+            [here, Object.assign({ off: true }, here), away({}), away({ off: true })]
+                .map(now => Letters.wants(true, now, rows).after), [false, false, false, true]);
+        expect("he's to go after her at once only as she's off for another window",
+            [here, Object.assign({ off: true }, here), away({}), away({ off: true })]
+                .map(now => Letters.wants(true, now, rows).after), [false, false, false, true]);
         expect("and what lies on either is on what she keeps off",
             [Letters.covers([{ from: 415, to: 473 }], 440, 24),
                 Letters.covers([{ from: 415, to: 473 }], 391, 24),

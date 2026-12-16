@@ -52,6 +52,7 @@ impl<S: Store> Shared<S> {
             stood,
             surface: None,
             session: None,
+            no_machine: false.into(),
         };
         asking.sprout_asking = Some(Arc::new(read));
         asking.start(asked).await
