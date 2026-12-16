@@ -35,3 +35,10 @@ the first look that reads it so says no end of it; one read as held
 between begins the ten minutes again; a look of the machine before
 it is told to empty counts toward them; and they begin only once a
 carry of the node's own is on its way no more.
+
+`takes_none.rs` holds what such a look says of a session where its
+node may carry to no machine it hears of: the session stays by the
+rule of which machine takes a carry, where the node hears of no
+other, or only of one that says it takes no carries, that doesn't
+say what it is, or that the node doesn't name; and a named worker
+too full is still said by its space, one unnamed beside it.

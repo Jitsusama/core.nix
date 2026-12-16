@@ -1,6 +1,7 @@
 //! A buffer whose session ended, as the window learns of it: said
-//! on the row under the line once, whichever buffer he is on, and
-//! told the journal, as is a buffer taken off the list. The list
+//! on the row under the line once, whichever buffer he is on, once
+//! the end has stood (`stood.rs`), and told the journal as it
+//! comes, as is a buffer taken off the list. The list
 //! keeps such a buffer and its row says how long ago it ended, but
 //! he was told of an end only where he was looking at that very
 //! buffer: of the 17 cells he had looked at that lived no more (his
@@ -17,10 +18,15 @@
 //! 2026-12-15).
 
 use std::io::Write;
+use std::time::Instant;
 
 use crate::buffers::Became;
 use crate::cells;
 use crate::window::Window;
+
+mod stood;
+
+pub(in crate::window::finding) use stood::Stood;
 
 /// What the journal is told of a buffer whose session ended.
 const ENDED: &str = "its session ended";
@@ -84,14 +90,14 @@ impl<Out: Write> Window<Out> {
         waits || turned.is_some_and(|fell| at <= fell + AHEAD)
     }
 
-    /// Says the buffers that ended since those `before` did: each
-    /// to the journal, and on the row under the line where no note
-    /// stands there, one by its name and the number that says what
-    /// it was, more by how many. One he watched end ([`watched`])
-    /// was said as its join ended, which was his look at it; a
-    /// look at one that ended `before` and stands so no more is
-    /// forgotten.
+    /// Tells the journal of each buffer that ended since those
+    /// `before` did, and holds its end for the row to say once it
+    /// has stood ([`says_ends_stood`]). One he watched end
+    /// ([`watched`]) was said as its join ended, which was his
+    /// look at it; a look at one that ended `before` and stands so
+    /// no more is forgotten.
     ///
+    /// [`says_ends_stood`]: Self::says_ends_stood
     /// [`watched`]: Self::watched
     pub(in crate::window::finding) fn says_ended(&mut self, before: &[String]) {
         self.rejoins.looked.keeps(before);
@@ -105,6 +111,23 @@ impl<Out: Write> Window<Out> {
         }
         let unsaid = |address: &&String| !self.watched(address);
         let unsaid: Vec<&String> = ended.iter().filter(unsaid).collect();
+        let heard = Instant::now();
+        for address in unsaid {
+            self.rejoins.ends.holds(address, heard);
+        }
+    }
+
+    /// Says the ends that have stood by `at` on the row under the
+    /// line, where no note stands there: one by its name and the
+    /// number that says what it was, more by how many. One taken
+    /// off the list since, or that he has looked at, is said no
+    /// more.
+    pub(in crate::window) fn says_ends_stood(&mut self, at: Instant) {
+        let stood = self.rejoins.ends.stood(at);
+        let ended = self.ended();
+        let looked = |address: &String| self.rejoins.looked.has(address);
+        let unsaid = |address: &&String| ended.contains(address) && !looked(address);
+        let unsaid: Vec<&String> = stood.iter().filter(unsaid).collect();
         if self.modes.note.is_some() {
             return;
         }
@@ -126,15 +149,22 @@ impl<Out: Write> Window<Out> {
     /// again: each to the journal, and those he isn't on to the
     /// row, one by its name and more by how many, where no note
     /// stands there or the one that does says an end, which is
-    /// old by now. The cell shown says its own (rejoined.rs).
+    /// old by now. One whose end the row is yet to say is said
+    /// there not at all: it was loaded anew, and never gone. The
+    /// cell shown says its own (rejoined.rs).
     pub(in crate::window::finding) fn says_began_again(&mut self, ended: &[String]) {
         let held = |address: &&String| cells::at(&self.held, address).is_some();
         let back: Vec<&String> = ended.iter().filter(held).collect();
         for address in &back {
             self.tells_of_buffer(address, BEGAN);
         }
-        let shown = &self.cell.address;
-        let behind: Vec<&String> = back.into_iter().filter(|back| *back != shown).collect();
+        let mut behind = Vec::new();
+        for back in back {
+            let unsaid = self.rejoins.ends.lets_go(back);
+            if !unsaid && *back != self.cell.address {
+                behind.push(back);
+            }
+        }
         let his = |note: &[String]| !says_an_end(note);
         if self.modes.note.as_deref().is_some_and(his) {
             return;

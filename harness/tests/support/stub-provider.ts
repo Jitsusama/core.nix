@@ -1,5 +1,6 @@
 import type {
 	Actor,
+	AuthoringCapabilities,
 	Capabilities,
 	ChangeRef,
 	ChangesFacet,
@@ -85,6 +86,28 @@ export function signedInAs(id: string): ConversationFacet {
 		viewer: async () => ({ id }),
 	};
 }
+
+/** What a host that merges a change, and does nothing else to one, says it can do. */
+export const MERGES_ONLY: AuthoringCapabilities = {
+	propose: false,
+	proposeStack: false,
+	reviewersAt: "never",
+	retarget: "never",
+	setDraft: false,
+	close: false,
+	reopen: false,
+	merge: true,
+	labels: false,
+	assignees: false,
+	identifies: "login",
+	rerunChecks: false,
+	refusesWhileEnqueued: false,
+};
+
+/** A provider's method a test never reaches, which says so where it is asked. */
+export const unused = (method: string) => async (): Promise<never> => {
+	throw new Error(`this test never asks a provider to ${method}`);
+};
 
 /** A provider that claims any reference for one repo. */
 export function claimingProvider(

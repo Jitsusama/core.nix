@@ -18,8 +18,9 @@
 //! channels are read from what he set in the program itself, which its
 //! daemon says where it has one to ask (`set`), so nobody types them
 //! (2026-12-15, asked why channel names were typed into a list at all);
-//! the machine may still give names, bots and channels, since core
-//! names no one, and both are held to. Inside
+//! with them it says whose direct messages are a bot's, as it learns
+//! them. The machine may still give names, bots and channels, since
+//! core names no one, and both are held to. Inside
 //! the channels he set to every message, a post and a reply in a thread
 //! he follows read alike, so where the sender's daemon can say which
 //! from the channel's history (`posted`), it's asked, and a reply stands
@@ -29,8 +30,10 @@
 //! too. Slack tells him of a post there only for a mention or a word he
 //! asked to hear of, so a notice that was one of the channel's posts
 //! names him in a way its words don't show, as by a group's handle or
-//! past where Slack cut them short, and is to him; a reply, or no
-//! answer, leaves it the reply it read as.
+//! past where Slack cut them short, and is to him. A reply the daemon
+//! finds in its thread and says names him so is to him too, in any
+//! channel; any other reply, or no answer, leaves it the reply it
+//! read as.
 //!
 //! A group's direct message comes worded as a channel's, "in" its people
 //! or its title, with no `#`, as a private channel's does. One named by
@@ -40,7 +43,8 @@
 //! Known wrong, each reading as a thread's reply and making no sound: a
 //! mention by a group's handle that isn't among his names, or one past
 //! where Slack cut a long notice's words short, inside a thread's reply
-//! or in a channel he reads every message of; a post that names him so
+//! the daemon doesn't find, as one in a thread begun further back than
+//! it reads; a post or a reply that names him so
 //! with no other word, which isn't asked of, or whose notice words a
 //! name otherwise than the channel's history holds it, as one of two
 //! words; and a direct message in a group that has a title, which
@@ -86,6 +90,9 @@ pub struct Set {
     pub every_unset: bool,
     /// Where one does, the channels he set to tell him less.
     pub not_every: Vec<String>,
+    /// Those whose direct messages are a program's, as far as the
+    /// daemon has learned them.
+    pub bots: Vec<String>,
 }
 
 /// What's asked of the sender's daemon of a channel's notice that names
@@ -130,8 +137,8 @@ impl Addressed {
         else {
             return To::Him;
         };
-        if let Some(from) = said.strip_prefix("from ") {
-            return if self.bots.iter().any(|bot| bot == from) {
+        if said.starts_with("from ") {
+            return if self.from_a_bot(summary) {
                 To::Batched
             } else {
                 To::Him
@@ -192,6 +199,17 @@ impl Addressed {
         } else {
             To::Followed
         }
+    }
+
+    /// Whether a notice is a direct message from a bot, one the machine
+    /// gives or one the program's daemon learned, by its sender's name
+    /// whole and as written.
+    pub fn from_a_bot(&self, summary: &str) -> bool {
+        let said = summary.strip_prefix('[');
+        let said = said.and_then(|rest| rest.split_once("] "));
+        let from = said.and_then(|(_, said)| said.strip_prefix("from "));
+        let mut bots = self.bots.iter().chain(&self.set.bots);
+        from.is_some_and(|from| bots.any(|bot| bot == from))
     }
 
     /// How a channel's notice asked of stands once its sender's daemon
@@ -353,6 +371,22 @@ mod tests {
     fn a_persons_direct_message_is_to_him_and_a_bots_is_batched() {
         assert_eq!(to("[work] from Grace Hopper", "hi"), Him);
         assert_eq!(to("[work] from Merge Bot", "merged"), Batched);
+    }
+
+    #[test]
+    fn a_bot_the_programs_daemon_learned_is_batched_as_one_the_machine_gives() {
+        let learned = Addressed {
+            bots: vec!["Merge Bot".into()],
+            set: Set {
+                bots: vec!["Deploys".into()],
+                ..Set::default()
+            },
+            ..Addressed::default()
+        };
+        assert_eq!(learned.to("[work] from Deploys", "shipped"), Batched);
+        assert_eq!(learned.to("[work] from Merge Bot", "merged"), Batched);
+        assert_eq!(learned.to("[work] from Deploys Team", "hi"), Him);
+        assert_eq!(learned.to("[work] from deploys", "hi"), Him);
     }
 
     #[test]

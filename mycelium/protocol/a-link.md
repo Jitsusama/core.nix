@@ -2718,12 +2718,12 @@ The lines are:
     by the fence <here>'s own book of starts wrote for its hold,
     and no hold of <machine>'s in that book reads so: <reason>. A
     quest's open view is answered to any cell: `mycelium hyphae
-    show <id> --open` ``. `<reason>` is the node's:
-    `<here>'s book holds no start of that hold`, as of a session
-    started by hand there, a lane grown below one, and a session
-    another worker carried there, none of which that book can tell
-    apart, unless the ask names a session the book brought in or
-    back, an id no node proves; or `that hold was started strict`.
+    show <id> --open` ``. `<reason>` is the node's, `that hold
+    was started strict`. A hold that book holds no start of reads
+    as here: a session started by hand there, a lane grown below
+    one, and a session another worker carried there, none of which
+    that book can tell apart, unless the ask names a session a
+    strict start of the book brought in or back.
     The line is the same where a mark of the quest couldn't be read
     on the way, which the log says in its place. `<id>` is the quest
     as it was asked for: an id not shaped as a quest's is refused

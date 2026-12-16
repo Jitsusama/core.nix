@@ -71,6 +71,12 @@ export interface Landing {
 	 */
 	readonly untold?: true;
 	/**
+	 * That an untold landing was merged in the shell after `review_offer
+	 * merge` failed of it (merge-faults.ts): the tool's fault, counted
+	 * apart from a session taking a road that tells nothing.
+	 */
+	readonly byFault?: true;
+	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
 	 */
@@ -213,6 +219,7 @@ export function isLanding(data: unknown): data is Landing {
 		noticeKind,
 		undo,
 		untold,
+		byFault,
 		url,
 		commit,
 		onto,
@@ -232,6 +239,7 @@ export function isLanding(data: unknown): data is Landing {
 		(noticeKind === undefined || typeof noticeKind === "string") &&
 		(undo === undefined || typeof undo === "string") &&
 		(untold === undefined || untold === true) &&
+		(byFault === undefined || byFault === true) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -258,6 +266,7 @@ export function sayLanded(
 		noticeKind?: SaidNoticeKind;
 		undo?: string | undefined;
 		untold?: true;
+		byFault?: true;
 		url?: string;
 		commit?: string;
 		onto?: string;
@@ -283,6 +292,7 @@ export function sayLanded(
 		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
 		...(undo ? { undo } : {}),
 		...(landed.untold ? { untold: true } : {}),
+		...(landed.untold && landed.byFault ? { byFault: true } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),

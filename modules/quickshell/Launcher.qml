@@ -1619,9 +1619,15 @@ Scope {
                 if (!seen.has(id)) {
                     seen.add(id);
                     out.push(Catalogue.entry(row, id, names, onlyHis(row)));
+                    // A row that only regroups what the row above it listed in
+                    // one run, as For You's menus do (Now.qml's madeMenuRow),
+                    // counts no step of its own, so a walk reaches what it
+                    // reached before them: a session's answers under Agents,
+                    // a look's acts under To Look At.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
-                            row, path, names.concat([row.name]), depth + 1);
+                            row, path, names.concat([row.name]),
+                            depth + (row.regroups === true ? 0 : 1));
                 }
             }
         };
@@ -7005,9 +7011,10 @@ Scope {
         // A step into a place opens it as an opening does, the place made
         // then too: its frame is the opening's while one is awaited, and
         // otherwise taken as now, a step drawing in the frame after.
-        // A step into a row that watches a place only while it's held opens
-        // that place of its source's the same way, since its watch answers
-        // a frame later with what changed since it was last held.
+        // A step into a row that watches a place while it's held opens that
+        // place of its source's the same way, since its watch, where the
+        // selection hadn't rested on the row to begin it sooner, answers a
+        // frame later with what changed since it was last held.
         const opener = row.from ?? (row.watches ? Steady.sourceOver(held) : null);
         if (opener) {
             const steppedAt = Steady.unawaited(openAsked, KeyTimes.now());

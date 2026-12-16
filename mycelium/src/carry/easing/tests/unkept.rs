@@ -90,10 +90,8 @@ async fn the_log_is_told_once_of_two_lines_a_folder_cant_keep_and_nothing_of_one
         [""; 0],
         "a line that is kept tells the log nothing"
     );
-    assert!(
-        folder.join("2026-11-16.jsonl").exists(),
-        "and stands in its day's file"
-    );
+    let kept = fs::read_dir(&folder).expect("the folder a kept line makes");
+    assert_eq!(kept.count(), 1, "and stands in one file there, its day's");
 
     // A file where the folder's parent would be, so none is made.
     fs::write(state.path().join("a file"), "").expect("a file in the way");

@@ -110,7 +110,9 @@ impl Wants {
     /// for when it says the ask again (kept.rs), never steered at a
     /// session nothing hears. Refused as an answer to any want is
     /// (`answer_of`), and where it answers a thing asked beside the
-    /// first, since what is kept holds his answer to the first alone;
+    /// first, since what is kept holds his answer to the first alone,
+    /// and where it names a value to a line that offered none to
+    /// choose, which takes his own words alone (kept.rs's `own_words`);
     /// None for any other ask, and for an answer to a session that is
     /// heard, which is steered (`answer_by`).
     pub fn kept_answer(
@@ -132,6 +134,16 @@ impl Wants {
             return Some(Err(format!(
                 "{address} isn't heard now, and only the first thing it asks is answered \
                  from here until it is"
+            )));
+        }
+        let unoffered = record["answers"]["choices"]
+            .as_array()
+            .is_some_and(Vec::is_empty);
+        let chose = |ask: &Value| ask["steer"]["value"].is_string();
+        if unoffered && steer.as_ref().is_ok_and(chose) {
+            return Some(Err(format!(
+                "{address} offers no answers to choose from, so only Joel's own words are kept \
+                 for it"
             )));
         }
         Some(steer.map(|ask| {
@@ -4202,6 +4214,42 @@ mod tests {
             held.kept_answer(&json!({"ask": "not-now", "address": "SKIFF"}), 0),
             None,
             "another ask of an unheard session was read as an answer"
+        );
+    }
+
+    /// A line that offers no answers is served taking his own words
+    /// while its session is unheard (kept.rs's `standing`): his words
+    /// to it are kept, and a value is not, nothing having been offered
+    /// to choose.
+    #[test]
+    fn an_unheard_line_keeps_his_own_words_and_no_value() {
+        let want = "question@2026-11-13T05:00:00.000Z";
+        let mut unheard = skiff_asks();
+        unheard[0]["unheard"] = json!(true);
+        unheard[0]["answers"] = json!({"want": want, "choices": [], "own": true});
+        let held = Wants::default();
+        let _ = held.hold(unheard.iter(), 0);
+        let said = |field: &str| {
+            let mut said = json!({"ask": "answer", "address": "SKIFF", "want": want});
+            said[field] = json!("the blue key");
+            said
+        };
+        assert_eq!(
+            held.kept_answer(&said("other"), 0),
+            Some(Ok((
+                "SKIFF".to_owned(),
+                json!({"want": want, "other": "the blue key"})
+            ))),
+            "his own words to an unheard line that offers no answers weren't kept"
+        );
+        assert_eq!(
+            held.kept_answer(&said("value"), 0),
+            Some(Err(
+                "SKIFF offers no answers to choose from, so only Joel's own words are kept \
+                 for it"
+                    .to_owned()
+            )),
+            "a value was kept for a line that offered none to choose"
         );
     }
 

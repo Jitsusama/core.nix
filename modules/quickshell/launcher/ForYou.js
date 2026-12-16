@@ -132,23 +132,22 @@ const NEVER_LIFTED = ["read"];
 const GATHERED = ["agent"];
 const GATHERED_FROM = 2;
 
-// Whether a thing needs Joel now, whatever its kind, as a critical notice
-// is lifted over the rest: it blocks a session, or its deadline (`due`,
-// read already) has passed or comes within the day, as its weight counts.
-function pressingBy(thing, now, due) {
-    return Number(thing.blocks ?? 0) > 0 || dueing(due, now) > 0;
-}
-
-// The band a thing of a kind stands in: a to-do, or anything pressing,
-// among what needs Joel now, `now`; a look or a thing to try otherwise in
-// its kind's own row, `look` or `try`; what an agent asks in `agent`.
+// The band a thing of a kind stands in: a to-do among what needs Joel now,
+// `now`, and with it a look or a thing to try that blocks a session, since
+// somebody is stuck until he acts; one of those that only has a deadline
+// (`due`, read already) passed or within the day in `due`, his to read
+// today with nobody stuck, so the count of what needs him means one thing
+// (VV0WMB, 2026-12-15); either otherwise in its kind's own row, `look` or
+// `try`; what an agent asks in `agent`.
 function bandBy(kind, thing, now, due) {
-    return NEVER_LIFTED.includes(kind) || GATHERED.includes(kind)
-        || OWN_ROWS.includes(kind) && !pressingBy(thing, now, due) ? kind : "now";
+    if (NEVER_LIFTED.includes(kind) || GATHERED.includes(kind) || !OWN_ROWS.includes(kind)) {
+        return OWN_ROWS.includes(kind) || GATHERED.includes(kind) ? kind : "now";
+    }
+    return Number(thing.blocks ?? 0) > 0 ? "now" : dueing(due, now) > 0 ? "due" : kind;
 }
 
-// For You's items, { kind, thing } with what else its caller keeps, given
-// a `weight`, in bands { now, agent, look, try, read }; `agentAt` is where
+// For You's items, { kind, thing } with what else its caller keeps, given a
+// `weight`, in bands { now, agent, due, look, try, read }; `agentAt` is where
 // Agents stands in `now` in :filter's flat order, and `all` what needs
 // Joel now with what agents ask, which For You lays out by whose it is
 // (ForYouCells.js's laidOut). Each band is heaviest first, those alike the
@@ -156,7 +155,7 @@ function bandBy(kind, thing, now, due) {
 // are read once and sorted as numbers: parsing each ISO time for every
 // pair held the shell's thread for seconds on the laptop (2026-11-10).
 function banded(items, now) {
-    const bands = { now: [], agent: [], look: [], try: [], read: [] };
+    const bands = { now: [], agent: [], due: [], look: [], try: [], read: [] };
     const list = items ?? [];
     for (let at = 0; at < list.length; at += 1) {
         const item = list[at];
@@ -170,12 +169,12 @@ function banded(items, now) {
     const lead = inOrder(gathers ? bands.now : bands.now.concat(bands.agent));
     const lighter = lead.findIndex(item => item.weight < (asked[0]?.weight ?? 0));
     return { now: lead, agent: asked, agentAt: lighter < 0 ? lead.length : lighter,
-        all: gathers ? inOrder(bands.now.concat(bands.agent)) : lead,
+        all: gathers ? inOrder(bands.now.concat(bands.agent)) : lead, due: inOrder(bands.due),
         look: inOrder(bands.look), try: inOrder(bands.try), read: inOrder(bands.read) };
 }
 
-// The moment after `now` when time alone next lifts one of `items` into
-// what needs Joel now, as `banded` would band it then: a look or a thing to
+// The moment after `now` when time alone next lifts one of `items` out of
+// its kind's row, as `banded` would band it then: a look or a thing to
 // try due further off than a day is lifted as its due comes within one. A
 // to-do, a look to read, one already lifted and one with no due never are
 // by time, so it's null when none will be. For You bands again then, rather
