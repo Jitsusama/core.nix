@@ -281,9 +281,13 @@ describe("what the away tool teaches of a step it can undo", () => {
 	// The line on a push said a merge was as it had been, which read
 	// beside this one would have a merge both go ahead and wait.
 	it("is the one line that says what a merge waits on", () => {
+		// The line on how a run ends names a merge as a thing a run may
+		// rest on, which says nothing of whose go a merge needs.
 		const others = AWAY_TOOL.promptGuidelines.filter(
 			(line) =>
-				/\bmerges?\b/.test(line) && !line.includes("A step you can undo"),
+				/\bmerges?\b/.test(line) &&
+				!line.includes("A step you can undo") &&
+				!line.startsWith("While away, end a run only"),
 		);
 
 		expect(others).toHaveLength(1);

@@ -1060,8 +1060,7 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
-  `mesh_end` on a parked session wakes it rather than signalling
-  nothing. Before it ends, the session is asked once to write its
+  Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,
   unless its log already ends on one. The ask starts a turn, and
@@ -1163,7 +1162,11 @@ on a machine the name isn't, a label's case apart.
 The same section tells the projects whose runs the queue times, as
 `timedProjects` (`extensions/priority-workflow`), and `quest config`
 says them on a line of their own, that none is told, or why none is
-read. It says the places the machine hides of its own on a third,
+read. It tells the heavy builders and heavy checkouts too, as
+`heavyBuilders` and `heavyCheckouts`, and `quest config` says each on
+a line (`lib/internal/priority/heavy-said.ts`): what is told, or that none is, or
+why none is read, with what the queue reads in its place. It says the
+places the machine hides of its own on a line after those,
 as the fence reads them (`lib/internal/fence/fence-hidden.ts`): how
 many, from which file, and by its number each row whose place holds
 nothing or couldn't be looked in, which a fenced session isn't told,

@@ -166,8 +166,9 @@ in
         unsuccessfully where nothing was sent, which `mycelium send`
         by itself doesn't. An ask given up after a switch began is
         told once more where the first telling ended unsuccessfully
-        and `reads` has read the node since. Empty, each is kept in
-        the record alone.
+        and `reads` has since found the node answering, so one that
+        was stopped at its minute may be told twice. Empty, each is
+        kept in the record alone.
       '';
     };
     reads = mkOption {

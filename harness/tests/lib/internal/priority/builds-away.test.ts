@@ -1,22 +1,25 @@
 /**
- * Where World builds: refused on the person's own machine, naming a
- * lent builder or a room, and left alone everywhere else and for
- * anything that only reads.
+ * Where a heavy build runs: refused on the person's own machine,
+ * naming a lent builder or a room, and left alone everywhere else and
+ * for anything that only reads. The place is the one the queue knew
+ * before a config told it (`told-before.ts`), handed in as a config
+ * hands it.
  */
 
 import { describe, expect, it } from "vitest";
 import {
-	namesWorldBuild,
-	worldBuildOf,
-	worldBuildRefusal,
-} from "../../../../lib/internal/priority/world-builds.ts";
+	heavyBuildOf,
+	heavyBuildRefusal,
+	namesHeavyBuild,
+} from "../../../../lib/internal/priority/builds-away.ts";
+import { BEFORE_TOLD } from "../../../../lib/internal/priority/told-before.ts";
 
 const home = "/home/joel";
 const tree = `${home}/world/trees/fix/src`;
 /** The person's own machine, told so by its config. */
 const own = { machine: "tern", ownMachine: "tern" };
-const inTree = { home, cwd: `${tree}/areas/tools`, ...own };
-const inSrc = { home, cwd: `${home}/src/core.nix`, ...own };
+const inTree = { ...BEFORE_TOLD, home, cwd: `${tree}/areas/tools`, ...own };
+const inSrc = { ...BEFORE_TOLD, home, cwd: `${home}/src/core.nix`, ...own };
 
 const TEC_BUILDS = [
 	"tec build //areas/tools/x:y",
@@ -336,99 +339,101 @@ const SPELT_THROUGH_QUOTES = [
 
 describe("a World build on the person's machine", () => {
 	it.each(TEC_BUILDS)("is refused for tec: %s", (command) => {
-		const reason = worldBuildRefusal(command, inSrc);
-		expect(reason, "refused wherever it stands").toMatch(/builds World on/u);
+		const reason = heavyBuildRefusal(command, inSrc);
+		expect(reason, "refused wherever it stands").toMatch(
+			/is a heavy build, refused on/u,
+		);
 		expect(reason).toContain("mesh_sprout");
 	});
 
 	it.each(NIX_BUILDS)("is refused for nix in a World tree: %s", (command) => {
-		const reason = worldBuildRefusal(command, inTree);
+		const reason = heavyBuildRefusal(command, inTree);
 		expect(reason).toContain("nix-offload there --changed");
 	});
 
 	it.each(NIX_NAMING_WORLD)("is refused naming World: %s", (command) => {
-		expect(worldBuildRefusal(command, inSrc), command).toContain(
+		expect(heavyBuildRefusal(command, inSrc), command).toContain(
 			"lent builder",
 		);
 	});
 
 	it.each(LEFT_ALONE)("is left alone as a read: %s", (command) => {
-		expect(worldBuildRefusal(command, inTree)).toBeUndefined();
+		expect(heavyBuildRefusal(command, inTree)).toBeUndefined();
 	});
 
 	it.each(NAMING_WORLD_IN_PLACE)(
 		"is left alone where it stands: %s",
 		(command) => {
-			expect(worldBuildOf(command, inSrc), command).toBeUndefined();
+			expect(heavyBuildOf(command, inSrc), command).toBeUndefined();
 		},
 	);
 
 	it("leaves a Nix build outside World alone", () => {
-		expect(worldBuildRefusal("nix build .#x", inSrc)).toBeUndefined();
+		expect(heavyBuildRefusal("nix build .#x", inSrc)).toBeUndefined();
 		expect(
-			worldBuildRefusal("nixos-rebuild build --flake .#tern", inSrc),
+			heavyBuildRefusal("nixos-rebuild build --flake .#tern", inSrc),
 		).toBeUndefined();
 	});
 
 	it.each(["path:.#x", "path:./areas#x", "git+file:.#x", "path:$PWD#x"])(
 		"counts %s as the flake where it stands",
 		(flake) => {
-			expect(worldBuildOf(`nix build ${flake}`, inTree)?.by).toBe("nix");
+			expect(heavyBuildOf(`nix build ${flake}`, inTree)?.by).toBe("nix");
 		},
 	);
 
 	it("keeps a subshell's cd to the subshell", () => {
 		const out = "(cd ~/src/core.nix && nix build .#y); nix build .#x";
-		expect(worldBuildOf(out, inTree)?.run).toBe("nix build .#x");
+		expect(heavyBuildOf(out, inTree)?.run).toBe("nix build .#x");
 		const away = "(cd ~/world/trees/fix/src); nix build .#x";
-		expect(worldBuildOf(away, inSrc)).toBeUndefined();
+		expect(heavyBuildOf(away, inSrc)).toBeUndefined();
 	});
 
 	it("follows each cd to where the build runs", () => {
 		const away =
 			"cd ~/world/trees/fix/src && nix eval .#x; cd ~/src/core.nix && nix build .#y";
 		expect(
-			worldBuildRefusal(away, inSrc),
+			heavyBuildRefusal(away, inSrc),
 			"a build after a cd out",
 		).toBeUndefined();
 		const back =
 			"cd ~/src/core.nix && nix build .#y; cd ~/world && nix build .#x";
-		expect(worldBuildOf(back, inSrc)?.run).toBe("nix build .#x");
+		expect(heavyBuildOf(back, inSrc)?.run).toBe("nix build .#x");
 		expect(
-			worldBuildOf("cd && nix build .#x", inTree),
+			heavyBuildOf("cd && nix build .#x", inTree),
 			"cd alone goes home",
 		).toBeUndefined();
 		expect(
-			worldBuildOf("cd /tmp; bash -c 'nix build .#x'", inTree),
+			heavyBuildOf("cd /tmp; bash -c 'nix build .#x'", inTree),
 			"a shell started after the cd",
 		).toBeUndefined();
-		expect(worldBuildOf("cd ~/world; bash -c 'nix build .#x'", inSrc)?.by).toBe(
+		expect(heavyBuildOf("cd ~/world; bash -c 'nix build .#x'", inSrc)?.by).toBe(
 			"nix",
 		);
 	});
 
 	it.each(DEV_ENV_BUILDS)("is refused for a zone's dev env: %s", (command) => {
-		const reason = worldBuildRefusal(command, inTree);
+		const reason = heavyBuildRefusal(command, inTree);
 		expect(reason, "refused in a World tree").toContain("home line");
 		expect(reason, "not the cores' night").not.toContain("load to 38");
 		expect(reason).toContain("mesh_sprout");
 	});
 
 	it.each(DEV_ENV_LEFT)("leaves a dev env alone: %s", (command) => {
-		expect(worldBuildRefusal(command, inTree)).toBeUndefined();
+		expect(heavyBuildRefusal(command, inTree)).toBeUndefined();
 	});
 
 	it("leaves dev up and nix develop outside World alone", () => {
-		expect(worldBuildRefusal("dev up", inSrc), "dev up").toBeUndefined();
-		expect(worldBuildRefusal("nix develop", inSrc), "develop").toBeUndefined();
+		expect(heavyBuildRefusal("dev up", inSrc), "dev up").toBeUndefined();
+		expect(heavyBuildRefusal("nix develop", inSrc), "develop").toBeUndefined();
 		expect(
-			worldBuildRefusal(`nix shell nixpkgs#jq -c jq . ${tree}/a.json`, inSrc),
+			heavyBuildRefusal(`nix shell nixpkgs#jq -c jq . ${tree}/a.json`, inSrc),
 			"a World path given to the program within",
 		).toBeUndefined();
 	});
 
 	it("refuses a Nix dev env naming a World flake from outside World", () => {
-		const reason = worldBuildRefusal(`nix develop ${tree}#x`, inSrc);
+		const reason = heavyBuildRefusal(`nix develop ${tree}#x`, inSrc);
 		expect(reason, "named by its path").toContain("home line");
 	});
 
@@ -446,7 +451,10 @@ describe("a World build on the person's machine", () => {
 		"'nix' build .#x",
 		...SPELT_THROUGH_QUOTES,
 	])("is named as one that could build World: %s", (command) => {
-		expect(namesWorldBuild(command), "read on past the cheap look").toBe(true);
+		expect(
+			namesHeavyBuild(command, BEFORE_TOLD),
+			"read on past the cheap look",
+		).toBe(true);
 	});
 
 	// The look is held to the reading, not to a list of spellings: each
@@ -455,7 +463,7 @@ describe("a World build on the person's machine", () => {
 	it.each(SPELT_THROUGH_QUOTES)(
 		"is refused spelt through a quote the shell takes away: %s",
 		(command) => {
-			expect(worldBuildRefusal(command, inTree)).toContain("mesh_sprout");
+			expect(heavyBuildRefusal(command, inTree)).toContain("mesh_sprout");
 		},
 	);
 
@@ -470,33 +478,36 @@ describe("a World build on the person's machine", () => {
 		"cat a > /dev/stderr; read -r line < /dev/tty",
 		'git log >"/dev"/null',
 	])("is not named by a command with no builder's name: %s", (command) => {
-		expect(namesWorldBuild(command), "passed over unread").toBe(false);
+		expect(namesHeavyBuild(command, BEFORE_TOLD), "passed over unread").toBe(
+			false,
+		);
 	});
 
 	it("leaves every other machine alone", () => {
 		const other = { ...inTree, machine: "skiff" };
-		expect(worldBuildRefusal("tec build //a:b", other)).toBeUndefined();
-		expect(worldBuildRefusal("nix build .#x", other)).toBeUndefined();
+		expect(heavyBuildRefusal("tec build //a:b", other)).toBeUndefined();
+		expect(heavyBuildRefusal("nix build .#x", other)).toBeUndefined();
 	});
 
 	it("leaves a machine told no machine of the person's own alone", () => {
-		const untold = { home, cwd: inTree.cwd, machine: "tern" };
-		expect(worldBuildRefusal("tec build //a:b", untold)).toBeUndefined();
-		expect(worldBuildRefusal("nix build .#x", untold)).toBeUndefined();
+		const untold = { ...BEFORE_TOLD, home, cwd: inTree.cwd, machine: "tern" };
+		expect(heavyBuildRefusal("tec build //a:b", untold)).toBeUndefined();
+		expect(heavyBuildRefusal("nix build .#x", untold)).toBeUndefined();
 	});
 
 	it("quotes what it refuses, cut short when long", () => {
 		const long = `tec build //${"a".repeat(300)}:b`;
-		const reason = worldBuildRefusal(long, inSrc) ?? "";
+		const reason = heavyBuildRefusal(long, inSrc) ?? "";
 		expect(reason.startsWith("`tec build //aaa"), reason).toBe(true);
-		expect(reason).toContain("...` builds World");
+		expect(reason).toContain("...` is a heavy build");
 	});
 
 	it("says which tool builds", () => {
-		expect(worldBuildOf("tec build //a:b", inSrc)).toEqual({
+		expect(heavyBuildOf("tec build //a:b", inSrc)).toEqual({
 			run: "tec build //a:b",
-			by: "tec",
+			by: "builder",
+			builder: BEFORE_TOLD.heavyBuilders[0],
 		});
-		expect(worldBuildOf("nix build .#x", inTree)?.by).toBe("nix");
+		expect(heavyBuildOf("nix build .#x", inTree)?.by).toBe("nix");
 	});
 });

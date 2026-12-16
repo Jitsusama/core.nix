@@ -1,7 +1,9 @@
 /**
- * Walks of World's git objects: which steps of a command walk them, what
- * each walk does, and whether a search covers the whole of World, the
- * whole home folder that holds it, or pi's packages or session logs.
+ * Walks of a heavy checkout's git objects: which steps of a command
+ * walk them, what each walk does, and whether a search covers the whole
+ * of such a checkout, the whole home folder that holds it, or pi's
+ * packages or session logs. Which folders hold one is the machine's
+ * config's to tell (told.ts).
  */
 
 import { homedir } from "node:os";
@@ -17,16 +19,8 @@ import {
 	UNDER as RUNS_UNDER,
 	throughSubshells,
 } from "./steps.ts";
-import {
-	OPENING,
-	onlyPushesDry,
-	ROOM_WORLD,
-	WORLD_FOLDER,
-	worldWalks,
-} from "./world-git-walks.ts";
-
-/** A World checkout's root: its folder, or a tree's `src`. */
-const WORLD_ROOT = /\/world(?:\/trees\/[^/]+\/src|\/src)?\/?$/;
+import { apartFolders, atCheckoutRoot, type Told } from "./told.ts";
+import { heavyWalks, OPENING, onlyPushesDry } from "./walk-steps.ts";
 
 /** rg's options that take the next word as their value. */
 const RG_VALUED = new Set([
@@ -58,20 +52,20 @@ const RG_VALUED = new Set([
 ]);
 
 /**
- * Whether a command searches the whole of a World checkout: `rg` or
- * `git grep` run at a checkout's root, naming no narrower path, either
- * from where it runs or after a `cd` (or `-C`) to that root. Over a
- * checkout this size one reads gigabytes of files, and several at once
- * piled on a machine whose CPU the queue was holding for builds
- * (P9R1KI, 01:16 on 8 November). A search of one zone is left alone,
- * as a look is.
+ * Whether a command searches the whole of a heavy checkout: `rg` or
+ * `git grep` run at a checkout's root (its folder, or a root its
+ * config tells within it), naming no narrower path, either from where
+ * it runs or after a `cd` (or `-C`) to that root. Over a checkout that
+ * size one reads gigabytes of files, and several at once piled on a
+ * machine whose CPU the queue was holding for builds (P9R1KI, 01:16 on
+ * 8 November). A search of one folder within it is left alone, as a
+ * look is.
  */
-export function searchesWorldWhole(command: string, where: Where): boolean {
+export function searchesCheckoutWhole(command: string, where: Where): boolean {
+	if ((where.heavyCheckouts ?? []).length === 0) return false;
 	const expand = (path: string) =>
 		path.replace(/^~(?=\/|$)/, where.home).replace(/\$HOME\b/, where.home);
-	const atRoot = (path: string | undefined) =>
-		(path?.startsWith(join(where.home, WORLD_FOLDER)) ?? false) &&
-		WORLD_ROOT.test(path ?? "");
+	const atRoot = (path: string | undefined) => atCheckoutRoot(path, where);
 	const searches = throughSubshells(
 		markedShellSteps(command),
 		where.cwd,
@@ -126,7 +120,7 @@ export interface HomeSearch {
 
 /**
  * The deepest a search from a home folder goes and is still a look: to
- * `~/world/trees`, never into a tree's files.
+ * the trees a checkout's folder holds, never into a tree's files.
  */
 const SHALLOW_DEPTH = 2;
 
@@ -232,8 +226,8 @@ const WORDS_END = /^(?:\d|&)?>|^</;
  * Whether a command searches a whole home folder or the disk: `find`,
  * `rg`, a recursive `grep` or `fd` started from `/`, the home or a
  * folder holding it, by a path it names or, naming none, the folder it
- * runs in after any `cd`. Over a home folder one walks every World
- * checkout beside every cache: at 18:56 on 23 November an agent's
+ * runs in after any `cd`. Over a home folder one walks every checkout
+ * beside every cache: at 18:56 on 23 November an agent's
  * `find ~ -maxdepth 6 -path '*cadence*'` held its call 60 s and ran on
  * past its timeout (4UKB4W). pi's installed packages and session logs,
  * or a folder holding them, count as a home does
@@ -526,10 +520,10 @@ export function homeSearchWords(
 		: `or keep it shallow: find ${root} -maxdepth 2, or --max-depth 2 for rg and fd.`;
 	const cost = underHome
 		? "gigabytes of files: on 24 November one such rg held Joel for 94 seconds"
-		: "World's checkouts and every cache with it: on 23 November one such find held its call for 60 seconds and ran on past its timeout";
+		: "every checkout and every cache with it: on 23 November one such find held its call for 60 seconds and ran on past its timeout";
 	const narrower = underHome
 		? `such as one package's ~/${PI_PACKAGES}/<host>/<org>/<repo>/current, pi's own ~/.pi/pkg/<pi>/dist, or one folder's logs in ~/${PI_SESSIONS}, ${shallow}`
-		: `such as the repository you mean (~/src/<host>/<org>/<repo>) or one World zone, ${shallow}`;
+		: `such as the repository you mean (~/src/<host>/<org>/<repo>) or one folder within it, ${shallow}`;
 	const from = `every folder from ${root}, which takes in ${whole}, ${cost}`;
 	return {
 		refusal: `This ${search.tool} searches ${from}. Search a narrower folder instead, ${narrower}`,
@@ -560,8 +554,8 @@ function narrowest(
 }
 
 /**
- * What a walk of World's objects does, for its place among the walks
- * waiting: `push`, every walk it runs is a push; `main-fetch`, every one
+ * What a walk of a heavy checkout's objects does, for its place among
+ * the walks waiting: `push`, every walk it runs is a push; `main-fetch`, every one
  * is a plain fetch of origin's main, which a fetch of main just made can
  * answer (see fetched.ts); `branch`, every one is a push, a fetch of
  * main or a branch's own work, and they aren't all pushes or all fetches:
@@ -571,13 +565,14 @@ function narrowest(
  * none. A rebase or a fetch chained before a push is `branch`, since a
  * push's quick turn and small hold (job.ts's `isQuick`, needs.ts's
  * `PUSH_GIB`) would let the walk before it past every walk's limit. Its
- * push still leaves out its LFS scan ({@link pushesWorld}). A fetch asked
- * to walk from Delta, by `env` or by its words, is `other`, so no fetch
- * of main just made answers it and its git runs, as World's push gate
- * wants for it (world#2613391). It walks Delta whole, as a fetch of
- * another's branch does, so it follows in its class as one does
- * (walk-order.ts), and a rebase or push chained after it waits as
- * `other` too, behind pushes until it ages.
+ * push still leaves out its LFS scan ({@link pushesHeavy}). A fetch asked
+ * to walk from its remote whole, by `env` or by its words
+ * (fetched-git.mjs), is `other`, so no fetch of main just made answers
+ * it and its git runs, as the checkout's push gate wants for it. It
+ * walks the remote whole, as a fetch of another's branch does, so it
+ * follows in its class as one does (walk-order.ts), and a rebase or
+ * push chained after it waits as `other` too, behind pushes until it
+ * ages.
  */
 export function walkOf(
 	command: string,
@@ -585,7 +580,7 @@ export function walkOf(
 	env: NodeJS.ProcessEnv = process.env,
 ): Walk | undefined {
 	const fromDelta = Boolean(env[FROM_DELTA]) || SETS_FROM_DELTA.test(command);
-	const walks = worldWalks(markedRunSteps(command), where).map((walk) =>
+	const walks = heavyWalks(markedRunSteps(command), where).map((walk) =>
 		fromDelta && walk[2] === "fetch" ? "other" : walkDoes(walk),
 	);
 	if (walks.length === 0) return undefined;
@@ -595,23 +590,24 @@ export function walkOf(
 }
 
 /**
- * Whether a command pushes to World, alone or after other walks: such a
- * command is given the queue's push hooks (pushes.ts), so its push
- * leaves out the LFS scan when it holds no LFS file, whatever it's
- * chained after.
+ * Whether a command pushes from a heavy checkout, alone or after other
+ * walks: such a command is given the queue's push hooks (pushes.ts), so
+ * its push leaves out the LFS scan when it holds no LFS file, whatever
+ * it's chained after.
  */
-export function pushesWorld(
+export function pushesHeavy(
 	command: string,
 	where: Where = { home: homedir() },
 ): boolean {
-	return worldWalks(markedRunSteps(command), where).some(
+	return heavyWalks(markedRunSteps(command), where).some(
 		(walk) => walk[2] === "push",
 	);
 }
 
 /**
  * Whether a command pushes from a checkout `inside` says a folder is
- * in, read as a push of World is: by the folder each step runs in,
+ * in, read as a push from a heavy checkout is: by the folder each step
+ * runs in,
  * its own, a `cd` before it or the step's `-C`, or by a git folder or
  * work tree the step names. A path the push names by position is its
  * remote, so it counts for nothing here.
@@ -621,46 +617,50 @@ export function pushesWithin(
 	where: Where,
 	inside: (path: string) => boolean,
 ): boolean {
-	return worldWalks(markedRunSteps(command), { ...where, inside }).some(
+	return heavyWalks(markedRunSteps(command), { ...where, inside }).some(
 		(walk) => walk[2] === "push",
 	);
 }
 
 /**
- * Whether a command pushes to World from a cloud room's own layout of
- * it ({@link ROOM_WORLD}), which the home's `world` doesn't name. The
- * queue takes no walk there for its own; its push is still given the
- * queue's push hooks (turn.ts), so it leaves out the LFS scan as a
- * push on a person's machine does. None where that folder is the
- * home's `world` too, whose pushes the queue takes whole as it always
- * did, and none that only pushes dry with its hooks off
- * (`onlyPushesDry`), which runs no hook to set.
+ * Whether a command pushes from a heavy checkout where a machine keeps
+ * it apart from the home (its config's `apart`), which the home's
+ * folder doesn't name: a cloud machine keeps one in its own layout,
+ * its git the one whose pre-push runs the LFS hook. The queue takes no
+ * walk there for its own; its push is still given the queue's push
+ * hooks (turn.ts), so it leaves out the LFS scan as a push on a
+ * person's machine does. None where that folder is the home's too,
+ * whose pushes the queue takes whole as it always did, and none that
+ * only pushes dry with its hooks off (`onlyPushesDry`), which runs no
+ * hook to set.
  */
-export function pushesRoomWorld(
+export function pushesApart(
 	command: string,
 	where: Where = { home: homedir() },
 ): boolean {
-	if (join(where.home, WORLD_FOLDER) === ROOM_WORLD) return false;
+	const heavyAt = apartFolders(where);
+	if (heavyAt.length === 0) return false;
 	if (onlyPushesDry(command)) return false;
-	return pushesWorld(command, { ...where, world: ROOM_WORLD });
+	return pushesHeavy(command, { ...where, heavyAt });
 }
 
 /**
- * Whether a command pushes to World past its pre-push hooks: a push of
- * World whose last word on them is `--no-verify`. dev's hooks check a
- * push's ancestry and its cutoff as well as scanning for LFS files, and
- * a push holding no LFS file already leaves the scan out (pushes.ts),
- * so the flag gives those checks up for nothing. On 6 November 5
- * sessions had pushed 20 times with it. `-n` is a dry run for a push,
- * not this, and a dry push that is nothing else sends nothing for the
- * hooks to check (world-git-walks.ts's `onlyPushesDry`).
+ * Whether a command pushes from a heavy checkout past its pre-push
+ * hooks: a push there whose last word on them is `--no-verify`. Such a
+ * checkout's hooks check a push's ancestry and its cutoff as well as
+ * scanning for LFS files, and a push holding no LFS file already leaves
+ * the scan out (pushes.ts), so the flag gives those checks up for
+ * nothing. On 6 November 5 sessions had pushed 20 times with it. `-n`
+ * is a dry run for a push, not this, and a dry push that is nothing
+ * else sends nothing for the hooks to check (walk-steps.ts's
+ * `onlyPushesDry`).
  */
-export function skipsWorldPushHooks(
+export function skipsPushHooks(
 	command: string,
 	where: Where = { home: homedir() },
 ): boolean {
 	if (onlyPushesDry(command)) return false;
-	return worldWalks(markedRunSteps(command), where).some(
+	return heavyWalks(markedRunSteps(command), where).some(
 		(walk) => walk[2] === "push" && lastSayOnHooks(walk[3] ?? "") === NO_VERIFY,
 	);
 }
@@ -741,27 +741,26 @@ function answersFetch(walk: RegExpExecArray): boolean {
 
 /**
  * Where a command runs, to read the folders it names: its own folder,
- * when known, and the home that `~` and `$HOME` name.
+ * when known, and the home that `~` and `$HOME` name, with what the
+ * machine's config tells the queue of the place ({@link Told}): the
+ * words that name a timed project's folder, read only by what gives a
+ * timed run and a deploy's stamp their turn (queue.ts), and the heavy
+ * builders and checkouts. Each left out, no folder or program is one.
  */
-export interface Where {
+export interface Where extends Told {
 	readonly cwd?: string;
 	readonly home: string;
 	/**
-	 * World's folder where it is not the home's `world`, as on a cloud
-	 * room ({@link ROOM_WORLD}): read only by what follows a step's
-	 * folder to a World checkout (world-git-walks.ts).
+	 * The heavy checkouts' folders where they are not the home's, as a
+	 * machine keeps one apart ({@link pushesApart}): read only by what
+	 * follows a step's folder to a heavy checkout (walk-steps.ts), in
+	 * place of the folders the config tells under the home.
 	 */
-	readonly world?: string;
+	readonly heavyAt?: readonly string[];
 	/**
-	 * Whether a folder is in the checkout a caller asks of, in World's
-	 * place: the steps are then read as a walk's are, by the folder
-	 * each runs in, for that checkout ({@link pushesWithin}).
+	 * Whether a folder is in the checkout a caller asks of, in a heavy
+	 * checkout's place: the steps are then read as a walk's are, by the
+	 * folder each runs in, for that checkout ({@link pushesWithin}).
 	 */
 	readonly inside?: (path: string) => boolean;
-	/**
-	 * The words that name a timed project's folder, as the machine's
-	 * config tells them: read only by what gives a timed run and a
-	 * deploy's stamp their turn (queue.ts). Left out, no folder is one.
-	 */
-	readonly timedProjects?: readonly string[];
 }

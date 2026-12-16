@@ -62,7 +62,11 @@
 //! `memory.stat` counts as inactive cache, less all that is mapped,
 //! dirty or being written back, is asked for alone (`swappiness=0`),
 //! and only what is left of the ask is asked the plain way, which the
-//! kernel shares between cache and programs. Until 11 December every
+//! kernel shares between cache and programs. Where the kernel ranks
+//! pages by its older two lists, the active cache is counted with the
+//! inactive, here and for every group below (`src/lists.rs` says why,
+//! and which the kernel ranks by is read once, as the sorter starts).
+//! Until 11 December every
 //! ask was the plain one: in the first forty minutes after a boot nine
 //! asks, 6,231 MiB in all, left 3.8 GiB of the slice's programs in
 //! swap and 1.5 GiB in memory, with 8.9 GiB of inactive cache still in
@@ -388,16 +392,18 @@ mod floors;
 mod once;
 mod out;
 mod rows;
+mod watch;
 mod zones;
 
+use crate::lists::Lists;
 use asked::{Asked, unasked};
 pub use asks::Tell;
 use asks::{Gave, Held, Slice};
 use std::fs;
 use std::io::Write;
 use std::path::Path;
-use std::thread;
 use std::time::{Duration, Instant};
+pub use watch::{watch, watching};
 pub use zones::{hopeless, page, short};
 
 /// The most that is asked back at once, of the groups under the
@@ -663,6 +669,15 @@ impl Reviver {
         self
     }
 
+    /// The same, counting idle cache as a kernel that ranks pages by
+    /// `lists` does (`src/lists.rs`), whether this is said before
+    /// [`Reviver::wide`] or after it. One never told counts as under
+    /// the generations, the smaller count.
+    pub fn counting(mut self, lists: Lists) -> Reviver {
+        self.slice.counting(lists);
+        self
+    }
+
     /// One look: reads the text at `zoneinfo`, takes a [`Reviver::step`]
     /// at `now` where it can be read, and writes each line there is to
     /// say to `journal`.
@@ -769,28 +784,6 @@ impl Reviver {
         gave_up.count(&self.slice.ask(ask, held, now, true, &why, &mut self.said));
         true
     }
-}
-
-/// The reviver the sorter runs for the cgroup at `jobs`: one that asks
-/// the groups beside it for idle cache, but those named `never`, on
-/// the running kernel's pages.
-pub fn watching(jobs: &Path, never: &[String]) -> Reviver {
-    Reviver::new(jobs, page()).wide().never(never)
-}
-
-/// Has `reviver` revive kswapd for as long as the program runs, on a
-/// thread of its own, since an ask can take a second.
-pub fn watch(mut reviver: Reviver) {
-    thread::spawn(move || {
-        loop {
-            reviver.turn(
-                Path::new("/proc/zoneinfo"),
-                Instant::now(),
-                &mut std::io::stderr(),
-            );
-            thread::sleep(EVERY);
-        }
-    });
 }
 
 #[cfg(test)]
