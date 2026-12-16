@@ -117,6 +117,10 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Joined": {"on", "held"?, "host"?, "conversation"?, "window"}}` | `"Joined"`, then held open while the join runs, from the person's own login |
 | `{"Spawned": {"pid", "started", "session"}}` | `"Spawned"`, from a pi host, of its own spawner (A Hosted Session's Spawner) |
 | `{"Tends": {"session"}}` | `"Tends"`, then held open while the tender runs, from a program in the hold that tends the session (A Session's Tender) |
+| `{"Typed": {"session", "sha", "at"}}` | `"Typed"`, from the pi that owns `session`, of a line its own terminal gave it, on a connection of its own (The Person's Marks) |
+| `{"WasTyped": {"sha", "session"?}}` | `{"WasTyped": {"at", "session", "machine", "joined", "fenced"}}`, or `{"WasTyped": null}` where the node holds no such mark (The Person's Marks) |
+| `{"WasSteered": {"address", "name", "sha"}}` | `{"WasSteered": {"surface", "at", "typed"}}` once, to the pi that goes by `address`, then `{"WasSteered": null}` (The Person's Marks) |
+| `{"SteerCrossed": {"from", "address", "name", "sha", "typed"}}` | `"SteerCrossed"`, from the end of the node's link with the machine that made it (The Person's Marks) |
 | `{"Carry": {"machine", "reopens", "hyphae", "senses", "runs", "takes", "stood", "stays", "held", "beside", "braked", "copies", "unbegun", "stops", "weighs", "stands", "starts_of", "entries", "feeds", "entries_as", "chemosense"}}` | `"Carrying"`, then what it asks of `machine`, or an `Err` for a process not taken as the end of its link with `machine` |
 | `"Health"` | `{"Health": health}`, then another each time it moves |
 | `{"Turn": {"session"}}` | `"Turn"`, once a holder may resume `session` (A Held Session) |
