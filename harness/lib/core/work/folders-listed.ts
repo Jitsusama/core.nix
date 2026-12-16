@@ -36,6 +36,18 @@ export interface SweepSaid {
 	readonly kept: readonly { readonly path: string; readonly why: string }[];
 }
 
+/** A tree one of a sweep's memories holds as judged and kept. */
+export interface RuleKept {
+	/** The tree's folder. */
+	readonly path: string;
+	/** The rule whose memory holds it, as a line names it. */
+	readonly by: string;
+	/** When it was judged, in milliseconds since the epoch. */
+	readonly at: number;
+	/** Why it was kept, where the memory keeps one. */
+	readonly why?: string;
+}
+
 /** What a listing is given. A string in a reading's place is why it wasn't read. */
 export interface FoldersAsk {
 	/** The folder the trees lie in. */
@@ -48,6 +60,13 @@ export interface FoldersAsk {
 	readonly claimedBy: ReadonlyMap<string, readonly string[]> | string;
 	/** The last sweep's file of the trees it kept. */
 	readonly said: SweepSaid | string;
+	/** The trees a sweep's memories hold as judged and kept; none unless given. */
+	readonly remembered?: readonly RuleKept[];
+	/**
+	 * When each record's tree was last used, by the folder it names, in
+	 * milliseconds since the epoch; a record left out says no time.
+	 */
+	readonly usedAt?: ReadonlyMap<string, number>;
 	/**
 	 * Whether a size here is an upper bound: on a disk that clones
 	 * files, as a Mac's does, a cloned file counts whole each time.

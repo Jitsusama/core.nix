@@ -7,7 +7,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { HeldTree } from "../../lib/core/work/broker.ts";
-import type { SweepSaid } from "../../lib/core/work/folders-listed.ts";
+import type {
+	RuleKept,
+	SweepSaid,
+} from "../../lib/core/work/folders-listed.ts";
 import { resolvedPath } from "../../lib/core/work/in-use.ts";
 import type { SweepOutcome } from "../../lib/core/work/sweep.ts";
 import {
@@ -157,6 +160,14 @@ export function readKept(dir: string): SweepSaid | string {
 		// No sweep has run here yet, or its file is torn.
 		return error instanceof Error ? error.message : String(error);
 	}
+}
+
+/**
+ * What the sweep's memories in `dir` hold of the trees they kept. Not
+ * read yet: the cases that hold it come first.
+ */
+export function readRemembered(dir: string): RuleKept[] {
+	return dir === "" ? [] : [];
 }
 
 /** The first trees a lock kept, with its words, or nothing when none. */
