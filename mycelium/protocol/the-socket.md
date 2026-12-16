@@ -7098,8 +7098,8 @@ of what was typed`. `quest` is the quest its session works, by that
 quest's id (`mycelium sprout --quest`), as a worker's sprout names
 one and on its terms (The Worker Socket): the node shares no quest
 and judges nothing of whose it is. The session is told `Work them in
-quest ID: load it now, with quest load ID, and make none. If that
-load is refused, say so to FROM in the refusal's own words and do
+hypha ID: extend it now, with hypha extend ID, and make none. If that
+is refused, say so to FROM in the refusal's own words and do
 nothing more.` in place of the words that have it make a quest,
 and after it only how it speaks to the person; `FROM` is the
 cell the sprout says it came from, and where it names none the
