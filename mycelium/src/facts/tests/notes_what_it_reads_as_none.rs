@@ -15,7 +15,7 @@ const COMMIT: &str = "{\"commit\":\"0123456789abcdef0123456789abcdef01234567\"}"
 
 /// The keys the one reader reads that [`KEYS`] leaves out, each with
 /// a word this build knows.
-const MORE: [(&str, &str); 5] = [
+const MORE: [(&str, &str); 6] = [
     ("booted", "{\"at\":\"2026-12-15T15:00:00Z\"}"),
     (
         "unplaced",
@@ -24,6 +24,7 @@ const MORE: [(&str, &str); 5] = [
     ("unlike", "{\"day\":\"2026-12-16\",\"bar\":3}"),
     ("built_from", COMMIT),
     ("starts_under", COMMIT),
+    ("takes_hyph", "true"),
 ];
 
 /// The keys a record of a machine named `tern` is read without,
@@ -227,7 +228,8 @@ fn the_keys_are_taken_out_of_the_record_and_told_in_one_line_of_its_machine() {
 
 // The line names each of the two machines once, so with every key
 // the one reader reads and two names as long as a made machine's
-// it stays under 480 bytes.
+// it and its newline are no more than the 512 bytes a pipe keeps
+// whole in one write on every system.
 #[test]
 fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
     let (far, near) = ("m".repeat(34), "n".repeat(34));
@@ -246,8 +248,8 @@ fn a_line_of_every_key_names_each_machine_once_and_stays_short() {
         );
     }
     let keys = line.matches('`').count() / 2;
-    assert_eq!(keys, 22, "each key the one reader reads is named: {line}");
-    assert!(line.len() < 480, "{} bytes: {line}", line.len());
+    assert_eq!(keys, 23, "each key the one reader reads is named: {line}");
+    assert!(line.len() < 512, "{} bytes: {line}", line.len());
 }
 
 // One line of a machine in ten minutes: the first key is told at
