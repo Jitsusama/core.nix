@@ -3,7 +3,8 @@
 # with a stand-in for systemd-ac-power and supplies of its own, and holds
 # it to when it lets a unit start and what it says: always on the
 # charger; off it only once the file is as old as the bound or missing,
-# on batteries over half between them, a device's own left out; a start
+# on batteries over half between them, or over the charge it is given,
+# a device's own left out; a start
 # let go rests the bound again where the file is the look's, and every
 # start goes until the unit writes its own; a look that can't tell lets
 # the start go, naming the unit: one asked wrongly, one told nothing of
@@ -205,6 +206,48 @@ touch blocked
 look tidy "$bound" --let-go blocked/tidy
 ends 0 "a file that can't be kept"
 says "tidy starts, since its look failed at line" "a file that can't be kept"
+
+# A unit naming the charge it needs is held to that in place of half,
+# however the number is written, and one naming none at all starts on
+# a battery nearly spent and on one read as empty. A charge no battery
+# can be over, or an empty word, is a look asked wrongly.
+aged state/tidy 4
+battery BAT0 20
+look tidy "$bound" --let-go state/tidy 20
+ends 1 "at the charge it names"
+says "since the battery is at 20%, not over 20%" "at the charge it names"
+battery BAT0 21
+look tidy "$bound" --let-go state/tidy 20
+ends 0 "one over the charge it names"
+aged state/tidy 4
+look tidy "$bound" --let-go state/tidy
+ends 1 "at 21% with no charge named"
+says "not over 50%" "at 21% with no charge named"
+battery BAT0 1
+look tidy "$bound" --let-go state/tidy 0
+ends 0 "needing no charge at all"
+says "the battery at 1%" "needing no charge at all"
+aged state/tidy 4
+battery BAT0 0
+look tidy "$bound" --let-go state/tidy 0
+ends 0 "needing no charge, on a battery read as empty"
+says "the battery at 0%" "needing no charge, on a battery read as empty"
+aged state/tidy 4
+battery BAT0 8
+look tidy "$bound" --let-go state/tidy 08
+ends 1 "at a charge written with a nought before it"
+says "since the battery is at 8%, not over 8%" "at a charge written with a nought before it"
+battery BAT0 9
+look tidy "$bound" --let-go state/tidy 08
+ends 0 "one over a charge written with a nought before it"
+aged state/tidy 4
+battery BAT0 80
+for charge in half 100 ""; do
+  look tidy "$bound" --let-go state/tidy "$charge"
+  ends 0 "asked the charge «$charge»"
+  says "its look was asked wrongly" "asked the charge «$charge»"
+  written state/tidy at-least 14400 "asked the charge «$charge»: the rest was started over"
+done
 
 # A look asked wrongly lets the start go and says so.
 look tidy "$bound" state/tidy

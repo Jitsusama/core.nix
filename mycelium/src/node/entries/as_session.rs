@@ -26,7 +26,9 @@
 //! machine only where the session is shown to be the realm's work
 //! by its quest ([`Shared::words_may_leave`]): a node keeps
 //! sessions that are none, and a session of another machine is
-//! read those on their own machine alone.
+//! read those on their own machine alone. The judge keeps why by
+//! its day; the refusal says one line for every reason, so an
+//! asker learns nothing of which.
 
 use tokio::net::unix::OwnedWriteHalf;
 use tokio::sync::mpsc;
@@ -34,6 +36,7 @@ use tokio::sync::mpsc;
 use super::turns::{as_sessions_busy, follows_as_sessions_busy};
 use super::{Asking, Begun, Shared, say_on, unasked};
 use crate::carry::kept;
+use crate::node::document::Road;
 use crate::node::starts::Began;
 use crate::node::{asker, link_end};
 use crate::record::State;
@@ -100,7 +103,7 @@ impl<S: Store> Shared<S> {
                  of its own machine's sessions alone"
             ));
         }
-        if *looser && !self.words_may_leave(&asked.session) {
+        if *looser && self.words_may_leave(Road::Entries, &asked.session).is_err() {
             let (session, here) = (asked.session.as_str(), self.machine.as_str());
             return Err(format!(
                 "session {asker} reads none of session {session}'s entries: {here}'s \

@@ -178,6 +178,7 @@ export async function setUp() {
 				| "lockWaitMs"
 				| "lockWaitEveryMs"
 				| "betweenIdleTakes"
+				| "pacedTakes"
 				| "awake"
 				| "stopsJudgingAt"
 				| "standsDownFor"
@@ -365,6 +366,22 @@ export async function settleWork(
 	]) {
 		utimesSync(one, then, then);
 	}
+}
+
+/**
+ * A pushed, settled ended tree on `branch` holding a change nobody
+ * committed and a file git doesn't know, which a sweep that paces its
+ * takes puts aside.
+ */
+export async function leftWithWork(
+	cut: Parameters<typeof landed>[0],
+	branch: string,
+): Promise<string> {
+	const tree = await landed(cut, branch);
+	writeFileSync(join(tree, "README.md"), "changed and never committed\n");
+	writeFileSync(join(tree, "notes.txt"), "only here\n");
+	await settleWork(tree, "README.md", "notes.txt");
+	return tree;
 }
 
 /** Put a tree's HEAD and its reflog two days back, as one left alone. */
