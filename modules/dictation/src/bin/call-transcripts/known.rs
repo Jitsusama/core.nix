@@ -8,12 +8,32 @@
 //! point apart, so a voice told apart in a call is held against a kept
 //! one in one sum, and no piece of anyone's voice is kept on its own.
 //!
-//! A voice takes the name of whoever's kept voice is nearest it.
+//! A voice takes a kept voice's name only where that is clear: the person
+//! whose kept voice is nearest is no further than `NEAR`, the next
+//! nearest person of all those kept, on the call or not, is further by
+//! `CLEAR` or more, the person is on the call, and no other voice of the
+//! call is as near them. A voice of a person with none kept, or of two
+//! who sound alike, stays a numbered voice, since a wrong name is worse
+//! than none.
+//!
+//! On three AMI series (knowing.rs) a voice was 0.04 to 0.26 from its own
+//! person's kept voice and 0.50 or more from anyone else's, and two
+//! people's kept voices 0.53 or more apart. Ten pieces drawn from a voice
+//! or from a kept one were never more than 0.36 from their own and never
+//! less than 0.45 from another's; three were up to 0.45 from their own
+//! and as little as 0.44 from another's, which is why fewer than
+//! `LEAST_PIECES` name nobody and keep nobody.
 
 use dictation::voices::{self, Heard};
 
-/// The fewest pieces a voice is heard in to be kept: half a minute of
-/// speech.
+/// How far apart, in cosine distance, a voice and a person's kept voice
+/// may be and still be one person's.
+pub const NEAR: f32 = 0.35;
+/// How much further than the nearest person's kept voice the next
+/// nearest person's must be, for the nearest to be clear.
+pub const CLEAR: f32 = 0.2;
+/// The fewest pieces a voice is heard in to be named, or kept: half a
+/// minute of speech.
 pub const LEAST_PIECES: usize = 10;
 /// The least of a far end's worded speech its largest voice holds for
 /// that voice to be kept as the one person's on it.
@@ -75,15 +95,56 @@ pub struct Kept {
 }
 
 /// Whose kept voice each of `voices` is, by name, of those `present` on
-/// the call: whoever's of the `kept` voices is nearest it.
-pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], _present: &[&str]) -> Vec<Option<&'a str>> {
-    voices
+/// the call. A person is as near a voice as the nearest of their `kept`
+/// voices. A voice heard in `LEAST_PIECES` pieces or more, whose nearest
+/// person is within `NEAR` with the next nearest further by `CLEAR` or
+/// more, is that person where they're on the call, under a name nobody
+/// else on it goes by, and no other voice is within `NEAR` of them too.
+pub fn who<'a>(voices: &[Sound], kept: &'a [Kept], present: &[&str]) -> Vec<Option<&'a str>> {
+    let mut people: Vec<&str> = Vec::new();
+    for person in kept {
+        if !people.contains(&person.name.as_str()) {
+            people.push(&person.name);
+        }
+    }
+    let apart: Vec<Vec<Option<f32>>> = voices
         .iter()
         .map(|voice| {
-            kept.iter()
-                .filter_map(|one| Some((voice.apart(&one.sound)?, one.name.as_str())))
-                .min_by(|a, b| a.0.total_cmp(&b.0))
-                .map(|(_, name)| name)
+            people
+                .iter()
+                .map(|person| {
+                    kept.iter()
+                        .filter(|one| one.name == *person)
+                        .filter_map(|one| voice.apart(&one.sound))
+                        .min_by(f32::total_cmp)
+                })
+                .collect()
+        })
+        .collect();
+    let clear: Vec<Option<usize>> = voices
+        .iter()
+        .zip(&apart)
+        .map(|(voice, apart)| {
+            let mut near: Vec<(usize, f32)> = apart
+                .iter()
+                .enumerate()
+                .filter_map(|(person, apart)| Some((person, (*apart)?)))
+                .collect();
+            near.sort_by(|a, b| a.1.total_cmp(&b.1));
+            let &(person, nearest) = near.first()?;
+            let next = near.get(1).map_or(f32::INFINITY, |&(_, apart)| apart);
+            (voice.pieces >= LEAST_PIECES && nearest <= NEAR && next - nearest >= CLEAR)
+                .then_some(person)
+        })
+        .collect();
+    (0..voices.len())
+        .map(|voice| {
+            let person = clear[voice]?;
+            let there = present.iter().filter(|&&one| one == people[person]).count() == 1;
+            let another = (0..voices.len()).any(|other| {
+                other != voice && apart[other][person].is_some_and(|apart| apart <= NEAR)
+            });
+            (there && !another).then_some(people[person])
         })
         .collect()
 }
