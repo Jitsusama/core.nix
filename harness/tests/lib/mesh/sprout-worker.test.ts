@@ -11,7 +11,6 @@ import {
 	FRESH_NAME,
 	type Ran,
 	SPROUT_PATIENCE_MS,
-	shapedAsName,
 	sprout,
 	sproutArguments,
 } from "../../../lib/mesh/sprout.ts";
@@ -112,7 +111,7 @@ describe("the name a start is asked under", () => {
 		const shape = new RegExp(`^${FRESH_NAME}$`, "u");
 
 		expect(callsName("sess-1", "toolu_01A-b_c")).toMatch(shape);
-		expect(shapedAsName(callsName("", ""))).toBe(true);
+		expect(callsName("", ""), "of nothing, the same shape").toMatch(shape);
 	});
 
 	// A mycelium from before the node's own socket took a name refuses
