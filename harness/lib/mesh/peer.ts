@@ -64,6 +64,7 @@ import type { Receiver } from "./attention.ts";
 import { heldAsSaid } from "./held-as-said.ts";
 import { takeHeldAtStart } from "./kept-holding.ts";
 import type { LandingKeeper } from "./landing-history.ts";
+import { overNow, type SaidLoad } from "./load.ts";
 import type { Look } from "./looks/looks.ts";
 import type { Listener } from "./message.ts";
 import type { MoveOff, Moving } from "./moving.ts";
@@ -310,6 +311,14 @@ export interface Peer {
 	readonly usage: SessionUsage | undefined;
 	/** Keep this usage, said with the next presence written (usage.ts). */
 	setUsage(usage: SessionUsage): void;
+	/** What the mesh took of its hour and its day, carried in from its last presence. */
+	readonly load: SaidLoad | undefined;
+	/**
+	 * Keep this load (load.ts), said with the next presence written, and
+	 * at once where it puts the hour over a bar or back within them, so
+	 * a sender reads it before it sends the next.
+	 */
+	setLoad(load: SaidLoad): void;
 	/**
 	 * Say the jobs it has running, as its running note names them, at
 	 * once; none says it waits on nothing (see Presence's `waits`).
@@ -843,6 +852,7 @@ export function localPeer(at: Surroundings): Peer {
 		}
 	};
 	let usage = carriedUsage(before?.usage, new Date(now()));
+	let load = before?.load;
 	// Never carried from its last presence: its job host says them again
 	// at each start, and a start asks it (lib/jobs/waits.ts).
 	let waits: readonly JobWait[] = [];
@@ -920,6 +930,7 @@ export function localPeer(at: Surroundings): Peer {
 					}
 				: {}),
 			...(usage ? { usage } : {}),
+			...(load ? { load } : {}),
 			// An ended session runs nothing, whatever its job host last said.
 			...(waits.length > 0 && !ended ? { waits } : {}),
 			// An ended session carries nothing and refuses nothing more.
@@ -1252,6 +1263,14 @@ export function localPeer(at: Surroundings): Peer {
 		},
 		setUsage(next) {
 			usage = next;
+		},
+		get load() {
+			return load;
+		},
+		setLoad(next) {
+			const was = overNow(load, now()).length > 0;
+			load = next;
+			if (overNow(next, now()).length > 0 !== was) publish();
 		},
 		setWaits(next) {
 			waits = waitsToSay(next);

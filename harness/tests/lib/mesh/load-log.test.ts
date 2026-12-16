@@ -122,6 +122,20 @@ describe("a log's runs", () => {
 			marks.flatMap((mark) => (mark.kind === "ran" ? [mark.by] : [])),
 		).toEqual(["own", "own"]);
 	});
+
+	it("are the cell's own where the note that started one handed nothing over", () => {
+		// A hold the cell set itself, over: its note starts a run and holds
+		// no message of another cell's.
+		const marks = marksOf([
+			note(1, { messages: [], glanced: [], turn: true, why: [] }),
+			call(2, "stop"),
+		]);
+
+		expect(marks).toEqual([
+			{ kind: "ran", at: ms(2), by: "own" },
+			{ kind: "called", at: ms(2), by: "own" },
+		]);
+	});
 });
 
 describe("a log's notes", () => {

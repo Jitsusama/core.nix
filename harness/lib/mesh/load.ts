@@ -23,7 +23,8 @@
  *   the harness that handed them said so (a log from before it did says
  *   nothing, which reads as none);
  * - glanced: messages that reached it as one line;
- * - shed: messages kept out of its context while it was over a bar;
+ * - shed: messages that reached it as one line because the hour had
+ *   no room left for them in full (damping.ts);
  * - asked: notes that asked a run of it, started or steered into one;
  * - runs, and byOthers: the runs it began, and those of them another
  *   cell's message started;
@@ -44,6 +45,8 @@
  * 46,451 messages those cells were handed in full, 37,603 were ones
  * they had not asked for.
  */
+
+import { isRecord } from "../internal/record.ts";
 
 /** Who started a run: another cell's message, the cell itself, or its person. */
 export type Starter = "others" | "own" | "person";
@@ -101,9 +104,6 @@ export const NO_LOAD: Load = {
 	calls: 0,
 	forOthers: 0,
 };
-
-/** An hour, in milliseconds. */
-export const LOAD_HOUR_MS = 60 * 60 * 1000;
 
 /** How many characters of an ISO time name its hour. */
 const HOUR_CHARS = "2026-12-16T04".length;
@@ -202,30 +202,189 @@ export function overBar(load: Load): Bar[] {
 	];
 }
 
-/** A cell's marks of the last hour, and what they add up to. */
-export interface LoadWindow {
-	/** Count one mark. */
-	mark(mark: LoadMark): void;
-	/** What the hour before `now` took of the cell. */
-	lastHour(now?: number): Load;
-	/** Every mark still held, earliest first, for a start to take up. */
-	held(): readonly LoadMark[];
+/** What the hours of a cell's UTC day that ended took of it. */
+export interface DayLoad {
+	/** The day, as `2026-12-16`. */
+	readonly day: string;
+	readonly heard: number;
+	readonly unasked: number;
+	readonly beside: number;
+	readonly shed: number;
+	readonly byOthers: number;
+	/** How many of its hours were over a bar. */
+	readonly overHours: number;
+	/** Its hour of most unasked messages, where it heard any. */
+	readonly peak?: PeakHour;
 }
 
-/** A window that holds the marks of the hour before each look. */
-export function createLoadWindow(): LoadWindow {
-	let marks: LoadMark[] = [];
-	const forget = (now: number) => {
-		marks = marks.filter((mark) => now - mark.at < LOAD_HOUR_MS);
-	};
+/** A day's heaviest hour. */
+export interface PeakHour {
+	/** The hour, as `2026-12-16T04`. */
+	readonly hour: string;
+	readonly heard: number;
+	readonly unasked: number;
+	readonly byOthers: number;
+}
+
+/**
+ * What a cell says of its load in its presence, so any cell on any
+ * machine the presence reaches can read it: a sender who the news it
+ * is about to send will only cost, the cell that splits one whose own
+ * work is too much for it, and the day's measure. It is counted by
+ * the clock's hours, as the measure reads a log, so a cell is over a
+ * bar here in the hours the measure says it was.
+ */
+export interface SaidLoad {
+	/** The UTC hour under way, and what it has taken so far. */
+	readonly now: HourLoad;
+	/** The hours of that hour's day that ended before it. */
+	readonly today: DayLoad;
+	/** The day it counted before that one, whole. */
+	readonly last?: DayLoad;
+}
+
+/** How many characters of an hour name its day. */
+const DAY_CHARS = "2026-12-16".length;
+
+/** A day nothing has been counted into. */
+function noDay(day: string): DayLoad {
 	return {
-		mark(mark) {
-			marks.push(mark);
-		},
-		lastHour(now = Date.now()) {
-			forget(now);
-			return marks.reduce(counted, NO_LOAD);
-		},
-		held: () => marks,
+		day,
+		heard: 0,
+		unasked: 0,
+		beside: 0,
+		shed: 0,
+		byOthers: 0,
+		overHours: 0,
 	};
+}
+
+/** A day with one of its hours counted into it. */
+function withHour(day: DayLoad, hour: HourLoad): DayLoad {
+	const peak =
+		hour.heard > 0 && unasked(hour) >= (day.peak?.unasked ?? 0)
+			? {
+					hour: hour.hour,
+					heard: hour.heard,
+					unasked: unasked(hour),
+					byOthers: hour.byOthers,
+				}
+			: day.peak;
+	return {
+		day: day.day,
+		heard: day.heard + hour.heard,
+		unasked: day.unasked + unasked(hour),
+		beside: day.beside + hour.beside,
+		shed: day.shed + hour.shed,
+		byOthers: day.byOthers + hour.byOthers,
+		overHours: day.overHours + (overBar(hour).length > 0 ? 1 : 0),
+		...(peak ? { peak } : {}),
+	};
+}
+
+/**
+ * What a cell says of its load once `mark` is counted into it. A mark
+ * of a later hour ends the hour under way, which goes into its day,
+ * and one of a later day ends that day, which is kept as the last. A
+ * mark of an earlier hour than the one under way, as a clock set back
+ * gives, is counted into the hour under way.
+ */
+export function saidWith(said: SaidLoad | undefined, mark: LoadMark): SaidLoad {
+	const hour = hourOf(mark.at);
+	const day = hour.slice(0, DAY_CHARS);
+	if (said === undefined) {
+		return { now: { hour, ...counted(NO_LOAD, mark) }, today: noDay(day) };
+	}
+	if (hour <= said.now.hour) {
+		return { ...said, now: { ...said.now, ...counted(said.now, mark) } };
+	}
+	const ended = withHour(said.today, said.now);
+	const now = { hour, ...counted(NO_LOAD, mark) };
+	return day === said.today.day
+		? { ...said, now, today: ended }
+		: { now, today: noDay(day), last: ended };
+}
+
+/**
+ * The whole of `day` as a cell's presence says it, the hour under way
+ * counted in, or nothing where it says nothing of that day.
+ */
+export function dayOf(said: SaidLoad, day: string): DayLoad | undefined {
+	if (said.today.day === day) return withHour(said.today, said.now);
+	return said.last?.day === day ? said.last : undefined;
+}
+
+/**
+ * The bars a cell is over in the hour `at` falls in, as its presence
+ * says: none where it says nothing of that hour, which has then taken
+ * nothing of it yet.
+ */
+export function overNow(said: SaidLoad | undefined, at: number): Bar[] {
+	return said !== undefined && said.now.hour === hourOf(at)
+		? overBar(said.now)
+		: [];
+}
+
+/**
+ * How many more messages it had not asked for a cell can be handed in
+ * full in the hour `at` falls in before it is over a bar: none once
+ * the runs others started have put it over one.
+ */
+export function roomLeft(said: SaidLoad | undefined, at: number): number {
+	if (said === undefined || said.now.hour !== hourOf(at)) {
+		return MOST_UNASKED_AN_HOUR;
+	}
+	if (said.now.byOthers > MOST_RUNS_FOR_OTHERS_AN_HOUR) return 0;
+	return Math.max(0, MOST_UNASKED_AN_HOUR - unasked(said.now));
+}
+
+/** Whether a value read from a presence is what a cell says of its load. */
+export function isSaidLoad(value: unknown): value is SaidLoad {
+	if (!isRecord(value)) return false;
+	return (
+		isHourLoad(value.now) &&
+		isDayLoad(value.today) &&
+		(value.last === undefined || isDayLoad(value.last))
+	);
+}
+
+function isHourLoad(value: unknown): value is HourLoad {
+	return (
+		isRecord(value) &&
+		typeof value.hour === "string" &&
+		Object.keys(NO_LOAD).every((key) => typeof value[key] === "number")
+	);
+}
+
+function isDayLoad(value: unknown): value is DayLoad {
+	return (
+		isRecord(value) &&
+		typeof value.day === "string" &&
+		Object.keys(noDay("")).every(
+			(key) => key === "day" || typeof value[key] === "number",
+		) &&
+		(value.peak === undefined || isPeakHour(value.peak))
+	);
+}
+
+function isPeakHour(value: unknown): value is PeakHour {
+	return (
+		isRecord(value) &&
+		typeof value.hour === "string" &&
+		typeof value.heard === "number" &&
+		typeof value.unasked === "number" &&
+		typeof value.byOthers === "number"
+	);
+}
+
+/**
+ * How a note says why it handed over a message the cell had asked
+ * for (attention.ts): an answer to it, or word from the cell it rests
+ * blocked on. Whatever damping added follows these words.
+ */
+const AWAITED = ["answering this peer", "from the peer this peer rests"];
+
+/** Whether a message handed over for this reason is one the cell had asked for. */
+export function isAwaited(why: string): boolean {
+	return AWAITED.some((words) => why.startsWith(words));
 }

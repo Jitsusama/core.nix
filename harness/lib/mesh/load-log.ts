@@ -37,7 +37,7 @@
  */
 
 import { isRecord } from "../internal/record.ts";
-import type { LoadMark, Starter } from "./load.ts";
+import { isAwaited, type LoadMark, type Starter } from "./load.ts";
 
 /** The marks a line gives, and the cell they are counted to. */
 export interface CellMarks {
@@ -51,7 +51,10 @@ export interface LoadLogReader {
 	line(line: string): CellMarks;
 }
 
-/** The customType of the log entry for what was kept out of a cell's context. */
+/**
+ * The customType of the log entry that names the messages an hour had
+ * no room for in full, each of which reached the cell as one line.
+ */
 export const SHED = "mesh-shed";
 
 /** How a line opens where it is a message of the model's or the person's. */
@@ -143,7 +146,10 @@ export function createLoadLogReader(session: string): LoadLogReader {
 		if (entry.type !== "custom_message") return [];
 		const heard = countOf(entry.details, "messages");
 		const glanced = countOf(entry.details, "glanced");
+		// A note with no message in it that asks a run says a hold the
+		// cell waited on is over: its own work going on, not another's ask.
 		const asked =
+			heard > 0 &&
 			entry.customType === "mesh" &&
 			isRecord(entry.details) &&
 			entry.details.turn === true;
@@ -167,21 +173,11 @@ export function createLoadLogReader(session: string): LoadLogReader {
 	return { line: (line) => ({ marks: read(line), cell }) };
 }
 
-/**
- * How a note says why it handed over a message the cell had asked
- * for (attention.ts): an answer to it, or word from the cell it rests
- * blocked on. Whatever damping added follows these words.
- */
-const AWAITED = ["answering this peer", "from the peer this peer rests"];
-
 /** How many of a note's messages its `why` says the cell had asked for. */
 function awaitedOf(details: unknown): number {
 	const why = isRecord(details) ? details.why : undefined;
 	if (!Array.isArray(why)) return 0;
-	return why.filter(
-		(one) =>
-			typeof one === "string" && AWAITED.some((words) => one.startsWith(words)),
-	).length;
+	return why.filter((one) => typeof one === "string" && isAwaited(one)).length;
 }
 
 /** How many things the list under `key` of a record holds, none where it has none. */

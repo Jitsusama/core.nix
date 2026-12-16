@@ -10,7 +10,7 @@
  * stripping the types:
  *
  *   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON \
- *     scripts/cell-load.ts [YYYY-MM-DD] [--days N] [--top N] [--json]
+ *     scripts/cell-load.ts [YYYY-MM-DD] [--days N] [--top N] [--json] [--realm]
  *
  * With no day it reads yesterday's, the last whole UTC day; `--days N`
  * reads the N days ending with it, a report each and then the hours of
@@ -29,6 +29,15 @@
  * runs elsewhere is counted there, and the share of talk is of the
  * messages this machine's mesh holds. It exits 0 with a report, 1 where
  * the sessions folder can't be listed and 64 asked wrongly.
+ *
+ * `--realm` reads no log: it reads what each cell's presence says of
+ * its own day (lib/mesh/load.ts), from every presence this machine's
+ * mesh holds, those of cells on other machines among them. A presence
+ * keeps today and the day before, a cell that ended takes its presence
+ * with it in time, and a cell on a harness from before presences said
+ * a load says none, which is counted and said. So it is read for
+ * yesterday while yesterday's cells still stand, and the logs are the
+ * record.
  */
 
 import { createReadStream, readdirSync, readFileSync, statSync } from "node:fs";
@@ -42,9 +51,12 @@ import {
 	answeringShare,
 	type Bar,
 	byHour,
+	dayOf,
 	type HourLoad,
+	isSaidLoad,
 	type LoadMark,
 	overBar,
+	type DayLoad as SaidDay,
 	unasked,
 } from "../lib/mesh/load.ts";
 import { createLoadLogReader } from "../lib/mesh/load-log.ts";
@@ -210,7 +222,7 @@ export function formatDay(load: DayLoad, where: string, top = WORST): string {
 			? `Most heard by one cell in an hour: ${most.heard}, ${unasked(most)} of them unasked (${most.cell}, ${most.hour.slice("2026-12-16T".length)}h).`
 			: "No cell here heard anything.",
 		`Over a bar: ${load.hoursOver} cell-hours, ${load.cellsOver} cells (aim 0).`,
-		`Handed over that bear on nothing the cell holds: ${load.beside} of ${load.heard} heard; kept out of a cell's context: ${load.shed}.`,
+		`Handed over that bear on nothing the cell holds: ${load.beside} of ${load.heard} heard; cut to a line for want of room: ${load.shed}.`,
 		load.talk
 			? `Busiest five's share of talk: ${percent(load.talk.share)} of ${load.talk.messages} messages (${load.talk.busiest.join(", ")}; aim under 15%).`
 			: "No message of that day is in this machine's mesh.",
@@ -220,6 +232,117 @@ export function formatDay(load: DayLoad, where: string, top = WORST): string {
 		lines.push(...load.hours.slice(0, top).map((hour) => `  ${row(hour)}`));
 	}
 	return `${lines.join("\n")}\n`;
+}
+
+/** One cell's day as its presence says it. */
+export interface SaidCell {
+	readonly cell: string;
+	readonly machine: string | undefined;
+	readonly load: SaidDay;
+}
+
+/**
+ * What each presence says of its cell's `day`, heaviest hour first,
+ * and how many presences say nothing of it.
+ */
+export function saidCells(
+	presences: readonly unknown[],
+	day: string,
+): { cells: SaidCell[]; silent: number } {
+	const cells = presences.flatMap((one): SaidCell[] => {
+		if (!isRecord(one) || !isSaidLoad(one.load)) return [];
+		const load = dayOf(one.load, day);
+		const cell = Array.isArray(one.addresses) ? one.addresses[0] : undefined;
+		return load === undefined || typeof cell !== "string"
+			? []
+			: [
+					{
+						cell,
+						machine: typeof one.machine === "string" ? one.machine : undefined,
+						load,
+					},
+				];
+	});
+	cells.sort(
+		(a, b) =>
+			b.load.overHours - a.load.overHours ||
+			(b.load.peak?.unasked ?? 0) - (a.load.peak?.unasked ?? 0) ||
+			a.cell.localeCompare(b.cell),
+	);
+	return { cells, silent: presences.length - cells.length };
+}
+
+/** A day's report from what presences say, as lines to read. */
+export function formatRealm(
+	day: string,
+	said: { readonly cells: readonly SaidCell[]; readonly silent: number },
+	talk: TalkShare | undefined,
+	where: string,
+	top = WORST,
+): string {
+	const { cells } = said;
+	const sum = (key: "heard" | "beside" | "shed" | "overHours") =>
+		cells.reduce((total, one) => total + one.load[key], 0);
+	const heaviest = [...cells].sort(
+		(a, b) => (b.load.peak?.heard ?? 0) - (a.load.peak?.heard ?? 0),
+	)[0];
+	const peak = heaviest?.load.peak;
+	const clock = (hour: string) => `${hour.slice("2026-12-16T".length)}h`;
+	const lines = [
+		`${day} (UTC), what each cell's presence says, as ${where} holds them: ${cells.length} cells said their day, ${said.silent} presences said none.`,
+		heaviest && peak
+			? `Most heard by one cell in its heaviest hour: ${peak.heard}, ${peak.unasked} of them unasked (${heaviest.cell}, ${clock(peak.hour)}).`
+			: "No cell said it heard anything.",
+		`Over a bar: ${sum("overHours")} cell-hours, ${cells.filter((one) => one.load.overHours > 0).length} cells (aim 0).`,
+		`Handed over that bear on nothing the cell holds: ${sum("beside")} of ${sum("heard")} heard; cut to a line for want of room: ${sum("shed")}.`,
+		talk
+			? `Busiest five's share of talk: ${percent(talk.share)} of ${talk.messages} messages (${talk.busiest.join(", ")}; aim under 15%).`
+			: "No message of that day is in this machine's mesh.",
+	];
+	if (cells.length > 0) {
+		lines.push(`Worst ${Math.min(top, cells.length)} cells:`);
+		lines.push(
+			...cells
+				.slice(0, top)
+				.map(({ cell, machine, load }) =>
+					[
+						`  ${cell.padEnd("WCJQSG00".length)}`,
+						`over ${load.overHours}h`,
+						load.peak
+							? `heaviest ${clock(load.peak.hour)} heard ${load.peak.heard} (${load.peak.unasked} unasked) runs for others ${load.peak.byOthers}`
+							: "heard nothing",
+						`day heard ${load.heard} (${load.unasked} unasked)`,
+						`beside ${load.beside}`,
+						`shed ${load.shed}`,
+						`runs for others ${load.byOthers}`,
+						machine ?? "",
+					]
+						.join("  ")
+						.trimEnd(),
+				),
+		);
+	}
+	return `${lines.join("\n")}\n`;
+}
+
+/** Every presence the mesh's folder holds, as it was written. */
+export function presencesIn(folder: string): unknown[] {
+	let names: string[];
+	try {
+		names = readdirSync(folder);
+	} catch {
+		// No presence folder: this machine's mesh holds no cell.
+		return [];
+	}
+	return names.flatMap((name): unknown[] => {
+		if (!name.endsWith(".json")) return [];
+		try {
+			return [JSON.parse(readFileSync(join(folder, name), "utf8"))];
+		} catch {
+			// Half written: it says nothing until it is whole.
+			return [];
+		}
+	});
 }
 
 /** The value a share of sorted counts lies under. */
@@ -374,16 +497,18 @@ export function messagesOf(
 /** What was asked, or why it can't be answered. */
 function asked(
 	args: readonly string[],
-): { days: string[]; top: number; json: boolean } | string {
+): { days: string[]; top: number; json: boolean; realm: boolean } | string {
 	let day = new Date(Date.now() - DAY_MS)
 		.toISOString()
 		.slice(0, "2026-12-16".length);
 	let days = 1;
 	let top = WORST;
 	let json = false;
+	let realm = false;
 	for (let at = 0; at < args.length; at += 1) {
 		const arg = args[at] ?? "";
 		if (arg === "--json") json = true;
+		else if (arg === "--realm") realm = true;
 		else if (arg === "--days" || arg === "--top") {
 			const count = Number(args[at + 1]);
 			if (!Number.isInteger(count) || count < 1) return `${arg} takes a count`;
@@ -403,16 +528,44 @@ function asked(
 		),
 		top,
 		json,
+		realm,
 	};
+}
+
+/** Says each asked day from what the presences this machine holds say. */
+function sayRealm(ask: {
+	readonly days: readonly string[];
+	readonly top: number;
+	readonly json: boolean;
+}): void {
+	const mesh = stateDir("mesh-workflow");
+	const presences = presencesIn(join(mesh, "presence"));
+	for (const day of ask.days) {
+		const said = saidCells(presences, day);
+		const talk = talkShare(messagesOf(join(mesh, "messages"), day));
+		if (ask.json) {
+			for (const cell of said.cells) {
+				process.stdout.write(`${JSON.stringify({ kind: "cell", ...cell })}\n`);
+			}
+		} else {
+			process.stdout.write(
+				`${formatRealm(day, said, talk, hostname(), ask.top)}\n`,
+			);
+		}
+	}
 }
 
 if (import.meta.main) {
 	const ask = asked(process.argv.slice(2));
 	if (typeof ask === "string") {
 		process.stderr.write(
-			`cell-load: ${ask}\nusage: cell-load.ts [YYYY-MM-DD] [--days N] [--top N] [--json]\n`,
+			`cell-load: ${ask}\nusage: cell-load.ts [YYYY-MM-DD] [--days N] [--top N] [--json] [--realm]\n`,
 		);
 		process.exit(ASKED_WRONGLY);
+	}
+	if (ask.realm) {
+		sayRealm(ask);
+		process.exit(0);
 	}
 	const since = Date.parse(`${ask.days[0]}T00:00:00Z`);
 	const until = Date.parse(`${ask.days.at(-1)}T00:00:00Z`) + DAY_MS;

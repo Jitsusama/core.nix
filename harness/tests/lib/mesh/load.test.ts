@@ -5,13 +5,17 @@ import { describe, expect, it } from "vitest";
 import {
 	answeringShare,
 	byHour,
-	createLoadWindow,
-	LOAD_HOUR_MS,
+	dayOf,
+	isSaidLoad,
 	type LoadMark,
 	MOST_RUNS_FOR_OTHERS_AN_HOUR,
 	MOST_UNASKED_AN_HOUR,
 	NO_LOAD,
 	overBar,
+	overNow,
+	roomLeft,
+	type SaidLoad,
+	saidWith,
 	unasked,
 } from "../../../lib/mesh/load.ts";
 
@@ -110,18 +114,78 @@ describe("a cell's bars", () => {
 	});
 });
 
-describe("a cell's last hour", () => {
-	it("counts what the hour before a look took, and lets go of what is older", () => {
-		const window = createLoadWindow();
-		window.mark(handed(four, { heard: 5 }));
-		window.mark(handed(four + LOAD_HOUR_MS / 2, { heard: 2, awaited: 2 }));
+describe("what a cell says of its load", () => {
+	const nextDay = Date.parse("2026-12-17T00:05:00.000Z");
+	const said = (...marks: LoadMark[]): SaidLoad | undefined =>
+		marks.reduce<SaidLoad | undefined>(saidWith, undefined);
 
-		expect(window.lastHour(four + LOAD_HOUR_MS - 1)).toMatchObject({
-			heard: 7,
-			awaited: 2,
+	it("counts the hour under way, and ends it into its day at the next", () => {
+		const load = said(
+			handed(four, { heard: 20, awaited: 2, beside: 9 }),
+			{ kind: "shed", at: four, shed: 4 },
+			handed(five, { heard: 3 }),
+		);
+
+		expect(load?.now).toMatchObject({ hour: "2026-12-16T05", heard: 3 });
+		expect(load?.today).toEqual({
+			day: "2026-12-16",
+			heard: 20,
+			unasked: 18,
+			beside: 9,
+			shed: 4,
+			byOthers: 0,
+			overHours: 1,
+			peak: { hour: "2026-12-16T04", heard: 20, unasked: 18, byOthers: 0 },
 		});
-		expect(window.lastHour(four + LOAD_HOUR_MS)).toMatchObject({ heard: 2 });
-		expect(window.held()).toHaveLength(1);
-		expect(window.lastHour(four + 2 * LOAD_HOUR_MS)).toEqual(NO_LOAD);
+	});
+
+	it("reads a day whole with its hour under way, and keeps the day before", () => {
+		const load = said(
+			handed(four, { heard: 20 }),
+			handed(five, { heard: 3 }),
+			handed(nextDay, { heard: 1 }),
+		);
+
+		expect(load && dayOf(load, "2026-12-16")).toMatchObject({
+			heard: 23,
+			overHours: 1,
+		});
+		expect(load && dayOf(load, "2026-12-17")).toMatchObject({ heard: 1 });
+		expect(load && dayOf(load, "2026-12-15")).toBeUndefined();
+	});
+
+	it("has room for what a cell had not asked for up to the bar", () => {
+		const some = said(handed(four, { heard: 12, awaited: 2 }));
+		const full = said(handed(four, { heard: MOST_UNASKED_AN_HOUR }));
+
+		expect(roomLeft(undefined, four)).toBe(MOST_UNASKED_AN_HOUR);
+		expect(roomLeft(some, four)).toBe(MOST_UNASKED_AN_HOUR - 10);
+		expect(roomLeft(full, four)).toBe(0);
+		// A new hour has taken nothing yet, whatever the last one took.
+		expect(roomLeft(full, five)).toBe(MOST_UNASKED_AN_HOUR);
+	});
+
+	it("has no room once others' runs have put the hour over a bar", () => {
+		const ran: LoadMark = { kind: "ran", at: four, by: "others" };
+		const runs = Array.from(
+			{ length: MOST_RUNS_FOR_OTHERS_AN_HOUR + 1 },
+			() => ran,
+		);
+
+		expect(roomLeft(said(...runs), four)).toBe(0);
+		expect(overNow(said(...runs), four)).toEqual(["runs"]);
+		expect(overNow(said(...runs), five)).toEqual([]);
+	});
+
+	it("is told from anything else a presence may hold", () => {
+		const load = said(handed(four, { heard: 20 }), handed(nextDay));
+
+		const told = [
+			JSON.parse(JSON.stringify(load)),
+			{ now: { hour: "2026-12-16T04" } },
+			undefined,
+		].map(isSaidLoad);
+
+		expect(told).toEqual([true, false, false]);
 	});
 });

@@ -7,7 +7,14 @@ import { isAddress } from "../../../lib/mesh/address.ts";
 import { MACHINE_SENDER } from "../../../lib/mesh/crossing.ts";
 import { homeOf } from "../../../lib/mesh/group.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
-import { clock, type Message, reaches } from "../../../lib/mesh/message.ts";
+import { overNow, roomLeft } from "../../../lib/mesh/load.ts";
+import {
+	clock,
+	isPutTo,
+	type Message,
+	PUT_TO_MOST,
+	reaches,
+} from "../../../lib/mesh/message.ts";
 import type { Peer } from "../../../lib/mesh/peer.ts";
 import type { Presence } from "../../../lib/mesh/presence.ts";
 import type { Reader } from "../../../lib/mesh/thread.ts";
@@ -168,6 +175,7 @@ export function reach(
 			? `${waiting.join(" and ")} ${waiting.length === 1 ? "is waiting on its person, so it" : "are waiting on their people, so they"} may be slow to take this up.`
 			: "",
 		idle.length > 0 ? idleText(idle, message.intent) : "",
+		...roomNotes(message, reaching, addressed),
 		...ownWindows(message, everyone, peer, addressed, read),
 		...refused,
 	].filter(Boolean);
@@ -223,6 +231,82 @@ function ownWindows(
 			`${kept}; for an answer now send it${orchestrator} to: person${steward}.`,
 		];
 	});
+}
+
+/** How much of what a peer works on a sender is shown beside its address. */
+const HOLDS_CHARS = 60;
+
+/** How a sender is pointed at the one cell that holds what its news is about. */
+const TO_WHO_HOLDS_IT =
+	"mesh_send to: need, with about, reaches only the cell that holds what it is about";
+
+/**
+ * What a sender of news is told of where it is read as one line: a
+ * peer past what its hour takes is spared news that bears on nothing
+ * it holds (lib/mesh/damping.ts), and more addresses than news is put
+ * to make it news to a group for each of them, which the sender is
+ * shown with what each holds, so it can name the few it is for. On 15
+ * December one cell sent the same line to 24 addresses 111 times, and
+ * each of the 24 read each whole.
+ *
+ * News put to a peer by address is never cut, so a peer over a bar on
+ * it is helped only by its senders: one is told that the peer it names
+ * is past what lets it work and reads this whole all the same. Not of
+ * an answer, which that peer asked for. From 9 to 15 December four of
+ * every five messages a cell read whole were ones it had not asked
+ * for, most of them news sent to it by address.
+ */
+function roomNotes(
+	message: Message,
+	reaching: readonly Presence[],
+	addressed: readonly string[],
+): string[] {
+	if (message.intent !== "fyi") return [];
+	const now = Date.now();
+	const named = (one: Presence) =>
+		one.addresses.some((each) => addressed.includes(homeOf(each)));
+	const full = reaching
+		.filter(
+			(one) =>
+				!isPutTo(message, one.addresses) && roomLeft(one.load, now) === 0,
+		)
+		.flatMap((one) => told(one) ?? []);
+	const spelled = addressed.length > PUT_TO_MOST;
+	const holds = reaching.filter(named).flatMap((one) => {
+		const address = told(one);
+		return address === undefined
+			? []
+			: [`${address}: ${cut(one.worksOn, HOLDS_CHARS)}`];
+	});
+	const over =
+		message.re === undefined
+			? reaching
+					.filter(
+						(each) =>
+							isPutTo(message, each.addresses) &&
+							overNow(each.load, now).length > 0,
+					)
+					.flatMap((each) => told(each) ?? [])
+			: [];
+	const one = full.length === 1;
+	const sole = over.length === 1;
+	return [
+		spelled
+			? `It names ${addressed.length} addresses, more than the ${PUT_TO_MOST} that news is put to, so each takes it as news to a group: whole while its hour has room for it, one line past that. What each holds: ${holds.join("; ")}. Name only those it is for; ${TO_WHO_HOLDS_IT}.`
+			: "",
+		full.length > 0
+			? `${full.join(" and ")} ${one ? "is" : "are"} past what ${one ? "its" : "their"} hour takes of news, so this reaches ${one ? "it" : "them"} as one line unless its words bear on what ${one ? "it holds" : "they hold"}${spelled ? "" : `; ${TO_WHO_HOLDS_IT}`}.`
+			: "",
+		over.length > 0
+			? `${over.join(" and ")} ${sole ? "has" : "have"} been sent more this hour than lets a cell work. Put to ${sole ? "it" : "them"} by address, this is still read whole: send ${sole ? "it" : "them"} only what changes what ${sole ? "it does" : "they do"}.`
+			: "",
+	].filter(Boolean);
+}
+
+/** Words cut to `most` characters, on one line. */
+function cut(words: string, most: number): string {
+	const line = words.replace(/\s+/g, " ").trim();
+	return line.length > most ? `${line.slice(0, most - 1)}…` : line;
 }
 
 /** A peer an fyi or finding was put to that no run will read it in. */
