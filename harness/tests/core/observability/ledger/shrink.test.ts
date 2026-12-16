@@ -5,13 +5,7 @@
  * the write-ahead log to a bound.
  */
 
-import {
-	chmodSync,
-	mkdirSync,
-	mkdtempSync,
-	rmSync,
-	statSync,
-} from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -21,6 +15,7 @@ import {
 	SHRINK_STOPPED,
 	shrinkLedger,
 } from "../../../../lib/core/observability/ledger/index.ts";
+import { droppedTable } from "./mostly-free.ts";
 
 let dir: string;
 let path: string;
@@ -49,22 +44,14 @@ const SESSION = {
 };
 
 /**
- * A ledger with one session kept, and `rows` of a table made and then
- * dropped, each about a page, so most of its file is free pages.
+ * A ledger with one session kept and a table of `rows` pages dropped
+ * from it, so most of its file is free pages.
  */
 async function mostlyFree(rows: number): Promise<void> {
 	const store = await openTurnStore(path);
 	await store.recordSession(SESSION);
 	await store.close();
-	const raw = await openDb(path);
-	await raw.exec("CREATE TABLE gone (at INTEGER PRIMARY KEY, filler BLOB)");
-	await raw.exec("BEGIN");
-	for (let at = 0; at < rows; at += 1) {
-		await raw.run("INSERT INTO gone VALUES (?, randomblob(3000))", [at]);
-	}
-	await raw.exec("COMMIT");
-	await raw.exec("DROP TABLE gone");
-	await raw.close();
+	await droppedTable(path, rows);
 }
 
 describe("a ledger's free pages", () => {
@@ -119,17 +106,21 @@ describe("a shrink of the ledger", () => {
 		await store.close();
 	});
 
-	it("works in the folder it is told: one it can't write refuses it, the file as it was", async () => {
-		await mostlyFree(400);
-		const before = bytes(path);
-		const shut = join(dir, "shut");
-		mkdirSync(shut);
-		chmodSync(shut, 0o500);
+	// Root writes where a folder's mode says no one may.
+	it.skipIf(process.getuid?.() === 0)(
+		"works in the folder it is told: one it can't write refuses it, the file as it was",
+		async () => {
+			await mostlyFree(400);
+			const before = bytes(path);
+			const shut = join(dir, "shut");
+			mkdirSync(shut);
+			chmodSync(shut, 0o500);
 
-		await expect(shrinkLedger(path, { tempDir: shut })).rejects.toThrow();
+			await expect(shrinkLedger(path, { tempDir: shut })).rejects.toThrow();
 
-		expect(bytes(path)).toBe(before);
-	});
+			expect(bytes(path)).toBe(before);
+		},
+	);
 
 	it("shrinks nothing once it is told to stop", async () => {
 		await mostlyFree(400);
