@@ -10,13 +10,17 @@ import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts"
 import { closeLanded } from "../../../lib/internal/carry/under-way.ts";
 import { pointAt } from "../../../lib/mesh/looks/looks.ts";
 import {
+	keepProposed,
+	ownChangesBeside,
+} from "../../../lib/mesh/looks/own-changes.ts";
+import {
 	folder,
 	removeAll,
 } from "../../lib/internal/carry/support/machines.ts";
 import { holdingTree, session } from "./support/carrying.ts";
 
 const QUEST = "QEST-20261211-LOOKS2";
-const IDS = ["s-looks", "s-looks-at-nothing"];
+const IDS = ["s-looks", "s-looks-at-nothing", "s-proposed"];
 
 const ASKING = {
 	kind: "pr" as const,
@@ -74,5 +78,24 @@ describe("the looks a session's carry says it has standing", () => {
 		const done = await carriedFrom("s-looks-at-nothing", dir);
 
 		expect(Object.keys(written(done))).not.toContain("looks");
+	});
+});
+
+describe("the changes a session's carry says its quest put up", () => {
+	it("are those the record beside its machine's looks keeps for its quest and for itself", async () => {
+		const dir = folder(made, "looks");
+		const record = ownChangesBeside(dir);
+		keepProposed(record, QUEST, [ASKING.target]);
+		keepProposed(record, "s-proposed", [ASKING.target]);
+		keepProposed(record, "QEST-20261211-OTHER0", [
+			"https://github.com/owner/repo/pull/8",
+		]);
+
+		const done = await carriedFrom("s-proposed", dir);
+
+		expect(written(done).proposed).toEqual({
+			quest: [{ url: ASKING.target }],
+			session: [ASKING.target],
+		});
 	});
 });
