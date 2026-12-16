@@ -112,6 +112,11 @@ QtObject {
         expect("her planner's walk over a gap says both tops, and one down to a ledge says none",
             [planned({ x: 900, y: 7 }), planned({ x: 900, y: 399 })],
             [[{ left: 16, top: 16, width: 600 }, { left: 632, top: 16, width: 600 }], null]);
+        expect("every tile whole on the glass is said, down each stack, and one part off it isn't",
+            Shown.glass(Paths.columns(tiles.concat([
+                { left: 1248, top: 16, width: 600, height: 768, column: 2 }]), 0), 1440),
+            [{ left: 16, top: 16, width: 600 }, { left: 632, top: 16, width: 600 },
+                { left: 632, top: 408, width: 600 }]);
         expect("a play tells the beats it went through beside its frames",
             Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
                 .said.passed, whole);

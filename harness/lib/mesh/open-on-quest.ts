@@ -13,6 +13,12 @@
  * counted fewer than the seal could say nothing is open to a session
  * the seal then refuses, so both sum from here.
  *
+ * The seal alone asks the changes' hosts first, as its quest
+ * concludes, and holds only on those read open then or given no
+ * answer (looks/own-open.ts). What it is told is kept in the record
+ * this counts from, and it holds on none this would not count, so a
+ * reading still never counts fewer changes than the seal holds on.
+ *
  * What can't be read is not known, and not known is open: each of
  * the four that can't be read counts as one thing open, never as
  * none. A README or a primary plan that is there and can't be read,

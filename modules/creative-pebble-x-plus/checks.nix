@@ -11,7 +11,10 @@ onLinux {
   # reads a closed playback device as nothing playing, keeps the lighting on
   # while sound plays and for a while after unless the screen is locked,
   # frames its commands and reads the speakers' answers as they send them,
-  # and lets a hand on the speakers' own button win.
+  # lets a hand on the speakers' own button win, and leaves speakers that
+  # don't answer a second, then twice as long each time, five minutes at the
+  # most, before it asks them again, with the lighting still going out on
+  # time.
   pebble-lights-follow-the-sound =
     pkgs.runCommandCC "pebble-lights-follow-the-sound" { nativeBuildInputs = [ pkgs.rustc ]; }
       ''

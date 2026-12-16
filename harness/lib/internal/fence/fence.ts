@@ -281,6 +281,11 @@ export const NEVER_THROUGH = [
 	"clipboard-history.sock",
 	"clipboard-history",
 	"bus",
+	// The account's user manager, by its private socket and its varlink
+	// ones: it starts a unit as the person, outside every fence, for
+	// whatever reaches it, as the session bus beside it does
+	// (`systemd-run --user`; tried on two machines, 16 December).
+	"systemd",
 	"/run/dbus/system_bus_socket",
 	"pipewire-*",
 	"pulse",
@@ -325,6 +330,18 @@ export const NEVER_THROUGH = [
 	// fenced command that could write there could lift his no, or hold a
 	// machine to one he never gave (../secrets/room-ask-bounds.ts).
 	"secret-asks-from",
+	// The agents daemon's socket, which serves every session's row to the
+	// launcher, and whose sprouts the node takes as asked at the surface
+	// the daemon names (core's modules/agents/home.nix): a fenced command
+	// that reached it could start a session as the launcher does.
+	"daemons/agents.sock",
+	// The ostioles daemon's socket, which says what each portal window
+	// shows and passes a show of a cell to the window that takes it
+	// (core's modules/ostioles/home.nix), and the folder where each
+	// portal window serves its own record, a socket a window in
+	// `portal/windows`, and says which cell the person looks at.
+	"daemons/ostioles.sock",
+	"portal",
 	// The compile caches a host and pi's node run outside the fence
 	// (compile-cache-place.ts): emptied with the runtime folder, or a
 	// tmpfs of the fence's own where it fences none (`compileRoots`).

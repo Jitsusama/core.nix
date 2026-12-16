@@ -5,6 +5,8 @@ mod account_kept;
 #[cfg(target_os = "linux")]
 mod account_kept_files;
 #[cfg(target_os = "linux")]
+mod account_own_disk;
+#[cfg(target_os = "linux")]
 mod account_short;
 mod accounting;
 mod activity;
@@ -149,7 +151,9 @@ mod procs;
 #[cfg(target_os = "linux")]
 mod producers;
 mod quest_heard;
+mod quest_live;
 mod quest_temp;
+mod quest_temp_keeps;
 #[cfg(target_os = "linux")]
 mod quests_gone;
 #[cfg(target_os = "linux")]
@@ -213,6 +217,7 @@ mod waiting;
 mod walked;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 mod walked_here;
+mod walked_twice;
 #[cfg(target_os = "linux")]
 mod watching;
 #[cfg(target_os = "linux")]

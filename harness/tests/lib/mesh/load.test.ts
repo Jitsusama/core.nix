@@ -16,6 +16,7 @@ import {
 	roomLeft,
 	type SaidLoad,
 	saidWith,
+	tellsAnew,
 	unasked,
 } from "../../../lib/mesh/load.ts";
 
@@ -175,6 +176,40 @@ describe("what a cell says of its load", () => {
 		expect(roomLeft(said(...runs), four)).toBe(0);
 		expect(overNow(said(...runs), four)).toEqual(["runs"]);
 		expect(overNow(said(...runs), five)).toEqual([]);
+	});
+
+	it("tells a reader something new only where an edge it acts on is crossed or the hour turns", () => {
+		const some = said(handed(four, { heard: 3 }));
+		const more = said(handed(four, { heard: 9 }), {
+			kind: "called",
+			at: four,
+			by: "own",
+		});
+		const full = said(handed(four, { heard: MOST_UNASKED_AN_HOUR }));
+		const over = said(handed(four, { heard: MOST_UNASKED_AN_HOUR + 1 }));
+		const farOver = said(handed(four, { heard: MOST_UNASKED_AN_HOUR + 30 }));
+		const ran: LoadMark = { kind: "ran", at: four, by: "others" };
+		const byRuns = said(
+			...Array.from({ length: MOST_RUNS_FOR_OTHERS_AN_HOUR + 1 }, () => ran),
+		);
+		const next = said(handed(four, { heard: 3 }), handed(five));
+		const told = (was: SaidLoad | undefined, now: SaidLoad | undefined) =>
+			now !== undefined && tellsAnew(was, now);
+
+		expect(
+			[
+				told(undefined, some),
+				told(some, full),
+				told(full, over),
+				told(some, byRuns),
+				told(some, next),
+			],
+			"its first word, its room gone, a bar passed either way, a new hour",
+		).toEqual([true, true, true, true, true]);
+		expect(
+			[told(some, some), told(some, more), told(over, farOver)],
+			"a count that moved and crossed nothing",
+		).toEqual([false, false, false]);
 	});
 
 	it("is told from anything else a presence may hold", () => {

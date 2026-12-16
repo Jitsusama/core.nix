@@ -5,6 +5,10 @@ sign-in, which may be able to change or delete production
 projects. This guardian makes the changes that can't be taken
 back ask first, and records the rest without stopping the work.
 
+A head that loosens this guard keeps the five terms in
+[the note beside its source](../../lib/core/internal/guardian/README.md)
+before it goes to its merge gate.
+
 ## What It Does
 
 - **Asks:** a shell command that reaches a production project and
@@ -97,7 +101,10 @@ back ask first, and records the rest without stopping the work.
 - **Reads the script a command runs:** `bash deploy.sh`,
   `sh -eu FILE`, `source FILE`, `. FILE` and a file run by its
   path, `./deploy.sh`, past `sudo`, `env`, `timeout` and the
-  like, and after `then`, `do`, `else`, `!` or `{`, are judged
+  like, past a program that runs its words, `xargs`, `watch`,
+  `flock FILE`, `systemd-run`, `find -exec` and their like, and
+  after `then`, `do`, `else`, `!`, `{`, `coproc` or bash's own
+  `time` before any of those, are judged
   with the file's text read as shell, and the scripts that file
   runs, four deep and sixteen in all, the command's own first. A
   relative path after a plain `cd DIR` is read under `DIR`, and
@@ -151,7 +158,44 @@ back ask first, and records the rest without stopping the work.
   names gcloud, gsutil, bq, kubectl, helm, terraform, tofu or
   pulumi and production is named or pointed at, it is recorded,
   and asked about where the words after the program's name, read
-  as a call, are what this guard asks about at a prompt. The panel
+  as a call, are what this guard asks about at a prompt. A python
+  or javascript file, known by its name's ending (`.py`; `.js`,
+  `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`) or with
+  none by its first line, is first read into code, comments and
+  strings, and a cloud program's name counts for nothing in the
+  three kinds of place whose text can't be run: a comment; a
+  python docstring, a string that is a statement alone; and a
+  string whose only use is to be written to the standard
+  streams or a logger. That is a plain string among the words
+  of `print`, `sys.stdout.write`, `sys.stderr.write`,
+  `logging`, `logger` or `log`, or of `console` or
+  `process.stdout.write` in javascript, where the call holds
+  no other call but one that only makes text (`json.dumps`,
+  `str`, `repr`; `JSON.stringify`, `String`), no string filled
+  in or tagged, no value given a name, and no `file=` but
+  `sys.stdout` or `sys.stderr`; and in python a plain string
+  kept as `NAME = "..."` where every other mention of the name
+  in the file stands in such a call. A file that names a cloud
+  program nowhere else runs unasked and unrecorded: a program
+  that only printed a page naming a delete was held on 14
+  December, and is not now. Where the command's own words
+  hold a `|`, a `$(`, a backtick, a `<(`, or a `>` to a file
+  and not to another stream or `/dev/null`, what a file
+  prints may be fed to a shell, as in `python3 gen.py | sh`
+  or `python3 gen.py > run.sh && sh run.sh`, and no string is
+  taken to be only printed. Nor is one where the command
+  reads any file that is not a python or javascript
+  program's, a shell's script among them, since such a file
+  may feed what a program prints on the same way: a program
+  run through a script counts every string, as before.
+  Everywhere else a name counts
+  wherever it stands, in the middle of a string too, and the
+  words after it are read with those places blanked. Any other
+  language's file, one not read for sure, as where a quote is
+  left open at a line's end or a javascript `/` stands where
+  a pattern may open, and one that gives `print`, a standard
+  stream or `console` to something else, or names `__doc__`
+  or `globals`, count every name, as before. The panel
   and the refusal name the files read, those that hold what is
   asked about first, and the panel those left unread past a limit.
   Where files went unread and nothing read reaches production, the
@@ -876,7 +920,8 @@ gets past. It also misses:
   a command may stand in; a script
   found by its bare name on `PATH`, or run through `uv run`,
   `npx` and the like; one fed on standard input, `bash < FILE`,
-  or to a runner, `xargs bash FILE`; one on another machine,
+  or named by what a runner reads or fills in, `ls | xargs
+  bash` and `find -exec bash {} \;`; one on another machine,
   `ssh host bash FILE`; a file over 256 KB; a script first met
   past four deep or sixteen files, or the thousand and
   twenty-fifth path
@@ -1031,6 +1076,33 @@ gets past. It also misses:
 - **A program's script that keeps a grave word apart** from its
   cloud program's name, as in a list built over several
   statements, is recorded and not asked about.
+- **A program's script that only keeps or builds a call** is
+  asked about as one that runs it, since text can't tell the
+  two apart: a string kept and never printed, a list of
+  words, a string printed through a call that is not known
+  to only make text, as `" ".join(...)`, one a function
+  returns, one a python `f` string or a javascript template
+  fills in, any string a javascript file keeps under a
+  name, and a string only printed where the command pipes
+  or writes what is printed anywhere, or runs the program
+  through a shell's script.
+- **A python or javascript script whose printed words are run
+  all the same** runs unasked where they name a cloud program
+  nowhere else: a standard stream or a logger is pointed at
+  a shell
+  by other means than `sys.stdout =`, `redirect_stdout` or
+  `dup2`, a logger's handler among them; `log` or `logger` is
+  the script's name for something that runs what it is
+  handed; another file takes the kept string from this
+  one; or the program reads its own file for a comment and
+  runs it, by `open(__file__)`, `import.meta.url` or a
+  function's `toString()`. So does one whose javascript pattern stands where a
+  division may, after a name or a closing bracket, or whose
+  template inside a template holds a quote or a `//` that
+  is taken for the text's own, which may blank what follows
+  it, and a file whose name says python or javascript and whose
+  text is another language's. A line's end written `\n`
+  before the name hid it before this and still does.
 - **Client libraries:** a program that reaches the cloud without
   running a cloud program, as python's `google.cloud` does.
 - **A program's script that only reads** is still recorded where

@@ -6,7 +6,8 @@
 # cancelled or gains a person, in times, counts and fixed words alone
 # (src/sense.rs). One that may be told only whether a meeting is near,
 # as a cell on a machine the person's own made, senses
-# `calendar/WORD-near`: yes or no and since when, no count, id or other
+# `calendar/WORD-near`: yes or no and since when, or unknown where the
+# calendar can't be read, no count, id or other
 # time. Its second part is a word of its own because a table keeps
 # units at home by that part and no finer, so this one can leave where
 # `calendar/WORD` stays. One waiting on mail senses `mail/WORD/inbox`, the mail
@@ -33,6 +34,13 @@
 # personal account signed in here is never told to the work realm's
 # cells. A reader says nothing of itself as its source's receptor, which
 # is the daemon's to say, with what it counts for Joel (src/receptor.rs).
+#
+# Both stay on the machine that reads them: the account's word is said
+# to stay of each (mycelium's `stays`), so its node tells a meeting or
+# a piece of mail to its own cells and to no machine it made, whatever
+# that machine asks (the person's steward, WCJQSG 9c40a9ad, 16 Dec
+# 2026). A unit that may leave takes a first word of its own, said
+# beside the account's and left out of those that stay.
 #
 # Saying a source opens nothing. Which units cells may sense is the
 # machine's to say (mycelium's `senses`), since each is a reading of the
@@ -217,6 +225,7 @@ in
           inherit (source.said) fields;
         }) sources
       );
+      jitsusama.mycelium.stays = lib.mkIf senses (lib.mapAttrs (_: _: [ senseAccount ]) sources);
     })
     # Each reader, where a cell may sense a unit of its source read here.
     (lib.mkIf (senses && sensed "calendar") { systemd.user = units "calendar"; })

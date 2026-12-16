@@ -869,9 +869,17 @@ PanelWindow {
     // a workspace's slide until niri has said her new column. Set after her clock is, never
     // by a binding, which would read that clock every frame. With it go that seat's tile
     // (`column`, as her own is said) and the tops her walk crosses (`tops`, Shown.tops, as
-    // her plan had them; null on a workspace's move), for a puppy that follows her in sight.
+    // her plan had them; null on a workspace's move), for a puppy that follows her in sight,
+    // and every tile of her workspace whole on the glass (`tiles`, Shown.glass), for one that
+    // goes by other tops where her own way is a climb.
     property var bound: null
     property var crossed: null
+    // Those tiles whatever she does, sat too, where `bound` is null, and never null: her
+    // puppy's first coming goes along the tops from the screen's edge (Joel, 2026-12-16
+    // 19:24Z: "the puppy is not racing across the screen, he jumps up and down from the
+    // top"). A binding of its own, so it's worked out as a tile moves and not as she does.
+    readonly property var glass: Shown.glass(Paths.columns(tilesOf(space?.id), 0),
+        modelData?.width ?? 0)
     function binds(): void {
         const walks = moving === null;
         const said = !walks ? (movingTo === null ? null
@@ -879,7 +887,8 @@ PanelWindow {
             : going === null || going.kind !== undefined || goingTo === sat ? null
                 : Shown.bound(going, walker.elapsedTime * 1000);
         bound = said === null ? null : Object.assign(said, {
-            column: tile(walks ? goingTo : movingTo), tops: walks ? crossed : null });
+            column: tile(walks ? goingTo : movingTo), tops: walks ? crossed : null,
+            tiles: Shown.glass(Paths.columns(tilesOf(space?.id), 0), modelData.width) });
     }
     // What rides off drawn where the slide has it `t` ms into the move.
     function rodeTo(t: real): void {
@@ -2277,6 +2286,7 @@ PanelWindow {
             sitting: window.going === null,
             departing: window.departing,
             bound: window.bound,
+            tiles: window.glass,
             moving: window.moving !== null,
             held: window.holding,
             landed: window.landedOn !== null,

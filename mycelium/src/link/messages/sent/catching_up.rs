@@ -3,6 +3,7 @@
 //! readers live, and the sending itself.
 
 use crate::link::messages::sent::held_back::HELD_FOR;
+use crate::link::messages::sent::leaves::Leaves;
 use crate::link::messages::sent::theirs::LeftToTheirs;
 use crate::link::tally::Counted;
 use crate::link::{
@@ -89,6 +90,28 @@ impl<S: Store> End<S> {
         ids
     }
 
+    /// Holds, as the link ends, what its first catch-up would have
+    /// taken from before its reach ([`Self::owed_from_before`]),
+    /// where no catch-up of its own took it: each as a word the
+    /// link after is handed ([`HeldBack::hand_on`]), named in the
+    /// record this one leaves. The first link to a worker marks its
+    /// machine linked as it is let in, so the link after one that
+    /// ended before its catch-up reaches ten minutes back and reads
+    /// no two hours: unnamed, what a session come to live there is
+    /// owed was sent it by no link. Only an end that leaves in
+    /// order keeps them, as it does all it holds.
+    ///
+    /// [`HeldBack::hand_on`]: crate::link::messages::sent::held_back::HeldBack::hand_on
+    pub(super) fn hand_on_what_is_owed(&mut self) {
+        let Some(from) = self.held_back.take_first_from() else {
+            return;
+        };
+        let owed = self.owed_from_before(from.max(self.has.reads_from()));
+        for id in self.lines_that_cross(owed) {
+            self.held_back.hand_on(id);
+        }
+    }
+
     /// `ids` where a line may cross this link, and none where the
     /// other end is the machine that keeps copies ([`copies`]): the
     /// writer would hold each back, so none is judged for it, noted
@@ -101,6 +124,28 @@ impl<S: Store> End<S> {
             return Vec::new();
         }
         ids
+    }
+
+    /// The message `id` as its file reads, with whether it stays on
+    /// this machine; nothing where no file holds it, or where it
+    /// waits on the judge of what leaves a machine ([`leaves`]): one
+    /// not marked yet, and one marked to stay, which is passed over
+    /// with nothing noted of it, since its mark is one run of a
+    /// node's answer and an end that outlives that node may be told
+    /// another. One
+    /// filed here is told to nobody, so it goes by no link either,
+    /// whose reach may be before its stamp, and stays as one said to
+    /// go no further does, whatever the judge marked. A line held
+    /// back as one the other end can't use was read here and judged
+    /// to go before it was held, and is read here again as it turns
+    /// usable, so one whose mark turned meanwhile is never sent.
+    fn read_to_cross(&self, id: &str) -> Option<(Value, Leaves)> {
+        let body = self.store.message(id)?;
+        if is_filed(&body) || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            return Some((body, Leaves::Stays));
+        }
+        let leaves = self.line_leaves(id, &body);
+        matches!(leaves, Leaves::Goes | Leaves::Stays).then_some((body, leaves))
     }
 
     /// Sends the messages among `ids` the other end doesn't hold yet,
@@ -147,13 +192,13 @@ impl<S: Store> End<S> {
                     continue;
                 }
             }
-            let Some(body) = self.store.message(&id) else {
+            // One that waits on the judge of what leaves is passed
+            // over with nothing noted of it, so the change its
+            // mark's landing tells is read as a line not sent yet.
+            let Some((body, leaves)) = self.read_to_cross(&id) else {
                 continue;
             };
-            // One filed here is told to nobody, so it goes by no
-            // link either, whose reach may be before its stamp.
-            let stays = is_filed(&body);
-            if stays || mesh::stays_here(&body, |earlier| self.store.message(earlier)) {
+            if leaves == Leaves::Stays {
                 self.has.insert(id);
                 continue;
             }

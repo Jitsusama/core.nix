@@ -68,14 +68,9 @@ pub(super) enum Asked {
     ParkOwn {},
     /// That hold marked as begun with no tree ([`own::stood`]).
     StoodOwn {},
-    /// Who its book says started the asker's hold ([`own::started`]);
-    /// or, where it names a `conversation` its asker holds as a pi
-    /// host, how the joins of that one stand ([`own::joined`]).
-    StartedOwn {
-        /// The conversation asked of, where the ask names one.
-        #[serde(rename = "conversation")]
-        named: Option<String>,
-    },
+    /// Who its book says started the asker's hold ([`own::started`]),
+    /// naming nothing that is read: what it names is passed over.
+    StartedOwn {},
     /// The lanes its book says the asker's cell sprouted from the hold
     /// it runs in ([`sprout::tell_own`]), naming nothing: what it
     /// names is kept, so one that names anything is refused.
@@ -91,6 +86,11 @@ pub(super) enum Asked {
     /// The entries of a session the asker's session started, on a
     /// connection of its own ([`super::entries`]).
     Entries(crate::wire::Entries),
+    /// That the asking process tends a session a pi host here holds,
+    /// from the hold the kernel names for it, as the node's own
+    /// socket takes the word ([`crate::wire::Tends`]): the first and
+    /// only ask of a connection it keeps for as long as it tends.
+    Tends(crate::wire::Tends),
     /// An end of a lane its cell sprouted beside ([`sprout::EndStarted`]).
     EndStarted(sprout::EndStarted),
     /// A run on a room beside this one ([`run::Running`]).
@@ -153,6 +153,12 @@ pub(super) enum Asked {
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// A session of this machine begun again on its own conversation
+    /// under a new hold, as the node's own socket takes it
+    /// ([`crate::wire::Request::Regrow`]), as the first and only ask
+    /// of a connection of its own, from a hold here that isn't
+    /// strictly fenced ([`super::regrow`]).
+    Regrow(crate::wire::Regrow),
     /// A short reading of what a daemon this node was given serves,
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
@@ -261,10 +267,6 @@ pub(super) enum Said {
     Stood,
     /// Who started the hold it runs in, as this node's book says.
     StartedOwn(own::Started),
-    /// How the joins of a conversation its asker holds as a pi host
-    /// stand, as this node counts them, under the name of its ask.
-    #[serde(rename = "StartedOwn")]
-    JoinedOwn(own::JoinsTold),
     /// The lanes its cell sprouted from the hold it runs in, as this
     /// node's book says, those that ended left out.
     SproutedOwn { lanes: Vec<sprout::Sprouted> },
@@ -310,6 +312,8 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
     /// The refusal its harness said is counted, under its kind's name.

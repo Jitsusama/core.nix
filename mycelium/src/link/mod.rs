@@ -1438,7 +1438,7 @@ async fn run_paced<S: Store>(
         filed: filed::Filed::default(),
         lender: lends_to(starting.as_ref(), lent || releases, name_booked),
         hand: hand_of(starting.as_ref()),
-        hyphae: hyphae::Answering::new().reading_views(other.views),
+        hyphae: hyphae::Answering::new().heard(&other),
         sensing: Sensing::new(
             membership.hello().senses && other.senses,
             lent || releases,
@@ -1560,11 +1560,11 @@ async fn run_paced<S: Store>(
         opened = end.open(&mut writing) => opened,
         () = &mut superseded => Err(takeover::took_over(&other_machine)),
     };
-    // A link that fails as it opens leaves as one failing later does,
-    // keeping again what it took up of what waited, which it hasn't
-    // judged and the store no longer keeps.
+    // A link that fails as it opens leaves as one failing later does: it keeps what it
+    // holds back, and again what it took up of what waited, unjudged and in no store now.
     if let Err(error) = opened {
         end.keep_tally(&writing.tallied());
+        end.keep_held_back(true);
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -1802,10 +1802,6 @@ async fn next<T>(asked: &mut Option<mpsc::UnboundedReceiver<T>>) -> Option<T> {
 /// How much of the other end's word, a kind or its machine's name, a
 /// skip says and keeps.
 const WORD_SHOWN: usize = 40;
-
-/// How many of the groups a worker's presence lists that don't count
-/// a line names ([`End::counted`]).
-const UNCOUNTED_SHOWN: usize = 3;
 
 /// The names what waits of a worker's is judged by before it is judged
 /// whole, each in lower case, as one reading of presence has them
@@ -4142,6 +4138,7 @@ impl<S: Store> End<S> {
                 reader,
             } => self.hypha_here(ask, (quest, document, by), reader),
             Frame::Senses(asked) => self.senses_here(asked),
+            Frame::Chemosense { ask, sought } => self.chemosense_here(ask, sought),
             Frame::Lent { ask, lent } => self.runs.lent(ask, lent),
             // Dropping it lets the lender's answer go.
             Frame::Unlend { ask } => drop(self.runs.lending.remove(&ask)),
@@ -4384,7 +4381,8 @@ impl<S: Store> End<S> {
             // What a worker asks to be told of an outside source is
             // weighed as it's answered ([`Self::senses_here`]), by
             // its way in.
-            | Frame::Senses(_) => None,
+            | Frame::Senses(_)
+            | Frame::Chemosense { .. } => None,
         }
     }
 
@@ -7958,8 +7956,7 @@ enum Refused {
 }
 
 /// Why a worker's message isn't taken as it is judged: the ways one
-/// is refused, so what judges one again answers each and can meet no
-/// other.
+/// is refused, so what judges one again answers each and meets no other.
 enum Untaken {
     /// Let go, and said.
     Dropped(String),
@@ -8003,6 +8000,7 @@ mod tests {
     mod ahead_unsaid;
     mod catch_up_left;
     mod catch_up_week;
+    mod chemosense;
     mod entries;
     mod fed_runs;
     mod guards_again;
@@ -8014,6 +8012,7 @@ mod tests {
     mod holds_before;
     mod judged_alike;
     mod keeps_copies;
+    mod leaves;
     mod left_behind;
     mod lent_machine_starter;
     pub(super) mod makers;
@@ -8032,6 +8031,7 @@ mod tests {
     mod started_keys;
     mod starts_of;
     mod starts_read;
+    mod stood_dialled;
     mod stops_kept;
     mod successor;
     mod successor_stands;
@@ -57584,8 +57584,7 @@ mod tests {
     // Joel, 00:34 EST that day: "all of them need to be able to do
     // all the things". So a room says how its take went to whichever
     // machine its link proved, by a key or by its own dial of a line,
-    // a room beside it as readily as the machine that made it, and to
-    // no end nothing proved.
+    // a room beside as readily as its maker, to none let in unproved.
     #[tokio::test]
     async fn how_a_take_went_is_asked_of_the_node_for_any_end_its_link_proved_and_no_other() {
         let answered: Value = serde_json::from_str(STOOD).expect("what its node answers");
@@ -58585,13 +58584,6 @@ mod tests {
     #[tokio::test]
     async fn how_a_take_went_is_asked_over_this_nodes_own_dial_only_where_it_held_the_name() {
         type Shaped = fn(Connection) -> Connection;
-        /// A provider's program's dial of the place named tern.
-        fn placed_at_tern(connection: Connection) -> Connection {
-            Connection {
-                way: Some("lender tern".to_owned()),
-                ..dialled_by_a_program(connection)
-            }
-        }
         /// One of a place that is a host's name, which tern's opens.
         fn placed_at_a_host(connection: Connection) -> Connection {
             Connection {
@@ -58663,7 +58655,8 @@ mod tests {
         // rooms reaches each: asked, and its answer handed on.
         let dir = tempfile::tempdir().expect("a temporary folder");
         let kept = dir.path().join("worker");
-        let (mut lines, mut far, asks) = skiff_a_made_asking_tern(&kept, placed_at_tern).await;
+        let (mut lines, mut far, asks) =
+            skiff_a_made_asking_tern(&kept, stood_dialled::placed_at_tern).await;
         let asking = tokio::spawn(async move { asks.stood("tern").await });
         let crossed = tokio::time::timeout(PATIENCE, async {
             loop {

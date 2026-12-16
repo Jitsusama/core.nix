@@ -58,9 +58,9 @@ fn in_kitty(mut one: Value, pid: &str) -> Value {
     one
 }
 
-fn session(address: &str, id: &str, standing: &str, under: &str) -> Value {
+fn session(address: &str, id: &str, standing: &str, quest: &str) -> Value {
     json!({"key": format!("session:{address}"), "standing": standing, "here": true,
-               "presence": {"addresses": [address], "session": id, "orchestratedBy": under}})
+               "presence": {"addresses": [address], "session": id, "quest": quest}})
 }
 
 #[test]
@@ -85,18 +85,22 @@ fn each_running_session_here_is_kept_where_its_window_sits() {
         screens: &screens,
     };
     let records = [
-        session("LEAD", "s-lead", "running", ""),
-        session("KELP", "s-kelp", "running", "lead"),
+        session("LEAD", "s-lead", "running", "QEST-LEAD"),
+        session("KELP", "s-kelp", "running", "QEST-KELP"),
         session("GONE", "s-gone", "closed", ""),
         session("LOST", "s-lost", "running", ""),
     ];
+    let quests = held(&json!([
+        {"key": "quest:QEST-LEAD", "id": "QEST-LEAD", "address": "lead"},
+        {"key": "quest:QEST-KELP", "id": "QEST-KELP", "address": "KELP", "parent": "QEST-LEAD"}
+    ]));
     let paired = [
         json!({"address": "LEAD", "window": "window:9"}),
         json!({"address": "KELP", "window": "window:7"}),
         json!({"address": "GONE", "window": "window:3"}),
         json!({"address": "LOST", "window": null}),
     ];
-    let kept = now(records.iter().map(Session), &paired, &desk);
+    let kept = now(records.iter().map(Session), &quests, &paired, &desk);
     assert_eq!(
         Value::Object(kept),
         json!({
@@ -107,34 +111,39 @@ fn each_running_session_here_is_kept_where_its_window_sits() {
                        "workspace": 3, "workspaceName": "LEAD", "column": 2,
                        "tile": 1, "leads": false, "under": "LEAD"}
         }),
-        "one leading another says so, and one under another names it; each on a named \
-             workspace keeps its name, since named ones come back in another order; a closed \
-             one and one with no window aren't kept"
+        "one whose hypha another's branches from says it leads, and that other names its \
+             cell; each on a named workspace keeps its name, since named ones come back in \
+             another order; a closed one and one with no window aren't kept"
     );
 }
 
 #[test]
-fn a_leader_named_out_of_an_addresss_shape_is_none() {
+fn no_place_names_a_cell_by_who_a_presence_says_orchestrates_it() {
     let (windows, workspaces, screens) = desk_parts();
     let desk = Desk {
         windows: &windows,
         workspaces: &workspaces,
         screens: &screens,
     };
-    // The long s capitalises to S, which would read as SKIFF leading.
-    let records = [
-        session("SKIFF", "s-skiff", "running", ""),
-        session("MATE", "s-mate", "running", "\u{17f}kiff"),
-    ];
+    let mut mate = session("MATE", "s-mate", "running", "QEST-MATE");
+    mate["presence"]["orchestratedBy"] = json!("SKIFF");
+    let records = [session("SKIFF", "s-skiff", "running", "QEST-SKIFF"), mate];
     let paired = [
         json!({"address": "SKIFF", "window": "window:9"}),
         json!({"address": "MATE", "window": "window:7"}),
     ];
-    let kept = now(records.iter().map(Session), &paired, &desk);
+    // No quest record is read, as before the node's watch of them answers.
+    let kept = now(
+        records.iter().map(Session),
+        &Held::default(),
+        &paired,
+        &desk,
+    );
     assert_eq!(
         (&kept["s-skiff"]["leads"], kept["s-mate"].get("under")),
         (&json!(false), None),
-        "neither is the other led nor this one kept under it"
+        "with no quest record read, neither is kept as leading nor under the other, though \
+         one's presence says the other orchestrates it: each goes back by its place alone"
     );
 }
 
@@ -404,7 +413,12 @@ fn a_window_that_cant_be_placed_is_kept_as_one_with_no_place() {
         json!({"address": "LOST", "window": null}),
         untold("ENDED"),
     ];
-    let kept = now(records.iter().map(Session), &paired, &desk);
+    let kept = now(
+        records.iter().map(Session),
+        &Held::default(),
+        &paired,
+        &desk,
+    );
     let unplaced = json!({"unplaced": true});
     assert_eq!(
         (

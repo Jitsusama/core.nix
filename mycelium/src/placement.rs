@@ -167,13 +167,11 @@ pub enum FenceFrom {
 ///
 /// # Errors
 ///
-/// Only where what is said can't be read at all.
+/// Only where what is said is no JSON at all, as text cut short.
 pub fn declared_or_none<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<Option<DeclaredFence>, D::Error> {
-    let Some(declared) = Option::<serde_json::Value>::deserialize(said)? else {
-        return Ok(None);
-    };
+    let declared = crate::heard::word(said)?;
     let Some(kind) = read_field::<FenceKind>(&declared, "kind") else {
         return Ok(None);
     };
@@ -2564,10 +2562,11 @@ fn reaches(
 #[cfg(test)]
 pub(crate) mod tests {
     mod emptied;
+    mod heard;
     mod judged;
     mod kits_with_space;
     mod lends;
-    mod taken;
+    pub(crate) mod taken;
     use super::*;
     use std::collections::BTreeMap;
 

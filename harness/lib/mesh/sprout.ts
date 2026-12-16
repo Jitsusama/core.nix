@@ -15,10 +15,15 @@
  * machine beside its own and a name for the start, never the cell it
  * comes from, which its node knows. What begins is a lane, answered by
  * its hold and its machine alone.
+ *
+ * Every start is asked under a name, at either socket, so the same
+ * ask made twice joins the start it began. A mycelium whose node's
+ * own socket takes none refuses the name before it asks any node, and
+ * the answer says so (`unnamed`), for its asker to ask under none.
  */
 
 import { execFile } from "node:child_process";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { isRecord } from "../internal/record.ts";
@@ -51,9 +56,10 @@ export interface Sprouting {
 	readonly needs?: readonly string[];
 	/**
 	 * A name for this one start, given again when asking again after no
-	 * answer came, so a lane already beginning is joined, not begun
-	 * twice. Mycelium takes one only from a worker's session that names
-	 * a machine, so it is passed on nowhere else.
+	 * answer came, so a start already beginning is joined, not begun
+	 * twice. It is passed on wherever it is given: a worker's socket
+	 * takes one with or without a machine, and a mycelium whose node's
+	 * own socket takes none says so before anything is asked.
 	 */
 	readonly once?: string;
 	/**
@@ -72,13 +78,51 @@ export interface Sprouting {
 	 * it too, a word it hands on to no start of its own.
 	 */
 	readonly behind?: true;
+	/**
+	 * The fence its session's commands must run in, where its asker
+	 * says one: only the strict one, for work that reads or runs what a
+	 * stranger wrote. It can only tighten what the node would declare,
+	 * and it is never left out to get a start: a mycelium that takes
+	 * no such word begins nothing.
+	 */
+	readonly fence?: "strict";
+	/**
+	 * The cell that asks, by address, where a cell and not the person
+	 * does, as a need's own words do: the session started is told that
+	 * cell sprouted it, its words a peer's. Said only at a node's own
+	 * socket, which otherwise tells every session the person sprouted
+	 * it; a worker's node knows who asks. A mycelium or a node from
+	 * before the word starts nothing, since the same start without it
+	 * would be told as the person's ({@link BEFORE_ASKER}).
+	 */
+	readonly asker?: string;
 }
+
+/**
+ * Why nothing began where this machine's mycelium, or its node, is
+ * from before a sprout said a cell asks it.
+ */
+export const BEFORE_ASKER =
+	"this machine's mycelium is from before a sprout could say that a cell asks it and not the person (--asker), so nothing was started: the same start without the word would tell its session the person asked";
+
+/** The fences a node declares for a start, as its answer says them. */
+const DECLARED = ["none", "fence", "strict"] as const;
+
+/** A fence a node declared for a lane's start. */
+export type DeclaredFence = (typeof DECLARED)[number];
 
 /** A lane a worker's sprout began: its machine, and its hold there. */
 export interface Lane {
 	readonly machine: string;
 	/** The id its holder keeps it by there. */
 	readonly held: string;
+	/**
+	 * The fence its node declared for its start, which the machine that
+	 * begins the lane runs it in or refuses: the asking node's word of
+	 * what it asked, and none of that machine's. Left out where the
+	 * answer says none, as a node's from before it said one.
+	 */
+	readonly fence?: DeclaredFence;
 }
 
 /** What a start that began says was left out of its ask. */
@@ -105,6 +149,13 @@ export type SproutAnswer =
 			 * only an ask under this name is sure to begin no second lane.
 			 */
 			readonly under?: string;
+			/**
+			 * This machine's mycelium refused the name itself, before it
+			 * asked any node, as one whose node's own socket takes none
+			 * does: nothing began, and the same start asked under no name
+			 * begins no second.
+			 */
+			readonly unnamed?: true;
 	  });
 
 /**
@@ -129,6 +180,26 @@ export const FRESH_NAME = `sprout-\\d{1,16}-[0-9a-f]{${NAME_BYTES * 2}}`;
 /** A name no other start has, shaped as mycelium shapes its own. */
 export function freshName(): string {
 	return `sprout-${Date.now()}-${randomBytes(NAME_BYTES).toString("hex")}`;
+}
+
+/** How many hex digits of a call's hash stand where a fresh name's time does. */
+const CALL_DIGITS = 12;
+
+/**
+ * The name of the start that `session`'s tool call `call` asks: the
+ * same for the same call, so a call made twice joins the start it
+ * began, and another's for any other. It is drawn from a hash of the
+ * two in the shape of {@link FRESH_NAME}, a number and then letters,
+ * since a far machine tells a start's tree by that shape and a
+ * call's own id may hold what no name does.
+ */
+export function callsName(session: string, call: string): string {
+	const drawn = createHash("sha256")
+		.update(`${session}\n${call}`)
+		.digest("hex");
+	const number = Number.parseInt(drawn.slice(0, CALL_DIGITS), 16);
+	const letters = drawn.slice(CALL_DIGITS, CALL_DIGITS + NAME_BYTES * 2);
+	return `sprout-${number}-${letters}`;
 }
 
 /** What running a program came to. */
@@ -169,7 +240,8 @@ export type RunProgram = (
 export const SPROUT_PATIENCE_MS = START_PATIENCE_MS + 10_000;
 
 /**
- * How long a worker's sprout onto a machine beside its own has. That
+ * How long a worker's sprout has, since it may land on a machine
+ * beside its own, named or placed there by its node. That
  * machine cuts a tree of its own before the lane starts: on 7 December
  * such starts answered in 44 to 50 s where the tree's repository was
  * warm and in about three minutes where it was cold, past what a start
@@ -214,14 +286,34 @@ const LOOK_FIRST =
 const LOOK_ON_THE_MESH =
 	"look for it on the mesh before asking again, since another ask begins a second lane";
 
-/** Whether a worker's session asks for a lane on a machine beside its own. */
-function beside(sprouting: Sprouting): boolean {
-	return sprouting.worker === true && Boolean(sprouting.on?.trim());
+/** The name `sprouting` is asked under, where it is given one. */
+function nameOf(sprouting: Sprouting): string | undefined {
+	return sprouting.once?.trim() || undefined;
 }
 
-/** The name `sprouting` is asked under, where mycelium takes one. */
-function nameOf(sprouting: Sprouting): string | undefined {
-	return beside(sprouting) ? sprouting.once?.trim() || undefined : undefined;
+/** How a mycelium says its node's own socket takes no name for a start. */
+const TAKES_NO_NAME = "--once names a sprout a worker's session asks";
+
+/**
+ * Whether `ran` is this machine's mycelium refusing the name
+ * `sprouting` was asked under at its node's own socket: its own
+ * refusal, made before any node is asked, so it wrote no answer and
+ * nothing can have begun. The same words in a node's answer, or in a
+ * run that was cut short, are no such refusal.
+ */
+function tookNoName(ran: Ran, sprouting: Sprouting): boolean {
+	return (
+		nameOf(sprouting) !== undefined &&
+		sprouting.worker !== true &&
+		ran.code !== null &&
+		ran.code !== 0 &&
+		ran.timedOut !== true &&
+		ran.stopped !== true &&
+		replyIn(ran.stdout) === undefined &&
+		ran.stderr
+			.split("\n")
+			.some((line) => shownLines(line, MOST_SAID).includes(TAKES_NO_NAME))
+	);
 }
 
 /**
@@ -240,14 +332,14 @@ function lookFirst(sprouting: Sprouting, unread = false): string {
 	const name = nameOf(sprouting);
 	if (name && unread) return LOOK_NOT_AGAIN;
 	if (name) {
-		return `ask again under its name, ${name}, which joins the lane if it began and begins no second`;
+		return `ask again under its name, ${name}, which joins the ${sprouting.worker ? "lane" : "start"} if it began and begins no second`;
 	}
 	return sprouting.worker ? LOOK_ON_THE_MESH : LOOK_FIRST;
 }
 
 /** How long `mycelium sprout` has to answer for `sprouting`. */
 function patienceFor(sprouting: Sprouting): number {
-	return beside(sprouting) ? BESIDE_PATIENCE_MS : SPROUT_PATIENCE_MS;
+	return sprouting.worker ? BESIDE_PATIENCE_MS : SPROUT_PATIENCE_MS;
 }
 
 /**
@@ -255,26 +347,32 @@ function patienceFor(sprouting: Sprouting): number {
  * named value joined to its flag by `=`, each need under a flag of its
  * own, and the words after `--`, so no value a model writes that opens
  * with a dash starts an option. A
- * worker's session names no cell it comes from, and it alone names the
- * start, where it names a machine. The session's word that the
- * person is behind it goes as a flag alone.
+ * worker's session names no cell it comes from. The session's word
+ * that the person is behind it goes as a flag alone, and never beside
+ * the cell that asks, which mycelium refuses with it.
  */
 export function sproutArguments(sprouting: Sprouting): string[] {
 	const named = (flag: string, value: string | undefined): string[] =>
 		value?.trim() ? [`${flag}=${value.trim()}`] : [];
+	const asker = sprouting.worker ? [] : named("--asker", sprouting.asker);
 	return [
 		"sprout",
 		"-o",
 		"json",
+		// First of its flags: a parser names the first word it doesn't
+		// know, so a mycelium from before this one refuses it by name
+		// whatever else it doesn't know.
+		...named(FENCE_FLAG, sprouting.fence),
 		...named(
 			"--in",
 			sprouting.folder?.trim().replace(/^~(?=\/|$)/u, homedir()),
 		),
 		...named("--on", sprouting.on),
 		...(sprouting.worker ? [] : named("--from", sprouting.from)),
+		...asker,
 		...named("--once", nameOf(sprouting)),
 		...(sprouting.needs ?? []).flatMap((need) => named("--need", need)),
-		...(sprouting.behind ? ["--behind"] : []),
+		...(sprouting.behind && asker.length === 0 ? ["--behind"] : []),
 		"--",
 		sprouting.words.trim(),
 	];
@@ -302,14 +400,33 @@ export async function sprout(
 	const { ran, left } = await askedAsTaken(sprouting, asks);
 	const never = neverRan(ran, cwd);
 	if (never) return { ok: false, reason: never };
+	// Its parser refused before any node was asked, so nothing began;
+	// the start is never asked again without its fence, and no name
+	// goes back to ask again under.
+	if (sprouting.fence && knowsNo(FENCE_FLAG, ran)) {
+		return { ok: false, reason: TAKES_NO_FENCE };
+	}
+	// Its parser's refusal, or its node's of the key: neither began a
+	// lane, and the start is never asked again without the word.
+	if (sprouting.asker !== undefined && beforeAsker(ran)) {
+		return { ok: false, reason: BEFORE_ASKER };
+	}
 	const answer = answered(ran, sprouting, patience);
 	if (answer.ok) return { ...answer, ...left };
+	if (tookNoName(ran, sprouting)) return { ...answer, unnamed: true };
 	// It ran, so its ask may be with the node whatever it came to: the
 	// name goes back with every ending, since a fresh one on the next
 	// ask would begin a second lane beside one this ask did begin.
 	const name = nameOf(sprouting);
 	return name ? { ...answer, under: name } : answer;
 }
+
+/** The flag mycelium takes a sprout's fence under. */
+const FENCE_FLAG = "--fence";
+
+/** Why a start asked strict began nothing on a mycelium from before the word. */
+const TAKES_NO_FENCE =
+	"this machine's mycelium takes no fence on a sprout, so nothing was asked and nothing began: a start asked strict is never begun looser. Ask again once this machine's mycelium takes --fence, or start it where a strict session can be asked for";
 
 /**
  * What a session says of its person with a start, each by the flag
@@ -391,6 +508,21 @@ function knowsNo(flag: string, ran: Ran): boolean {
 			);
 		})
 	);
+}
+
+/**
+ * Whether `ran` is a mycelium, or the node it asked, from before a
+ * sprout said a cell asks it: the parser's refusal of the flag, or
+ * the node's answer that it knows no such field, which it gives
+ * before it starts anything.
+ */
+function beforeAsker(ran: Ran): boolean {
+	if (knowsNo("--asker", ran)) return true;
+	return ran.stdout
+		.split("\n")
+		.some(
+			(line) => refusedByNode(line) && line.includes("unknown field `asker`"),
+		);
 }
 
 /** Why `sprouting` is refused here before mycelium is asked, if it is. */
@@ -543,7 +675,8 @@ function startedOrMayLand(
  * A sprout's answer read: the lane a worker's sprout began, which the
  * node answers as `Ok.Sprouted` with its hold and its machine and no
  * more, each taken only in a name's shape, else what a start's answer
- * reads as (node.ts).
+ * reads as (node.ts). The fence it says its node declared is kept
+ * where it is one a node declares, and any other word is no fence.
  */
 function answeredBy(line: string): SproutAnswer {
 	let reply: unknown;
@@ -561,7 +694,15 @@ function answeredBy(line: string): SproutAnswer {
 		shapedAsName(lane.machine) &&
 		shapedAsName(lane.held)
 	) {
-		return { ok: true, sprouted: { machine: lane.machine, held: lane.held } };
+		const fence = DECLARED.find((kind) => kind === lane.fence);
+		return {
+			ok: true,
+			sprouted: {
+				machine: lane.machine,
+				held: lane.held,
+				...(fence ? { fence } : {}),
+			},
+		};
 	}
 	return startedFrom(line);
 }
