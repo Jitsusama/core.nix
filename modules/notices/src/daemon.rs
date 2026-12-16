@@ -29,14 +29,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::time::Duration;
 
 use serde_json::{Map, Value, json};
 
-use crate::addressed::{Asked, To};
+use crate::addressed::{Asked, Set, To};
 use crate::held::{Closed, Holding};
 use crate::judged::{Judge, kept_quiet};
 use crate::notice::{Action, Notice, Urgency};
 use crate::picture::{self, Pixels};
+use crate::posted::{self, Answer};
 use crate::row;
 use crate::search::Searched;
 
@@ -289,6 +291,32 @@ impl State {
         let asked = self.holding.get(id);
         let to = asked.and_then(|asked| self.judge.told(asked, post));
         to.is_some_and(|to| self.stands(id, to, now))
+    }
+
+    /// Its sender's daemon answered for one asked of, or didn't: a post
+    /// said to name him is judged as `named` does, and any other answer
+    /// or none as `told` does, never both. Answers whether it changed.
+    pub fn answered(&mut self, id: u32, answer: Answer, now: i64) -> bool {
+        if answer == Answer::Named {
+            self.named(id, now)
+        } else {
+            self.told(id, answer.post(), now)
+        }
+    }
+
+    /// A chat program's daemon said what Joel set in the program, or
+    /// couldn't, `None`. What it said is what its notices are judged by
+    /// from now on; where it couldn't, what it last said stands, since
+    /// a daemon that can't say hasn't said he set nothing. Answers how
+    /// long until it's asked again.
+    pub fn set(&mut self, sender: &str, set: Option<Set>) -> Duration {
+        let Some(set) = set else {
+            return posted::RETRY;
+        };
+        if let Some(addressed) = self.judge.addressed.get_mut(sender) {
+            addressed.set = set;
+        }
+        posted::STANDS
     }
 
     /// Its sender's daemon said one asked of was a post that names Joel
@@ -665,9 +693,12 @@ mod tests {
         // A group's handle is none of his names, so it's one of the many,
         // and stays so when said only a post.
         let id = state.notify(busy("Grace: @devs lunch?"), 10);
-        assert!(!state.told(id, Some(true), 11), "a post there moved it");
+        assert!(!state.answered(id, Answer::Post(true), 11), "a post moved");
         assert_eq!(kind(&state, id), Some(Kind::Interest), "one of the many");
-        assert!(state.named(id, 12), "one naming him changed nothing");
+        assert!(
+            state.answered(id, Answer::Named, 12),
+            "one naming him didn't"
+        );
         let held = state.holding.get(id).expect("held");
         let judged = (held.chimes, held.raised_at, held.notice_kind);
         assert_eq!(judged, (true, Some(12), Some(Kind::Needs)), "to him");
@@ -682,6 +713,28 @@ mod tests {
         let reply = state.notify(quiet, 30);
         assert!(state.named(reply, 31), "a quiet channel's stayed a reply");
         assert_eq!(kind(&state, reply), Some(Kind::Needs), "to him");
+    }
+
+    #[test]
+    fn what_a_daemon_read_that_he_set_is_judged_by_and_stands_while_it_cant_say() {
+        let mut state = asked_of("set");
+        let read: Set =
+            serde_json::from_value(json!({"names": ["Ada L"], "everyMessage": ["quiet"]}))
+                .expect("it reads");
+        assert_eq!(state.set("slack", Some(read)), posted::STANDS, "a reading");
+        let quiet = || Sent {
+            summary: "[work] in #quiet".into(),
+            ..busy("Grace: lunch?")
+        };
+        let id = state.notify(quiet(), 10);
+        assert_eq!(kind(&state, id), Some(Kind::Interest), "one he set so");
+        // A daemon that can't say is asked again sooner, and what it
+        // last said stands.
+        assert_eq!(state.set("slack", None), posted::RETRY, "no reading");
+        let id = state.notify(quiet(), 20);
+        assert_eq!(kind(&state, id), Some(Kind::Interest), "the last forgotten");
+        // One no machine says who he is in is asked of nothing.
+        assert_eq!(state.set("mail", None), posted::RETRY, "another sender");
     }
 
     #[test]

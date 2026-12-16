@@ -42,9 +42,12 @@ pub const PATIENCE: Duration = Duration::from_secs(3);
 pub const AGAIN: Duration = Duration::from_secs(35);
 
 /// How long the daemon has to say what Joel set: it asks Slack for his
-/// settings, his names and, the first time, each channel's name, a
-/// dozen asks where a notice's is one, and nothing waits on it.
-pub const SETTING: Duration = Duration::from_secs(30);
+/// settings, his names and, the first time, each channel's name and
+/// his groups, a dozen asks or more where a notice's is one, each with
+/// ten seconds to answer, and nothing waits on it. A first read that
+/// runs past this is said as one that failed and mends at the next,
+/// the daemon having kept each name it was given.
+pub const SETTING: Duration = Duration::from_secs(60);
 
 /// How long what a daemon said he set stands before it's asked again:
 /// a channel he sets to every message in Slack is of the many within
@@ -193,7 +196,10 @@ pub fn settled(
 #[must_use]
 pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
     let said = answered(socket, &json!({"id": 1, "ask": "addressed"}), patience)?;
-    said.get("names")?.as_array()?;
+    let names = said.get("names")?.as_array()?;
+    if names.is_empty() {
+        return None;
+    }
     serde_json::from_value(said).ok()
 }
 
@@ -427,7 +433,13 @@ mod tests {
         // A refusal, an answer with no names and silence are none, never
         // his having set nothing.
         let refused = r#"{"id": 1, "error": {"code": "signed-out"}}"#;
-        for (name, answer) in [("set-refused", refused), ("set-empty", r#"{"id": 1}"#)] {
+        let nameless = r#"{"id": 1, "names": [], "everyMessage": ["busy"]}"#;
+        let none = [
+            ("set-refused", refused),
+            ("set-empty", r#"{"id": 1}"#),
+            ("set-nameless", nameless),
+        ];
+        for (name, answer) in none {
             let (path, _) = daemon(name, Some(answer));
             assert_eq!(set(&path, PATIENCE), None, "{name}");
         }

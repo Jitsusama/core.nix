@@ -140,10 +140,9 @@ impl Addressed {
         let Some(place) = said.strip_prefix("in ") else {
             return To::Him;
         };
-        let channel = place.trim_start_matches('#');
         if self.mentions(body) {
             To::Him
-        } else if self.every(channel) {
+        } else if self.every(place) {
             To::Batched
         } else if people(place) {
             To::Him
@@ -165,13 +164,17 @@ impl Addressed {
             .filter(|name| !name.is_empty())
     }
 
-    /// Whether a channel tells him every message: one the machine gives,
-    /// or one he set so in the program itself, which where a channel he
-    /// set nothing for tells him all is any but those he set to less.
-    fn every(&self, channel: &str) -> bool {
+    /// Whether a place tells him every message: a channel the machine
+    /// gives, or one he set so in the program itself, which where a
+    /// channel he set nothing for tells him all is any but those he set
+    /// to less. A group's direct message named by its people is no
+    /// channel he set nothing for: the program's daemon names it in
+    /// neither list, and it's to him.
+    fn every(&self, place: &str) -> bool {
+        let channel = place.trim_start_matches('#');
         let among = |channels: &[String]| channels.iter().any(|one| one == channel);
         let set = if self.set.every_unset {
-            !among(&self.set.not_every)
+            !people(place) && !among(&self.set.not_every)
         } else {
             among(&self.set.every_message)
         };
@@ -326,6 +329,11 @@ mod tests {
         assert_eq!(ada.to("[work] in #busy", "Grace: lunch?"), Batched);
         assert_eq!(ada.to("[work] in #other", "Grace: lunch?"), Batched);
         assert_eq!(ada.to("[work] in #quiet", "Grace: done"), Followed);
+        // A group's direct message is none of his channels, set or not.
+        assert_eq!(
+            ada.to("[work] in Grace Hopper, Alan Kay", "Grace: now?"),
+            Him
+        );
     }
 
     #[test]

@@ -511,17 +511,10 @@ fn keep_set(state: &Arc<Mutex<State>>) {
                 if let Some(line) = reads.line(&socket, set.as_ref()) {
                     eprintln!("notices: {line}");
                 }
-                let rest = if set.is_some() {
-                    posted::STANDS
-                } else {
-                    posted::RETRY
-                };
-                if let Some(set) = set {
+                let rest = {
                     let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-                    if let Some(addressed) = state.judge.addressed.get_mut(&sender) {
-                        addressed.set = set;
-                    }
-                }
+                    state.set(&sender, set)
+                };
                 std::thread::sleep(rest);
             }
         });
@@ -550,11 +543,7 @@ fn ask(state: Arc<Mutex<State>>, changed: mpsc::Sender<()>, id: u32, asked: Aske
         };
         let told = |answer: posted::Answer| {
             let mut state = state.lock().unwrap_or_else(PoisonError::into_inner);
-            if answer == posted::Answer::Named {
-                state.named(id, now_ms())
-            } else {
-                state.told(id, answer.post(), now_ms())
-            }
+            state.answered(id, answer, now_ms())
         };
         let wait = || std::thread::sleep(posted::AGAIN);
         let (answer, moved) = posted::settled(say, told, wait);
