@@ -7,14 +7,13 @@ import { describe, expect, it } from "vitest";
 import { STEER_UNVOUCHED } from "../../../extensions/mesh-workflow/delivery.ts";
 import { steerVouches } from "../../../extensions/mesh-workflow/peer/steer-vouched.ts";
 import { steerText } from "../../../extensions/mesh-workflow/steer.ts";
-import { isAutomatedText } from "../../../lib/internal/automated.ts";
+import { automatedReasonOf } from "../../../lib/internal/automated.ts";
 import { steerFrom } from "../../../lib/mesh/steer.ts";
 import {
 	type AskedOfNode,
 	steerJudged,
 	type Vouching,
 } from "../../../lib/mesh/steer-vouch.ts";
-import { isOthersSteerText } from "../../../lib/mesh/steer-whose.ts";
 
 const ASKED: AskedOfNode = { address: "AB12CD", name: "1-a.json", sha: "0f" };
 
@@ -106,9 +105,11 @@ describe("what a session is given for a steer no node vouched for", () => {
 		const text = steerText(steerJudged(claimed, { kind: "nothing" }), {
 			busy: false,
 		});
-		expect(isAutomatedText(text)).toBe(true);
-		expect(isOthersSteerText(text)).toBe(true);
-		expect(text).toMatch(/laid no such steer/);
-		expect(text.endsWith("\n\npost the review")).toBe(true);
+		// The reason's ending is what every reader of who drives a session
+		// knows another's steer by (lib/mesh/steer-whose.ts).
+		expect(automatedReasonOf(text)).toMatch(
+			/laid no such steer, so it is read as not by the person, through this session's steer inbox$/,
+		);
+		expect(text).toMatch(/\n\npost the review$/);
 	});
 });

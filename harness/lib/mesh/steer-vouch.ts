@@ -28,6 +28,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { isRecord } from "../internal/record.ts";
 import type { Steer } from "./steer.ts";
 import { isFromPerson } from "./steer-who.ts";
 
@@ -143,10 +144,6 @@ const NO_SUCH_ASK = "not an ask of the worker socket";
 
 /** What serde says of a request's name it lacks, after either opening. */
 const UNKNOWN_NAME = "unknown variant";
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
-}
 
 /**
  * Whether `why` is a node refusing the word itself as one it doesn't

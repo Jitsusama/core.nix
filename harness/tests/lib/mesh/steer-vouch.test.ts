@@ -31,6 +31,11 @@ function read(body: object): Steer {
 	return steer;
 }
 
+/** Whether a file holding `body` has the node asked, in words a failure shows. */
+function asking(body: object): "asks" | "asks nothing" {
+	return asksVouch(read(body)) ? "asks" : "asks nothing";
+}
+
 const VOUCHED: Vouching = {
 	kind: "vouched",
 	vouch: { surface: "launcher", at: 1_797_442_000_000, typed: true },
@@ -46,7 +51,7 @@ describe("which steers ask the node's word", () => {
 		["a close", { act: "close", from: "joel" }],
 		["a carry", { act: "carry", to: "kestrel", from: "joel" }],
 	])("%s asks", (_, body) => {
-		expect(asksVouch(read(body))).toBe(true);
+		expect(asking(body)).toBe("asks");
 	});
 
 	it.each([
@@ -60,7 +65,7 @@ describe("which steers ask the node's word", () => {
 		["the machine's words", { text: "no builder answers", from: "machine" }],
 		["a peer's words", { text: "look at this", from: "AB12CD" }],
 	])("%s asks nothing", (_, body) => {
-		expect(asksVouch(read(body))).toBe(false);
+		expect(asking(body)).toBe("asks nothing");
 	});
 });
 
@@ -88,7 +93,7 @@ describe("a steer as the node's answer leaves it", () => {
 		const judged = steerJudged(steer, { kind: "nothing" });
 		expect(judged.text).toBe("fix the lock");
 		expect(judged.from).toBe(FROM_UNVOUCHED);
-		expect(isFromPerson(judged.from)).toBe(false);
+		expect([FROM_UNVOUCHED].filter(isFromPerson)).toEqual([]);
 		expect(judged.now).toBeUndefined();
 		expect(judged.id).toBe("t1");
 		expect(judged.unvouched).toMatch(/node/);
