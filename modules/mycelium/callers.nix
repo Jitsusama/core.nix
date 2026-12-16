@@ -86,6 +86,30 @@ in
       "group"
     ]
   ))
+  # The hourly ask of the providers, and the finding it tells.
+  (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--provider"
+      "/run/somewhere"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unlisted.sh [ ''send --from "$from" --intent finding --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "finding"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   (holds ./home.nix [ "\"balance\"\n    \"--follow\"" ] "balance" (
     realm
     ++ [
