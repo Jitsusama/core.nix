@@ -130,8 +130,10 @@ describe("a line that posts nothing", () => {
 		"git commit -m 'gh pr'",
 		"gh pr create --draft --title x --body-file body.md",
 	])("is not read at all: %s", (command) => {
-		expect(mayPostByGh(command)).toBe(false);
-		expect(postsByGh(command, HOME)).toEqual({ posts: [], read: 0 });
+		expect({
+			said: mayPostByGh(command),
+			...postsByGh(command, HOME),
+		}).toEqual({ said: false, posts: [], read: 0 });
 	});
 
 	it.each([
@@ -141,8 +143,10 @@ describe("a line that posts nothing", () => {
 	])(
 		"says one in another command's words, and is made of none: %s",
 		(command) => {
-			expect(mayPostByGh(command)).toBe(true);
-			expect(postsByGh(command, HOME)).toEqual({ posts: [], read: 0 });
+			expect({
+				said: mayPostByGh(command),
+				...postsByGh(command, HOME),
+			}).toEqual({ said: true, posts: [], read: 0 });
 		},
 	);
 });

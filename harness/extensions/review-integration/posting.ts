@@ -351,6 +351,66 @@ async function byTheList(
 	};
 }
 
+/** Whose a change is: the person's own, or who wrote it or why that can't be told. */
+export type WhoseChange =
+	| { readonly own: true }
+	| {
+			readonly own: false;
+			/** Who wrote it, where its host said. */
+			readonly author?: string;
+			/** Why it can't be told from the person's own, where it can't. */
+			readonly untold?: string;
+			/**
+			 * What the config says of the person's list of their own
+			 * accounts where it didn't read, which is why one of theirs
+			 * reads as another's.
+			 */
+			readonly unread: readonly string[];
+	  };
+
+/**
+ * Whose the change `bound` names is, by who wrote it, who is signed
+ * in to its host and the accounts the person calls their own: what a
+ * post from outside the tools is held to (shell-posts.ts), where no
+ * list of authors and no word of the person's widens it.
+ */
+export async function whoseChange(bound: BoundTarget): Promise<WhoseChange> {
+	const proposal = await bound.proposal();
+	if (!proposal) {
+		return {
+			own: false,
+			untold:
+				"This change couldn't be read, so who wrote it can't be told from the person's own",
+			unread: [],
+		};
+	}
+	const [who, loaded] = await Promise.all([
+		signedInTo(bound),
+		loadReviewConfig(),
+	]);
+	// No list is read for it, so only whose the change is answers.
+	const posting = await postingOn(
+		{
+			author: proposal.author.id,
+			signedIn: who.id,
+			...(who.unsaid === undefined ? {} : { unsaid: who.unsaid }),
+			...ownOf(loaded),
+			repo: bound.repo.key,
+			paths: async () => [],
+		},
+		[],
+	);
+	if (posting.may) return { own: true };
+	return {
+		own: false,
+		author: proposal.author.id,
+		...(posting.untold === undefined ? {} : { untold: posting.untold }),
+		unread: loaded.problems.filter((problem) =>
+			problem.startsWith("review.posting.own"),
+		),
+	};
+}
+
 /**
  * What the config says of the person's list of their own accounts
  * where it didn't read: why a change one of them wrote reads as

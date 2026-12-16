@@ -11,12 +11,11 @@
  * alone, is not held here.
  */
 
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { rmSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 import { setGuardReportSink } from "../../../../lib/guardian/report.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import { link, session, WINDOW } from "../../support/asked-review.ts";
+import { keeping, link, session, WINDOW } from "../../support/asked-review.ts";
 
 /** A checkout of Harbour/world, as git answers of it. */
 const CHECKOUT = {
@@ -29,15 +28,6 @@ const CHECKOUT = {
 /** The host signed in as morgan, who wrote every change here. */
 const AS_MORGAN = {
 	"api user": { stdout: JSON.stringify({ login: "morgan", name: "Morgan" }) },
-};
-
-/** Keep `posting` as the person's posting settings in the package config. */
-const keeping = (posting: object) => {
-	mkdirSync(dirname(packageConfigPath()), { recursive: true });
-	writeFileSync(
-		packageConfigPath(),
-		JSON.stringify({ sections: { review: { posting } } }),
-	);
 };
 
 /**
