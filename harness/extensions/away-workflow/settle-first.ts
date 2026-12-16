@@ -57,7 +57,7 @@ export function settleFirstText(asked: string): string {
 	return [
 		`Your last reply asks the person: "${line}". It has not reached them yet. First settle what is yours to settle.`,
 		"Theirs alone are a release to production, spending, anything in their name, a step nothing undoes, and taste that no rule, skill or earlier word of theirs settles. Everything else is yours: look for the answer in your records, the skills and the repository's guide, put what you can't find to the network (mesh_send to need), then choose, act, and tell them after what you did and what undoes it.",
-		"If it is theirs, end again on the `Needs you:` line, saying which of those it is and which you would choose. It reaches them as you write it then.",
+		"If it is theirs, end again on the `Needs you:` line and the lines under it, saying in them which of those it is. It reaches them as you write it then.",
 	].join("\n");
 }
 
