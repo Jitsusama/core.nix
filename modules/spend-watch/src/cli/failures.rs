@@ -24,13 +24,12 @@ pub(super) fn unread(why: String) -> Failure {
 }
 
 /// pi's logs couldn't be read into the history: this machine's own
-/// sessions couldn't be listed, which is no trouble of the history's,
-/// or the history couldn't take the read.
-pub(super) fn unimported(why: String) -> Failure {
-    if why.starts_with(crate::ingest::OWN_SESSIONS) {
-        return Failure::new(Exit::Failed, "pi's logs couldn't all be read").because(why);
-    }
-    unread(why)
+/// sessions couldn't be listed, which is no trouble of the history's
+/// and the one way a catch-up fails. Every other log was read first,
+/// so it says how many `turns` the history holds for it.
+pub(super) fn unimported(why: &str, turns: i64) -> Failure {
+    Failure::new(Exit::Failed, "pi's logs couldn't all be read")
+        .because(format!("{why}; the history holds {turns} turns"))
 }
 
 /// Something the daemon does couldn't be done.

@@ -113,6 +113,7 @@
     xdg.configFile."quickshell/surfaces/MarginCatPosed.js".source = ./MarginCatPosed.js;
     xdg.configFile."quickshell/surfaces/MarginCatPosts.js".source = ./MarginCatPosts.js;
     xdg.configFile."quickshell/surfaces/MarginCatPuppy.js".source = ./MarginCatPuppy.js;
+    xdg.configFile."quickshell/surfaces/MarginCatRounds.js".source = ./MarginCatRounds.js;
     xdg.configFile."quickshell/surfaces/MarginCatRoutes.js".source = ./MarginCatRoutes.js;
     xdg.configFile."quickshell/surfaces/MarginCatRuns.js".source = ./MarginCatRuns.js;
     xdg.configFile."quickshell/surfaces/MarginCatShown.js".source = ./MarginCatShown.js;
@@ -120,6 +121,7 @@
     xdg.configFile."quickshell/surfaces/MarginCatTiles.js".source = ./MarginCatTiles.js;
     xdg.configFile."quickshell/surfaces/MarginCatTrots.js".source = ./MarginCatTrots.js;
     xdg.configFile."quickshell/surfaces/MarginCatWays.js".source = ./MarginCatWays.js;
+    xdg.configFile."quickshell/surfaces/MarginCatYarn.js".source = ./MarginCatYarn.js;
     xdg.configFile."quickshell/surfaces/MarginCatFalls.js".source = ./MarginCatFalls.js;
     xdg.configFile."quickshell/surfaces/MarginCatFloats.js".source = ./MarginCatFloats.js;
     # Its settings in its own file beside it, read as it starts.

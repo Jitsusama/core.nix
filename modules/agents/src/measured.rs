@@ -30,11 +30,10 @@ use crate::holds::{self, Reading, Wanted};
 use crate::sources::Heard;
 use crate::survey::{self, Hold};
 
-/// The fields of a machine's record a place shows or Health judges,
-/// which the node's watch is told to tell of and no other. The node
-/// matches a change by a field's own name, so each is one whole and no
-/// path into one; a telling carries all that moved since the last.
-pub(crate) const SHOWN: [&str; 23] = [
+/// The fields of a machine's record a place shows or Health judges: the
+/// node's watch tells of these alone. It matches a change by a field's
+/// own name, so each is one whole; a telling carries all that moved.
+pub(crate) const SHOWN: [&str; 24] = [
     "state",
     "booted",
     "here",
@@ -46,6 +45,7 @@ pub(crate) const SHOWN: [&str; 23] = [
     "room",
     "links",
     "link",
+    "node",
     "health",
     "firmware",
     "model_name",

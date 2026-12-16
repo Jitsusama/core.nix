@@ -18,7 +18,8 @@ use serde_json::Value;
 use self::pi_carry_said::{failed_why, how_ended};
 use super::cell::{self, Brought};
 use super::{
-    Arrived, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground, secrets,
+    Arrived, Arriving, Done, Hands, Lent, PI_CARRY, Refused, Told, Uncrossed, Untaken, ground,
+    secrets,
 };
 use crate::client::Client;
 use crate::guarded::Guarded;
@@ -86,12 +87,6 @@ const HELD_AT_MOST: Duration = Duration::from_secs(30 * 60);
 /// than over its socket: answered as the asker the node vouched for.
 pub type Asking = Box<dyn Fn(&Request) -> Reply + Send>;
 
-/// How a carry's hands ask the node of the machine a session went to
-/// whether its arrival began no session there, given that machine, the
-/// session and the hold its start was answered with: that node's no,
-/// in its words, or nothing.
-pub type Arriving = Box<dyn Fn(&str, &str, &str) -> Option<String> + Send>;
-
 /// The command's hands: the node at `socket`, and the quest's share.
 pub struct Through {
     socket: PathBuf,
@@ -99,7 +94,7 @@ pub struct Through {
     /// requests in place of the socket, which still serves its records.
     asking: Option<Asking>,
     /// Where the node carries on a carry, how it asks after an
-    /// arrival ([`Hands::arrival_said`]); a command's hands ask none.
+    /// arrival and asks one ended; a command's hands ask neither.
     arriving: Option<Arriving>,
     /// Where it is set, that whoever carries through these hands has
     /// stopped, so they wait no longer.
@@ -256,7 +251,7 @@ impl Through {
         self
     }
 
-    /// These hands, asking after an arrival by `arriving`: the node's
+    /// These hands, asking of an arrival by `arriving`: the node's
     /// own, which alone has a link's end to ask by.
     #[must_use]
     pub fn arriving(mut self, arriving: Arriving) -> Self {
@@ -1378,7 +1373,12 @@ impl Hands for Through {
     }
 
     fn arrival_said(&mut self, to: &str, one: &Arrived) -> Option<String> {
-        (self.arriving.as_ref()).and_then(|asks| asks(to, &one.session, &one.held))
+        (self.arriving.as_ref()).and_then(|asks| (asks.said)(to, &one.session, &one.held))
+    }
+
+    fn end_arrival(&mut self, to: &str, one: &Arrived) -> Result<(), String> {
+        let unasked = || format!("this carry has no link to ask {to}'s node by");
+        (self.arriving.as_ref().ok_or_else(unasked)?.end)(to, &one.address, &one.held)
     }
 
     /// Read from the quest's ledger as last kept, holding and scanning

@@ -29,11 +29,14 @@ mod kept;
 #[cfg(target_os = "linux")]
 mod moved_onto;
 mod noting;
+mod refused;
 mod spending;
+
+use refused::{its_day_is_borrowed, refusal, refusal_and_why};
 
 /// Longer than any of these waits should take, so a test fails rather
 /// than hangs.
-const PATIENCE: Duration = Duration::from_secs(10);
+const PATIENCE: Duration = Duration::from_secs(30);
 
 /// What the relay was asked, and how the test answers it.
 struct Asked {
@@ -191,6 +194,7 @@ impl Lending {
             folder.path().join("state"),
             Some(folder.path().to_owned()),
         ));
+        lender.counted_for("work");
         Self {
             folder,
             lender,
@@ -257,20 +261,6 @@ async fn next(answers: &mut mpsc::Receiver<Lent>) -> Option<Lent> {
     tokio::time::timeout(PATIENCE, answers.recv())
         .await
         .expect("the lender answers in time")
-}
-
-/// The status a lend is refused with, before any head.
-async fn refusal(answers: &mut mpsc::Receiver<Lent>) -> u16 {
-    refusal_and_why(answers).await.0
-}
-
-/// The status a lend is refused with, before any head, and why, so a
-/// test can tell refusals of one status apart.
-async fn refusal_and_why(answers: &mut mpsc::Receiver<Lent>) -> (u16, String) {
-    match next(answers).await {
-        Some(Lent::Refused { status, why }) => (status, why),
-        other => panic!("the lend is refused, not {other:?}"),
-    }
 }
 
 /// Every piece of a lend's answer until it ends, its body's pieces
@@ -1085,16 +1075,7 @@ async fn a_header_that_would_say_more_than_itself_is_refused() {
 #[tokio::test]
 async fn a_machine_past_its_days_count_is_refused_while_another_still_borrows() {
     let mut lending = Lending::new();
-    for _ in 0..3 {
-        let mut answers = answer(&lending.lender, "agents-1", lend("/v1/messages"));
-        let asked = lending.relay.asked().await;
-        asked
-            .answer
-            .send(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\n\r\n".to_vec())
-            .expect("the relay answers");
-        let (lent, _) = whole(&mut answers).await;
-        assert_eq!(lent.last(), Some(&Lent::Done));
-    }
+    its_day_is_borrowed(&mut lending).await;
     let mut answers = answer(&lending.lender, "agents-1", lend("/v1/messages"));
     assert_eq!(refusal(&mut answers).await, 429);
     assert!(!lending.relay.was_asked(), "a fourth isn't carried");

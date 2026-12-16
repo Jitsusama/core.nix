@@ -318,7 +318,7 @@ function ownQuestOf(
  * is in, as the peer reads it (peer.ts), so it then has no chain and is
  * never a hub.
  */
-function questChainOf(
+export function questChainOf(
 	one: Pick<Presence, "groups" | "joined" | "quest">,
 ): string[] {
 	const chainOf = (group: string) =>

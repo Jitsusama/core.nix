@@ -12,8 +12,9 @@
 //! journal's once; a folder that can't be watched is said so, and for
 //! each reason it can't be; its first answer waits on a window slow to
 //! answer; started as systemd starts it, it answers on the socket
-//! handed to it; and, started carrying a session's name, it says so to
-//! the journal as it starts.
+//! handed to it; it tells the journal once that it is ready, before
+//! its first answer; and, started carrying a session's name, it says
+//! so to the journal as it starts.
 //!
 //! And a show of a cell asked of it: with no window open it's refused;
 //! it goes to the window touched last, which then says the cell; a
@@ -962,6 +963,39 @@ fn started_as_systemd_starts_it_it_answers_on_the_socket_handed_it() {
         said["records"],
         json!([window.record(&says)]),
         "the window open as its first ask started it"
+    );
+}
+
+#[test]
+fn it_says_once_how_long_it_took_to_be_ready_before_its_first_answer() {
+    let says = on("K7QF2M", 5000);
+    let (running, window) = Running::through("ready", &[], |windows| Window::open(windows, &says));
+
+    let said = running
+        .daemon
+        .client()
+        .ask(&json!({"id": 1, "ask": "list", "kind": "window"}));
+
+    assert_eq!(
+        said["records"],
+        json!([window.record(&says)]),
+        "the window open as it started is in its first answer"
+    );
+    let journal = std::fs::read_to_string(running.daemon.folder().join(JOURNAL))
+        .expect("its journal is read");
+    let ready: Vec<&str> = journal
+        .lines()
+        .filter(|line| line.contains("ready"))
+        .collect();
+    let [ready] = ready[..] else {
+        panic!("having answered, the daemon said it was ready {ready:?}, not once")
+    };
+    // The shape health reads a daemon's ready line in (modules/health).
+    let took = ready.strip_prefix("<6>ostioles: ready in ");
+    let took = took.and_then(|took| took.strip_suffix(" ms"));
+    assert!(
+        took.is_some_and(|ms| ms.parse::<u64>().is_ok()),
+        "the daemon's ready line isn't in the shape health reads: {ready}"
     );
 }
 

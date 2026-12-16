@@ -7,8 +7,9 @@
 //! its names. The file is passed over, not its names: one a session
 //! of this machine answers to as well is answered.
 
-use super::super::presence;
+use super::grounds;
 use super::left_unsaid::lists;
+use super::on_own_quest as presence;
 use super::says;
 use super::unsaid::{booked, later, told, told_to};
 use crate::node::worker::Holdings;
@@ -42,14 +43,14 @@ async fn a_lead_only_a_presence_that_names_this_machine_lists_is_told_by_the_boo
         "by the book alone, the name such a file lists answered by nobody"
     );
     assert!(
-        said[0].1.contains(
+        grounds().contains(
             "It named an orchestrator, LONE01, that no other session this node reads of \
              answers to, so this is told to the starter and owner the book of starts names \
              for its hold."
         ),
-        "and the notice says the lead it named is answered by nobody, and whom it is \
+        "and the log says the lead it named is answered by nobody, and whom it is \
          told: {}",
-        said[0].1
+        grounds()
     );
 }
 

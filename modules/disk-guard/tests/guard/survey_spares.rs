@@ -60,6 +60,7 @@ pub fn surveyed_marking(
         awake,
         now: at,
         finished: &mut finished,
+        tracked: &crate::finished::tracks,
         pinned,
         ran,
         said: &said,

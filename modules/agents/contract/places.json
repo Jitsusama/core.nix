@@ -7133,6 +7133,92 @@
     }
   },
   {
+    "key": "row:machine/heron:footprint:node",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:details",
+          "step": "drawer"
+        }
+      ],
+      "depth": 1,
+      "drawer": {
+        "facts": [
+          {
+            "name": "Processor",
+            "said": "0.400% of a core"
+          },
+          {
+            "name": "Memory",
+            "said": "61.0 MB"
+          },
+          {
+            "name": "Read",
+            "said": "120 kB a minute"
+          },
+          {
+            "name": "Written",
+            "said": "40.0 kB a minute"
+          },
+          {
+            "name": "Read Calls",
+            "said": "12 a minute · 4.10 kB"
+          },
+          {
+            "name": "Sent",
+            "said": "1.50+ MB in the last hour"
+          },
+          {
+            "name": "Received",
+            "said": "…"
+          },
+          {
+            "name": "Disk",
+            "said": "12.0 MB"
+          },
+          {
+            "name": "Busy Sessions",
+            "said": "0"
+          },
+          {
+            "name": "Measured Over",
+            "said": "the last 600 seconds"
+          },
+          {
+            "name": "Bar at Rest",
+            "said": "5.00% of a core · 10.0 MB read a minute · 1.00 MB written a minute"
+          }
+        ],
+        "title": "The Node Itself"
+      },
+      "key": "row:machine/heron:footprint:node",
+      "kind": "figure",
+      "name": "The Node Itself",
+      "order": 27648,
+      "parent": "row:machine/heron:footprint",
+      "place": "machine/heron",
+      "side": [
+        {
+          "keep": 4,
+          "said": "0.400% of a core"
+        },
+        {
+          "keep": 3,
+          "said": "61.0 MB memory"
+        },
+        {
+          "keep": 2,
+          "said": "1.50+ MB sent in the last hour"
+        },
+        {
+          "keep": 1,
+          "said": "12.0 MB on disk"
+        }
+      ]
+    }
+  },
+  {
     "key": "row:machine/heron:footprint:up-since",
     "kind": "row",
     "row": {
@@ -7149,7 +7235,7 @@
       "key": "row:machine/heron:footprint:up-since",
       "kind": "figure",
       "name": "Up Since",
-      "order": 27648,
+      "order": 28672,
       "parent": "row:machine/heron:footprint",
       "place": "machine/heron",
       "side": [
@@ -7176,7 +7262,7 @@
       "key": "row:machine/heron:health",
       "kind": "part",
       "name": "Health",
-      "order": 28672,
+      "order": 29696,
       "place": "machine/heron",
       "side": [
         {
@@ -7202,7 +7288,7 @@
       "key": "row:machine/heron:health:measured",
       "kind": "figure",
       "name": "Measured",
-      "order": 29696,
+      "order": 30720,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -7227,7 +7313,7 @@
       "key": "row:machine/heron:health:link-drops",
       "kind": "figure",
       "name": "Link Drops",
-      "order": 30720,
+      "order": 31744,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -7248,7 +7334,7 @@
       "key": "row:machine/heron:landed",
       "kind": "part",
       "name": "Landed",
-      "order": 32768,
+      "order": 33792,
       "place": "machine/heron",
       "side": [
         {
@@ -7274,7 +7360,7 @@
       "key": "row:machine/heron:health:link-refused",
       "kind": "figure",
       "name": "Link Refused",
-      "order": 31744,
+      "order": 32768,
       "parent": "row:machine/heron:health",
       "place": "machine/heron",
       "side": [
@@ -7301,7 +7387,7 @@
       "key": "row:machine/heron:name",
       "kind": "figure",
       "name": "Name",
-      "order": 33792,
+      "order": 34816,
       "place": "machine/heron",
       "side": [
         {
@@ -7324,7 +7410,7 @@
       "key": "row:machine/heron:system",
       "kind": "figure",
       "name": "System",
-      "order": 34816,
+      "order": 35840,
       "place": "machine/heron",
       "side": [
         {
@@ -7353,7 +7439,7 @@
       "key": "row:machine/heron:act:start",
       "kind": "act",
       "name": "Start a Session Here",
-      "order": 35840,
+      "order": 36864,
       "place": "machine/heron"
     }
   },
@@ -7376,7 +7462,7 @@
       "key": "row:machine/heron:act:update",
       "kind": "act",
       "name": "Update It",
-      "order": 36864,
+      "order": 37888,
       "place": "machine/heron",
       "sure": true
     }
@@ -7397,7 +7483,7 @@
       "key": "row:machine/heron:act:copy-name",
       "kind": "act",
       "name": "Copy the Name",
-      "order": 37888,
+      "order": 38912,
       "place": "machine/heron"
     }
   },
@@ -8306,6 +8392,78 @@
           "key": "verb:more",
           "step": "rows",
           "to": "footprint/disk"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "key": "verb:more",
+          "step": "rows",
+          "to": "footprint/node"
+        }
+      ],
+      "depth": 0,
+      "glyph": "program",
+      "hue": "machine",
+      "key": "row:footprint:node",
+      "kind": "part",
+      "name": "The Node Itself",
+      "order": 19456,
+      "place": "footprint",
+      "side": [
+        {
+          "hue": "warning",
+          "keep": 5,
+          "said": "1 over at rest"
+        },
+        {
+          "keep": 4,
+          "said": "0.326+ cores"
+        },
+        {
+          "keep": 3,
+          "said": "247+ MB memory"
+        },
+        {
+          "keep": 2,
+          "said": "45.7+ MB sent in the last hour"
+        },
+        {
+          "keep": 1,
+          "said": "43.4+ MB on disk"
+        },
+        {
+          "keep": 0,
+          "said": "4 of 5 machines read"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node:machine:harbour",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "10.7 MB written a minute, over its 1.00 MB at rest",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:footprint:node:machine:harbour",
+      "kind": "figure",
+      "name": "harbour",
+      "order": 20480,
+      "parent": "row:footprint:node",
+      "place": "footprint",
+      "side": [
+        {
+          "said": "10.7 MB written a minute, over its 1.00 MB at rest"
         }
       ]
     }

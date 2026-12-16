@@ -68,7 +68,10 @@ refusal tells the agent exactly what to do instead:
   again, it is refused again. `production-cloud`
   blocks a shell command that deletes, or changes access or keys,
   in a production cloud project your settings name, records its
-  other changes, and is pinned like `slack`.
+  other changes, and is pinned like `slack`. `need-cell-spend`
+  refuses the tool calls of a cell a need started once it has
+  spent what such a cell may, and is pinned too: nobody chose
+  that cell, so no setting made for other sessions reaches it.
 
 Two guards are exceptions. `git-cli` splits chained commands so
 each panel sees one command, so it follows `commit`, `pr` and

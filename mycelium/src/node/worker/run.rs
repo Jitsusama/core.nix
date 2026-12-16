@@ -1,6 +1,8 @@
-//! A run a room's session asks of a room beside its own, on the worker
-//! socket, since a room's session has no node socket to ask one
-//! through. The node places it as it places any run and hands it to
+//! A run a room's session asks of a room beside its own, of the
+//! machine that made its own ([`maker`]), or through that machine
+//! of one this node can name no other way ([`through`]), on the
+//! worker socket, since a room's session has no node socket to ask
+//! one through. The node places it as it places any run and hands it to
 //! the link reaching that room, whose end there judges for itself
 //! whether the machine that made it said this room was given the
 //! run's quest, or made this room too, and runs it strictly fenced
@@ -25,9 +27,10 @@
 //! for no quest, in a scratch it keeps for the asking room alone;
 //! one that says none asks no run. The ask carries a room
 //! and a command, so nothing a session adds names a folder, a fence,
-//! a quest or a need, and it runs nothing on this machine or on the
-//! one that made it: only a room beside this one, as a sprout may
-//! name one ([`sprout::lacking`]), is asked.
+//! a quest or a need, and it runs nothing on this machine: only a
+//! room beside this one, as a sprout may name one
+//! ([`sprout::lacking`]), the machine that made this one, or a
+//! machine asked through that one, is asked.
 
 use std::sync::Arc;
 
@@ -35,7 +38,7 @@ use serde::Deserialize;
 use tokio::io::{BufReader, Lines};
 use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 
-use super::super::{Shared, Vouched, hand_on_run, write};
+use super::super::{Shared, Vouched, hand_on_run, run_asked, write};
 use super::{Reply, own, sprout};
 use crate::declared::Kind;
 use crate::placement::{Need, Work};
@@ -75,7 +78,11 @@ pub(super) async fn run<S: Store>(
     mut writing: OwnedWriteHalf,
 ) {
     match asking(shared, client, asked) {
-        Ok((node, run)) => hand_on_run(&node, run, lines, writing).await,
+        Ok((node, run, None)) => hand_on_run(&node, run, lines, writing).await,
+        Ok((node, run, Some((maker, named)))) => {
+            let running = through::asked(&node, (&maker, &named), run).await;
+            run_asked::told(running, lines, writing).await;
+        }
         Err(why) => {
             // An asker that hung up already hears nothing either way.
             let _ = write(&mut writing, &Reply::Err(why)).await;
@@ -83,8 +90,12 @@ pub(super) async fn run<S: Store>(
     }
 }
 
-/// The run `asked` of the room beside this one it names, as the node
-/// is asked it, and the node as it asks it of itself: for the session
+/// The run `asked` of the room beside this one it names, or of the
+/// machine that made this one ([`maker::names_it`]), as the node
+/// is asked it, and the node as it asks it of itself; and, where it
+/// is asked through the machine that made this one
+/// ([`through::machine`]), that machine and the one named, which
+/// the run then needs: for the session
 /// in the hold the process `client` runs in, while it is still the
 /// one that connected ([`own::asker_hold`]), and for the quest the
 /// node's listing of that session says, which goes with the run so
@@ -92,7 +103,10 @@ pub(super) async fn run<S: Store>(
 /// of a machine, names no folder, and is asked as an agent in the
 /// agent fence, which is as loose as a hold that may ask one was
 /// started, and the room asked runs it strictly fenced whatever this
-/// says. The hold is held to no count of its runs here: the room
+/// says; one asked of the machine that made this one, or through
+/// it, is asked as a strictly fenced agent's, and says so itself
+/// where it is asked through it, since this node then places
+/// nothing. The hold is held to no count of its runs here: the room
 /// asked counts what it runs for this one, and for all the rooms
 /// beside it ([`super::super::run_beside`]), and refuses past that
 /// in its own words, so a count here would only refuse a run on a
@@ -109,13 +123,14 @@ pub(super) async fn run<S: Store>(
 /// so is no room; where the node lists no one session in the hold;
 /// where that session says no quest, or one that is no quest's id;
 /// where the room named is none beside this one that a run may name
-/// ([`sprout::lacking`]), this machine and the one that made it among
-/// them.
+/// ([`sprout::lacking`]), this machine among them, isn't the
+/// machine that made this one and is asked through it by nothing;
+/// where it is that machine, and no link here reaches it now.
 fn asking<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
     asked: Running,
-) -> Result<(Shared<S>, Run), String> {
+) -> Result<Asking<S>, String> {
     let Running { on: named, command } = asked;
     if command.is_empty() {
         return Err("nothing to run: name a command".to_owned());
@@ -170,7 +185,18 @@ fn asking<S: Store>(
             session.address
         ));
     }
-    if let Some((lacks, could_be)) = sprout::lacking(shared, &named, sprout::Asks::Run)? {
+    let its_maker = maker::names_it(shared, &hold, &named)?;
+    // Read before what the machine lacks, which counts each refusal:
+    // one asked through the machine that made this one is refused
+    // nothing here.
+    let through = (!its_maker).then(|| through::machine(shared, &named));
+    let through = through.flatten();
+    let lacks = if its_maker || through.is_some() {
+        None
+    } else {
+        sprout::lacking(shared, &named, sprout::Asks::Run)?
+    };
+    if let Some((lacks, could_be)) = lacks {
         return Err(format!(
             "{named:?} is no room beside {} that a run here may name, since {lacks}, so \
              {hold} runs nothing there: {could_be}",
@@ -179,10 +205,20 @@ fn asking<S: Store>(
     }
     // Who asked, where and for which quest: the record of runs keeps
     // the command, as it keeps any run's.
+    let which = match &through {
+        Some(maker) => format!(" through {maker}, which made {},", shared.machine),
+        None if its_maker => format!(", which made {},", shared.machine),
+        None => String::new(),
+    };
     said!(
-        "{} in {hold} asks a run on {named} for {quest}",
+        "{} in {hold} asks a run on {named}{which} for {quest}",
         session.address
     );
+    // Strict where a person's things may be, so placement sends it
+    // to no looser ground than it asks as.
+    let strict = its_maker || through.is_some();
+    let by = By::Agent(if strict { Kind::Strict } else { Kind::Fence });
+    let through = through.map(|maker| (maker, named.clone()));
     let work = Work {
         needs: vec![Need::Machine(named)],
         prefers: Vec::new(),
@@ -191,8 +227,11 @@ fn asking<S: Store>(
         lasts: None,
         fence: None,
     };
+    // One asked through another machine is placed by none here, so
+    // it says for itself who asks, which that machine says again.
     let run = Run {
         quest: Some(quest),
+        by: through.is_some().then_some(by),
         ..crate::run::asked(work, None, command)
     };
     // Asked as the node, vouched for as the session the kernel named,
@@ -201,13 +240,21 @@ fn asking<S: Store>(
     node.client = None;
     node.client_started = None;
     node.vouched = Some(Arc::new(Vouched {
-        by: By::Agent(Kind::Fence),
+        by,
         charged: Some(session.id),
         unfenced: None,
         sprouted_from: None,
     }));
-    Ok((node, run))
+    Ok((node, run, through))
 }
+
+/// A run as [`asking`] answers it: the node as it asks it, the run,
+/// and, where it is asked through the machine that made this one,
+/// that machine and the machine named.
+type Asking<S> = (Shared<S>, Run, Option<(String, String)>);
+
+mod maker;
+mod through;
 
 #[cfg(test)]
 mod tests;

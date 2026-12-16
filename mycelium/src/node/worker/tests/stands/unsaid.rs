@@ -1,7 +1,7 @@
 //! A session whose program hung up and that nothing in its hold said
 //! again, told once to its hold's starter and owner by the book and,
 //! beside them, to the orchestrator its last presence names, or in
-//! the log alone. Told once it has stood five minutes in a hold
+//! the log alone. Told once it has stood 45 seconds in a hold
 //! that lives, and at once where another session presents in its
 //! hold or its hold parks with no word of a park.
 
@@ -10,9 +10,8 @@ use std::time::Duration;
 
 use serde_json::json;
 
-use super::super::presence;
 use super::kept::{parks, rests, said_as};
-use super::{connects, says, stands};
+use super::{connects, on_own_quest as presence, says, stands};
 use crate::node::Shared;
 use crate::node::worker::{Holdings, Present};
 use crate::store::Store as _;
@@ -25,7 +24,7 @@ pub(super) fn told(shared: &Shared<Memory>) -> Vec<(String, String)> {
     let mut told: Vec<(String, String)> = (store.message_ids(0).iter())
         .filter_map(|id| store.message(id))
         .filter_map(|body| crate::mesh::message(&body))
-        .filter(|told| told.text.contains("hung up at"))
+        .filter(|told| told.text.contains("hung up at") || told.text.contains("is not presenting"))
         .map(|told| {
             let to: Vec<&str> = told
                 .groups
@@ -88,9 +87,9 @@ pub(super) async fn later(minutes: u64) {
 // prompt, and the node keeps the earlier presence standing, as it
 // does through any start-again, so no cell learns of it unless the
 // node says so. A start made again says itself within moments, so
-// one that has stood five minutes with its hold living is told to
-// the orchestrator its last presence names, once, at the look the
-// node already makes each minute, and nothing is let go, woken or
+// one that has stood 45 seconds with its hold living is told to
+// the orchestrator its last presence names, once, at a look the
+// node makes, and nothing is let go, woken or
 // started by it. A lead told alone would let a session choose by a
 // name who hears, so the starter and owner the book names are told
 // beside it.
@@ -102,15 +101,15 @@ async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and
     booked(&shared);
     hangs_up(&shared, &holdings, Some("lead01"));
     holdings.let_go_ended(&shared);
-    later(4).await;
+    tokio::time::advance(Duration::from_secs(44)).await;
     holdings.let_go_ended(&shared);
     let early = told(&shared);
     assert!(
         early.is_empty(),
-        "a start made again has a minute yet: {early:?}"
+        "a start made again has a second yet: {early:?}"
     );
 
-    later(1).await;
+    tokio::time::advance(Duration::from_secs(1)).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
@@ -122,12 +121,9 @@ async fn a_session_nothing_says_again_in_its_living_hold_is_told_to_its_lead_and
     let (to, text) = &said[0];
     assert_eq!(to, "peer.lead01", "by the address its presence named");
     for part in [
-        "3WRKR5 on skiff",
-        "held 5e551011",
-        "titled \"Mend the 'gate'\"",
-        "for the last 5 min",
-        "its session is 05f6",
-        "and says this once.",
+        "3WRKR5 on skiff is not presenting",
+        "its hold 5e551011 has run a program 45 s with no session.",
+        "LEAD01: named by it, unchecked.",
         "`mycelium attach 5e551011`",
     ] {
         assert!(text.contains(part), "it says {part:?}: {text}");
@@ -204,7 +200,7 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
-    later(4).await;
+    tokio::time::advance(Duration::from_secs(44)).await;
     let again = connects(&shared, &holdings, Some(500));
     let answer = again.be(presence("05f6", "3WRKR5"));
     assert!(answer.is_ok(), "it is said again: {answer:?}");
@@ -221,15 +217,15 @@ async fn a_session_said_again_within_the_wait_is_told_to_nobody() {
     let answer = again.be(leading);
     assert!(answer.is_ok(), "it says its lead again: {answer:?}");
     again.leave();
-    later(4).await;
+    tokio::time::advance(Duration::from_secs(44)).await;
     holdings.let_go_ended(&shared);
     assert!(
         told(&shared).is_empty(),
-        "its second close has a minute yet"
+        "its second close has a second yet"
     );
-    later(1).await;
+    tokio::time::advance(Duration::from_secs(1)).await;
     holdings.let_go_ended(&shared);
-    assert_eq!(told(&shared).len(), 1, "and is told five minutes on");
+    assert_eq!(told(&shared).len(), 1, "and is told 45 s on");
 }
 
 // A start that finds no record of its session comes up as another:
@@ -317,7 +313,7 @@ async fn a_session_whose_hold_parks_with_no_word_of_a_park_is_told_at_once() {
 
 // A session that said it parked is kept while its hold is parked, and
 // a parked hold starts nothing, so nothing is waited on. Woken hours
-// on, the program its hold starts has the same five minutes to say
+// on, the program its hold starts has the same 45 seconds to say
 // itself, counted from the look that first finds the hold woken: a
 // wait counted from the close would tell every woken session's lead
 // at once. One whose waking never says it is told then.
@@ -342,16 +338,16 @@ async fn a_parked_session_woken_is_given_the_wait_anew_from_its_waking() {
 
     rests(&hold, false);
     holdings.let_go_ended(&shared);
-    later(4).await;
+    tokio::time::advance(Duration::from_secs(44)).await;
     holdings.let_go_ended(&shared);
     let early = told(&shared);
-    assert!(early.is_empty(), "woken, it has a minute yet: {early:?}");
-    later(1).await;
+    assert!(early.is_empty(), "woken, it has a second yet: {early:?}");
+    tokio::time::advance(Duration::from_secs(1)).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 1, "one whose waking never says it: {said:?}");
     assert!(
-        said[0].1.contains("for the last 5 min"),
+        said[0].1.contains("has run a program 45 s"),
         "it counts from the waking: {}",
         said[0].1
     );
@@ -416,7 +412,7 @@ async fn a_session_told_at_five_minutes_is_told_of_no_more() {
         later(5).await;
         holdings.let_go_ended(&shared);
         let said = told_to(&shared);
-        assert_eq!(said, ["peer.lead01"], "told at five minutes, parks {parks}");
+        assert_eq!(said, ["peer.lead01"], "told once judged, parks {parks}");
         // Past the pace of its hold, so once alone holds the next.
         later(6).await;
         if parks {
@@ -474,7 +470,7 @@ pub(super) fn told_to(shared: &Shared<Memory>) -> Vec<String> {
     told(shared).into_iter().map(|(to, _)| to).collect()
 }
 
-// A session told at five minutes and then kept for its own park is
+// A session told as not presenting and then kept for its own park is
 // not waited on anew once woken, nor told a second time: each notice
 // says it is said once, and it is told once a close. That holds
 // through a park.
@@ -508,11 +504,11 @@ async fn a_session_told_and_then_kept_for_its_park_is_told_of_no_more_once_woken
     assert_eq!(told_to(&shared).len(), 1, "and is told of no more");
 }
 
-// A reading that stays short would hold the five-minute telling back
-// for good, with no line in the log. It is waited on for five minutes
-// more: one still unread then is told by the book, which is the
-// node's own word, in a notice that says the node can't read its
-// presence.
+// A reading that stays short would hold the telling back for good,
+// with no line in the log. It is waited on for five minutes more
+// than the 45 seconds, which were ten minutes in all when this case
+// was named: one still unread then is told by the book, which is
+// the node's own word, in a notice that names it by no address.
 #[tokio::test(start_paused = true)]
 async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -521,7 +517,7 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
     booked(&shared);
     hangs_up(&shared, &holdings, Some("LEAD01"));
     shared.store.refuse_presences(&["05f6"]);
-    for minutes in [5, 4] {
+    for minutes in [1, 4] {
         later(minutes).await;
         holdings.let_go_ended(&shared);
         let said = told(&shared);
@@ -532,16 +528,13 @@ async fn a_reading_still_short_at_ten_minutes_is_told_by_the_book() {
     assert_eq!(
         told_to(&shared),
         ["peer.oar001", "peer.own001"],
-        "still unread at ten minutes, by the book"
+        "still unread five minutes past its judgement, by the book"
     );
     let text = &told(&shared)[0].1;
-    for part in [
-        "whose last presence this node can't read",
-        "for the last 10 min",
-        "This is told to the starter and owner the book of starts names for its hold.",
-    ] {
-        assert!(text.contains(part), "it says {part:?}: {text}");
-    }
+    let part = "A session on skiff is not presenting: its hold 5e551011 has run a program 360 s";
+    assert!(text.contains(part), "it says {part:?}: {text}");
+    let why = "This is told to the starter and owner the book of starts names for its hold.";
+    assert!(super::grounds().contains(why), "and the log says why");
 
     shared.store.refuse_presences(&[]);
     later(10).await;
@@ -580,7 +573,7 @@ async fn a_session_that_names_another_of_its_addresses_is_told_by_the_book() {
 // A reading of the presences that came up short says nothing of whom
 // a session last named. Taken for a session that names no lead, it
 // would send the one telling to the book's cells, or to nobody, in
-// words that name no title. The five-minute telling waits for a look
+// words that name no lead. The telling waits for a look
 // that reads the session's presence.
 #[tokio::test(start_paused = true)]
 async fn a_reading_that_came_up_short_spends_no_telling() {
@@ -622,12 +615,12 @@ async fn a_session_that_names_itself_its_lead_is_told_by_the_book() {
     let to: Vec<&str> = said.iter().map(|(to, _)| to.as_str()).collect();
     assert_eq!(to, ["peer.oar001", "peer.own001"], "by the book");
     assert!(
-        said[0].1.contains(
+        super::grounds().contains(
             "The address and title are the session's own words; this is told to the starter \
              and owner the book of starts names for its hold."
         ),
-        "and the notice says why it is told: {}",
-        said[0].1
+        "and the log says why it is told: {}",
+        super::grounds()
     );
 }
 
@@ -692,10 +685,10 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
     later(240).await;
     rests(&hold, false);
     holdings.let_go_ended(&shared);
-    later(4).await;
+    tokio::time::advance(Duration::from_secs(44)).await;
     holdings.let_go_ended(&shared);
-    assert!(told(&shared).is_empty(), "woken, it has a minute yet");
-    later(1).await;
+    assert!(told(&shared).is_empty(), "woken, it has a second yet");
+    tokio::time::advance(Duration::from_secs(1)).await;
     holdings.let_go_ended(&shared);
     let said = told(&shared);
     assert_eq!(said.len(), 2, "one whose waking never says it: {said:?}");
@@ -708,7 +701,9 @@ async fn a_park_seen_before_the_hang_up_is_a_close_all_the_same() {
 // says whose words the address, the title and the lead are. A mark
 // of a cut inside the quotes would read as the title's own, so the
 // cut is said outside the quotes, in the node's words, and counted
-// in characters, whatever their width.
+// in characters, whatever their width. It is told here as another
+// session presents in its hold: the short notice of one judged not
+// presenting repeats no title.
 #[tokio::test(start_paused = true)]
 async fn a_title_cut_short_says_so_outside_its_quotes() {
     let dir = tempfile::tempdir().expect("a temporary folder");
@@ -722,8 +717,7 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     assert!(answer.is_ok(), "it is present: {answer:?}");
     session.leave();
     answers(&shared, "LEAD01");
-    later(5).await;
-    holdings.let_go_ended(&shared);
+    let _other = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
     let said = told(&shared);
     assert_eq!(said.len(), 1, "its lead is told: {said:?}");
     let text = &said[0].1;
@@ -749,8 +743,7 @@ async fn a_title_cut_short_says_so_outside_its_quotes() {
     let shared = super::super::reads::worker_machine(dir.path(), None);
     let holdings = Holdings::default();
     hangs_up(&shared, &holdings, Some("LEAD01"));
-    later(5).await;
-    holdings.let_go_ended(&shared);
+    let _other = presents(&shared, &holdings, ("06a7", "2WRKR6", "LEAD02"));
     let said = told(&shared);
     assert_eq!(said.len(), 1, "its lead is told: {said:?}");
     assert!(
@@ -783,7 +776,7 @@ async fn a_session_the_book_names_as_its_own_starter_has_that_starter_told_besid
     assert_eq!(to, ["peer.oar001", "peer.own001"], "the starter too");
     for (to, text) in &said {
         assert!(
-            text.contains("By the session's own word its connection answered to OAR001."),
+            text.contains(" OAR001: its own name."),
             "{to} reads whose address the starter's is: {text}"
         );
     }

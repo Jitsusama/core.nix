@@ -28,6 +28,14 @@ it("the consoles away come last on first, one with no time last, and hold back n
     since,
   });
   const these = [away("60", "Old", null), ...records, away("61", "Switch", NOW - DAY)];
+  // Two last on in the one second, and two of one name, stand in one order however heard.
+  const tied = [away("71", "Pad", NOW), away("70", "Pad", NOW), away("72", "Deck", NOW)];
+  const first = (heard: typeof tied) =>
+    networkFrom([...records, ...heard])
+      .away.slice(0, 3)
+      .map(({ id }) => id);
+  assert.deepEqual(first(tied), ["mac:72", "mac:70", "mac:71"]);
+  assert.deepEqual(first([...tied].reverse()), ["mac:72", "mac:70", "mac:71"]);
   assert.deepEqual(
     networkFrom(these).away.map(({ name, since }) => [name, since]),
     [

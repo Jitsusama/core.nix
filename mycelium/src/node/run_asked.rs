@@ -34,8 +34,8 @@ use crate::wire::{Ran, Reply, Response, Run};
 pub(super) async fn hand_on_run<S: Store>(
     shared: &Shared<S>,
     asked: Run,
-    mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
-    mut writing: OwnedWriteHalf,
+    lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
+    writing: OwnedWriteHalf,
 ) {
     if asked.fed.is_some() {
         return hand_on_fed(shared, asked, lines.into_inner(), writing).await;
@@ -43,7 +43,19 @@ pub(super) async fn hand_on_run<S: Store>(
     // A machine it names whose link this node let rest is dialled
     // before the run is placed.
     shared.dialled_for(&asked.work, "a run names it").await;
-    let (machine, mut said) = match shared.run(asked).await {
+    told(shared.run(asked).await, lines, writing).await;
+}
+
+/// Writes to a run's asker what `running` says of it: where it runs
+/// and then what it says as it goes, each line written before the
+/// next is taken, or why it doesn't run. An asker that hangs up, or
+/// says anything more on `lines`, stops it.
+pub(super) async fn told(
+    running: Result<(String, mpsc::Receiver<Ran>), String>,
+    mut lines: tokio::io::Lines<BufReader<OwnedReadHalf>>,
+    mut writing: OwnedWriteHalf,
+) {
+    let (machine, mut said) = match running {
         Ok(running) => running,
         Err(why) => {
             // A client that hung up hears nothing.

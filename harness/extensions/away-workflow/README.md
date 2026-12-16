@@ -269,8 +269,24 @@ to a pick is not listed as answering you):
 - **A line marked `Needs you:`,** which the model is taught to end
   on when work of its own can't go on without your go, choice or
   answer, whether or not other work goes on meanwhile, and to say
-  whole: what is being decided, what led to it, the options, where
-  each leads, which it would choose and what it holds up. It is
+  whole: what is being decided on that line, and under it, each on
+  a line of its own that opens with its label, what led to it
+  (`Led to it:`), what it holds up (`Holds up:`) and, where there is
+  a choice, the options with where each leads (`Options:`) and the
+  one it would choose (`I'd choose:`). Those lines are lifted into
+  the want as its `parts` (`ledTo`, `options`, `recommended`,
+  `holdsUp`), each one line of at most 300 characters, the options
+  600, with its cut
+  showing, so a card can show them where it shows the question and
+  a count can tell which were missing: said in prose, none of sixty
+  asks read from the week to 15 December held every part. A reply
+  written without them asks as it always did and says no parts, and
+  no ask is held back for its form. The labels are read in either
+  case, through bold or italics, and wherever a paragraph that
+  opens with one follows the mark's, blank lines or not, since a
+  mark out of reach lists its ask nowhere; a line with no label
+  under one that has it goes on from it, and a labelled line after
+  a paragraph of prose is prose. It is
   not for a go on a step the session can undo, which it takes and
   tells you of after (below). It is read for
   certain, whatever the reply's prose (`asking.ts`): in its last two
@@ -286,8 +302,11 @@ to a pick is not listed as answering you):
   since a model may close on it by habit:
   - Only a flat `nothing` or `none` counts, alone or with its reason
     set off after it ("nothing, a peer answered it."). "Nothing
-    else", "nothing more" and "nothing yet" say the reply adds no
-    ask and leave an earlier one standing, and so does a reason that
+    else", "nothing more", "nothing new" and "nothing yet" say the
+    reply adds no ask and leave an earlier one standing, whatever
+    is listed after them: of sixty asks read from the week to 15
+    December, six opened "nothing new" and went on to list what
+    already stood. So does a reason that
     only puts off ("nothing until the verdict is in"), which rings
     nothing either. A reason that holds something back ("nothing,
     but ...") or ends on a question asks after all, and so does a
@@ -323,9 +342,17 @@ to a pick is not listed as answering you):
     stands, so it is known through a park as through a reload. It
     is remembered for an hour, and an ask keeps its first start
     for a day at most, however often it is taken back: past
-    either, the ask is new. A word of yours between ends the
-    memory, and so does any other question the session asks, or
-    a roll onto a fresh log.
+    either, the ask is new. A word of yours while nothing stands
+    ends the memory, and so does any other question the session
+    asks, or a roll onto a fresh log.
+  - A question your words ended is remembered the same way and
+    within the same bounds, to another end. Asked again it is
+    raised anew and rings: your line took it off your list, so
+    it reaches you as any ask does, at most once for each line
+    you write. What it keeps is when it first stood, said beside
+    its new start as `firstSince`, so whatever orders your list
+    by how long each thing has waited can count from the first
+    asking. It is left out where the ask never stood before.
   - An ask taken for the one before is said in the session's log
     (`away-ask-asked-again`), with both lines and both times, so
     a launcher that stayed quiet can be explained afterwards.
@@ -392,7 +419,10 @@ that first said it. On 9 December a seat ended eleven runs in
 seventeen minutes on one `Needs you:` line, each started by a peer's
 message, and you were told of the one ask eleven times. An ask whose
 line changed by a word is another ask and is said, so a reply that
-only rewords its ask still tells you again. Said as before: a reply
+only rewords its ask still tells you again. Where the line is the
+same and a part under it changed, came or went, the row is said
+again under its first start, so it shows what the newest reply says
+and nothing rings. Said as before: a reply
 that answers a line of yours, a `Blocked:` that names nothing, and
 a line nothing is saying though its file holds it.
 
@@ -655,6 +685,24 @@ what you said, since you said nothing to it.
 
 A "keep going" message not yet sent when you come back is withdrawn,
 so the agent is never told you are away after you returned.
+
+## What Bounds an Ask
+
+The bounds on what an ask says, and on when one said again is the
+same ask, with the name that holds each in code. Each file is named
+from the harness's top.
+
+| What | Bound | Name | In |
+|---|---|---|---|
+| An ask's line as others are told it; the session's own file keeps it whole | 120 characters | `SAID_CHARS` | `lib/internal/session/wants.ts` |
+| An ask's whole text | 4000 characters | `ASKED_CHARS` | `lib/internal/session/wants.ts` |
+| What led to it, the pick, and what it holds up | 300 characters each | `PART_CHARS` | `lib/internal/session/want-parts.ts` |
+| The options | 600 characters | `OPTIONS_CHARS` | `lib/internal/session/want-parts.ts` |
+| Where in a reply the mark is looked for | its last two paragraphs, one that opens with a label counted with the one before it | `MARKED_WITHIN` | `extensions/away-workflow/asking.ts` |
+| An ended ask asked again counting as the same ask | within an hour of its end | `SAME_ASK_WITHIN_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How long it keeps counting as that ask | a day from its first asking | `SAME_ASK_FOR_MS` | `extensions/away-workflow/kept-wants.ts` |
+| How much of two asks' openings must be alike for them to be one | 40 characters of whole words, and half the longer's words | `SAME_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
+| The least they share where the shorter is the other's whole opening | 16 characters | `LEAST_OPENING_CHARS` | `extensions/away-workflow/kept-wants.ts` |
 
 ## Limits
 

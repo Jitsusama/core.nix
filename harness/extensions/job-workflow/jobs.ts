@@ -74,9 +74,14 @@ export interface Jobs extends JobHost {
 	carryOut(): readonly CarriedJob[];
 	/**
 	 * The running jobs that hold a move, since they can't be carried, or
-	 * whose work `carriable` refuses.
+	 * whose work `carriable` refuses. Where the session is `leaving` the
+	 * machine, a job whose work any machine takes up holds nothing: it
+	 * is left in the log and run again where the session lands.
 	 */
-	holds(carriable?: (work: CarriedWork) => boolean): readonly JobHold[];
+	holds(
+		carriable?: (work: CarriedWork) => boolean,
+		leaving?: boolean,
+	): readonly JobHold[];
 	/** The jobs whose work is still under way, oldest first. */
 	running(): readonly RunningJob[];
 }
@@ -200,10 +205,15 @@ export function createJobs(
 			if (carried.length > 0) changed();
 			return carried;
 		},
-		holds: (carriable = () => true) =>
+		holds: (carriable = () => true, leaving = false) =>
 			[...held]
 				.filter(([, job]) => {
 					if (job.finished) return false;
+					// Presence says such a job is laid again, so it must hold no
+					// carry that leaves: a timer whose shell isn't kept was said
+					// movable and then refused each order (council, 16 December).
+					if (leaving && job.spec.carry?.anywhere?.() !== undefined)
+						return false;
 					const work = job.spec.carry?.what();
 					return work === undefined || !carriable(work);
 				})
@@ -221,6 +231,11 @@ export function createJobs(
 					id,
 					kind: job.spec.kind,
 					label: job.spec.label,
+					// Asked as it is listed, since what any machine takes up
+					// changes as the work goes on.
+					...(job.spec.carry?.anywhere?.() !== undefined
+						? { again: true as const }
+						: {}),
 				})),
 		list: () =>
 			[...held].map(([id, job]) => ({

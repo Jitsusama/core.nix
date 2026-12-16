@@ -129,6 +129,19 @@ in
         second, so a cable plugged in beside the Wi-Fi is followed.
       '';
     };
+    calls = lib.mkOption {
+      type = lib.types.bool;
+      default = pkgs.stdenv.hostPlatform.isDarwin;
+      defaultText = lib.literalExpression "pkgs.stdenv.hostPlatform.isDarwin";
+      description = ''
+        Whether each report is followed by whether a call is on here, as
+        a-call-is-on (modules/calls) hears it, so the shaped machine holds
+        its agents' downloads off the line the call shares. On by default
+        on a Mac, whose sound is heard machine-wide; off on Linux, where
+        the service's own account can't hear an account's PipeWire. While
+        a-call-is-on can't tell, nothing is said of a call.
+      '';
+    };
     # What the service runs, for nixos.nix and darwin.nix to start.
     arguments = lib.mkOption {
       type = lib.types.listOf lib.types.str;
@@ -140,6 +153,10 @@ in
       ++ lib.optionals (cfg.keyPath != null) [
         "--key"
         cfg.keyPath
+      ]
+      ++ lib.optionals cfg.calls [
+        "--calls"
+        (lib.getExe (pkgs.callPackage ../calls/package.nix { }))
       ]
       ++ [ to ]
       ++ lib.optional (cfg.interface != null) cfg.interface;

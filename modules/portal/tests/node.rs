@@ -735,7 +735,7 @@ fn the_sessions_that_ended_for_good_are_watched_and_a_node_without_the_kind_hold
 fn a_choice_he_picked_is_his_answer_s_steer_with_the_choice_s_value_whole() {
     let (_folder, node, told) =
         answering(|asked| json!({"id": asked["id"], "steered": {"machine": "skiff"}}));
-    let picked = Pick {
+    let picked = Pick::Choice {
         value: " keep\tit".to_owned(),
         label: "Keep It".to_owned(),
     };
