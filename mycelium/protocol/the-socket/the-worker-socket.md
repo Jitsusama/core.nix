@@ -27,10 +27,6 @@ through. Where it is another, or the node serves no worker socket,
 none is told, and any the node's own environment names is taken
 away, since no socket there would answer them.
 
-KNOWN WRONG: the worker socket takes no `Tends` (A Session's
-Tender), so a session a pi host runs on such a machine, tended from
-a hold there, says no `held`.
-
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
 "Present"}`, or `{"Ok": {"Present": {"uncounted"}}}` where it
@@ -1335,6 +1331,48 @@ presence holds; it tells no id, and a session's id is 74 bits of chance
 past when it began, so asking finds none. The node's log says that the
 account asked, a line once a minute, never of which sessions nor of how
 many, since whoever asks picks the count.
+
+`{"Tends": {"session"}}`, a connection's first and only ask, is the
+word the node's own socket takes of a session's tender (A Session's
+Tender), answered as it is there: `{"Ok": "Tends"}`, then held open
+while the tender runs, from a program in the hold that tends the
+session, or one `{"Err": "why"}` of the four said there, in the
+same words. The hold is never said, and no word of the asker's is
+taken for it: the kernel names the process at the connection's other
+end, and the node's record of its holds names the one hold here
+that process is or runs below, read once as the word comes. Where
+the node names no one hold for it the word is refused whole, saying
+which: that the process runs in no hold here or in more than one,
+or that it can't be told from one that took its number since. A
+session's own command says it from the hold that runs that session,
+so it is refused as a hold that runs a session is, whatever fence
+it runs in. Said after a presence, it is refused: a tender's word is
+said on a connection of its own.
+
+Both sockets keep their words in one table. A session tended through
+one is refused a second tender through the other, by the first's
+hold, and a hold's later word takes its earlier one's place
+whichever socket each came by. A presence either socket keeps is
+tended by a word either took: the session's id on this machine ties
+them, and nothing of which socket spoke. When the connection closes
+the word goes with it, as there.
+
+What answers the hold is this node's own judging of its sessions, so
+each read of them here says the session `held` as that hold: its own
+socket's `Sessions` and `Watch`, and through this socket the reads
+of the realm answered as its own socket answers them, to a hold that
+reads it whole. `Cells` says no hold of another lane's session,
+tended or not. No link carries the tie. A link says which hold holds a session only where the
+session's presence names that hold's program, so the machine that
+made this one, and every other, reads a tended session with no
+`held`, and a list of sessions to join again that is made there
+names no hold for it.
+
+A node from before this ask refuses it as it refuses any line it
+can't read, `{"Err": "not an ask of the worker socket: ..."}`. The
+tender says that once in its own log and says the word again 300
+seconds on (RETRIES.md); it ends nothing for it, so its session
+runs on with no `held` until its node is one that takes the word.
 
 `{"Wanted": {}}`, a connection's first and only ask, reads what this
 machine's cells want of outside sources, as a worker machine's reader
