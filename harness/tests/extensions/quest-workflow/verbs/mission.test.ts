@@ -652,7 +652,7 @@ describe("a mission that can't be said whole", () => {
 		[
 			"an end given as the word a change is let on, where none stands",
 			{ note: PURPOSE, reason: UNTIL },
-			" states no mission yet, and `reason` is never what ends it: give that as `until`, or `role` keeper, owner or lead, beside `note` what its cell is for.",
+			" states no mission yet: give `note` what its cell is for, and beside it `until` what ends it or `role` keeper, owner or lead. `reason` is left out, since it is never what ends one.",
 		],
 		[
 			"an end both said and standing",
