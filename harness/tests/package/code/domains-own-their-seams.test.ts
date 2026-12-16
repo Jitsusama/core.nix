@@ -139,6 +139,7 @@ describe("bus names are declared by a library, not an extension", () => {
 			"session:restart-carries:v1",
 			"session:rollover-carry:v1",
 			"session:signing-ask:v1",
+			"session:start-ahead:v1",
 			"session:still-moment:v1",
 			"session:still-returned:v1",
 			"session:strip:v1",

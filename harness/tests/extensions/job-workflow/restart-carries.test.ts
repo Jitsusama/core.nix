@@ -232,7 +232,7 @@ describe("the park watch asking whether a start again carries", () => {
 
 describe("the job workflow asking whether a start again takes a result's moment", () => {
 	it("is answered no where nobody follows a harness laid", () => {
-		expect(startsAhead(createEventBus(), "s1")).toBe(false);
+		expect(startsAhead(createEventBus(), "s1"), "nobody answers").toBe(false);
 	});
 
 	it("is answered for the session its follower holds, until it stops", () => {
