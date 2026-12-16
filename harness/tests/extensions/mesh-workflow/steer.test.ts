@@ -190,6 +190,67 @@ describe("an answer steered from the launcher", () => {
 		expect(taken, "nothing was taken").toEqual([]);
 		expect(told, "the window says why").toEqual([ANSWER_GONE]);
 	});
+
+	// The inbox reads no answer a cell or the machine signed to an ask
+	// of the person's (lib/mesh/steer.ts): the same is held here, since
+	// an ask takes an answer as theirs with no word of who gave it.
+	it.each(["P9R1KI", "machine"])(
+		"gives an open ask no answer that %s signed",
+		(from) => {
+			const { taken, lower } = open();
+			const told: string[] = [];
+
+			const took = answerSteered(
+				{
+					text: "",
+					act: "answer",
+					from,
+					want: WANT,
+					given: { value: "keep" },
+					file: "f",
+				},
+				"s1",
+				(text) => told.push(text),
+			);
+
+			expect(took, "taken").toBe(false);
+			expect(taken, "the ask took it as the person's").toEqual([]);
+			expect(told, "the window says it was lost").toEqual([ANSWER_GONE]);
+			lower();
+		},
+	);
+
+	// How a secret ask sent home ended is the home node's to say.
+	it("gives a secret ask sent home the machine's word of how it ended", () => {
+		const taken: GivenAnswer[] = [];
+		const lower = withSession("s1", () =>
+			sessionWants().raise("secret-ask", "A secret for one command", AT, {
+				choices: [],
+				allowOther: true,
+				take: (given) => taken.push(given),
+			}),
+		);
+		const told: string[] = [];
+
+		const took = answerSteered(
+			{
+				text: "",
+				act: "answer",
+				from: "machine",
+				by: "mycelium",
+				want: wantId("secret-ask", AT.toISOString()),
+				given: { other: '{"state":"refused"}' },
+				file: "f",
+			},
+			"s1",
+			(text) => told.push(text),
+		);
+
+		expect(took, "taken").toBe(true);
+		expect(taken).toEqual([{ other: '{"state":"refused"}' }]);
+		expect(told).toEqual([]);
+		lower();
+	});
 });
 
 describe("a look answered from the launcher", () => {

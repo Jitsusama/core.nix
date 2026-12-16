@@ -382,28 +382,30 @@ describe("an answer from away that names the want a session's bus last said", ()
 	// to an approval (lib/mesh/steer.ts reads none), so these hold the
 	// steerer's own guard, should one ever come: by the want's own id a
 	// look told its session that the person had picked, whoever signed.
-	it.each([
-		"P9R1KI",
-		"machine",
-	])("gives a look's want no pick that %s signed", (from) => {
-		const looks = folder();
-		const told: string[] = [];
-		const heard = raisedAsWant(
-			pointAt(looks, asking, { session: SESSION }),
-			(text) => told.push(text),
-		);
-		const left = lowerings();
-		const one = sessionHolding(looks);
+	it.each(["P9R1KI", "machine"])(
+		"gives a look's want no pick that %s signed",
+		(from) => {
+			const looks = folder();
+			const told: string[] = [];
+			const heard = raisedAsWant(
+				pointAt(looks, asking, { session: SESSION }),
+				(text) => told.push(text),
+			);
+			const left = lowerings();
+			const one = sessionHolding(looks);
 
-		answeredWant(one, heard, { value: "Keep It" }, from);
+			answeredWant(one, heard, { value: "Keep It" }, from);
 
-		expect(told, "its session was told the person picked").toEqual([]);
-		expect(left, "the look was lowered as answered").toEqual([]);
-		expect(heard.at(-1), "the look still waits for the person").toMatchObject({
-			said: "Look: The tie",
-		});
-		expect(one.emitted).toEqual([]);
-	});
+			expect(told, "its session was told the person picked").toEqual([]);
+			expect(left, "the look was lowered as answered").toEqual([]);
+			expect(heard.at(-1), "the look still waits for the person").toMatchObject(
+				{
+					said: "Look: The tie",
+				},
+			);
+			expect(one.emitted).toEqual([]);
+		},
+	);
 
 	it("tells the session of a pick of the person's own as theirs", () => {
 		const looks = folder();

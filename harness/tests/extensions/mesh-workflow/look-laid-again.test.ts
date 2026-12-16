@@ -153,11 +153,12 @@ describe("a look laid again that keeps its raising", () => {
 	// A thread only folds a session's looks: the person is shown none of
 	// it, so the same look laid with one, without one or on another is
 	// the look they already have.
-	it.each([
+	const threads: [string, Partial<Look>, Partial<Look>][] = [
 		["gains a thread", {}, { thread: "t" }],
 		["loses its thread", { thread: "t" }, {}],
 		["moves to another thread", { thread: "t" }, { thread: "u" }],
-	])("rings for none that only %s", (_how, before, after) => {
+	];
+	it.each(threads)("rings for none that only %s", (_how, before, after) => {
 		const { heard, wants, tell } = bound();
 		raiseLook(lookAt("https://example.test/b3", before), tell, wants);
 		const first = standing(heard);
