@@ -18,6 +18,7 @@ import {
 	mostAtOnce,
 	treeTurns,
 } from "../../../../lib/internal/carry/tree-turns.ts";
+import { until } from "../../../support/until.ts";
 import { arrivals, fakeClock } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 
@@ -35,15 +36,6 @@ const root = process.getuid?.() === 0;
 /** Resolves once everything asked so far has run. */
 function settled(): Promise<void> {
 	return new Promise((resolve) => setImmediate(resolve));
-}
-
-/** Resolves once `holds` does, or throws where it never comes to. */
-async function until(holds: () => boolean): Promise<void> {
-	for (let tries = 0; tries < 50; tries += 1) {
-		if (holds()) return;
-		await settled();
-	}
-	throw new Error("it never came to hold");
 }
 
 /**
@@ -154,7 +146,7 @@ describe("a machine's turns to make a tree", () => {
 		]);
 
 		first.end();
-		await until(third.began);
+		await until("the third tree to begin", third.began);
 		second.end();
 		third.end();
 		expect(await Promise.all(all)).toEqual(["made", "made", "made"]);
