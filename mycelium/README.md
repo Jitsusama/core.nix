@@ -328,8 +328,14 @@ The harness mesh's messages and presence, carried between machines:
   `since`, the second the one that has waited longest was first
   turned away: a machine silent, stopped, or whose facts are too
   old to place by, counts as none, so the figure is a floor, and a
-  line leaves it out where none waits. No verdict reads it and
-  nothing is started by it.
+  line leaves it out where none waits. While any is said one fewer
+  is not: a node sent the run nowhere at its last asking. Its cores
+  join no sum a verdict weighs. Where `since` is 900 seconds old
+  and no machine has room, one more says `more` 1 at the least,
+  though the placers' lists are short of none; where a machine has
+  room none is asked for, since a node reads a machine with a run
+  waiting at its door as taken whatever its load, and the sentence
+  says the run is a placer's to mend.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
