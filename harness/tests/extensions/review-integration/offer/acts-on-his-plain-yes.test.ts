@@ -77,8 +77,20 @@ describe("an act on another's change, refused for want of the person's word", ()
 		await offer(41, { action: "edit", title: "Teach It" });
 
 		expect(told).toEqual([
-			"Held for your word: an edit of Harbour/world#41. A yes as your next line here does it, and anything else done to it short of a merge, a close or a comment.",
+			"Held for your word: an edit of Harbour/world#41. A yes as your next line here does it, and anything else done to it short of a merge, a close, a comment, or resolving or reopening a thread.",
 		]);
+	});
+
+	// No comment is held for a yes: on another's change one is refused
+	// as a comment or goes as a review, and neither waits on their word.
+	it("tells the session to try first the acts a yes of their own is held for, and names no comment among them", async () => {
+		const { offer } = over([41]);
+
+		const refused = await offer(41, { action: "edit", title: "Teach It" });
+
+		expect(refused).toContain(
+			"try first any merge or close you also mean to make of it, so one yes answers for each",
+		);
 	});
 
 	it("promises nothing of a yes where the session has no window to type one in", async () => {
