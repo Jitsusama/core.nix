@@ -1177,11 +1177,11 @@ A post on somebody else's change is held by one thing, the
 posting rule: it goes where the person is behind your session,
 or where they keep the change's author on their list, and is
 refused otherwise in words that say what to do. What they
-pressed for that change at their own machine comes first: a
-post they bid there goes from any session, on any machine,
-and one they bid to be shown first, or declined, is held
-until they say otherwise, in a refusal that says to finish
-the review and show it. Nothing else
+pressed at their own machine comes first, on any machine: a
+post on a change they bid to be shown first, or declined, is
+held until they say otherwise, in a refusal that says to
+finish the review and show it, and a post on a change whose
+author they arranged to post for goes. Nothing else
 waits on the person for a post. So a review they asked for is
 published as soon as you are confident in it; you never hold
 one for a word of theirs. Only the person's own line asking to

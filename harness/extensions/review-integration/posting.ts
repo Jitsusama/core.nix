@@ -33,10 +33,12 @@
  * Before the list, on a change that isn't their own, their node is
  * asked what they bid of a post on it and what they arranged with its
  * author ({@link biddenFor}): their own press at a surface the node
- * proves, which no session and no peer can make. A bidding or an
- * arrangement that says post lets it go, whoever is behind the
- * session; one that says show or decline holds it, until they say
- * anything to the session after it, which is their newer say. A
+ * proves, which no session and no peer can make. An arrangement that
+ * says post lets it go, whoever is behind the session; a bidding
+ * that says show or decline, or an arrangement that says show, holds
+ * it, until they say anything to the session after it, which is their
+ * newer say. A bidding that says post lets nothing go yet
+ * (lib/core/review/posting/bidden.ts). A
  * session in the strict sandbox reads strangers' text, so what it
  * would post is not theirs to have bid on, and its node is not asked.
  */
@@ -372,7 +374,8 @@ async function biddenFor(
 	// Spelled as the row they pressed spelled it: its page, else its label.
 	const change = proposal.url || bound.target.change.label;
 	const bidding = await biddingAt(sockets, change);
-	if (bidding !== undefined) return standing(biddenBy(bidding));
+	const held = bidding === undefined ? undefined : biddenBy(bidding);
+	if (held !== undefined) return standing(held);
 	const of = arrangedOf(bound, proposal);
 	const arrangement =
 		of === undefined ? undefined : await arrangementAt(sockets, of);

@@ -39,23 +39,16 @@ const touching =
 		Promise.resolve(paths);
 
 describe("what a bidding means for a post", () => {
-	it("lets it go where they bid a post, and says which say did", () => {
-		expect(biddenBy(bidding("post"))).toEqual({
-			says: "post",
-			on: {
-				by: "bidding",
-				surface: "launcher",
-				at: "2026-12-15T18:00:00.000Z",
-			},
-		});
+	it("says nothing where they bid a post, which lets nothing go until a draft is shown to them", () => {
+		expect(biddenBy(bidding("post"))).toBeUndefined();
 	});
 
 	it("holds it where they bid to be shown first, and tells the session to finish and show the review", () => {
 		const held = biddenBy(bidding("show"));
 
 		expect(held).toMatchObject({ says: "hold", since: AT });
-		expect(held.says === "hold" && held.why).toBe(
-			"The person bid at their launcher on 2026-12-15T18:00:00.000Z that a review of this change is shown to them before it is posted, and has said nothing to this session since, so nothing is posted here yet. Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for their press. It goes by this same call once they bid it posted, or say so to this session themselves; ask them for no word.",
+		expect(held?.why).toBe(
+			"The person bid at their launcher on 2026-12-15T18:00:00.000Z that a review of this change is shown to them before it is posted, and has said nothing to this session since, so nothing is posted here yet. Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for them. It goes by this same call once they say so to this session themselves; ask them for no word.",
 		);
 	});
 
@@ -63,7 +56,7 @@ describe("what a bidding means for a post", () => {
 		const held = biddenBy(bidding("decline"));
 
 		expect(held).toMatchObject({ says: "hold", since: AT });
-		expect(held.says === "hold" && held.why).toBe(
+		expect(held?.why).toBe(
 			"The person declined a post in their name on this change at their launcher on 2026-12-15T18:00:00.000Z, and has said nothing to this session since, so nothing is posted here: no verdict, finding, reply or reaction. Read it, and write for the person alone: review_draft's render shows a draft as a document. It is theirs to bid again; ask them for no word.",
 		);
 	});

@@ -12,13 +12,19 @@
  * his desk: "cloud machines and non cloud machines need to be treated
  * the same" (10 December).
  *
- * A bidding names the change itself, so it is read first: `post` lets
- * the post go, on any author's change and whoever is behind the
- * session; `show` and `decline` hold it. With no bidding, an
- * arrangement that stands for the change's author and repository, and
- * covers every path the change touches, does the same with its `post`
- * and its `show`. Where neither says anything the rule is the one it
- * was (posting.ts).
+ * A bidding names the change itself, so it is read first: `show` and
+ * `decline` hold every post on it. One that says `post` lets nothing
+ * go here yet: a press releases the review he was shown and no later
+ * one, so it waits for the head that shows him a draft and keeps what
+ * it showed, and until then it is read as nothing said. A press made
+ * before anything was shown lets nothing go by itself, since a start
+ * he asked at a surface already puts him behind that session, which
+ * is the road "if i just say review it should auto post" takes today.
+ * With no bidding that holds, an arrangement that stands for the
+ * change's author and repository, and covers every path the change
+ * touches, lets a post go where it says `post` and holds it where it
+ * says `show`. Where neither says anything the rule is the one it was
+ * (posting.ts).
  *
  * What holds a post gives way to what he says after it: the caller
  * asks whether he has said anything to the session since
@@ -31,7 +37,7 @@ import { within } from "./posting.ts";
 
 /** Which say of the person's let a post go, as its record keeps it. */
 export interface BiddenOn {
-	readonly by: "bidding" | "arrangement";
+	readonly by: "arrangement";
 	/** The surface of theirs it was made at, as a node proved. */
 	readonly surface: string;
 	/** When they made it, as an ISO time. */
@@ -52,7 +58,7 @@ export type Bidden = { readonly says: "post"; readonly on: BiddenOn } | Held;
 
 /** What a session may still do with a review that is held. */
 const SHOWN_FIRST =
-	"Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for their press. It goes by this same call once they bid it posted, or say so to this session themselves; ask them for no word.";
+	"Finish the review whole and show it to them: review_draft's render shows a draft as a document. Say in your reply that it is held for them. It goes by this same call once they say so to this session themselves; ask them for no word.";
 
 /** What a session may still do on a change they declined a post on. */
 const DECLINED =
@@ -63,19 +69,13 @@ function made(said: { surface: string; at: number }): string {
 	return `at their ${said.surface} on ${new Date(said.at).toISOString()}`;
 }
 
-/** Which say `said` is, as a post's record keeps it. */
-function on(
-	by: BiddenOn["by"],
-	said: { surface: string; at: number },
-): BiddenOn {
-	return { by, surface: said.surface, at: new Date(said.at).toISOString() };
-}
-
-/** What the person's bidding on a change means for a post on it. */
-export function biddenBy(bidding: Bidding): Bidden {
-	if (bidding.mode === "post") {
-		return { says: "post", on: on("bidding", bidding) };
-	}
+/**
+ * What the person's bidding on a change holds back of a post on it,
+ * or nothing where it says `post`, which lets nothing go until a
+ * draft is shown to them and kept.
+ */
+export function biddenBy(bidding: Bidding): Held | undefined {
+	if (bidding.mode === "post") return undefined;
 	const why =
 		bidding.mode === "show"
 			? `The person bid ${made(bidding)} that a review of this change is shown to them before it is posted, and has said nothing to this session since, so nothing is posted here yet. ${SHOWN_FIRST}`
@@ -113,7 +113,14 @@ export async function arrangedBy(
 		return undefined;
 	}
 	if (arrangement.mode === "post") {
-		return { says: "post", on: on("arrangement", arrangement) };
+		return {
+			says: "post",
+			on: {
+				by: "arrangement",
+				surface: arrangement.surface,
+				at: new Date(arrangement.at).toISOString(),
+			},
+		};
 	}
 	return {
 		says: "hold",

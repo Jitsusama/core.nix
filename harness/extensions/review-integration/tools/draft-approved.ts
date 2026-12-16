@@ -61,8 +61,8 @@ export interface Approving {
 /**
  * What a review of the change `label` is said with once it lands,
  * where its verdict approves and only the person behind the session
- * lets it go, or what they bid or arranged at their node, which
- * stands for later reviews of the change too; nothing for any other.
+ * lets it go, or what they arranged with its author at their node,
+ * since no line of theirs was typed for it; nothing for any other.
  */
 export function approving(
 	posting: PostingHere & { may: true },

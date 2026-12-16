@@ -162,46 +162,20 @@ beforeEach(() => rmSync(postedFile(), { force: true }));
 afterEach(() => rmSync(packageConfigPath(), { force: true }));
 
 describe("a session nobody is behind, on a change the person bid on", () => {
-	it("posts a review where they bid a post, and writes down that their bidding let it go", async () => {
-		const at = made(MINUTE);
-		await nodeHolding({ bidding: [bid(4101, "post", at)] });
-		const { reviews, posts, stub } = over(4101);
+	it("posts no review where they bid a post, which lets nothing go until a draft is shown to them", async () => {
+		await nodeHolding({ bidding: [bid(4101, "post")] });
+		const { reviews, posts } = over(4101);
 
-		expect(await reviews()).not.toMatch(/^⊘/);
-		expect(posts()).toBe(1);
-		expect(wentOn()).toEqual([{ by: "bidding", surface: "launcher", at }]);
-		expect(
-			stub.emitted
-				.filter((one) => one.event === "session:landed:v1")
-				.map((one) => (isRecord(one.data) ? one.data.posted : undefined)),
-			"the post is said as a landing that names their bidding",
-		).toEqual([expect.objectContaining({ on: "bidding", posts: 1 })]);
+		expect(await reviews()).toMatch(REFUSED);
+		expect(posts()).toBe(0);
 	});
 
-	it("posts an answer in a thread there too", async () => {
+	it("posts no answer in a thread there either", async () => {
 		await nodeHolding({ bidding: [bid(4102, "post")] });
 		const { says } = over(4102);
 
-		expect(await says()).toContain("replied to T1");
-		expect(wentOn().map((on) => on.by)).toEqual(["bidding"]);
-	});
-
-	it("says an approval their bidding lets go as a landing, since it stands for later reviews too", async () => {
-		await nodeHolding({ bidding: [bid(4106, "post")] });
-		const { reviews, stub } = over(4106);
-
-		expect(await reviews("approve")).not.toMatch(/^⊘/);
-		expect(
-			stub.emitted
-				.filter((one) => one.event === "session:landed:v1")
-				.map((one) => one.data)
-				.filter((one) => isRecord(one) && one.approval !== undefined),
-		).toEqual([
-			expect.objectContaining({
-				what: "Approved Harbour/world#4106",
-				approval: { change: link(4106), author: "morgan" },
-			}),
-		]);
+		expect(await says()).toMatch(REFUSED);
+		expect(wentOn()).toEqual([]);
 	});
 
 	it("posts nothing on a change they bid nothing on, though they bid on another", async () => {
@@ -339,6 +313,47 @@ describe("a session nobody is behind, on a change whose author the person arrang
 		expect(await reviews()).not.toMatch(/^⊘/);
 		expect(posts()).toBe(1);
 		expect(wentOn()).toEqual([{ by: "arrangement", surface: "launcher", at }]);
+	});
+
+	it("says the post as a landing that names their arrangement", async () => {
+		await nodeHolding({ arrangement: [arranged()] });
+		const { reviews, stub } = over(4126);
+
+		expect(await reviews()).not.toMatch(/^⊘/);
+		expect(
+			stub.emitted
+				.filter((one) => one.event === "session:landed:v1")
+				.map((one) => (isRecord(one.data) ? one.data.posted : undefined)),
+		).toEqual([expect.objectContaining({ on: "arrangement", posts: 1 })]);
+	});
+
+	it("says an approval their arrangement lets go as a landing, since no line of theirs was typed for it", async () => {
+		await nodeHolding({ arrangement: [arranged()] });
+		const { reviews, stub } = over(4127);
+
+		expect(await reviews("approve")).not.toMatch(/^⊘/);
+		expect(
+			stub.emitted
+				.filter((one) => one.event === "session:landed:v1")
+				.map((one) => one.data)
+				.filter((one) => isRecord(one) && one.approval !== undefined),
+		).toEqual([
+			expect.objectContaining({
+				what: "Approved Harbour/world#4127",
+				approval: { change: link(4127), author: "morgan" },
+			}),
+		]);
+	});
+
+	it("goes by their arrangement where their bidding on the change says post, which lets nothing go by itself", async () => {
+		await nodeHolding({
+			bidding: [bid(4128, "post")],
+			arrangement: [arranged({ mode: "show" })],
+		});
+		const { reviews, posts } = over(4128);
+
+		expect(await reviews()).toMatch(/^⊘ What the person arranged /);
+		expect(posts()).toBe(0);
 	});
 
 	it("holds a review where the arrangement says each is shown first", async () => {

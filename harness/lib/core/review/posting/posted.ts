@@ -35,7 +35,7 @@ export type PostedOn =
 	| { readonly by: "list" }
 	/** A line of theirs in the session's log. */
 	| { readonly by: "line" }
-	/** Their bidding on the change, or their arrangement with its author. */
+	/** Their arrangement with the change's author, kept by their node. */
 	| BiddenOn
 	/** Their ask of the session's start, as a node says it. */
 	| {
