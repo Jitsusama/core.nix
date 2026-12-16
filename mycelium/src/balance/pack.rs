@@ -11,7 +11,7 @@
 //! Long because its tests, three quarters of it, each set out the figures
 //! of a few machines beside the verdict they should give.
 //!
-//! It weighs the machines that cost money, take work and don't refuse it
+//! It weighs the machines that cost money and take work, if runs alone
 //! ([`Pack::refusing`]), but for one that runs within another: its cores
 //! and memory are its host's, and its host is weighed where it costs
 //! money. Their cores, and those taken of them, are counted as a run that
@@ -20,17 +20,21 @@
 //! between none and all of its cores, since one machine's word is summed
 //! with the others'; their memory is what each has and what its room says
 //! is in use. The overhead is how many cores are kept free between them:
-//! the cores of the largest machine weighed, until a realm declares the
+//! the cores of the two largest weighed, until a realm declares the
 //! number, and [`Pack::overhead_by`] says which.
 //!
-//! They want one more where fewer cores than the overhead are free
-//! between them, or where none of them has room by the reading's own
-//! lines; so one machine alone wants another as soon as a core of it is
-//! taken. Otherwise they pack on one fewer where there are two or more
-//! and, with the emptiest gone, one of the rest has room, the cores
-//! taken and the overhead the rest would keep, the cores of the largest
-//! of them, still fit in their cores, and the memory in use in
-//! [`ROOM_MEMORY`] of theirs. The emptiest is the one holding the
+//! Work may fill a half of the cores left once the overhead is set
+//! aside ([`may_fill`]). They want one more where more than that is
+//! taken, or where none that a session may land on has space by the
+//! reading's own lines, or none at all where none takes sessions; so
+//! fewer than three want another as soon as a core is taken.
+//! Otherwise they pack on one fewer where, with the emptiest gone,
+//! two or more are left, the cores taken fit in a half of what the
+//! rest leave past their own two largest, the memory in use fits in
+//! [`ROOM_MEMORY`] of theirs, and one of the rest has space; what a
+//! machine that takes sessions holds lands only on others that take
+//! them, by their space and memory alone
+//! ([`emptiest_first::carried`]). The emptiest is the one holding the
 //! fewest sessions, then with the fewest cores taken, then first by
 //! name, among those that may be drained ([`kept`]), and only it is
 //! tried. Otherwise, or with every one kept, they stay as they are.
@@ -42,13 +46,13 @@
 //! now, it is named with what it lacks ([`Lacks`]) and counted as no
 //! room and no load. Those that say ([`Pack::saying`]) are summed
 //! among themselves and only one fewer is said of them, the silent
-//! never the one to go and the cores of the largest of the rest or
-//! of the silent kept free: that the rest carry what it holds is
+//! never the one to go and the cores of the two largest of the rest
+//! and the silent kept free: that the rest carry what it holds is
 //! shown on figures that are said. One more and as they are aren't
 //! said of a part, since a silent machine may hold the cores the
 //! rest are short of or all the room there is; then the reading sums
 //! nothing and says no verdict, as where one shows no cores. It says
-//! where the part lacks the overhead among themselves
+//! where the part holds more than it may fill by itself
 //! ([`Pack::short`]), which spares one fewer in a watch as a said
 //! one more does. And a part is said only past machines heard this
 //! minute: one whose facts are stale or that says no room may be
@@ -60,7 +64,7 @@ use std::collections::VecDeque;
 use serde::{Deserialize, Serialize};
 
 use super::part::or_none;
-use super::{HELD_FROM, Load, ROOM_MEMORY, STALE_SECONDS, WINDOW};
+use super::{HELD_FROM, Load, ROOM_MEMORY, ROOM_PROCESSOR, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
 use crate::placement;
 use crate::record::{Session, State};
@@ -89,15 +93,15 @@ pub struct Pack {
     /// tolerate the key, so none is weighed: it isn't counted among
     /// the machines, lends no room or cores, lacks nothing that
     /// stops a verdict, and is never the one to go. One that takes
-    /// runs still ([`Load::takes_runs`]) is named here as any is: the
-    /// pack weighs where the sessions of a machine to go would land,
-    /// and none lands where a session would lack what it needs.
+    /// runs still ([`Load::takes_runs`]) is weighed and not named
+    /// here: it may go as any may, and nothing a machine that takes
+    /// sessions holds is weighed as landing on it.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub refusing: Vec<String>,
     /// How many of them have room by the reading's own lines.
     pub roomy: usize,
     /// The cores kept free between them, none where one of them shows
-    /// no cores, since it may be the largest.
+    /// no cores, since it may be among the largest.
     pub overhead_cores: Option<u32>,
     /// Where that number is from.
     pub overhead_by: Overhead,
@@ -107,7 +111,7 @@ pub struct Pack {
     /// heard this minute, its facts fresh and a room said.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub unsaid: Vec<Unsaid>,
-    /// That those that say lack the overhead among themselves while
+    /// That those that say hold more than they may fill alone while
     /// another, heard this minute, doesn't say its figures. No verdict
     /// is said of it, since the silent one may hold the cores, and a
     /// watch spares one fewer on it as on a said one more
@@ -217,7 +221,7 @@ impl Verdicts {
     /// weighed or of others of them saying ([`Pack::saying`]), as
     /// before one was made or let go, silent or not, or a silent one
     /// spoke. One fewer isn't held while any of them said one more,
-    /// was of a part short of the overhead ([`Pack::short`]) or kept
+    /// was of a part past what it may fill ([`Pack::short`]) or kept
     /// the machine it names, said a verdict or not, and one more is
     /// held whatever they said: the two are opposite, and a machine
     /// drained in error is the dearer. A reading that says no
@@ -310,10 +314,10 @@ impl Verdicts {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Overhead {
-    /// The cores of the largest machine weighed: one machine's worth
-    /// kept free, where the realm declares no number.
+    /// The cores of the two largest machines weighed: two machines'
+    /// worth kept free, where the realm declares no number.
     #[default]
-    Largest,
+    TwoLargest,
 }
 
 /// A machine that doesn't say its figures now.
@@ -371,7 +375,7 @@ pub struct Emptiest {
 pub enum Verdict {
     /// Their work fits on one fewer with the overhead kept.
     OneFewer,
-    /// The overhead isn't free between them, or none has room.
+    /// More is taken than they may fill, or none has space.
     OneMore,
     /// Neither: they stay as they are.
     AsIs,
@@ -386,14 +390,16 @@ struct Weighed<'a> {
     used: u64,
     sessions: usize,
     space: bool,
+    /// Whether sessions go there, as they don't where runs alone do.
+    takes_sessions: bool,
 }
 
 /// Whether `machines` that cost money and take work pack as of `now`,
 /// with the `sessions` the mesh knows and the `loads` this reading made
 /// of them, or nothing where none that is ready costs money. One whose
-/// row says it refuses is named and not weighed; where each does, the
-/// pack is of none weighed and names them, so a reading says why it
-/// holds no verdict.
+/// row says it refuses, and takes no runs, is named and not weighed;
+/// where each does, the pack is of none weighed and names them, so a
+/// reading says why it holds no verdict.
 pub(super) fn read(
     machines: &[Machine],
     sessions: &[Session],
@@ -408,8 +414,9 @@ pub(super) fn read(
     };
     let load_of = |machine: &Machine| loads.iter().find(|load| load.machine == machine.name);
     let refuses = |machine: &Machine| load_of(machine).is_some_and(|load| load.refuses.is_some());
+    let runs = |machine: &Machine| load_of(machine).is_some_and(|load| load.takes_runs.is_still());
     let (apart, counted): (Vec<&Machine>, Vec<&Machine>) =
-        (machines.iter().filter(counts)).partition(|one| refuses(one));
+        (machines.iter().filter(counts)).partition(|one| refuses(one) && !runs(one));
     if counted.is_empty() && apart.is_empty() {
         return None;
     }
@@ -420,14 +427,13 @@ pub(super) fn read(
     };
     let roomy = |machine: &Machine| load_of(machine).is_some_and(|load| load.room);
     let shown: Option<Vec<u32>> = counted.iter().map(|one| cores_of(one)).collect();
-    let largest = shown.and_then(|cores| cores.into_iter().max());
     let mut pack = Pack {
         machines: counted.len(),
         weighed: names(&mut counted.iter()),
         kept: names(&mut counted.iter().chain(&apart).filter(|one| kept(one))),
         refusing: names(&mut apart.iter()),
         roomy: counted.iter().filter(|one| roomy(one)).count(),
-        overhead_cores: largest,
+        overhead_cores: shown.as_deref().and_then(emptiest_first::two_largest),
         ..Pack::default()
     };
     let mut weighed = Vec::new();
@@ -437,7 +443,10 @@ pub(super) fn read(
     let (mut silent, mut unheard) = (0, false);
     for machine in counted {
         match weigh(machine, sessions, roomy(machine), now) {
-            Ok(one) => weighed.push(one),
+            Ok(one) => weighed.push(Weighed {
+                takes_sessions: !refuses(machine),
+                ..one
+            }),
             Err(lacks) => {
                 silent = silent.max(cores_of(machine).unwrap_or(0));
                 unheard |= lacks.contains(&Lacks::FreshFacts) || lacks.contains(&Lacks::Room);
@@ -458,11 +467,11 @@ pub(super) fn read(
 /// `weighed`, those that say their figures, with `overhead` cores
 /// kept free. Where none is unsaid that is every verdict. Of a part
 /// it is one fewer alone, where those that say would carry their
-/// work with the emptiest of them gone and the cores of the largest
-/// of the rest or of the unsaid, the `silent`, still free; any other
+/// work with the emptiest of them gone and the cores of the two
+/// largest of the rest and the unsaid, `silent`, set aside; any other
 /// verdict would be a guess at what the unsaid hold, so nothing is
-/// said but whether those that say lack the overhead among
-/// themselves ([`Pack::short`]).
+/// said but whether those that say hold more than they may fill
+/// alone ([`Pack::short`]).
 fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let sum = |of: fn(&Weighed) -> u64| {
         weighed
@@ -475,8 +484,11 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let ranked = emptiest_first::ranked(weighed, &pack.kept);
     let emptiest = ranked.first().copied();
     let fits = |gone: &Weighed| emptiest_first::carried(weighed, &[gone], silent);
-    let short = f64::from(cores) - taken < f64::from(overhead);
-    let wants_more = short || pack.roomy == 0;
+    let short = taken > may_fill(cores.saturating_sub(overhead));
+    let any_takes = weighed.iter().any(|one| one.takes_sessions);
+    let lands = |one: &&Weighed| one.takes_sessions || !any_takes;
+    let full = !weighed.iter().filter(lands).any(|one| one.space);
+    let wants_more = short || full;
     let verdict = if wants_more {
         Verdict::OneMore
     } else if emptiest.is_some_and(fits) {
@@ -579,7 +591,14 @@ fn weigh<'a>(
         used: memory.saturating_sub(free),
         sessions: known.max(held),
         space: roomy,
+        takes_sessions: true,
     })
+}
+
+/// How many of `cores` work may take: the share of its own cores
+/// that a machine may spend.
+fn may_fill(cores: u32) -> f64 {
+    ROOM_PROCESSOR * f64::from(cores)
 }
 
 /// Whether `used` bytes fit in the share of `memory` a machine with
