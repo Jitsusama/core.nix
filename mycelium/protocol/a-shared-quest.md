@@ -24,8 +24,47 @@ ledger written again once that file is read, is made again, four
 times at most; written under each, it fails that read alone, saying
 so, and the next is made as any is. A stop's mark holds the ledger
 whole and names no file.
-The ledger is written whole, on one line, at each change but two,
-which come once a file
+A keep of the ledger writes what moved in it, as one line added to
+`<QUEST>.since` beside it, under the quest's lock: for each map of
+the ledger, each key that moved with what it now holds, or `null`
+where it went. The ledger's own file, the whole, is one line that
+opens with its number, `"whole"`, made anew each time it is
+written, and the lines open with the number of the whole they
+follow, `{"follows":N}`. A read takes the whole and then each line
+of a file that follows it, and a process that read the ledger
+before reads only the lines added since. Four rules hold the two
+files. The ledger is written whole, under a new number, and its
+lines taken away: where it has no whole that names a number, or
+one that names a file beside it for two of its parts; where the
+shared folders of its scratch moved, which the disk guard
+reads from the whole alone, or its journey, the machines carrying
+its README alone, or what it waits on or was ended by, or a
+machine is first named as holding some of the quest or as having
+changed a file of its record or of its scratch; where its lines
+would pass the larger of half the whole's bytes and 65,536 bytes;
+and where its lines follow another whole, end short of a line's
+end, or the disk holds anything but what the writing process last
+found there. The whole is written first and its lines taken away
+after, so a machine that stops between the two leaves lines that
+a numbered whole holds already: lines that follow another whole
+are passed over, and of those the log says nothing. A last line
+with no end, as a machine that stopped while writing it leaves,
+is passed over, and the next keep writes the whole and the keep
+after it begins the lines anew. And a mycelium older than lines
+reads none: a whole it writes is made from the whole before
+without them and names no number, so every line kept since that
+whole is lost, up to half its size, or 65,536 bytes where that is
+more; the next read passes them over, and the log says so once a
+whole, with the quest and how many. A program outside mycelium
+that reads `<QUEST>.json` alone finds as they are the shared
+folders of the scratch and each other part named above, and finds
+named every machine that holds some of the quest or changed a file
+of its record or of its scratch; each map of the ledger (`files`,
+`clones`, `theirs`, `forgotten`, `away`, `read`, `held_by`,
+`cut_by`, `sent`, `written`, `landed` and `weighed`) it finds as
+the last whole write left it.
+Two changes are written later than they are made, which come once
+a file
 for each worker a quest is given to: which copy a worker was sent,
 and what a worker says it holds. Those the node keeps in its own
 memory, reads from there, and writes once two seconds have passed,
