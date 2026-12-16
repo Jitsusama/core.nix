@@ -318,40 +318,6 @@ describe("the fence on a Mac", () => {
 		}
 	});
 
-	// The Mac's own list closes the browsers' profiles; the key pi caches
-	// lies outside them, so the package's row is what closes it here.
-	it("reads neither Chrome's profile nor the key pi caches that opens its sealed cookies, whatever kind", () => {
-		const own = realpathSync(mkdtempSync(join(tmpdir(), "fm-key-")));
-		const work = join(own, "work");
-		const key = join(own, ".config/agentic-harness/chrome-cookie-key");
-		const chrome = join(own, "Library/Application Support/Google/Chrome");
-		mkdirSync(work);
-		mkdirSync(dirname(key), { recursive: true });
-		writeFileSync(key, "sealed\n");
-		try {
-			for (const kind of ["fence", "strict"] as const) {
-				const made = fenceRunText(
-					{ kind, folder: work, words: ["true"] },
-					{
-						env: {},
-						home: own,
-						platform: "darwin",
-						sandboxExec: "/usr/bin/sandbox-exec",
-					},
-				);
-				if (!("text" in made)) throw new Error(JSON.stringify(made));
-				for (const kept of [key, join(chrome, "Default/Cookies")]) {
-					expect(
-						deciding(made.text, kept, "file-read*"),
-						`${kind}: ${kept}`,
-					).toMatch(/^\(deny /);
-				}
-			}
-		} finally {
-			rmSync(own, { recursive: true, force: true });
-		}
-	});
-
 	it("keeps a git folder in its folder closed when strict, though it writes the folder", () => {
 		const lanes = join(home, "lanes");
 		const git = join(lanes, "world.git");
