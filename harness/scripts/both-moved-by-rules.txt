@@ -35,6 +35,13 @@
 # The rules' own lists.
 tests/package/**/*.txt
 
+# Two rules that hold their rows in the test file itself, where
+# many heads each add one. A test under tests/package is a rule the
+# merged run runs whole over the tree git made, so it judges the
+# joined rows and the joined rule alike. Each is named singly.
+tests/package/shipping/scripts-load-without-pi.test.ts
+tests/package/code/domains-own-their-seams.test.ts
+
 # The clocks' table, read by tests/package/runtime's
 # every-clock-has-its-row alone. It stands here until its rows have
 # moved to files of their own under harness/data/clocks/, then comes

@@ -272,6 +272,12 @@ pub struct Counted {
     /// as none for a reason its machine can mend.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// The path a count made by walking was asked of, by which an
+    /// account tells the disk it walked from another its number has
+    /// come to. None in a count of a disk's trees, whose number is its
+    /// filesystem's own, and in a walked count kept before this was.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walked_of: Option<PathBuf>,
 }
 
 /// The file the machine's guard keeps its counts in, in its state
@@ -309,6 +315,18 @@ pub fn keep(state: &Path, counted: Counted) -> io::Result<()> {
     crate::state::share(&state.join(KEPT), &all)
 }
 
+/// What an account says in place of a walked count kept under its
+/// disk's number that was asked of `of`, which isn't found on that
+/// disk now.
+#[must_use]
+pub fn set_aside(of: &Path) -> String {
+    format!(
+        "A count kept under this disk's number was made of the disk {} was on, which isn't \
+         found on this one now, so it isn't said: root can count this disk with --count",
+        of.display()
+    )
+}
+
 /// A disk's account.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Account {
@@ -329,7 +347,8 @@ pub struct Account {
     /// says them.
     pub unread: Option<u64>,
     /// When the machine's guard counted the classes, where it has, and
-    /// what that count had to say of the declaration.
+    /// what that count had to say of the declaration; or, with no
+    /// count said, that one kept under this disk's number is set aside.
     pub counted_at: Option<f64>,
     pub notes: Vec<String>,
 }
@@ -352,13 +371,24 @@ impl Account {
             .into_iter()
             .filter(|swap| crate::pool::pool(&swap.path).is_ok_and(|on| on == here))
             .collect();
-        let counted = kept(counts).into_iter().find(|count| count.disk == here);
+        // A count of a disk's trees is kept under its filesystem's own
+        // id. A walked count is kept under its device's number, which a
+        // restart can hand to another disk, so it is this disk's only
+        // while the path it was asked of is found here; one that isn't
+        // is set aside, and the account says so in its place.
+        let here_still = |of: &PathBuf| crate::pool::pool(of).is_ok_and(|on| on == here);
+        let numbered = kept(counts).into_iter().find(|count| count.disk == here);
+        let (counted, aside) = match numbered {
+            Some(count) if count.walked_of.as_ref().is_none_or(here_still) => (Some(count), None),
+            other => (None, other.and_then(|count| count.walked_of)),
+        };
         let (between, counted_at) = counted
             .as_ref()
             .map_or((0, None), |count| (count.between, Some(count.at)));
         let unread = counted.as_ref().and_then(|count| count.unread);
-        let (mut classes, notes) =
+        let (mut classes, mut notes) =
             counted.map_or_else(Default::default, |count| (count.classes, count.notes));
+        notes.extend(aside.map(|of| set_aside(&of)));
         // A count places swap files itself; with none, the kernel's list
         // says what they hold.
         if !swap.is_empty() && !classes.iter().any(|class| class.name == SWAP) {

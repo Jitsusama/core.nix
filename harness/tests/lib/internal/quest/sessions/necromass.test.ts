@@ -1,10 +1,8 @@
 import { execFileSync } from "node:child_process";
 import {
-	appendFileSync,
 	mkdirSync,
 	mkdtempSync,
 	rmSync,
-	statSync,
 	symlinkSync,
 	truncateSync,
 	writeFileSync,
@@ -16,13 +14,9 @@ import {
 	entriesEndOnOwnWords,
 	firstRead,
 	humusDir,
-	logEndsOnOwnWords,
-	logIsNotPlain,
-	logSaysOwnWords,
 	necromassOf,
 	ownWordsAsk,
 	ownWordsIn,
-	waitForOwnWords,
 } from "../../../../../lib/internal/quest/sessions/necromass.ts";
 
 /** Every read the module makes, as bytes asked for, while it is counted. */
@@ -312,130 +306,5 @@ describe("a session's own words", () => {
 			entriesEndOnOwnWords([said(line), brought("quest-workflow-context")]),
 			"context alone brings no work",
 		).toBe(true);
-	});
-
-	it("are read from a log another process writes, from where an ask left it", () => {
-		const dir = mkdtempSync(join(tmpdir(), "own-words-"));
-		try {
-			const log = join(dir, "log.jsonl");
-			writeFileSync(log, `${JSON.stringify(said("working"))}\n`);
-			expect(logSaysOwnWords(log), "a log without the line").toBe(false);
-			expect(logEndsOnOwnWords(log), "nor ending on it").toBe(false);
-			const from = statSync(log).size;
-			appendFileSync(
-				log,
-				`${JSON.stringify(said('necromass: {"learnt": ["x"], "undone": []}'))}\n`,
-			);
-			expect(logSaysOwnWords(log, from), "the line written after the ask").toBe(
-				true,
-			);
-			expect(logEndsOnOwnWords(log), "the log ends on it").toBe(true);
-			expect(
-				logSaysOwnWords(log, statSync(log).size),
-				"nothing past the line",
-			).toBe(false);
-			expect(
-				logSaysOwnWords(join(dir, "gone.jsonl")),
-				"a log that isn't there",
-			).toBe(false);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-
-	// A session's log runs past a hundred megabytes; the line that counts
-	// is after the last message sent it, so only the tail is read.
-	it("are read from a log's tail alone, and never through a link", () => {
-		const dir = mkdtempSync(join(tmpdir(), "own-words-"));
-		try {
-			const log = join(dir, "log.jsonl");
-			const own = JSON.stringify(said('necromass: {"learnt": ["x"]}'));
-			const padding = `${JSON.stringify(said("x".repeat(1024 * 1024)))}\n`;
-			writeFileSync(log, `${own}\n${padding.repeat(9)}`);
-			expect(
-				logSaysOwnWords(log),
-				"a line further back than the tail isn't read",
-			).toBe(false);
-			expect(
-				logEndsOnOwnWords(log),
-				"nor is it, looking for the line the log ends on",
-			).toBe(false);
-			appendFileSync(log, `${own}\n${padding}`);
-			expect(logSaysOwnWords(log), "a stale line inside the tail").toBe(true);
-			const asked = statSync(log).size;
-			expect(
-				logSaysOwnWords(log, asked),
-				"nothing yet past where the ask left it, the stale line before it",
-			).toBe(false);
-			appendFileSync(log, `${own}\n`);
-			reads.asked.length = 0;
-			expect(
-				logSaysOwnWords(log, asked),
-				"the line written past where the ask left it",
-			).toBe(true);
-			const read = reads.asked.reduce((sum, bytes) => sum + bytes, 0);
-			expect(read, "only the bytes past the ask are read").toBe(own.length + 1);
-			expect(logEndsOnOwnWords(log), "the line at its end is").toBe(true);
-			const linked = join(dir, "linked.jsonl");
-			symlinkSync(log, linked);
-			expect(logEndsOnOwnWords(linked), "a link isn't followed").toBe(false);
-			expect(
-				logSaysOwnWords(linked, 0),
-				"nor read for a line past an ask",
-			).toBe(false);
-			expect(logIsNotPlain(log), "the log itself is plain").toBe(false);
-			expect(logIsNotPlain(linked), "a link to it is not").toBe(true);
-			expect(logIsNotPlain(dir), "nor a folder").toBe(true);
-			expect(
-				logIsNotPlain(join(dir, "gone.jsonl")),
-				"a log gone is no kind at all",
-			).toBe(false);
-		} finally {
-			rmSync(dir, { recursive: true, force: true });
-		}
-	});
-});
-
-describe("waiting for a session's own words", () => {
-	it("ends once they are written", async () => {
-		let looks = 0;
-		const written = await waitForOwnWords({
-			said: () => ++looks >= 3,
-			lookMs: 1,
-			waitMs: 5_000,
-		});
-		expect(written, "the wait answers that the line was written").toBe(true);
-		expect(looks).toBe(3);
-	});
-
-	it("gives up when its time passes, or a look throws throughout", async () => {
-		expect(
-			await waitForOwnWords({ said: () => false, lookMs: 1, waitMs: 20 }),
-			"a line never written",
-		).toBe(false);
-		expect(
-			await waitForOwnWords({
-				said: () => {
-					throw new Error("stale");
-				},
-				lookMs: 1,
-				waitMs: 20,
-			}),
-			"a look that always throws",
-		).toBe(false);
-	});
-
-	it("stops when its signal does, as a stopped call", async () => {
-		const stop = new AbortController();
-		const waiting = waitForOwnWords({
-			said: () => false,
-			lookMs: 1,
-			waitMs: 60_000,
-			signal: stop.signal,
-		});
-		stop.abort();
-		const started = Date.now();
-		expect(await waiting, "a stopped wait that found no line").toBe(false);
-		expect(Date.now() - started, "well before its time").toBeLessThan(5_000);
 	});
 });

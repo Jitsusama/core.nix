@@ -10,7 +10,13 @@ only where the kernel names the connection's other end as a process
 that proves `session` as its host, by its claim at its own start,
 and only of that process's own child, named `pi-spawner` by the
 kernel and started when it says. It answers `"Spawned"`, or refuses,
-saying why there and, once for each reason, in its log. A session is
+saying why there and, once for each reason, in its log. A process
+that proves no host of `session` is refused in words that open with
+the machine's name and say the first part of that proof that failed:
+no owner the node proves names the process for the session, no
+presence says a host holds the session at that process and the start
+its connection was taken with, or the kernel no longer tells that
+start. Each ends on when saying the word again works. A session is
 named in at most 256 bytes. A spawner serves one session, and a
 session's spawners are one host's at a time, since a session proves
 under one host at a time: once it proves under another, that host's

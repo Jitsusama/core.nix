@@ -73,6 +73,12 @@ import {
 	wholeAsk,
 } from "../../lib/internal/session/wants.ts";
 import { askedOnlyByClosing } from "./asking.ts";
+import {
+	type KeptCause,
+	type OverCause,
+	outcomeOf,
+	type WrittenOutcome,
+} from "./written-to.ts";
 
 /** How long a write may take before what it staged is taken for left behind. */
 const STAGED_FOR_MS = 60 * 1000;
@@ -144,11 +150,14 @@ const keptLine = (said: string): string => scrubSecrets(said).text;
 function moreOf(
 	firstSince: string | undefined,
 	parts: WantParts | undefined,
+	writtenTo: string | undefined = undefined,
 ): WantMore | undefined {
-	if (firstSince === undefined && parts === undefined) return undefined;
+	const said = [firstSince, parts, writtenTo];
+	if (said.every((one) => one === undefined)) return undefined;
 	return {
 		...(firstSince === undefined ? {} : { firstSince }),
 		...(parts === undefined ? {} : { parts }),
+		...(writtenTo === undefined ? {} : { writtenTo }),
 	};
 }
 
@@ -179,6 +188,8 @@ export interface KeptStore {
 	): void;
 	/** An ask was taken for the one its session took back: for its log. */
 	askedAgain?(again: AskedAgain): void;
+	/** A line of its person's came while `ask` stood: for the session to be told. */
+	written?(ask: string): void;
 }
 
 /** An owner's wants, the question and `Blocked:` among them kept on disk. */
@@ -212,8 +223,11 @@ export interface KeptWants extends OwnWants {
 	 * brings, it is remembered, in the session's file: the same ask
 	 * said again within {@link SAME_ASK_WITHIN_MS}, with no word of
 	 * theirs between, is the one that stood, from when it first did.
+	 * One a line of theirs was written to is over by that line and
+	 * not by the session's word, as the reply to it asks it no more:
+	 * asked again it is new, and its log says it ended, by `cause`.
 	 */
-	takeBack(kind: "question", now?: Date): void;
+	takeBack(kind: "question", now?: Date, cause?: OverCause): void;
 	/**
 	 * End this kind on a line of its person's, written at `now`. A
 	 * question so ended is remembered as one taken back is, and within
@@ -223,6 +237,30 @@ export interface KeptWants extends OwnWants {
 	 * orders what waits by how long it has.
 	 */
 	endedByWord(kind: KeptKind, now?: Date): void;
+	/**
+	 * Mark the question as written to by its person at `at`. It stays
+	 * the want it was, said in place with the mark, so whoever reads
+	 * it sees only the mark come: their line is not what closes their
+	 * own ask, the reply to it is. A mark already there keeps the time
+	 * of the first line. Answers whether a question of the session's
+	 * own stood to be marked: never an answer kept to be read, which
+	 * their line ends, nor a question a look asks, whose row is the
+	 * look's.
+	 */
+	written(at: Date): boolean;
+	/**
+	 * Take the mark off the question their line was written to, since
+	 * the run that line started ended with no reply to settle it: the
+	 * ask stands as it did, said in place, and the session's log says
+	 * it was kept and by which `cause`. Answers whether a mark was
+	 * there to take off.
+	 */
+	unwritten(cause: KeptCause, now?: Date, parts?: WantParts): boolean;
+	/**
+	 * Whether the question that stands, unanswered, is asked on the
+	 * line `said`, whatever its parts: the line is the ask's name.
+	 */
+	asksOn(said: string): boolean;
 	/**
 	 * When what stands of this kind was last raised, in milliseconds:
 	 * when it first stood, or for an ask taken back and asked again,
@@ -333,9 +371,11 @@ export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
 /**
  * What {@link ASKED_AGAIN_ENTRY} says: the ask, and the one it was
  * taken for, which its session took back unless its `by` says a word
- * of its person's ended it.
+ * of its person's ended it. Where it says `kept` or `over`, it says
+ * what became of an ask a line of its person's was written to
+ * (written-to.ts).
  */
-export interface AskedAgain {
+export interface AskedAgain extends WrittenOutcome {
 	/** The line asked now. */
 	readonly asked: string;
 	/** The line that ended, when it began, when it ended and by whose word. */
@@ -444,6 +484,7 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			before.asked === next.asked &&
 			sameParts(before.parts, next.parts) &&
 			before.answered === next.answered &&
+			before.writtenTo === undefined &&
 			before.look?.kind === look?.kind &&
 			before.look?.target === look?.target
 		) {
@@ -463,6 +504,41 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		if (taken === undefined) return false;
 		taken = undefined;
 		return true;
+	};
+	/** Say `kept` as its file holds it, in place where it stands. */
+	const sayKept = (kept: KeptWant) => {
+		const more = moreOf(kept.firstSince, kept.parts, kept.writtenTo);
+		const answer = kept.answered === true;
+		const said = answer ? more : asking(more);
+		const since = new Date(kept.since);
+		wants.say(kept.kind, kept.said, since, kept.asked, false, answer, said);
+	};
+	/** Log what became of `wrote` at `now`, where their line was written to it. */
+	const logOutcome = (
+		wrote: KeptWant,
+		cause: KeptCause | OverCause,
+		now: Date,
+	) => {
+		const outcome = outcomeOf(wrote, cause, now);
+		if (outcome !== undefined) store.askedAgain?.(outcome);
+	};
+	/**
+	 * Take the mark off `kept`, saying it in place as it stood before:
+	 * with the words that first laid it out, and its parts too unless
+	 * `parts` says the ones a reply gave since.
+	 */
+	const unmark = (
+		kept: KeptWant,
+		cause: KeptCause,
+		now: Date,
+		parts?: WantParts,
+	) => {
+		const { writtenTo: _was, ...bare } = kept;
+		const said = partsOf(parts, keptLine);
+		const next = said === undefined ? bare : { ...bare, parts: said };
+		held.set(kept.kind, next);
+		sayKept(next);
+		logOutcome(kept, cause, now);
 	};
 	/** The question that ended, if `said` asks it again at `now`. */
 	const takenAgain = (said: string, now: Date): TakenAsk | undefined => {
@@ -553,18 +629,24 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 			const forgot = kind === "question" && forget();
 			if (end(kind) || forgot) save();
 		},
-		takeBack(kind, now = new Date()) {
+		takeBack(kind, now = new Date(), cause = "nothing left") {
 			const whose = session();
 			const stood = held.get(kind);
 			const ended = end(kind);
 			// With nothing standing, what an earlier line took back stays
 			// remembered; an answer nobody read was no ask of the session's.
 			if (whose !== undefined && stood !== undefined && !stood.answered) {
+				// One their line was written to is over by that line, as it
+				// was before a question stood through one: asked again it has
+				// been off their list, and reaches them as any ask does.
+				const by = stood.writtenTo;
+				logOutcome(stood, cause, now);
 				taken = {
 					said: stood.said,
 					since: stood.since,
-					at: now.toISOString(),
+					at: by ?? now.toISOString(),
 					...(stood.firstSince ? { firstSince: stood.firstSince } : {}),
+					...(by === undefined ? {} : { by: "word" as const }),
 				};
 			}
 			if (ended) save();
@@ -587,6 +669,32 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 				};
 			}
 			if (ended || forgot) save();
+		},
+		written(at) {
+			session();
+			const kept = held.get("question");
+			const theirs = kept?.answered !== true && kept?.look === undefined;
+			if (kept === undefined || !theirs) return false;
+			store.written?.(kept.said);
+			if (kept.writtenTo !== undefined) return true;
+			const next = { ...kept, writtenTo: at.toISOString() };
+			held.set("question", next);
+			sayKept(next);
+			save();
+			return true;
+		},
+		unwritten(cause, now = new Date(), parts = undefined) {
+			session();
+			const kept = held.get("question");
+			if (kept?.writtenTo === undefined) return false;
+			unmark(kept, cause, now, parts);
+			save();
+			return true;
+		},
+		asksOn(said) {
+			session();
+			const kept = held.get("question");
+			return kept?.answered !== true && kept?.said === keptLine(said);
 		},
 		raised(kind) {
 			session();
@@ -614,18 +722,13 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		},
 		restore(stands) {
 			if (session() === undefined) return;
-			for (const kept of held.values()) {
+			for (const kept of [...held.values()]) {
 				if (stands(kept.kind) || kept.look !== undefined) continue;
-				const more = moreOf(kept.firstSince, kept.parts);
-				wants.say(
-					kept.kind,
-					kept.said,
-					new Date(kept.since),
-					kept.asked,
-					false,
-					kept.answered === true,
-					kept.answered === true ? more : asking(more),
-				);
+				// The run a line of theirs started ended with the process
+				// that ran it, so no reply settles the mark: it comes off,
+				// and the ask stands as it did before they wrote.
+				if (kept.writtenTo === undefined) sayKept(kept);
+				else unmark(kept, "start", new Date());
 			}
 			if (held.size > 0) save();
 		},

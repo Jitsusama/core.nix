@@ -11,9 +11,9 @@
  */
 
 import { homedir } from "node:os";
+import type { Where } from "./heavy-walks.ts";
 import { markedStepsOf, valuesAtSteps } from "./step-variable.ts";
-import { worldWalkSteps } from "./world-git-walks.ts";
-import type { Where } from "./world-walk.ts";
+import { heavyWalkSteps } from "./walk-steps.ts";
 
 /** A class World's push gate ranks by: 0 soonest, then 1, then 2. */
 export type PushClass = 0 | 1 | 2;
@@ -72,7 +72,7 @@ export function pushClassOf(
 	// Read in one pass: each step's walk hangs on the folders and variables
 	// the steps before it set, so reading them again for each step costs
 	// the square of their count.
-	const walking = worldWalkSteps(marked, where).map(({ at }) => at);
+	const walking = heavyWalkSteps(marked, where).map(({ at }) => at);
 	const values = valuesAtSteps(marked, PUSH_CLASS_VARIABLE, inherited);
 	let soonest = LAST_PUSH_CLASS;
 	for (const at of walking) {
