@@ -248,7 +248,8 @@ impl Here {
     fn walk(&mut self, from: u64, lines: &[u8]) -> (Option<String>, Vec<Entry>) {
         self.to = from;
         let lines = lines.split(|byte| *byte == b'\n');
-        self.branch.walk(lines.map(String::from_utf8_lossy))
+        self.branch
+            .walk(lines.map(String::from_utf8_lossy), Entry::of)
     }
 }
 

@@ -101,19 +101,30 @@ pub enum Part {
     Halted { failed: bool, said: String },
 }
 
+/// What the far machine's harness says on a lean entry it left
+/// nothing out of and cut nothing of, of what an entry here holds:
+/// a key of its own beside pi's, said true or not at all.
+const LEAN_WHOLE: &str = "leanWhole";
+
+/// A way to read a record's line as an entry, given the entry
+/// before it: as a log's own ([`Entry::of`]) or as a node's reader
+/// says one lean.
+pub(in crate::record) type Reads = fn(&str, Option<&str>) -> Option<Entry>;
+
 /// How much of what its log holds of it an entry came with: the
 /// one place that says an entry is short, whichever part of it is.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Came {
     /// All a record holds of an entry.
     Whole,
-    /// As a node says another machine's entries: short of
-    /// whatever the far machine's harness leaves out of a lean
-    /// one, which is what a tool printed (none of a call that
-    /// passed, and of one that failed its start), all but the
-    /// start of each long thing a call was given, and a
-    /// summary's words. The log on the session's machine holds
-    /// the rest, and the entry asked for whole comes with it.
+    /// As a node says another machine's entries, where the far
+    /// machine's harness left something out of this one or does
+    /// not say: what a tool printed (none of a call that passed,
+    /// and of one that failed its start), all but the start of
+    /// each long thing a call was given and what it was given
+    /// that is no text, a summary's words. The log on the
+    /// session's machine holds the rest, and the entry asked for
+    /// whole comes with it.
     Lean,
 }
 
@@ -165,16 +176,25 @@ impl Entry {
         self
     }
 
-    /// This entry as one a node said lean.
-    pub(in crate::record) fn lean(mut self) -> Self {
-        self.came = Came::Lean;
-        self
-    }
-
     /// The entry `line` is, as pi's log keeps one, given after the
     /// entry `before`: none for a line that is no entry, as a log's
     /// first is, which names its session.
     pub fn of(line: &str, before: Option<&str>) -> Option<Self> {
+        Self::read(line, before).map(|(entry, _)| entry)
+    }
+
+    /// The entry `line` is, as a node's reader says one lean: it
+    /// came whole only where the reader says it left nothing out
+    /// of it, and one from a reader before that word says none.
+    pub(in crate::record) fn lean(line: &str, before: Option<&str>) -> Option<Self> {
+        let (entry, whole) = Self::read(line, before)?;
+        let came = if whole { Came::Whole } else { Came::Lean };
+        Some(Self { came, ..entry })
+    }
+
+    /// The entry `line` is, read as a log's own, and whether a
+    /// lean reader says on it that it left nothing out of it.
+    fn read(line: &str, before: Option<&str>) -> Option<(Self, bool)> {
         let entry: Value = serde_json::from_str(line).ok()?;
         let id = entry["id"]
             .as_str()
@@ -186,13 +206,14 @@ impl Entry {
             None => before,
         };
         let stamps = [&entry["message"]["timestamp"], &entry["timestamp"]];
-        Some(Self {
+        let read = Self {
             id: id.to_owned(),
             follows: follows.map(str::to_owned),
             at: stamps.into_iter().find_map(moment),
             came: Came::Whole,
             parts: held(&entry),
-        })
+        };
+        Some((read, entry[LEAN_WHOLE] == true))
     }
 }
 
@@ -525,15 +546,27 @@ mod tests {
         let passed = printed(Value::Null, Value::Null);
         let none = result(false, whole(""));
         assert_eq!(parts(passed.clone()), none, "one that printed nothing");
-        // One a node said lean holds what its line says, and
-        // says of itself that the line was short.
+        // One a node said lean holds what its line says, and came
+        // short unless the far reader says it left nothing out.
         let read = entry(&passed);
         assert_eq!(read.came, Came::Whole, "a log's own line");
-        let lean = Entry {
+        let lean = |says: Value| {
+            let mut line = passed.clone();
+            line["leanWhole"] = says;
+            Entry::lean(&line.to_string(), Some("e0")).expect("an entry said lean")
+        };
+        let short = Entry {
             came: Came::Lean,
             ..read.clone()
         };
-        assert_eq!(read.lean(), lean, "one a node said short");
+        assert_eq!(lean(Value::Null), short, "one the reader says nothing of");
+        assert_eq!(lean(json!(false)), short, "one it says is not whole");
+        assert_eq!(lean(json!("true")), short, "one that says so as text");
+        assert_eq!(lean(json!(true)), read, "one it left nothing out of");
+        let mut own = passed.clone();
+        own["leanWhole"] = json!(false);
+        assert_eq!(entry(&own), read, "a log's own line, whatever it says");
+        assert_eq!(Entry::lean("half a li", None), None, "no line of a log's");
         let summed = |tokens: Value, summary: Value| {
             json!({"type": "compaction", "id": "e1", "tokensBefore": tokens,
                 "summary": summary})

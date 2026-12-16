@@ -47,7 +47,7 @@ use super::follows::Follows;
 use super::newest::{NEWEST, Wants};
 use super::whole::{ROOM, Whole};
 use super::wire::{FIRST, QUIET, Wire};
-use crate::record::talk::{Before, Branch, Entry, Gained, Stretch};
+use crate::record::talk::{Before, Branch, Entry, Gained, Reads, Stretch};
 use crate::wrote;
 
 /// How often a node that follows nothing is asked what the record
@@ -267,9 +267,9 @@ impl Afar {
     /// anything; one that doesn't carry on from the last read
     /// leaves the talk to be read anew.
     fn takes(&mut self, lines: &[String]) -> Vec<Entry> {
-        let mut entries = Vec::new();
+        let (mut entries, read) = (Vec::new(), self.reads());
         for line in lines {
-            let Some(entry) = Entry::of(line, self.last.as_deref()) else {
+            let Some(entry) = read(line, self.last.as_deref()) else {
                 continue;
             };
             self.stale |= entry.follows != self.last;
@@ -278,17 +278,18 @@ impl Afar {
                 entries.push(entry);
             }
         }
-        self.said(entries)
+        entries
     }
 
-    /// `entries` as the node said them: lean, where its reader
-    /// answers an ask for lean ones, and whole of one from before
-    /// the words.
-    fn said(&self, entries: Vec<Entry>) -> Vec<Entry> {
-        if !self.wire.lean {
-            return entries;
+    /// How a line the node says is read: as a lean one, where its
+    /// reader answers an ask for lean ones, and as a log's own of
+    /// one from before the words.
+    fn reads(&self) -> Reads {
+        if self.wire.lean {
+            Entry::lean
+        } else {
+            Entry::of
         }
-        entries.into_iter().map(Entry::lean).collect()
     }
 
     /// Walks the branch back through `lines`, entries the node
@@ -298,8 +299,7 @@ impl Afar {
         let rolled = |line: &String| wrote::rolled_from(line).is_some();
         self.later |= lines.iter().any(rolled);
         let lines = lines.iter().map(|line| Cow::Borrowed(line.as_str()));
-        let (newest, entries) = self.branch.walk(lines);
-        (newest, self.said(entries))
+        self.branch.walk(lines, self.reads())
     }
 
     /// What there is of the talk before the oldest entry given.
@@ -583,6 +583,14 @@ mod tests {
         let lean = Came::Lean;
         let (one, two) = (printed("e1", None), printed("e2", Some("e1")));
         let three = printed("e3", Some("e2"));
+        // One the far reader left nothing out of says so.
+        let mut whole = typed("e3", "Three");
+        (whole["parentId"], whole["leanWhole"]) = (json!("e2"), json!(true));
+        let kept = vec![answer(&[two.clone(), entry(&whole), caught("e2", true)])];
+        let node = Node::of("talk-afar-printed-kept", kept);
+        let (_, newest) = read(&node).expect("a far talk");
+        let came: Vec<Came> = newest.entries.iter().map(|entry| entry.came).collect();
+        assert_eq!(came, [lean, Came::Whole], "one cut, and one left whole");
         let answers = vec![
             answer(&[two.clone(), caught("e2", true)]),
             vec![entering(), out(&three), ENDED.to_owned()],
