@@ -3658,29 +3658,29 @@ The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
 holds the cores between the placing and the run, so the node that
-places a run counts its cores against its machine while the run goes
-on and the machine's room doesn't yet show it (the `cores` of its
-`loads`, below). The count begins as the run is placed. It ends as
-the run ends, as its asker stops waiting, or as it fails to begin; or
-once the machine's room is said half a minute or more after the
-placing, as a start placed is counted; or after five minutes at most.
-Counted are the most cores the run needs, else the most it prefers
-that its machine was read to have free, so a run sent where the cores
-it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends. Where a machine
-declares the share of its cores it lends to runs while it holds
-sessions (`lends_with_sessions`), the rest of its cores, the share
-rounded down, are read as taken too while a session runs there, in
-two places: where the machine is ranked for a run that names cores,
-and where such a run sent there is counted, which counts the cores
-it prefers only if they were free of those as well. That only ranks
-the machine: a run that needs cores is never refused for them. A
-session parked there is not counted, so a machine whose sessions
-are all parked is ranked as lending all. The GiB of memory a
-run names are counted against its machine the same way and for as
-long (the `memory` of its `loads`), by the same rule: the most it
-needs, else the most it prefers that its machine was read to have
-free.
+places a run, and no other, counts its cores against its machine
+while the run goes on and its room doesn't yet show it (its `loads`'
+`cores`, below), from the placing. It ends as the run ends, as its
+asker stops waiting, or as it fails to begin; once the room is said
+half a minute after the placing, or three minutes where the machine
+is counted by its cores busy, which show only what a run uses; or
+after five minutes. Counted are the most cores the run needs, else
+the most it prefers that its machine was read to have free, so a run
+sent where the cores it prefers weren't counts none. Two runs placed
+on one machine at one instant are forgotten together, as either
+ends. Where a machine declares the share of its cores it lends to
+runs while it holds sessions (`lends_with_sessions`), the rest of its
+cores, the share rounded down, are read as taken too while a session
+runs there, in two places: where the machine is ranked for a run that
+names cores, and where such a run sent there is counted, which counts
+the cores it prefers only if they were free of those as well. That
+only ranks the machine: a run that needs cores is never refused for
+them. A session parked there is not counted, so a machine whose
+sessions are all parked is ranked as lending all. The GiB of memory a
+run names are counted against its machine the same way, for as long
+as on a machine counted by what its runs said (the `memory` of its
+`loads`), by the same rule: the most it needs, else the most it
+prefers that its machine was read to have free.
 
 The count ranks and never refuses. A run that needs cores is kept
 only off a machine whose room, by its own word, hasn't them free. Of
