@@ -129,15 +129,9 @@ describe("a start the person asked from a surface a node proved", () => {
 	// word said no surface of such a start, which a machine it was
 	// relayed to read as theirs; one that says the word must not cost
 	// the start its person.
-	it("is theirs from the sprout command, counted here or relayed", () => {
+	it("is theirs from the sprout command where a machine relayed it", () => {
 		const typed = { ...own, surface: "command" };
 
-		expect(personAskedIn(counted(typed))).toEqual({
-			at: AT,
-			words: HASH,
-			from: "this machine",
-			surface: "command",
-		});
 		expect(personAskedIn(started({ ...typed, from: "home" }))).toEqual({
 			at: AT,
 			words: HASH,
@@ -150,6 +144,18 @@ describe("a start the person asked from a surface a node proved", () => {
 		const typed = { ...own, surface: "command" };
 
 		expect(personAskedIn(started(typed))).toBeUndefined();
+	});
+
+	// A node proves the command's word of any process it judges the
+	// person's, where it proves a launcher's of one declared program.
+	// A process that shed a session's marks is judged so and says the
+	// word as easily, so the word makes no start theirs that named no
+	// surface before it: one this machine's own node counted stays
+	// nobody's, as it was.
+	it("is nobody's from the command where this machine's own node counted it", () => {
+		const typed = { ...own, surface: "command" };
+
+		expect(personAskedIn(counted(typed))).toBeUndefined();
 	});
 
 	it("is nobody's from a portal where a machine relayed it and its ask names none", () => {

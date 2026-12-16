@@ -125,12 +125,18 @@ describe("what mesh_groups lists last, of who is behind its session", () => {
 		const { last } = await listed(
 			[],
 			kept({
-				asked: { by: "person", at: AT, words: HASH, surface: "command" },
+				asked: {
+					by: "person",
+					at: AT,
+					words: HASH,
+					from: "home",
+					surface: "command",
+				},
 			}),
 		);
 
 		expect(last).toBe(
-			`Person behind: yes. The node of this machine says they asked this session's start, by the mycelium sprout command.${WORTH}`,
+			`Person behind: yes. The node of home says they asked this session's start, by the mycelium sprout command.${WORTH}`,
 		);
 	});
 
