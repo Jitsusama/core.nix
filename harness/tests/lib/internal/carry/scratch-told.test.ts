@@ -116,7 +116,7 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 			{ scratchLaid: handed.arriving.scratchLaid },
 		);
 		for (const line of said) handed.arriving.say(line);
-		handed.ended(whole);
+		handed.ended(whole, "/home/w/scratch/arrivals/it.json");
 
 		expect(whole, "the arrival ended whole").toBe(true);
 		// The arrival says the size its done file gave, which is the
@@ -128,10 +128,10 @@ describe("what an arrived session is told of the scratch it lacks", () => {
 			),
 		]);
 		expect(heard[0]).toContain(
-			`by its done file, and where it lands later the session's pi lays it as its next run begins".`,
+			`by its done file, and where it lands later 'pi-carry lays' lays it".`,
 		);
 		expect(heard[0]).toContain(
-			"An archive that lands later is laid as a run of this session next begins, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.",
+			`Where the archive lands later, \`pi-carry lays --session ${SESSION}\` lays it, which a pi of this harness asks as a run of this session next begins on this machine, while this arrival's record still names it, and the session is told then; nothing else of it is laid later by itself, and kestrel holds what wasn't laid only while that machine stands.`,
 		);
 	});
 

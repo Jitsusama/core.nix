@@ -176,8 +176,7 @@ describe("when an arrival gives up on the files its done file names", () => {
 			return handover === undefined ? undefined : absentSaid(handover, LOG);
 		};
 
-		const later =
-			"and where it lands later the session's pi lays it as its next run begins";
+		const later = "and where it lands later `pi-carry lays` lays it";
 		expect(said({ [LOG]: 448 * MIB + MIB / 2 })).toBe(
 			`the archive isn't here, 448.5 MiB by its done file, ${later}`,
 		);

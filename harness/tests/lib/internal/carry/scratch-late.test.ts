@@ -4,14 +4,14 @@
  * alone, then starts its session told the size it lacks. A share
  * that is slow brings the archive minutes later, and nothing laid
  * it: the session worked on without its notes and labs, and its
- * arrival's record said for good that its scratch wasn't laid, which
- * keeps the machine it left from being stopped.
+ * arrival's word said for good that its scratch wasn't laid.
  */
 
 import {
 	existsSync,
 	readFileSync,
 	renameSync,
+	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
@@ -27,9 +27,12 @@ import {
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
 import {
+	type Awaited,
 	awaitsArchive,
 	laidLateSaid,
 	layLanded,
+	laysLate,
+	toldLateIn,
 } from "../../../../lib/internal/carry/scratch-late.ts";
 import { arrivals, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
@@ -87,18 +90,28 @@ async function cameOn(record: Partial<ArrivalRecord> = {}) {
 		...(lacking === undefined ? {} : { scratch: lacking }),
 		...record,
 	});
+	const workspaces = dirname(scratch);
 	return {
 		from,
 		scratch,
-		workspaces: dirname(scratch),
+		workspaces,
 		lacking,
 		lands: () => renameSync(held, join(from, ARCHIVE)),
+		/** The archive it awaits, which a case that asks for one is owed. */
+		awaited: (): Awaited => {
+			const awaited = awaitsArchive(workspaces, SESSION, CAME);
+			if (awaited === undefined) throw new Error("nothing is awaited");
+			return awaited;
+		},
+		/** One asking of `pi-carry lays`, on a room or off one. */
+		lays: (room = false) =>
+			laysLate({ workspaces, session: SESSION, now: LANDED, room }),
 	};
 }
 
 /** A scratch whose archive wasn't laid, for `why`, as a record says one. */
-const unlaidFor = (why: string): ScratchLaid => ({
-	stayed: [{ path: ARCHIVE, why, needed: true }],
+const unlaidFor = (why: string, path = ARCHIVE): ScratchLaid => ({
+	stayed: [{ path, why, needed: true }],
 	stayedNeeded: 1,
 	laid: false,
 	files: 0,
@@ -109,11 +122,20 @@ const unlaidFor = (why: string): ScratchLaid => ({
 const recorded = (scratch: string) =>
 	recordRead(scratch, SESSION) as Record<string, unknown>;
 
+/** The done file of the session's carry, written anew as `change` makes it. */
+function doneAnew(
+	from: string,
+	change: (done: Record<string, unknown>) => Record<string, unknown>,
+): void {
+	const file = doneFileOf(from, SESSION);
+	const done = JSON.parse(readFileSync(file, "utf8"));
+	writeFileSync(file, JSON.stringify(change(done)));
+}
+
 describe("a scratch's archive that lands after its arrival came on", () => {
 	it("is awaited by the arrival's record, and laid once it lands, the record written anew", async () => {
-		const one = await cameOn();
-
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
+		const one = await cameOn({ unlaid: "its lead keeps them" });
+		const awaited = one.awaited();
 
 		expect(awaited).toMatchObject({
 			scratch: one.scratch,
@@ -121,7 +143,6 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 			archive: join(one.from, ARCHIVE),
 			bytes: 2560,
 		});
-		if (awaited === undefined) return;
 		expect(
 			layLanded(awaited, SESSION, { now: CAME + 60_000, room: false }),
 			"nothing is laid while it hasn't landed",
@@ -136,26 +157,28 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 		);
 		expect(late?.record).toBe(arrivalRecordOf(one.scratch, SESSION));
 		expect(late?.unsaid).toEqual([]);
-		expect(recorded(one.scratch)).toMatchObject({
+		expect(recorded(one.scratch), "the rest is the arrival's still").toEqual({
 			at: iso(CAME),
 			from: "kestrel",
 			whole: true,
+			said: [],
+			unlaid: "its lead keeps them",
 			scratch: LAID,
 			scratchLate: iso(LANDED),
 		});
 		expect(
-			awaitsArchive(one.workspaces, SESSION, LANDED),
-			"laid, it is awaited no longer",
+			awaitsArchive(one.workspaces, SESSION, LANDED, true),
+			"laid, it is awaited no longer, by a hand either",
 		).toBeUndefined();
 	});
 
-	it("says in the arrival's own words that one landing later is laid", async () => {
+	it("says in the arrival's own words what lays one landing later", async () => {
 		const one = await cameOn();
 
 		expect(one.lacking?.stayed).toEqual([
 			{
 				path: ARCHIVE,
-				why: "the archive isn't here, 2560 bytes by its done file, and where it lands later the session's pi lays it as its next run begins",
+				why: "the archive isn't here, 2560 bytes by its done file, and where it lands later `pi-carry lays` lays it",
 				needed: true,
 			},
 		]);
@@ -163,74 +186,132 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 
 	it("is left where only part of it has landed, by the size its done file gives it", async () => {
 		const one = await cameOn();
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(512));
 
-		expect(awaited).toBeDefined();
-		if (awaited === undefined) return;
-		expect(
-			layLanded(awaited, SESSION, { now: LANDED, room: false }),
-		).toBeUndefined();
+		expect(one.lays()).toBeUndefined();
 		expect(recorded(one.scratch).scratch).toEqual(one.lacking);
 	});
 
-	it("is read once where it doesn't hold up, its record then saying why and nothing awaiting it", async () => {
+	it("is read as soon as it is there where its done file gives it no size, whole or not", async () => {
 		const one = await cameOn();
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
+		doneAnew(one.from, ({ sizes: _sizes, ...done }) => done);
+		writeFileSync(join(one.from, ARCHIVE), "x".repeat(512));
+
+		expect(one.awaited().bytes, "no size to hold it to").toBeUndefined();
+		const did = one.lays();
+
+		expect(did?.did === "read" && did.late.laid.laid, "it was laid").toBe(
+			false,
+		);
+		expect(recorded(one.scratch).scratchTried).toBe(iso(LANDED));
+	});
+
+	it("is not asked for again by a pi where it didn't hold up, its record saying why and when, and never that it was laid", async () => {
+		const one = await cameOn();
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(2560));
 
-		expect(awaited).toBeDefined();
-		if (awaited === undefined) return;
-		const late = layLanded(awaited, SESSION, { now: LANDED, room: false });
+		const late = layLanded(one.awaited(), SESSION, {
+			now: LANDED,
+			room: false,
+		});
 
 		expect(late?.laid.laid, "it wasn't laid").toBe(false);
 		const [archive] = late?.laid.stayed ?? [];
 		expect(archive?.path).toBe(ARCHIVE);
 		expect(archive?.why).not.toContain("the archive isn't here");
-		expect(recorded(one.scratch)).toMatchObject({
+		const record = recorded(one.scratch);
+		expect(record).toMatchObject({
 			scratch: { laid: false, stayed: [archive] },
-			scratchLate: iso(LANDED),
+			scratchTried: iso(LANDED),
 		});
+		expect(
+			record.scratchLate,
+			"a time that goes only with a scratch laid",
+		).toBeUndefined();
 		expect(awaitsArchive(one.workspaces, SESSION, LANDED)).toBeUndefined();
 	});
 
-	it("is said home on a room, as the arrival's own word was, and nowhere off one", async () => {
-		const room = await cameOn();
+	it("is read again by a hand's asking once what kept it is mended, and laid", async () => {
+		const one = await cameOn();
+		writeFileSync(join(one.from, ARCHIVE), "x".repeat(2560));
+		one.lays();
+
+		one.lands();
+		const did = one.lays();
+
+		expect(did?.did === "read" && did.late.laid).toEqual(LAID);
+		const record = recorded(one.scratch);
+		expect(record.scratchLate).toBe(iso(LANDED));
+		expect(
+			record.scratchTried,
+			"the reading before it is said no more",
+		).toBeUndefined();
+	});
+
+	it("is said home on a room, as the arrival's own word was and with when it was laid, and nowhere off one", async () => {
+		const room = await cameOn({ unlaid: "its lead keeps them" });
 		const desk = await cameOn();
 		room.lands();
 		desk.lands();
-		const awaitedBy = (one: { workspaces: string }) => {
-			const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
-			if (awaited === undefined) throw new Error("nothing is awaited");
-			return awaited;
-		};
 
-		layLanded(awaitedBy(room), SESSION, { now: LANDED, room: true });
-		layLanded(awaitedBy(desk), SESSION, { now: LANDED, room: false });
+		layLanded(room.awaited(), SESSION, { now: LANDED, room: true });
+		layLanded(desk.awaited(), SESSION, { now: LANDED, room: false });
 
 		const home = arrivalHomeOf(room.scratch, SESSION);
 		expect(JSON.parse(readFileSync(home, "utf8"))).toEqual({
 			session: SESSION,
 			at: iso(CAME),
 			whole: true,
+			unlaid: "its lead keeps them",
 			scratch: LAID,
+			scratchLate: iso(LANDED),
 		});
+		expect(
+			recorded(room.scratch).scratchOwed,
+			"a word said home is owed no more",
+		).toBeUndefined();
 		expect(
 			existsSync(arrivalHomeOf(desk.scratch, SESSION)),
 			"a word home from a machine that is no room",
 		).toBe(false);
 	});
 
+	it("keeps a word home that failed as owed, and says it home at the next asking", async () => {
+		const one = await cameOn();
+		one.lands();
+		const home = arrivalHomeOf(one.scratch, SESSION);
+		const elsewhere = folder(made, "elsewhere");
+		symlinkSync(elsewhere, dirname(home));
+
+		const late = layLanded(one.awaited(), SESSION, { now: LANDED, room: true });
+
+		expect(late?.laid).toEqual(LAID);
+		expect(late?.unsaid).toHaveLength(1);
+		expect(late?.unsaid[0]).toContain(
+			"The machine it left still reads that the archive wasn't laid",
+		);
+		expect(recorded(one.scratch).scratchOwed, "the word is owed").toBe(true);
+		expect(one.lays(), "off a room nothing is owed a word").toBeUndefined();
+
+		rmSync(dirname(home));
+		const did = one.lays(true);
+
+		expect(did).toEqual({ did: "home", unsaid: [] });
+		expect(JSON.parse(readFileSync(home, "utf8"))).toMatchObject({
+			scratch: LAID,
+			scratchLate: iso(LANDED),
+		});
+		expect(recorded(one.scratch).scratchOwed).toBeUndefined();
+	});
+
 	it("is laid all the same where the record can't be written anew, which is said", async () => {
 		const one = await cameOn();
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
+		const awaited = one.awaited();
 		const records = join(one.scratch, "arrivals");
 		renameSync(records, `${records}-kept`);
 		symlinkSync(`${records}-kept`, records);
 		one.lands();
 
-		expect(awaited).toBeDefined();
-		if (awaited === undefined) return;
 		const late = layLanded(awaited, SESSION, { now: LANDED, room: true });
 
 		expect(late?.laid).toEqual(LAID);
@@ -246,21 +327,51 @@ describe("a scratch's archive that lands after its arrival came on", () => {
 	});
 });
 
+describe("one asking to lay a session's late archive", () => {
+	it("reads the record afresh, so a second asking lays nothing over the first", async () => {
+		const one = await cameOn();
+		one.lands();
+
+		const first = one.lays();
+		const second = one.lays();
+
+		expect(first?.did === "read" && first.late.laid).toEqual(LAID);
+		expect(second, "nothing is awaited by then").toBeUndefined();
+	});
+
+	it("leaves a newer arrival's record as it stands, and lays nothing for the older", async () => {
+		const one = await cameOn();
+		const newer = join(one.workspaces, "QEST-20261216-NEWER1");
+		recordArrival(newer, SESSION, {
+			at: iso(CAME + 60_000),
+			from: "osprey",
+			whole: true,
+			said: [],
+		});
+		one.lands();
+
+		expect(one.lays()).toBeUndefined();
+		expect(recorded(newer)).toEqual({
+			at: iso(CAME + 60_000),
+			from: "osprey",
+			whole: true,
+			said: [],
+		});
+		expect(recorded(one.scratch).scratch).toEqual(one.lacking);
+	});
+});
+
 describe("an arrival's record, read for an archive still to land", () => {
 	it.each([
 		["didn't come whole", { whole: false }],
 		["names no scratch", { scratch: undefined }],
 		[
-			"laid its scratch",
-			{
-				scratch: {
-					laid: true,
-					files: 0,
-					bytes: 0,
-					stayed: [],
-					stayedNeeded: 0,
-				},
-			},
+			"laid its scratch, whatever it says stayed",
+			{ scratch: { ...unlaidFor("the archive isn't here"), laid: true } },
+		],
+		[
+			"lacks another file than its archive",
+			{ scratch: unlaidFor("the archive isn't here", "another.tar") },
 		],
 		[
 			"found its archive no plain file, which waiting doesn't mend",
@@ -274,17 +385,34 @@ describe("an arrival's record, read for an archive still to land", () => {
 		expect(awaitsArchive(one.workspaces, SESSION, CAME)).toBeUndefined();
 	});
 
-	it("awaits nothing where the done file beside it names another session, or no archive", async () => {
+	it("awaits nothing where it holds no lines, which no laying could write anew", async () => {
+		const one = await cameOn();
+		const { said: _said, ...lineless } = recorded(one.scratch);
+		writeFileSync(
+			arrivalRecordOf(one.scratch, SESSION),
+			JSON.stringify(lineless),
+		);
+
+		expect(awaitsArchive(one.workspaces, SESSION, CAME)).toBeUndefined();
+	});
+
+	it("awaits nothing where the done file beside it names another session, another hypha, or no archive", async () => {
 		const one = await cameOn();
 		const file = doneFileOf(one.from, SESSION);
 		const done = JSON.parse(readFileSync(file, "utf8"));
-
-		writeFileSync(file, JSON.stringify({ ...done, session: "another" }));
-		expect(awaitsArchive(one.workspaces, SESSION, CAME)).toBeUndefined();
-
 		const { file: _named, ...unnamed } = done.scratch;
-		writeFileSync(file, JSON.stringify({ ...done, scratch: unnamed }));
-		expect(awaitsArchive(one.workspaces, SESSION, CAME)).toBeUndefined();
+
+		for (const other of [
+			{ ...done, session: "another" },
+			{ ...done, quest: "QEST-20261216-OTHER1" },
+			{ ...done, scratch: unnamed },
+		]) {
+			writeFileSync(file, JSON.stringify(other));
+			expect(
+				awaitsArchive(one.workspaces, SESSION, CAME),
+				JSON.stringify(other),
+			).toBeUndefined();
+		}
 	});
 
 	it("awaits nothing where a newer arrival of the session, under another hypha, lacks nothing", async () => {
@@ -302,39 +430,85 @@ describe("an arrival's record, read for an archive still to land", () => {
 	});
 });
 
-describe("what a session is told of an archive laid late", () => {
-	it("says what was laid, and that its record says so now", async () => {
-		const one = await cameOn();
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
-		one.lands();
-		expect(awaited).toBeDefined();
-		if (awaited === undefined) return;
-		const late = layLanded(awaited, SESSION, { now: LANDED, room: false });
-		expect(late).toBeDefined();
-		if (late === undefined) return;
+describe("what a session is told of an archive read late", () => {
+	/** What it is told by its record as it stands. */
+	const told = (scratch: string) =>
+		laidLateSaid(SESSION, "kestrel", scratch, recorded(scratch));
 
-		expect(laidLateSaid(SESSION, awaited, late)).toBe(
-			`The archive of this session's hypha's scratch landed on this machine after the session started here, and is laid now: 1 file, 4 bytes. What the session kept there and found missing since is in place. Its arrival's record says so now, "${arrivalRecordOf(one.scratch, SESSION)}".`,
-		);
+	it("says what was laid, as its record's word, and the row a hand ends for the machine it left", async () => {
+		const one = await cameOn();
+		one.lands();
+		one.lays();
+
+		expect(told(one.scratch)).toEqual({
+			at: iso(LANDED),
+			said: `A record of this session's arrival on this machine, kept in its hypha's scratch (arrivals/${SESSION}.json), says the archive of that scratch landed after the session started here and was laid at ${iso(LANDED)}: 1 file, 4 bytes. That record is a file a command could have written, so look that what the session kept there is in place before relying on it. Where kestrel was being emptied, the machine that empties it may hold it back still: nothing there reads a late laying yet, so the row of its stayed-needed.tsv that names kestrel, this session and "all of it" or "${ARCHIVE}" is ended by hand, by a row of the same three whose why begins "laid:".`,
+		});
 	});
 
-	it("says what the session still lacks where the archive didn't hold up, and where the rest is", async () => {
+	it("says what the session still lacks where the archive didn't hold up, and what a hand does", async () => {
 		const one = await cameOn();
-		const awaited = awaitsArchive(one.workspaces, SESSION, CAME);
 		writeFileSync(join(one.from, ARCHIVE), "x".repeat(2560));
-		expect(awaited).toBeDefined();
-		if (awaited === undefined) return;
-		const late = layLanded(awaited, SESSION, { now: LANDED, room: false });
-		expect(late).toBeDefined();
-		if (late === undefined) return;
+		one.lays();
 
-		const said = laidLateSaid(SESSION, awaited, late);
+		const said = told(one.scratch)?.said;
 
 		expect(said).toMatch(
-			/^The archive of this session's hypha's scratch landed on this machine after the session started here, and was read now\. This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing\./,
+			/^A record of this session's arrival on this machine, .* says the archive of that scratch landed after the session started here and was read at \S+, and wasn't laid to its end\. That record is a file a command could have written\. This session's carry didn't lay its hypha's scratch whole on this machine, so files it kept there may be missing\./,
 		);
 		expect(said).toContain(
 			"Nothing lays any of it later by itself, and kestrel holds what wasn't laid only while that machine stands.",
 		);
+		expect(said).toMatch(
+			new RegExp(
+				`Once what kept it is mended, \`pi-carry lays --session ${SESSION}\` reads it again; nothing else does\\.$`,
+			),
+		);
+	});
+
+	it("says a word home is still owed, where its record says so", async () => {
+		const one = await cameOn();
+		one.lands();
+		symlinkSync(
+			folder(made, "elsewhere"),
+			dirname(arrivalHomeOf(one.scratch, SESSION)),
+		);
+		one.lays(true);
+
+		expect(told(one.scratch)?.said).toMatch(
+			new RegExp(
+				`The same is still to be said to the machine it left: \`pi-carry lays --session ${SESSION}\` says it again, as the next pi to start this session does\\.$`,
+			),
+		);
+	});
+
+	it("says nothing where its record names no late reading, or a time that is none", async () => {
+		const one = await cameOn();
+
+		expect(told(one.scratch)).toBeUndefined();
+		expect(
+			laidLateSaid(SESSION, "kestrel", one.scratch, {
+				...recorded(one.scratch),
+				scratchLate: "soon",
+			}),
+		).toBeUndefined();
+	});
+
+	it("is known as told by the time each telling in the session's log names", () => {
+		const late = iso(LANDED);
+		const entry = {
+			type: "custom_message",
+			customType: "carry-scratch-laid-late",
+			details: { late },
+		};
+
+		expect([
+			...toldLateIn([
+				entry,
+				{ ...entry, customType: "another" },
+				{ ...entry, type: "custom", details: { late: iso(CAME) } },
+				{ ...entry, details: undefined },
+			]),
+		]).toEqual([late]);
 	});
 });
