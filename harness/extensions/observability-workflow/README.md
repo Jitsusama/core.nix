@@ -120,6 +120,21 @@ from real data rather than by re-parsing CLI args.
   Nothing reads any of the three back in the process, so a
   kept view or a rollover leaves those from before its first
   kept entry in the log, with the turns they time.
+- Has a worker machine count its own finished day of idle
+  cells (`idle-day.ts`). A worker machine runs no daily
+  measure, so the first session there to end a run once a
+  UTC day has closed and settled for ten minutes starts
+  `scripts/idle-cells.ts --sums` for that day, apart from
+  itself, where the day isn't counted yet. The count writes
+  the day as a few sums to `idle-day/<day>.json` in this
+  package's state: numbers, a date, a time and the machine's
+  name, under 2 KB, from where a machine's day is taken home
+  and summed by home's count. A marker beside the file
+  claims a count under way, so sessions ending together
+  start one, and one left by a count that died is taken over
+  after half an hour. A machine where no run ends after a
+  day closed counts it when one next does. At home nothing
+  here runs: the timer counts there.
 - Rolls rows older than the 30-day retention window into
   weekly summaries lazily at session start, so long-term
   trends survive while per-run detail ages out.
