@@ -258,18 +258,36 @@ function standsSaid(letter, said) {
 // while he moves over its answers (Joel, 2026-12-14: "it is also super
 // important if I am given a choice dialog that I have the context needed
 // to handle it in that dialog"): what `led` to it, its lines the head's
-// to break; where its source left that out, that it did (`left`); how it
-// `stands`; and `when`, the time it has waited since with how long ago,
-// which what began says it began. `since` is that time said as the
-// launcher says one (sinceSaid), "" with none.
+// to break, and under it what its session `labelled` apart, each begun
+// on a line of its own so the one it would choose is found at a line's
+// start and not inside fourteen lines run together; which of those
+// lines are `hung`, a wrapped one set in so it doesn't blur into the
+// next; which lines stand `apart`, half a line under the one before,
+// as the choice does under what led to it and the options under the
+// choice (E6N55C, 2026-12-16: "a blank half-line between what led to it
+// and the choice, as the card already parts the context from the
+// question", and of the options' label: "the same half-line above it
+// as the choice has, so the choice stands alone between two breaths");
+// where its source left what led to it out, that it did
+// (`left`); how it `stands`; and `when`, the time it has waited since
+// with how long ago, which what began says it began. `since` is that
+// time said as the launcher says one (sinceSaid), "" with none.
 function headSaid(letter, said, since) {
-    const led = String(letter.led ?? "").replace(BLANKS, " ").trim();
+    const flowed = part => String(part ?? "").replace(BLANKS, " ").trim();
+    const own = flowed(letter.led);
+    const under = (letter.labelled ?? [])
+        .map(part => Object.assign({}, part, { said: flowed(part.said) }))
+        .filter(part => part.said !== "");
+    const lines = (own === "" ? [] : [{ said: own }]).concat(under);
+    const led = lines.map(line => line.said).join("\n");
     const began = letter.began === true && since !== "";
     return {
         led,
         left: led === "" ? leftSaid(letter, said) : "",
         stands: standsSaid(letter, said),
-        when: began ? filled(said.began, { ago: since }) : since
+        when: began ? filled(said.began, { ago: since }) : since,
+        hung: lines.map(line => line.hung === true),
+        apart: lines.map((line, at) => at > 0 && line.apart === true)
     };
 }
 
@@ -284,19 +302,102 @@ function headSays(head) {
 // own sentence makes of the words that end it for one that doesn't.
 const ENDED_TWICE = /([.!?\u2026])\.$/;
 
-// What led to an ask with, under it, the options its session listed and
-// the one it would choose, each a paragraph under the label its session
-// wrote it by (`tells`), a sentence each so the head reads them on in
-// one run. They're `apart` only for an ask that serves no answers to
-// choose among: one that does says them as its rows, where each is his
-// to press.
-function ledWith(led, apart, tells) {
-    const labelled = (words, part) => {
+// What parts one option from the next in the line its session lists
+// them in.
+const PARTED = /;\s+/u;
+
+// The one an ask's session would choose, where he may agree to it at a
+// press: its want lists no answer to choose among, takes his own words
+// and says its `choice` apart (`parts.recommended`). With it the `words`
+// that agree, which go as his own: `yes` with the choice as its session
+// wrote it (E6N55C, 2026-12-16: "it sends «Yes, go with your choice: »
+// and then the session's `recommended` as written"). Null for any other
+// want, one that serves answers among them: its choice is a row there.
+function goesWith(want, yes) {
+    const answers = want?.answers ?? null;
+    const choice = String(want?.parts?.recommended ?? "").trim();
+    const worded = answers !== null && answers.own === true
+        && Array.isArray(answers.choices) && answers.choices.length === 0;
+    return worded && choice !== "" && String(yes ?? "") !== ""
+        ? { choice, words: filled(yes, { part: choice }).replace(ENDED_TWICE, "$1") } : null;
+}
+
+// The one an ask's session would choose and then the options it listed,
+// each under the label its session wrote it by (`tells`) and ended as a
+// sentence, for the letter to say under what led to it: lines, each
+// `said`, whether a wrapped one is `hung` and whether it stands `apart`
+// from the line before. The choice is first, since it's the thing he
+// may just agree to and he reads it before the list (E6N55C,
+// 2026-12-16: "«I'd choose: …» stands FIRST, right under what led to
+// it, then «Options:»"). Options its session parted with "; " each take
+// a line of their own under the label's, hung, begun with a capital and
+// without the semicolon (E6N55C, the same day: "so it reads as a line
+// of the card and not a clause of a sentence"); one alone stays on the
+// label's line, a sentence. They're `given` only for an ask that
+// serves no answers to choose among: one that does says them as its
+// rows, where each is his to press.
+function labelled(given, tells) {
+    const under = (words, part) => {
         const told = String(part ?? "").trim();
         return told === "" ? "" : filled(words, { part: told }).replace(ENDED_TWICE, "$1");
     };
-    return [String(led ?? "").trim(), labelled(tells.options, apart?.options),
-        labelled(tells.chooses, apart?.recommended)].filter(part => part !== "").join("\n\n");
+    const each = String(given?.options ?? "").trim().split(PARTED);
+    const lined = each.length < 2 ? [under(tells.options, each[0])]
+        : [filled(tells.options, { part: "\n" }).split("\n")[0].trim()]
+            .concat(each.map(one => one.charAt(0).toUpperCase() + one.slice(1)));
+    return [{ said: under(tells.chooses, given?.recommended), hung: false, apart: true }]
+        .concat(lined.map((said, at) => ({ said, hung: at > 0, apart: at === 0 })))
+        .filter(line => line.said !== "");
+}
+
+// What led to a letter whole, and under it in a paragraph of their own
+// the lines its session labelled apart, as the drawer of the row saying
+// what it is says them where the head had to cut them.
+function ledWhole(letter) {
+    return [String(letter.led ?? "").trim(),
+        (letter.labelled ?? []).map(line => line.said).join("\n")]
+        .filter(part => part !== "").join("\n\n");
+}
+
+// How a letter's card is laid: how `tall` its room stands under the
+// head's hairline, how many `lines` of what led to it are drawn and how
+// many of its `rows` are on the glass, so he decides with the context in
+// front of him (E6N55C, 2026-12-16: "what led to the question is never
+// cut below three lines, and the question and every answer are on the
+// glass without a scroll for up to four answers"). Room is found in its
+// order: the card grows past the height it opened at, `room.home`, by
+// what is missing, up to the most the screen gives, `room.most` ("the
+// card grows to the tallest the launcher allows on that screen before
+// anything is cut"); then the rows that may stand `below` the fold, the
+// last of them first, give their place up, the card standing at whole
+// rows as a card on a small screen does (Steady.js's tallFor); and only
+// then is what led to it cut, to as many lines as the rows that stay
+// leave it and never under `head.least` of them. On a screen too small
+// even for that its lines stay and a row scrolls, the first never.
+// `rows` are each `{ tall, below }` as they stand in the list, and
+// `head` is `{ lines, more, pad, pitch, least }`: the lines its words
+// take whole, the lines under them, the room over and under them all
+// and a line's pitch (Letter.qml's sized).
+function laid(rows, head, room) {
+    const headed = drawn => (drawn + head.more === 0 ? 0
+        : head.pad + (drawn + head.more) * head.pitch);
+    const upTo = first => rows.slice(0, first).reduce((sum, row) => sum + row.tall, 0);
+    const giving = rows.slice().reverse().findIndex(row => row.below !== true);
+    const kept = giving === -1 ? Math.min(1, rows.length) : rows.length - giving;
+    for (let count = rows.length; count >= kept; count -= 1) {
+        const tall = headed(head.lines) + upTo(count);
+        if (tall <= room.most) {
+            return { tall: count === rows.length ? Math.max(room.home, tall) : tall,
+                lines: head.lines, rows: count };
+        }
+    }
+    const lines = Math.max(Math.min(head.least, head.lines),
+        Math.floor((room.most - upTo(kept) - head.pad) / head.pitch) - head.more);
+    let count = kept;
+    while (count > 1 && headed(lines) + upTo(count) > room.most) {
+        count -= 1;
+    }
+    return { tall: headed(lines) + upTo(count), lines, rows: count };
 }
 
 // What a letter says in place of what led to it, where its source left

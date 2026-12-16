@@ -127,7 +127,7 @@ function counted(): string[] {
  */
 function namingMain(): string[] {
 	const names =
-		/\$\{?(?:main_id|asked_main|main|laying|began_on)\b|main_index |\bmain=|origin\/main|origin main|refs\/heads\/main|archive "\$from"/;
+		/\$\{?(?:main_id|asked_main|main|laying|began_on|MAIN_SHA)\b|main_index |\bmain=|origin\/main|origin main|refs\/heads\/main|archive "\$from"/;
 	const says = /^(?:say|echo|printf|fail|local out=|")/;
 	return readdirSync(SCRIPTS)
 		.filter((name) => name.endsWith(".sh"))

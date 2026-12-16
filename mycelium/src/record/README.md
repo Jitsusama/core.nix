@@ -11,6 +11,12 @@ that file grows no further:
   person and its host's names whatever their case, with the surface
   it was made at and when, read whole or not at all, and replaced
   only by one made later.
+- `as_said.rs`: the words a record keeps as they were said, a
+  session's presence and each field of a message this build names no
+  field for, read by the crate's one reader of a heard word: one
+  that is or holds a map of the one name the JSON library keeps to
+  itself is passed on to no reader, and costs its record that word
+  alone.
 - `bidding.rs`: what a person bids of a post in their name on a
   change, to post, to show them first or to decline, as a node keeps
   it: by its change and its person, with the surface it was made at

@@ -78,7 +78,9 @@ how it stands, as the carry's own record says it, and it stands
 over `gone`. `not-presenting` waits on no minute's look: it is a
 session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
-presents, said 45 seconds after that program was seen running so,
+presents, or one the node before this one left in such a hold that
+has not come back to this one, said 45 seconds after the node that
+says it first saw that program running so,
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
@@ -1067,23 +1069,33 @@ what became of it, where it could only ask again of every hold. A
 record says `held`, the hold's id; `machine`, the machine it
 landed on; `at`, when the start was asked, in milliseconds since
 the epoch, which the record's `heard` says too; `reopens`, the
-session it reopens, where the start said one; and `ended`, how the
-hold ended, once the book keeps that: `after_ms` and `exit` or
+session it reopens, where the start said one; `first_session`, the
+first session the book kept as naming the hold, once it keeps one:
+`session`, its id, `address`, the address its presence goes by, and
+`at`, when the book was told of the naming, in milliseconds since
+the epoch, which is not when the session began; and `ended`, how
+the hold ended, once the book keeps that: `after_ms` and `exit` or
 `signal`, as the start's `ended` says them
-([The Socket](../the-socket.md#the-socket)). It says no folder,
+([The Socket](../the-socket.md#the-socket)). The address is the
+presence's own word and proves nothing. It says no folder,
 program or title a start names, nor the name it was asked under,
-which is its asker's own word. Its live field is `ended`, which a
-record gains once and never loses. A record with no `ended` says
+which is its asker's own word. Its live fields are `ended` and
+`first_session`, each of which a record gains once and never
+loses. A record with no `first_session` says only that the book
+kept none: a session may have named the hold all the same, as one
+does that names a hold whose start kept a session before, or one
+the node holds no address of. A record with no `ended` says
 only that the book keeps none: the hold may stand, a session may
 have named it, whose own end then tells of it, or its end may be
 one the book is told nothing of, as that paragraph says of a start
 relayed to another machine's node. The kind is told as the book
-keeps a start that began a hold, as it keeps how a hold ended, and
-as it lets the newest start of a hold go. It lists what the book
+keeps a start that began a hold, as it keeps the first session
+that named a hold, as it keeps how a hold ended, and as it lets the
+newest start of a hold go. It lists what the book
 holds: the newest 2,048 starts and, beside them, the newest start
 of each hold that lives, 40,960 at the most. A reader that began a
-hold watches its key, `when` its `ended` moves, and is sent
-nothing of the rest.
+hold watches its key, `when` its `first_session` or its `ended`
+moves, and is sent nothing of the rest.
 
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id

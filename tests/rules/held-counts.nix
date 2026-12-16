@@ -504,6 +504,11 @@
 # that would pass it says so to the figure's reviewer. Its day stays 18
 # December. Nothing in the tree brings the figure back that day: its
 # keeper sets it to the day's count by hand, in a change of its own.
+# The same day suppressions rose by 1, to the 672 counted, for the record
+# of open work running the node's command to ask which cells are there,
+# by the store path its unit names to it and with words it wrote: the
+# lint is against running what was typed, which no program that runs
+# another passes, as the necromass gatherer's two lines say of theirs.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -519,12 +524,12 @@
 {
   held = {
     duplicated-lines = 38115;
-    suppressions = 671;
+    suppressions = 672;
     vm-test-lines = 51414;
   };
   setOn = {
     duplicated-lines = "2026-12-18";
-    suppressions = "2026-12-13";
+    suppressions = "2026-12-16";
     vm-test-lines = "2026-12-18";
   };
 }

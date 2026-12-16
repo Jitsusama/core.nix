@@ -31,6 +31,7 @@ const OTHER_SENSE: Record<string, string> = {
 	"browser_go storage": "a page's storage, not a disk",
 	"hypha drive":
 		"once the act that made a quest's priority driving, taken and never offered; not a disk",
+	"hypha lines": "the lines the person typed, not connections between machines",
 };
 
 /** Names waiting on a rename by the harness's owner, each with the rename. */
