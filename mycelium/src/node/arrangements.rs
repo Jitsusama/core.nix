@@ -12,7 +12,15 @@
 //! person and the instant that machine's node wrote, and is told to
 //! no machine; and each arranged here is handed to the node's links
 //! to tell the machines they reach ([`kept_beside`]).
+//!
+//! One more thing makes an arrangement here: the list the machine's
+//! own configuration lays for the node, root's file, read as the
+//! node starts ([`declared`]). It is the person's say as their list
+//! of authors is, laid with no press, so no ask at the socket may
+//! say it was declared, and one a link brought says so only from the
+//! machine that made this one.
 
+mod declared;
 mod heard;
 mod kept;
 
@@ -46,10 +54,13 @@ const ARRANGE: Asks = Asks {
 /// `carries`, with every one made here that it keeps handed to
 /// `links`, the links the node keeps in its own process, as it starts
 /// and each time those change: so each link tells the other end what
-/// the person arranged here, and nothing another machine told.
+/// the person arranged here, and nothing another machine told. What
+/// root's list for the realm declares is kept first, as made here.
 pub(super) fn kept_beside(carries: &Path, realm: &str, links: &link::Asks) -> Arc<Arrangements> {
     let links = links.clone();
-    let kept = Arrangements::beside(carries, realm);
+    let now = jiff::Timestamp::now();
+    let listed = declared::read(&declared::file_of(realm), &[declared::ROOT], now);
+    let kept = Arrangements::beside(carries, realm).declaring(listed, now);
     Arc::new(kept.telling(move |made| links.arrangements_told(made)))
 }
 
@@ -58,7 +69,8 @@ impl<S: Store> Shared<S> {
     /// it, and answers the arrangement as kept. Refused, nothing kept,
     /// where the person's own login doesn't ask it, where the surface
     /// it names isn't proved to ask it, where a field isn't as an
-    /// arrangement holds it, and where the node's file can't take it.
+    /// arrangement holds it or `by` says root's list declared it, and
+    /// where the node's file can't take it.
     pub(super) async fn arrange_asked(&self, asked: Arrange) -> Reply {
         let surface = self.surface_proved(asked.surface.clone(), &ARRANGE).await?;
         let now = jiff::Timestamp::now();
@@ -77,6 +89,13 @@ fn arrangement(
     surface: &str,
     now: jiff::Timestamp,
 ) -> Result<Arrangement, String> {
+    if asked.by == declared::BY {
+        return Err(format!(
+            "{NONE_KEPT}: `by` says `{}`, which only the list root lays for this node \
+             makes; say what the person did to arrange it, as `press`",
+            declared::BY
+        ));
+    }
     let said = serde_json::json!({
         "person": PERSON,
         "host": asked.host,

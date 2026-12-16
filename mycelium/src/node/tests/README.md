@@ -1204,13 +1204,16 @@ areas sharing one would hide one from a reader:
   surface that isn't proved, one that names its surface in no word,
   an agent's, and one whose name, word or path an arrangement can't
   hold are each refused saying why, a path by its place, and nothing
-  is kept; and one the node's file can't take is refused, the
+  is kept; one whose `by` says root's list declared it is refused;
+  and one the node's file can't take is refused, the
   arrangement it held standing. In its `arrange_asked/heard.rs`, an
   arrangement a link's end hands the node: one from its own process
   or the end of its link with the machine that made it is kept with
   the machine that told it where it takes the place of the one
   held, and any other, one in a name that is no machine's and one
-  that reads as no arrangement are each refused saying why.
+  that reads as no arrangement are each refused saying why; one
+  that says root's list declared it is kept from the node's maker
+  alone.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind

@@ -10,10 +10,16 @@
 //! What it is handed is another machine's to write: the name it is
 //! handed in is a machine's or it is refused unsaid, and a refusal
 //! shows no more of why than a line holds.
+//!
+//! One that says root's list declared it is the say of the machine
+//! the person's configuration lays that list on, which makes its
+//! worker machines: so it is kept only from the machine this node's
+//! record says made it, and a node no machine made keeps none.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::super::Shared;
+use super::declared::BY;
 use super::{NONE_KEPT, PERSON};
 use crate::record::arrangement::{Arrangement, FROM_MOST, names_a_machine};
 use crate::record::letters::shown;
@@ -35,8 +41,10 @@ impl<S: Store> Shared<S> {
     /// ([`Self::hands_biddings`]), which the log says once a run;
     /// where what was told reads as no arrangement or names another
     /// person than this node's; and where the node's arrangements
-    /// don't keep it, saying why. Refused first, the name never said
-    /// back, where `from` is no machine's name.
+    /// don't keep it, saying why; and where it says root's list
+    /// declared it and `from` isn't the machine that made this one.
+    /// Refused first, the name never said back, where `from` is no
+    /// machine's name.
     pub(in crate::node) async fn arranged_asked(&self, heard: Arranged) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let Arranged { from, arrangement } = heard;
@@ -68,6 +76,13 @@ impl<S: Store> Shared<S> {
                 "{NONE_KEPT}: what {from:?} told is {:?}'s, and this node keeps its one \
                  person's alone",
                 one.person
+            ));
+        }
+        let maker = (self.shares.as_ref()).and_then(|shares| shares.maker().ok().flatten());
+        if one.by == BY && maker.as_deref() != Some(from.as_str()) {
+            return Err(format!(
+                "{NONE_KEPT}: what {from:?} told says root's list declared it, and this node \
+                 keeps one so declared only from the machine that made it"
             ));
         }
         let held = (self.arrangements).arranged(one, &from, jiff::Timestamp::now());
