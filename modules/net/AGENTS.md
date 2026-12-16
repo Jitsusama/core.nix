@@ -457,9 +457,13 @@ net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
-network with `away` true, `last_on` when its source last saw it, its
-maker and model as its figures and a null `network`, since the network
-holds no entry for one away. `home devices NAME` of one away is refused
+network with `away` true, `last_on` when its source last saw it (an RFC
+3339 time, or null when it never said), its maker and model as its
+figures and a null `network`, since the network holds no entry for one
+away. `home::away` leaves out one a device on the network holds by its
+id, or by the hardware address its id names, in any case, as the home
+page does, and the later of one listed twice; another address the row
+was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -485,17 +489,18 @@ the change at once and puts it back if refused; a key's asks `{ "ask":
 "home", "do": "press", "device", "key" }`. The daemon answers each on a
 thread of its own (`src/home/act.rs`), finding the device in the house
 it serves now: a thermostat set through its pairing as `home devices
-NAME heat 21` does, and a TV's act run as that very line, `home devices
-ID press KEY` or `power on`, through Home's own commands with no
-terminal, so the row does what the command does. One device's acts are
-made one at a time, each on the house as the act before it left it, and
-another device's don't wait on them. A TV's power set takes the step
+NAME heat 21` does, and a TV's key or app act run as that very line,
+`home devices ID press KEY` or `apps open APP`, through Home's own
+commands with no terminal, so the row does what the command does. One
+device's acts are made one at a time, each starting from the house as
+the act before it left it, and another device's don't wait on them. A TV's power set takes the step
 `home devices ID power` takes, which asks the TV now and presses its
 power key only while it says it's on, since the key turns it either way,
 then reads it until it stops saying so, under a turn per TV; what the
 record says decides nothing. The daemon keeps what the step came to
 itself, since the kit's ending holds no answer a command writes, and
-journals its line, so a standby that pressed nothing is told as one. A
+journals its line, `net: home: ID: LINE`, so a standby that pressed
+nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
 hear it at keeps all the round said, its power too, and one that answered nothing is
@@ -571,9 +576,10 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal, as is a failed act's
-whole text, its try line with it, each line opening `net: home:`. A key goes to the TV's first IPv4
-address in the record. They answer `net.pressed/1` (`device`, `key`,
+in the daemon's journal rather than at a terminal, though not marked as
+Home's: only a failed act's whole text is, its try line with it, in one
+write, each line opening `net: home: ID:` with the device's id. A key
+goes to the TV's first IPv4 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
 `apps.txt` net didn't learn either way of), `net.opened/1` and
@@ -591,13 +597,19 @@ and standby presses the key only while the TV's own page, asked now
 and again once where unanswered, gives its hardware address and says
 it's on, never by what the record last said, which is up to a minute
 old. A page saying standby, or none, leaves it with nothing sent;
-another box's page, one giving no power, or being away fails with
-nothing sent. After the key the page is read for up to 10 s until it
-stops saying on, under a lock per TV in `$XDG_RUNTIME_DIR/net/`, so a
-second standby typed at once waits and then finds it gone. A failed
-press offers `power standby` again, never the bare key or a wake. The
-launcher's Standby row still decides from the record and doesn't take
-that lock yet.
+another box's page, one giving no power, a TV eero gives no address,
+being away, or this machine's own network refusing to send the ask
+(down, unreachable, no address to send from) fails with nothing sent.
+After the key the page is read for up to 10 s until it says standby or
+goes unanswered twice running; a page still on, another box, a status
+or one silence at the end fails as try again, since a TV going dark
+may say on for a moment. It all runs under a lock per TV in
+`$XDG_RUNTIME_DIR/net/`, which holds for one machine and one account,
+so a second standby waits for it, saying so, then finds the TV gone; a
+lock held past 55 s fails as another standby still under way, and one
+that can't be had is warned of. The launcher's Standby row runs this
+same line in the daemon, so it takes the lock too. A failed press
+offers `power standby` again, never the bare key or a wake.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

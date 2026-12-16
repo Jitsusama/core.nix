@@ -109,6 +109,9 @@ pub(super) struct Focus {
     /// Whether he is taken to look at the window, which its
     /// terminal having the focus doesn't say by itself.
     look: Look,
+    /// Whether the terminal had the focus as the journal was last
+    /// told where he looks.
+    told: bool,
 }
 
 impl Focus {
@@ -116,12 +119,13 @@ impl Focus {
     /// place of one left in front.
     pub(super) fn taken(now: Instant) -> Self {
         let (has, said, looks) = (true, None, now + STILL);
-        let look = Look::Here;
+        let (look, told) = (Look::Here, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -130,12 +134,13 @@ impl Focus {
     /// opens, and is without the focus still.
     pub(super) fn left(now: Instant) -> Self {
         let (has, said, looks) = (false, None, now + AWAY);
-        let look = Look::Away;
+        let (look, told) = (Look::Away, has);
         Self {
             has,
             said,
             looks,
             look,
+            told,
         }
     }
 
@@ -202,6 +207,14 @@ impl Focus {
         due
     }
 
+    /// Whether the focus has changed hands since the journal was
+    /// last told where he looks, which it is taken as told now.
+    fn moved(&mut self) -> bool {
+        let moved = self.has != self.told;
+        self.told = self.has;
+        moved
+    }
+
     /// What the cell of this join is owed now, where anything:
     /// where the focus is, as it's first seen asking and as the
     /// focus changes. One that doesn't ask is owed nothing, and is
@@ -260,6 +273,21 @@ impl<Out: Write> Window<Out> {
         }
         if let Told::Woke(at) = told {
             self.focus.stood(*at);
+        }
+    }
+
+    /// Has the journal say what the desktop's shell is told of
+    /// where he looks, where that `changed`, so a bell rung for a
+    /// cell can be judged by what the shell had been told by then.
+    /// The keys coming to the terminal or leaving it are said too,
+    /// though nothing told changes by them: a focus gained is his
+    /// look only once it has stood, and one that passed on sooner
+    /// is then told from none that came.
+    pub(super) fn journals_his_look(&mut self, changed: bool) {
+        let moved = self.focus.moved();
+        if changed || moved {
+            let (looks, keys) = (self.shows.looked(), self.focus.has);
+            self.journal.looked(&self.cell, looks, keys);
         }
     }
 
@@ -365,6 +393,29 @@ mod tests {
         focus.reached(key + second);
         assert!(!focus.has, "a key gave the focus");
         assert_eq!(focus.looks(), key + second + STILL, "a key with it lost");
+    }
+
+    #[test]
+    fn the_journal_is_owed_the_keys_only_as_they_change_hands_from_where_a_window_began() {
+        let now = Instant::now();
+        // A window begins with the keys where its terminal is taken
+        // to have them, and owes the journal nothing of that.
+        let mut front = Focus::taken(now);
+        assert!(
+            !front.moved(),
+            "a window in front owed the keys it began with"
+        );
+        let mut left = Focus::left(now);
+        assert!(
+            !left.moved(),
+            "a window left owed the keys it began without"
+        );
+        left.heard(true, now);
+        assert!(left.moved(), "the keys coming weren't owed");
+        assert!(!left.moved(), "the keys coming were owed twice");
+        left.heard(false, now);
+        assert!(left.moved(), "the keys going weren't owed");
+        assert!(!left.moved(), "the keys going were owed twice");
     }
 
     #[test]

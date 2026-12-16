@@ -3905,13 +3905,25 @@ Provider {
     // It has no Deal With It, Talk or Go To, each needing a session to
     // reach. The row leaves as the daemon keeps his answer, and is kept
     // while its record reads the same.
+    //
+    // The daemon holds his answer in memory alone, so one it held when it
+    // stopped is gone, and the ask stands again. A press that came to
+    // nothing with not a word is the silent loss he won't have, so the
+    // record then carries when he gave it (`answeredAt`, wants/kept.rs)
+    // and the row says so at its side in place of its session's state,
+    // which its drawer still says: when he answered, that it was lost
+    // before its session got it, and to answer again (VV0WMB's ruling,
+    // 2026-12-16). The moment is said as For You says every moment, so it
+    // is kept by what that reads as, a day turning making it anew.
     function unheardRow(record) {
         const address = String(record.address).toUpperCase();
-        return keptAlike(unheardKept, address, [JSON.stringify(record)],
-            () => madeUnheardRow(record, address));
+        const before = Number.isFinite(record.answeredAt)
+            ? forYouSaid(Date.now()).clock(record.answeredAt) : "";
+        return keptAlike(unheardKept, address, [JSON.stringify(record), before],
+            () => madeUnheardRow(record, address, before));
     }
     readonly property var unheardKept: keeper()
-    function madeUnheardRow(record, address) {
+    function madeUnheardRow(record, address, before) {
         const key = `on:waiting:want:${address}`;
         const said = Words.of("on:waiting").said ?? {};
         const title = String(record.title || address);
@@ -3919,6 +3931,7 @@ Provider {
         const known = String(record.known ?? "");
         const answers = record.answers ?? null;
         const whole = TalkAnswers.whole(record);
+        const lost = words => before === "" ? "" : filledIn(words ?? "", { clock: before });
         // The foot says what the daemon did with his answer: kept, its own
         // refusal, or that it wasn't there to hear, which keeps nothing.
         const heard = label => reply => {
@@ -3958,7 +3971,7 @@ Provider {
             glyph: Words.glyph("verb:on:waiting:answer"),
             hue: "muted",
             forYou: { kind: "agent", source: "sessions" },
-            side: said.sessionUnheard ?? "",
+            side: lost(said.answerLost) || (said.sessionUnheard ?? ""),
             note: asked,
             operands: () => [putOffWant(address, key, known)],
             drawer: () => ({
@@ -3970,7 +3983,9 @@ Provider {
                             `on:waiting:${one.recommended ? "recommended" : "choice"}`),
                         value: one.description ? `${one.label} \u00b7 ${one.description}`
                             : one.label
-                    })), [fact("session", said.sessionUnheard ?? "")])
+                    })), before === "" ? [] : [fact("answeredBefore",
+                        lost(said.answerLostWhole))],
+                    [fact("session", said.sessionUnheard ?? "")])
             }),
             returns: null,
             verb: "more",

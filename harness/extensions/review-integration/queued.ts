@@ -33,6 +33,7 @@ import type {
 } from "../../lib/core/review/index.ts";
 import { stateDir } from "../../lib/internal/paths.ts";
 import { areasOf } from "../../lib/internal/session/changed-areas.ts";
+import { undoOf } from "../../lib/internal/session/landing-undo.ts";
 import { sayClosed, sayLanded } from "../../lib/internal/session/landings.ts";
 import {
 	isSaidNoticeKind,
@@ -98,6 +99,8 @@ export interface Queued {
 	readonly person?: string;
 	/** Which of their kinds of notice its landing is, when the merge said. */
 	readonly noticeKind?: SaidNoticeKind;
+	/** What undoes it, where the merge said a revert is not the whole of it. */
+	readonly undo?: string;
 }
 
 /**
@@ -148,10 +151,10 @@ function keep(list: readonly Queued[]): void {
 /** Note a change sent to a queue, so it is said landed once it merges. */
 export function noteQueued(
 	change: ChangeRef,
-	carried: Pick<Queued, "person" | "noticeKind"> = {},
+	carried: Pick<Queued, "person" | "noticeKind" | "undo"> = {},
 	now: number = Date.now(),
 ): void {
-	const { person, noticeKind } = carried;
+	const { person, noticeKind, undo } = carried;
 	const others = queuedHere().filter(
 		(one) => one.change.label !== change.label,
 	);
@@ -162,6 +165,7 @@ export function noteQueued(
 			since: new Date(now).toISOString(),
 			...(person ? { person } : {}),
 			...(noticeKind ? { noticeKind } : {}),
+			...(undo ? { undo } : {}),
 		},
 	]);
 }
@@ -200,6 +204,12 @@ export async function settleQueued(
 				...(isSaidNoticeKind(one.noticeKind)
 					? { noticeKind: one.noticeKind }
 					: {}),
+				// Told when the queue lands it, which is when there is a
+				// commit to undo: how the queue made it isn't read, so the
+				// line is in words unless the merge gave its own.
+				undo:
+					(typeof one.undo === "string" && one.undo.trim()) ||
+					undoOf({ commit: seen.mergeCommit, onto: seen.base }),
 				...(seen.mergeCommit ? { commit: seen.mergeCommit } : {}),
 				...(seen.base ? { onto: seen.base } : {}),
 				areas: areasOf(seen.files ?? []),

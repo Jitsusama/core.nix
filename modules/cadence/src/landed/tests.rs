@@ -472,12 +472,14 @@ fn what_the_machine_didnt_read_is_said_above_the_rows_it_changes_the_reading_of(
              given by 2 of the looks, the first of those the look b?b of GATE01; a record \
              and no name, given by 1 of the looks, the look d of GATE01. An opener the \
              harness's source writes is cadence's to learn, and a file that gives any \
-             other names the session to ask whether it wrote it\n\nnone of"
+             other names the session to ask whether it wrote it. For each look it passes \
+             over when it is run, cadence landed --format json gives the id, the session \
+             and the opener as the file holds them\n\nnone of"
         ),
         "the looks passed over weren't said above the rows, after what didn't read, \
          with how many, each opener their files give, the most given first, with \
          how many give it and the first of those by its id and its session, each \
-         as one short word, and what to do of them: {said}"
+         as one short word, what to do of them and where each look is given: {said}"
     );
     let json = Answer::of(&landed, &read, NOON).json();
     assert_eq!(

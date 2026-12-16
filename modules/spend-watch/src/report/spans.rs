@@ -66,12 +66,15 @@ pub fn spans_by_session(picture: &Picture) -> BTreeMap<String, Spans> {
 
 /// What each quest that spent a cent or more this month, or in the
 /// last seven days, spent over each span, by its whole id: the sum of
-/// what each session spent while it had that quest loaded, a run's
-/// agents with the session that started them, whatever the sessions'
-/// ids. It is the quest's own spend, none of a quest under it. Spend
-/// on no quest is no quest's: a session is on the quest its log last
-/// named, and until it names one on the quest whose workspace it
-/// began in, or on none.
+/// what each session spent while on that quest, with the runs it
+/// started then, whatever the sessions' ids or machines. It is the
+/// quest's own spend, none of a quest under it. Spend on no quest is
+/// no quest's: a turn is on the quest its log last named, and until it
+/// names one on the quest whose workspace it began in, or on none. A
+/// run's agent is on the quest its own log names, else on its
+/// session's, as `its_quest` says, by the clock hour: a session that
+/// changed quests inside the hour it started a run in can have the run
+/// on the one it had left.
 pub fn spans_by_quest(picture: &Picture) -> BTreeMap<String, Spans> {
     spans_by(picture, its_quest)
 }

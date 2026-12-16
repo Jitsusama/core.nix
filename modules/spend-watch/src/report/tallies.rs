@@ -68,11 +68,15 @@ pub(super) fn its_session(piece: &Piece) -> Option<&str> {
     (!session.is_empty() && session != "elsewhere").then_some(session)
 }
 
-/// The quest a piece's session had loaded when it spent it: none for
-/// spend on no quest, or under an id a log said as empty, which is no
-/// quest's.
+/// The quest a piece is on: the one its log named last before it, and
+/// for a run's agent whose log names none, or a session's bill in an
+/// hour it has no turn in, the one its session spent most on in the
+/// last hour it spent in. None for spend on no quest, or under an id a
+/// log said as empty, which is no quest's, and none for a session
+/// called elsewhere, which no family counts either.
 pub(super) fn its_quest(piece: &Piece) -> Option<&str> {
-    piece.quest.as_deref().filter(|quest| !quest.is_empty())
+    let quest = piece.quest.as_deref()?;
+    (!quest.is_empty() && piece.session != crate::config::ELSEWHERE).then_some(quest)
 }
 
 /// The spend over `pieces` of each one `by` names, each piece counted
@@ -88,9 +92,15 @@ pub(super) fn spent_by<'a>(
             continue;
         };
         let counted = piece.dollars * part;
-        let entry = spent.entry(whose.to_owned()).or_insert((0.0, false));
-        entry.0 += counted;
-        entry.1 |= piece.source.estimated() && counted > 0.005;
+        let estimated = piece.source.estimated() && counted > 0.005;
+        // A month's pieces are many and those they name few, so a name
+        // is copied once, not for each piece.
+        if let Some(entry) = spent.get_mut(whose) {
+            entry.0 += counted;
+            entry.1 |= estimated;
+        } else {
+            spent.insert(whose.to_owned(), (counted, estimated));
+        }
     }
     spent
 }

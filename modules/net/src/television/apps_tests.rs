@@ -11,6 +11,7 @@ use terminal_kit::layout::{self, Room};
 use terminal_kit::{Exit, Pen};
 
 use super::super::tests::device;
+use super::super::unanswered;
 use super::*;
 use crate::sources::samsung::tests as tv;
 

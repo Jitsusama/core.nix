@@ -670,14 +670,14 @@ def test_a_meeting_coming_wants_joel_and_is_said_at_its_reminder_and_as_it_start
         # A minute and a half on: said at its reminder, a minute before,
         # once the shell's minute passes it, and as it starts its notice,
         # still open, says so in place, with no card drawn; the puppy
-        # comes up beside the cat for it, since nothing else says the start,
-        # told by the pose it stands on duty in, which no visit at play has.
+        # holds a letter out beside the cat for it, since nothing else says
+        # the start, told by her report's word that it offers one.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
         two = dt.timedelta(minutes=2)
         with desktop.told("arrives Design Review", timeout=two):
             desktop.as_account("systemctl --user restart google.service")
         with desktop.told("rewords Design Review", timeout=two):
-            desktop.reported("sits cat ", lambda sat: "puppyWaiting" in sat, desktop.mark(), two)
+            desktop.reported("sits cat ", lambda sat: '"offers":true' in sat, desktop.mark(), two)
         # One notice, unread, so what's kept of it says the start, and
         # nothing the reminder.
         machine.wait_until_succeeds(
