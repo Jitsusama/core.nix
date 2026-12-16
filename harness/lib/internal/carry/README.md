@@ -20,7 +20,9 @@ how a carry that went says what it left,
 `stays-unsaid.ts`, `stays-scratch.ts` for what of its quest's
 scratch folder stays, `scratch-goes.ts`, `scratch-packed.ts` and
 `scratch-tar.ts` for the archive a carry takes of that folder,
-`above-left.ts`,
+`above-left.ts`, `above-realm.ts` for whether the README of a hypha
+above the carried one names the node's realm, asked before it leaves
+a machine nothing made,
 `set-aside.ts`,
 `second-name.ts`,
 `closed-here.ts` for whether a carry closed a session on this
