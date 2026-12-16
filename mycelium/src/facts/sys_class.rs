@@ -192,7 +192,9 @@ fn drivers(class: &Path, prefix: &str, kind: AcceleratorKind) -> (Vec<Accelerato
 #[cfg(test)]
 mod tests {
     use std::fs;
+    use std::io::Write;
     use std::path::Path;
+    use std::sync::{Arc, mpsc};
     use std::time::Duration;
 
     use super::{KEPT, accelerators_by, supplies_by, up};
@@ -202,6 +204,11 @@ mod tests {
 
     /// The least a clock tells apart, for an ask just inside a span.
     const SHORT: Duration = Duration::from_nanos(1);
+
+    /// How long a case waits for a reading on another thread to
+    /// come to the file that holds it: half a minute, so a busy
+    /// machine reds no case.
+    const HELD: Duration = Duration::from_secs(30);
 
     /// A supply's folder `name` under `supplies`, each of `files`
     /// saying its text. A file that stood is written over.
@@ -638,6 +645,60 @@ mod tests {
             own(Duration::ZERO),
             Some((2, Some(70))),
             "a measure at the same instant reads again, since a supply of no kind kept nothing"
+        );
+    }
+
+    // A supply whose files go while its kind is read is not kept as
+    // one that says its kind and nothing else. Here the battery's
+    // kind is a pipe, which holds whoever reads it until the case
+    // writes, and its charge and its scope are taken away while the
+    // reading is held there, as a supply that goes takes them. A
+    // reading that asks the kind before the rest finds a battery
+    // and none of its files, each not there and so no fault, and
+    // keeps a battery of no charge for the span.
+    #[test]
+    fn a_supply_whose_files_go_while_its_kind_is_read_is_not_kept_short_of_them() {
+        let sys = tempfile::tempdir().expect("a folder");
+        let files = [("scope", "System"), ("capacity", "80")];
+        supply(sys.path(), "BAT0", &files);
+        let kind = sys.path().join("BAT0/type");
+        let made = std::process::Command::new("mkfifo").arg(&kind).status();
+        let made = made.expect("mkfifo runs");
+        assert!(made.success(), "a pipe is laid at {}", kind.display());
+        let kept = Arc::new(KeptFor::new(KEPT));
+        let said = {
+            let (kept, supplies) = (Arc::clone(&kept), sys.path().to_owned());
+            move || charge(supplies_by(&kept, &supplies, || Duration::ZERO))
+        };
+        let reading = std::thread::spawn(said.clone());
+        // The pipe opens to write only once the reading has opened
+        // it to read, which is the reading held at the kind.
+        let (opens, opened) = mpsc::channel();
+        let pipe = kind.clone();
+        std::thread::spawn(move || {
+            drop(opens.send(fs::OpenOptions::new().write(true).open(pipe)));
+        });
+        let pipe = opened.recv_timeout(HELD);
+        let mut pipe = pipe
+            .expect("the reading asks the supply's kind")
+            .expect("the pipe opens to write");
+        for file in ["capacity", "scope"] {
+            fs::remove_file(sys.path().join("BAT0").join(file)).expect("a file goes");
+        }
+        pipe.write_all(b"Battery\n").expect("the kind is said");
+        drop(pipe);
+        assert_eq!(
+            reading.join().expect("the reading ends"),
+            Some(80),
+            "a battery whose charge went while its kind was read is said with the charge read \
+             before it went, never as a battery of no charge"
+        );
+        fs::remove_file(&kind).expect("the pipe is taken away");
+        battery(sys.path(), "70");
+        assert_eq!(
+            said(),
+            Some(80),
+            "and what is kept for the span is that whole reading, not a battery short of its files"
         );
     }
 
