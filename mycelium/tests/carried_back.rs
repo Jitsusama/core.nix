@@ -68,10 +68,27 @@ fn node_holding(
 }
 
 /// `mycelium carry` of the quest on skiff with `args`, its folders
-/// under `home` and its node's socket `socket`, told of no hold and no
-/// worker socket: what it ended as and each line it printed.
+/// under `home` and its node's socket `socket`, told of no hold, no
+/// worker socket and no session that runs it: what it ended as and
+/// each line it printed.
 fn carry(home: &Path, socket: &Path, args: &[&str]) -> (Output, Vec<Value>) {
-    let ran = Command::new(env!("CARGO_BIN_EXE_mycelium"))
+    carry_run_by(None, home, socket, args)
+}
+
+/// As [`carry`], run by the session `session` where one is named, as
+/// its own pi names it to what it runs.
+fn carry_run_by(
+    session: Option<&str>,
+    home: &Path,
+    socket: &Path,
+    args: &[&str],
+) -> (Output, Vec<Value>) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_mycelium"));
+    command.env_remove("PI_SESSION_ID");
+    if let Some(session) = session {
+        command.env("PI_SESSION_ID", session);
+    }
+    let ran = command
         .args(["--realm", "work", "--socket"])
         .arg(socket)
         .args(["carry", QUEST, "--machine", "skiff"])
@@ -84,7 +101,6 @@ fn carry(home: &Path, socket: &Path, args: &[&str]) -> (Output, Vec<Value>) {
         .env_remove("MYCELIUM_WORKER_SOCKET")
         .env_remove("MYCELIUM_REALM")
         .env_remove("MYCELIUM_HELD")
-        .env_remove("PI_SESSION_ID")
         .stdin(Stdio::null())
         .output()
         .expect("mycelium runs");
@@ -256,6 +272,50 @@ fn a_carry_with_a_reason_of_a_quest_on_another_machine_asks_its_node_with_the_re
             json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "wren", "why": why}),
         ],
         "its node is asked the carry with its reason, once"
+    );
+    assert_eq!(
+        printed.last(),
+        Some(
+            &json!({"step": "handed", "state": "done", "machine": "wren",
+                     "handed": ["HARBOR"]})
+        ),
+        "and what the node answered is its last line: {printed:?}"
+    );
+}
+
+/// The quest's one session, standing on skiff, where the command is
+/// typed, as the wire writes one.
+const ON_SKIFF: &str = concat!(
+    r#"{"id":"s-harbour","address":"HARBOR","machine":"skiff","groups":[],"#,
+    r#""state":"busy","quest":"QEST-20261115-HARBOR","at":"2026-12-09T21:00:00Z"}"#,
+);
+
+// A machine declares the one unit its sessions leave by, and its
+// node carries a quest's sessions off it at that unit's asking. The
+// command asked its node only of a quest on another machine: typed
+// by that unit of a quest whose sessions stand where it runs, it ran
+// an orchestrator's steps itself, its steer came from no session,
+// and no program moved a session off the machine it ran on.
+#[test]
+fn a_carry_with_a_reason_that_no_session_asks_of_a_quest_here_asks_its_node_with_the_reason() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(
+        &socket,
+        r#"{"id":1,"carried":{"step":"handed","state":"done","machine":"wren","handed":["HARBOR"]}}"#,
+        ON_SKIFF,
+    );
+    let why = "skiff's sessions leave for the cloud";
+    let (ran, printed) = carry(home.path(), &socket, &["--to", "wren", "--why", why]);
+    let said = String::from_utf8_lossy(&ran.stderr);
+    assert!(ran.status.success(), "the node carried it: {said}");
+    assert_eq!(
+        carries_asked(&heard),
+        [
+            json!({"id": 0, "ask": "hello"}),
+            json!({"id": 1, "ask": "carry", "quest": QUEST, "to": "wren", "why": why}),
+        ],
+        "its node is asked the carry with its reason, once, and judges who asks"
     );
     assert_eq!(
         printed.last(),
