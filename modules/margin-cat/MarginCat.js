@@ -305,6 +305,23 @@ function held(hand, at) {
         y: Math.min(Math.max(y, 0), at.height - at.tall) };
 }
 
+// How long her glance at her puppy lasts at least, in ms: its hail as it comes to her is a
+// fifth of a second, which alone would be a flicker of her eyes.
+const GLANCES = 900;
+
+// The drawing she glances at her puppy in as it hails her from the ledge on `side` of her (1
+// her right, -1 her left), by the theme's name: her eyes its way, sat as she is. "" where it
+// doesn't hail her, the ledge is on neither side, or she isn't `sat` at rest and watched
+// (Joel, 2026-12-16: "the puppy needs more attention on the quality of its animations and
+// natural flow of what it does"; come to her and looked at by nobody, it was alone in its
+// scene).
+function glances(hails, side, sat) {
+    if (!hails || !sat || side === 0) {
+        return "";
+    }
+    return side > 0 ? "lookingOver" : "lookingAbout";
+}
+
 // The pose Joel's hand gives it, by the theme's name: scruffed while it's `holding`, and falling
 // once it's `dropping` from his hand until its walk has `stepped`, the drop's first step being a
 // fall's, so no frame between shows it sitting in the air (the GPU rig, 2026-11-16); null

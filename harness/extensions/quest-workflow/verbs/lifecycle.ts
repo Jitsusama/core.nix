@@ -80,6 +80,7 @@ import { livePeers, peersSaid } from "../peers.ts";
 import { startedWith, trackSession } from "../session-registry.ts";
 import { splitAtBirth } from "../sessions/split-at-birth.ts";
 import { budgetAtBirth } from "./budget.ts";
+import { STATE_IT_FIRST } from "./mission.ts";
 import { askerAtBirth } from "./seal-asked.ts";
 
 /**
@@ -397,7 +398,7 @@ export async function create(
 	// A tab that starts with `create` is on the quest exactly as one that
 	// loads it is; leaving it unrecorded is how restore lost such tabs.
 	moveSessionOnto(state, ctx, { questId: null, questDir: null });
-	return ok(made, details);
+	return ok(`${made}. ${STATE_IT_FIRST}`, details);
 }
 
 /**
