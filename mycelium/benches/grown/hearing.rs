@@ -80,6 +80,45 @@ struct Tally {
     /// Changes of a session told to watches once open, and their bytes.
     sessions: AtomicU64,
     session_bytes: AtomicU64,
+    /// Feeds of sessions that read their first state whole, and those
+    /// that ended or never opened.
+    fed: AtomicUsize,
+    feeds_ended: AtomicUsize,
+    /// The bytes of every feed's first state, and of what each was
+    /// sent once open.
+    feed_first_bytes: AtomicU64,
+    feed_bytes: AtomicU64,
+}
+
+/// A watch's lines, read a chunk at a time: what is kept of the line
+/// being read, and how long it is so far.
+#[derive(Default)]
+struct Lines {
+    kept: Vec<u8>,
+    bytes: u64,
+}
+
+impl Lines {
+    /// Takes `chunk` as it was read and gives `each` every line it
+    /// ends, as far as one is kept, with its whole length. Says false
+    /// once `each` does, and reads no further.
+    fn take(&mut self, chunk: &[u8], mut each: impl FnMut(&[u8], u64) -> bool) -> bool {
+        let mut rest = chunk;
+        while let Some(end) = rest.iter().position(|&byte| byte == b'\n') {
+            keep(&mut self.kept, &rest[..end]);
+            self.bytes += long(end);
+            let more = each(&self.kept, self.bytes);
+            self.kept.clear();
+            self.bytes = 0;
+            if !more {
+                return false;
+            }
+            rest = &rest[end + 1..];
+        }
+        keep(&mut self.kept, rest);
+        self.bytes += long(rest.len());
+        true
+    }
 }
 
 /// Every cell's watch, held until this drops.
@@ -93,6 +132,8 @@ pub struct Hearing {
     took: Mutex<Vec<(u32, f64)>>,
     /// Whether every watch is sent every message.
     all: bool,
+    /// How many cells keep a feed of sessions beside their watch.
+    feeds: usize,
 }
 
 impl Hearing {
@@ -100,7 +141,16 @@ impl Hearing {
     /// asked, read on `readers` threads, each message's time counted
     /// from `start`, and a watch of the sessions on the person's node
     /// at `socket`, for how long a presence takes to be told there.
-    pub fn begun(socket: &Path, realm: &Realm, readers: usize, start: Instant) -> io::Result<Self> {
+    /// Where `hosted`, each cell on a person's machine keeps a feed of
+    /// sessions too.
+    pub fn begun(
+        socket: &Path,
+        realm: &Realm,
+        readers: usize,
+        hosted: bool,
+        start: Instant,
+    ) -> io::Result<Self> {
+        let feed = realm.feed().filter(|_| hosted);
         let tally = Arc::new(Tally::default());
         let (heard, hearing) = mpsc::channel();
         let mut running = Vec::new();
@@ -112,6 +162,7 @@ impl Hearing {
                     (socket, asked, needles(realm, n))
                 })
                 .collect();
+            let feed = feed.clone();
             let runtime = tokio::runtime::Builder::new_current_thread()
                 .enable_all()
                 .build()?;
@@ -123,6 +174,14 @@ impl Hearing {
                     runtime.block_on(async {
                         let gate = Arc::new(Semaphore::new(OPENED_AT_ONCE));
                         for (socket, asked, needles) in cells {
+                            if let Some((socket, asked)) = feed.clone() {
+                                tokio::spawn(fed(
+                                    socket,
+                                    asked,
+                                    Arc::clone(&tally),
+                                    Arc::clone(&gate),
+                                ));
+                            }
                             tokio::spawn(watched(
                                 socket,
                                 asked,
@@ -151,6 +210,7 @@ impl Hearing {
             begun: Instant::now(),
             took: Mutex::default(),
             all: realm.hears_all(),
+            feeds: feed.map_or(0, |_| realm.len()),
         })
     }
 
@@ -159,7 +219,9 @@ impl Hearing {
     pub fn opened(&self, cells: usize) -> io::Result<Vec<Measure>> {
         loop {
             let opened = self.tally.opened.load(Ordering::Relaxed);
-            if opened + self.tally.ended.load(Ordering::Relaxed) >= cells {
+            let fed = self.tally.fed.load(Ordering::Relaxed)
+                + self.tally.feeds_ended.load(Ordering::Relaxed);
+            if opened + self.tally.ended.load(Ordering::Relaxed) >= cells && fed >= self.feeds {
                 break;
             }
             if self.begun.elapsed() > OPEN_WITHIN {
@@ -220,6 +282,49 @@ impl Hearing {
                 .map(|post| u64::from(post.hearers))
                 .sum()
         }
+    }
+
+    /// What the cells' feeds of sessions were sent, as measures: none
+    /// where no cell keeps one.
+    pub fn feeds(&self) -> Vec<Measure> {
+        if self.feeds == 0 {
+            return Vec::new();
+        }
+        let fed = self.tally.fed.load(Ordering::Relaxed);
+        vec![
+            Measure::said(
+                "presence",
+                "feeds of sessions that never opened",
+                to_f64(self.feeds.saturating_sub(fed)),
+                "",
+            )
+            .within(
+                0.0,
+                "a session with no feed reads the presence folder itself",
+            ),
+            Measure::said(
+                "presence",
+                "first states sent, every feed of sessions",
+                mb(self.tally.feed_first_bytes.load(Ordering::Relaxed)),
+                "MB",
+            ),
+            Measure::said(
+                "presence",
+                "changes told to every feed of sessions",
+                mb(self.tally.feed_bytes.load(Ordering::Relaxed)),
+                "MB",
+            ),
+            Measure::said(
+                "presence",
+                "feeds of sessions the node ended",
+                to_f64(self.tally.feeds_ended.load(Ordering::Relaxed)),
+                "",
+            )
+            .within(
+                0.0,
+                "a session whose feed ends reads the presence folder until it asks again",
+            ),
+        ]
     }
 
     /// Says that `session`'s presence is being written anew now,
@@ -427,23 +532,18 @@ async fn watched(
         return;
     };
     let mut buffer = vec![0_u8; 1 << 16];
-    let mut kept: Vec<u8> = Vec::new();
-    let mut bytes = 0_u64;
+    let mut lines = Lines::default();
     let mut open = false;
     loop {
         let read = match stream.read(&mut buffer).await {
             Ok(read) if read > 0 => read,
             _ => break,
         };
-        let mut rest = &buffer[..read];
-        while let Some(end) = rest.iter().position(|&byte| byte == b'\n') {
-            keep(&mut kept, &rest[..end]);
-            bytes += long(end);
+        let more = lines.take(&buffer[..read], |kept, bytes| {
             if open {
-                heard_in(&kept, bytes, &needles, &tally, &heard, start);
+                heard_in(kept, bytes, &needles, &tally, &heard, start);
             } else if kept.starts_with(b"{\"Err\"") {
-                tally.ended.fetch_add(1, Ordering::Relaxed);
-                return;
+                return false;
             } else {
                 tally.first_bytes.fetch_add(bytes, Ordering::Relaxed);
                 tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
@@ -454,14 +554,55 @@ async fn watched(
                     turn.take();
                 }
             }
-            kept.clear();
-            bytes = 0;
-            rest = &rest[end + 1..];
+            true
+        });
+        if !more {
+            break;
         }
-        keep(&mut kept, rest);
-        bytes += long(rest.len());
     }
     tally.ended.fetch_add(1, Ordering::Relaxed);
+}
+
+/// One cell's feed of sessions, read until the node hangs up: every
+/// session whole as it opens, then each one as it changes, as a
+/// conversation a host holds on a person's machine keeps beside its
+/// watch (harness/lib/mesh/node-watch.ts).
+async fn fed(socket: PathBuf, asked: String, tally: Arc<Tally>, gate: Arc<Semaphore>) {
+    let mut turn = gate.acquire_owned().await.ok();
+    let opened = async {
+        let mut stream = UnixStream::connect(&socket).await?;
+        stream.write_all(format!("{asked}\n").as_bytes()).await?;
+        io::Result::Ok(stream)
+    };
+    let Ok(mut stream) = opened.await else {
+        tally.feeds_ended.fetch_add(1, Ordering::Relaxed);
+        return;
+    };
+    let mut buffer = vec![0_u8; 1 << 16];
+    let mut lines = Lines::default();
+    let mut open = false;
+    loop {
+        let read = match stream.read(&mut buffer).await {
+            Ok(read) if read > 0 => read,
+            _ => break,
+        };
+        let more = lines.take(&buffer[..read], |kept, bytes| {
+            if open {
+                tally.feed_bytes.fetch_add(bytes, Ordering::Relaxed);
+            } else if kept.starts_with(b"{\"SessionsChanged\"") {
+                open = true;
+                tally.fed.fetch_add(1, Ordering::Relaxed);
+                tally.feed_first_bytes.fetch_add(bytes, Ordering::Relaxed);
+                tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
+                turn.take();
+            }
+            !kept.starts_with(b"{\"Err\"")
+        });
+        if !more {
+            break;
+        }
+    }
+    tally.feeds_ended.fetch_add(1, Ordering::Relaxed);
 }
 
 /// How many bytes `count` is, as the tally counts them.

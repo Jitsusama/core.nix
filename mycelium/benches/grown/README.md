@@ -51,7 +51,9 @@ may write, since a node refuses a mesh that one may.
   presence changes played from it. `--day` takes another day's counts.
 - `hearing.rs`: every cell's watch, and what each heard: how long a
   message took to reach the cells it was for, and how much the node
-  sent.
+  sent. With `--hosted` a cell on a person's machine keeps a feed
+  of sessions beside its watch, as a conversation a host holds does,
+  counted apart.
 - `views.rs`: the views a person reads and the asks a routed need, the
   launcher and the terminal make, asked each minute and timed.
 - `bounds.rs`: a measure, its bound and where the bound is from, the

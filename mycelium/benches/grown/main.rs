@@ -88,6 +88,11 @@ struct Asked {
     /// no cell of its own. With none, every cell is on the person's.
     #[arg(long)]
     a_machine: Option<usize>,
+    /// Have every cell on the person's machine keep a feed of sessions
+    /// beside its watch, as a conversation a host holds does. With
+    /// none each keeps its watch alone, as a session by itself does.
+    #[arg(long)]
+    hosted: bool,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
     readers: usize,
@@ -229,7 +234,8 @@ fn held(
     let (home, cells) = (person.home, realm.len());
     let mut measures = Vec::new();
     let start = Instant::now();
-    let hearing = hearing::Hearing::begun(&home.socket(), realm, asked.readers, start)?;
+    let hearing =
+        hearing::Hearing::begun(&home.socket(), realm, asked.readers, asked.hosted, start)?;
     measures.extend(hearing.opened(cells)?);
 
     let done = Arc::new(AtomicBool::new(false));
@@ -258,6 +264,7 @@ fn held(
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
+    measures.extend(hearing.feeds());
     measures.extend(
         sampling
             .join()

@@ -185,6 +185,18 @@ impl Realm {
         }
     }
 
+    /// Where a cell's feed of sessions is asked, and the line that
+    /// asks it: a conversation a host holds on a person's machine
+    /// keeps one beside its watch, and a worker's session has none.
+    pub fn feed(&self) -> Option<(PathBuf, String)> {
+        match &self.ways {
+            Ways::Files { socket, .. } => {
+                Some((socket.clone(), json!({"Watch": {"recent": 0}}).to_string()))
+            }
+            Ways::Sockets { .. } => None,
+        }
+    }
+
     /// Whether every cell's watch is sent every message, as on a
     /// person's machine, or only what is for its cell, as on a worker.
     pub fn hears_all(&self) -> bool {
