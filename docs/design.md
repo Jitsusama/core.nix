@@ -4104,7 +4104,9 @@ What each studio round settled, newest first, with the reason.
   ground to cover. A count come all at once would be half a minute of
   ceremony before he could read it, so all but the last slide out of the
   bag together and only the last is carried and nudged: once the puppy
-  is in, a laying stays under seven seconds. The letter held out is the
+  is in, a laying stays under seven seconds. Super+N opens what needs him
+  next by itself in the launcher, the things the letters lie for among
+  them (The Next Letter, above). The letter held out is the
   pile's outermost, the one nearest the puppy, so it never reaches over
   the pile; it's drawn whole, before the bag where the two meet, since
   it's the one thing on the ledge that asks for him; and while it

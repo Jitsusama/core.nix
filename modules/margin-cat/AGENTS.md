@@ -1258,6 +1258,8 @@ seat, as the cases below hold, never on his typing.
 those alone, for a name that hears his keys: what `MarginCatScreen.qml`
 hands the ledge (her seat, what she's doing, the visit) is not read,
 since that file hears his keys for her play. Super+O is not the cat's.
+Super+N opens what needs him next by itself in the launcher, the things
+the letters lie for among them (docs/design.md, The Next Letter).
 
 - Held by `margin-cat-letters.qml`: "a letter for each thing that's for him, up to four"
 - Held by `margin-cat-letters.qml`: "one pile: the top letter 14 pixels past her middle, a
