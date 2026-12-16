@@ -43,5 +43,12 @@
   end had come, Google's id spelt as a unit's path and back, time passing moving nothing, the
   marks kept whole between rounds and never written through a link left in their folder, and
   of an account the machine didn't declare, one signed out or one unheard nothing, with no word
-  of a meeting or of the account in what it says, writes or keeps
+  of a meeting or of the account in what it says, writes or keeps; and asked to read the mail it
+  says each unit of the mail cells want from the daemon's mail, the inbox as how many pieces
+  want Joel, when the newest came and which conversation it is of, a conversation as how many
+  pieces of it are held, when the newest came, whether Joel or another sent that one and
+  whether a piece of it still wants him, one not held as none, a piece in two of the daemon's
+  lists counted once, Gmail's id of a conversation spelt as a unit's path or not at all, and
+  keeping nothing, with no word of a piece or of the account in what it says; and for either it
+  never asks a socket named from the runtime folder where no runtime folder is said
 ''

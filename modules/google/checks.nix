@@ -126,7 +126,7 @@ onLinux {
           lib.any (words: lib.hasInfix words said) [
             "opens no unit of calendar/"
             "the calendar is read for cells only beneath"
-            "so nothing of the calendar is read for a cell"
+            "so nothing of the calendar or the mail is read for a cell"
           ]
         ) at.warnings;
       source = at: at.jitsusama.mycelium.senses.sources.calendar or null;
@@ -362,6 +362,256 @@ onLinux {
       ''
         bash ${../slack/tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused} \
           calendar "the calendar"
+        touch "$out"
+      '';
+
+  # The mail is read for cells only where a machine that says a realm,
+  # the account and the account's word opens a unit of that word's mail:
+  # its table of senses says the mail as a source beneath the word
+  # wherever it says the calendar (senses.nix), its shapes and fields
+  # those of senses-mail.json, which google-senses' own cases hold it
+  # to, and a reader of its own makes rounds each minute for that realm
+  # alone, told the account, and says nothing of itself as the mail's
+  # receptor, which is the daemon's. A machine that opens only the
+  # calendar has no reader of the mail and is told nothing of it, since
+  # whoever may write to Joel can cause a cell sensing his mail to be
+  # woken and the mail is opened only for a cell that acts on it; one
+  # that opens only the mail has no reader of the calendar and isn't
+  # warned that the calendar is shut. A unit of the mail opened outside
+  # the word is warned of, and a machine without the word, the account
+  # or a realm says no source and has no reader. Each thing held is
+  # named by what is wrong where it doesn't, and the check says every
+  # one that failed.
+  google-senses-the-mail-only-where-the-machine-opens-it =
+    let
+      home =
+        settings:
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.sharedModules = [ self.homeModules.google ];
+            home-manager.users.someone.jitsusama = settings;
+          }
+        ]);
+      warned =
+        at:
+        lib.filter (
+          said:
+          lib.any (words: lib.hasInfix words said) [
+            "opens no unit of calendar/"
+            "is read for cells only beneath"
+            "so nothing of the calendar or the mail is read for a cell"
+          ]
+        ) at.warnings;
+      source = at: at.jitsusama.mycelium.senses.sources.mail or null;
+      services = at: at.systemd.user.services;
+      reads = of: at: services at ? "sense-reader-${of}";
+      declared = {
+        receptorAccount = "someone@work.example";
+        senseAccount = "work";
+      };
+      opening = units: {
+        realm = "harbour";
+        senses.fenced = units;
+      };
+      sensing = home {
+        mycelium = opening [ "mail/work" ];
+        google = declared;
+      };
+      both = home {
+        mycelium = opening [
+          "calendar/work"
+          "mail/work/inbox"
+        ];
+        google = declared;
+      };
+      calendarOnly = home {
+        mycelium = opening [ "calendar/work" ];
+        google = declared;
+      };
+      strayed = home {
+        mycelium = opening [
+          "mail/work/threads"
+          "mail/home"
+          "mail/works"
+        ];
+        google = declared;
+      };
+      wordless = home {
+        mycelium = opening [ "mail/work" ];
+        google.receptorAccount = "someone@work.example";
+      };
+      realmless = home { google = declared; };
+      grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
+      said = {
+        units = map (shape: [ [ "work" ] ] ++ shape) grammar.units;
+        inherit (grammar) fields;
+      };
+      round = (services sensing).sense-reader-mail;
+      started = lib.splitString " " (toString round.Service.ExecStart);
+      timer = sensing.systemd.user.timers.sense-reader-mail;
+      held = {
+        "a machine that says the calendar doesn't say the mail in its table as the reader reads it" =
+          source sensing == said && source calendarOnly == said && source strayed == said;
+        "one opening only the calendar has a reader of the mail, or is warned of the mail" =
+          !(reads "mail" calendarOnly) && reads "calendar" calendarOnly && warned calendarOnly == [ ];
+        "one opening only the mail has a reader of the calendar, or is warned the calendar is shut" =
+          reads "mail" sensing && !(reads "calendar" sensing) && warned sensing == [ ];
+        "one opening a unit of each has no reader of each" =
+          reads "mail" both && reads "calendar" both && warned both == [ ];
+        "one without the word or a realm says the mail, or has a reader of it" =
+          source wordless == null
+          && source realmless == null
+          && !(reads "mail" wordless)
+          && !(reads "mail" realmless);
+        "a machine that senses has no reader of the mail for its realm alone" =
+          lib.hasInfix "/bin/sense-reader mail --hosts /nix/store/" (toString round.Service.ExecStart)
+          && lib.hasInfix "-sense-reader-mail.json --mycelium /nix/store/" (toString round.Service.ExecStart)
+          && lib.count (word: word == "--realm") started == 1
+          && lib.elem "harbour" started;
+        "its reader is told how often its rounds come, so it would say itself the receptor" =
+          !(lib.elem "--every" started);
+        "its reader has a unit to say it off, or its rounds are part of one" =
+          !(services sensing ? sense-reader-mail-stands) && !(round.Unit ? PartOf) && !(timer.Unit ? PartOf);
+        "its reader isn't told the account alone, or runs outside the daemons' slice" =
+          round.Service.Environment == [ "MYCELIUM_ACCOUNT=someone@work.example" ]
+          && round.Service.Slice == "background.slice";
+        "its rounds don't come a minute after the last ended" =
+          timer.Timer.OnUnitInactiveSec == "60s" && lib.elem "timers.target" timer.Install.WantedBy;
+        "one opening units of the mail outside its word isn't warned of exactly those" =
+          map (lib.hasInfix "opens mail/home, mail/works, which nothing on") (warned strayed) == [ true ];
+        "one opening a unit of the mail with no word isn't warned of it once" =
+          map (lib.hasInfix "opens mail/work, which nothing on") (warned wordless) == [ true ];
+      };
+      wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
+    in
+    holds "google-senses-the-mail-only-where-the-machine-opens-it"
+      "Of what a machine says of sensing the mail: ${lib.concatStringsSep "; " wrong}."
+      (wrong == [ ]);
+
+  # The table a machine that senses the mail gives its node, handed to
+  # the node of the mycelium locked here, started on it, with each line
+  # as google-senses hands one (the inbox with mail waiting and with
+  # none, a conversation waiting, quiet and not held; src/sense/mail.rs)
+  # and a line of every shape with every field senses-mail.json says,
+  # plain and at the longest id and time and the largest count written
+  # here, as the calendar's are handed above and for its reasons. A line
+  # of a field the table doesn't say, of words where a time, a count, a
+  # state or who sent it belongs, or of a shape of no unit must be
+  # refused, and the node still take a sound line after.
+  google-says-the-mail-as-the-locked-node-takes-it =
+    let
+      machine = account (bareNixos [
+        self.nixosModules.workstation
+        {
+          home-manager.sharedModules = [ self.homeModules.google ];
+          home-manager.users.someone.jitsusama = {
+            mycelium = {
+              realm = "harbour";
+              senses.fenced = [ "mail/work" ];
+            };
+            google = {
+              receptorAccount = "someone@work.example";
+              senseAccount = "work";
+            };
+          };
+        }
+      ]);
+      # The table the machine's node is started on, by its store path.
+      started = lib.splitString " " (toString machine.systemd.user.services.mycelium.Service.ExecStart);
+      table = lib.elemAt started (lib.lists.findFirstIndex (word: word == "--senses") null started + 1);
+      mycelium = lib.getExe self.lib.mycelium.packages.${pkgs.stdenv.hostPlatform.system}.default;
+      grammar = builtins.fromJSON (builtins.readFile ./senses-mail.json);
+      # A value of a kind, plain or the reader's longest and largest.
+      plain = {
+        id = "19B2C3D4E5F60718";
+        count = 4;
+        time = "2026-12-16T15:00:00Z";
+      };
+      longest = {
+        id = lib.concatStrings (lib.genList (_: "A") 32);
+        count = 999999999;
+        time = "9999-12-31T23:59:59Z";
+      };
+      # What a level or a field of `kind` holds, from `of`: a word of a
+      # list its first.
+      value = of: kind: if lib.isList kind then lib.head kind else of.${kind};
+      # A line of `shape` with every field, its values taken from `of`.
+      line =
+        of: shape:
+        builtins.toJSON {
+          unit = lib.concatStringsSep "/" (
+            [
+              "mail"
+              "work"
+            ]
+            ++ map (value of) shape
+          );
+          fields = lib.mapAttrs (_: value of) grammar.fields;
+        };
+      # A line of UNIT with FIELDS alone, as the reader hands one.
+      said =
+        unit: fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "mail/work/${unit}";
+        };
+      conversation = state: from: {
+        inherit state from;
+        messages = plain.count;
+        latest = plain.time;
+      };
+      handed = [
+        (said "inbox" { waiting = 0; })
+        (said "inbox" {
+          waiting = plain.count;
+          latest = plain.time;
+          thread = plain.id;
+        })
+        (said "inbox" {
+          waiting = 1;
+          latest = plain.time;
+        })
+        (said "threads/19B2C3D4E5F60719" (conversation "waiting" "other"))
+        (said "threads/19B2C3D4E5F6071A" (conversation "quiet" "him"))
+        (said "threads/19B2C3D4E5F6071B" { state = "none"; })
+      ];
+      sound = handed ++ map (line plain) grammar.units ++ map (line longest) grammar.units;
+      one =
+        fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "mail/work/threads/19B2C3D4E5F60718";
+        };
+      # Lines no reader may hand on, each alone.
+      unsound = [
+        (one { subject = "planted-words"; })
+        (one { latest = "planted words"; })
+        (one { state = "planted"; })
+        (one { from = "sender@planted.example"; })
+        (one { messages = "many"; })
+        (builtins.toJSON {
+          unit = "mail/work/senders/19B2C3D4E5F60718";
+          fields.messages = 1;
+        })
+        (builtins.toJSON {
+          unit = "mail/work/threads/19b2c3d4e5f60718";
+          fields.messages = 1;
+        })
+      ];
+      lines = pkgs.writeText "sound" (lib.concatLines sound);
+      refused = pkgs.writeText "unsound" (lib.concatLines unsound);
+    in
+    pkgs.runCommandLocal "google-says-the-mail-as-the-locked-node-takes-it"
+      {
+        nativeBuildInputs = [
+          pkgs.bubblewrap
+          pkgs.coreutils
+        ];
+      }
+      ''
+        bash ${../slack/tests/locked-node-takes-senses.sh} ${mycelium} ${table} ${lines} ${refused} \
+          mail "the mail"
         touch "$out"
       '';
 
