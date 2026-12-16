@@ -57,7 +57,7 @@ or origin already has, unless it is the tree this ask cut before,
 which is handed over. Each refusal gives both words to ask again
 with, `from` naming the remote's branch where that is the start. On 16 December seven such asks on one cloud
 machine went to git and came back «'main' is already used by
-worktree at …», with a remedy naming a parameter `tree` did not
+worktree at ...», with a remedy naming a parameter `tree` did not
 take (`lib/core/work/beside-held.ts`).
 
 Asked for a branch the tree is already on, as `tree` made it, from a

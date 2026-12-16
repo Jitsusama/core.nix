@@ -77,13 +77,19 @@ describe("whether pi's settings name a package", () => {
 	it("is no for settings that list none", () => {
 		writeFileSync(join(dir, "settings.json"), JSON.stringify({ theme: "x" }));
 
-		expect(settingsNameAPackage(dir)).toBe(false);
+		expect(
+			settingsNameAPackage(dir),
+			"settings with no list of packages name none",
+		).toBe(false);
 	});
 
 	it("is no for an empty list", () => {
 		writeFileSync(join(dir, "settings.json"), JSON.stringify({ packages: [] }));
 
-		expect(settingsNameAPackage(dir)).toBe(false);
+		expect(
+			settingsNameAPackage(dir),
+			"an empty list of packages names none",
+		).toBe(false);
 	});
 
 	it("is yes for settings that list one", () => {
@@ -92,17 +98,25 @@ describe("whether pi's settings name a package", () => {
 			JSON.stringify({ packages: ["git:example.invalid/a/harness"] }),
 		);
 
-		expect(settingsNameAPackage(dir)).toBe(true);
+		expect(settingsNameAPackage(dir), "a list of one package names one").toBe(
+			true,
+		);
 	});
 
 	it("is no where there are no settings at all", () => {
-		expect(settingsNameAPackage(dir)).toBe(false);
+		expect(
+			settingsNameAPackage(dir),
+			"a folder with no settings file names none",
+		).toBe(false);
 	});
 
 	it("is yes for settings that don't parse, so the usual rule stands", () => {
 		writeFileSync(join(dir, "settings.json"), "{ not json");
 
-		expect(settingsNameAPackage(dir)).toBe(true);
+		expect(
+			settingsNameAPackage(dir),
+			"settings that can't be read are taken to name one",
+		).toBe(true);
 	});
 });
 

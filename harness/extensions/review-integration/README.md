@@ -720,12 +720,12 @@ A repo neither names a gate for merges with none run, and says so
 twice: on top of what the person is asked, and in the answer, after
 the commit it merged at or the word that a queue took it: "No merge
 gate is named for `github:Jitsusama/core.nix` in this machine's
-config, and none was read from the repository (…), so none ran.",
+config, and none was read from the repository (...), so none ran.",
 the brackets holding why: the branch as last fetched holds no such
 file, the folder is another repo's checkout or none, or the session
 is fenced. Its details carry `mergeGate: "none"`. Where the host
 then refuses the merge for a status it wants on the head (GitHub's
-"Required status check … is expected"), the refusal says which
+"Required status check ... is expected"), the refusal says which
 status, on which head, and why no gate ran that might have earned
 it, then the host's own words. A host says the same of a check
 still running, so the refusal says to wait for one. Where the
