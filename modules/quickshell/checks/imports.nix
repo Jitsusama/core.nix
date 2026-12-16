@@ -509,6 +509,10 @@
     "Fuzzy.js"
     "launcher/SpendNow.js"
   ];
+  "launcher/StartsLeft.qml" = [
+    "Kept.js"
+    "launcher/StartsLeft.js"
+  ];
   "launcher/StartsStopped.js" = [ "launcher/Sprouting.js" ];
   "launcher/Stepped.js" = [ "launcher/Order.js" ];
   "launcher/Subnets.js" = [
