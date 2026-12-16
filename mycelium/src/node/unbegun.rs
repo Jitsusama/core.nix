@@ -318,7 +318,8 @@ impl<S: Store> Shared<S> {
     /// - the node's record holds it neither running nor parked to
     ///   wake, nor does a presence here, nor has a pi host here
     ///   woken it ([`Self::stands_here_as`]);
-    /// - no start of it waits its turn here;
+    /// - no start of it waits its turn here, as the turns stand once
+    ///   looked at ([`Self::waits_its_turn`]);
     /// - and none was ever present here: no presence of it stands
     ///   among this machine's, the record of sessions holds none,
     ///   and the record of sessions that ended for good or left
@@ -343,7 +344,7 @@ impl<S: Store> Shared<S> {
         if let Some(how) = self.stands_here_as(session) {
             return Err(("it stands", format!("it stands here, {how}")));
         }
-        if self.lock().turns.holds(session) {
+        if self.waits_its_turn(session) {
             return Err(("a turn", "a start of it waits its turn here".to_owned()));
         }
         let present = (self.store.presences().iter())
@@ -358,6 +359,21 @@ impl<S: Store> Shared<S> {
             return Err(("was present", why.to_owned()));
         }
         Ok(())
+    }
+
+    /// Whether a start of `session` waits its turn here or runs it.
+    /// Turns end only as they are looked at, and once nothing waits
+    /// for one nothing else looks, so a turn its session is done with,
+    /// or whose minute is up, would say for good that a start of it
+    /// waits. They are passed only where one is held, since passing
+    /// them gives none a place that had none.
+    fn waits_its_turn(&self, session: &str) -> bool {
+        let mut inner = self.lock();
+        if inner.turns.holds(session) {
+            let all = inner.state.sessions();
+            inner.turns.pass(&all, tokio::time::Instant::now());
+        }
+        inner.turns.holds(session)
     }
 
     /// Keeps, beside the newest carry of `session` this node ordered
