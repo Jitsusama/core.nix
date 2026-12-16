@@ -87,9 +87,7 @@ impl Stood {
         match answer.recv_timeout(within) {
             Ok(stood) => stood,
             Err(RecvTimeoutError::Timeout) => Self::Unanswered(within),
-            Err(RecvTimeoutError::Disconnected) => {
-                todo!("a look that ended with no answer, said as that")
-            }
+            Err(RecvTimeoutError::Disconnected) => Self::Unmade,
         }
     }
 
@@ -140,7 +138,12 @@ impl Stood {
                  lies on answers, or tell the node another {another}",
                 within.as_secs()
             ),
-            Self::Unmade => todo!("the line of a look that ended with no answer"),
+            Self::Unmade => format!(
+                "{told}, and its look at the place was not begun or ended with no answer, so \
+                 the node starts without saying how the link stands, which its measures read \
+                 all the same; start the node again to have it said, or tell the node another \
+                 {another}"
+            ),
         }
     }
 }

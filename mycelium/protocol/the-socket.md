@@ -2091,20 +2091,25 @@ by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the
 node's log is told as it is of the system's files, by eight lines
-an hour that are its own; from a node built before the word; and
-where a node hears a word that names no commit whole. A node told
+an hour that are its own; where the link or its build gives a
+measure's reading no answer within a second, for that measure and
+each after it until that reading ends, which the node's log is
+told as it is of a work disk not read in time; where that reading
+can't be begun or ends with no answer, which no log is told; from
+a node built before the word; and where a node hears a word that
+names no commit whole. A node told
 a link says once as it starts which of four it found, where it
 found one: nothing there, what is no link, a link that leads to
 nothing, with its first hop as the link says it, in quotes and
 escaped, or a place it can't look at. It says how the place stood
 as it started, and no measure says any of the four, so one that
 comes to be after is said by nothing. Where the place gives its
-look no answer within a second the node says that and starts all
-the same, the look left to end by itself. A link whose target
-can't be reached for any other reason is said at the start as one
-that stands, and why it isn't read is the measure's to say. A
-reader takes its absence as not known. It is the machine's own
-word of itself, as `built_from` is.
+look no answer within a second, or the look ends with none, the
+node says that and starts all the same, the look left to end by
+itself. A link whose target can't be reached for any other reason
+is said at the start as one that stands, and why it isn't read is
+the measure's to say. A reader takes its absence as not known. It
+is the machine's own word of itself, as `built_from` is.
 Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
 build, or a folder above one of them.
