@@ -7,34 +7,54 @@
  * paces carries does so where they leave, and for one pair of
  * machines at a time; several machines emptying onto one each count
  * for themselves. So the bound is kept here, where the trees are
- * made: a folder of turns in the login's runtime folder, one file
- * for each tree a machine makes at once, which an arrival takes
- * before it brings a tree, its fetch or clone and its checkout, and
- * gives back after.
+ * made: a folder of turns in pi's state, one file for each tree a
+ * machine makes at once, which an arrival takes before it brings a
+ * tree, its fetch or clone and its checkout, and gives back after.
+ *
+ * A turn is made whole under another name and linked into place,
+ * which only one taker can do, as a reload's turn is
+ * (../reload/turn.ts). It names who holds it: the process, the pid
+ * namespace that process is counted in, the boot, and when. It is
+ * free again once it is given back, once its process is gone, once
+ * the machine has booted since, or once it is older than any tree
+ * takes to bring. A pid names a process only among those counted with
+ * it (../process/pid-namespace.ts), so a turn taken in another
+ * namespace than the one asking is never asked after by its pid: it
+ * is held until it is given back or grows old.
  *
  * A turn is a courtesy to the machine's other sessions, never a
- * lock. A tree is always made: without a turn once it has waited
- * five minutes, once the arrival is told to stop, or where the
- * folder can't be written, each said once. A turn whose process is
- * gone is taken, as is one held longer than any tree takes to make,
- * since a process id is given out again.
+ * lock. A tree is always made: without a turn once its arrival's
+ * trees have waited five minutes, once the arrival is told to stop,
+ * where the folder can't be written, or where anything about taking
+ * one throws. The wait and the folder are each said once; a stop says
+ * nothing, since the arrival ends.
  *
  * What it doesn't do: hold the count exactly. Two arrivals that find
- * the same turn left by a dead process may both take it, and one
- * that goes without a turn is counted by nobody. It bounds one
- * account's arrivals, since the runtime folder is a login's own.
- * And it paces nothing else an arrival does, as laying a scratch,
- * nor the work a session does once it starts.
+ * the same turn left behind in the same instant may both take it, and
+ * a tree brought without a turn is counted by nobody. It bounds the
+ * arrivals that share a state folder, so one account's, and a room's
+ * where each room keeps its own. A tree made by another road than an
+ * arrival takes no turn. And it paces nothing else an arrival does,
+ * as laying a scratch, nor the work a session does once it starts.
  */
 
 import { randomBytes } from "node:crypto";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+	linkSync,
+	mkdirSync,
+	readFileSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { count } from "../../ui/count.ts";
+import { currentBootToken } from "../boot-token.ts";
 import { errnoOf } from "../files/errno.ts";
-import { runtimeDir, stateDir } from "../paths.ts";
+import { stateDir } from "../paths.ts";
+import { pidNamespaceHere } from "../process/pid-namespace.ts";
 import { isRecord } from "../record.ts";
+import { CATCHING_UP } from "./arrive-tree.ts";
 import { messageOf } from "./message.ts";
 
 /**
@@ -47,14 +67,20 @@ import { messageOf } from "./message.ts";
 export const TREES_AT_ONCE = 8;
 
 /**
- * How long a turn is held before it counts as left behind. A tree is
- * made in seconds and its fetches are bounded in minutes, so one held
- * this long is most likely a process that died and whose id another
- * took; a clone that truly takes longer loses its turn and goes on.
+ * How long a turn is held before it counts as left behind: the hour a
+ * tree has to reach origin all told and a quarter beside it for its
+ * checkout, so no tree an arrival still brings loses its turn. What
+ * it costs: a turn whose holder can't be asked after, or whose pid
+ * another process took, is held that long, which costs an arrival
+ * its five minutes only where every turn is so held.
  */
-const HELD_MOST_MS = 30 * 60_000;
+export const HELD_MOST_MS = (CATCHING_UP + 15 * 60) * 1000;
 
-/** How long a tree waits for a turn before it is made without one. */
+/**
+ * How long an arrival's trees wait for turns, from when the first of
+ * them waits: after it, each still to bring takes a turn where one is
+ * free and goes without where none is.
+ */
 const WAITED_MOST_MS = 5 * 60_000;
 
 /** How often the turns are looked at while waiting, at least. */
@@ -73,7 +99,7 @@ export interface TurnsAsked {
 	readonly clock: { now(): number; sleep(ms: number): Promise<void> };
 	/** Aborted once the arrival is told to stop: nothing waits past it. */
 	readonly signal?: AbortSignal;
-	/** Hears, once each, that trees wait and why one went without a turn. */
+	/** Hears, once each, that trees wait and why they go without a turn. */
 	readonly say: (line: string) => void;
 }
 
@@ -86,10 +112,54 @@ export function mostAtOnce(cores: number): number {
 	return Math.max(TREES_AT_ONCE, Math.floor(cores / 2));
 }
 
-/** A turn this process took: its file, and what it wrote there. */
-interface Taken {
-	readonly path: string;
-	readonly body: string;
+/** Where this machine keeps its turns, one folder for every arrival. */
+export function turnsFolder(): string {
+	return join(stateDir("carry"), "tree-turns");
+}
+
+/** Who holds a turn, as its file says. */
+interface Holder {
+	readonly pid: number;
+	/** The pid namespace its pid is counted in, where one was read. */
+	readonly ns?: string;
+	/** The boot it was taken under, where one was read. */
+	readonly boot?: string;
+	/** When it was taken, by the wall's clock. */
+	readonly at: number;
+}
+
+/**
+ * What a turn's file says for a process `pid` taking it at `at`, here
+ * and under this boot. The mark tells two turns of one process apart.
+ */
+export function turnOf(pid: number, at: number): string {
+	return JSON.stringify({
+		pid,
+		ns: pidNamespaceHere(),
+		boot: currentBootToken(),
+		at,
+		mark: randomBytes(6).toString("hex"),
+	});
+}
+
+/** The holder `body` names, or nothing where it names none. */
+function holderIn(body: string): Holder | undefined {
+	let said: unknown;
+	try {
+		said = JSON.parse(body);
+	} catch {
+		// No turn's own words: nobody holds it.
+		return undefined;
+	}
+	if (!isRecord(said)) return undefined;
+	const { pid, ns, boot, at } = said;
+	if (typeof pid !== "number" || typeof at !== "number") return undefined;
+	return {
+		pid,
+		at,
+		...(typeof ns === "string" ? { ns } : {}),
+		...(typeof boot === "string" ? { boot } : {}),
+	};
 }
 
 /** Whether a process `pid` is there, this account's or another's. */
@@ -104,70 +174,109 @@ function runs(pid: number): boolean {
 }
 
 /**
- * Whether the turn at `path` was left behind: its process is gone, or
- * it was taken longer ago than a tree takes. One given back since is
- * as good as left. One that doesn't read is held: it is being written.
+ * Whether a pid counted in the namespace `ns` names its process to
+ * this one: where both are counted in the same, or on a machine that
+ * keeps no such namespaces.
  */
-function leftBehind(path: string): boolean {
+function countedHere(ns: string | undefined): boolean {
+	const here = pidNamespaceHere();
+	return ns === here && (here !== undefined || process.platform !== "linux");
+}
+
+/**
+ * How the turn at `path` stands at `now`: free, held, or left behind,
+ * which is one that names no holder, one too old or dated too far
+ * ahead, one of an earlier boot, and one whose process is gone where
+ * its pid can be asked after here. Throws where it can't be read.
+ */
+function standing(path: string, now: number): "free" | "held" | "left" {
 	let body: string;
 	try {
 		body = readFileSync(path, "utf8");
 	} catch (error) {
-		if (errnoOf(error) === "ENOENT") return true;
+		if (errnoOf(error) === "ENOENT") return "free";
 		throw error;
 	}
-	let said: unknown;
-	try {
-		said = JSON.parse(body);
-	} catch {
-		return false;
+	const holder = holderIn(body);
+	// A turn is linked whole, so one that names nobody is not half written.
+	if (holder === undefined) return "left";
+	// Either side of now, so a clock set back holds nobody for good.
+	if (Math.abs(now - holder.at) > HELD_MOST_MS) return "left";
+	const boot = currentBootToken();
+	if (holder.boot !== undefined && boot !== undefined && holder.boot !== boot) {
+		return "left";
 	}
-	if (!isRecord(said)) return false;
-	const { pid, at } = said;
-	if (typeof pid !== "number" || typeof at !== "number") return false;
-	return Date.now() - at > HELD_MOST_MS || !runs(pid);
+	if (!countedHere(holder.ns)) return "held";
+	return runs(holder.pid) ? "held" : "left";
 }
 
-/** Writes `body` at `path` where nothing lies; whether it did. */
-function put(path: string, body: string): boolean {
+/** Removes `path`, where it is there. */
+function removed(path: string): void {
 	try {
-		writeFileSync(path, body, { flag: "wx", mode: 0o600 });
-		return true;
+		unlinkSync(path);
 	} catch (error) {
-		if (errnoOf(error) === "EEXIST") return false;
-		throw error;
+		if (errnoOf(error) !== "ENOENT") throw error;
 	}
+}
+
+/** A turn this process took: its file, and what it wrote there. */
+interface Taken {
+	readonly path: string;
+	readonly body: string;
 }
 
 /**
  * A turn among `most` in `folder`, taken for this process, or nothing
- * where each is held. Throws where the folder can't be written.
+ * where each is held. Throws where the folder can't be read or
+ * written.
  */
 function take(folder: string, most: number): Taken | undefined {
 	mkdirSync(folder, { recursive: true, mode: 0o700 });
 	// The time is the wall's, since every arrival's process reads it.
-	const body = JSON.stringify({
-		pid: process.pid,
-		at: Date.now(),
-		mark: randomBytes(6).toString("hex"),
-	});
-	for (let turn = 0; turn < most; turn += 1) {
+	const now = Date.now();
+	const places = Array.from({ length: most }, (_, turn) => {
 		const path = join(folder, `${turn}.turn`);
-		if (put(path, body)) return { path, body };
-		if (!leftBehind(path)) continue;
-		rmSync(path, { force: true });
-		if (put(path, body)) return { path, body };
+		return { path, stands: standing(path, now) };
+	});
+	// Looked at before anything is written: a tree that waits writes
+	// nothing each time it looks.
+	if (places.every((place) => place.stands === "held")) return undefined;
+	const body = turnOf(process.pid, now);
+	const mine = join(
+		folder,
+		`${process.pid}-${randomBytes(6).toString("hex")}.taking`,
+	);
+	writeFileSync(mine, body, { mode: 0o600 });
+	try {
+		for (const { path, stands } of places) {
+			if (stands === "held") continue;
+			// Only one read as left behind is cleared: one read as free is
+			// left alone, so no taker clears the turn another just took.
+			if (stands === "left") removed(path);
+			try {
+				linkSync(mine, path);
+				return { path, body };
+			} catch (error) {
+				// Another arrival got this one; anything else is a folder
+				// that can't keep turns.
+				if (errnoOf(error) !== "EEXIST") throw error;
+			}
+		}
+		return undefined;
+	} finally {
+		try {
+			removed(mine);
+		} catch {
+			// Left under its own name, which no arrival reads as a turn.
+		}
 	}
-	return undefined;
 }
 
 /** Gives `taken` back, where it is still this process's own. */
 function giveBack(taken: Taken): void {
 	try {
 		// Another arrival may have taken it as left behind: that one is its.
-		if (readFileSync(taken.path, "utf8") === taken.body) {
-			rmSync(taken.path, { force: true });
-		}
+		if (readFileSync(taken.path, "utf8") === taken.body) removed(taken.path);
 	} catch {
 		// A turn that can't be given back is taken as left behind, later.
 	}
@@ -175,10 +284,10 @@ function giveBack(taken: Taken): void {
 
 /**
  * The turns of a machine, as `asked` names them: a way to make each
- * tree once a turn is free, or without one once it has waited long
- * enough, the arrival is told to stop, or the turns can't be written.
- * Whatever the work answers or throws goes on, and its turn is given
- * back either way.
+ * tree once a turn is free, or without one once the arrival's trees
+ * have waited long enough, the arrival is told to stop, or a turn
+ * can't be taken. Whatever the work answers or throws goes on, and
+ * its turn is given back either way.
  */
 export function treeTurns(asked: TurnsAsked): TreeTurn {
 	const { folder, most, clock, signal } = asked;
@@ -188,8 +297,10 @@ export function treeTurns(asked: TurnsAsked): TreeTurn {
 		said.add(kind);
 		asked.say(line);
 	};
+	// One wait for the whole arrival, from when its first tree waits: a
+	// session waits on every tree of it, not on each by itself.
+	let waitsUntil: number | undefined;
 	const turn = async (): Promise<Taken | undefined> => {
-		const began = clock.now();
 		for (;;) {
 			try {
 				const taken = take(folder, most);
@@ -197,28 +308,34 @@ export function treeTurns(asked: TurnsAsked): TreeTurn {
 			} catch (error) {
 				sayOnce(
 					"unwritten",
-					`couldn't take a turn to make a tree, so each is made without one: ${messageOf(error)}`,
+					`couldn't take a turn to make a tree in ${folder}, so each is made without one: ${messageOf(error)}`,
 				);
 				return undefined;
 			}
 			if (signal?.aborted) return undefined;
-			if (clock.now() - began >= WAITED_MOST_MS) {
+			waitsUntil ??= clock.now() + WAITED_MOST_MS;
+			if (clock.now() >= waitsUntil) {
 				sayOnce(
 					"waited",
-					`a tree waited ${WAITED_MOST_MS / 60_000} minutes for its turn and is made without one.`,
+					`its trees waited ${WAITED_MOST_MS / 60_000} minutes for a turn, so each still to make is made without one where none is free.`,
 				);
 				return undefined;
 			}
 			sayOnce(
 				"waits",
-				`its trees wait their turn: this machine is making ${count(most, "tree")} at once, for the arrivals beside this one.`,
+				`its trees wait their turn: each of this machine's ${count(most, "turn")} to make a tree is taken, as ${folder} holds them.`,
 			);
 			// Arrivals that began waiting together don't all look together.
 			await clock.sleep(LOOK_MS + Math.floor(Math.random() * LOOK_MS));
 		}
 	};
 	return async (work) => {
-		const taken = await turn();
+		let taken: Taken | undefined;
+		try {
+			taken = await turn();
+		} catch {
+			// Whatever was thrown in saying or in waiting, the tree is made.
+		}
 		try {
 			return await work();
 		} finally {
@@ -229,17 +346,17 @@ export function treeTurns(asked: TurnsAsked): TreeTurn {
 
 /**
  * This machine's own turns, for an arrival that reads time by `clock`
- * and is told to stop by `signal`: in the login's runtime folder,
- * which goes with the login as every turn in it does, or pi's state
- * where a machine has none. What it says goes where a person reads
- * the arrival, as `pi-carry`'s own lines do.
+ * and is told to stop by `signal`: in pi's state, one folder whatever
+ * runtime folder an arrival's environment names or leaves unnamed.
+ * What it says goes where a person reads the arrival, as `pi-carry`'s
+ * own lines do.
  */
 export function machinesTurns(
 	clock: TurnsAsked["clock"],
 	signal?: AbortSignal,
 ): TreeTurn {
 	return treeTurns({
-		folder: join(runtimeDir() ?? stateDir("carry"), "pi-carry", "tree-turns"),
+		folder: turnsFolder(),
 		most: mostAtOnce(availableParallelism()),
 		clock,
 		signal,
