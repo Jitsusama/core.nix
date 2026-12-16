@@ -345,7 +345,7 @@ impl Guard {
         let listed = &mut self.memory.quests_listed;
         let trees = spent_trees(&self.config, running, (&tick.boot, &boot), &parks, listed);
         self.said.surveyed(&trees);
-        let held = held_trees(&self.config, running, &parks);
+        let (held, spending) = (held_trees(&self.config, running, &parks), trees.spending());
         let snapshots = pinned_trees(&self.config);
         // A build's checkout is its sources' git top, which is the path a
         // snapshot's record names; a checkout nested inside one is its own.
@@ -354,7 +354,7 @@ impl Guard {
             if held.iter().any(|tree| dir.starts_with(tree)) {
                 return false;
             }
-            if trees.spends(dir) {
+            if spending.spends(dir) {
                 return true;
             }
             let Some(checkout) = finished::read(dir) else {
