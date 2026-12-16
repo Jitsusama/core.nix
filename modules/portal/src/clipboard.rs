@@ -9,8 +9,9 @@
 //!
 //! Only a portal on a Wayland desktop reads one. Through ssh the
 //! clipboard it could read is a machine's he isn't at, and with no
-//! Wayland display there's no `wl-paste` to ask: the key is then
-//! the cell's, as it was.
+//! Wayland display there's no `wl-paste` to ask: which of the two
+//! it is the window is told, so it can say why nothing was pasted
+//! (window/pasting.rs).
 //!
 //! What the clipboard calls a picture is a word from outside, so it
 //! is held to the mark a picture of that kind opens with, and to a
