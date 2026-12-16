@@ -62,6 +62,17 @@ export type Reach = "alone" | "several" | "group";
 /** What the run a wake began went on to do. */
 export type Outcome = "acted" | "waited" | "nothing";
 
+/** How much of its prompt a call read from the cache: none of it, under half, or more. */
+export type CacheRead = "none" | "part" | "warm";
+
+/** The first model call after a session started again on a newly laid harness. */
+export interface Restart {
+	/** The harness it started again on, by the end of its name. */
+	readonly laid: string;
+	readonly read: CacheRead;
+	readonly cost: number;
+}
+
 /** One wake: the first model call after a rest, and the run it began. */
 export interface Wake {
 	/** When the call began. */
@@ -80,8 +91,22 @@ export interface Wake {
 	readonly meant: boolean;
 	/** From the message that woke it reaching its log to the call beginning. */
 	readonly lagMs?: number;
+	/** It rested holding no process, which it said as it started again. */
+	readonly parked?: true;
+	/**
+	 * From the message that woke it being sent to its first call ending,
+	 * which is the cell's first act; from the message reaching its log
+	 * where it says no sending.
+	 */
+	readonly actMs?: number;
 	/** Whether most of the first call's prompt was read from the cache. */
 	readonly warm: boolean;
+	/**
+	 * The cell's last write to the cache before it rested was kept five
+	 * minutes, not an hour, as a harness from before the hour cache
+	 * writes it.
+	 */
+	readonly short?: true;
 	readonly firstCost: number;
 	/** What the first call paid to write the cache. */
 	readonly firstWrite: number;
@@ -95,6 +120,7 @@ export interface Wake {
 /** What one log says of the day. */
 export interface LogDay {
 	readonly wakes: readonly Wake[];
+	readonly restarts: readonly Restart[];
 	/** Time at rest within the day, parked or not. */
 	readonly idleMs: number;
 	/** How much of that it said it was parked for, holding no process. */
@@ -119,6 +145,8 @@ interface Waker {
 	readonly meant: boolean;
 	/** When it reached the log. */
 	readonly at?: number;
+	/** When it was sent, where it says: a parked cell's log has it only once started again. */
+	readonly sent?: number;
 	/** It starts no turn of its own, and waits for whatever begins one. */
 	readonly rides?: boolean;
 }
@@ -127,9 +155,14 @@ interface Waker {
 interface OpenWake {
 	at: string;
 	began: number;
+	/** When its first call ended. */
+	acted: number;
 	restedMs: number | null;
+	/** A park's note came in as it rested. */
+	parked: boolean;
 	waker: Waker;
 	warm: boolean;
+	short: boolean;
 	firstCost: number;
 	firstWrite: number;
 	calls: number;
@@ -176,8 +209,15 @@ export class LogCount {
 	private born: number | undefined;
 	private came: Waker[] = [];
 	private parkedWaiting = 0;
+	/** The rest under way was a park, by the note the session started again with. */
+	private wokeParked = false;
+	/** The harness the session last started again on, until its next call. */
+	private restartedOnto: string | undefined;
+	/** Its last write to the cache was kept five minutes only. */
+	private shortKept = false;
 	private open: OpenWake | undefined;
 	private readonly wakes: Wake[] = [];
+	private readonly restarts: Restart[] = [];
 	private idleMs = 0;
 	private parkedMs = 0;
 	private calls = 0;
@@ -225,6 +265,12 @@ export class LogCount {
 			this.came.push({ ...typedOrAutomated(textOf(message.content)), at });
 		} else if (entry.type === "custom_message") {
 			this.note(entry, at);
+		} else if (
+			entry.type === "custom" &&
+			entry.customType === "reload-restarting"
+		) {
+			const laid = isRecord(entry.data) ? String(entry.data.laid ?? "") : "";
+			this.restartedOnto = laid.split("/").at(-1)?.split("-").at(-1) ?? "";
 		}
 	}
 
@@ -241,6 +287,7 @@ export class LogCount {
 		}
 		return {
 			wakes: this.wakes,
+			restarts: this.restarts,
 			idleMs: this.idleMs,
 			parkedMs: Math.min(this.parkedMs, this.idleMs),
 			calls: this.calls,
@@ -256,6 +303,7 @@ export class LogCount {
 		const details = isRecord(entry.details) ? entry.details : {};
 		if (kind === "park-woke") {
 			this.parkedWaiting += this.parkedWithin(details, at);
+			this.wokeParked = true;
 			this.came.push({ by: "parked", meant: true, at });
 			return;
 		}
@@ -302,6 +350,7 @@ export class LogCount {
 		// was copied from, and so are the rests between them.
 		if (!this.fresh(entry, ended)) {
 			this.came = [];
+			this.restartedOnto = undefined;
 			return;
 		}
 		const gap = this.lastEnd === undefined ? undefined : began - this.lastEnd;
@@ -318,14 +367,18 @@ export class LogCount {
 		const counted = began >= this.from;
 		if (rested) {
 			this.close();
+			const parked = this.wokeParked;
 			this.rested(began);
 			if (counted) {
 				this.open = {
 					at: new Date(began).toISOString(),
 					began,
+					acted: ended,
 					restedMs: gap ?? null,
+					parked,
 					waker: this.wokenBy(began),
 					warm: usage.warm,
+					short: this.shortKept,
 					firstCost: usage.cost,
 					firstWrite: usage.write,
 					calls: 0,
@@ -338,7 +391,16 @@ export class LogCount {
 		if (counted) {
 			this.calls += 1;
 			this.cost += usage.cost;
+			if (this.restartedOnto !== undefined) {
+				this.restarts.push({
+					laid: this.restartedOnto,
+					read: usage.read,
+					cost: usage.cost,
+				});
+			}
 		}
+		this.restartedOnto = undefined;
+		if (usage.keeps !== undefined) this.shortKept = usage.keeps === "minutes";
 		if (this.open !== undefined) {
 			const tools = toolCalls(message.content);
 			this.open.calls += 1;
@@ -389,6 +451,7 @@ export class LogCount {
 		this.idleMs += idle;
 		this.parkedMs += Math.min(this.parkedWaiting, idle);
 		this.parkedWaiting = 0;
+		this.wokeParked = false;
 	}
 
 	/** Whether no log fed before this one held the call. */
@@ -407,6 +470,7 @@ export class LogCount {
 		const wake = this.open;
 		if (wake === undefined) return;
 		this.open = undefined;
+		const from = wake.waker.sent ?? wake.waker.at;
 		this.wakes.push({
 			at: wake.at,
 			restedMs: wake.restedMs,
@@ -417,7 +481,10 @@ export class LogCount {
 			...(wake.waker.at === undefined
 				? {}
 				: { lagMs: Math.max(0, wake.began - wake.waker.at) }),
+			...(wake.parked ? { parked: true as const } : {}),
+			...(from === undefined ? {} : { actMs: Math.max(0, wake.acted - from) }),
 			warm: wake.warm,
+			...(wake.short ? { short: true as const } : {}),
 			firstCost: wake.firstCost,
 			firstWrite: wake.firstWrite,
 			calls: wake.calls,
@@ -435,7 +502,7 @@ function reachOf(to: readonly string[]): Reach {
 }
 
 /** What a mesh message is to the cell it reached. */
-type MeshSaid = Pick<Waker, "kind" | "reach" | "meant">;
+type MeshSaid = Pick<Waker, "kind" | "reach" | "meant" | "sent">;
 
 /** One mesh message judged: context sent to more than the cell and answering nothing isn't meant for it. */
 function judged(
@@ -462,13 +529,17 @@ function meshSaid(
 	const messages = Array.isArray(details.messages)
 		? details.messages.filter(isRecord)
 		: [];
-	const each = messages.map((message) =>
-		judged(
-			String(message.intent ?? ""),
-			Array.isArray(message.to) ? message.to.map(String) : [],
-			typeof message.re === "string",
-		),
-	);
+	const each = messages.map((message) => {
+		const sent = Date.parse(String(message.at));
+		return {
+			...judged(
+				String(message.intent ?? ""),
+				Array.isArray(message.to) ? message.to.map(String) : [],
+				typeof message.re === "string",
+			),
+			...(Number.isFinite(sent) ? { sent } : {}),
+		};
+	});
 	return each.find((one) => one.meant) ?? each[0];
 }
 
@@ -517,20 +588,30 @@ function startOf(
 	return Number.isFinite(took) && took > 0 ? ended - took : ended;
 }
 
-/** A call's cost, what of it wrote the cache, and whether its prompt read warm. */
+/**
+ * A call's cost, what of it wrote the cache, how much of its prompt it
+ * read there, and how long what it wrote is kept, where it wrote any.
+ */
 function usageOf(message: Readonly<Record<string, unknown>>): {
 	cost: number;
 	write: number;
 	warm: boolean;
+	read: CacheRead;
+	keeps: "hour" | "minutes" | undefined;
 } {
 	const usage = isRecord(message.usage) ? message.usage : {};
 	const cost = isRecord(usage.cost) ? usage.cost : {};
 	const read = amount(usage.cacheRead);
-	const prompt = amount(usage.input) + read + amount(usage.cacheWrite);
+	const wrote = amount(usage.cacheWrite);
+	const prompt = amount(usage.input) + read + wrote;
+	const warm = prompt === 0 || read / prompt >= WARM_SHARE;
+	const kept = amount(usage.cacheWrite1h) > 0 ? "hour" : "minutes";
 	return {
 		cost: amount(cost.total),
 		write: amount(cost.cacheWrite),
-		warm: prompt === 0 || read / prompt >= WARM_SHARE,
+		warm,
+		read: warm ? "warm" : read === 0 ? "none" : "part",
+		keeps: wrote > 0 ? kept : undefined,
 	};
 }
 

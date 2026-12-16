@@ -32,9 +32,19 @@ import { sessionsDir } from "../extensions/spend-workflow/indexer.ts";
 import { stateDir } from "../lib/internal/paths.ts";
 import { isRecord } from "../lib/internal/record.ts";
 import {
+	cacheLines,
+	dollars,
+	type Lay,
+	laysOf,
+	laysTable,
+	type ShortKept,
+	shortKeptOf,
+} from "./idle-cells-cache.ts";
+import {
 	CACHE_WINDOW_MS,
 	LogCount,
 	type LogDay,
+	type Restart,
 	type Wake,
 	type WakeBy,
 } from "./idle-cells-log.ts";
@@ -73,6 +83,8 @@ export interface CellDay {
 	/** Idle hours with a process, times the memory it holds now. */
 	readonly gbHours: number;
 	readonly wakes: readonly Wake[];
+	/** Its first calls after it started again on a newly laid harness. */
+	readonly restarts: readonly Restart[];
 	readonly calls: number;
 	readonly cost: number;
 }
@@ -120,6 +132,26 @@ export interface Sums {
 	readonly nothing: Tally;
 	readonly waited: Tally;
 	readonly notMeant: Tally;
+	/**
+	 * Wakes of a cell that held no process as it rested, with what
+	 * their first calls cost. Of those a message meant for the cell
+	 * began: how many, the middle time from that message's sending to
+	 * the cell's first act, and the middle cost of that first call;
+	 * null where there were none.
+	 */
+	readonly suspended: Tally & {
+		readonly meant: number;
+		readonly actMedianMs: number | null;
+		readonly firstMedian: number | null;
+	};
+	/** First calls after a restart, by the harness laid, the costliest lay first. */
+	readonly afterRestart: readonly Lay[];
+	/**
+	 * Cold wakes after five minutes or more of rest on a cache the cell
+	 * had last written to be kept five minutes, by cell, the costliest
+	 * first.
+	 */
+	readonly shortKept: readonly ShortKept[];
 	readonly by: Readonly<Partial<Record<WakeBy, Tally>>>;
 }
 
@@ -207,6 +239,7 @@ export function idleCells(opts: {
 			memory,
 			gbHours: (((idleMs - parkedMs) / HOUR_MS) * (memory ?? 0)) / GIB,
 			wakes: log?.wakes ?? [],
+			restarts: log?.restarts ?? [],
 			calls: log?.calls ?? 0,
 			cost: log?.cost ?? 0,
 		});
@@ -259,6 +292,9 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 	const idle = cells.filter(
 		(cell) => cell.state !== "busy" && cell.state !== "gone",
 	);
+	const parked = wakes.filter((wake) => wake.parked === true);
+	// What a parked cell is woken for: a message, and one meant for it.
+	const called = parked.filter((wake) => wake.by === "mesh" && wake.meant);
 	return {
 		cells: cells.filter((cell) => cell.idleMs > 0 || cell.calls > 0).length,
 		idleHours: sum(cells.map((cell) => cell.idleMs)) / HOUR_MS,
@@ -310,6 +346,17 @@ function sumsOf(cells: readonly CellDay[], memoryGuessed: number): Sums {
 			wakes.filter((wake) => !wake.meant),
 			run,
 		),
+		suspended: {
+			...tally(parked, first),
+			meant: called.length,
+			actMedianMs:
+				median(
+					called.map((wake) => wake.actMs).filter((ms) => ms !== undefined),
+				) ?? null,
+			firstMedian: median(called.map(first)) ?? null,
+		},
+		afterRestart: laysOf(cells.flatMap((cell) => cell.restarts)),
+		shortKept: shortKeptOf(cells),
 		by,
 	};
 }
@@ -342,6 +389,8 @@ export function formatIdleCells(count: IdleCells): string {
 		`- **Cold after:** under five minutes of rest ${s.coldAfter.minutes.wakes} (${dollars(s.coldAfter.minutes.cost)}), five minutes to an hour ${s.coldAfter.anHour.wakes} (${dollars(s.coldAfter.anHour.cost)}), an hour or more ${s.coldAfter.longer.wakes} (${dollars(s.coldAfter.longer.cost)}).`,
 		`- **Wakes that came to nothing:** ${s.nothing.wakes} runs called no tool, for ${dollars(s.nothing.cost)}; ${s.waited.wakes} more only set a wait again, for ${dollars(s.waited.cost)}.`,
 		`- **Wakes not meant for the cell:** ${s.notMeant.wakes}, begun by a mesh message that was context only, sent to more than it and answering nothing, for ${dollars(s.notMeant.cost)}.`,
+		suspendedLine(s.suspended),
+		...cacheLines(s.afterRestart, s.shortKept),
 		"",
 		"| Woken by | Wakes | Their runs cost |",
 		"|---|---|---|",
@@ -351,14 +400,25 @@ export function formatIdleCells(count: IdleCells): string {
 				([by, tally]) => `| ${by} | ${tally.wakes} | ${dollars(tally.cost)} |`,
 			),
 		"",
+		...laysTable(s.afterRestart),
 		`Not in it: ${count.knownWrong.join(" ")}${s.memoryGuessed > 0 ? ` ${s.memoryGuessed} cells' memory is so taken.` : ""}${s.memoryUnread > 0 ? ` ${s.memoryUnread} cells' memory could be neither read nor taken from others, and is counted as none.` : ""}${count.logsUnread > 0 ? ` ${count.logsUnread} logs couldn't be read and are left out.` : ""}`,
 		"",
 	];
 	return lines.join("\n");
 }
 
-function dollars(amount: number): string {
-	return `$${amount.toFixed(2)}`;
+/** What the wakes of cells that held no process came to, as one line. */
+function suspendedLine(woken: Sums["suspended"]): string {
+	const head = "- **Woken from a park:**";
+	if (woken.wakes === 0) {
+		return `${head} none: no cell that held no process was started again.`;
+	}
+	const all = `${head} ${woken.wakes} wakes of a cell that held no process, their first calls ${dollars(woken.cost)}.`;
+	if (woken.actMedianMs === null || woken.firstMedian === null) {
+		return `${all} None was begun by a message meant for the cell.`;
+	}
+	const seconds = (woken.actMedianMs / 1000).toFixed(1);
+	return `${all} The ${woken.meant} begun by a message meant for the cell took a median of ${seconds} seconds from its sending to the cell's first act, and that first call cost a median of ${dollars(woken.firstMedian)}.`;
 }
 
 function hours(amount: number): string {
