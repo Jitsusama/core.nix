@@ -373,8 +373,9 @@ pub fn asks_joel(presence: Option<&Value>, joel_can: &JoelCan) -> bool {
 }
 
 /// The one answer a look asking nothing back offers, saying it was seen
-/// (the harness's look-want.ts `SEEN`, the shell's Shows.js).
-const SEEN: &str = "seen";
+/// (the harness's look-want.ts `SEEN`, the shell's Shows.js). The wants'
+/// line of one reaching here reads it too (wants.rs's `shown_alone`).
+pub(crate) const SEEN: &str = "seen";
 
 /// Whether a want only shows Joel something: a look, which a session on a
 /// machine whose looks no launcher reads raises as an approval so that it
