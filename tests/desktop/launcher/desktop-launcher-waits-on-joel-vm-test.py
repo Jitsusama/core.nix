@@ -1419,7 +1419,7 @@ def test_a_safe_word_stop_resumes_only_on_a_second_return(desktop: Desktop) -> N
     try:
         retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
         waiting_opened(desktop)
-        desktop.step_in("ret")
+        into_menu(desktop, NEEDS)
         picked(desktop, title)
         # It's a thing, so its drawer is out, saying what was said, and that Return opens
         # where, Resume being inside it rather than Return's.
@@ -1468,7 +1468,7 @@ def test_a_safe_word_stop_said_nowhere_to_open_names_no_open(desktop: Desktop) -
     try:
         retry(lambda _: title in waiting_inside(desktop)[1], timeout=dt.timedelta(seconds=30))
         waiting_opened(desktop)
-        desktop.step_in("ret")
+        into_menu(desktop, NEEDS)
         picked(desktop, title)
         desktop.launcher_until(
             lambda shown: (
