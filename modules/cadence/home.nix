@@ -204,7 +204,10 @@ let
   # to read. The tick and the hour name the clone as the repository
   # itself; the other readers run git inside it, where a clone git won't
   # take, or none yet, sends git looking upward, to a `.git` a session's
-  # command laid beside the clone (#12498's round, F18).
+  # command laid beside the clone (#12498's round, F18). The program
+  # names the same ceiling for every git it runs (src/unasked.rs), so a
+  # cadence typed by hand is held too; the units keep theirs as a second
+  # hold, on whatever else they start.
   ceiling = "GIT_CEILING_DIRECTORIES=${config.xdg.stateHome}/cadence";
 in
 {
