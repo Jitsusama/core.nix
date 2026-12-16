@@ -17951,8 +17951,8 @@ onLinux {
     # The words core's own programs hand mycelium, beyond the node's
     # flags, the link key's, the changes reader's and omni's routes, which
     # the checks above and omni's hold, so far as callers.nix lists them:
-    # calls with no row yet (elsewhere's and nix-offload's share, nix-offload's
-    # start, pain-points' sessions and send, system's machines and health)
+    # calls with no row yet (nix-offload's share and its start, pain-points'
+    # sessions and send, system's machines and health)
     # aren't asked. Each call callers.nix lists is asked
     # of the locked mycelium for its help, each caller's apart. Help shows
     # what mycelium's parser refuses (a command, a flag or a value of a

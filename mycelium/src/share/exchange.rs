@@ -53,6 +53,7 @@ mod carry_named;
 mod emptied;
 mod ended_here;
 mod gifts_moved;
+mod given_kept;
 mod kept_word;
 mod made_here;
 mod passed_by;
@@ -331,7 +332,7 @@ impl Places {
     /// so what only a person's gift is sent stays home from each.
     #[must_use]
     pub fn given_by_a_person(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         let theirs =
             |mark: Vec<u8>| mark.is_empty() || [SEATED, WRITES, ATTACHED].contains(&&mark[..]);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(theirs)
@@ -1282,18 +1283,12 @@ impl Places {
     /// in the order of their names: those whose marks can be read,
     /// under names a machine may have.
     fn writers_of(&self, id: &str, but: &str) -> Vec<String> {
-        let Ok(workers) = fs::read_dir(self.state.join("given")) else {
-            return Vec::new();
-        };
-        let names = workers.filter_map(|worker| worker.ok()?.file_name().into_string().ok());
         let holds = |name: &String| {
             name != but
                 && may_be_machine(name)
                 && (self.given_to_write(name, id) || self.given_a_session(name, id))
         };
-        let mut writers: Vec<String> = names.filter(holds).collect();
-        writers.sort();
-        writers
+        self.given_machines().into_iter().filter(holds).collect()
     }
 
     /// Whether a gift that stands, to any worker, of a quest shared
@@ -1385,7 +1380,7 @@ impl Places {
     /// ([`Self::given_a_session`]), which writes its record all the same.
     #[must_use]
     pub fn given_to_write(&self, worker: &str, id: &str) -> bool {
-        is_quest(id) && fs::read(self.given_to(worker).join(id)).is_ok_and(|mark| mark == WRITES)
+        is_quest(id) && self.mark_of(worker, id).is_ok_and(|mark| mark == WRITES)
     }
 
     /// Gives quest `id` to worker `worker` to write, whole, as
@@ -1601,7 +1596,7 @@ impl Places {
     /// outside the gifts' folder.
     #[must_use]
     pub fn given_a_session(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         let marks_one = |mark: Vec<u8>| mark == SEATED || mark == ASKED;
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(marks_one)
     }
@@ -1642,7 +1637,7 @@ impl Places {
     /// by sharing the quest with it again ([`Self::offer_to`]).
     #[must_use]
     pub fn given_a_session_for_a_carry(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ASKED)
     }
 
@@ -1837,7 +1832,7 @@ impl Places {
     /// the gifts' folder.
     #[must_use]
     pub fn given_attachments(&self, worker: &str, id: &str) -> bool {
-        let mark = || fs::read(self.given_to(worker).join(id));
+        let mark = || self.mark_of(worker, id);
         may_be_machine(worker) && is_quest(id) && mark().is_ok_and(|mark| mark == ATTACHED)
     }
 
@@ -2008,20 +2003,16 @@ impl Places {
     ///
     /// When the marks are there and can't be listed, each or all.
     pub fn given_named(&self, worker: &str) -> io::Result<BTreeSet<String>> {
-        let marks = match fs::read_dir(self.given_to(worker)) {
-            Ok(marks) => marks,
+        let named = match self.marks_named(worker) {
+            Ok(named) => named,
             Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(BTreeSet::new()),
             Err(error) => return Err(error),
         };
-        let mut named = BTreeSet::new();
-        for mark in marks {
-            if let Ok(id) = mark?.file_name().into_string()
-                && is_quest(&id)
-            {
-                named.insert(id);
-            }
+        if let Some((kind, why)) = &named.unsaid {
+            return Err(io::Error::new(*kind, why.clone()));
         }
-        Ok(named)
+        let quests = named.said().filter(|id| is_quest(id));
+        Ok(quests.map(str::to_owned).collect())
     }
 
     /// The other machines given each of `quests`, `worker` aside, by
@@ -2034,11 +2025,8 @@ impl Places {
         quests: &BTreeSet<String>,
     ) -> BTreeMap<String, BTreeSet<String>> {
         let mut given = BTreeMap::new();
-        let workers = fs::read_dir(self.state.join("given")).into_iter().flatten();
-        let workers = workers
-            .flatten()
-            .filter_map(|entry| entry.file_name().into_string().ok())
-            .filter(|name| name != worker && sibling_name(name));
+        let workers = self.given_machines().into_iter();
+        let workers = workers.filter(|name| name != worker && sibling_name(name));
         for name in workers {
             for quest in quests.iter().filter(|quest| self.given(&name, quest)) {
                 let beside: &mut BTreeSet<String> = given.entry(quest.clone()).or_default();
@@ -2055,18 +2043,15 @@ impl Places {
     /// the share reads them, and a machine with none isn't named: a
     /// quest taken back leaves the machine's folder standing.
     fn given_each(&self, worker: &str) -> BTreeMap<String, BTreeSet<String>> {
-        let named = |folder: PathBuf| -> Vec<String> {
-            let entries = fs::read_dir(folder).into_iter().flatten().flatten();
-            entries
-                .filter_map(|entry| entry.file_name().into_string().ok())
-                .collect()
-        };
-        let machines = named(self.state.join("given")).into_iter();
+        let machines = self.given_machines().into_iter();
         let machines = machines.filter(|name| name != worker && sibling_name(name));
         machines
             .map(|name| {
-                let quests = named(self.given_to(&name)).into_iter();
-                let quests: BTreeSet<String> = quests.filter(|id| is_quest(id)).collect();
+                let mut quests = BTreeSet::new();
+                if let Ok(named) = self.marks_named(&name) {
+                    let given = named.said().filter(|id| is_quest(id));
+                    quests.extend(given.map(str::to_owned));
+                }
                 (name, quests)
             })
             .filter(|(_, quests)| !quests.is_empty())
@@ -16115,6 +16100,7 @@ mod tests {
     mod emptied_then_written;
     mod ended_unread;
     mod gift_named_next;
+    mod given_read_once;
     mod laid_before;
     mod made_here;
     mod made_here_aside;

@@ -19,6 +19,14 @@
  * may be live on another machine, or back in a moment, and a second
  * cell beside it would split the needs about its work. Nor does an fyi.
  *
+ * A need sent says what it is on its message (lib/mesh/need-onward.ts),
+ * so the cell found for it by shared words can say it is no work of its
+ * own, and its asker's harness sends it on (need-sent-on.ts): routed
+ * again past every cell that said so. Once no other cell works on a
+ * word of it, or as many said so as a need is sent on past, it starts
+ * a cell as one no cell works on does: three live cells' word that it
+ * is nobody's is the network's.
+ *
  * Otherwise the sender is told to name the peers it is
  * for or, not knowing who, to ask whoever is above it who owns it, by a
  * question rather than by handing the need up. The refusal names that
@@ -37,7 +45,9 @@
  * answer says so.
  */
 
+import { Type } from "@sinclair/typebox";
 import { needNamed } from "../../../lib/mesh/group.ts";
+import { MOST_NOT_MINE, type NeedPut } from "../../../lib/mesh/need-onward.ts";
 import {
 	LONGEST_WORD,
 	MOST_WORDS,
@@ -61,6 +71,29 @@ import type { SendDetails, SendParams } from "./send.ts";
  */
 const LOOKED_AT_A_DOOR =
 	" It was looked for at this machine's node, which holds only the ties this machine's messages make, so a cell tied to this one elsewhere may work on it.";
+
+/**
+ * What a sent need's answer says of a cell found by shared words that
+ * turns out not to work on it, so its asker doesn't send it again.
+ */
+const SENT_ON_IF_NOT_ITS =
+	"If that cell says it is no work of its own, the need is sent on by itself, to the cell it names, the next that works on it or a cell of its own.";
+
+/** What mesh_send takes for a need: what it is about, and that it is not this peer's. */
+export const NEED_TAKES = {
+	about: Type.Optional(
+		Type.String({
+			description:
+				"With need in to: what the need is about, in a few words of the work, such as 'mycelium carry'; matched against what each cell works on. Left out, the text's words are used",
+		}),
+	),
+	notMine: Type.Optional(
+		Type.String({
+			description:
+				"With re naming a need that reached you and is no work of yours: the address of the cell that holds it, or unknown. The need then goes on by itself, to that cell, the next that works on it or a cell of its own; leave to out",
+		}),
+	),
+};
 
 /** What every need's answer says, since a fit is no owner. */
 export const NEED_GRANTS_NOTHING =
@@ -167,18 +200,33 @@ const STARTS_A_CELL: ReadonlySet<string> = new Set(["question", "finding"]);
 
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
-	| { readonly to: string; readonly note?: string }
+	| {
+			readonly to: string;
+			readonly note?: string;
+			/** The need its message carries to the cell found for it. */
+			readonly need?: NeedPut;
+	  }
 	| { readonly refused: Answer };
+
+/** A need on its way on from cells that said it is none of theirs. */
+export interface NeedOnward {
+	/** The need's id, kept from its first sending. */
+	readonly need: string;
+	/** The cells that said so, first to last. */
+	readonly passed: readonly string[];
+}
 
 /**
  * `to` with the word `need` read as the address of the live cell that
  * works on what the message is about: its `about`, or else its text.
- * `to` as written when it names no need.
+ * `to` as written when it names no need. Given `onward`, it is that
+ * need sent on: under its first id, and to no cell that turned it away.
  */
 export async function needRead(
 	at: Local,
 	params: SendParams,
 	now: number = Date.now(),
+	onward?: NeedOnward,
 ): Promise<NeedRead> {
 	const named = needNamed(params.to ?? "");
 	if (!named.asked) return { to: params.to ?? "" };
@@ -211,7 +259,8 @@ export async function needRead(
 	);
 	const live = new Set(standing.present.flatMap((one) => one.addresses));
 	const gone = standing.gone.map((one) => one.session);
-	const need = needId(asker, now);
+	const need = onward?.need ?? needId(asker, now);
+	const turned = onward?.passed ?? [];
 	// A cell for it, where this peer may start one: asked only of a need
 	// said with what it is about, since a text's words may be anything,
 	// and only where no listed cell works on any word of it.
@@ -235,7 +284,15 @@ export async function needRead(
 		} satisfies SendDetails),
 	});
 	const found = await at.need(
-		{ need, asker, words, at: now, fromText, selves },
+		{
+			need,
+			asker,
+			words,
+			at: now,
+			fromText,
+			selves,
+			...(turned.length > 0 ? { passed: turned } : {}),
+		},
 		(address) => live.has(address),
 		(address) => stopped.has(address),
 	);
@@ -245,6 +302,24 @@ export async function needRead(
 		);
 	}
 	const about = saidAs(found.words, written).join(" ");
+	// Turned away by every cell that works on it, or by as many as it is
+	// sent on past: the network was asked and it is nobody's, so it
+	// starts a cell where this peer may, and is sent to no cell more.
+	const spent = turned.length >= MOST_NOT_MINE;
+	if (spent || (turned.length > 0 && found.words.length === 0)) {
+		// An asker that passed itself over said no such thing of its need.
+		const away = turned.filter((one) => one !== asker);
+		const said =
+			away.length === 0
+				? `${asker} asks it past itself`
+				: `${away.join(", ")} said it is no work of ${away.length === 1 ? "its own" : "theirs"}`;
+		const why = `${said}, ${spent ? "as many as a need is sent on past" : "and no other cell works on a word of it"}.`;
+		const cell = await cellFor(saidAs(words, written).join(" "));
+		if (cell?.holds) return held(why, cell);
+		return refused(
+			`${why} It is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Name the peers it is for by address. ${await whomToAsk(at, true, gone)}`,
+		);
+	}
 	if (found.words.length === 0) {
 		if (fromText) {
 			return refused(
@@ -313,7 +388,17 @@ export async function needRead(
 	}
 	return {
 		to: [found.fit, named.to].filter((one) => one !== "").join(", "),
-		note: `The need, about ${about}, went to ${found.fit}, which works on it; it was found along ${found.path.join(", then ")}.${unasked("sent")}${ended} ${NEED_GRANTS_NOTHING}`,
+		note: `The need, about ${about}, went to ${found.fit}, which works on it; it was found along ${found.path.join(", then ")}.${unasked("sent")}${ended} ${SENT_ON_IF_NOT_ITS} ${NEED_GRANTS_NOTHING}`,
+		// Said in the words routing reads, each one word, so the cell's
+		// answer sends it on about the same; a text's are those kept.
+		need: {
+			id: need,
+			about: (fromText ? found.words : words)
+				.filter((word) => word.length <= LONGEST_WORD)
+				.slice(0, MOST_WORDS),
+			by: found.by ?? [],
+			passed: turned,
+		},
 	};
 }
 
