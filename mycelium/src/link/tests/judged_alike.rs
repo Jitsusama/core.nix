@@ -293,6 +293,19 @@ async fn a_worker_beside_signs_no_word_as_a_session_here_but_an_answer_of_one_it
     );
 }
 
+// Lane-0 answered a question on wren and was carried to skiff with
+// no machine between that kept its lines. Skiff's own hold says the
+// session arrived from wren, so wren's word of the answer is kept:
+// refused, lane-0 held its questions here and none of its answers.
+#[tokio::test]
+async fn an_answer_of_a_session_carried_here_is_taken_from_the_worker_it_left() {
+    assert!(
+        keeps_a_word_signed_as_lane_0(PROVED_BESIDE, Some("wren"), true).await,
+        "wren's answer signed as lane-0 was refused, where skiff's own hold says lane-0 \
+         arrived from wren, the link proved wren and the word answers something"
+    );
+}
+
 /// Whether an answer lane-1 gave on skiff, a worker, for osprey's
 /// session goes to `far` once a session `far` says is reached by
 /// the name lane-1 signed it with, up to a line said after it.
@@ -317,6 +330,19 @@ async fn an_answer_goes_after_its_sayer_to(far: Far) -> bool {
     super::said(&skiff, &later, "#nobody");
     let heard = heard_until(&mut lines, |frame| message_of(frame, &later)).await;
     heard.iter().any(|frame| message_of(frame, &answer))
+}
+
+// A worker tells of no session but its own, so the session a proved
+// worker beside says is reached by a name lives there: the answers
+// it gave here go after it, as they do to a worker this end reached
+// by its way in.
+#[tokio::test]
+async fn an_answer_follows_its_sayer_to_a_proved_worker_beside() {
+    assert!(
+        an_answer_goes_after_its_sayer_to(PROVED_BESIDE).await,
+        "an answer lane-1 gave on skiff stayed there, where wren, a proved worker beside, \
+         says lane-1 lives on it by the name that signed the answer"
+    );
 }
 
 // Over a link nothing proved the far end by, a worker beside may
