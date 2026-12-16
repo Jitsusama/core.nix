@@ -12,6 +12,7 @@ import type { EventBus, ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import {
 	FAULT_ROAD_WITHIN,
 	faultRoadCommand,
+	hostRefused,
 } from "../../../lib/core/github-cli/index.ts";
 import type { BoundTarget, Change } from "../../../lib/core/review/index.ts";
 import { ownerRepoFromKey } from "../../../lib/core/review/index.ts";
@@ -496,13 +497,11 @@ async function baseMovedWhileAsked(
 	return `${base.name} moved on origin from ${base.at.slice(0, 12)} to ${now.at.slice(0, 12)} while the merge was being approved, so what would merge onto it is a pair nothing built. Not merged; rebase onto it and merge again.`;
 }
 
-/** A host's own no to a request it understood, as `gh` words one. */
-const HOST_REFUSED = /\(HTTP 4\d\d\)/;
-
 /**
  * What a merge that failed as the host was asked for it is thrown
- * as: `error` itself where the host refused it, which a merge typed
- * in the shell would be refused too, or where the shell's rule
+ * as: `error` itself where the host refused it, a merge queue's no
+ * among them, which a merge typed in the shell would be refused
+ * too, or where the shell's rule
  * couldn't hold a merge to what this one passed. Otherwise the fault
  * is said on `bus`, which lets this session type that one merge in
  * the shell (lib/internal/session/merge-faults.ts), and the error
@@ -523,7 +522,7 @@ function faulted(
 	const said = messageOf(error);
 	const pull = ownerRepoFromKey(change.repo.key);
 	const number = Number(change.id);
-	if (!bus || !pull || !head || HOST_REFUSED.test(said)) return error;
+	if (!bus || !pull || !head || hostRefused(said)) return error;
 	const fault = { ...pull, number, head };
 	if (!sayMergeFaulted(bus, fault)) return error;
 	return new Error(

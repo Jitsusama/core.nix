@@ -132,24 +132,54 @@ afterEach(() => {
 	clearTargetBindings();
 });
 
+/** What a merge says where the way to its host broke before any answer. */
+const NO_ANSWER =
+	"merging pull request 438 failed: error connecting to api.github.com";
+
 describe("a merge that failed as its host was asked for it", () => {
 	it("is said a fault, and its answer gives the shell's one command", async () => {
-		registerReviewProvider(backend("gh: connection reset by peer"));
+		registerReviewProvider(backend(NO_ANSWER));
 
 		const { text, faults } = await merging();
 
 		expect(faults).toEqual([FAULT]);
 		expect(text).toContain(
-			`gh: connection reset by peer Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, within 5 minutes, typed exactly so and alone: ${faultRoadCommand(FAULT)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
+			`${NO_ANSWER} Not merged: the merge failed in the tool, a fault and not a refusal, after its head, its line for the person and the repository's gate had passed. It goes through in the shell once, within 5 minutes, typed exactly so and alone: ${faultRoadCommand(FAULT)} The person is then told of it as a merge that told them nothing, so say in the reply that ends the run what it changes for them and that you revert it at their word.`,
 		);
 	});
 
 	it("names the way of merging the tool was asked for", async () => {
-		registerReviewProvider(backend("gh: connection reset by peer"));
+		registerReviewProvider(backend(NO_ANSWER));
 
 		const { text } = await merging({ ...MERGE, method: "squash" });
 
 		expect(text).toContain(faultRoadCommand(FAULT, "squash"));
+	});
+
+	it.each([
+		[
+			"its host's answer was cut short",
+			"merging pull request 438 failed: unexpected end of JSON input",
+		],
+		[
+			"its host broke as it answered",
+			"merging pull request 438 failed: gh: Server Error (HTTP 502)",
+		],
+		[
+			"the merge queue's host broke, saying no more than that",
+			"adding pull request 438 to the merge queue failed: gh: HTTP 503",
+		],
+		[
+			"the tool itself threw",
+			"pull request 438 must go through the merge queue, and GitHub did not say its id",
+		],
+	])("is said a fault where %s", async (_, why) => {
+		registerReviewProvider(backend(why));
+
+		const { text, faults } = await merging();
+
+		expect(faults).toEqual([FAULT]);
+		expect(text).toContain(faultRoadCommand(FAULT));
 	});
 });
 
@@ -166,6 +196,22 @@ describe("a merge that was refused, however the refusal reads", () => {
 		[
 			"by its host, for a head that moved",
 			() => backend("gh: Head branch was modified (HTTP 409)"),
+			MERGE,
+		],
+		[
+			// A queue is asked by GraphQL, whose no comes with no status:
+			// read as a fault, the road would open on most of a queue's
+			// refusals and each be counted against the tool.
+			"by its host's merge queue, whose no carries no status",
+			() =>
+				backend(
+					'adding pull request 438 to the merge queue failed: gh: Pull request is not ready to be queued\n{"data":{"enqueuePullRequest":null},"errors":[{"type":"UNPROCESSABLE"}]}',
+				),
+			MERGE,
+		],
+		[
+			"by its host, in an answer that held a status and no words",
+			() => backend("merging pull request 438 failed: gh: HTTP 404"),
 			MERGE,
 		],
 		[
