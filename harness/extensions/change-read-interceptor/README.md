@@ -132,8 +132,9 @@ laid again.
 - **Either carry leaves it.** An ordered carry and the person's own
   Carry of a session to another machine both ask for the record
   before the log is copied. A carry that can leave nothing, as for
-  a session nobody can name, ends the watch, and only an ordered
-  one says so.
+  a session nobody can name, ends the watch: an ordered one says
+  so in a note the session reads where it lands, the person's own
+  only on their screen and in its journal.
 - **Read again where it lands.** A log arrives through a quest's
   handover, which a fenced command may write, so a record is taken
   up only by its unit's name, its start and how the change stood,

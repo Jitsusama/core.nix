@@ -31,10 +31,13 @@
  *   closes as Close does. A run that starts from then on is ended, so
  *   the file carried is the whole session. Before that file is copied
  *   the jobs' keeper is asked to write in it the end of each
- *   background command that only waits, which the close stops, so the
- *   session's start where it lands says each in a turn of its own
- *   (lib/jobs/leaving.ts); what was written is taken back where the
- *   carry doesn't go. A carry that fails leaves it
+ *   background command the close stops, one that only waits or one
+ *   still at work, so the session's start where it lands says each in
+ *   a turn of its own (lib/jobs/leaving.ts); what was written is taken
+ *   back where the carry doesn't go, and where nothing could be
+ *   written the commands are named here instead. It is asked as the
+ *   run is ended and not once that has wound down, so a command that
+ *   ends by itself in between crosses as stopped. A carry that fails leaves it
  *   open, saying why, so nothing is lost. A Carry pressed while one is
  *   already under way, the person's or one the node ordered, is left to
  *   that one, which closes the session once it has carried: it neither
@@ -88,6 +91,7 @@ import { messageOf } from "../../lib/internal/carry/message.ts";
 import type { Steer, SteerAct } from "../../lib/mesh/steer.ts";
 import { type HeldBy, heldAfter } from "../../lib/mesh/steer-held.ts";
 import { isFromPerson } from "../../lib/mesh/steer-who.ts";
+import { count } from "../../lib/ui/count.ts";
 import {
 	type CarriedClose,
 	closeCarried,
@@ -97,7 +101,12 @@ import {
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
 import type { OrderedCarryHost } from "./ordered-carry.ts";
-import { stoppedEnds, waitsAmong } from "./peer/carry-stops.ts";
+import {
+	namedStopped,
+	stoppedEnds,
+	waitsAmong,
+	worksAmong,
+} from "./peer/carry-stops.ts";
 
 /**
  * Why a Park is refused where no park watch answers: one starts only for
@@ -581,24 +590,37 @@ export function createPausing(host: PausingHost): Pausing {
 			// This Carry's own, until it has gone: the one before it may be
 			// said never to have left while this one carries.
 			let left: (() => void) | undefined;
+			// The commands its close stops, as they are named here.
+			let stopped: readonly string[] = [];
 			try {
 				// Asked before the log is copied, so each end is in the copy;
-				// with no wait to stop too, for a result not yet said.
-				left = host.leave?.(
-					stoppedEnds(waitsAmong(host.stopping?.() ?? []), to),
-				);
+				// with nothing to stop too, for a result not yet said.
+				const running = host.stopping?.() ?? [];
+				const waits = waitsAmong(running);
+				const works = worksAmong(running);
+				left = host.leave?.(stoppedEnds(waits, to, works));
+				const all = [...waits, ...works];
+				stopped = namedStopped(all, running, left !== undefined);
 				await host.carry(to);
 			} catch (error) {
-				left?.();
+				// Its latch first: a record that can't be taken back stops no run.
 				carrying = false;
 				host.tell(
 					`This session's work couldn't be carried to ${to}, so it stays open: ${error instanceof Error ? error.message : String(error)}`,
 				);
+				takeBack(left);
 				return;
 			} finally {
 				leaving = false;
 			}
-			unleave = left;
+			// Where this one left nothing, the record of the one before it is
+			// still the newest in the log here, so its take-back is kept.
+			unleave = left ?? unleave;
+			if (left === undefined && stopped.length > 0) {
+				const line = `Nothing could be left in this session's log of the ${count(stopped.length, "background command")} its carry to ${to} stops, so nothing says where it lands that ${stopped.length === 1 ? "it" : "they"} stopped: ${stopped.join("; ")}.`;
+				sayAnyway(() => host.tell(line));
+				sayAnyway(() => host.journal(line));
+			}
 			host.tell(`Carried to ${to}; closing.`);
 			closing = closeCarried({
 				to,
@@ -606,7 +628,12 @@ export function createPausing(host: PausingHost): Pausing {
 					host.close(`a carry to ${to} ${steeredBy(from)}`, failed, closed),
 				// Kept in the journal too, for a window nobody watches.
 				unclosed: (why) => {
-					const line = `Carried to ${to}, but it couldn't close here: ${why}. Each run here is stopped, so the two never both work.`;
+					// Only the close stops them, so those whose ends crossed run on.
+					const running =
+						left === undefined || stopped.length === 0
+							? ""
+							: ` The background commands whose ends went with it still run here, so stop them too: ${stopped.join("; ")}.`;
+					const line = `Carried to ${to}, but it couldn't close here: ${why}. Each run here is stopped, so the two never both work.${running}`;
 					sayAnyway(() => host.tell(line));
 					sayAnyway(() => host.journal(line));
 				},
@@ -628,10 +655,12 @@ export function createPausing(host: PausingHost): Pausing {
 			// A Carry under way looks at the mark of the one before it, which
 			// is the one that never left: its own latch stays.
 			if (!leaving) carrying = false;
-			unleave?.();
+			const back = unleave;
 			unleave = undefined;
 			closing?.neverLeft();
 			closing = undefined;
+			// Last, so a record that can't be taken back leaves no latch on.
+			takeBack(back);
 		},
 		started() {
 			runBegan = host.now();
@@ -659,6 +688,18 @@ export function createPausing(host: PausingHost): Pausing {
 			park(from);
 		},
 	};
+}
+
+/**
+ * Takes a carry's record back by `back`. One that can't be is left: a
+ * start on this log then says its ends once, and nothing else waits.
+ */
+function takeBack(back: (() => void) | undefined): void {
+	try {
+		back?.();
+	} catch {
+		// The keeper's to mend; the session runs on here either way.
+	}
 }
 
 /** Runs `say`, which a stale screen or journal may throw from, regardless. */

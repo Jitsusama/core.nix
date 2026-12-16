@@ -668,7 +668,7 @@ when its timer was due and spends no turn on its move.
   before the log is copied. Where a carry can leave nothing, as for
   a session nobody can name, an ordered carry names the timer in its
   note as a wait it stopped; the person's own Carry writes no such
-  note, and stops it unsaid.
+  note, and names it only on their screen and in its journal.
 - **Within its machine** it moves as any kept command does, still
   sleeping in the shell it had, with the timer beside its shell's
   record so its next carry may be to another machine.
