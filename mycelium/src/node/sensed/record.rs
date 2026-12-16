@@ -195,14 +195,22 @@ impl Record {
             self.tell(unit, told);
             moved = true;
         }
-        if own && self.ended != ends {
+        self.settled(moved, (own, ends), seq, rouses)
+    }
+
+    /// Ends the record as `ends` says where what it was told of is
+    /// its sense's `own` unit, and counts it moved at `seq`, by a
+    /// saying that may wake its cell where it `rouses`, where that or
+    /// what it was told `moved` it; whether it moved.
+    fn settled(&mut self, moved: bool, (own, ends): (bool, bool), seq: u64, rouses: bool) -> bool {
+        let ended = own && self.ended != ends;
+        if ended {
             self.ended = ends;
-            moved = true;
         }
-        if moved {
+        if moved || ended {
             self.moved_at(seq, rouses);
         }
-        moved
+        moved || ended
     }
 
     /// Holds `told` as what its cell was last told of `unit`, the
@@ -391,14 +399,7 @@ impl Record {
             self.tell(unit, told);
             moved = true;
         }
-        if own && self.ended != ends {
-            self.ended = ends;
-            moved = true;
-        }
-        if moved {
-            self.moved_at(seq, rouses);
-        }
-        moved
+        self.settled(moved, (own, ends), seq, rouses)
     }
 
     /// The record as its cell reads it, the sense going by `want`; or,
