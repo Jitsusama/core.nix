@@ -34,6 +34,9 @@
 //! fewest sessions, then with the fewest cores taken, then first by
 //! name, among those that may be drained ([`kept`]), and only it is
 //! tried. Otherwise, or with every one kept, they stay as they are.
+//! Beside one fewer a reading names each that could go alone, the
+//! emptiest first, and how many of those together
+//! ([`emptiest_first`]).
 //!
 //! Never a guess: while any machine weighed doesn't say its figures
 //! now, it is named with what it lacks ([`Lacks`]) and counted as no
@@ -61,6 +64,8 @@ use super::{HELD_FROM, Load, ROOM_MEMORY, STALE_SECONDS, WINDOW};
 use crate::facts::{Machine, Readiness};
 use crate::placement;
 use crate::record::{Session, State};
+
+mod emptiest_first;
 
 /// Whether the machines that cost money and take work pack. Each part
 /// reads as none where a line doesn't say it.
@@ -120,6 +125,13 @@ pub struct Pack {
     /// The one that would go first, where there are two or more and
     /// any may be drained.
     pub emptiest: Option<Emptiest>,
+    /// Each that could go alone, the emptiest first, said beside
+    /// one fewer ([`emptiest_first::said`]).
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub emptiest_first: Vec<String>,
+    /// How many from the front of those could go together.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fewer: Option<usize>,
     /// What this minute says of them.
     pub verdict: Option<Verdict>,
     /// What a follower's watch holds of the verdict over the last
@@ -373,7 +385,7 @@ struct Weighed<'a> {
     memory: u64,
     used: u64,
     sessions: usize,
-    roomy: bool,
+    space: bool,
 }
 
 /// Whether `machines` that cost money and take work pack as of `now`,
@@ -460,15 +472,9 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
     let cores = u32::try_from(sum(|one| u64::from(one.cores))).unwrap_or(u32::MAX);
     let taken: f64 = weighed.iter().map(|one| one.taken).sum();
     let (memory, used) = (sum(|one| one.memory), sum(|one| one.used));
-    let emptiest = emptiest(weighed, &pack.kept);
-    let fits = |gone: &Weighed| {
-        let rest = || weighed.iter().filter(|one| !std::ptr::eq(*one, gone));
-        let kept_free = rest().map(|one| one.cores).max().unwrap_or(0);
-        let kept_free = kept_free.max(silent);
-        rest().any(|one| one.roomy)
-            && taken + f64::from(kept_free) <= f64::from(cores.saturating_sub(gone.cores))
-            && within(used, memory.saturating_sub(gone.memory))
-    };
+    let ranked = emptiest_first::ranked(weighed, &pack.kept);
+    let emptiest = ranked.first().copied();
+    let fits = |gone: &Weighed| emptiest_first::carried(weighed, &[gone], silent);
     let short = f64::from(cores) - taken < f64::from(overhead);
     let wants_more = short || pack.roomy == 0;
     let verdict = if wants_more {
@@ -493,6 +499,9 @@ fn judge(pack: &mut Pack, weighed: &[Weighed], overhead: u32, silent: u32) {
         cores: one.cores,
         cores_taken: one.taken,
     });
+    if verdict == Verdict::OneFewer {
+        (pack.emptiest_first, pack.fewer) = emptiest_first::said(weighed, &ranked, silent);
+    }
 }
 
 /// Whether `machine` is kept: never software's to drain or stop, by
@@ -569,25 +578,8 @@ fn weigh<'a>(
         memory,
         used: memory.saturating_sub(free),
         sessions: known.max(held),
-        roomy,
+        space: roomy,
     })
-}
-
-/// The one of `weighed` that would go first, where there are two or
-/// more and any may be drained, as none named in `kept` may.
-fn emptiest<'a, 'b>(weighed: &'b [Weighed<'a>], kept: &[String]) -> Option<&'b Weighed<'a>> {
-    if weighed.len() < 2 {
-        return None;
-    }
-    weighed
-        .iter()
-        .filter(|one| !kept.contains(&one.machine.name))
-        .min_by(|one, other| {
-            one.sessions
-                .cmp(&other.sessions)
-                .then(one.taken.total_cmp(&other.taken))
-                .then_with(|| one.machine.name.cmp(&other.machine.name))
-        })
 }
 
 /// Whether `used` bytes fit in the share of `memory` a machine with
@@ -606,6 +598,8 @@ mod tests {
     use crate::facts::{self, Machine, Readiness, Sources};
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
+
+    mod emptiest_first;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
@@ -707,6 +701,7 @@ mod tests {
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
                 },
+                "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
             }),
             "sixty cores taken and ninety-six kept free fit in the two that would be left"
@@ -970,6 +965,7 @@ mod tests {
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
                 },
+                "emptiest_first": ["skiff", "osprey"], "fewer": 1,
                 "verdict": "one_fewer",
             }),
             "the sums and the one to go are of the two that say; kestrel, which holds \
@@ -1265,6 +1261,7 @@ mod tests {
                 "emptiest": {
                     "machine": "osprey", "sessions": 0, "cores": 96, "cores_taken": 0.0,
                 },
+                "emptiest_first": ["osprey", "skiff", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
             }),
             "the largest gone, eight taken and the eight the rest would keep fit in sixteen"
@@ -1644,7 +1641,7 @@ mod tests {
     #[test]
     fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
         // Kept with work on it, its work and its room still count.
-        let free = pack(&packing_without("skiff"));
+        let mut free = pack(&packing_without("skiff"));
         let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
         assert_eq!(
             kept["kept"],
@@ -1657,7 +1654,8 @@ mod tests {
             "and says nothing of it with none kept"
         );
         kept.as_object_mut().expect("a pack").remove("kept");
-        assert_eq!(kept, free, "kept machines are weighed as any other");
+        free["emptiest_first"] = json!(["skiff"]);
+        assert_eq!(kept, free, "weighed as any other, and may not go");
 
         let mut unsaid = keeping(packing_without("skiff"), &["tern"]);
         unsaid[0].room = None;
