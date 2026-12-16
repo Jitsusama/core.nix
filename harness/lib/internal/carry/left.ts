@@ -38,7 +38,10 @@
  * What such a scratch could hide is a session's arrival back here,
  * which places its log as a new file. So a session read as gone
  * whose log here was made since it left gets no line while one is
- * shut, and every line given is true whatever the shut ones hold.
+ * shut, and every line that says a session gone is true whatever the
+ * shut ones hold. A no is not: a shut scratch may hold the session's
+ * only done file. So the shut ones are said beside any no, asked of
+ * every session or of one, and the asking fails.
  */
 
 import { join } from "node:path";
@@ -266,9 +269,6 @@ export function leftHere(asked: LeftAsked): LeftSaid {
 		recordsOf(asked, unread),
 	);
 	if (records === undefined) return { lines: [], unread };
-	// A session asked of alone is answered whole or not at all; a
-	// listing may be short of the sessions a shut scratch names.
-	if (asked.only === undefined) unread.push(...records.shut);
 	const store =
 		asked.sessions === undefined
 			? { logs: new Map<string, string>(), unlisted: [] }
@@ -292,6 +292,12 @@ export function leftHere(asked: LeftAsked): LeftSaid {
 		);
 		return line === undefined ? [] : [line];
 	});
+	// A listing may be short of the sessions a shut scratch names, and
+	// a no of the done file one holds; a session asked of alone and
+	// read as gone, or given no line, is said whole without them.
+	if (asked.only === undefined || lines.some((line) => line.left === "no")) {
+		unread.push(...records.shut);
+	}
 	return { lines, unread };
 }
 

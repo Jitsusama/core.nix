@@ -61,7 +61,9 @@ Forms:
            flight once its done file stands, yes once a machine
            said here that it arrived whole, and no otherwise. A
            session whose record can't be read gets no line, why
-           is said on stderr, and it exits 1
+           is said on stderr, and it exits 1. So it does where a
+           no stands beside a quest's scratch it couldn't open,
+           which may hold that session's done file
 
 A value starting with a dash goes in one word, as --why=-h.
 
