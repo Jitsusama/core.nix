@@ -15,7 +15,9 @@ The socket and who speaks on it:
 - `holding.rs`: the session a connection is present as: its names, its
   quest and the groups it hears.
 - `message.rs`: a session's message, written again by the node before
-  it is kept, each field judged.
+  it is kept, each field judged, and which refusal of one is a
+  difference from a machine made for the person, which the socket
+  counts as it refuses.
 - `watch.rs`: the watch a session keeps of the messages within its
   reach.
 - `leases.rs`: the leases a session holds, written by the node as
