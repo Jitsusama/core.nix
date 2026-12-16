@@ -60,7 +60,7 @@ const MOST: Duration = Duration::from_secs(60);
 
 /// One session's talk as the realm's node says it.
 pub struct Afar {
-    wire: Wire,
+    pub(super) wire: Wire,
     branch: Branch,
     /// The entry the newest stretch began at, while the log holds
     /// any before it that isn't read: the talk before is what the
@@ -121,13 +121,7 @@ impl Afar {
         every: Duration,
         room: usize,
     ) -> io::Result<(Self, Stretch)> {
-        let mut wire = Wire {
-            socket: socket.to_owned(),
-            session: session.to_owned(),
-            last: None,
-            waits,
-            lean: false,
-        };
+        let mut wire = Wire::to(socket, session, waits);
         let mut answer = wire.asks(Wants::Newest)?;
         let mut lines = Whole::within(room);
         let asked = loop {

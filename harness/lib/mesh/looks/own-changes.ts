@@ -345,6 +345,13 @@ const OWN_CHANGE_INSTEAD = `The person reviews no change his sessions put up (Jo
 const QUEST_FOLDER = /^(?:QEST|HYPH)-\d{8}-[A-Z0-9]+$/;
 
 /**
+ * Whether a record kept under `owner` reads as a quest's rather than a
+ * session's own, for a writer that is handed the name: a session's
+ * changes kept under such a name would be credited to that quest.
+ */
+export const namesQuest = (owner: string): boolean => QUEST_FOLDER.test(owner);
+
+/**
  * The quests that keep a record of what they proposed on this
  * machine, by id: none where no record is kept yet.
  */
