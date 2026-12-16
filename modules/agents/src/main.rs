@@ -412,7 +412,7 @@ fn give_kept(inputs: &Inputs, node: Option<&Path>, to: &mpsc::Sender<Heard>, ms:
             let gave = match kept_steer(&give, now) {
                 Err(why) => Gave::Refused(why),
                 Ok(steer) => {
-                    let answer = acts::done_by(Ok(steer), &node, None);
+                    let answer = acts::done_by(Ok(steer), &node, give.surface);
                     let why = || answer["error"]["message"].as_str().unwrap_or("").to_owned();
                     if node_took(&answer) {
                         Gave::Took
