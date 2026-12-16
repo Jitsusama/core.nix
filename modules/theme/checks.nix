@@ -199,6 +199,14 @@ let
     "yawning"
   ];
   puppyPoses = [
+    "puppyBearingA"
+    "puppyBearingAOn"
+    "puppyBearingB"
+    "puppyBearingBOn"
+    "puppyBearingC"
+    "puppyBearingCOn"
+    "puppyBearingD"
+    "puppyBearingDOn"
     "puppyBoltingA"
     "puppyBoltingB"
     "puppyBoltingC"
@@ -251,6 +259,8 @@ let
     "puppyTrottingD"
     "puppyTrottingDOn"
     "puppyTurning"
+    "puppyUnslingingA"
+    "puppyUnslingingB"
     "puppyWaiting"
     "puppyWaitingPerked"
     "puppyWaitingWag"
