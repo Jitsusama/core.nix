@@ -129,11 +129,12 @@ onLinux {
   # The ledge's own view, MarginCatLedge.qml, played through Quickshell as
   # her screen drives it, as tests/margin-cat-ledge-view.qml holds it: that
   # her setting off starts the puppy's pack, her sitting its drop beside
-  # her, that a slide of the ground holds the row, and that it's drawn past
-  # her top's end only on its way in. Every file is the account's own, as
+  # her, that a slide of the ground holds the row, that it's drawn past
+  # her top's end only on its way in, and that along level tops it runs
+  # after her in sight. Every file is the account's own, as
   # home.nix lays the shell, the theme and the margin's word with them, so a
   # file the ledge imports and the account isn't given fails here too. It
-  # runs on the clock, about 15 s of it and under a second of its own, and
+  # runs on the clock, about 30 s of it and under a second of its own, and
   # counts no frames, so a busy builder only makes it longer.
   the-ledge-plays-what-her-screen-hands-it =
     let

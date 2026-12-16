@@ -1339,6 +1339,9 @@ attention on the dog. i hate how he just appears when the kitty picks a
 spot, and he just starees at me. i also think he should have like a mailbag
 and follow after the kitty when I move windows and shit like that."
 
+Joel, 2026-12-16 16:33Z, by voice: "the puppy, when moving across windows,
+needs to jump like the kitty instead of disappearing and reappearing".
+
 How its round goes, from its coming with the bag to its packing and its
 walk along her top, and how its visit at play is drawn, is in `README.md`
 beside this, under The Puppy's Mail Round and The Puppy's Visit at Play.
@@ -1353,7 +1356,8 @@ the next (but in its trot as it hurries after her: as it packs, and landed
 with the letter somebody waits on in its jaws), on its way within 240
 pixels of the pile nothing moves over two
 pixels from one frame to the next but in the air (its drop, its spring,
-its bound), its trot's drawing turning every three or four frames,
+its bound, its jump) or running after her, no pile laid yet, its trot's
+drawing turning every three or four frames,
 and a letter moves only in its jaws, by its nose, or under
 its lowered head at its bag, but for those that go into the bag or come
 out of it while it holds another, inside a third of a second of a
@@ -1368,12 +1372,17 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-rounds.qml`: "he drops in from over the screen's top, gathering speed"
 - Held by `margin-cat-rounds.qml`: "he springs out there: a gather, then up"
 - Held by `margin-cat-rounds.qml`: "he packs in one rake and springs from his bag"
-- Held by `margin-cat-rounds.qml`: "he hurries to his bag at his trot, a pixel a frame"
 - Held by `margin-cat-rounds.qml`: "he lands beside her a quarter of a second after she sits"
 - Held by `margin-cat-rounds.qml`: "he lands clear of her by his own width"
 - Held by `margin-cat-rounds.qml`: "he lays the pile out again in one shove, inside two seconds"
 - Held by `margin-cat-rounds.qml`: "is held out again inside two seconds of her sitting"
-- Held by `margin-cat-rounds.qml`: "with no room over her top he packs, stands and goes"
+- Held by `margin-cat-follows.qml`: "he packs in one rake and stands, his bag on"
+- Held by `margin-cat-follows.qml`: "he runs after her along the tops and halts at his bag's place"
+- Held by `margin-cat-follows.qml`: "never within 62 pixels of her as she walks"
+- Held by `margin-cat-follows.qml`: "he's in the air as his drawing is over the gap"
+- Held by `margin-cat-follows.qml`: "his jump is hers: rising, tucked"
+- Held by `margin-cat-ledge-view.qml`: "he's held where he'd come nearer her than his bag's place"
+- Held by `margin-cat-ledge-view.qml`: "in the air only over the gap, in sight all the way"
 - Held by `margin-cat-letters.qml`: "go after her at once only as she's off for another window"
 - Held by `margin-cat-letters.qml`: "in with his bag, the bag set down, the letter out"
 - Held by `margin-cat-letters.qml`: "the letter comes out of the bag in his jaws"
@@ -1383,10 +1392,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "stopped at the bag's place his tail follows through"
 - Held by `margin-cat-letters.qml`: "a forepaw flicks the rest out of it"
 - Held by `margin-cat-rounds.qml`: "he tugs them out of his bag, twice for a fan of them"
-- Held by `margin-cat-letters.qml`: "the last stops clear of the bag's mouth"
-- Held by `margin-cat-letters.qml`: "several come out one behind another, as they'll lie"
 - Held by `margin-cat-letters.qml`: "once he's in, no laying takes over seven seconds"
-- Held by `margin-cat-letters.qml`: "he never backs more than eight pixels"
 - Held by `margin-cat-letters.qml`: "one read from the pile is gone at once"
 - Held by `margin-cat-letters.qml`: "his last dealt with, the letter is gone"
 - Held by `margin-cat-rounds.qml`: "she leaves her seat: the pile goes into his bag"
@@ -1405,11 +1411,9 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "and it ends: read at its end it's done"
 - Held by `margin-cat-letters.qml`: "a letter moves only in his jaws, by his nose"
 - Held by `margin-cat-letters.qml`: "the theme's slowdown stretches every drawing's hold"
-- Held by `margin-cat-rounds.qml`: "his trot keeps its beat where two paces meet"
 - Held by `margin-cat-rounds.qml`: "no way in is over five seconds there"
 - Held by `margin-cat-rounds.qml`: "far off he goes at her chase's pace, further off he bolts"
 - Held by `margin-cat-rounds.qml`: "past 240 pixels he gallops, his four drawings in turn"
-- Held by `margin-cat-rounds.qml`: "a wide top's middle he gallops"
 - Held by `margin-cat-letters.qml`: "her plays go on beside it: a hop, her yarn, a wander and
   back leave it lying"
 - Held by `margin-cat-letters.qml`: "so the puppy sat by his bag keeps his place whatever she
@@ -1429,8 +1433,7 @@ it, and her yarn lying where it comes to lie fades.
   mid-visit ends the visit and hands the scene its next beat, and that her yarn lying
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
-- Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
-  crosses; it springs up and drops in beside her (`MarginCatFollows.js`).
+- Owed since 2026-12-15: "follow after the kitty" where her way climbs: it goes by the air.
 - Held by `margin-cat-rounds.qml`: "her seat moved along his top, he stands where he stood"
 - Held by `margin-cat-rounds.qml`: "he walks to her along it with his bag on"
 - Held by `margin-cat-rounds.qml`: "he never goes out behind an end of her top on his way"
@@ -1440,11 +1443,9 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-letters.qml`: "he shrugs the bag off behind him where it lies"
 - Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds"
 - Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
-- Owed since 2026-12-15: known wrong, on a hop of about a second he is still packing as
-  she sits, so the pile is back three to four seconds after she set off; on a long walk
-  of hers the pile is away for her walk and two seconds more, with him out of sight; a
-  workspace move takes the old row off at once; and onto a stack's lower window he lands
-  up to 0.6 s after her.
+- Owed since 2026-12-15: known wrong, run after her he halts up to two seconds after she
+  sits; by the air the pile is away for her walk and two seconds more; a workspace move
+  takes the old row off at once.
 - Held by `margin-cat-ledge-view.qml`: "the view has him pack and spring at once"
 - Held by `margin-cat-ledge-view.qml`: "her sitting starts his drop beside her"
 - Held by `margin-cat-ledge-view.qml`: "the row is held in the drawing it was on"

@@ -7,9 +7,13 @@
 // after she sits, the pile laid out again as he saw it (Rounds.brings).
 // The pile was gone twelve or thirteen seconds on a change of windows:
 // it packed and stood until she was off its top, trotted out by an end
-// of it, and came in by an end of her next only once she sat. And the
-// forepaw's sweeps, of which that rake is one. MarginCatPosts.js plans
-// with these. Imported as Follows.
+// of it, and came in by an end of her next only once she sat. Where her
+// way is all along level tops it doesn't spring: it runs after her in
+// sight and jumps the gaps she jumped (heads(), runs(); Joel, 2026-12-16:
+// "the puppy, when moving across windows, needs to jump like the kitty
+// instead of disappearing and reappearing"). And the forepaw's sweeps,
+// of which that rake is one. MarginCatPosts.js plans with these.
+// Imported as Follows.
 .pragma library
 .import "MarginCatLetters.js" as Letters
 .import "MarginCatMail.js" as Mail
