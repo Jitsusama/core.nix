@@ -15,6 +15,7 @@ use crate::link::presence::heard::unkept::looks_after;
 use crate::link::steers::{self, Replies};
 use crate::link::tally::Counted;
 use crate::link::{End, Frame, LOOK_EVERY, send};
+use crate::steer::Crossed;
 use crate::store::{Reading, Store};
 use crate::wire::Response;
 
@@ -331,7 +332,9 @@ impl<S: Store> End<S> {
     }
 
     /// Delivers a steer the other end carries to the session it names here,
-    /// saying it reached this machine, where this end carries steers.
+    /// saying it reached this machine, where this end carries steers. A
+    /// line it says the person typed is written so only where that end
+    /// made this machine, by the proof its here-mark is kept by.
     pub(in crate::link) fn steered(
         &mut self,
         address: &str,
@@ -339,10 +342,12 @@ impl<S: Store> End<S> {
         checked: bool,
     ) -> Result<Response, String> {
         let here = self.here.clone();
+        let makers = self.homed.made && self.proven;
+        let from = Crossed { checked, makers };
         match self.following.as_mut() {
             Some(following) => {
                 following
-                    .deliver(address, steer, checked)
+                    .deliver(address, steer, from)
                     .map(|()| Response::Steered {
                         machine: here,
                         by: None,
@@ -394,7 +399,7 @@ mod tests {
                           "from": "joel", "at": "2026-12-13T00:56:57.024Z"});
 
         following
-            .deliver("SAK9FZ", &seen, true)
+            .deliver("SAK9FZ", &seen, crate::steer::Crossed::seen(true))
             .expect("an answer the other end checked is delivered");
 
         let inbox = std::fs::read_dir(dir.path().join("SAK9FZ")).expect("its inbox is made");

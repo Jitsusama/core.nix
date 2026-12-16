@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 mod named;
+mod roles;
 
 /// Where the harness keeps the mesh and its parked sessions.
 #[derive(Debug, Clone)]
@@ -51,12 +52,18 @@ pub struct Presence {
     pub owner: Option<Owner>,
     #[serde(default, rename = "orchestratedBy")]
     pub orchestrated_by: Option<String>,
+    /// The orchestration it says it heads, by its address, as
+    /// `orchestrates`; whatever else stands there is read as none
+    /// (see `heads`), and never as a presence that can't be read.
+    #[serde(default, rename = "orchestrates")]
+    pub heads: serde_json::Value,
     #[serde(default)]
     pub quest: Option<String>,
     #[serde(default)]
     pub title: String,
     /// The groups it hears, an orchestrator's among them as
-    /// `#orchestration/<its address>`.
+    /// `#orchestration/<its address>`: listed by its harness, or added
+    /// as it is read from the roles it states (`roles::heard_by_role`).
     #[serde(default)]
     pub groups: Vec<String>,
     /// What it has spent and when, its last turn under `turns.last`.
@@ -424,7 +431,9 @@ impl Mesh {
 
     /// Every presence, with what one listing of their folder couldn't
     /// read (see `Listed`), for a reader that keeps something of a
-    /// session by whether a presence of it is read.
+    /// session by whether a presence of it is read. Each hears the
+    /// orchestrations its roles put it in, listed by its harness or not
+    /// (`roles::heard_by_role`).
     #[must_use]
     pub fn listed(&self) -> Listed {
         let mut listed = Listed::default();
@@ -455,6 +464,7 @@ impl Mesh {
                 ),
             }
         }
+        roles::heard_by_role(&mut listed.presences);
         listed
     }
 
@@ -1280,6 +1290,7 @@ mod tests {
             at: serde_json::Value::Null,
             owner: None,
             orchestrated_by: None,
+            heads: serde_json::Value::Null,
             quest: None,
             title: String::new(),
             groups: vec![],

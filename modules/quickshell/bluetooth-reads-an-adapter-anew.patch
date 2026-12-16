@@ -1,0 +1,32 @@
+From: Joel Gerber <Jitsusama@users.noreply.github.com>
+Subject: [PATCH] bluetooth: read an adapter anew once its changes are heard
+
+An adapter's properties were taken only from what BlueZ said as it
+listed the adapter, and from each change the bus sent after. BlueZ
+powers an adapter within milliseconds of listing it, and a change it
+says before the bus has been asked to send that adapter's changes here
+never arrives, so the adapter stayed off in the shell while BlueZ had
+it on, until something next changed its power. Starting BlueZ over two
+radios new to it left the shell so in 6 of 24 starts.
+
+The adapter now asks BlueZ for all its properties once it has asked for
+their changes, as the UPower objects do, so whatever changed between
+the listing and the asking is read.
+
+---
+diff --git a/src/bluetooth/adapter.cpp b/src/bluetooth/adapter.cpp
+index 7f70a27..26a36ca 100644
+--- a/src/bluetooth/adapter.cpp
++++ b/src/bluetooth/adapter.cpp
+@@ -43,6 +43,11 @@ BluetoothAdapter::BluetoothAdapter(const QString& path, QObject* parent): QObjec
+ 	}
+ 
+ 	this->properties.setInterface(this->mInterface);
++
++	// What BlueZ said as it listed the adapter may be stale by the time the bus sends its
++	// changes here: BlueZ powers an adapter within milliseconds of listing it. Asked for
++	// after the changes are, so nothing falls between the two.
++	this->properties.updateAllViaGetAll();
+ }
+ 
+ QString BluetoothAdapter::adapterId() const {

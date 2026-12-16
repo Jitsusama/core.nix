@@ -53,7 +53,8 @@ reader finds the file before reading any.
   of placements, and how well they chose.
 - `balance/`: how evenly the machines carry the work.
 - `kept.rs`: what a follower keeps of each reading, a line of its
-  day and the latest whole, as `balance` and `vita` both do.
+  day and the latest whole, as `balance` and `vita` both do, and the
+  days' files past a count of days taken away, as `vita` asks.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting

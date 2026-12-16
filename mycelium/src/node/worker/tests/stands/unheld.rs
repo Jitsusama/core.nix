@@ -20,7 +20,7 @@ use crate::store::memory::Memory;
 /// A machine's node that reads its park markers in a folder made
 /// here, its boot begun before any session said anything; the folder
 /// all of it lies in is kept with it.
-fn machine() -> (tempfile::TempDir, Shared<Memory>) {
+pub(super) fn machine() -> (tempfile::TempDir, Shared<Memory>) {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let mut shared = restarts::machine(dir.path());
     shared.boot = Boot {
@@ -50,7 +50,7 @@ fn parked_by(shared: &Shared<Memory>, wake: &Path) {
 /// Has this process hold 0a11b22c, its program parked, in a folder
 /// of holds beside the node's own, and session 0n4p parked there
 /// ([`parked_by`]): the hold's record.
-fn parked_in_a_hold(shared: &Shared<Memory>) -> PathBuf {
+pub(super) fn parked_in_a_hold(shared: &Shared<Memory>) -> PathBuf {
     let folder = shared.held.with_file_name("work.held");
     fs::create_dir(&folder).expect("a folder of holds beside the node's own");
     let record = json!({

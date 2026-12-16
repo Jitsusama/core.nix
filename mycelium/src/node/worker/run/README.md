@@ -21,3 +21,7 @@ What `../run.rs` keeps apart from itself:
   made for the person.
 - `tests/`: the tests `tests.rs` keeps apart, each by what it holds
   (`tests/README.md`).
+
+An ask may name an act in its command's place, which `../run.rs`
+itself reads: asked by the same roads as the act's name, its machine
+and the asking session's address alone.

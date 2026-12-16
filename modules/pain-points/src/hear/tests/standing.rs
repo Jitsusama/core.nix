@@ -241,8 +241,10 @@ fn the_hours_cells_are_counted_under_the_address_each_has_now() {
 
 /// A machine switched to core cafe0123, and a git that says only commit
 /// 255494bb414c is in it, noting in the file it gives back each commit
-/// it's asked of. Asked of its core in any other way, or with the user's
-/// config, it says 9, which no git says of an ancestry.
+/// it's asked of. Asked of its core in any other way, with the user's
+/// config, or reading a replace ref or a commit graph left in the core,
+/// either of which has a commit's name read as other content, it says 9,
+/// which no git says of an ancestry.
 fn a_machine(place: &Place) -> (PathBuf, PathBuf) {
     fs::write(
         place.root.join("switches.jsonl"),
@@ -256,10 +258,12 @@ fn a_machine(place: &Place) -> (PathBuf, PathBuf) {
     runnable(
         &git,
         &format!(
-            "#!{}\necho \"$5\" >> {}\n\
+            "#!{}\necho \"$7\" >> {}\n\
              [ \"$GIT_CONFIG_GLOBAL $GIT_CONFIG_NOSYSTEM\" = \"/dev/null 1\" ] || exit 9\n\
-             [ \"$1 $2 $3 $4\" = \"--git-dir {} merge-base --is-ancestor\" ] || exit 9\n\
-             [ \"$5 $6\" = \"255494bb414c cafe0123\" ]\n",
+             [ \"$GIT_NO_REPLACE_OBJECTS\" = 1 ] || exit 9\n\
+             [ \"$1 $2 $3 $4\" = \"--git-dir {} -c core.commitGraph=false\" ] || exit 9\n\
+             [ \"$5 $6\" = \"merge-base --is-ancestor\" ] || exit 9\n\
+             [ \"$7 $8\" = \"255494bb414c cafe0123\" ]\n",
             std::env::var("BASH").unwrap_or_else(|_| "/bin/sh".into()),
             asks.display(),
             core.display()
@@ -340,6 +344,42 @@ fn a_git_that_fails_says_why_no_pain_closes() {
             git.display()
         )),
         "a git that fails isn't a fix not on"
+    );
+}
+
+// The landing a pain's thread names closed another pain before he said
+// this one, so it ran on the machine as he said it and mended nothing of
+// it: the run leaves the pain taken and open, where it closed it at once
+// by the fix that hadn't held (round 20261216T044800, F15, F20).
+#[test]
+fn a_run_closes_no_pain_by_a_landing_that_closed_another_before_he_said_it() {
+    let place = Place::new("landing-ran-already");
+    place.routes();
+    a_landing(&place);
+    let mut kept = place.heard();
+    let mut earlier = pain("e0", "the tab strip flickers when i scroll", 1);
+    earlier.session = "s-live".into();
+    earlier.at = kept[0].at - HOUR_MS;
+    earlier.to = Some("ABC123".into());
+    earlier.routed_at = Some(earlier.at + 1000);
+    earlier.closed_by = Some("255494bb414c".into());
+    earlier.closed_at = Some(kept[0].at - 1);
+    kept.push(earlier);
+    let lines = kept
+        .iter()
+        .map(|h| serde_json::to_string(h).expect("a line") + "\n")
+        .collect::<String>();
+    fs::write(place.root.join("state/heard.jsonl"), lines).expect("kept");
+    let (git, _) = a_machine(&place);
+    let mut ears = place.ears();
+    ears.git = git;
+    let hour = hear(&ears, CELLS, &mut |_, _| true).expect("a run");
+    let heard = place.heard();
+    let first = heard.iter().find(|h| h.entry == "e1").expect("kept");
+    assert_eq!(
+        (first.taken_by.as_deref(), first.closed_by.as_deref()),
+        (Some("ABC123"), None),
+        "a pain was closed by a landing that ran on the machine as he said it: {hour:?}"
     );
 }
 

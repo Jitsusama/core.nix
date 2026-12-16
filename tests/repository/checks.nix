@@ -302,6 +302,7 @@
       # The modules handed what differs at every commit, which a machine
       # built here would carry: each is held to the opposite of the rest.
       apart.nixosModules = [ "mycelium-built-from" ];
+      apart.darwinModules = [ "mycelium-built-from" ];
       kept = system: name: lib.elem name (apart.${system} or [ ]);
       line = system: name: "${system} ${name}" + lib.optionalString (kept system name) " apart";
       offered = system: map (line system) (lib.attrNames self.${system});
