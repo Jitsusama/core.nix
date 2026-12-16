@@ -5327,16 +5327,20 @@ Three seams shape a link:
   with a name a session living here answers to is kept where it
   answers a message (`re`), the link proved that worker, and each
   session that holds the name lives here in a hold this machine's
-  node started as an arrival from that worker: an answer a session
-  gave before it was carried here with no machine between that kept
-  its lines. The record is this node's own, made as it let the
-  arrival in, so a worker signs so only for a session it carried
-  here itself. The log names the first such line of each sender.
+  node started as an arrival from that worker, no earlier than the
+  word's id says it was sent: an answer a session gave before it
+  was carried here with no machine between that kept its lines.
+  The record is this node's own, made as it let the arrival in,
+  so a worker signs so only for a session it carried here itself.
+  The log names the first such line of each sender.
   Still refused: one signed so that answers nothing, one over a
   link that proved no worker beside, one for a name held by a
-  session that arrived from another machine or by no carry, and
-  each after the session's hold is started again, which says no
-  arrival. One that names as its sender the
+  session that arrived from another machine or by no carry, one
+  stamped after the hold of the arrival started, which the
+  session never gave on that worker, and each after the session's
+  hold is started again, which says no arrival. The stamp is the
+  worker's to write, so that holds a late word and not a node
+  that lies of one. One that names as its sender the
   worker's own node, letter for letter as a node writes its name,
   `mycelium@` and the worker's machine with each `-` an `_`, is
   kept too where something held the worker to that name before it
