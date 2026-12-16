@@ -890,9 +890,12 @@ presence, as `StartedOwn` may. It writes nothing and the node's log
 says nothing of it. `mycelium holds` asked of a worker socket asks
 it and prints that record, then each hold the session's own account
 holds, and `mycelium holds <id>` prints the one of them held as
-`<id>`; a node that answers no record, as one from before the ask,
-is said on standard error, and the rest is listed or refused as A
-Held Session says. Asked
+`<id>`. Either waits no longer than five seconds to send the ask
+whole and again to read its answer whole, however often a little
+more of either goes or comes; a node that answers no record, as one
+from before the ask or one that takes the ask and doesn't answer in
+that time, is said on standard error, and the rest is listed or
+refused as A Held Session says. Asked
 by a process that is named a worker socket and told no hold in
 `MYCELIUM_HELD` where it asks no worker socket, since a socket was
 named with `--socket`, one stands where the realm's node serves or
