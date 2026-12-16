@@ -148,6 +148,7 @@ import {
 } from "../../lib/compaction/trigger.ts";
 import { stoppingFromOutside } from "../../lib/internal/away/state.ts";
 import { cachePrices } from "../../lib/internal/cache/cache-prices.ts";
+import { retentionWhereUnnamed } from "../../lib/internal/cache/retention.ts";
 import {
 	isStaleContext,
 	whileCurrent,
@@ -454,6 +455,10 @@ function carryFirstPrompt(carry: unknown, firstPromptTokens: number | null) {
 }
 
 export default function compactionWorkflow(pi: ExtensionAPI) {
+	// Set as the harness loads, ahead of the session's first request: pi
+	// reads the name at each, and so does everything below.
+	const unnamed = retentionWhereUnnamed(process.env);
+	if (unnamed !== undefined) process.env.PI_CACHE_RETENTION = unnamed;
 	let firstTurnTokens: number | null = null;
 	let observedRetained: number | null = null;
 	let observedRewrite: number | null = null;
