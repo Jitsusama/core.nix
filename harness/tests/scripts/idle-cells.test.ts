@@ -133,6 +133,17 @@ function delivered(
 	});
 }
 
+/** What a session says as it starts again after a park of `restedMs`. */
+function parkWoke(clock: string, restedMs: number): string {
+	return JSON.stringify({
+		type: "custom_message",
+		customType: "park-woke",
+		content: "This session was parked",
+		details: { restedMs, wokeAt: on(clock) },
+		timestamp: on(clock),
+	});
+}
+
 /** Count `lines` as one log's day. */
 function counted(lines: readonly string[], seen?: Set<string>): LogDay {
 	const count = new LogCount(DAY, seen);
@@ -418,6 +429,40 @@ describe("what a log says of a day's rests and wakes", () => {
 		expect(day.wakes.at(1)?.by, "woken by the question").toBe("mesh");
 	});
 
+	it("says a wake from a park, and how long the message that woke it took to its first act", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:18", 2 * HOUR_MS),
+			// Sent half a second before 12:30:00, as the helper writes it, and
+			// in the log only once the session was started again.
+			delivered("12:30:00", [{ intent: "question", to: ["@TERN"] }]),
+			call("12:30:21", { tools: [{ name: "bash" }] }),
+			call("12:30:25"),
+			said("13:00:00", JOB),
+			call("13:00:05"),
+		]);
+		expect(
+			day.wakes.slice(1).map((wake) => [wake.by, wake.parked, wake.actMs]),
+			"the parked wake from the question's sending to its first call's end, then a job's from its report",
+		).toEqual([
+			["mesh", true, 21_500],
+			["job", undefined, 5000],
+		]);
+	});
+
+	it("times a message that says no sending from when it reached the log", () => {
+		const day = counted([
+			call("10:00:00"),
+			parkWoke("12:30:00", 2 * HOUR_MS),
+			mesh("12:30:01", "(question) from HARBOR to @TERN at 12:30"),
+			call("12:30:09"),
+		]);
+		expect(
+			[day.wakes.at(1)?.parked, day.wakes.at(1)?.actMs],
+			"eight seconds from the log's line to the call's end",
+		).toEqual([true, 8000]);
+	});
+
 	it("books a rest and a park that end after midnight to the day they began on", () => {
 		const after = "2026-11-13";
 		const day = counted([
@@ -543,6 +588,69 @@ describe("the day summed over a machine's cells", () => {
 			[count.sums.idleNow, count.sums.parkedNow],
 			"idle cells, and those holding no process",
 		).toEqual([3, 1]);
+	});
+
+	it("sums the wakes of cells that held no process, by the middle of those a message meant for them began", () => {
+		const woken = (clock: string, intent = "question") => [
+			parkWoke(clock, HOUR_MS),
+			delivered(
+				clock,
+				[{ intent, to: intent === "fyi" ? ["#harbour"] : ["@TERN"] }],
+				intent !== "fyi",
+			),
+		];
+		const day = counted([
+			call("08:00:00"),
+			...woken("10:00:00"),
+			call("10:00:20", { cost: 0.25 }),
+			...woken("12:00:00"),
+			call("12:00:30", { cost: 0.75 }),
+			// A park its person ended, with only context waiting for it.
+			...woken("14:00:00", "fyi"),
+			call("14:00:10", { cost: 0.5 }),
+			said("16:00:00", JOB),
+			call("16:00:01"),
+		]);
+		const count = idleCells({
+			day: DAY,
+			now: NOW,
+			machine: "kestrel",
+			logs: new Map([["awake", day]]),
+			live,
+		});
+		expect(
+			count.sums.suspended,
+			"three wakes from a park, two by a message meant for the cell",
+		).toEqual({
+			wakes: 3,
+			cost: 1.5,
+			meant: 2,
+			actMedianMs: 25_500,
+			firstMedian: 0.5,
+		});
+		expect(formatIdleCells(count)).toContain(
+			"- **Woken from a park:** 3 wakes of a cell that held no process, their first calls $1.50. The 2 begun by a message meant for the cell took a median of 25.5 seconds from its sending to the cell's first act, and that first call cost a median of $0.50.",
+		);
+	});
+
+	it("says that no cell was woken from a park where none was", () => {
+		const count = idleCells({
+			day: DAY,
+			now: NOW,
+			machine: "kestrel",
+			logs: new Map([["awake", coldDay(HOUR_MS)]]),
+			live,
+		});
+		expect(count.sums.suspended).toEqual({
+			wakes: 0,
+			cost: 0,
+			meant: 0,
+			actMedianMs: null,
+			firstMedian: null,
+		});
+		expect(formatIdleCells(count)).toContain(
+			"- **Woken from a park:** none: no cell that held no process was started again.",
+		);
 	});
 
 	it("knows every way a presence says its session stands", () => {
