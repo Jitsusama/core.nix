@@ -418,8 +418,8 @@ net answers as `home` too, a link the package lays beside it, and as
 `home devices`, lists the thermostats, TVs and game consoles in the
 record, as `net` bare shows the network; `home devices NAME` shows one, its controls
 first, then what it says now, then its entry on the network (`net
-devices NAME`), and that device's page on the network ends its own
-figures with the line back to its place, so each leads to the other;
+devices NAME`), whose page ends with the line back to its place, so
+each leads to the other;
 their answers carry the same lines, `network` in a place and `home` in
 `net.device/1`, null for a device only on the network. Each line names
 the device by its name only where that name finds it again and no
@@ -427,13 +427,12 @@ other and draws as written. One two devices share, one spelling an id
 or address in any case or reading as one (`mac:`, `eero:`, an IP or
 hardware address), opening with a hyphen or with a space at an end,
 holding anything but printable ASCII, accented Latin, CJK, kana or
-Hangul (a control, a blank, a look-alike such as Cyrillic o or ľ for
-l'), or past 32 cells quoted, is named by its id (`views::naming`), an
-address only where another bears its id too. An id two bear is refused,
-each said by name and address, as is an IP address two hold, and a
-word reading as a handle is never taken as a name. A shared name's
-refusal lists each one's id, and a mistyped name nearest one several
-share offers that name. Each act is a leaf under it: `mode`, `heat`,
+Hangul (a control, a blank, a look-alike such as Cyrillic o), or past
+32 cells quoted, is named by its id (`views::naming`), an address only
+where another bears its id too. An id or IP address two bear is
+refused, each said by name and address. A shared name's refusal lists
+each one's id, and a mistyped name nearest one several share offers
+that name. Each act is a leaf under it: `mode`, `heat`,
 `cool` and `read` for a thermostat, `press`, `apps` and `wake` for a TV,
 `pair` and `forget` for any HomeKit accessory. A setting typed with no
 value is told so with the line holding one, before the record is read;
