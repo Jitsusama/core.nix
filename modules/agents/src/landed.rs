@@ -985,6 +985,48 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_landing_says_which_kind_of_notice_it_is_only_where_it_said_one_of_three() {
+        let said = |kind: Value| {
+            let mut one = kept(
+                "s",
+                "o#1",
+                "2026-11-11T11:00:00Z",
+                "After the next switch, open Agents.",
+            );
+            one["noticeKind"] = kind;
+            let (records, _) = landed([one].iter(), &[], &Reading::default(), now());
+            let tried = records
+                .iter()
+                .find(|record| record["kind"] == TRY)
+                .expect("a landing that asks him to try something waits in To Try");
+            (
+                records[0]["landed"].get("noticeKind").cloned(),
+                tried["try"].get("noticeKind").cloned(),
+            )
+        };
+        for kind in ["important", "interest", "none"] {
+            assert_eq!(
+                said(json!(kind)),
+                (Some(json!(kind)), Some(json!(kind))),
+                "a landing said {kind} says so in Landed and where it waits in To Try"
+            );
+        }
+        for other in [
+            json!("needs"),
+            json!("loud"),
+            json!(""),
+            json!(3),
+            Value::Null,
+        ] {
+            assert_eq!(
+                said(other.clone()),
+                (None, None),
+                "a landing saying {other} for its kind, none of the three, says no kind"
+            );
+        }
+    }
+
     fn keys(records: &[Value]) -> Vec<&str> {
         records
             .iter()
