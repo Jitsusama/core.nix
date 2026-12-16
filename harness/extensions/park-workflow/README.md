@@ -96,8 +96,8 @@ It is off until one of these turns it on:
   names, so one machine can be kept out or tried a session at a
   time. A worker machine is made by the hour and nobody writes its
   switch: on 15 December the 24 sessions of one rested 407 hours
-  between them and every one held its process, and on 16 December
-  189 idle sessions on 11 of them did. What else holds the clock
+  between them and every one held its process, and at 14:58Z on
+  16 December 180 idle sessions on 11 of them did. What else holds the clock
   there is said below, with how a session there parks through its
   node.
 - **A line its person wrote,** typed to it or sent from the

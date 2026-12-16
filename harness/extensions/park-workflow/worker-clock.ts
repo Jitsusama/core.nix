@@ -123,8 +123,8 @@ export function wakeAstray(
  * or `PI_PARK` does. A worker machine is made by the hour
  * and nobody writes its switch, so a rule that parks only where one
  * says `on` parks on the machine somebody switched by hand and leaves
- * the rest holding: on 16 December 189 idle sessions on 11 worker
- * machines each held its process. A switch that stands and can't be
+ * the rest holding: at 14:58Z on 16 December 180 idle sessions on 11
+ * worker machines each held its process. A switch that stands and can't be
  * read is taken to say `off`, failing shut.
  */
 export function idleWaitMs(
