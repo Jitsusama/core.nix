@@ -101,7 +101,8 @@ export function bootTokenReader(
  * The identifier of the boot this process is running under, or
  * undefined while none can be read. Each reader says what it does
  * meanwhile: the queue's keeper leaves a stamped job to its pid until a
- * token reads (priority/folder.ts), and a liveness probe judges by the
- * pid and its start time alone.
+ * token reads (priority/folder.ts), a liveness probe judges by the
+ * pid and its start time alone, and a park marker that names a boot
+ * stands unjudged (session/park-marker.ts).
  */
 export const currentBootToken = bootTokenReader(() => readBootToken());

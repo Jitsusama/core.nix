@@ -199,6 +199,39 @@ describe("the sessions parked on this machine", () => {
 		).toEqual(new Set(["slept"]));
 	});
 
+	it("keep one whose marker names this boot's token though the boot reads as begun after it, and leave out one naming another's", async () => {
+		const mesh = join(home(), "mesh-workflow");
+		for (const session of ["slept", "rebooted"]) {
+			presence(mesh, session, "parked");
+		}
+		writeParked({ ...markerOf("slept"), boot: "boot-now" });
+		writeParked({ ...markerOf("rebooted"), boot: "boot-before" });
+		const longAgo = new Date(0);
+		utimesSync(parkedPath("slept"), longAgo, longAgo);
+		const stepped = {
+			token: () => "boot-now",
+			booted: () => Date.now() - 60_000,
+		};
+
+		expect(
+			await parkedHere((session) =>
+				markedThisBoot(session, parkFolder(), stepped),
+			),
+		).toEqual(new Set(["slept"]));
+	});
+
+	it("are none whose marker names a token where this boot's can't be read", async () => {
+		presence(join(home(), "mesh-workflow"), "slept", "parked");
+		writeParked({ ...markerOf("slept"), boot: "boot-now" });
+		const unread = { token: () => undefined, booted: () => 0 };
+
+		expect(
+			await parkedHere((session) =>
+				markedThisBoot(session, parkFolder(), unread),
+			),
+		).toEqual(new Set());
+	});
+
 	it("leave out a parked presence a host still runs, woken or never parked", async () => {
 		const mesh = join(home(), "mesh-workflow");
 		presence(mesh, "slept", "parked");

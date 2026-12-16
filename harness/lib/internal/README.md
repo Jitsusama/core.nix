@@ -149,7 +149,9 @@ no caller reads by.
   (`stays-running.ts`);
   and, for a park under niri, which of a parked pi's windows may
   close (`park-window.ts`) and the calls to niri, kitty and the
-  launcher that close them (`park-desktop.ts`); and an extension's
+  launcher that close them (`park-desktop.ts`), and a park's
+  marker, what it says and which boot it was made in, by the token
+  it names (`park-marker.ts`); and an extension's
   state, kept as entries in the session's log and restored from the
   last one (`state.ts`); and, for a window whose folder was removed
   and made again under it, the folder at its path for what comes
@@ -200,9 +202,9 @@ no caller reads by.
 - **`automated.ts`**: the turns the harness starts itself, through
   pi's prompt path.
 - **`boot-token.ts`**: the token a machine mints as it boots, which
-  quest liveness and the machine queue judge an earlier boot's
-  leftovers by, since a clock that steps moves a boot worked out
-  from uptime.
+  quest liveness, the machine queue and a park's marker judge an
+  earlier boot's leftovers by, since a clock that steps moves a boot
+  worked out from uptime.
 - **`nearest.ts`**: the known word nearest one typed wrongly, by
   edit distance, which a command or tool says back when it doesn't
   know a word: the quest tool's actions, pi-verbs' commands.

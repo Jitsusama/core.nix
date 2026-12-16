@@ -74,7 +74,6 @@ import {
 	type Wake,
 	whyNotPark,
 	writeAwake,
-	writeParked,
 } from "../../lib/internal/session/park.ts";
 import {
 	type Desk,
@@ -84,6 +83,7 @@ import {
 	machineDesk,
 	onNiri,
 } from "../../lib/internal/session/park-desktop.ts";
+import { markParked } from "../../lib/internal/session/park-marker.ts";
 import {
 	type HeldWindow,
 	heldWindowsOf,
@@ -1120,14 +1120,14 @@ export function watch(
 			wake,
 			...(goesOn ? { goesOn: true } : {}),
 		};
-		writeParked(marker, folder);
+		markParked(marker, folder);
 		// Its holder outlives the window; whatever stays open stays parked,
 		// its marker saying why, so a sleeper's window still there explains
 		// itself.
 		if (windows.length > 0) {
 			const left = leftOf(leaveScreen(session, windows, desk()));
 			closedWindows = left.closed.length;
-			writeParked({ ...marker, windows: left }, folder);
+			markParked({ ...marker, windows: left }, folder);
 			// Every window it showed in is closed, each found unfocused as it
 			// went, so its presence may say it is out of sight, which is all
 			// a node reads of a sleeper. One left open says nothing: what the

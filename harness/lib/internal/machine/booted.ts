@@ -72,7 +72,9 @@ function wallAtMonotonicZero(): number {
  * after it is later by the step, so whatever this boot wrote less than
  * the step after it began reads as an earlier boot's, and a step longer
  * than the boot's age reaches everything before it. A park marker
- * written then is cleared. A mesh hold sent then stops standing, as a
+ * written then is cleared where it names no boot; one that names its
+ * boot's token is judged by that and stands
+ * (`../session/park-marker.ts`). A mesh hold sent then stops standing, as a
  * reboot ends it: each hand already told it began is told it is over,
  * and a peer waiting on it is told the machine has restarted, though it
  * hasn't, with no word of a clock step. A peer's own

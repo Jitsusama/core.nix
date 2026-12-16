@@ -10,16 +10,48 @@
  * One a wake gave up is still watched by the sleeper that woke it, which
  * keeps its refused wake and the calls its park carried: only its
  * marker, which its pi's start may have cleared, is written back.
+ *
+ * A marker this writes names the boot it is written in, as a park's
+ * does (park-marker.ts). A rest writes nothing to a marker that
+ * stands: it watches the wake the marker names, and the marker goes on
+ * saying the boot it was made in. So a host rests only on a marker
+ * known to be this boot's ({@link restsOn}): one it rested on and then
+ * read as another boot's would be a conversation watched by its host
+ * and woken by no sender.
  */
 import type { RosterEntry } from "../../lib/core/session/roster.ts";
-import type { Booted } from "../../lib/internal/machine/booted.ts";
 import {
 	clearParked,
 	clearParkedNaming,
-	parkFolder,
 	readParked,
-	writeParked,
 } from "../../lib/internal/session/park.ts";
+import {
+	type JudgedBy,
+	markerRead,
+	markParked,
+	parkedPath,
+	parkFolder,
+} from "../../lib/internal/session/park-marker.ts";
+
+/**
+ * Whether a host that starts may rest `sessionId` on its marker in
+ * place of resuming it: the marker names `wake`, this host's file for
+ * it, and is known to be this boot's, by the boot's token where it
+ * names one and by its file's time where it names none. A marker whose
+ * boot can't be judged now, as while a Mac's `sysctl` gives no answer,
+ * rests nothing: read a moment later as an earlier boot's, it would
+ * leave its conversation resting where no sender wakes it, so that
+ * start resumes it, as it does every conversation after a boot.
+ */
+export function restsOn(
+	sessionId: string,
+	wake: string,
+	folder: string = parkFolder(),
+	by?: JudgedBy,
+): boolean {
+	const read = markerRead(parkedPath(sessionId, folder), by);
+	return read?.made === "this" && read.marker.wake === wake;
+}
 
 /** Where a given-up conversation is rested, as the engine keeps it. */
 export interface GivenUpPlace {
@@ -33,8 +65,8 @@ export interface GivenUpPlace {
 	takeOn(entry: RosterEntry): void;
 	/** Where park markers are kept; park-workflow's by default. */
 	folder?: string;
-	/** When the machine booted, which tells a marker of an earlier boot; the kernel's by default. */
-	booted?: Booted;
+	/** What tells a marker of an earlier boot: this boot's token and time; the machine's by default. */
+	booted?: JudgedBy;
 	/** The host process that rests it, named as the parker. */
 	readonly pid: number;
 }
@@ -43,7 +75,7 @@ export interface GivenUpPlace {
  * Rest `entry` as parked, answering nothing once it rests: refused,
  * answering why, while this host runs it or a marker from this boot
  * names another holder's wake. Else its marker is written naming this
- * host's wake file, unless it names that already (a marker from an
+ * host's wake file and this boot, unless it names that wake already (a marker from an
  * earlier boot is overwritten, as no holder of that boot still runs),
  * and it is taken on, unless its wake is watched already, as a woken
  * one's is, which keeps that watch. A take-on that throws removes the marker it
@@ -63,7 +95,7 @@ export function restGivenUp(
 	if (marker !== undefined && marker.wake !== wake)
 		return `its marker names another holder's wake, ${marker.wake}`;
 	if (marker === undefined)
-		writeParked(
+		markParked(
 			{
 				session: sessionId,
 				sessionFile: entry.file,
