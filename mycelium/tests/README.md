@@ -270,7 +270,8 @@ reader.
   ending refused (77) and told which variable names the folder;
   and a command that names its socket asking that one all the same
   and looking for the sessions held beside it, as a node told a
-  temporary folder alone serves its socket in it
+  temporary folder alone serves its socket in it and a command told
+  one looks for the sessions held there
 - `held.rs`: a holder told to end as its scope's stop tells it, with a
   window joined, ending as its program does
 - `held_unread.rs`: `mycelium holds` asked where the realm's folder of

@@ -5,8 +5,9 @@
 //! for none, each told which variable names the folder. A command that
 //! names its socket asks that socket all the same, and looks for the
 //! sessions held beside it, never in the shared folder; a node told a
-//! temporary folder alone serves in it. The cases run off macOS alone,
-//! where the system itself names the account's folder.
+//! temporary folder alone serves in it, and a command told one looks
+//! for the sessions held there whatever socket it names. The cases run
+//! off macOS alone, where the system itself names the account's folder.
 
 use std::os::unix::fs::DirBuilderExt;
 use std::path::Path;
@@ -228,5 +229,27 @@ fn a_command_that_names_its_socket_looks_for_held_sessions_beside_it() {
     assert!(
         err.contains("nothing is held as gone1: it exited 3 at 2026-12-01T19:00:01Z"),
         "wanted the hold that ended beside the socket named, read there: {err}"
+    );
+}
+
+#[cfg(not(target_os = "macos"))]
+#[test]
+fn a_command_told_a_temporary_folder_looks_for_held_sessions_there_whatever_socket_it_names() {
+    let home = tempfile::tempdir().expect("a home");
+    let temporary = home.path().join("t");
+    ended_beside(&temporary.join("mycelium"), "gone1");
+    let socket = home.path().join("n").join("work.sock");
+    let named = socket.to_str().expect("a path in plain letters");
+
+    let asked = named_no_folder(home.path(), &["--socket", named, "holds", "gone1"])
+        .env("TMPDIR", &temporary)
+        .stdin(Stdio::null())
+        .output()
+        .expect("holds runs");
+    let (_, err) = said(&asked);
+
+    assert!(
+        err.contains("nothing is held as gone1: it exited 3 at 2026-12-01T19:00:01Z"),
+        "wanted the hold that ended under the temporary folder, read there: {err}"
     );
 }
