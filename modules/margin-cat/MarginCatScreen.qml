@@ -839,6 +839,17 @@ PanelWindow {
         if (moving === null)
             rodeAway();
     }
+    // What rides off drawn where the slide has it `t` ms into the move.
+    function rodeTo(t: real): void {
+        if (!ridesOff)
+            return;
+        const off = Stacked.leftBy(moving, t, { spring: Theme.motion.spring,
+            slowdown: Theme.motion.slowdown, height: modelData.height, ratio });
+        if (off === null)
+            rodeAway();
+        else
+            rodeOff = off;
+    }
     function rodeAway(): void {
         if (!ridesOff)
             return;
@@ -2088,15 +2099,7 @@ PanelWindow {
         id: mover
         onTriggered: {
             const t = mover.elapsedTime * 1000;
-            if (window.ridesOff) {
-                const off = Stacked.leftBy(window.moving, t, { spring: Theme.motion.spring,
-                    slowdown: Theme.motion.slowdown, height: modelData.height,
-                    ratio: window.ratio });
-                if (off === null)
-                    window.rodeAway();
-                else
-                    window.rodeOff = off;
-            }
+            window.rodeTo(t);
             const now = Paths.frame(window.moving, t);
             // A hold with no seat yet holds on a moment for one niri
             // says late (Paths.holdsOn), where it is, rather than going
