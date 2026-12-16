@@ -165,6 +165,9 @@ use unit_said::{HOLDS_KEPT_SAID, started_with_what_its_unit_said};
 #[path = "main/harness_flags.rs"]
 mod harness_flags;
 use harness_flags::HarnessFlags;
+#[path = "main/held_own.rs"]
+mod held_own;
+use held_own::own_held;
 #[path = "main/keeps.rs"]
 mod keeps;
 use keeps::{WAYS, keeps};
@@ -10957,27 +10960,6 @@ fn own_hold_unasked(socket_named: bool, held: bool) -> Option<&'static str> {
         "MYCELIUM_REALM doesn't name the realm asked, so the worker socket named to this \
          process wasn't asked"
     })
-}
-
-/// The record of the hold this process runs in, as the node at the
-/// worker socket `worker` answers `{"HeldOwn": {}}`, or why it gave
-/// none. It is read as the records of the folder of holds are, so it
-/// prints as they do.
-fn own_held(worker: &Path) -> io::Result<hold::Held> {
-    use std::io::BufRead as _;
-    let mut stream = std::os::unix::net::UnixStream::connect(worker)?;
-    stream.write_all(b"{\"HeldOwn\":{}}\n")?;
-    let mut answer = String::new();
-    io::BufReader::new(&stream).read_line(&mut answer)?;
-    let mut answer: serde_json::Value = serde_json::from_str(&answer).map_err(io::Error::other)?;
-    if let Some(why) = answer.get("Err").and_then(serde_json::Value::as_str) {
-        return Err(io::Error::other(why.to_owned()));
-    }
-    answer
-        .pointer_mut("/Ok/HeldOwn")
-        .map(serde_json::Value::take)
-        .and_then(|record| serde_json::from_value(record).ok())
-        .ok_or_else(|| io::Error::other("its worker socket answered no record"))
 }
 
 /// Names `command` as what the hold this command runs in starts with

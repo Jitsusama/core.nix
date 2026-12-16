@@ -19,6 +19,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   a node reads a glimpse of.
 - `harness_flags.rs`: what `mycelium node` is told of its sessions'
   harness, `--harness-state` and `--harness-link`.
+- `held_own.rs`: the hold a session on a worker machine runs in, as
+  `mycelium holds` asks it of its node, giving up on a node that
+  takes the ask and doesn't answer within its bound.
 - `helped.rs`: what `mycelium --help` and each command's own help
   print, laid in the one order docs/commands.md gives a help, the
   root's commands set under headings that name what each set holds,
