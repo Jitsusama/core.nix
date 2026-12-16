@@ -2,7 +2,8 @@
  * A merge no gate read says that none did.
  *
  * A repo's gate is named in the package config of the machine the merge
- * is asked on (`review.merge.gates`). A machine whose config names none
+ * is asked on (`review.merge.gates`), or by the repository itself in a
+ * file of its checkout. A machine whose config names none
  * for the repo merged it with the words a gated merge ends in, so on a
  * machine laid without the entry every merge went through unread and
  * nothing said so: one such merge put a change onto a main whose gate
@@ -42,7 +43,7 @@ const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
-const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
+const UNGATED = `No merge gate is named for ${KEY}, by this machine's config or by the repository in .pi/merge-gate.json on its base, so none ran.`;
 
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =

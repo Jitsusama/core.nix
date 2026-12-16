@@ -40,7 +40,7 @@ import {
 const MERGE = { action: "merge", person: "Nothing to see or try." } as const;
 
 const KEY = "delta:quay/world";
-const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
+const UNGATED = `No merge gate is named for ${KEY}, by this machine's config or by the repository in .pi/merge-gate.json on its base, so none ran.`;
 
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
