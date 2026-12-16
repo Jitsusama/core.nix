@@ -374,29 +374,20 @@ describe("spawning on a machine", () => {
 		).toMatchObject({ fence });
 	});
 
-	it("hands on the choice of its realm in the start's own words, here and elsewhere", async () => {
+	it("hands on the choice of its realm in the start's words, here and elsewhere", async () => {
 		const kitty = fakeDriver("kitty");
 		const { asked: starts, start } = node(kestrel);
 		const chosen = { PI_REALM_CHOSEN_BY: "inoculate" };
+		const elsewhere = { ...asked(kitty), machine: "osprey", chosen };
 
 		await spawnHeld({ ...asked(kitty), chosen }, start, shares);
-		await spawnHeld(
-			{ ...asked(kitty), machine: "osprey", chosen },
-			start,
-			shares,
-		);
+		await spawnHeld(elsewhere, start, shares);
 		await spawnHeld(asked(kitty), start, shares);
 
-		expect(starts[0]?.command, "held here").toContain(
-			"PI_REALM_CHOSEN_BY=inoculate",
-		);
-		expect(starts[1]?.command, "held elsewhere").toContain(
-			"PI_REALM_CHOSEN_BY=inoculate",
-		);
-		expect(
-			starts[2]?.command.join(" "),
-			"a spawner that only took its realm",
-		).not.toContain("PI_REALM_CHOSEN_BY");
+		const words = starts.map((one) => one.command.join(" "));
+		expect(words[0], "held here").toContain("PI_REALM_CHOSEN_BY=inoculate");
+		expect(words[1], "elsewhere").toContain("PI_REALM_CHOSEN_BY=inoculate");
+		expect(words[2], "unchosen").not.toContain("PI_REALM_CHOSEN_BY");
 	});
 
 	it("asks the node nothing and opens nothing on a dry run, saying what it would do", async () => {
