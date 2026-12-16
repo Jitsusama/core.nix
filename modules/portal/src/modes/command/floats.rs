@@ -50,13 +50,17 @@ fn answer_asks_for_what_the_cell_asks_and_leaves_the_keys_in_normal() {
         assert_eq!(ran(&mut modes, line), asks, ":{line} over a list");
         assert_eq!(modes.mode, Mode::Normal, ":{line} left the list");
     }
-    // It takes nothing after it and no `!`, in Vim's own words.
-    for (line, says) in [
-        ("Answer yes", "E488: Trailing characters: yes"),
-        ("Answer!", "E477: No ! allowed"),
-    ] {
-        let mut modes = normal();
-        assert_eq!(ran(&mut modes, line), [], ":{line} asked");
-        assert_eq!(modes.note, Some(vec![says.to_owned()]), ":{line}");
-    }
+    // What follows it is his own words to what the cell asks, as
+    // he typed them but for the space round them.
+    let mut modes = normal();
+    let words = [Does::Answers("wait for the tide".to_owned())];
+    let did = ran(&mut modes, "Answer  wait for the tide ");
+    assert_eq!(did, words, "what followed it wasn't carried");
+    assert_eq!(modes.mode, Mode::Normal, "his words floated a list");
+    assert_eq!(modes.note, None, "what his words say");
+    // It takes no `!`, in Vim's own words.
+    let mut modes = normal();
+    assert_eq!(ran(&mut modes, "Answer!"), [], ":Answer! asked");
+    let says = "E477: No ! allowed".to_owned();
+    assert_eq!(modes.note, Some(vec![says]), ":Answer!");
 }
