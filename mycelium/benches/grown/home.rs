@@ -115,6 +115,25 @@ impl Home {
             .join(format!("{REALM}-worker.sock"))
     }
 
+    /// The file a follower of the swarm's health keeps its latest
+    /// count in, whole (`src/vita/followed.rs`).
+    pub fn count_kept(&self) -> PathBuf {
+        self.root().join("s/mycelium/vita/now.json")
+    }
+
+    /// Writes the file naming what this home's node serves from files,
+    /// the count last kept as the kind `vita`, as a person's node is
+    /// told to (`modules/mycelium/serves.nix`), and says the words
+    /// that have a node read it.
+    pub fn serves(&self) -> io::Result<Vec<String>> {
+        let folder = self.root().join("c/mycelium");
+        fs::create_dir_all(&folder)?;
+        let file = folder.join(format!("serves-{REALM}.json"));
+        let said = serde_json::json!({"vita": {"file": self.count_kept(), "whole": true}});
+        fs::write(&file, said.to_string())?;
+        Ok(vec!["--serves".to_owned(), file.display().to_string()])
+    }
+
     /// The variables a command run in this home is given, each with
     /// the folder it names.
     pub fn variables(&self) -> [(&'static str, PathBuf); 6] {

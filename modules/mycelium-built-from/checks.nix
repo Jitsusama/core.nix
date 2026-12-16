@@ -6,8 +6,10 @@
 # where its folder can't be made. Neither boots a machine: that the
 # step runs as a machine starts, after /etc is laid and with /var/lib
 # there, and what the clock reads as the unit runs, is read on the
-# first machine that takes it.
+# first machine that takes it. The third reads a Mac's evaluation the
+# same way.
 {
+  bareDarwin,
   bareNixos,
   holds,
   lib,
@@ -59,6 +61,29 @@ let
   given = bareNixos [ self.nixosModules.mycelium-built-from ];
   # The node's reader, whose two paths are these two.
   reader = builtins.readFile ../../mycelium/src/facts/built_from.rs;
+  # A Mac handed the same, and what its activation runs once /etc is
+  # laid.
+  mac =
+    commit: floor:
+    bareDarwin [
+      (import ./darwin.nix { inherit commit floor; })
+    ];
+  macWhole = mac one made;
+  after = machine: plain machine.config.system.activationScripts.postActivation.text;
+  # The command as a Mac's own packages build it, which is another
+  # build than this system's, with the words it is handed.
+  macKeep =
+    machine: words:
+    lib.splitString " " (plain "${lib.getExe (import ./since.nix machine.pkgs)} ${words}");
+  macRuns =
+    machine: words:
+    lib.hasInfix "${lib.concatStringsSep " " (macKeep machine words)} ||" (after machine);
+  macBeats = machine: machine.config.launchd.daemons ? mycelium-system-since;
+  daemon = machine: machine.config.launchd.daemons.mycelium-system-since.serviceConfig;
+  macSilent =
+    machine:
+    !says machine && !macBeats machine && !lib.hasInfix "mycelium-system-since" (after machine);
+  macGiven = bareDarwin [ self.darwinModules.mycelium-built-from ];
 in
 onLinux {
   # A machine whose configuration imports the module, handed a commit
@@ -129,6 +154,62 @@ onLinux {
         )
         && lib.hasInfix ''commit: "/etc/${file}".into()'' reader
         && lib.hasInfix ''since: "${moment}".into()'' reader
+      );
+
+  # A Mac whose configuration imports the module says the same commit
+  # in the same file and runs the same command, its own build of it
+  # with the same words, in the step nix-darwin runs once it has laid
+  # /etc, and once more by a daemon as it is loaded, which isn't kept
+  # running. Handed no whole commit or no floor it lays none of the
+  # three, and the module core gives a Mac is handed the flake's own
+  # commit and moment, where it is one.
+  mycelium-a-mac-says-the-commit-its-system-was-built-from =
+    holds "mycelium-a-mac-says-the-commit-its-system-was-built-from"
+      (
+        "A Mac handed a whole commit doesn't say it alone in /etc/mycelium/system.json and "
+        + "keep when it first met it in the step after /etc is laid, by its own build of the "
+        + "command handed that commit, the node's file and the commit's moment; or no daemon "
+        + "runs those same words once as it is loaded, without being kept running; or one "
+        + "handed none, a short one, one with more after it, no floor, nought or one in text "
+        + "lays something; or the module core gives a Mac isn't handed the flake's own commit "
+        + "and moment."
+      )
+      (
+        says macWhole
+        && said macWhole == { commit = one; }
+        && macRuns macWhole "${one} ${moment} ${toString made}"
+        && lib.hasInfix "couldn't be kept" (after macWhole)
+        && macBeats macWhole
+        &&
+          map plain (daemon macWhole).ProgramArguments == macKeep macWhole "${one} ${moment} ${toString made}"
+        && (daemon macWhole).RunAtLoad
+        && (daemon macWhole).KeepAlive == null
+        && lib.all (commit: macSilent (mac commit made)) [
+          null
+          (lib.substring 0 39 one)
+          (lib.toUpper one)
+          "${one}-dirty"
+          "${one}0"
+        ]
+        && lib.all (floor: macSilent (mac one floor)) [
+          null
+          0
+          (-1)
+          1.5
+          (toString made)
+        ]
+        && (
+          if self ? rev then
+            said macGiven == {
+              commit = self.rev;
+            }
+            && macRuns macGiven "${self.rev} ${moment} ${toString self.lastModified}"
+            &&
+              map plain (daemon macGiven).ProgramArguments
+              == macKeep macGiven "${self.rev} ${moment} ${toString self.lastModified}"
+          else
+            macSilent macGiven
+        )
       );
 
   # The command the step runs writes one whole line the first time it

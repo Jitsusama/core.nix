@@ -245,7 +245,8 @@ module:
 - `worker_runs.rs`: a run a worker asks of the machine that dialled
   it. Its end hands the run to its own node as a strictly fenced
   agent's, asked by no person and declaring no fence, and says so in
-  its log; one fed its asker's input or naming a folder is refused
+  its log; an act it asks is held to no system, and the log names
+  it; one fed its asker's input or naming a folder is refused
   in words that say what works, and the node is handed nothing.
 - `stands.rs`: how sessions stand on this machine, asked over its
   link. An end hands the ask to its own node as any asker's at its

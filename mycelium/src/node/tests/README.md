@@ -30,7 +30,9 @@ areas sharing one would hide one from a reader:
   handed on until it ends, and an older node's refusal is heard as
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
-  `acted/refused.rs` holds the older node's refusal and the line
+  `acted/dialled.rs` holds an act a worker this machine dialled
+  asks, handed on to the machine it names and counted,
+  `acted/refused.rs` the older node's refusal and the line
   each refusal leaves, and `acted/held_apart.rs` an act whose
   machine declares how far apart its runs are held, refused when
   asked sooner.
@@ -241,6 +243,8 @@ areas sharing one would hide one from a reader:
   life. A node started again over the same folder tells no cell of a
   stretch it told before, and still tells one that began since. A
   lane elsewhere held as an id a hold here bears is told by no id.
+  `told_idle/minute.rs` holds the minute's work to ask for the
+  telling and a running node's loop to run it at its next minute.
 - `told_lost.rs`: a lane that ended with no end asked, told once to
   the cell that started it and the owner its start named. One held
   here by how its holder kept its program as ending, one elsewhere
@@ -1397,7 +1401,8 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, the `start` kind of the daemon interface, and how the
+  began ended, the first session that names a hold and the cell
+  told of it, the `start` kind of the daemon interface, and how the
   holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
@@ -1932,4 +1937,9 @@ areas sharing one would hide one from a reader:
   another machine too, the hold found of it kept. Any other word
   moved, and a session come or ended, judges whole. Words passed on
   take no number, so an ask that waits is answered by a judgement.
-  A judgement lists what is held once.
+  A judgement lists what is held once. A word only a session's own
+  cell reads (its step, its footer, what it has used), said or taken
+  back, makes no model again: that cell alone says it, heard when
+  its session said it, and every other record is the one it was. A
+  word the networks read beside it, and a word of a session that
+  shares its address, make the model as they always did.

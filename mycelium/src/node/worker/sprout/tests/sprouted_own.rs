@@ -7,7 +7,7 @@
 use tokio::io::{AsyncBufReadExt as _, AsyncWriteExt as _, BufReader};
 
 use super::beside::{skiff_beside_machines, sprouts};
-use super::ended::answers_to;
+use super::ended::{SHARED, answers_to};
 use super::ends_with::{goes_unasked, lane};
 use super::*;
 use crate::node::Shared;
@@ -131,6 +131,39 @@ async fn a_lane_whose_hold_lists_two_sessions_is_told_with_no_address() {
         answered,
         lanes(&json!([{"machine": "tern", "held": "7e7e7e7e"}])),
         "the lane, and neither session's address"
+    );
+}
+
+// An address told is what a cell ends a lane by, and its end is
+// refused its starter while more than one session claims the lane's
+// hold, listed by an address or not. So a session that claims the
+// hold under a word that is no address costs the lane its address,
+// as it costs its starter the end.
+#[tokio::test]
+async fn a_lane_whose_end_is_refused_as_shared_is_told_with_no_address() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (skiff, _given, _book) = skiff_beside_machines(dir.path());
+    sprouts_on_tern(&skiff).await;
+    let mut unlisted = presence("lane-unlisted", "no address");
+    unlisted[crate::mesh::HELD_AS] = json!("7e7e7e7e");
+    skiff
+        .store
+        .start_elsewhere("lane-unlisted", "tern", unlisted);
+    skiff.read_sessions();
+
+    let answered = told(&skiff).await;
+    let end = json!({"EndStarted": {"held": "7e7e7e7e"}});
+    let ended = answers_each(&skiff, &[&end]).await;
+
+    assert_eq!(
+        answered,
+        lanes(&json!([{"machine": "tern", "held": "7e7e7e7e"}])),
+        "the lane, and no address to end it by"
+    );
+    assert_eq!(
+        ended,
+        [json!({"Err": SHARED})],
+        "its end is refused as one more than one session claims"
     );
 }
 
