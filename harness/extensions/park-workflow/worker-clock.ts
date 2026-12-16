@@ -33,7 +33,13 @@ import {
 	folderMisses,
 } from "../../lib/internal/reload/laid.ts";
 import { treeMoved } from "../../lib/internal/reload/sprout-tree.ts";
-import { flagsLost } from "../../lib/internal/session/park.ts";
+import {
+	flagsLost,
+	PARK_AFTER_MS,
+	PARK_ENV,
+	parkAfterMs,
+	switchOff,
+} from "../../lib/internal/session/park.ts";
 
 /** Why the clock parks no session nothing vouches the wake's folder of. */
 export const WAKE_BEGINS_UNTOLD =
@@ -107,6 +113,31 @@ export function wakeAstray(
 	return beginsElsewhere(seat, env) === undefined
 		? undefined
 		: WAKE_BEGINS_UNTOLD;
+}
+
+/**
+ * How long `session` waits idle before it parks, or nothing while
+ * parking is off for it: what its switch and `PI_PARK` say of it
+ * (`parkAfterMs`), and on a worker machine, where they say nothing of
+ * it, the half hour a line `on` gives it, unless the switch says `off`
+ * or `PI_PARK` does. A worker machine is made by the hour
+ * and nobody writes its switch, so a rule that parks only where one
+ * says `on` parks on the machine somebody switched by hand and leaves
+ * the rest holding: on 16 December 189 idle sessions on 11 worker
+ * machines each held its process. A switch that stands and can't be
+ * read is taken to say `off`, failing shut.
+ */
+export function idleWaitMs(
+	session: string,
+	env: NodeJS.ProcessEnv,
+	switchPath: string | undefined,
+	worker: boolean,
+): number | undefined {
+	const said = parkAfterMs(session, env, switchPath);
+	if (said !== undefined || !worker) return said;
+	return env[PARK_ENV] === "off" || switchOff(switchPath)
+		? undefined
+		: PARK_AFTER_MS;
 }
 
 /**

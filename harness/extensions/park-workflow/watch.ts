@@ -60,7 +60,6 @@ import {
 	type Parked,
 	type Parking,
 	type ParkOutOfSight,
-	parkAfterMs,
 	RESTART_ASK,
 	type RestartAsk,
 	readParked,
@@ -128,7 +127,7 @@ import {
 	ParkLeftHalfDone,
 	undoPark,
 } from "./undo.ts";
-import { keptWhileHeld, wakeAstray } from "./worker-clock.ts";
+import { idleWaitMs, keptWhileHeld, wakeAstray } from "./worker-clock.ts";
 
 /**
  * Why a hosted conversation whose host can't park it stays awake.
@@ -794,7 +793,7 @@ export function watch(
 	// next wake starts it on current code. PI_PARK=off keeps it awake still.
 	const dueAfterMs = (): number | undefined => {
 		lineKeeps = false;
-		const usual = parkAfterMs(session, options.env, options.switchPath);
+		const usual = idleWaitMs(session, env, options.switchPath, room);
 		if (env[PARK_ENV] === "off") return usual;
 		if (parkingHost()) {
 			if (hosted()?.draining?.(session) === true) return 0;
@@ -870,9 +869,9 @@ export function watch(
 	};
 	// The person's Park counts no idle time, only what holds it, so long
 	// as parking is on at all.
-	// On a worker machine the idle rule is on only where the switch says
-	// so, and its person's Park goes with no switch written: only the
-	// switch's `off` and `PI_PARK=off` refuse the person there.
+	// On a worker machine the idle rule and its person's Park both go
+	// with no switch written: only the switch's `off` and `PI_PARK=off`
+	// refuse the person there.
 	const askedAfterMs = (): number | undefined => {
 		const off = room
 			? env[PARK_ENV] === "off" || switchOff(options.switchPath)

@@ -89,15 +89,17 @@ It is off until one of these turns it on:
   its wake at their next key. On macOS every conversation keeps the
   usual limit until a Mac's host survives a park.
 - **On a worker machine** the switch is the machine's own, and until
-  16 December it parked none there but a session it named. A line
-  `on` now parks every session on it by the same rules: half an hour
-  idle, ten minutes once its pi is over a day old, two where the
-  switch names it. No switch written parks none, so it is turned on
-  a machine at a time: on 15 December the 24 sessions of one worker
-  machine rested 407 hours between them and every one held its
-  process, and no session had yet parked there by the clock. What
-  else holds the clock there is said below, with how a session
-  there parks through its node.
+  16 December it parked none there but a session it named. Every
+  session there now parks by the same rules, with no switch written:
+  half an hour idle, ten minutes once its pi is over a day old, two
+  where the switch names it. A line `off` parks none but those it
+  names, so one machine can be kept out or tried a session at a
+  time. A worker machine is made by the hour and nobody writes its
+  switch: on 15 December the 24 sessions of one rested 407 hours
+  between them and every one held its process, and on 16 December
+  189 idle sessions on 11 of them did. What else holds the clock
+  there is said below, with how a session there parks through its
+  node.
 - **A line its person wrote,** typed to it or sent from the
   launcher, has a background host's conversation wait as one a
   window views does for the hour after it: its usual half hour idle
@@ -229,8 +231,8 @@ a worker socket (`MYCELIUM_WORKER_SOCKET`). Its hold may name a wake
 file all the same, and runs the seat through the room's fence program
 in a pid space of its own, so the holder's record never names it: a
 wake file counts only where its holder runs this very pi. There its
-person's Park parks it, and so does the idle rule where the switch
-says `on` or names it: on 16 December a session parked on a worker
+person's Park parks it, and so does the idle rule unless the switch
+says `off` and doesn't name it: on 16 December a session parked on a worker
 machine was woken by a question to its address in 20.2 s and 11.4 s
 and by an answer to a question it had asked in 16.3 s, with what it
 was told kept, and a line that gives no turn left it parked and was
