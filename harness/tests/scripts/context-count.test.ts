@@ -85,10 +85,24 @@ describe("what a question asks for, by its words", () => {
 				"Please run it at home and say what it shows.",
 				"Who holds the night repack?",
 				"Why was the repack stopped?",
-				"Is it merged, and which head?",
 				"Here is the diff.",
 			].map(asksFor),
-		).toEqual(["yes", "errand", "context", "context", "context", "other"]);
+		).toEqual(["yes", "errand", "context", "context", "other"]);
+	});
+
+	// Read by hand on 16 December 2026: of 300 questions one machine
+	// counted as context put to a hub, 189 asked how a thing stands now,
+	// and most of the rest offered a head to a gate or asked a yes.
+	it("takes how a thing stands now as state, and an offer or a yes in other words as a yes", () => {
+		expect(
+			[
+				"Is it merged, and which head?",
+				"Say whether the laptop holds it.",
+				"Will you take it at 0f6b5d3c? The reason to wait changed.",
+				"Do you hold anything against that?",
+				"The reason is in the README.",
+			].map(asksFor),
+		).toEqual(["state", "state", "yes", "yes", "other"]);
 	});
 });
 
@@ -116,7 +130,7 @@ describe("a day's count", () => {
 		const askers = ["A2B3C4", "B2C3D4", "C2D3E4", "D2E3F4", "E2F3G4"];
 		const asking = (cells: readonly string[]) =>
 			cells.map((from, index) =>
-				said(`10:0${index}:00`, from, ["@Q2W3E4"], "Where it stands?"),
+				said(`10:0${index}:00`, from, ["@Q2W3E4"], "Who holds the gate?"),
 			);
 
 		expect(askers).toHaveLength(HUB_ASKERS);
@@ -157,6 +171,18 @@ describe("a day's count", () => {
 		);
 
 		expect(count).toMatchObject({ context: 0, toHub: 0, errands: 1 });
+	});
+
+	it("says how a thing stands, asked of a hub, apart from context", () => {
+		const held = day([
+			said("09:00:00", "7M6JKG", ["@5HJZ8Z"], "Is it merged, and which head?"),
+		]);
+		const count = countContext(DAY, held);
+
+		expect(count).toMatchObject({ context: 0, toHub: 0, state: 1 });
+		expect(formatContext(DAY, count)).toContain(
+			"how a thing stands now, asked of a hub, which only the cell that holds it can say: 1",
+		);
 	});
 
 	it("counts a recall a record held as found, a retry once, and the question that followed it", () => {

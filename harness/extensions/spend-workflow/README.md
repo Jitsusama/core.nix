@@ -68,7 +68,8 @@ sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
 running pi knows which they are. A day's report holds the context
 found through the network in the last whole UTC day (recalls a record
-held) against the context questions cells put to a hub, by what the
+held) against the context questions cells put to a hub (who holds a
+thing, why it is so; how a thing stands now is said apart), by what the
 machine's mesh keeps (`scripts/context-count.ts`, which prints the
 same for any day with `--day`). It ends by counting the
 cells a cell started in the last whole UTC day, by the hyphae the

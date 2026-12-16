@@ -15,7 +15,12 @@
  *
  * A question is taken as asking for context by its words, tried
  * against a few cues in order, a yes or an errand first so neither
- * passes for context. It is rough: a cue is a phrase cells happen to
+ * passes for context. Context is who holds a thing and why it is so,
+ * which a record or the network can say. How a thing stands now is
+ * counted apart as state: only the cell that holds it can say that,
+ * so asking that cell is no question a record would have spared. Read
+ * by hand on 16 December 2026, 189 of 300 questions one machine had
+ * counted as context put to a hub asked for state. It is rough: a cue is a phrase cells happen to
  * use, and a question that asks in other words counts as neither. A
  * hub is a cell above the asker by what the asker's presence says
  * (its orchestrator, the person's steward), or one that five or more
@@ -42,7 +47,7 @@ import { type RecallKept, recallsFile } from "../lib/mesh/recall-kept.ts";
 import { dayOf, stampedAt } from "../lib/mesh/transport.ts";
 
 /** What a question asks for, by its words. */
-export type Asks = "yes" | "errand" | "context" | "other";
+export type Asks = "yes" | "errand" | "context" | "state" | "other";
 
 /**
  * The cues, tried in order, the first that matches naming the kind. A
@@ -53,7 +58,7 @@ export type Asks = "yes" | "errand" | "context" | "other";
 const CUES: readonly (readonly [Asks, RegExp])[] = [
 	[
 		"yes",
-		/\b(your yes|yes by sha|may i\b|your ruling|rule on|your go\b|approve|your review|review of|your read of)/i,
+		/\b(your yes|yes by sha|may i\b|your ruling|rule on|your go\b|approve|your review|review of|your read of|will (you|the desk) take|do you take|hold anything against)/i,
 	],
 	[
 		"errand",
@@ -65,10 +70,10 @@ const CUES: readonly (readonly [Asks, RegExp])[] = [
 	],
 	[
 		"context",
-		/\b(why (is|was|did|does|do|are|were)|what (was|were) tried|what became of|what did he (say|type|ask)|his (words|lines?)|word for word|what he (said|typed|asked|meant)|the reason|how come|history of|was it ever|did (we|you|anyone) (ever|already))/i,
+		/\b(why (is|was|did|does|do|are|were)|what (was|were) tried|what became of|what did he (say|type|ask)|his (words|lines?)|word for word|what he (said|typed|asked|meant)|how come|history of|was it ever|did (we|you|anyone) (ever|already))/i,
 	],
 	[
-		"context",
+		"state",
 		/\b(how many|how long|where it stands|what stands|is it (live|merged|laid|done)|whether|which (machine|head|commit|branch|version)|from your record|by your read|what (is|are) the|do you (know|have|see))/i,
 	],
 ];
@@ -109,6 +114,8 @@ export interface ContextCount {
 	readonly half?: number;
 	/** Errands put to a hub: not context, said so they are not taken for it. */
 	readonly errands: number;
+	/** How a thing stands now, asked of a hub: said apart, as errands are. */
+	readonly state: number;
 	/** The hubs asked most for context, most first, at most five. */
 	readonly asked: readonly (readonly [string, number])[];
 	readonly needs: number;
@@ -234,6 +241,9 @@ export function countContext(day: string, held: ContextDay): ContextCount {
 		errands: questions.filter(
 			(one) => asksFor(one.text) === "errand" && hubs(one).length > 0,
 		).length,
+		state: questions.filter(
+			(one) => asksFor(one.text) === "state" && hubs(one).length > 0,
+		).length,
 		asked: [...tally.entries()]
 			.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
 			.slice(0, 5),
@@ -266,7 +276,7 @@ export function formatContext(day: string, count: ContextCount): string {
 		"",
 		`On ${day} UTC, by what this machine's mesh keeps: context found through the network ${count.held} against context questions put to a hub ${count.toHub}.`,
 		"",
-		`Questions put: ${count.questions}, ${count.context} of them asking for context by their words. To a hub: ${count.toHub}, answered ${count.answered}${within(count.half)}; errands put to a hub, which are not context: ${count.errands}.${asked}`,
+		`Questions put: ${count.questions}, ${count.context} of them asking for context by their words. To a hub: ${count.toHub}, answered ${count.answered}${within(count.half)}; errands put to a hub, which are not context: ${count.errands}; how a thing stands now, asked of a hub, which only the cell that holds it can say: ${count.state}.${asked}`,
 		"",
 		`Needs put to the network: ${count.needs}; a live cell was found for ${count.needsFound}, ${count.needsByOneWord} of them by one shared word alone; lost ${count.needs - count.needsFound}.`,
 		"",
