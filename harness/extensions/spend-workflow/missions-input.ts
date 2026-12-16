@@ -32,6 +32,7 @@ import {
 	type RunGh,
 	type Trunk,
 	trunkHeldBy,
+	unansweredOf,
 } from "../../lib/mesh/looks/trunk-held.ts";
 import { trunksOf } from "../../lib/mesh/looks/undelivered.ts";
 import {
@@ -183,13 +184,19 @@ async function readDue(
 	}
 }
 
-/** What every machine in `built` holds of each of `trunks`. */
+/**
+ * What every machine in `built` holds of each of `trunks`, less every
+ * trunk a machine's host gave no answer of: a landing reads as live by
+ * the machine furthest behind, so one machine's answer never stands
+ * for the one that gave none, and that trunk's landings are not known.
+ */
 async function heldBy(
 	sources: MissionsSources,
 	trunks: readonly Trunk[],
 ): Promise<TrunkHeld[]> {
+	const built = sources.built ?? [];
 	const held = await Promise.all(
-		(sources.built ?? []).map((one) =>
+		built.map((one) =>
 			trunkHeldBy(
 				sources.trunkHeld,
 				one.commit,
@@ -199,7 +206,10 @@ async function heldBy(
 			),
 		),
 	);
-	return held.flat();
+	const unanswered = new Set(
+		built.flatMap((one) => unansweredOf(sources.trunkHeld, one.commit, trunks)),
+	);
+	return held.flat().filter((one) => !unanswered.has(one.repository));
 }
 
 /** Gather the window's missions: their spend, and what each landed by how far it came. */

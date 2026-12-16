@@ -22,6 +22,12 @@
  * Each machine is held on its own, so the line can name the machine a
  * change is not on; reach.ts counts by the machine furthest behind,
  * which is the same answer without the name.
+ *
+ * A machine whose host gave no answer of a repository (trunk-held.ts)
+ * is not known to hold a change there, and a later look can tell. So
+ * where another machine's build holds the repository, the change is
+ * named with the unanswered machine too: one machine's answer never
+ * stands for the one that gave none.
  */
 
 import { count } from "../../ui/count.ts";
@@ -33,7 +39,12 @@ import {
 	repositoryOf,
 } from "./own-landed.ts";
 import type { TrunkHeld } from "./reach.ts";
-import { type RunGh, type Trunk, trunkHeldBy } from "./trunk-held.ts";
+import {
+	type RunGh,
+	type Trunk,
+	trunkHeldBy,
+	unansweredOf,
+} from "./trunk-held.ts";
 import { refOf } from "./untold.ts";
 
 /** The most changes named in the one phrase; the rest are counted. */
@@ -43,6 +54,8 @@ export const MOST_UNDELIVERED_NAMED = 8;
 export interface MachineHeld {
 	readonly machine: string;
 	readonly held: readonly TrunkHeld[];
+	/** The repositories asked of whose host gave no answer for its build. */
+	readonly unanswered: readonly string[];
 }
 
 /** A change on trunk and the machines it is not known to be on. */
@@ -107,6 +120,7 @@ export async function machinesHeld(
 				asks.gh,
 				asks.now,
 			),
+			unanswered: unansweredOf(asks.trunkHeld, commit, trunks),
 		})),
 	);
 }
@@ -117,7 +131,9 @@ export async function machinesHeld(
  * a repository none of them holds. A landing is on a machine when it
  * reached trunk no later than the point of trunk the machine's build
  * holds; one whose time is only when it was read as merged, after
- * that point, is not known to be, and is named with the rest.
+ * that point, is not known to be, and is named with the rest. So is
+ * it with each machine that gave no answer of its repository, where
+ * another machine's build holds it.
  */
 export function undeliveredOf(
 	changes: readonly OwnChange[],
@@ -138,9 +154,14 @@ export function undeliveredOf(
 			unread += 1;
 			continue;
 		}
-		const without = holders
-			.filter(({ made }) => landing.at > made)
-			.map(({ machine }) => machine);
+		const without = [
+			...holders
+				.filter(({ made }) => landing.at > made)
+				.map(({ machine }) => machine),
+			...(machines ?? [])
+				.filter(({ unanswered }) => unanswered.includes(repository))
+				.map(({ machine }) => machine),
+		];
 		if (without.length > 0) {
 			notOn.push({ url: landing.change.url, machines: without });
 		}

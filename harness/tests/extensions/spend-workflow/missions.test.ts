@@ -180,6 +180,28 @@ describe("a mission's row", () => {
 		]);
 	});
 
+	it("says a landing is not known where one machine's host gave no answer, whatever another holds", async () => {
+		standing(SHIPS, pull(1), merged(NOW - DAY));
+		const other = COMMIT.replace(/^./, (first) => (first === "a" ? "b" : "a"));
+		const oneAnswers = async (args: readonly string[]) =>
+			args.some((arg) => arg.endsWith(COMMIT)) ? gh(args) : undefined;
+
+		const input = await gatherMissions(
+			ledger({ here: { [SHIPS]: 5 } }),
+			sources({
+				gh: oneAnswers,
+				built: [
+					{ machine: "kestrel", commit: COMMIT, since: NOW - 4 * HOUR },
+					{ machine: "osprey", commit: other, since: NOW - 4 * HOUR },
+				],
+			}),
+		);
+
+		expect(input.rows.map(read)).toEqual([
+			{ quest: SHIPS, live: 0, merged: 0, unknown: 1, open: 0, whole: true },
+		]);
+	});
+
 	it("reads from its host a change this machine has not read, and keeps what it said", async () => {
 		const changes = join(dir, "own-changes");
 		keepProposed(changes, SHIPS, [pull(7)]);
