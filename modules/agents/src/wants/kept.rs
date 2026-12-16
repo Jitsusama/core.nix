@@ -2358,4 +2358,34 @@ mod tests {
             "the journal doesn't say his words were let go, and why: {lines:?}"
         );
     }
+
+    /// Whether he may type words of his own is shown him too. An
+    /// entry laid under a real line's sum, its choices word for word,
+    /// may say he can where its session offered none; words typed to
+    /// it are let go as those to other words are (the security desk,
+    /// 2026-12-16).
+    #[test]
+    fn his_words_where_its_session_offered_none_of_his_own_are_let_go() {
+        let mut laid = asks("SKIFF", AT, "aa");
+        laid["answers"]["own"] = json!(true);
+        let mut kept = Kept::default();
+        let _ = served(&mut kept, &[laid], Heard::Unheard, NOON);
+        let _ = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+        let answer = json!({"want": format!("question@{AT}"), "other": "the blue key"});
+        assert!(
+            kept.answered("SKIFF", &answer, NOON + 2),
+            "his words weren't kept"
+        );
+        let said = [asks("SKIFF", AT, "aa")];
+        let lines = kept.heard(&said, |_| Heard::Without, NOON + 1_000);
+        assert_eq!(
+            kept.to_give(NOON + 1_000).len(),
+            0,
+            "words typed where its session offered none of his own were handed to it"
+        );
+        assert!(
+            lines.iter().any(|line| line.contains("says otherwise")),
+            "the journal doesn't say why his words were let go: {lines:?}"
+        );
+    }
 }
