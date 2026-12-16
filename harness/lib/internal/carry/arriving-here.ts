@@ -20,7 +20,7 @@
 
 import { treeTeller } from "./arrival-tells.ts";
 import type { ArrivalLine, Arriving } from "./arrive.ts";
-import { listArrived, unlistedSaid } from "./listed-here.ts";
+import { type Listings, listArrived, unlistedSaid } from "./listed-here.ts";
 import { messageOf } from "./message.ts";
 import { runsByRecord } from "./quest-here.ts";
 import { laidSaid, type ScratchLaid } from "./scratch-laid.ts";
@@ -56,13 +56,16 @@ export interface ArrivesHere {
 		"room" | "runsHere" | "moved" | "say" | "scratchLaid" | "treesLeft"
 	>;
 	/**
-	 * What of the quest's scratch the arrival laid, and the trees its
-	 * carry left where they stood, as its records say them; nothing of
-	 * either where the arrival was told nothing of it.
+	 * What of the quest's scratch the arrival laid, the trees its
+	 * carry left where they stood, and the trees it listed in its
+	 * quest's record for this machine or couldn't, as its records say
+	 * them; nothing of each where the arrival was told nothing of it.
 	 */
 	readonly laid: () => {
 		readonly scratch?: ScratchLaid;
 		readonly treesLeft?: TreesLeft;
+		readonly listed?: Listings["listed"];
+		readonly unlisted?: Listings["unlisted"];
 	};
 	/** Every line the arrival said, in order. */
 	readonly said: ArrivalLine[];
@@ -94,15 +97,34 @@ export interface ArrivesHere {
  * of a carry it never made. The tellings of trees on this machine
  * beside it hold for whichever copy answers, and go either way. A
  * telling withheld, or one that can't be written, is said to `warn`,
- * and its record names the trees either way. A tree that came is
- * listed in its quest's record for this machine as its line is said,
- * where the quest lists it on another: a session started in it finds
- * its quest whether or not the arrival ends whole, and one that
- * couldn't be listed is said to `warn` with what that costs.
+ * and its record names the trees either way. The trees that came
+ * are listed in their quest's record for this machine, where the
+ * quest lists them on another, as the arrival first says which
+ * sessions stand here: once, after every tree, when the quest's
+ * README is likeliest to have come, and before any pi starts. A tree
+ * the work records weren't told the session holds is left out, as
+ * one that stood here before or that another session's done file
+ * named. An arrival stopped before that line lists none, and the one
+ * made again does. What couldn't be written is said to `warn`, and
+ * kept for the arrival's record, which a held arrival's reader sees
+ * where its stderr is gone.
  */
 export function arrivingHere(here: ArrivingHere): ArrivesHere {
 	const said: ArrivalLine[] = [];
 	const { steers, session, records, warn, quest } = here;
+	let listings: Listings | undefined;
+	const listsOnce = () => {
+		if (listings !== undefined) return;
+		const came = said.flatMap((line) =>
+			line.kind === "tree" &&
+			line.did !== "refused" &&
+			line.unheld === undefined
+				? [line]
+				: [],
+		);
+		listings = listArrived(quest, came);
+		if (listings.unlisted !== undefined) warn(unlistedSaid(listings.unlisted));
+	};
 	const trees = treeTeller(steers, session, records, warn);
 	let scratch: ScratchLaid | undefined;
 	let left: { readonly trees: TreesLeft; readonly from: string } | undefined;
@@ -142,9 +164,7 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 			say: (line) => {
 				said.push(line);
 				here.say(line);
-				if (line.kind !== "tree" || line.did === "refused") return;
-				const listing = listArrived(quest, line);
-				if (typeof listing !== "string") warn(unlistedSaid(line, listing));
+				if (line.kind === "sessions") listsOnce();
 			},
 			scratchLaid: (laid, from) => {
 				scratch = laid;
@@ -160,6 +180,12 @@ export function arrivingHere(here: ArrivingHere): ArrivesHere {
 		laid: () => ({
 			...(scratch === undefined ? {} : { scratch }),
 			...(left === undefined ? {} : { treesLeft: left.trees }),
+			...(listings === undefined || listings.listed.length === 0
+				? {}
+				: { listed: listings.listed }),
+			...(listings?.unlisted === undefined
+				? {}
+				: { unlisted: listings.unlisted }),
 		}),
 		ended: (tell, record) => [
 			...trees.ended(said),

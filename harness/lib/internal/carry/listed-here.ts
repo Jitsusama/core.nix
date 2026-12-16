@@ -1,5 +1,6 @@
 /**
- * The quest's own record of a tree an arrival laid on this machine.
+ * The quest's own record of the trees an arrival brought to this
+ * machine.
  *
  * A quest's README lists each of its trees for the machine it was cut
  * or adopted on, and every verb that acts on a tree acts only on this
@@ -10,16 +11,24 @@
  * refused it, and its next carry, which takes the trees the quest
  * lists here (quest-trees-along.ts), left it behind.
  *
- * So as each tree comes, the arrival lists it for this machine from
- * the record the quest keeps of it for another. It writes only where
+ * So once its trees have come, the arrival lists each for this
+ * machine from the record the quest keeps of it for another, in one
+ * write under the quest's lock, which reads the record it copies and
+ * writes the copy with no other writer between. It writes only where
  * the quest keeps such a record: a README is its quest's own sessions'
  * to write, while a done file lies where a fenced command can write
- * one, so by a done file's word alone the quest claims no folder. And
- * it writes only of a folder the arrival itself laid, at the place it
- * laid it. What the record says of how the tree came to the quest
- * goes along, since the tree is the same tree; the branch is the one
- * it arrived on, and a repository it names is kept only where that
- * stands on this machine.
+ * one, so by a done file's word alone the quest claims no folder.
+ *
+ * What it writes is what adopting the tree here would: the tree as
+ * `adopted`, whatever the machine it left made it as. This machine's
+ * quest tool made no folder of it, the arrival may have fetched into
+ * one that stood here before, and the provider that made it elsewhere
+ * is not the one that would unmake what an arrival made. So nothing
+ * prunes it when the quest ends; what takes a carried tree away is the
+ * work tool's to say. The provider and zones the record names go
+ * along as what is known of the tree, the branch is the one it
+ * arrived on, and a repository is named only where it stands here.
+ * No alias is added for the branch: its name is a done file's word.
  *
  * The same tree is known across machines by its place: the same path,
  * or the same path within a home, since homes are spelled by machine;
@@ -31,19 +40,22 @@
  *
  * What it leaves: the record of the machine the tree left stands as it
  * was, since this machine can't tell whether the folder still stands
- * there; a tree the quest lists on no machine, as one only a session's
- * work records held, is listed nowhere by this; and a quest whose
- * README isn't on this machine, as off a share, gets none.
+ * there; a tree the quest lists on no other machine, as one only a
+ * session's work records held or one whose record names no machine,
+ * is listed nowhere by this, and nothing tells that from a tree whose
+ * place the matching missed; and a quest whose README isn't on this
+ * machine when its trees have come, as off a share, gets none and is
+ * not tried again. A README two machines change at once is the
+ * share's to settle, as for any write of a tree.
  */
 
-import { existsSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { oneLine } from "../../mesh/one-line.ts";
 import type { QuestTree } from "../../quest/types.ts";
-import { parseQuestFrontMatter } from "../quest/documents/frontmatter.ts";
-import { treePlace } from "../quest/workspace/tree-place.ts";
-import { addTreeToQuest } from "../quest/workspace/trees.ts";
+import { mutateQuestFrontMatter } from "../quest/fields/mutate.ts";
+import { placedHere, treePlace } from "../quest/workspace/tree-place.ts";
 import { messageOf } from "./message.ts";
 
 /** A tree as an arrival says it came: where it stands, and on which branch. */
@@ -52,23 +64,26 @@ export interface Laid {
 	readonly branch: string;
 }
 
-/**
- * What became of the record: `listed` where this call wrote it,
- * `none` where there was none to write, and why where one was owed
- * and wasn't written.
- */
-export type Listing = "listed" | "none" | { readonly unlisted: string };
+/** What became of the records an arrival owed its quest. */
+export interface Listings {
+	/** Each tree this call listed, by the folder the quest names. */
+	readonly listed: readonly string[];
+	/**
+	 * Why nothing was written where something may have been owed, and
+	 * the trees it may have been owed for: those found owed, or every
+	 * tree that came where the README couldn't be read to tell.
+	 */
+	readonly unlisted?: { readonly why: string; readonly of: readonly string[] };
+}
 
 /**
- * What is said of a tree `laid` whose record was owed and not written,
- * with what that costs and what mends it. Its why may hold a file's
- * own words, so it is said on one line.
+ * What is said of trees whose records may be owed and weren't
+ * written, with what that costs and what mends it. Its why may hold
+ * a file's own words, so it is said on one line.
  */
-export function unlistedSaid(
-	laid: Laid,
-	listing: { readonly unlisted: string },
-): string {
-	return `${JSON.stringify(laid.path)} isn't listed as this machine's in its quest's record, so its quest reads it as another machine's and a carry of the quest's trees onward leaves it here; quest tree-adopt from within it lists it: ${oneLine(listing.unlisted)}`;
+export function unlistedSaid(unlisted: Required<Listings>["unlisted"]): string {
+	const of = unlisted.of.map((path) => JSON.stringify(path)).join(", ");
+	return `its quest's record wasn't written for ${of}, so each the quest lists on another machine reads as that machine's still and a carry of the quest's trees onward leaves it here; quest tree-adopt with its folder as cwd lists one, forced where it is a clone: ${oneLine(unlisted.why)}`;
 }
 
 /** A home as machines spell one, before what lies within it. */
@@ -98,33 +113,6 @@ function namedHere(
 		: undefined;
 }
 
-/**
- * Lists the tree `laid` in the README of the quest at `questDir` as
- * this machine's, from the last record the quest keeps of it for
- * another machine; answers what became of it. `home` is this
- * machine's, by which a path within another's is known.
- */
-export function listArrived(
-	questDir: string,
-	laid: Laid,
-	home: string = homedir(),
-): Listing {
-	const readme = join(questDir, "README.md");
-	// A quest that isn't on this machine lists nothing here.
-	if (!existsSync(readme)) return "none";
-	try {
-		const quest = parseQuestFrontMatter(readFileSync(readme, "utf8"));
-		if (!quest) return { unlisted: `${readme} reads as no quest's README` };
-		const record = recordFor(quest.frontMatter.trees ?? [], laid, home);
-		if (record === undefined) return "none";
-		const added = addTreeToQuest(questDir, record);
-		if (!added.ok) return { unlisted: added.reason };
-		return added.added ? "listed" : "none";
-	} catch (error) {
-		return { unlisted: messageOf(error) };
-	}
-}
-
 /** Where `path` really stands, or `path` itself where that can't be asked. */
 function realOf(path: string): string {
 	try {
@@ -132,6 +120,47 @@ function realOf(path: string): string {
 	} catch {
 		// A folder gone or shut since it was laid: it is known as named.
 		return path;
+	}
+}
+
+/**
+ * Lists each tree of `laid` in the README of the quest at `questDir`
+ * as this machine's, from the last record the quest keeps of it for
+ * another machine; answers what became of them. `home` is this
+ * machine's, by which a path within another's is known.
+ */
+export function listArrived(
+	questDir: string,
+	laid: readonly Laid[],
+	home: string = homedir(),
+): Listings {
+	// A quest that isn't on this machine lists nothing here.
+	if (laid.length === 0 || !existsSync(join(questDir, "README.md"))) {
+		return { listed: [] };
+	}
+	const owed: string[] = [];
+	const unwritten = (why: string): Listings => ({
+		listed: [],
+		unlisted: { why, of: owed.length > 0 ? owed : laid.map((l) => l.path) },
+	});
+	try {
+		const outcome = mutateQuestFrontMatter(
+			questDir,
+			(quest) => {
+				const trees = [...(quest.trees ?? [])];
+				for (const one of laid) {
+					const record = recordFor(trees, one, home);
+					if (record === undefined) continue;
+					trees.push(record);
+					owed.push(record.path);
+				}
+				return owed.length === 0 ? undefined : { ...quest, trees };
+			},
+			{ op: "tree-arrive" },
+		);
+		return outcome.ok ? { listed: owed } : unwritten(outcome.guidance);
+	} catch (error) {
+		return unwritten(messageOf(error));
 	}
 }
 
@@ -156,11 +185,13 @@ function recordFor(
 		if (place === "elsewhere") found = { left: tree, path };
 	}
 	if (found === undefined) return undefined;
-	const { host: _left, branch: _stood, repoRoot, ...kept } = found.left;
-	return {
-		...kept,
+	const { host: _left, branch: _stood, repoRoot, ...known } = found.left;
+	const root = repoRoot?.replace(HOME, home);
+	return placedHere({
+		...known,
 		path: found.path,
 		branch: laid.branch,
-		...(repoRoot !== undefined && existsSync(repoRoot) ? { repoRoot } : {}),
-	};
+		origin: "adopted",
+		...(root !== undefined && existsSync(root) ? { repoRoot: root } : {}),
+	});
 }
