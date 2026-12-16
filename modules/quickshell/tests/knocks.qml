@@ -26,7 +26,10 @@
 // so a good read behind one is still held to it, each clock's time
 // being read once a knock; with no burst standing the good read behind
 // a failed one knocks too; and a message held while the clock's read
-// throws says that line and then its own.
+// throws says that line and then its own; and a knock that sounds tells
+// the notices daemon which notices it sounded for, where one inside a
+// burst, one held, his safe word's and one made while a call is heard
+// tell it nothing.
 // The `the-knock-is-held-as-the-bell-is` check reads the lines this
 // shell says after it, in the order the cases make them
 // (knocks-said.sh).
@@ -51,6 +54,45 @@ ShellRoot {
         "on-a-call", "play", "knock.oga"]
     readonly property var alarm: ["sh", "-c", root.played, "chime", "on-a-call", "play",
         "knock.oga"]
+
+    // What the notices daemon was told sounded by `run`'s knocks, each
+    // telling a list of its notices' numbers (Notices.qml, stood in).
+    function toldBy(run) {
+        const before = Notices.told.length;
+        run();
+        return Notices.told.slice(before);
+    }
+
+    // The notices daemon knocks once for a conversation while its letter
+    // lies unread, and goes by the shell's word that a knock sounded
+    // (modules/notices' daemon.rs): told of one that made no sound, it
+    // kept a run of messages silent that he never heard. So only a knock
+    // whose player was started tells it, with the numbers the journal's
+    // line names; his safe word's marks nothing; and one made while a
+    // call is heard tells nothing, the calls program withholding its
+    // sound though it is still asked.
+    function tells() {
+        Knocks.last = ({});
+        Expect.same("a knock that sounds tells the notices daemon which notices it "
+            + "sounded for",
+            toldBy(() => chimed(true, false)), [[7]]);
+        Expect.same("one inside a burst, one held at a locked screen and his safe word's "
+            + "knock tell the notices daemon nothing",
+            toldBy(() => {
+                chimed(true, false, 0);
+                heldBy(on => { Sessions.behindTheLock = on; });
+                chimed(false, true);
+            }), []);
+        CallHeard.on = true;
+        const inCall = [];
+        const toldInCall = toldBy(() => inCall.push(chimed(true, false)));
+        CallHeard.on = false;
+        Expect.same("a knock made while a call is heard still asks the calls program, and "
+            + "tells the notices daemon nothing",
+            [inCall, toldInCall], [[[root.knock]], []]);
+        Expect.same("once the call is heard no more, a knock that sounds tells it again",
+            toldBy(() => chimed(true, false)), [[7]]);
+    }
 
     // What one chime spawned, `after` the one before it by that many
     // milliseconds: two seconds, where a case says no other, so it
@@ -402,6 +444,7 @@ ShellRoot {
             cases();
             bursts();
             clocks();
+            tells();
             Qt.callLater(Qt.exit, 0);
         } catch (error) {
             Expect.fail(Expect.thrown(error));

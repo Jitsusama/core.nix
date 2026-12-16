@@ -76,6 +76,10 @@ no caller reads by.
 - **`machine/`**: this machine: its name as its realm's other
   machines say it, the realm a session lives in, when it booted, and
   whether it has room for heavy work now.
+- **`pain/`**: what a machine's sessions ran into: which finished
+  calls are a pain, the machine's one file of them, a pain met five
+  times in a day and the mark that has one session told of it, and a
+  day's count, for `own-pain-workflow`.
 - **`people/`**: the built-in handle types (Slack, GitHub, email),
   the resolvers and where people are stored.
 - **`pineapple/`**: Joel's safe word at the tool call: the stops

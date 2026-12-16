@@ -4,6 +4,7 @@
 mod account_kept;
 #[cfg(target_os = "linux")]
 mod account_kept_files;
+#[cfg(target_os = "linux")]
 mod account_own_disk;
 #[cfg(target_os = "linux")]
 mod account_short;
