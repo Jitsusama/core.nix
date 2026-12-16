@@ -1,0 +1,128 @@
+//! A carried session's arrival presents while the machine it left is
+//! still heard to say it. That machine let the session go as it
+//! ordered the arrival, and its word of that crosses the links after
+//! the start it relayed, so a program that presents inside those
+//! seconds found its own names held against it by the presence of
+//! the machine it came from: the node refused them, the session gave
+//! its names up, and its peers could reach it by none of them until
+//! it offered them again a minute on.
+
+use serde_json::json;
+
+use super::kept::rests;
+use super::{connects, presence, records};
+use crate::node::Shared;
+use crate::node::worker::Holdings;
+use crate::store::Store as _;
+use crate::store::memory::Memory;
+
+/// The quest the session of these cases is carried in.
+const QUEST: &str = "QEST-20261106-KP0L6A";
+
+/// The command of the arrival of `session` on the machine of
+/// `shared`, carried from `from`, as a carry asks it.
+fn arrival(shared: &Shared<Memory>, session: &str, from: &str) -> Vec<String> {
+    let one = crate::carry::Done {
+        session: session.to_owned(),
+        started_before: None,
+    };
+    let command = crate::carry::arriving(QUEST, from, &shared.machine, &one, None).command;
+    let read = crate::carry::arrives(&command).map(|one| (one.from, one.session));
+    assert_eq!(
+        read,
+        Some((from, session)),
+        "the command reads as an arrival"
+    );
+    command
+}
+
+/// Has the hold 5e551011 of `shared`, which this process runs in,
+/// keep `command`, and the book of starts a line of an agent's start
+/// that landed in it here: relayed from the machine `relayed` names,
+/// where it names one, with whether a link's key proved that relay.
+fn holds(shared: &Shared<Memory>, command: &[String], relayed: Option<(&str, bool)>) {
+    let hold = shared.held.join("5e551011.json");
+    rests(&hold, false);
+    records(&hold, "command", json!(command));
+    let at = jiff::Timestamp::now().as_millisecond();
+    let mut line = json!({"at": at, "by": {"Agent": "fence"}, "owner": "OWN001"});
+    if let Some((from, proven)) = relayed {
+        line["relayed_from"] = json!(from);
+        line["relay_proven"] = json!(proven);
+    }
+    let asked: crate::node::starts::Kept = serde_json::from_value(line).expect("a start's line");
+    let admitted = shared.starts.admit(asked).expect("it may start");
+    let landed = (shared.machine.clone(), "5e551011".to_owned());
+    shared.starts.keep(admitted, Ok(landed), 0);
+}
+
+/// Whether a connection from this process is taken as it presents
+/// session 05f6 by the address 3WRKR5, or why not, and which
+/// machine the store then keeps that session as another's on, if
+/// any.
+fn presents(shared: &Shared<Memory>) -> (Result<(), String>, Option<String>) {
+    let holdings = Holdings::default();
+    let arriving = connects(shared, &holdings, Some(500));
+    let answer = arriving.be(presence("05f6", "3WRKR5"));
+    let kept = (shared.store.presences().into_iter()).find(|one| one.session == "05f6");
+    (answer.map(drop), kept.and_then(|one| one.elsewhere))
+}
+
+/// Has the store of `shared` hear `machine` say `session`, by the
+/// address 3WRKR5.
+fn heard(shared: &Shared<Memory>, session: &str, machine: &str) {
+    let said = presence(session, "3WRKR5");
+    shared.store.start_elsewhere(session, machine, said);
+}
+
+// The last word the machine left sends of the session may still be
+// crossing as the arrival presents. Heard after, it is refused as
+// the word of a machine the session isn't on, and takes back
+// neither the session nor its names: the arrival says them again.
+#[tokio::test]
+async fn a_word_the_machine_left_says_after_takes_nothing_back_from_the_arrival() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("brig", true)),
+    );
+    heard(&shared, "05f6", "brig");
+    let holdings = Holdings::default();
+    let arriving = connects(&shared, &holdings, Some(500));
+    let first = arriving.be(presence("05f6", "3WRKR5"));
+    assert!(first.is_ok(), "it is present by its name: {first:?}");
+
+    let late = (shared.store).put_presence("05f6", "brig", &presence("05f6", "3WRKR5"));
+
+    assert!(late.is_err(), "the late word is refused: {late:?}");
+    let kept = (shared.store.presences().into_iter()).find(|one| one.session == "05f6");
+    let elsewhere = kept.and_then(|one| one.elsewhere);
+    assert_eq!(elsewhere, None, "the session is this machine's still");
+    let again = arriving.be(presence("05f6", "3WRKR5"));
+    assert!(again.is_ok(), "and it says its names again: {again:?}");
+}
+
+// The machine a session left ordered its arrival here, and this
+// node started the hold the arrival runs in on that machine's own
+// relay, which a link's key proved. The presence that machine is
+// still heard to say is of the very session that arrives, so it is
+// let go: the arrival is present by its address at its first word,
+// and the store keeps the session as this machine's.
+#[tokio::test]
+async fn an_arrival_takes_its_names_while_the_machine_it_left_is_still_heard_to_say_them() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let shared = super::restarts::machine(dir.path());
+    holds(
+        &shared,
+        &arrival(&shared, "05f6", "brig"),
+        Some(("brig", true)),
+    );
+    heard(&shared, "05f6", "brig");
+
+    let (answer, elsewhere) = presents(&shared);
+
+    assert!(answer.is_ok(), "it is present by its name: {answer:?}");
+    assert_eq!(elsewhere, None, "and the session is this machine's");
+}
