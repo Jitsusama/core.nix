@@ -172,6 +172,17 @@ QtObject {
                 [null, now, false]]
                 .map(([one, time, cards]) => Calendar.awaited(one, time, cards)),
             [false, true, true, false, false, false, true, true, false, false, false]);
+        // Its notice says both of how it stands, by hint, so the notices
+        // daemon can tell one that needs him from one that's important.
+        const stood = (one, time) => {
+            const stands = Calendar.stands(one, time);
+            return [stands["x-meeting-others"], stands["x-meeting-begun"]];
+        };
+        check("its notice says whether he's in it with others and whether it has begun",
+            [stood(came, at(26, 15, 29)), stood(came, at(26, 15, 30)),
+                stood(invited, at(26, 15, 20)), stood(invited, at(26, 15, 31)),
+                stood(starts("alone", { answer: null, holds: true, guests: [] }), at(26, 15, 31))],
+            [[true, false], [true, true], [false, false], [false, true], [false, true]]);
         // An invitation unanswered that starts with one he said yes to,
         // or just before, is the one told and doesn't hide it.
         const before = meeting("before", at(26, 15, 27), at(26, 15, 45), { answer: "waiting" });
