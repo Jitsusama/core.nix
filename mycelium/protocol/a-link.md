@@ -3247,8 +3247,16 @@ The lines are:
     one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a worker machine than at home; and it names each other unit asked in
-    `shut`, each once. A node built before `fences` reads past it
+    a worker machine than at home. It tells no worker machine of a
+    unit whose source says, under `stays`, the unit's first part
+    after its source, whatever `fences` says of it and whichever list
+    names it
+    (from 16 December 2026): what is read of the person on the
+    machine they sit at stays there, since a worker machine's own
+    table is that machine's sessions' to change and so judges
+    nothing that may leave. And it names each other unit asked in
+    `shut`, each once, one that stays as any other, so the answer
+    says nothing of why. A node built before `fences` reads past it
     and judges every unit at the strictest, and one built after it
     but before this rule judges a unit whose cell runs in `"fence"`
     or `"none"` at that fence, against its own table. A line is `{"unit",
