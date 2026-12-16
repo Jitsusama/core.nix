@@ -30,7 +30,6 @@ import {
 	remainsSaid,
 	remainsStand,
 	rowLaid,
-	rowName,
 	saidAt,
 	takenBy,
 	unansweredSaid,
@@ -304,8 +303,7 @@ describe("the person's own say on their row", () => {
 		).toBe(false);
 	});
 
-	it("names the row by its cell under the opening no other item may take", () => {
-		expect(rowName("SKIFF1")).toBe("ends-unfinished-skiff1");
+	it("knows a row for their say by how its name opens", () => {
 		expect(isOwnEndRow(" ends-unfinished-skiff1"), "a row's own name").toBe(
 			true,
 		);

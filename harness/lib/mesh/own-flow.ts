@@ -31,7 +31,14 @@
  * UTC day, which a measure reads and nothing acts on.
  */
 
-import { appendFileSync, mkdirSync } from "node:fs";
+import {
+	appendFileSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { stateDir } from "../internal/paths.ts";
@@ -506,4 +513,56 @@ export function flowInLog(entries: readonly unknown[]): LogFlow {
 		else counting = false;
 	}
 	return { lastAt, told };
+}
+
+/** How long a machine leaves between two sessions it tells. */
+export const PACE_MS = 5 * 60_000;
+
+/** How a turn taken in the shared folder is named, before its pace's number. */
+const TURN = "turn-";
+
+/** When the turn kept as `file` was taken, or long ago where it says none. */
+function takenAt(file: string): number {
+	try {
+		const at = Number(readFileSync(file, "utf8").trim());
+		return Number.isFinite(at) ? at : 0;
+	} catch {
+		// No such turn.
+		return 0;
+	}
+}
+
+/**
+ * Take a turn to tell a session, in the folder `dir` every session of
+ * the machine shares: whether one was free. A turn is a file named for
+ * its pace, made only where none stands, so two sessions looking in
+ * one pace never both take it, and it holds when it was taken, so a
+ * session in the next pace waits out the gap: a pace is the least
+ * time between two tellings, not a window of the clock. Turns older
+ * than the one before are cleared. No turn is had where the folder
+ * can't be written, so nothing is told unpaced.
+ */
+export function takeTurn(dir: string, now: number): boolean {
+	const pace = Math.floor(now / PACE_MS);
+	const before = takenAt(join(dir, `${TURN}${pace - 1}`));
+	if (now - before < PACE_MS) return false;
+	try {
+		mkdirSync(dir, { recursive: true });
+		writeFileSync(join(dir, `${TURN}${pace}`), `${now}\n`, { flag: "wx" });
+	} catch {
+		// Taken by another session this pace, or a folder that can't be
+		// written: either way this session tells nothing now.
+		return false;
+	}
+	try {
+		for (const name of readdirSync(dir)) {
+			const taken = Number(name.slice(TURN.length));
+			if (name.startsWith(TURN) && taken < pace - 1) {
+				rmSync(join(dir, name), { force: true });
+			}
+		}
+	} catch {
+		// Older turns left standing cost a few small files and no telling.
+	}
+	return true;
 }

@@ -5,14 +5,7 @@
  * to two sessions of a machine inside one pace.
  */
 
-import {
-	mkdirSync,
-	mkdtempSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
@@ -22,9 +15,7 @@ import {
 	flowAtRest,
 	flowWatch,
 	LOOK_EVERY_MS,
-	PACE_MS,
 	START_GRACE_MS,
-	takeTurn,
 } from "../../../extensions/standing-widget/flow.ts";
 import { automatedText } from "../../../lib/internal/automated.ts";
 import {
@@ -32,7 +23,12 @@ import {
 	OWN_FLOW_ASK,
 	type OwnFlowAsk,
 } from "../../../lib/internal/session/own-flow-ask.ts";
-import { FLOW_REASON, STRETCH_FIELD } from "../../../lib/mesh/own-flow.ts";
+import { writeWhole } from "../../../lib/internal/write-whole.ts";
+import {
+	FLOW_REASON,
+	PACE_MS,
+	STRETCH_FIELD,
+} from "../../../lib/mesh/own-flow.ts";
 import {
 	keepRemains,
 	UNANSWERED_REASON,
@@ -266,10 +262,7 @@ describe("a session's flow reading, at rest", () => {
 		],
 		[
 			"rows that are there and can't be read",
-			() => {
-				mkdirSync(places.waiting, { recursive: true });
-				writeFileSync(waitingFile(places.waiting, QUEST), "{ torn");
-			},
+			() => writeWhole(waitingFile(places.waiting, QUEST), "{ torn"),
 			false,
 		],
 		["what its strip says it waits on", () => {}, true],
@@ -470,38 +463,5 @@ describe("a session's look at its flow", () => {
 		await vi.advanceTimersByTimeAsync(PAST_GRACE * 2);
 
 		expect(session.said).toEqual([]);
-	});
-});
-
-describe("a machine's pace of tellings", () => {
-	it("gives one turn a pace, and clears the turns older than the one before", () => {
-		const dir = join(base, "pace");
-
-		expect(takeTurn(dir, NOON), "the first to ask has the turn").toBe(true);
-		expect(takeTurn(dir, NOON + 1), "none inside the pace has one").toBe(false);
-		expect(takeTurn(dir, NOON + PACE_MS), "a pace on gives one").toBe(true);
-		expect(takeTurn(dir, NOON + 2 * PACE_MS), "and a pace on again").toBe(true);
-		expect(readdirSync(dir)).toHaveLength(2);
-	});
-
-	it("leaves a whole pace between two turns either side of the clock's mark", () => {
-		const dir = join(base, "pace");
-		// Taken in a pace's last millisecond; the clock's next pace opens
-		// one millisecond later.
-		const late = NOON + PACE_MS - 1;
-
-		expect(takeTurn(dir, late), "the first to ask has the turn").toBe(true);
-		expect(takeTurn(dir, late + 1), "none a millisecond on").toBe(false);
-		expect(takeTurn(dir, late + PACE_MS - 1), "none short of a pace").toBe(
-			false,
-		);
-		expect(takeTurn(dir, late + PACE_MS), "one a whole pace on").toBe(true);
-	});
-
-	it("gives no turn where the folder can't be written", () => {
-		expect(
-			takeTurn("/dev/null/nowhere", NOON),
-			"a folder that can't be made gives no turn",
-		).toBe(false);
 	});
 });

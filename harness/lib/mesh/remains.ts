@@ -31,16 +31,11 @@
  * kept of an end the cell walked away from goes stale in a day.
  */
 
-import {
-	mkdirSync,
-	readFileSync,
-	renameSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { automatedHeader, automatedReasonOf } from "../internal/automated.ts";
 import { isRecord } from "../internal/record.ts";
+import { writeWhole } from "../internal/write-whole.ts";
 import { isAddress } from "./address.ts";
 import type { Message } from "./message.ts";
 import type { OpenOnQuest } from "./open-on-quest.ts";
@@ -199,8 +194,8 @@ function remainsFile(dir: string, session: string): string | undefined {
 }
 
 /**
- * Keep that `session` put its remains, in `dir`, written whole under a
- * name beside it and renamed in. Whether it was kept.
+ * Keep that `session` put its remains, in `dir`, written whole.
+ * Whether it was kept.
  */
 export function keepRemains(
 	dir: string,
@@ -210,9 +205,7 @@ export function keepRemains(
 	const file = remainsFile(dir, session);
 	if (file === undefined) return false;
 	try {
-		mkdirSync(join(dir, "remains"), { recursive: true });
-		writeFileSync(`${file}.new`, `${JSON.stringify(kept)}\n`);
-		renameSync(`${file}.new`, file);
+		writeWhole(file, `${JSON.stringify(kept)}\n`);
 		return true;
 	} catch {
 		// A folder that can't be written keeps nothing, and the caller
@@ -293,36 +286,53 @@ export interface UnansweredLine {
 	readonly remains: string;
 }
 
-/**
- * Keep that `session` laid the row for the person's say `at`, a UTC
- * ISO time, so a row they settled is told from one never laid.
- * Whether it was kept.
- */
-export function keepRowLaid(dir: string, session: string, at: string): boolean {
+/** What a session keeps a time of, beside its remains. */
+type Mark = "row" | "said";
+
+/** Keep the time `at` as `session`'s `mark`. Whether it was kept. */
+function keepMark(
+	dir: string,
+	session: string,
+	mark: Mark,
+	at: string,
+): boolean {
 	const file = remainsFile(dir, session);
 	if (file === undefined) return false;
 	try {
-		mkdirSync(join(dir, "remains"), { recursive: true });
-		writeFileSync(`${file}.row`, `${at}\n`);
+		writeWhole(`${file}.${mark}`, `${at}\n`);
 		return true;
 	} catch {
-		// Unkept, the row is laid again at the next call, under the same
-		// name, so the person still reads one.
+		// Unkept, what the mark stands for is taken as not having been.
 		return false;
 	}
 }
 
-/** When `session` laid the row for the person's say, or nothing where it laid none. */
-export function rowLaid(dir: string, session: string): string | undefined {
+/** The time kept as `session`'s `mark`, or nothing where none is. */
+function markOf(dir: string, session: string, mark: Mark): string | undefined {
 	const file = remainsFile(dir, session);
 	if (file === undefined) return undefined;
 	try {
-		const at = readFileSync(`${file}.row`, "utf8").trim();
+		const at = readFileSync(`${file}.${mark}`, "utf8").trim();
 		return Number.isNaN(Date.parse(at)) ? undefined : at;
 	} catch {
-		// None laid.
+		// None kept.
 		return undefined;
 	}
+}
+
+/**
+ * Keep that `session` laid the row for the person's say `at`, a UTC
+ * ISO time, so a row they settled is told from one never laid.
+ * Whether it was kept: unkept, the row is laid again at the next
+ * call, under the same name, so the person still reads one.
+ */
+export function keepRowLaid(dir: string, session: string, at: string): boolean {
+	return keepMark(dir, session, "row", at);
+}
+
+/** When `session` laid the row for the person's say, or nothing where it laid none. */
+export function rowLaid(dir: string, session: string): string | undefined {
+	return markOf(dir, session, "row");
 }
 
 /**
@@ -363,32 +373,17 @@ export function isOwnEndRow(id: string): boolean {
  * answer to a row comes by, extensions/mesh-workflow/wait.ts) and not
  * where a session hears of it, since a row goes by other hands too
  * and a session not running when they answered hears nothing.
- * Whether it was kept.
+ * Whether it was kept: unkept, their answer is not taken and the row
+ * still waits.
  */
 export function keepSaid(dir: string, session: string, at: string): boolean {
-	const file = remainsFile(dir, session);
-	if (file === undefined) return false;
-	try {
-		mkdirSync(join(dir, "remains"), { recursive: true });
-		writeFileSync(`${file}.said`, `${at}\n`);
-		return true;
-	} catch {
-		// Unkept, their answer is not taken and the row still waits.
-		return false;
-	}
+	return keepMark(dir, session, "said", at);
 }
 
 /** When the person gave `session` their say, in milliseconds, or nothing. */
 export function saidAt(dir: string, session: string): number | undefined {
-	const file = remainsFile(dir, session);
-	if (file === undefined) return undefined;
-	try {
-		const at = Date.parse(readFileSync(`${file}.said`, "utf8").trim());
-		return Number.isNaN(at) ? undefined : at;
-	} catch {
-		// None given.
-		return undefined;
-	}
+	const at = markOf(dir, session, "said");
+	return at === undefined ? undefined : Date.parse(at);
 }
 
 /**

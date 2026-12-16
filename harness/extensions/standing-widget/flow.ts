@@ -30,14 +30,6 @@
  * nothing.
  */
 
-import {
-	mkdirSync,
-	readdirSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from "node:fs";
-import { join } from "node:path";
 import type {
 	ExtensionAPI,
 	ExtensionContext,
@@ -54,6 +46,7 @@ import {
 	type OwnFlow,
 	ownFlowSaid,
 	stretchNow,
+	takeTurn,
 } from "../../lib/mesh/own-flow.ts";
 import { ownRecordCounted, ownStretch } from "../../lib/mesh/own-record.ts";
 import {
@@ -73,9 +66,6 @@ import type { ReadingPlaces } from "./reading.ts";
 /** How often a session at rest looks at its flow. */
 export const LOOK_EVERY_MS = 5 * 60_000;
 
-/** How long a machine leaves between two sessions it tells. */
-export const PACE_MS = 5 * 60_000;
-
 /** The shortest stretch a mission states, under which nothing is read. */
 const SHORTEST_STRETCH_MS = 60 * 60_000;
 
@@ -84,9 +74,6 @@ const SHORTEST_STRETCH_MS = 60 * 60_000;
  * somebody has just reopened is about to be written to.
  */
 export const START_GRACE_MS = 30 * 60_000;
-
-/** How a turn taken in the shared folder is named, before its pace's number. */
-const TURN = "turn-";
 
 /** Where a machine keeps what a flow reading counts, and its record of them. */
 export interface FlowPlaces extends ReadingPlaces {
@@ -98,52 +85,6 @@ export interface FlowPlaces extends ReadingPlaces {
 	 * left out, nobody is named.
 	 */
 	starter?(): Promise<string | undefined>;
-}
-
-/** When the turn kept as `file` was taken, or long ago where it says none. */
-function takenAt(file: string): number {
-	try {
-		const at = Number(readFileSync(file, "utf8").trim());
-		return Number.isFinite(at) ? at : 0;
-	} catch {
-		// No such turn.
-		return 0;
-	}
-}
-
-/**
- * Take a turn to tell a session, in the folder `dir` every session of
- * the machine shares: whether one was free. A turn is a file named for
- * its pace, made only where none stands, so two sessions looking in
- * one pace never both take it, and it holds when it was taken, so a
- * session in the next pace waits out the gap: a pace is the least
- * time between two tellings, not a window of the clock. Turns older
- * than the one before are cleared. No turn is had where the folder
- * can't be written, so nothing is told unpaced.
- */
-export function takeTurn(dir: string, now: number): boolean {
-	const pace = Math.floor(now / PACE_MS);
-	const before = takenAt(join(dir, `${TURN}${pace - 1}`));
-	if (now - before < PACE_MS) return false;
-	try {
-		mkdirSync(dir, { recursive: true });
-		writeFileSync(join(dir, `${TURN}${pace}`), `${now}\n`, { flag: "wx" });
-	} catch {
-		// Taken by another session this pace, or a folder that can't be
-		// written: either way this session tells nothing now.
-		return false;
-	}
-	try {
-		for (const name of readdirSync(dir)) {
-			const taken = Number(name.slice(TURN.length));
-			if (name.startsWith(TURN) && taken < pace - 1) {
-				rmSync(join(dir, name), { force: true });
-			}
-		}
-	} catch {
-		// Older turns left standing cost a few small files and no telling.
-	}
-	return true;
 }
 
 /** The part of pi's bus asking needs. */

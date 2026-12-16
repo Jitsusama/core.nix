@@ -5,7 +5,7 @@
  * one line a telling kept a file a day.
  */
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -21,10 +21,12 @@ import {
 	keepFlow,
 	type OwnFlow,
 	ownFlowSaid,
+	PACE_MS,
 	STRETCH_FIELD,
 	starving,
 	stretchNow,
 	stretchOf,
+	takeTurn,
 	thereToRead,
 	webOf,
 } from "../../../lib/mesh/own-flow.ts";
@@ -451,5 +453,52 @@ describe("what a session's log says of its flow", () => {
 				},
 			]).told,
 		).toBe(1);
+	});
+});
+
+describe("a machine's pace of tellings", () => {
+	const NOON = Date.parse("2026-12-16T12:00:00Z");
+	const made: string[] = [];
+	afterEach(() => {
+		for (const dir of made.splice(0)) {
+			rmSync(dir, { recursive: true, force: true });
+		}
+	});
+	/** A folder of turns not yet made, under one that goes with the case. */
+	const fresh = () => {
+		const dir = mkdtempSync(join(tmpdir(), "own-flow-"));
+		made.push(dir);
+		return join(dir, "pace");
+	};
+
+	it("gives one turn a pace, and clears the turns older than the one before", () => {
+		const dir = fresh();
+
+		expect(takeTurn(dir, NOON), "the first to ask has the turn").toBe(true);
+		expect(takeTurn(dir, NOON + 1), "none inside the pace has one").toBe(false);
+		expect(takeTurn(dir, NOON + PACE_MS), "a pace on gives one").toBe(true);
+		expect(takeTurn(dir, NOON + 2 * PACE_MS), "and a pace on again").toBe(true);
+		expect(readdirSync(dir)).toHaveLength(2);
+	});
+
+	it("leaves a whole pace between two turns either side of the clock's mark", () => {
+		const dir = fresh();
+		// Taken in a pace's last millisecond; the clock's next pace opens
+		// one millisecond later.
+		const late = NOON + PACE_MS - 1;
+
+		expect(takeTurn(dir, late), "the first to ask has the turn").toBe(true);
+		expect(takeTurn(dir, late + 1), "none a millisecond on").toBe(false);
+		expect(takeTurn(dir, late + PACE_MS - 1), "none short of a pace").toBe(
+			false,
+		);
+		expect(takeTurn(dir, late + PACE_MS), "one a whole pace on").toBe(true);
+	});
+
+	it("gives no turn where the folder can't be written", () => {
+		expect(
+			takeTurn("/dev/null/nowhere", NOON),
+			"a folder that can't be made gives no turn",
+		).toBe(false);
 	});
 });
