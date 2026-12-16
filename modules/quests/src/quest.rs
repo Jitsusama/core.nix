@@ -243,11 +243,20 @@ mod tests {
             "leftBehind": {"on": "kestrel", "takenUp": "2026-12-01T09:00:00Z"}});
         let worked = json!({"id": "Q", "status": "active", "priority": "driving"});
         assert_eq!(Quest(&written).moved(), "2026-12-02T09:00:00Z");
-        assert!(Quest(&written).unworked().is_some_and(|one| one.written));
+        assert!(
+            Quest(&written).unworked().is_some_and(|one| one.written),
+            "its last write, where the harness says one"
+        );
         assert_eq!(Quest(&taken).moved(), "2026-12-01T09:00:00Z");
-        assert!(Quest(&taken).unworked().is_some_and(|one| !one.written));
+        assert!(
+            Quest(&taken).unworked().is_some_and(|one| !one.written),
+            "its taking up, where nothing says when it was last written"
+        );
         assert_eq!(Quest(&written).bucket(), PRIORITIES.len() + 1);
-        assert!(Quest(&worked).unworked().is_none());
+        assert!(
+            Quest(&worked).unworked().is_none(),
+            "a record with no leftBehind is worked on"
+        );
         assert_eq!(Quest(&worked).bucket(), 0);
     }
 
