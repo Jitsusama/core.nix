@@ -294,7 +294,9 @@ The harness mesh's messages and presence, carried between machines:
   summed as `runs`, `cores` and `longest_seconds` over each ready
   machine that says it, weighed or not: a machine silent, or on a
   build that says no such thing, counts as none, so the figure is a
-  floor, and a line leaves it out where none says it. Its cores
+  floor, and a line leaves it out where none says it. `said_by`
+  names the machines whose words made the sum, in the order read,
+  so a look tells whose word moved a verdict. Its cores
   count whole beside the cores taken wherever `one_fewer` is
   weighed, and toward `one_more` only once the longest has waited
   900 seconds: a burst the next pass places asks for no machine.
@@ -309,8 +311,12 @@ The harness mesh's messages and presence, carried between machines:
   largest weighed machine's cores, rounded up, one at the least,
   and never more than `unplaced.machines_short`, the sum of what
   machines say their placers' lists are short of, where any says
-  it: so it may be none. A node that acts on it starts one at a
-  look and reads again.
+  it: so it may be none. Where none says it the cores held
+  unplaced still ask for `one_more` and raise `more` by none: it
+  counts what the weighed machines' own cores are short, since a
+  word that names no list is a file any command of its machine's
+  account may write. A node that acts on it starts one at a look
+  and reads again.
   While any of them doesn't say its figures now
   it is listed in `unsaid` as `{"machine": "tern", "lacks":
   ["runs_in_hand"]}` and counted as no room and no load: the sums
