@@ -10790,8 +10790,8 @@ fn answered_below(
 }
 
 /// What the node at `socket` answers the sprout `asked`. Where it
-/// says what was typed or that the person is behind its asker, and
-/// that node is from before a sprout at its own socket said so, it
+/// says what was typed, that the person is behind its asker or which
+/// surface asks, and that node is from before a sprout said so, it
 /// refuses the ask as one it can't read, naming that key, so nothing
 /// of it began: it is asked once more without the key, and that is
 /// said ([`sprouting::before_word`]). No other refusal is asked

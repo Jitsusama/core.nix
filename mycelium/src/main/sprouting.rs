@@ -137,7 +137,10 @@ pub(super) struct Sprouting {
 
 impl Sprouting {
     /// What it asks the node's own socket to start, beginning in
-    /// `folder` where one was found for it, asked from `cwd`.
+    /// `folder` where one was found for it, asked from `cwd`. It says
+    /// this command is the surface that asks, where the person asks
+    /// it: one that says a cell asks names no surface, since no
+    /// surface of the person's asked it.
     pub(super) fn asks(&self, folder: Option<PathBuf>, cwd: &std::path::Path) -> Sprout {
         Sprout {
             words: self.words.clone(),
@@ -154,7 +157,7 @@ impl Sprouting {
             quest: self.quest.clone(),
             unattended: self.unattended.into(),
             once: None,
-            surface: None,
+            surface: self.asker.is_none().then(|| Sprout::COMMAND.to_owned()),
             screen: self.screen.unwrap_or_default(),
         }
     }
@@ -453,19 +456,33 @@ pub(super) fn typed_as_fits(said: Option<&str>) -> Option<mycelium::wire::Typed>
 }
 
 /// The words of the person a sprout's asker says, each by its key
-/// on the ask, how a line says a sprout said it, and what a lane
-/// asked without it is told nothing of.
-const OF_THE_PERSON: [(&str, &str, &str); 2] = [
-    ("typed", "what was typed", "what was typed"),
-    ("behind", "the person is behind it", "who is behind it"),
+/// on the ask, how a line says a sprout said it, and what comes of
+/// a sprout asked without it.
+const OF_THE_PERSON: [(&str, &str, &str); 3] = [
+    (
+        "typed",
+        "what was typed",
+        "the lane is told nothing of what was typed",
+    ),
+    (
+        "behind",
+        "the person is behind it",
+        "the lane is told nothing of who is behind it",
+    ),
+    (
+        "surface",
+        "which surface asks it",
+        "its start is kept as one no surface asked",
+    ),
 ];
 
 /// What its asker is told of a sprout asked once more without the
-/// word a node from before it refused it for.
-fn asked_without(said: &str, of: &str) -> String {
+/// word a node from before it refused it for, and what `comes` of
+/// that.
+fn asked_without(said: &str, comes: &str) -> String {
     format!(
         "the node here is from before a sprout said {said}, so it is asked once more without \
-         it: the lane is told nothing of {of}"
+         it: {comes}"
     )
 }
 
@@ -475,11 +492,11 @@ fn asked_without(said: &str, of: &str) -> String {
 /// doesn't know.
 fn unread(why: &str, asked: &str) -> Option<(&'static str, String)> {
     let named = why.strip_prefix(asked)?.strip_prefix(": unknown field `")?;
-    let (key, said, of) = OF_THE_PERSON.iter().find(|(key, ..)| {
+    let (key, said, comes) = OF_THE_PERSON.iter().find(|(key, ..)| {
         let after = named.strip_prefix(*key);
         after.is_some_and(|rest| rest.starts_with('`'))
     })?;
-    Some((*key, asked_without(said, of)))
+    Some((*key, asked_without(said, comes)))
 }
 
 /// Takes out of `ask`, a sprout as a worker socket is asked it, the
@@ -508,6 +525,7 @@ pub(super) fn before_word(asked: &mut Sprout, answer: &Answer) -> Option<String>
     let (key, without) = unread(why, "not a request")?;
     let said = match key {
         "typed" => asked.typed.take().is_some(),
+        "surface" => asked.surface.take().is_some(),
         _ => std::mem::take(&mut asked.behind),
     };
     said.then_some(without)

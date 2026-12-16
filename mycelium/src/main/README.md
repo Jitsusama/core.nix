@@ -65,7 +65,8 @@ its path, since the crate's own modules sit beside `../main.rs`.
   the command's name where a program reads them and, at a terminal,
   where it started under the done mark with what opens it under that,
   the line to type alone.
-- `sprouting.rs`: what `mycelium sprout` takes.
+- `sprouting.rs`: what `mycelium sprout` takes, and the surface it
+  says asks.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
   starts.
