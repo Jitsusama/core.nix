@@ -717,6 +717,10 @@ pub struct Sources {
     /// [`Sources::here`] sets it: false drops the count from what the
     /// machine says, and nothing says it was dropped.
     pub busy: bool,
+    /// How long its measure waits for its read of a disk that may
+    /// not answer. A stand-in: its cases come first, and no read
+    /// waits by it until what they ask for is laid after them.
+    pub reads_within: std::time::Duration,
 }
 
 impl Sources {
@@ -742,6 +746,7 @@ impl Sources {
             cgroups: "/sys/fs/cgroup".into(),
             system: SystemFiles::here(),
             busy: true,
+            reads_within: work_disk::WITHIN,
         }
     }
 
@@ -816,6 +821,7 @@ impl Sources {
             cgroups: "/nowhere/cgroup".into(),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: work_disk::WITHIN,
         }
     }
 
@@ -3281,6 +3287,7 @@ mod tests {
                 cgroups: home.path().join("cgroup"),
                 system: SystemFiles::nowhere(),
                 busy: true,
+                reads_within: std::time::Duration::from_secs(30),
             },
         );
         assert_eq!(machine.name, "trial", "it carries the name it was given");
@@ -4412,6 +4419,7 @@ mod tests {
                 cgroups: home.path().join("cgroup"),
                 system: SystemFiles::nowhere(),
                 busy: false,
+                reads_within: std::time::Duration::from_secs(30),
             },
         );
         assert_eq!(
@@ -4449,6 +4457,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         // A charge no machine running these tests reads of itself.
         let draining = Power {
@@ -4900,6 +4909,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         assert_eq!(
             measure("tern", &sources).updated,
@@ -4967,6 +4977,7 @@ mod tests {
             cgroups: home.path().join("cgroup"),
             system: SystemFiles::nowhere(),
             busy: false,
+            reads_within: std::time::Duration::from_secs(30),
         };
         let agents = measure_in("skiff", "work", &sources)
             .declared

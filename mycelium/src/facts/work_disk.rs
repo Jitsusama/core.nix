@@ -11,6 +11,8 @@ use std::time::{Duration, Instant};
 use rustix::fs::{Mode, OFlags, StatVfs};
 use serde::Serialize;
 
+use super::Sources;
+
 pub(super) mod in_time;
 
 /// The reads of a work disk that are out
@@ -19,7 +21,7 @@ static OUT: in_time::Reads<Option<WorkDisk>> = in_time::Reads::none();
 
 /// How long a measure waits for a read of its work disk: a second,
 /// where a disk that answers does so in far less.
-const WITHIN: Duration = Duration::from_secs(1);
+pub(super) const WITHIN: Duration = Duration::from_secs(1);
 
 /// The disk of the data home a machine's node looks in for a queue's
 /// record another account keeps ([`super::Sources::found_queue`]),
@@ -62,21 +64,23 @@ impl WorkDisk {
     /// holds each measure made of it at once that long, and no
     /// measure after them while a read of theirs is out.
     pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
-        Self::read_by(home, record, folder)
+        Self::read_within(home, record, folder, WITHIN)
     }
 
-    /// [`Self::read`], the data home opened by `open` where that is
-    /// another than the system's own way ([`folder`]).
+    /// The work disk of a machine measured from `sources`, its data
+    /// home opened by `open`. A stand-in: its cases come first, and
+    /// it waits a machine's own second until what they ask for is
+    /// laid after them.
     pub(super) fn read_by(
-        home: &Path,
-        record: Option<&Path>,
+        sources: &Sources,
         open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
     ) -> Option<Self> {
-        Self::read_within(home, record, open, WITHIN)
+        let record = sources.found_queue.as_deref();
+        Self::read_within(&sources.home, record, open, WITHIN)
     }
 
-    /// [`Self::read_by`], the read waited for `within` where that is
-    /// another than the measure's own second ([`WITHIN`]).
+    /// [`Self::read`], the data home opened by `open` and the read
+    /// waited for `within`.
     pub(super) fn read_within(
         home: &Path,
         record: Option<&Path>,
