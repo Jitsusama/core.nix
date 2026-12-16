@@ -491,8 +491,11 @@ mod tests {
         fn named(path: Option<&Path>) -> Option<&str> {
             path.and_then(Path::to_str)
         }
+        // The key's path, the call program's path, and how many words
+        // were left after the flags.
+        type Told<'a> = Option<(Option<&'a str>, Option<&'a str>, usize)>;
         let words = |line: &str| line.split(' ').map(str::to_owned).collect::<Vec<_>>();
-        let cases: [(&str, Option<(Option<&str>, Option<&str>, usize)>); 6] = [
+        let cases: [(&str, Told); 6] = [
             ("10.0.0.1:47110", Some((None, None, 1))),
             ("--key k 10.0.0.1:47110 en0", Some((Some("k"), None, 2))),
             ("--calls c 10.0.0.1:47110", Some((None, Some("c"), 1))),
