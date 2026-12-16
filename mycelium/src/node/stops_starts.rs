@@ -54,6 +54,9 @@ use crate::facts::{self, HEARD_WITHIN, Looks, StopsAndStarts};
 use crate::link::discovery::{self, Untaken};
 use crate::store::Store;
 
+mod acts;
+mod armed;
+
 /// How often a node that looks does: as often as a follower reads
 /// the realm, so the verdict it holds counts the minutes a
 /// follower's does.
