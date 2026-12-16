@@ -36,6 +36,7 @@ pragma Singleton
 import Quickshell
 import QtQuick
 import "Forward.js" as Forward
+import "Knock.js" as Knock
 import "LiveNotice.js" as LiveNotice
 import "launcher/ReadyRows.js" as Ready
 
@@ -149,7 +150,7 @@ Singleton {
         const nowLive = Object.assign({}, live);
         const nowResting = Object.assign({}, resting);
         const arrivals = [];
-        let chimes = false;
+        const chimes = [];
         let alarms = false;
         let nowFront = front;
         const raises = [];
@@ -179,17 +180,16 @@ Singleton {
             // remakes no reader's row of it.
             const card = cardOf(daemon.held[key]);
             const now = LiveNotice.past(notice, card);
+            let came = false;
             made[id] = was && JSON.stringify(was) === JSON.stringify(now) ? was : now;
             if (notice.live) {
                 nowLive[id] = LiveNotice.kept(live[id], LiveNotice.of(notice,
                     said => daemon.ask(said), then => Quickshell.activationToken(then), card));
                 if (!(id in heardOpen)) {
                     heardOpen[id] = true;
-                    if (arriving) {
+                    came = arriving;
+                    if (arriving)
                         arrivals.push(id);
-                        chimes = chimes || now.chimes;
-                        alarms = alarms || now.alarms;
-                    }
                 }
             } else {
                 delete nowLive[id];
@@ -200,11 +200,14 @@ Singleton {
             else
                 delete nowResting[id];
             // Raised since it was last heard, not as the shell first
-            // hears it, so a restart raises none.
-            if (was && notice.raisedAt && notice.raisedAt !== was.raisedAt) {
+            // hears it, so a restart raises none; and what knocks is one
+            // that came or was raised (Knock.js's heard).
+            const heard = Knock.heard(was, now, came);
+            if (heard.raised)
                 raises.push({ id: id, at: notice.raisedAt });
-                chimes = chimes || now.chimes;
-            }
+            if (heard.chimes)
+                chimes.push(id);
+            alarms = alarms || heard.alarms;
         }
         // Open before it's in the history, so it never reads as missed and
         // gone from the screen for the moment between, which would flash
@@ -267,8 +270,8 @@ Singleton {
             raised = each;
         for (const id of arrivals)
             came(live[id], made[id]);
-        // A message to Joel himself, or his safe word, knocks (Knocks.qml).
-        Knocks.chime(chimes, alarms);
+        // One that needs Joel, or his safe word, knocks (Knocks.qml).
+        Knocks.chime(chimes.length > 0, alarms, chimes);
         daemon.noted("saying", saying);
     }
 
