@@ -57,6 +57,8 @@ const run = {
 	answered: 0,
 	/** How many runs began, those that rested among them. */
 	began: 0,
+	/** How many of them rested, which write no line. */
+	rested: 0,
 };
 
 // No call is on: the machine's own program is never asked.
@@ -74,7 +76,10 @@ vi.mock("../../../lib/core/work/sweep.ts", () => ({
 			branches: [],
 		};
 		run.began += 1;
-		if (run.rests !== undefined) return { ...none, rested: run.rests };
+		if (run.rests !== undefined) {
+			run.rested += 1;
+			return { ...none, rested: run.rests };
+		}
 		// As the library does: asked before anything is judged, and an ask
 		// that fails is the run's own failure.
 		await deps.claims();
@@ -134,11 +139,13 @@ beforeEach(() => {
 	run.rests = undefined;
 	run.answered = 0;
 	run.began = 0;
+	run.rested = 0;
 	host = installTestHost();
 });
-afterEach(() => {
+afterEach(async () => {
 	host.dispose();
 	vi.useRealTimers();
+	await sweepsLogged();
 	vi.unstubAllEnvs();
 	rmSync(root, { recursive: true, force: true });
 });
@@ -274,6 +281,29 @@ function logLines(): Record<string, unknown>[] {
 	}
 }
 
+/** How long a case's end waits for its runs' lines, at the most. */
+const LINES_WAIT_MS = 8000;
+
+/**
+ * Wait, on the real clock, until every run that began and didn't rest
+ * has written its own line, the one that says how long it took. A run
+ * counts the trees set aside whole by reads no fake timer moves, so a
+ * case driven by timers can end with a run still in flight; that run
+ * then wrote its line into the next case's log, since the log's folder
+ * is read from the environment as the line is written, and a case that
+ * finds a line by its place found the wrong one. Bounded, so a run a
+ * case leaves waiting holds the next for no longer.
+ */
+async function sweepsLogged(): Promise<void> {
+	const owed = run.began - run.rested;
+	const until = Date.now() + LINES_WAIT_MS;
+	const written = () =>
+		logLines().filter((line) => line.ms !== undefined).length;
+	while (written() < owed && Date.now() < until) {
+		await new Promise((turn) => setTimeout(turn, 10));
+	}
+}
+
 /**
  * Have conversation `a` on `bus` begin a sweep that takes {@link TOOK},
  * and end its load, by a reload or a close, while that run is in flight.
@@ -402,6 +432,19 @@ it("keeps what two sweeps couldn't tell, and tells each by itself, the older fir
 		retoldBranches: 2,
 	});
 	expect(waitingFiles(), "what still waits").toEqual([]);
+});
+
+it("has the folder they wait in said by no later sweep as one the harness never wrote", async () => {
+	vi.useRealTimers();
+	await keptUntoldAt(EARLIER, TOOK);
+
+	await sweepAndLog({ claimed, swept: hearingInto([]) });
+
+	const own = logLines().filter((line) => line.ms !== undefined);
+	expect(
+		own.at(-1)?.unknownFolders,
+		"the folders the later sweep's own line says are unknown",
+	).toBeUndefined();
 });
 
 it("leaves waiting the sweep whose tell throws and removes the one it told", async () => {
