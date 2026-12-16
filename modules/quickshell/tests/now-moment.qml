@@ -190,8 +190,11 @@ ShellRoot {
         // His answers kept for each session, as Agents' answeredTo has them, which only a
         // case sets: answerKept here keeps none.
         property var answeredTo: ({})
-        // What its daemon holds, of which a case sets a session's receipts alone.
-        property var rowsKind: null
+        // What its daemon holds, of which a case sets a session's receipts alone: changed
+        // in place, telling nothing, as Daemon's `held` is, with the count of its talks'
+        // moves that Agents keeps beside it.
+        readonly property var rowsKind: ({ held: {} })
+        property int talksMoves: 0
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
@@ -8054,8 +8057,9 @@ ShellRoot {
             "Which trip?"), wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Push it?")];
         agents.answeredTo = his({ stage: "answered", talk: "answer-1-0" });
         const put = [pile.things().length, pile.answered("WANTH"), pile.answered("WANTG")];
-        agents.rowsKind = { held: { "talks:agents:WANTH": { receipts: [
-            { id: "answer-1-0", stage: "taken", why: "" }] } } };
+        agents.rowsKind.held["talks:agents:WANTH"] = { receipts: [
+            { id: "answer-1-0", stage: "taken", why: "" }] };
+        agents.talksMoves += 1;
         const heard = [pile.things().length, typeof pile.took["answer-1-0"]];
         pile.took = { "answer-1-0": Date.now() - 60000 };
         same("an ask whose answer its session has taken stays out of the pile for the hold "
@@ -8074,7 +8078,7 @@ ShellRoot {
             [written, pile.things().length, pile.answered("WANTG")], [[1, true], 2, false]);
         pile.holds.stop();
         pile.took = {};
-        agents.rowsKind = null;
+        delete agents.rowsKind.held["talks:agents:WANTH"];
         [theLauncher.open, theLauncher.held, Sessions.wanting] = stood;
         theLauncher.said = [];
         theLauncher.ledOn = [];

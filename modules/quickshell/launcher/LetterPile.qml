@@ -67,9 +67,12 @@ QtObject {
     // the receipts the agents daemon serves beside a session's talks, as one line,
     // which tells only as it changes: the receipts are said again as they were at
     // every hearing. The kept answer itself says taken only where that came before
-    // the node's word, and never when (TalkReceipts.js's receipted).
+    // the node's word, and never when (TalkReceipts.js's receipted). What the daemon
+    // holds is changed in place and tells nothing, so Agents' count of its talks'
+    // moves is read here for this to be read again as a receipt comes.
     readonly property string takenNow: {
         const agents = now.source("agents");
+        void agents?.talksMoves;
         const kept = agents?.answeredTo ?? {};
         const said = to => agents?.rowsKind?.held?.[`talks:agents:${to}`]?.receipts ?? [];
         return Object.keys(kept).map(to => (kept[to] ?? []).map(one => one.talk)
