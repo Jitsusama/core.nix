@@ -1,4 +1,5 @@
 import {
+	chmodSync,
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
@@ -13,9 +14,11 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { OPEN_FILES } from "../../../../lib/internal/carry/held-folder.ts";
 import {
 	ageSandboxFolders,
 	type SandboxPassAsk,
+	sandboxCountedMark,
 } from "../../../../lib/internal/sandbox/folders-pass.ts";
 import { processFolderName } from "../../../../lib/internal/sandbox/strict-rules.ts";
 
@@ -30,7 +33,14 @@ const OTHER = "0a1b2c3d-0000-4000-8000-000000000002";
 const PID = processFolderName().replace(/\d+$/, "4242");
 const FAR = "pid-7-4242";
 
-describe("the pass over the strict sandbox's folders", () => {
+/**
+ * Whether this system names a process's open files, which is what
+ * lets the pass hold a folder open and take from it. Where it names
+ * none the pass only counts, so the cases that take are not run.
+ */
+const HOLDS = OPEN_FILES !== null && existsSync(OPEN_FILES);
+
+describe.skipIf(!HOLDS)("the pass over the strict sandbox's folders", () => {
 	let home: string;
 	let stamp: string;
 	/** A moment thirty days on, so what a test makes is thirty days old. */
@@ -51,9 +61,13 @@ describe("the pass over the strict sandbox's folders", () => {
 		utimesSync(path, at, at);
 	};
 
-	/** Says an earlier pass ended, so the next one may take. */
+	/**
+	 * Says an earlier pass counted a folder that may go and ended, so
+	 * the next one may take.
+	 */
 	const passedBefore = (): void => {
 		writeFileSync(stamp, JSON.stringify({ began: 1, ended: 2 }));
+		writeFileSync(sandboxCountedMark(stamp), JSON.stringify({ counted: 1 }));
 	};
 
 	/** The stamp as the last pass left it. */
@@ -109,6 +123,69 @@ describe("the pass over the strict sandbox's folders", () => {
 		expect(existsSync(tmp(PID)), "the process's is gone").toBe(false);
 		expect(existsSync(tmp()), "the folder they lay in stands").toBe(true);
 	});
+
+	it("takes nothing until a pass has counted a folder that may go, however many passes found none", async () => {
+		left(tmp(GONE));
+		const soon = Date.now();
+
+		// Two passes with nothing a week unchanged: neither is the count
+		// a taking may follow.
+		const early = await ageSandboxFolders(ask({ now: soon + DAY }));
+		await ageSandboxFolders(ask({ now: soon + 2.5 * DAY }));
+
+		expect(early).toMatchObject({ first: true, listed: 0, recent: 1 });
+		expect(
+			existsSync(sandboxCountedMark(stamp)),
+			"a pass that counted none leaves no mark",
+		).toBe(false);
+
+		const counts = await ageSandboxFolders(ask());
+
+		expect(counts).toMatchObject({ first: true, taken: 0, listed: 1 });
+		expect(existsSync(tmp(GONE)), "it stands a pass more").toBe(true);
+
+		const takes = await ageSandboxFolders(ask({ now: now + 2 * DAY }));
+
+		expect(takes).toMatchObject({ taken: 1, listed: 0 });
+		expect(existsSync(tmp(GONE)), "it is gone").toBe(false);
+	});
+
+	it("only counts where the mark of a count is no file of its own", async () => {
+		writeFileSync(stamp, JSON.stringify({ began: 1, ended: 2 }));
+		symlinkSync(stamp, sandboxCountedMark(stamp));
+		left(tmp(GONE));
+
+		const passed = await ageSandboxFolders(ask());
+
+		expect(passed).toMatchObject({ first: true, taken: 0, listed: 1 });
+		expect(existsSync(tmp(GONE)), "it stands").toBe(true);
+	});
+
+	// Root writes where a folder's mode refuses, so the stamp would be put.
+	it.skipIf(process.getuid?.() === 0)(
+		"only counts, and says why, where its start can't be stamped",
+		async () => {
+			passedBefore();
+			left(tmp(GONE));
+			chmodSync(join(home, "state"), 0o500);
+
+			try {
+				const passed = await ageSandboxFolders(ask());
+
+				expect(passed).toMatchObject({
+					countedOnly: true,
+					taken: 0,
+					listed: 1,
+				});
+				expect(passed.unstamped, "why it couldn't be stamped").toMatch(
+					/EACCES|permission/i,
+				);
+				expect(existsSync(tmp(GONE)), "it stands").toBe(true);
+			} finally {
+				chmodSync(join(home, "state"), 0o700);
+			}
+		},
+	);
 
 	it("takes gcloud's settings of a session gone as it takes its temporary folder", async () => {
 		passedBefore();
@@ -194,7 +271,7 @@ describe("the pass over the strict sandbox's folders", () => {
 			ask({ now: now + 2 * DAY, busy: async () => undefined }),
 		);
 
-		expect(unsaid).toMatchObject({ taken: 0, unknown: 2 });
+		expect(unsaid).toMatchObject({ taken: 0, unread: 2 });
 		expect(existsSync(tmp(GONE)), "one stands").toBe(true);
 		expect(existsSync(tmp(OTHER)), "and the other").toBe(true);
 	});
@@ -264,8 +341,114 @@ describe("the pass over the strict sandbox's folders", () => {
 
 		const passed = await ageSandboxFolders(ask());
 
-		expect(passed).toMatchObject({ taken: 0, listed: 0, unknown: 1 });
+		expect(passed).toMatchObject({ taken: 0, listed: 0, unread: 1 });
 		expect(existsSync(join(real, "left")), "what the link leads to").toBe(true);
+	});
+
+	it("takes nothing through a link laid one folder above where the folders lie", async () => {
+		passedBefore();
+		const real = left(join(home, "real", "tmp", GONE), "left");
+		mkdirSync(join(home, ".cache"), { recursive: true });
+		symlinkSync(join(home, "real"), join(home, ".cache/pi-sandbox"));
+
+		const passed = await ageSandboxFolders(ask());
+
+		expect(passed).toMatchObject({ taken: 0, listed: 0, unread: 1 });
+		expect(existsSync(join(real, "left")), "what the link leads to").toBe(true);
+	});
+
+	it("leaves a folder made anew at its name after it was judged", async () => {
+		passedBefore();
+		left(tmp(GONE));
+
+		const passed = await ageSandboxFolders(
+			ask({
+				// As its session would, resumed once the pass has judged.
+				busy: async () => {
+					rmSync(tmp(GONE), { recursive: true });
+					left(tmp(GONE), "written since");
+					return new Set();
+				},
+			}),
+		);
+
+		expect(passed).toMatchObject({ taken: 0, recent: 1 });
+		expect(existsSync(join(tmp(GONE), "written since")), "it stands").toBe(
+			true,
+		);
+	});
+
+	it("leaves a folder all of which was written long ago and changed within the days", async () => {
+		passedBefore();
+		left(tmp(GONE), "deep/left");
+		// Written forty days back by its dates, which a copy keeps; each
+		// was changed just now, which no writer can set.
+		const long = new Date(Date.now() - 40 * DAY);
+		for (const path of ["deep/left", "deep", ""]) {
+			utimesSync(join(tmp(GONE), path), long, long);
+		}
+
+		const passed = await ageSandboxFolders(ask({ now: Date.now() + 3 * DAY }));
+
+		expect(passed).toMatchObject({ taken: 0, recent: 1 });
+		expect(existsSync(tmp(GONE)), "it stands").toBe(true);
+	});
+
+	it("takes a folder holding one its owner can't write", async () => {
+		passedBefore();
+		left(tmp(GONE), "mod@v1/pkg/left");
+		chmodSync(join(tmp(GONE), "mod@v1/pkg"), 0o555);
+		chmodSync(join(tmp(GONE), "mod@v1"), 0o555);
+
+		try {
+			const passed = await ageSandboxFolders(ask());
+
+			expect(passed).toMatchObject({ taken: 1, stuck: 0 });
+			expect(existsSync(tmp(GONE)), "it is gone").toBe(false);
+		} finally {
+			if (existsSync(join(tmp(GONE), "mod@v1"))) {
+				chmodSync(join(tmp(GONE), "mod@v1"), 0o755);
+				chmodSync(join(tmp(GONE), "mod@v1/pkg"), 0o755);
+			}
+		}
+	});
+
+	it("counts a folder that wouldn't go, names it, and charges it to the most a pass takes", async () => {
+		passedBefore();
+		left(tmp(OTHER));
+		// A date changed can't be set, so the second is made a real moment later.
+		await new Promise((made) => setTimeout(made, 30));
+		left(tmp(GONE));
+		const tried: string[] = [];
+
+		const passed = await ageSandboxFolders(
+			ask({
+				most: { entries: 1, bytes: 1 },
+				remove: (_folder, name) => {
+					tried.push(name);
+					throw new Error("it is held fast");
+				},
+			}),
+		);
+
+		expect(passed).toMatchObject({
+			taken: 0,
+			stuck: 1,
+			stuckName: OTHER,
+			full: true,
+		});
+		expect(tried, "the one after it is left for a later pass").toEqual([OTHER]);
+	});
+
+	it("stops once it has spent its minutes, and leaves the rest for a later pass", async () => {
+		passedBefore();
+		left(tmp(GONE));
+
+		const passed = await ageSandboxFolders(ask({ spentMs: -1 }));
+
+		expect(passed).toMatchObject({ taken: 0, full: true });
+		expect(stamped()).toMatchObject({ full: true });
+		expect(existsSync(tmp(GONE)), "it stands").toBe(true);
 	});
 
 	it("takes from the folder it held, whatever its name leads to by the taking", async () => {
@@ -301,10 +484,17 @@ describe("the pass over the strict sandbox's folders", () => {
 
 	it("takes the longest unchanged first and stops at the most a pass takes", async () => {
 		passedBefore();
-		left(tmp(OTHER));
-		// A date changed can't be set, so the second is made later.
-		await new Promise((made) => setTimeout(made, 30));
-		left(tmp(GONE));
+		// A date changed can't be set, so each is made later than the one
+		// before; five, named out of that order, so a folder's own listing
+		// gives the oldest first by chance on few systems.
+		const made = ["c", "a", "e", "b", "d"].map(
+			(last) => `0a1b2c3d-0000-4000-8000-00000000000${last}`,
+		);
+		for (const id of made) {
+			left(tmp(id));
+			// A real pause: only time passing dates the next one later.
+			await new Promise((next) => setTimeout(next, 30));
+		}
 
 		const passed = await ageSandboxFolders(
 			ask({ most: { entries: 1, bytes: 1 } }),
@@ -312,8 +502,10 @@ describe("the pass over the strict sandbox's folders", () => {
 
 		expect(passed).toMatchObject({ taken: 1, full: true });
 		expect(stamped()).toMatchObject({ taken: 1, full: true });
-		expect(existsSync(tmp(OTHER)), "the one made first is gone").toBe(false);
-		expect(existsSync(tmp(GONE)), "the one made after stands").toBe(true);
+		expect(
+			made.filter((id) => !existsSync(tmp(id))),
+			"the one made first alone is gone",
+		).toEqual([made[0]]);
 	});
 
 	it("walks nothing within a day of a pass that ended", async () => {
@@ -326,7 +518,7 @@ describe("the pass over the strict sandbox's folders", () => {
 		expect(existsSync(tmp(GONE)), "it stands").toBe(true);
 	});
 
-	it("reads as a first pass again after one its asking failed in", async () => {
+	it("says why its asking failed, stamps no end, and only counts at the pass after", async () => {
 		left(tmp(GONE));
 
 		const failed = await ageSandboxFolders(
@@ -337,7 +529,12 @@ describe("the pass over the strict sandbox's folders", () => {
 			}),
 		);
 
-		expect(failed).toMatchObject({ walked: true, taken: 0, listed: 0 });
+		expect(failed).toMatchObject({
+			walked: true,
+			taken: 0,
+			listed: 0,
+			failed: "the mesh is away",
+		});
 		expect(stamped().ended, "no stamp says it ended").toBeUndefined();
 
 		const again = await ageSandboxFolders(ask({ now: now + 2 * DAY }));
@@ -351,6 +548,11 @@ describe("the pass over the strict sandbox's folders", () => {
 
 		const passed = await ageSandboxFolders(ask());
 
-		expect(passed).toMatchObject({ walked: true, taken: 0, unknown: 0 });
+		expect(passed).toMatchObject({
+			walked: true,
+			taken: 0,
+			unknown: 0,
+			unread: 0,
+		});
 	});
 });
