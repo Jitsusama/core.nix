@@ -52,6 +52,13 @@ Item {
     // whether the puppy is at play with her, since there is one puppy.
     required property bool carded
     required property bool visited
+    // Whether she's asleep or kept still (Do Not Disturb, a call, the lock,
+    // no screen that draws her): the puppy idles for nobody then, as she
+    // "sleeps rather than playing for an empty room" (MarginCat.qml), so
+    // the shell draws nothing while nothing shows and behind the lock
+    // (vm-desktop-shows-then-rests). What comes still comes: a letter is
+    // brought, laid and taken up as ever.
+    required property bool unwatched
 
     // What the margin says: how many letters, and whether somebody waits
     // on his answer to one.
@@ -268,12 +275,13 @@ Item {
     }
 
     // Sat with nothing to do, it's never still for long: a rest, then an
-    // idle, at the theme's pace, and none under the launcher's card or
-    // while it's at play with her.
+    // idle, at the theme's pace, and none under the launcher's card,
+    // while it's at play with her, or while nobody's there to see one.
     Timer {
         interval: Posts.rests(Math.random(), Theme.motion.slowdown)
         repeat: true
         running: ledge.pose !== "" && ledge.showing === null && !ledge.carded && !ledge.visited
+            && !ledge.unwatched
         onTriggered: {
             const idle = Posts.idles(ledge.stands, Math.random(), ledge.paced());
             interval = Posts.rests(Math.random(), Theme.motion.slowdown);

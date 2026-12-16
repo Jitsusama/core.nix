@@ -1223,7 +1223,9 @@ on top of it, it looks weird. i want something cuter and less awkward
 looking"), and the drawing up on its hind legs is gone from the theme; then
 it sat square to him only while somebody waited, which he saw as a stare
 (2026-12-15, below). Now it sits at ease by its mail, wagging or pricking
-its ears every few seconds, and while somebody waits on his answer to a
+its ears every few seconds while she's awake, and sat as it is while she
+sleeps or is kept still, since the shell draws nothing for an empty room
+(`vm-desktop-shows-then-rests`); and while somebody waits on his answer to a
 letter it sits up holding that letter out in its jaws, the pile's
 outermost, until he answers or sends it off: sat turned to her, the letter
 whole before its bag, where he sees all of it. It never puts that letter
@@ -1464,7 +1466,8 @@ Whether the trot looks right now, his eye says on his own screen.
   where the pile comes to lie fades; both are `MarginCatScreen.qml`'s, which needs
   Quickshell and niri.
 - Owed since 2026-12-15: "i want more attention on the dog" past its wag and its pricked
-  ears as it sits: looking up, a scratch and lying down are the theme's to draw.
+  ears as it sits: its look up, its scratch and its lying down, drawn and not played yet
+  (below).
 - Owed since 2026-12-15: "follow after the kitty" by her own route, over the windows she
   crosses; it goes and comes by the ends of her tops, behind the one read its way is
   given through (`MarginCatPosts.js`'s `way`).
@@ -1473,6 +1476,9 @@ Whether the trot looks right now, his eye says on his own screen.
   comes in and lays out again. Next: where her seat only moves along the same top it walks
   along it with its bag on, with no way out and in; and with somebody waiting it comes in
   with that letter in its jaws already.
+- Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
+  the whole round, drawn for nobody; it should be laid at once, as under the launcher's
+  card.
 - Owed since 2026-12-15: its run on its far way, which the theme has drawn in four
   (`puppyBoltingA` to `puppyBoltingD`) and the ledge doesn't play yet; its trot's
   drawings turn by the clock there until then. Lying down, a scratch and a look up at

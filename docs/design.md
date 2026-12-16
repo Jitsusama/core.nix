@@ -1292,7 +1292,9 @@ of each under it showing on the side away from her, and every letter its
 full size wherever it is ("the letter should remain the same size"). Past
 the pile lies the puppy's mailbag, its mouth to the pile, and past the bag
 the puppy sits for as long as a letter lies, at ease, wagging or pricking
-its ears every few seconds. While somebody waits on his answer to a
+its ears every few seconds while she's awake, and sat as it is while she
+sleeps or is kept still (Do Not Disturb, a call, the lock), since the shell
+draws nothing for an empty room. While somebody waits on his answer to a
 letter it sits up and holds that letter out in its jaws, the pile's
 outermost, until he answers or sends it off (Joel, 2026-12-15, of a puppy
 that sat square to him while somebody waited: "he just starees at me").

@@ -2100,6 +2100,7 @@ PanelWindow {
         })
         carded: window.stilled
         visited: window.puppyAt !== null
+        unwatched: window.scene.lively === "still" || window.scene.lively === "asleep"
         onChanged: window.say()
         // Its yarn lying where the row comes to lie fades, as it does for
         // any walk, so nothing it plays with is left on a letter.

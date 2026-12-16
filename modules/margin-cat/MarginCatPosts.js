@@ -22,7 +22,8 @@ const MEETS = Letters.LIP - Letters.INK.right - 1;
 const UNDER = Letters.LIP - Letters.INK.left;
 // How long it rests between two idles as it sits, in ms at the theme's
 // pace, from the least to the most: never still for more than a few
-// seconds, and never so busy it draws his eye from his work.
+// seconds, and never so busy it draws his eye from his work. The view
+// plays none while she sleeps or is kept still (MarginCatLedge.qml).
 const RESTS = { least: 4000, most: 8000 };
 // The longest its way in or out by the end on her other side may take, in
 // ms at the theme's pace: any longer, it takes the end on the pile's
