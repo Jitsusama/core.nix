@@ -8041,7 +8041,7 @@ fn sprout(
     // A node from before a word the sprout said refused the whole
     // ask, so nothing began, and it is asked nothing more: the same
     // ask without the word is another (`sprouting::before_a_word`).
-    if let Some(before) = sprouting::before_a_word(asked.unattended, &asked.tolerates, &answer) {
+    if let Some(before) = sprouting::before_a_word(&asked, &answer) {
         return quest_refused(&asked.output, before);
     }
     // A node from before sprouts were its own to judge is asked for the
