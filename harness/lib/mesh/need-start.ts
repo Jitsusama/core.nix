@@ -368,14 +368,14 @@ function aboutTold(about: string): string {
 
 /**
  * `text` with nothing in it that ends what holds it: our marks as
- * square brackets, and the straight quote the node closes a peer's
- * words with as a curled one.
+ * square brackets, and the double quote the node closes a peer's
+ * words with as a single one.
  */
 function held(text: string): string {
 	return text
 		.replaceAll(OPEN, "[[")
 		.replaceAll(CLOSE, "]]")
-		.replaceAll('"', "”")
+		.replaceAll('"', "'")
 		.trim();
 }
 

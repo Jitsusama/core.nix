@@ -310,7 +310,7 @@ describe("whether a session's start would be asked at a worker's door", () => {
 			XDG_RUNTIME_DIR: dir,
 		};
 
-		expect(startsAtAWorkersDoor(env)).toBe(true);
+		expect(startsAtAWorkersDoor(env), "a worker's door alone").toBe(true);
 	});
 
 	it("is not where a node's own socket stands beside it, which the node's program would ask", () => {
@@ -322,13 +322,13 @@ describe("whether a session's start would be asked at a worker's door", () => {
 			XDG_RUNTIME_DIR: dir,
 		};
 
-		expect(startsAtAWorkersDoor(env)).toBe(false);
+		expect(startsAtAWorkersDoor(env), "a node's own socket stands").toBe(false);
 	});
 
 	it("is not where no worker socket is named", () => {
 		const env = { MYCELIUM_REALM: "work", XDG_RUNTIME_DIR: dir };
 
-		expect(startsAtAWorkersDoor(env)).toBe(false);
+		expect(startsAtAWorkersDoor(env), "no worker's door named").toBe(false);
 	});
 });
 

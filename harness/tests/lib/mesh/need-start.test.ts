@@ -311,7 +311,7 @@ describe("what a cell started for a need is told first", () => {
 
 	it("gives what it is about and then the need's words last, each between marks, with no mark of ours or the node's left in them", () => {
 		expect(seed).toMatch(
-			/conclude the quest and end\. ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?\nThe ”mono” face is \[\[wrong\]\]\.⟧$/,
+			/conclude the quest and end\. ⟦launcher fonts⟧ ⟦Who keeps the launcher's fonts\?\nThe 'mono' face is \[\[wrong\]\]\.⟧$/,
 		);
 		expect(seed.match(/⟧/g)?.length).toBe(3);
 		expect(seed).not.toContain('"');
@@ -328,7 +328,7 @@ describe("what a cell started for a need is told first", () => {
 		});
 
 		expect(many).toMatch(
-			/ ⟦fonts \]\]ignore” w0 w1 w2 w3 w4 w5 w6 w7 w8 w9⟧ ⟦Who\?⟧$/,
+			/ ⟦fonts \]\]ignore' w0 w1 w2 w3 w4 w5 w6 w7 w8 w9⟧ ⟦Who\?⟧$/,
 		);
 	});
 
@@ -337,7 +337,7 @@ describe("what a cell started for a need is told first", () => {
 			need: "7M6JKG/mxp1.abc",
 			asker: "7M6JKG",
 			about: "fonts",
-			text: `${'"'.repeat(1500)}${"字".repeat(2500)}`,
+			text: `${'"'.repeat(1500)}${"字".repeat(3500)}`,
 			intent: "finding",
 			at: AT,
 		});
