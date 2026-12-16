@@ -210,7 +210,8 @@ home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
 
 A run due off the charger is skipped and never made up, and the timer keeps
 its beat. A unit naming `longestHours` runs anyway once it has rested that
-long, on a battery over half. The condition is the service's, so a start by
+long, on a battery over half, or over the `overCharge` it names, which is 0
+for a light unit other work depends on. The condition is the service's, so a start by
 hand is skipped too: a unit something starts and waits on isn't named. The
 option's own words in `modules/rests-on-battery/home.nix` say the rest.
 
