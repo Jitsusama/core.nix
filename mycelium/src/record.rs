@@ -622,6 +622,7 @@ mod tests {
 
     use super::Session;
 
+    mod as_written;
     mod want;
 
     // A record is read as a socket's client reads it, from its text: a
