@@ -45,6 +45,15 @@ helpers:
   judged inside a minute of the start and told once, one that
   comes back before that draws nothing, and a park the node before
   kept is judged once woken.
+- `not_presenting.rs`: a session whose hold runs a program in
+  which nothing presents, judged inside a minute by a look the
+  node times for it, said in its record with what hangs on it,
+  and told once to its own web in a notice read whole.
+- `works.rs`: that judgement told apart by what the hold's
+  program uses of the processor. One that uses none is judged at
+  45 s and said to stand still; one that works, itself or by what
+  it started, is judged once it has stood still 30 s, and at
+  three minutes whatever it uses, said as still working.
 - `left_unsaid.rs`: what the telling of a session nothing said again
   said untruly or to the session itself: the reason the log gives
   where a session this node can not read is told to nobody, and a
