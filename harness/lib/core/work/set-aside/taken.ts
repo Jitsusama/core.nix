@@ -4,11 +4,11 @@
  * A tree git won't read is set aside whole rather than removed
  * (`../stranded.ts`), every file kept, and until 16 December nothing
  * ever took one back or said how many stood. Every sweep that has its
- * turn now counts them: how many, their files and their megabytes,
- * each counted to a bound. One that paces its removals also takes a
+ * turn now counts them: how many, and their files and megabytes to a
+ * bound taken over them all. One that paces its removals also takes a
  * tree back once nothing has been written in it for the days the
  * sweep's table gives (`setAsideDays`) and nothing works in it, by a
- * read that runs no git (`checkout-read.ts`):
+ * read that runs no git (`take-one.ts`, `checkout-read.ts`):
  *
  * - every file that isn't its checkout's is first moved out, under its
  *   own path, to a folder of the tree's name beside the trees set
@@ -22,111 +22,80 @@
  * checkout wrote is removed only where the repository it came from
  * holds it, or where no repository stands to ask.
  *
- * Each tree is read at its own take, not all of them first, so a take
- * goes by a read seconds old. A tree about to be removed is renamed
- * first to a name that says it is going, as the sweep names a tree it
- * takes: a removal that stops part way then leaves a folder the next
- * run knows for its own and finishes, whatever is left in it. A move
- * out that stopped is taken up again by the next run, whatever the
- * tree's dates say by then, since the moving itself redates its
- * folders. What is moved out is counted in every line after, with the
- * days its oldest folder has stood, and nothing here takes it.
+ * One run reads `setAsideTakes` trees whole and leaves the rest, said
+ * by number, for the runs after: the trees that stood before this
+ * rule did are all past their days at once, and a tree that stays
+ * after its read would else be read again by every run. Which trees
+ * a run begins with turns with the hour, so one that always stays
+ * holds no other back. A tree that two looks at its top show can't be
+ * read as a checkout is said and costs no read. A run also stops
+ * beginning trees after `setAsideTakeMinutes`, and gives up one it is
+ * hashing or moving out of when those pass or it is told to stand
+ * down.
  *
- * One run takes `setAsideTakes` trees and leaves the rest, said by
- * number, for the runs after: the trees that stood before this rule
- * did are all past their days at once.
+ * One sweep takes at a time: a folder made in the kept-out folder
+ * marks a take, and a run that finds it takes nothing. A mark older
+ * than twelve times a take's minutes was left by one that died.
  *
- * Known wrong: a process that starts work in a tree between the second
- * look and the removal loses what it writes there, as it would in any
- * tree a sweep takes; and the way to the folder of trees set aside is
- * looked up by path, which holds while no fenced command can write
- * there, as none can where the fence binds back only the trees a
- * session holds.
+ * What is moved out is counted in every line after, by the records
+ * the takes wrote, with the days its oldest folder has stood, and
+ * nothing here takes it.
  */
 
 import { randomBytes } from "node:crypto";
-import { lstatSync, readdirSync, renameSync } from "node:fs";
-import { basename, join } from "node:path";
-import { removeTreeOff } from "../../../internal/files/remove-tree.ts";
-import { count } from "../../../ui/count.ts";
-import { resolvedPath } from "../in-use.ts";
+import {
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmdirSync,
+	utimesSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
 import { oneLine } from "../stranded.ts";
 import { SWEEP_NUMBERS } from "../sweep-numbers.ts";
-import {
-	type Checkouts,
-	checkoutsOf,
-	GIT_WAS,
-	readSetAside,
-	type SetAsideRead,
-} from "./checkout-read.ts";
+import { wholeByItsTop } from "./checkout-read.ts";
 import { measured, megabytes } from "./folders.ts";
-import { heldBlobsOf } from "./held-blobs.ts";
-import { isOwnFolder, messageOf, moveOut } from "./move-out.ts";
+import { codeOf, isOwnFolder, messageOf, ownFolderAt } from "./move-out.ts";
+import {
+	begun,
+	DAY_MS,
+	finish,
+	GOING,
+	movedTo,
+	SET_ASIDE_HOLDS_MS,
+	type TakeAsk,
+	type Taken,
+	type TookAside,
+	takeOne,
+} from "./take-one.ts";
 
-/** A day, in milliseconds. */
-const DAY_MS = 24 * 60 * 60 * 1000;
+/** An hour, in milliseconds. */
+const HOUR_MS = 60 * 60 * 1000;
 
-/** {@link SWEEP_NUMBERS.setAsideDays} in milliseconds. */
-const SET_ASIDE_HOLDS_MS = SWEEP_NUMBERS.setAsideDays * DAY_MS;
+/** {@link SWEEP_NUMBERS.setAsideTakeMinutes} in milliseconds. */
+const TAKE_MS = SWEEP_NUMBERS.setAsideTakeMinutes * 60 * 1000;
 
-/** {@link SWEEP_NUMBERS.checkoutMinutes} in milliseconds. */
-const CHECKOUT_SLACK_MS = SWEEP_NUMBERS.checkoutMinutes * 60 * 1000;
+/** How old a take's mark is before it reads as left by one that died. */
+const MARK_STALE_MS = 12 * TAKE_MS;
 
-/** What a tree about to be removed is renamed to end with, then four random bytes. */
-const GOING = ".going-";
-
-/** Whether `name` ends as a tree this take was removing is named. */
-function isGoing(name: string): boolean {
-	return /\.going-[0-9a-f]{8}$/.test(name);
-}
+/** The folder, in the kept-out folder, whose standing says a sweep is taking. */
+const TAKING = ".taking";
 
 /** What a sweep is given to count and take the trees set aside. */
-export interface SetAsideAsk {
-	/** The folder trees are set aside whole in. */
-	dir: string;
-	/** The folder beside it that what was no checkout's is moved out to. */
-	keptOut: string;
+export interface SetAsideAsk extends TakeAsk {
 	/** Whether this run takes trees back, as one that paces its removals does. */
 	takes: boolean;
 	/** Now, in milliseconds since the epoch. */
 	now?: number;
-	/**
-	 * Which of `paths`, each a real path, a process works in. Nothing
-	 * when the machine can't say, and then every tree stays.
-	 */
-	busyAmong?(
-		paths: readonly string[],
-	): Promise<ReadonlySet<string> | undefined>;
-	/** Why the run takes nothing more, asked before each tree. */
+	/** Why the run takes nothing more, asked before each tree and while one is read. */
 	standsDownFor?(): string | undefined;
 	/** The pause a paced run makes before each tree it reads to take. */
 	between?(): Promise<void>;
-	/** How a tree is removed; the walk by descriptor where none is given. */
-	remove?(path: string): Promise<void>;
-	/** How many entries each folder is counted to; the table's where none is given. */
-	most?: number;
-}
-
-/** What a tree that went left moved out, and where. */
-export interface KeptOut {
-	/** The folder that holds every file moved out of it. */
-	at: string;
-	files: number;
-	/** The first of them, by their paths in the tree. */
-	paths: string[];
-	/** How many more there are than `paths` names. */
-	more?: number;
-}
-
-/** A tree set aside that a sweep took back. */
-export interface TookAside {
-	path: string;
-	files: number;
-	mb: number;
-	why: string;
-	keptOut?: KeptOut;
-	/** Set where no repository stood to read, so its dates alone said which files were its checkout's. */
-	unproven?: true;
+	/** Which run this is, turning which tree it begins with; the hour where none is given. */
+	turn?: number;
+	/** How long it takes trees, in milliseconds; the table's minutes where none is given. */
+	withinMs?: number;
 }
 
 /** What stands moved out of trees that went, this run's and earlier ones'. */
@@ -152,26 +121,32 @@ export interface SetAsideSaid {
 	days: number;
 	/** How many stand under those days. */
 	waiting?: number;
-	/** How many this run left unread for a later one, having taken its share. */
+	/** How many this run left unread for a later one, having read its share. */
 	left?: number;
 	took?: TookAside[];
-	/** Those past their days that stay all the same, and why. */
+	/** Those past their days that stay all the same, and why: the first of them. */
 	kept?: { path: string; why: string }[];
+	/** How many more stay than `kept` names. */
+	keptMore?: number;
 	keptOut?: KeptOutStands;
-	/** Why the run stopped taking, where it was told to. */
+	/** Why the run stopped taking, where it was told to or another was taking. */
 	stoodDownFor?: string;
 }
 
 /**
- * The folders of their own in `dir`, in order; none where `dir` is no
- * folder of its own. Listed on the thread, as one short folder is, so
- * a run with no tree set aside waits on no read at all.
+ * The folders of their own in `dir`, in order, the take's own left
+ * out; none where `dir` is no folder of its own. Listed on the thread,
+ * as one short folder is, so a run with no tree set aside waits on no
+ * read at all.
  */
 function foldersIn(dir: string): string[] {
 	if (!isOwnFolder(dir)) return [];
 	try {
 		return readdirSync(dir, { withFileTypes: true })
-			.filter((entry) => entry.isDirectory())
+			.filter(
+				(entry) =>
+					entry.isDirectory() && entry.name !== GOING && entry.name !== TAKING,
+			)
 			.map((entry) => join(dir, entry.name))
 			.sort();
 	} catch {
@@ -180,188 +155,72 @@ function foldersIn(dir: string): string[] {
 	}
 }
 
-/** Why a tree a process may work in stays, or nothing where none does. */
-async function busyWhy(
-	path: string,
-	ask: SetAsideAsk,
-): Promise<string | undefined> {
-	const real = resolvedPath(path);
-	const busy = await ask.busyAmong?.([real]);
-	if (busy === undefined) {
-		return "this machine can't say whether something works in it, so it stays";
-	}
-	return busy.has(real)
-		? "something works in it, so it stays for now"
-		: undefined;
-}
-
 /**
  * Whether the tree at `path` was set aside, or had its top written,
  * within its days, by its own folder's dates alone: setting a tree
  * aside redates its folder, so one set aside this week is told so
- * with no walk of it.
+ * with no walk of it. One dated ahead of now is not: its read says so.
  */
 function youngByItsTop(path: string, now: number): boolean {
 	try {
 		const top = lstatSync(path);
-		return now - Math.max(top.mtimeMs, top.ctimeMs) <= SET_ASIDE_HOLDS_MS;
+		const age = now - Math.max(top.mtimeMs, top.ctimeMs);
+		return age >= -DAY_MS && age <= SET_ASIDE_HOLDS_MS;
 	} catch {
 		// Unread: the take's own read says why.
 		return false;
 	}
 }
 
-/** Whether an earlier run began moving files out of the tree at `path`. */
-function begun(path: string, ask: SetAsideAsk): boolean {
-	try {
-		return lstatSync(join(ask.keptOut, basename(path), GIT_WAS)).isFile();
-	} catch {
-		// Nothing was ever moved out of it.
-		return false;
-	}
-}
-
 /**
- * Why the tree at `path` isn't as `read` found it, less the files
- * moved out since, or nothing where it is: something works in it by
- * now, or a file in it changed, came or went.
+ * Mark that a sweep is taking trees, and answer how the mark is
+ * dated again and how it is lifted; or why this run takes nothing,
+ * where another's mark stands or none can be made.
  */
-async function changedWhy(
-	path: string,
-	read: SetAsideRead,
-	mine: readonly string[],
-	ask: SetAsideAsk,
-): Promise<string | undefined> {
-	const busy = await busyWhy(path, ask);
-	if (busy !== undefined) return busy;
-	const again = await readSetAside(path, CHECKOUT_SLACK_MS);
-	const same =
-		again.whole === undefined &&
-		again.outside.length === 0 &&
-		again.within.length === mine.length &&
-		mine.every((file) => again.seen.get(file) === read.seen.get(file));
-	return same
-		? undefined
-		: "something was written in it while it was read, so it stays for the next run";
-}
-
-/** What became of one tree a run came to. */
-type Taken = { took: TookAside } | { kept: string } | "waiting";
-
-/** Take back the tree at `path`, as far as a read of it now allows. */
-async function takeOne(
-	path: string,
-	now: number,
-	ask: SetAsideAsk,
-): Promise<Taken> {
-	let read: SetAsideRead;
+function marked(keptOut: string): { again(): void; lift(): void } | string {
+	const mark = join(keptOut, TAKING);
+	const theirs = "another sweep taking them";
 	try {
-		read = await readSetAside(path, CHECKOUT_SLACK_MS);
-	} catch (error) {
-		return { kept: `it couldn't be read (${messageOf(error)}), so it stays` };
-	}
-	const age = now - read.newestMs;
-	const resumed = age <= SET_ASIDE_HOLDS_MS;
-	if (resumed && !begun(path, ask)) return "waiting";
-	if (read.whole !== undefined) {
-		return { kept: `${read.whole}, so it stays whole` };
-	}
-	const busy = await busyWhy(path, ask);
-	if (busy !== undefined) return { kept: busy };
-	const blobs = heldBlobsOf(join(path, GIT_WAS));
-	let sorted: Checkouts;
-	try {
-		sorted = await checkoutsOf(path, read, blobs);
-	} finally {
-		blobs?.close();
-	}
-	const out = join(ask.keptOut, basename(path));
-	const these = count(sorted.out.length, "file");
-	const one = sorted.out.length === 1;
-	const wentOut =
-		sorted.out.length === 0
-			? ""
-			: `; the ${these} that ${one ? "wasn't" : "weren't"} its checkout's ${one ? "is" : "are"} at ${out}`;
-	if (sorted.out.length > 0) {
-		const went = await moveOut(path, sorted.out, out);
-		if ("stuck" in went) {
-			return {
-				kept: `${went.moved.length} of ${these} that aren't its checkout's went to ${out}, but ${went.stuck} couldn't (${went.why}), so the rest stays`,
-			};
+		if (!isOwnFolder(dirname(keptOut))) {
+			return `no mark of its take (${dirname(keptOut)} is no folder of its own)`;
 		}
-	}
-	const changed = await changedWhy(path, read, sorted.mine, ask);
-	if (changed !== undefined) return { kept: `${changed}${wentOut}` };
-	const going = `${path}${GOING}${randomBytes(4).toString("hex")}`;
-	let left = "";
-	try {
-		if (!isOwnFolder(ask.dir)) {
-			throw new Error(`${ask.dir} is no folder of its own by now`);
+		ownFolderAt(keptOut);
+		try {
+			mkdirSync(mark);
+		} catch (error) {
+			if (codeOf(error) !== "EEXIST") throw error;
+			const age = Date.now() - lstatSync(mark).mtimeMs;
+			if (age <= MARK_STALE_MS) return theirs;
+			// Left by a take that died. Of two runs that find it so, one
+			// alone renames it away, and the other's rename finds nothing.
+			const spent = `${mark}.${randomBytes(4).toString("hex")}`;
+			try {
+				renameSync(mark, spent);
+			} catch {
+				// The other run's, by a moment.
+				return theirs;
+			}
+			rmdirSync(spent);
+			mkdirSync(mark);
 		}
-		renameSync(path, going);
-		left = `; what is left of it is at ${going}`;
-		await (ask.remove ?? removeTreeOff)(going);
 	} catch (error) {
-		return {
-			kept: `it couldn't be removed (${messageOf(error)})${left}${wentOut}`,
-		};
+		return `no mark of its take (${messageOf(error)})`;
 	}
-	const still = resumed
-		? "an earlier run began to take it"
-		: `nothing written in it for ${count(Math.round(age / DAY_MS), "day")}`;
-	const unproven = blobs === undefined;
-	const byDates = unproven
-		? ", by its dates alone: no repository stood to read"
-		: "";
-	const said = SWEEP_NUMBERS.keptOutPathsSaid;
 	return {
-		took: {
-			path,
-			files: read.files,
-			mb: megabytes(read.bytes),
-			why:
-				sorted.out.length === 0
-					? `${still}, and it held only what its checkout wrote${byDates}`
-					: `${still}; ${these} that ${one ? "wasn't" : "weren't"} its checkout's went to ${out} first${byDates}`,
-			...(sorted.out.length === 0
-				? {}
-				: {
-						keptOut: {
-							at: out,
-							files: sorted.out.length,
-							paths: sorted.out.slice(0, said),
-							...(sorted.out.length > said
-								? { more: sorted.out.length - said }
-								: {}),
-						},
-					}),
-			...(unproven ? { unproven: true as const } : {}),
+		again() {
+			try {
+				const at = new Date();
+				utimesSync(mark, at, at);
+			} catch {
+				// Gone, as a hand may take it; the take goes on unmarked.
+			}
 		},
-	};
-}
-
-/**
- * Finish removing the folder at `path`, one an earlier take renamed
- * as going and didn't see gone: everything in it was its checkout's
- * when that take looked, so it is read no more.
- */
-async function finish(path: string, ask: SetAsideAsk): Promise<Taken> {
-	const busy = await busyWhy(path, ask);
-	if (busy !== undefined) return { kept: busy };
-	const held = await measured(path, ask.most);
-	try {
-		await (ask.remove ?? removeTreeOff)(path);
-	} catch (error) {
-		return {
-			kept: `what an earlier removal left of it couldn't be removed either (${messageOf(error)})`,
-		};
-	}
-	return {
-		took: {
-			path,
-			files: held.files,
-			mb: megabytes(held.bytes),
-			why: "its removal had stopped part way",
+		lift() {
+			try {
+				rmdirSync(mark);
+			} catch {
+				// Gone already.
+			}
 		},
 	};
 }
@@ -370,11 +229,14 @@ async function finish(path: string, ask: SetAsideAsk): Promise<Taken> {
 async function keptOutStands(
 	keptOut: string,
 	now: number,
-	most: number | undefined,
+	most: number,
 ): Promise<KeptOutStands | undefined> {
 	const folders = foldersIn(keptOut);
 	if (folders.length === 0) return undefined;
-	const held = await measured(keptOut, most);
+	let files = 0;
+	let bytes = 0;
+	let more = false;
+	let left = most;
 	let oldest = now;
 	for (const folder of folders) {
 		const seen = lstatSync(folder, { throwIfNoEntry: false });
@@ -383,14 +245,125 @@ async function keptOutStands(
 		// doesn't, where the disk keeps one.
 		const born = seen.birthtimeMs > 0 ? seen.birthtimeMs : seen.mtimeMs;
 		oldest = Math.min(oldest, born, seen.mtimeMs);
+		// What each take moved there it wrote down, so nothing is walked:
+		// this folder only grows, and a walk to a bound would soon say
+		// no more than that it holds more.
+		const moved = movedTo(folder);
+		if (moved !== undefined) {
+			files += moved.files;
+			bytes += moved.bytes;
+			continue;
+		}
+		const held = await measured(folder, left);
+		left = Math.max(0, left - held.files);
+		files += held.files;
+		bytes += held.bytes;
+		more ||= held.more;
 	}
 	return {
 		folders: folders.length,
-		files: held.files,
-		mb: megabytes(held.bytes),
-		...(held.more ? { more: true as const } : {}),
+		files,
+		mb: megabytes(bytes),
+		...(more ? { more: true as const } : {}),
 		oldestDays: Math.max(0, Math.floor((now - oldest) / DAY_MS)),
 	};
+}
+
+/** What a run's taking came to. */
+type TookSaid = Pick<
+	SetAsideSaid,
+	"waiting" | "left" | "took" | "kept" | "keptMore" | "stoodDownFor"
+>;
+
+/**
+ * Take back those of `trees` past their days, and finish removing
+ * those in `going`, as far as the run's share and minutes go.
+ */
+async function takeDue(
+	trees: readonly string[],
+	going: readonly string[],
+	now: number,
+	ask: SetAsideAsk,
+): Promise<TookSaid> {
+	const said: TookSaid = {};
+	const due = trees.filter(
+		(path) => !youngByItsTop(path, now) || begun(path, ask.keptOut),
+	);
+	if (trees.length > due.length) said.waiting = trees.length - due.length;
+	if (due.length + going.length === 0) return said;
+	const mark = marked(ask.keptOut);
+	if (typeof mark === "string") return { ...said, stoodDownFor: oneLine(mark) };
+	const began = performance.now();
+	const within = ask.withinMs ?? TAKE_MS;
+	const late = () => performance.now() - began > within;
+	const stops = () =>
+		ask.standsDownFor?.() ?? (late() ? "its minutes" : undefined);
+	// Whichever tree a run begins with turns with the hour, so one that
+	// stays after its read holds no other back from its turn.
+	const first =
+		(ask.turn ?? Math.floor(now / HOUR_MS)) % Math.max(1, due.length);
+	const order = [...going, ...due.slice(first), ...due.slice(0, first)];
+	const took: TookAside[] = [];
+	const kept: { path: string; why: string }[] = [];
+	let stays = 0;
+	let tries = 0;
+	let waiting = 0;
+	let left = 0;
+	const keep = (path: string, why: string) => {
+		stays += 1;
+		if (kept.length < SWEEP_NUMBERS.keptOutPathsSaid) {
+			// Whatever ran in a tree named it and all it holds.
+			kept.push({ path, why: oneLine(why) });
+		}
+	};
+	try {
+		for (const [index, path] of order.entries()) {
+			const half = index < going.length;
+			if (!half) {
+				const whole = await wholeByItsTop(path);
+				if (whole !== undefined) {
+					keep(path, `${whole}, so it stays whole`);
+					continue;
+				}
+			}
+			if (tries === SWEEP_NUMBERS.setAsideTakes || late()) {
+				left += 1;
+				continue;
+			}
+			const armed = ask.standsDownFor?.();
+			if (armed !== undefined) {
+				said.stoodDownFor = armed;
+				break;
+			}
+			await ask.between?.();
+			mark.again();
+			tries += 1;
+			let taken: Taken;
+			try {
+				taken = await (half
+					? finish(path, ask)
+					: takeOne(path, now, ask, stops));
+			} catch (error) {
+				taken = {
+					kept: `it couldn't be judged (${messageOf(error)}), so it stays`,
+				};
+			}
+			if (taken === "waiting") waiting += 1;
+			else if ("took" in taken) {
+				took.push({ ...taken.took, why: oneLine(taken.took.why) });
+			} else keep(path, taken.kept);
+		}
+	} finally {
+		mark.lift();
+	}
+	if ((said.waiting ?? 0) + waiting > 0) {
+		said.waiting = (said.waiting ?? 0) + waiting;
+	}
+	if (left > 0) said.left = left;
+	if (took.length > 0) said.took = took;
+	if (kept.length > 0) said.kept = kept;
+	if (stays > kept.length) said.keptMore = stays - kept.length;
+	return said;
 }
 
 /**
@@ -401,62 +374,27 @@ async function keptOutStands(
  */
 export async function sweepSetAside(ask: SetAsideAsk): Promise<SetAsideSaid> {
 	const now = ask.now ?? Date.now();
-	const stood = foldersIn(ask.dir);
+	const most = ask.most ?? SWEEP_NUMBERS.countedEntries;
+	const trees = foldersIn(ask.dir);
+	const going = foldersIn(join(ask.keptOut, GOING));
 	const said: SetAsideSaid = {
-		folders: stood.length,
+		folders: trees.length + going.length,
 		files: 0,
 		mb: 0,
 		days: SWEEP_NUMBERS.setAsideDays,
 	};
 	let bytes = 0;
-	for (const path of stood) {
-		const held = await measured(path, ask.most);
+	let left = most;
+	for (const path of [...trees, ...going]) {
+		const held = await measured(path, left);
+		left = Math.max(0, left - held.files);
 		said.files += held.files;
 		bytes += held.bytes;
 		if (held.more) said.more = true;
 	}
 	said.mb = megabytes(bytes);
-	if (ask.takes) {
-		const took: TookAside[] = [];
-		const kept: { path: string; why: string }[] = [];
-		let waiting = 0;
-		let left = 0;
-		for (const path of stood) {
-			const going = isGoing(basename(path));
-			if (!going && youngByItsTop(path, now) && !begun(path, ask)) {
-				waiting += 1;
-				continue;
-			}
-			if (took.length === SWEEP_NUMBERS.setAsideTakes) {
-				left += 1;
-				continue;
-			}
-			const armed = ask.standsDownFor?.();
-			if (armed !== undefined) {
-				said.stoodDownFor = armed;
-				break;
-			}
-			await ask.between?.();
-			let taken: Taken;
-			try {
-				taken = await (going ? finish(path, ask) : takeOne(path, now, ask));
-			} catch (error) {
-				taken = {
-					kept: `it couldn't be judged (${messageOf(error)}), so it stays`,
-				};
-			}
-			if (taken === "waiting") waiting += 1;
-			else if ("took" in taken) {
-				// Whatever ran in a tree named it and all it holds.
-				took.push({ ...taken.took, why: oneLine(taken.took.why) });
-			} else kept.push({ path, why: oneLine(taken.kept) });
-		}
-		if (waiting > 0) said.waiting = waiting;
-		if (left > 0) said.left = left;
-		if (took.length > 0) said.took = took;
-		if (kept.length > 0) said.kept = kept;
-	}
-	const out = await keptOutStands(ask.keptOut, now, ask.most);
+	if (ask.takes) Object.assign(said, await takeDue(trees, going, now, ask));
+	const out = await keptOutStands(ask.keptOut, now, most);
 	if (out !== undefined) said.keptOut = out;
 	return said;
 }

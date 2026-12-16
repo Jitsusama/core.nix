@@ -6,9 +6,13 @@ back. Nothing here runs git: a tree set aside is one git won't run
 in. Nothing here removes a file a checkout didn't write: each is
 moved out first.
 
-- `taken.ts`: the count every sweep says, and the take of a tree
-  past its days: read, what isn't its checkout's moved out, looked
-  at once more, renamed as going, removed.
+- `taken.ts`: the count every sweep says, and which trees past
+  their days a run takes: its share of reads, its minutes, whose
+  turn it is, and the mark that keeps two sweeps from taking at
+  once.
+- `take-one.ts`: the take of one tree: read, what isn't its
+  checkout's moved out and written down, looked at once more, moved
+  into the take's own folder, removed.
 - `checkout-read.ts`: the read of one tree, by its files' dates,
   and which of its files are its checkout's.
 - `held-blobs.ts`: whether the repository a tree was cut from holds

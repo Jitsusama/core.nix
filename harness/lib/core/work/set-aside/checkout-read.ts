@@ -68,6 +68,12 @@ export interface SetAsideRead {
 	bytes: number;
 	/** When the newest thing in it, the tree's own folder included, was written. */
 	newestMs: number;
+	/**
+	 * When the newest of its files was written, its folders left out:
+	 * moving a file out of a tree redates the folder it lay in, and no
+	 * file beside it.
+	 */
+	newestFileMs: number;
 	/** When its checkout began, where its `.git-was` says. */
 	checkoutMs?: number;
 	/** The files written inside the checkout's minutes, by their paths in the tree, in order. */
@@ -89,8 +95,11 @@ function writtenAt(seen: { mtimeMs: number; ctimeMs: number }): number {
 	return Math.max(seen.mtimeMs, seen.ctimeMs);
 }
 
-/** Why the tree at `tree` can't be read as a checkout, by what stands at its top, or nothing. */
-async function unreadableWhy(tree: string): Promise<string | undefined> {
+/**
+ * Why the tree at `tree` can't be read as a checkout, by what stands
+ * at its top, or nothing: two looks, with no walk of it.
+ */
+export async function wholeByItsTop(tree: string): Promise<string | undefined> {
 	const at = async (name: string) => {
 		try {
 			return await lstat(join(tree, name));
@@ -127,11 +136,12 @@ export async function readSetAside(
 		files: 0,
 		bytes: bytesOf(top),
 		newestMs: writtenAt(top),
+		newestFileMs: 0,
 		within: [],
 		outside: [],
 		seen: new Map(),
 	};
-	const whole = await unreadableWhy(tree);
+	const whole = await wholeByItsTop(tree);
 	if (whole === undefined) {
 		read.checkoutMs = (await lstat(join(tree, GIT_WAS))).mtimeMs;
 	} else {
@@ -154,8 +164,9 @@ export async function readSetAside(
 			continue;
 		}
 		read.files += 1;
-		if (path === GIT_WAS || read.checkoutMs === undefined) continue;
 		const written = writtenAt(seen);
+		read.newestFileMs = Math.max(read.newestFileMs, written);
+		if (path === GIT_WAS || read.checkoutMs === undefined) continue;
 		if (written < read.checkoutMs || written > read.checkoutMs + slackMs) {
 			read.outside.push(path);
 			continue;
@@ -174,6 +185,8 @@ export interface Checkouts {
 	mine: string[];
 	/** Every other, which is moved out first. */
 	out: string[];
+	/** Why the telling was given up part way, where the run was told to stop. */
+	stopped?: string;
 }
 
 /**
@@ -182,12 +195,14 @@ export interface Checkouts {
  * whose blob `blobs` holds, or all written inside them where no
  * repository stood to read. A file longer than `mostBytes` isn't
  * hashed and is no checkout's, as is one a link now stands on the way
- * to, and whatever is neither a file nor a link.
+ * to, and whatever is neither a file nor a link. `until` is asked each
+ * time the thread is let go, and what it answers ends the telling.
  */
 export async function checkoutsOf(
 	tree: string,
 	read: SetAsideRead,
 	blobs: HeldBlobs | undefined,
+	until?: () => string | undefined,
 	mostBytes: number = HASHED_MOST,
 ): Promise<Checkouts> {
 	if (blobs === undefined)
@@ -202,6 +217,8 @@ export async function checkoutsOf(
 			files = 0;
 			bytes = 0;
 			await new Promise((next) => setImmediate(next));
+			const stopped = until?.();
+			if (stopped !== undefined) return { mine: [], out: [], stopped };
 		}
 		const at = pathInTree(tree, path);
 		const named = at === undefined ? undefined : blobName(at, mostBytes);

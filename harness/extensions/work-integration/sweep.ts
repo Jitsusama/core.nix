@@ -492,8 +492,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			return "rested";
 		}
 		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
-		// Counted, each to a bound, by every run that had its turn.
-		if (outcome.skipped === undefined) {
+		// Counted, to a bound, by every run that had its turn and kept it.
+		if (!outcome.skipped && !outcome.stoodDownFor) {
 			const aside = await setAsideCounted();
 			line = { ...line, ...aside.line };
 			setAsideTold = aside.told;

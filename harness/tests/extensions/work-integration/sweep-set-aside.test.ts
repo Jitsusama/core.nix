@@ -135,10 +135,15 @@ function there(path: string): "there" | "gone" {
 	return existsSync(path) ? "there" : "gone";
 }
 
-/** Set the clock a day past the days a tree set aside stands. */
+/**
+ * Set the clock a day past the days a tree set aside stands, and on
+ * to an hour whose turn begins a take with the first tree by name.
+ */
 function pastTheDays(): void {
+	const turns = 6 * 3_600_000;
+	const past = Date.now() + (SWEEP_NUMBERS.setAsideDays + 1) * 86_400_000;
 	vi.useFakeTimers({ toFake: ["Date"] });
-	vi.setSystemTime(Date.now() + (SWEEP_NUMBERS.setAsideDays + 1) * 86_400_000);
+	vi.setSystemTime(past - (past % turns) + turns);
 }
 
 it("says no tree is set aside, by number, in the sweep's own line and no other", async () => {
@@ -221,29 +226,35 @@ it("moves what was no checkout's out beside the trees set aside, and says how mu
 	);
 	expect(first.took.setAside).toMatchObject({
 		took: [{ keptOut: { at: out, files: 1, paths: ["notes.md"] } }],
-		keptOut: { folders: 1, files: 2, mb: 0 },
+		keptOut: { folders: 1, files: 1, mb: 0 },
 	});
+	const stood = `the oldest ${SWEEP_NUMBERS.setAsideDays + 1} days old`;
 	expect(first.told.at(-1)).toBe(
-		`took 1 of 1 tree set aside whole, what was moved out of trees that went stands in 1 folder, 2 files in 0 MiB, the oldest ${SWEEP_NUMBERS.setAsideDays} days old`,
+		`took 1 of 1 tree set aside whole, what was moved out of trees that went stands in 1 folder, 1 file in 0 MiB, ${stood}`,
 	);
 	// And every sweep after counts it, a host's too.
 	expect(second.ran.setAside).toMatchObject({
 		folders: 0,
-		keptOut: { folders: 1, files: 2, oldestDays: SWEEP_NUMBERS.setAsideDays },
+		keptOut: {
+			folders: 1,
+			files: 1,
+			oldestDays: SWEEP_NUMBERS.setAsideDays + 1,
+		},
 	});
 	expect(second.told).toContain(
-		`counted 0 trees set aside whole, 0 files in 0 MiB: what was moved out of trees that went stands in 1 folder, 2 files in 0 MiB, the oldest ${SWEEP_NUMBERS.setAsideDays} days old`,
+		`counted 0 trees set aside whole, 0 files in 0 MiB: what was moved out of trees that went stands in 1 folder, 1 file in 0 MiB, ${stood}`,
 	);
 });
 
-it("takes none in a run that stood down, and counts all the same", async () => {
+it("neither counts nor takes in a run that stood down", async () => {
 	const stands = setAside("snapshot-a-0a1b2c3d");
 	pastTheDays();
 	stand.outcome = { ...stand.outcome, stoodDownFor: "a switch standing armed" };
 
-	const { ran, took } = await sweep(true);
+	const { ran, took, told } = await sweep(true);
 
-	expect(ran.setAside).toMatchObject({ folders: 1 });
+	expect(ran.setAside).toBeUndefined();
+	expect(told.filter((one) => one.includes("set aside"))).toEqual([]);
 	expect(took).toEqual({});
 	expect(there(stands)).toBe("there");
 });

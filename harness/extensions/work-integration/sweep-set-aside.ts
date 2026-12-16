@@ -6,7 +6,7 @@
  *
  * The counting and the taking are the library's
  * (`lib/core/work/set-aside/`); here they are given this machine's
- * folders and signs. Every run that had its turn counts, each folder
+ * folders and signs. Every run that had its turn and kept it counts,
  * to a bound, and its own line says the count. One that paces its
  * removals (the sweeper outside every host, and a host's own where
  * none starts) and stood down for nothing then takes, last of all: after
@@ -83,7 +83,9 @@ function tookLine(said: SetAsideSaid): string {
 		`took ${said.took?.length ?? "none"} of ${count(said.folders, "tree")} set aside whole`,
 		...(said.kept === undefined
 			? []
-			: [`kept ${said.kept.length} (${said.kept[0]?.why ?? ""})`]),
+			: [
+					`kept ${said.kept.length + (said.keptMore ?? 0)} (${said.kept[0]?.why ?? ""})`,
+				]),
 		...(said.waiting === undefined
 			? []
 			: [`${said.waiting} under ${count(said.days, "day")}`]),

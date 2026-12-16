@@ -4,6 +4,7 @@
  * the names it does write, held against each writer's own name.
  */
 
+import { randomBytes } from "node:crypto";
 import {
 	mkdirSync,
 	mkdtempSync,
@@ -64,7 +65,8 @@ function folder(name: string, files: number): string {
 it("names a folder the harness never wrote, with its files and megabytes", async () => {
 	const laid = folder("aside-1UEH9D", 2);
 	mkdirSync(join(laid, "deeper"));
-	writeFileSync(join(laid, "deeper", "big.bin"), Buffer.alloc(2 * 1024 * 1024));
+	// Bytes no disk packs smaller, so its megabytes are any disk's.
+	writeFileSync(join(laid, "deeper", "big.bin"), randomBytes(2 * 1024 * 1024));
 
 	expect(await unknownFolders([root])).toEqual([
 		{ name: "aside-1UEH9D", files: 3, mb: 2 },
@@ -82,13 +84,15 @@ it("names none of the folders the harness writes, nor a file or a link beside th
 	expect(await unknownFolders([work])).toEqual([]);
 });
 
-it("stops counting a folder at its bound, and says it holds more", async () => {
+it("stops counting at one bound between the folders, and names each it reached with none left", async () => {
+	folder("a-small", 3);
 	folder("laid-by-hand", 12);
-	folder("small", 3);
+	folder("too-late", 3);
 
 	expect(await unknownFolders([root], 10)).toEqual([
-		{ name: "laid-by-hand", files: 10, mb: 0, more: true },
-		{ name: "small", files: 3, mb: 0 },
+		{ name: "a-small", files: 3, mb: 0 },
+		{ name: "laid-by-hand", files: 7, mb: 0, more: true },
+		{ name: "too-late", files: 0, mb: 0, more: true },
 	]);
 });
 

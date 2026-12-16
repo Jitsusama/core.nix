@@ -56,9 +56,10 @@ async function sorted(
 ): Promise<{ mine: string[]; out: string[]; proven: boolean }> {
 	const read = await readSetAside(stands, SLACK_MS);
 	const blobs = heldBlobsOf(join(stands, ".git-was"));
+	if (blobs !== undefined && "unread" in blobs) throw new Error(blobs.unread);
 	try {
 		return {
-			...(await checkoutsOf(stands, read, blobs, mostBytes)),
+			...(await checkoutsOf(stands, read, blobs, undefined, mostBytes)),
 			proven: blobs !== undefined,
 		};
 	} finally {
@@ -135,17 +136,17 @@ it("holds a file dated before its checkout began for no checkout's", async () =>
 	expect(read.within).toEqual([]);
 });
 
-it("reads a file dated before its checkout as written when its entry last changed", async () => {
+it("reads a file as written when its entry last changed, whatever date it was given", async () => {
 	const { at, tree } = await cut();
-	// As a copy that keeps dates leaves one: years old by its date, though
-	// it came to the tree an hour after the checkout.
-	const old = new Date(Date.now() - 400 * 24 * HOUR_MS);
-	writeFileSync(join(tree, "copied.md"), "brought in with its date kept\n");
-	utimesSync(join(tree, "copied.md"), old, old);
+	writeFileSync(join(tree, "copied.md"), "brought in with a date set\n");
 	const stands = aside(at, tree);
 	// The checkout's start, an hour before anything in the tree changed.
 	const before = new Date(Date.now() - HOUR_MS);
 	utimesSync(join(stands, ".git-was"), before, before);
+	// Dated inside the checkout's minutes, as whatever wrote it may date
+	// it; its entry says it came an hour after.
+	const inside = new Date(before.getTime() + 60_000);
+	utimesSync(join(stands, "copied.md"), inside, inside);
 
 	const read = await readSetAside(stands, SLACK_MS);
 
@@ -226,6 +227,7 @@ it("holds a file for no checkout's where a link stands on the way to it", async 
 	symlinkSync(elsewhere, join(stands, "src"));
 
 	const blobs = heldBlobsOf(join(stands, ".git-was"));
+	if (blobs !== undefined && "unread" in blobs) throw new Error(blobs.unread);
 	const told = await checkoutsOf(stands, read, blobs);
 	blobs?.close();
 

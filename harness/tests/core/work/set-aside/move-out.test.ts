@@ -54,7 +54,8 @@ it("moves a file out under its own path, beside a copy of the tree's `.git-was`"
 
 	const went = await moveOut(tree, ["notes/late.md"], out);
 
-	expect(went).toEqual({ moved: ["notes/late.md"] });
+	expect(went).toMatchObject({ moved: ["notes/late.md"] });
+	expect(went.bytes).toBeGreaterThan(0);
 	expect(readFileSync(join(out, "notes/late.md"), "utf8")).toBe(
 		"written by a reader\n",
 	);
@@ -77,11 +78,43 @@ it("moves nothing through a link put on the way to a file after it was read", as
 
 	expect(went).toEqual({
 		moved: [],
+		bytes: 0,
 		stuck: "notes/late.md",
 		why: "a link stands on the way to it",
 	});
 	expect(readdirSync(elsewhere)).toEqual(["late.md"]);
 	expect(there(join(out, "notes"))).toBe("gone");
+});
+
+it("writes again a copy of `.git-was` an earlier move left short", async () => {
+	const { tree, out } = await setAside();
+	mkdirSync(out, { recursive: true });
+	// As a disk that filled leaves one: made, and never written.
+	writeFileSync(join(out, ".git-was"), "");
+
+	await moveOut(tree, ["notes/late.md"], out);
+
+	expect(readFileSync(join(out, ".git-was"), "utf8")).toBe(
+		readFileSync(join(tree, ".git-was"), "utf8"),
+	);
+});
+
+it("stops where it is told to, saying which file it had come to", async () => {
+	const { tree, out } = await setAside();
+	const paths: string[] = [];
+	for (let file = 0; file < 300; file++) {
+		paths.push(`many/f${String(file).padStart(3, "0")}.md`);
+		writtenLater(join(tree, paths[file] ?? ""), "late\n");
+	}
+
+	const went = await moveOut(tree, paths, out, () => "a switch");
+
+	expect(went).toMatchObject({
+		stuck: "many/f256.md",
+		why: "the run stopped for a switch",
+	});
+	expect(went.moved).toHaveLength(256);
+	expect(there(join(tree, "many/f256.md"))).toBe("there");
 });
 
 it("moves no file whose path climbs out of the tree", async () => {
@@ -102,7 +135,7 @@ it("stops at the first file that won't go, saying which went before it", async (
 
 	const went = await moveOut(tree, ["first.md", "notes/late.md"], out);
 
-	expect(went).toEqual({
+	expect(went).toMatchObject({
 		moved: ["first.md"],
 		stuck: "notes/late.md",
 		why: `something already stands at ${join(out, "notes/late.md")}`,

@@ -25,6 +25,11 @@
  * a file of the tree's own read as a checkout's, and whoever wrote the
  * name could already write the file.
  *
+ * A repository that is gone is told from one that stands and couldn't
+ * be read: by the first a tree's dates are all it has, and by the
+ * second the tree stays, since an error of the disk's is no word that
+ * nothing holds its files.
+ *
  * Known wrong: a repository that names its objects by SHA-256, and a
  * pack index of the first version, which git stopped writing in 2008,
  * are read as holding nothing; a file a filter rewrote on its way out,
@@ -50,6 +55,8 @@ import {
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { readPlain, readPlainSaying } from "../plain-file.ts";
+import { oneLine } from "../stranded.ts";
+import { SWEEP_NUMBERS } from "../sweep-numbers.ts";
 
 /** How long git's name for an object is, in bytes, where it is a SHA-1. */
 const NAME_BYTES = 20;
@@ -83,6 +90,20 @@ export interface HeldBlobs {
 	close(): void;
 }
 
+/**
+ * A repository that stands and couldn't be read just now, and why:
+ * not one that is gone, so nothing may go by its dates alone.
+ */
+export interface Unread {
+	unread: string;
+}
+
+/** Whether a failed look says nothing stands there, as against one that couldn't be made. */
+function nothingThere(error: unknown): boolean {
+	const code = error instanceof Error && "code" in error ? error.code : "";
+	return code === "ENOENT" || code === "ENOTDIR";
+}
+
 /** One pack's index, held open. */
 interface PackIndex {
 	readonly fd: number;
@@ -111,13 +132,17 @@ function sharedGitDir(gitDir: string): string {
 	return basename(entries) === "worktrees" ? dirname(entries) : gitDir;
 }
 
-/** Whether a folder stands at `path`, by whatever road leads there. */
+/**
+ * Whether a folder stands at `path`, by whatever road leads there.
+ * Throws where the look itself fails, as on a disk that gives errors:
+ * that is no word that the folder is gone.
+ */
 function isFolder(path: string): boolean {
 	try {
 		return statSync(path).isDirectory();
-	} catch {
-		// Nothing there, or nothing that can be looked at: no folder to read.
-		return false;
+	} catch (error) {
+		if (nothingThere(error)) return false;
+		throw error;
 	}
 }
 
@@ -148,14 +173,28 @@ function objectFolders(shared: string): string[] {
 	return found;
 }
 
-/** The index at `path` held open, or nothing where it reads as none. */
+/** What stands at `path`, itself and no link's end, or nothing where nothing does. */
+function seenAt(path: string) {
+	try {
+		return lstatSync(path);
+	} catch (error) {
+		if (nothingThere(error)) return undefined;
+		throw error;
+	}
+}
+
+/**
+ * The index at `path` held open, or nothing where it is no index this
+ * reads: gone, without its pack, of another version, or cut short.
+ * Throws where it couldn't be opened or read at all.
+ */
 function openIndex(path: string): PackIndex | undefined {
 	let fd: number | undefined;
 	try {
-		if (!lstatSync(path).isFile()) return undefined;
+		if (!seenAt(path)?.isFile()) return undefined;
 		// An index left without its pack, as a repack that stopped leaves
 		// one, lists names the repository can't write again.
-		if (!lstatSync(path.replace(/\.idx$/, ".pack")).isFile()) return undefined;
+		if (!seenAt(path.replace(/\.idx$/, ".pack"))?.isFile()) return undefined;
 		fd = openSync(path, READ);
 		const head = Buffer.alloc(NAMES_AT);
 		if (readSync(fd, head, 0, NAMES_AT, 0) !== NAMES_AT) return undefined;
@@ -172,9 +211,6 @@ function openIndex(path: string): PackIndex | undefined {
 		const index = { fd, upTo };
 		fd = undefined;
 		return index;
-	} catch {
-		// An index that can't be opened or read holds nothing we can show.
-		return undefined;
 	} finally {
 		if (fd !== undefined) closeSync(fd);
 	}
@@ -221,45 +257,66 @@ function loose(folder: string, name: Buffer): boolean {
 
 /**
  * The objects of the repository the `.git` file kept at `gitWas`
- * names, or nothing where no folder of objects stands to read or the
- * repository says it names them by anything but SHA-1.
+ * names. Nothing where no folder of objects stands there, or the
+ * repository says it names them by anything but SHA-1: its dates are
+ * then all a tree has. Where one stands and couldn't be read, by a
+ * disk's error, a folder closed to this account or more pack indexes
+ * than `mostIndexes`, that is said, and is no leave to go by dates.
  */
-export function heldBlobsOf(gitWas: string): HeldBlobs | undefined {
+export function heldBlobsOf(
+	gitWas: string,
+	mostIndexes: number = SWEEP_NUMBERS.packIndexesRead,
+): HeldBlobs | Unread | undefined {
 	const gitDir = namedGitDir(gitWas);
 	if (gitDir === undefined) return undefined;
-	const shared = sharedGitDir(gitDir);
-	if (
-		/^\s*objectformat\s*=\s*(?!sha1\b)/im.test(
-			settings(join(shared, "config")) ?? "",
-		)
-	) {
-		return undefined;
-	}
-	const folders = objectFolders(shared);
-	if (folders.length === 0) return undefined;
 	const indexes: PackIndex[] = [];
-	for (const folder of folders) {
-		let names: string[];
-		try {
-			names = readdirSync(join(folder, "pack"));
-		} catch {
-			// A repository with no pack yet keeps every object loose.
-			continue;
+	const close = () => {
+		for (const index of indexes.splice(0)) closeSync(index.fd);
+	};
+	let folders: string[];
+	try {
+		const shared = sharedGitDir(gitDir);
+		if (
+			/^\s*objectformat\s*=\s*(?!sha1\b)/im.test(
+				settings(join(shared, "config")) ?? "",
+			)
+		) {
+			return undefined;
 		}
-		for (const name of names) {
-			if (!name.endsWith(".idx")) continue;
-			const index = openIndex(join(folder, "pack", name));
-			if (index !== undefined) indexes.push(index);
+		folders = objectFolders(shared);
+		if (folders.length === 0) return undefined;
+		for (const folder of folders) {
+			let names: string[];
+			try {
+				names = readdirSync(join(folder, "pack"));
+			} catch (error) {
+				// A repository with no pack yet keeps every object loose.
+				if (nothingThere(error)) continue;
+				throw error;
+			}
+			for (const name of names) {
+				if (!name.endsWith(".idx")) continue;
+				if (indexes.length === mostIndexes) {
+					throw new Error(
+						`it holds more pack indexes than a take reads, ${mostIndexes}`,
+					);
+				}
+				const index = openIndex(join(folder, "pack", name));
+				if (index !== undefined) indexes.push(index);
+			}
 		}
+	} catch (error) {
+		close();
+		return {
+			unread: oneLine(error instanceof Error ? error.message : String(error)),
+		};
 	}
 	return {
 		holds: (name) =>
 			name.length === NAME_BYTES &&
 			(folders.some((folder) => loose(folder, name)) ||
 				indexes.some((index) => listed(index, name))),
-		close: () => {
-			for (const index of indexes.splice(0)) closeSync(index.fd);
-		},
+		close,
 	};
 }
 

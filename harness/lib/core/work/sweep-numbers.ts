@@ -51,11 +51,25 @@ export const SWEEP_NUMBERS = {
 	 */
 	hashedFileMb: 100,
 	/**
-	 * How many trees set aside one sweep takes back, so the trees that
-	 * stood before the rule did go over several runs, and no run is held
-	 * past its unit's hours by them. The line says how many it left.
+	 * How many trees set aside one sweep reads whole to take back,
+	 * whether or not each goes: the trees that stood before the rule did
+	 * go over several runs, and one that stays is read no oftener than
+	 * its turn comes round. The line says how many it left.
 	 */
 	setAsideTakes: 3,
+	/**
+	 * How many minutes one sweep spends taking trees set aside before it
+	 * begins no other and gives up one it is hashing or moving out of,
+	 * which a later run takes up. Twelve times as long, a mark left by a
+	 * take that died stops holding the next off.
+	 */
+	setAsideTakeMinutes: 5,
+	/**
+	 * How many pack indexes of one repository a take holds open to ask
+	 * for blobs: a repository with more is one it couldn't read, and its
+	 * tree stays, since a host has few files it may hold open at once.
+	 */
+	packIndexesRead: 64,
 	/**
 	 * How many of the files moved out of one tree set aside a sweep's
 	 * line names by path; past them it counts the rest, beside the folder
@@ -63,11 +77,11 @@ export const SWEEP_NUMBERS = {
 	 */
 	keptOutPathsSaid: 20,
 	/**
-	 * How many entries of one folder a sweep walks to count it: a tree
-	 * set aside, the folder of what was moved out of them, a folder the
-	 * harness never wrote. Past them its line says the folder holds more,
-	 * so a tree laid there by hand, or one that never goes, can't make
-	 * every sweep slow.
+	 * How many entries a sweep walks for each count its line carries:
+	 * the trees set aside, taken together, and the folders the harness
+	 * never wrote, taken together. Past them the line says they hold
+	 * more, so trees that never go, or one laid there by hand, can't make
+	 * every sweep slow or hold its line back.
 	 */
 	countedEntries: 20_000,
 } as const;

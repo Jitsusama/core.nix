@@ -120,8 +120,9 @@ function written(name: string): boolean {
 
 /**
  * The folders in `dirs`, the work state folder and the folder the
- * trees lie in, that are on no row of {@link WORK_NAMES}, each counted
- * to `most` entries and no further. A link is no folder of its own,
+ * trees lie in, that are on no row of {@link WORK_NAMES}, counted to
+ * `most` entries between them and no further: one reached with none
+ * left is named and says it holds more. A link is no folder of its own,
  * and a file is nobody's tree, so neither is named; a folder given
  * twice, or by two roads, is read once.
  */
@@ -131,6 +132,7 @@ export async function unknownFolders(
 ): Promise<UnknownFolder[]> {
 	const found: UnknownFolder[] = [];
 	const read = new Set<string>();
+	let left = most;
 	for (const dir of dirs) {
 		const real = resolvedPath(dir);
 		if (read.has(real)) continue;
@@ -147,7 +149,8 @@ export async function unknownFolders(
 			continue;
 		}
 		for (const name of names.sort()) {
-			const counted = await measured(join(dir, name), most);
+			const counted = await measured(join(dir, name), left);
+			left = Math.max(0, left - counted.files);
 			found.push({
 				name,
 				files: counted.files,

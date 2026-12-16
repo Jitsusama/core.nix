@@ -48,6 +48,7 @@ async function benchHere(files?: Record<string, string>): Promise<Bench> {
 function blobsOf(tree: string): HeldBlobs {
 	const blobs = heldBlobsOf(join(tree, ".git"));
 	if (blobs === undefined) throw new Error("no objects were found to read");
+	if ("unread" in blobs) throw new Error(blobs.unread);
 	opened.push(blobs);
 	return blobs;
 }
@@ -184,6 +185,31 @@ it("finds a blob the repository keeps in a pack", async () => {
 	writeFileSync(join(tree, "README.md"), "changed since\n");
 	expect(heldBy(blobs, join(tree, "README.md"))).toBe("not held");
 });
+
+it("says a repository with more pack indexes than it reads couldn't be read, and not that it is gone", async () => {
+	const at = await benchHere();
+	const tree = await cutTree(at, "snapshot-a");
+	await git(at.repo, "repack", "-a", "-d", "-q");
+
+	expect(heldBlobsOf(join(tree, ".git"), 0)).toEqual({
+		unread: "it holds more pack indexes than a take reads, 0",
+	});
+});
+
+// Root reads what nobody may, so the case can't be laid for it.
+it.skipIf(process.getuid?.() === 0)(
+	"says a repository whose objects are closed to it couldn't be read",
+	async () => {
+		const at = await benchHere();
+		const tree = await cutTree(at, "snapshot-a");
+		chmodSync(objects(at), 0o000);
+
+		const blobs = heldBlobsOf(join(tree, ".git"));
+		chmodSync(objects(at), 0o755);
+
+		expect(blobs).toMatchObject({ unread: expect.stringMatching(/EACCES/) });
+	},
+);
 
 it("finds each of a pack's many blobs, and none it lacks", async () => {
 	// Enough that many names share a first byte, so each is found by

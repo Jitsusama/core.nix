@@ -24,16 +24,26 @@
  * is told to leave writable whole was not settled here.
  */
 
-import { lstatSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
+import {
+	lstatSync,
+	mkdirSync,
+	renameSync,
+	unlinkSync,
+	writeFileSync,
+} from "node:fs";
 import { dirname, join } from "node:path";
 import { pathInTree, readPlain } from "../plain-file.ts";
 import { oneLine, plainWords } from "../stranded.ts";
 import { GIT_WAS } from "./checkout-read.ts";
+import { bytesOf } from "./folders.ts";
 
-/** How a move out of one tree ended: what went, and what stopped it. */
+/**
+ * How a move out of one tree ended: what went, the room it took on
+ * the disk, and what stopped it.
+ */
 export type MovedOut =
-	| { moved: string[] }
-	| { moved: string[]; stuck: string; why: string };
+	| { moved: string[]; bytes: number }
+	| { moved: string[]; bytes: number; stuck: string; why: string };
 
 /** How many files are moved before the thread is given up once. */
 const MOVES_A_TURN = 256;
@@ -54,7 +64,7 @@ export function messageOf(error: unknown): string {
 }
 
 /** The code a failed call on the file system gave, or nothing. */
-function codeOf(error: unknown): unknown {
+export function codeOf(error: unknown): unknown {
 	return error instanceof Error && "code" in error ? error.code : undefined;
 }
 
@@ -62,7 +72,7 @@ function codeOf(error: unknown): unknown {
  * The folder at `path` as one of its own, made where nothing stands
  * there. Throws where anything else does: a link is never followed.
  */
-function ownFolderAt(path: string): void {
+export function ownFolderAt(path: string): void {
 	try {
 		mkdirSync(path);
 	} catch (error) {
@@ -95,14 +105,17 @@ function placeIn(out: string, path: string): string {
  * go and says which and why; nothing that stood under `out` before is
  * replaced. The thread is given up every few hundred files: a tree
  * whose checkout was slow moves out most of what it holds, and a
- * host's own sweep runs on the thread its sessions share.
+ * host's own sweep runs on the thread its sessions share. `until` is
+ * asked each time it is, and what it answers stops the move there.
  */
 export async function moveOut(
 	tree: string,
 	paths: readonly string[],
 	out: string,
+	until?: () => string | undefined,
 ): Promise<MovedOut> {
 	const moved: string[] = [];
+	let bytes = 0;
 	let at = GIT_WAS;
 	try {
 		// The folder beside the trees set aside, then the kept-out folder
@@ -114,11 +127,14 @@ export async function moveOut(
 		ownFolderAt(out);
 		const was = readPlain(join(tree, GIT_WAS));
 		if (was === undefined) throw new Error("it is no plain file by now");
-		try {
-			writeFileSync(join(out, GIT_WAS), was, { flag: "wx" });
-		} catch (error) {
-			// Made by the run that began this move: once is enough.
-			if (codeOf(error) !== "EEXIST") throw error;
+		const copy = join(out, GIT_WAS);
+		// One left short, as by a disk that filled under the run that
+		// began this move, is written again; a whole one is made once.
+		if (readPlain(copy) !== was) {
+			if (lstatSync(copy, { throwIfNoEntry: false }) !== undefined) {
+				unlinkSync(copy);
+			}
+			writeFileSync(copy, was, { flag: "wx" });
 		}
 		for (const path of paths) {
 			at = path;
@@ -130,14 +146,21 @@ export async function moveOut(
 			if (lstatSync(to, { throwIfNoEntry: false }) !== undefined) {
 				throw new Error(`something already stands at ${to}`);
 			}
+			const room = bytesOf(lstatSync(from));
 			renameSync(from, to);
 			moved.push(path);
-			if (moved.length % MOVES_A_TURN === 0) {
+			bytes += room;
+			if (moved.length % MOVES_A_TURN === 0 && moved.length < paths.length) {
 				await new Promise((next) => setImmediate(next));
+				const stopped = until?.();
+				if (stopped !== undefined) {
+					at = paths[moved.length] ?? path;
+					throw new Error(`the run stopped for ${stopped}`);
+				}
 			}
 		}
 	} catch (error) {
-		return { moved, stuck: oneLine(at), why: messageOf(error) };
+		return { moved, bytes, stuck: oneLine(at), why: messageOf(error) };
 	}
-	return { moved };
+	return { moved, bytes };
 }

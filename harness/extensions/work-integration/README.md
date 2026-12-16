@@ -518,17 +518,18 @@ runs git in a tree set aside, nor should a person: a command in
 the sandbox may have written the settings and hooks git, or a
 repository inside it, would run.
 
-Every sweep that has its turn counts the trees set aside, in its
-own line, under `setAside`: how many `folders`, their `files` and
-their `mb`, each tree counted to 20,000 entries and marked `more`
-past them, and the `days` one stands. A sweep that paces its
-removals, which is the one that runs outside every host and, where
-none starts, a host's own, also takes one back once nothing has
-been written in it for those days and nothing works in it, by a
-read that runs no git (`lib/core/work/set-aside/`). It takes last of all, after its line
-is written and its holders are told, and says what it took in a
-line of its own after that one, written only where a tree stands,
-so a long take holds no sweep's line back. A cut
+Every sweep that has its turn and keeps it counts the trees set
+aside, in its own line, under `setAside`: how many `folders`, and
+their `files` and `mb` to 20,000 entries between them, marked
+`more` past those, and the `days` one stands. A sweep that paces
+its removals, which is the one that runs outside every host and,
+where none starts, a host's own, also takes one back once nothing
+has been written in it for those days and nothing works in it, by
+a read that runs no git (`lib/core/work/set-aside/`). It takes
+last of all, after its line is written and its holders are told,
+and says what it took in a line of its own after that one, written
+only where a tree stands, so a long take holds no sweep's line
+back. A cut
 writes a tree's `.git` first, and that file, kept as `.git-was`,
 dates the checkout. A file is the checkout's only where both hold:
 it was written from that date to two minutes on, and, where the
@@ -543,28 +544,44 @@ after its minutes, though committed, and one the repository
 doesn't hold. The line names the first twenty by path and counts
 the rest (`took`, with `keptOut`). The tree is then looked at once
 more, and goes only where nothing began to work in it and no file
-changed since the read. So nothing a checkout didn't write is
-removed, and the line says what stands moved out (`keptOut`: its
-`folders`, `files`, `mb` and `oldestDays`); no sweep takes that. A
-tree that can't be read so stays whole, the line saying why
-(`kept`): one with no `.git-was` file, one that still holds a
-`.git`, one that is or holds a repository of its own, one
-something works in, and every one where the machine can't say. One
-run takes three trees and says how many it `left`.
+changed since the read. It is moved into `.going/` in that folder
+before it is removed, so a removal that stops is finished by the
+next run, and no tree's own name can pass for one half removed. So
+nothing a checkout didn't write is removed, and the line says what
+stands moved out (`keptOut`: its `folders`, its `files` and `mb`
+by the record each take writes beside the folder it filled, and
+`oldestDays`); no sweep takes that. A tree that can't be read so
+stays whole, the line saying why (`kept`, its first twenty, and
+`keptMore`): one with no `.git-was` file, one that still holds a
+`.git`, one that is or holds a repository of its own, one whose
+repository stands and couldn't be read, one something works in,
+and every one where the machine can't say.
+
+One run reads three trees whole, whether or not each goes, and
+says how many it `left`; which it begins with turns with the hour,
+so a tree that always stays holds no other back. It begins no tree
+after five minutes, and gives up one it is hashing or moving out
+of when those pass or it is told to stand down; a later run takes
+that up. One sweep takes at a time: `.taking/` in the kept-out
+folder marks a take, and a run that finds it says so and takes
+nothing, unless the mark is an hour old, left by a take that died.
 
 Known wrong: where no repository can be read, the dates alone
 decide (`unproven`), so a file written or changed in such a tree's
 first two minutes goes with it; and a checkout that took longer
 than two minutes has its later files moved out though they are its
-own, so a tree of World's size is mostly moved, not removed.
+own, so a tree of World's size is mostly moved, not removed. A
+tree too large to read inside a run's five minutes is read again
+each time its turn comes, and stays.
 
 The same line names, under `unknownFolders`, each folder in the
 work state folder, or beside the trees where a room keeps them
 apart, that the harness never wrote, with its `files` and `mb`,
 and takes nothing of it: on 26 November a session moved a tree of
 6,122 MiB into a folder of its own naming there, and no sweep said
-so for twenty days. Each is walked to 20,000 entries and no
-further, and past them is marked `more`. The names the harness
+so for twenty days. They are walked to 20,000 entries between
+them and no further, and one not counted whole is marked `more`.
+The names the harness
 does write there are the rows of `lib/core/work/work-names.ts`,
 and a writer that makes a new folder adds its row.
 
@@ -681,9 +698,11 @@ The numbers these newer rules go by are rows of one table
 | `setAsideDays`          | 7      | Days a tree set aside stands, from its newest write    |
 | `checkoutMinutes`       | 2      | Minutes from its start a checkout's file is written in |
 | `hashedFileMb`          | 100    | MiB of one file hashed; a longer one is moved out      |
-| `setAsideTakes`         | 3      | Trees set aside one sweep takes back                   |
+| `setAsideTakes`         | 3      | Trees set aside one sweep reads whole to take back     |
+| `setAsideTakeMinutes`   | 5      | Minutes one sweep spends taking trees set aside        |
+| `packIndexesRead`       | 64     | Pack indexes of one repository a take holds open       |
 | `keptOutPathsSaid`      | 20     | Paths moved out of one tree that a line names          |
-| `countedEntries`        | 20,000 | Entries walked to count one folder                     |
+| `countedEntries`        | 20,000 | Entries walked for each count a sweep's line carries   |
 
 A tree whose sessions all read as ended here is still kept where the
 machine's node says one of them stands: it runs, is parked, or was
