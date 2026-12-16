@@ -494,6 +494,13 @@
 # block edits nothing here, and folds what it repeats in its next; one
 # that would pass it says so to the figure's reviewer. Its day is 18
 # December too, when the figure comes back to the count.
+# On 16 December repeated lines are held 300 above the 37815 counted
+# at 369975dfc92a, at 38115, by the figure's reviewer: main had seven
+# lines of room, and a change nine repeated lines over main at its gate
+# was refused at the merge for two lines, other merges having taken the
+# room meanwhile. The count is still read at each merge, so a change
+# that repeats lines by the hundred is still refused. Its day stays 18
+# December, when the figure comes back to the count.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -508,7 +515,7 @@
 # it would misread.
 {
   held = {
-    duplicated-lines = 37822;
+    duplicated-lines = 38115;
     suppressions = 671;
     vm-test-lines = 51414;
   };
