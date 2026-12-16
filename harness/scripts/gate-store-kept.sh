@@ -111,10 +111,10 @@ gate_store_among() { grep -qxF -- "$1" <<< "$2"; }
 # gate_store_drops GATE: takes from the store each commit no gate has
 # named in GATE_STORE_KEPT_DAYS, but for those this run named itself,
 # saying as GATE how many the store names and how many go before any
-# goes. A commit held from before any was named is dated by
-# its ref's own file, or by the file git packed its ref into, which was
-# written no earlier than the ref was. It ends 1 where something
-# couldn't be read or taken, and then nothing more is.
+# goes. A commit held from before any was named is dated by its ref's
+# own file, or by the file git packed its ref into, which was written
+# no earlier than the ref was. It ends 1 where something couldn't be
+# read or taken, and then nothing more is.
 gate_store_drops() {
   local gate=$1 names mine old id from said total=0 going=() days=$GATE_STORE_KEPT_DAYS
   names=$(gate_store_names) || return 1
