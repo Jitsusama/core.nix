@@ -1045,11 +1045,11 @@ enum Action {
     /// of the machine that runs it prints them, unchanged: the one this
     /// machine's node was started with, or the one of another machine,
     /// asked over the link that reaches it. Where an answer ends short,
-    /// what follows its last line break is not printed. The person's
-    /// own login is answered, and a session held on this machine for a
-    /// session it started. It ends 75 where the node ended its answer
-    /// at a bound of its own, saying the entry it ended after: ask
-    /// again with --after and that entry for what follows.
+    /// what follows its last line break is not printed. The person's own login
+    /// is answered, and a session of this machine: any session's its node keeps,
+    /// or only those it started where it is strictly fenced. It ends 75 where the
+    /// node ended its answer at a bound of its own, saying the entry it ended
+    /// after: ask again with --after and that entry for what follows.
     ///
     /// With --last it prints only that many of the last entries,
     /// and with --before only those written before an entry: a long
@@ -4616,10 +4616,8 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
 /// `recent` it already holds, until the node goes.
 fn watch(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
     let mut client = Client::connect(socket)?;
-    print_line(&client.ask(&Request::Watch {
-        groups: Some(groups),
-        recent,
-    })?)?;
+    let watch = mycelium::wire::Watch::of(Some(groups), recent);
+    print_line(&client.ask(&Request::Watch(watch))?)?;
     while let Some(event) = client.next_event()? {
         print_line(&event)?;
     }

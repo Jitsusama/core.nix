@@ -6,3 +6,8 @@ What `../would.rs` keeps in a file of its own:
   or start by the verdict it holds: when each is said, what begins
   the count again, how a line says it and how a kept line reads it
   back.
+- `tests/abreast.rs`: the cases of which machines a watch says may
+  go at once with the one it names: those that stood among the
+  ones a reading said could go together in every line the verdict
+  was held over, in the order the last line says them, and none
+  beside a start or where one alone may go.

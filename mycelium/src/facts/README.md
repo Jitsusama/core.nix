@@ -19,9 +19,10 @@ What `../facts.rs` keeps apart from itself for its length:
 - `built_from.rs`: the commit a machine's system was built from and
   since when, as the system's two files say them, the same of the
   harness its sessions start under, as the build its profile names
-  says it, and how another machine's node reads either. The look a
-  node makes as it starts at a link it was told is in the folder
-  beside it (`built_from/README.md`).
+  says it, and how another machine's node reads either. A measure's
+  reading of the harness's link is held to a second, as a work
+  disk's is. The look a node makes as it starts at a link it was
+  told is in the folder beside it (`built_from/README.md`).
 - `declares.rs`: what a machine declares of itself, as another
   machine's node reads it off the machine's record, and which such
   word is passed on to no reader.

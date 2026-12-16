@@ -34,13 +34,21 @@ use crate::time;
 /// last on latest before it, as a console leaves Wi-Fi as it docks.
 /// So the rows are taken last on first, those with no time last, and a
 /// console off is said by its address last on latest, with that time,
-/// and listed last on first.
+/// and listed last on first. A row of a console already taken, on or
+/// off, by its id or the address its id names (`Offline::is`), is that
+/// console listed again, so it goes: every reader of the record then
+/// says a console once, on or away, as Home does.
 pub(super) fn folded(devices: &mut [Device], mut off: Vec<(Offline, bool)>) -> Vec<Offline> {
     off.sort_by_key(|(off, _)| Reverse(off.since));
     let mut docked: Vec<usize> = Vec::new();
     let mut kept: Vec<Off> = Vec::new();
     for (off, wired) in off {
-        if devices.iter().any(|device| device.id == off.id) {
+        let taken = devices
+            .iter()
+            .map(|device| (&device.id, &device.macs))
+            .chain(kept.iter().map(|each| (&each.off.id, &each.off.macs)))
+            .any(|(id, macs)| off.is(id, macs));
+        if taken {
             continue;
         }
         let on = devices

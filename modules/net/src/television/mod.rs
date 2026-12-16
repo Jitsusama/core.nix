@@ -737,6 +737,27 @@ fn unanswered(device: &Device, why: &str) -> Failure {
         .try_this(format!("home devices {} wake", word_for(device)))
 }
 
+/// Why a TV wasn't acted on, or its apps not listed, where what answers
+/// at its address isn't it: `what` it answered where a TV gives its page,
+/// or none where its page doesn't give the hardware address eero lists
+/// the TV by.
+fn stranger(device: &Device, what: Option<String>) -> Failure {
+    let name = &device.name;
+    Failure::new(
+        Exit::Unavailable,
+        format!("what answers at {name}'s address isn't it"),
+    )
+    .because(what.map_or_else(
+        || {
+            "it doesn't give the hardware address eero lists the TV by, so it may be another \
+             box given that address; a TV on a cable gives only its Wi-Fi one"
+                .to_owned()
+        },
+        |what| format!("{what} where a TV gives its page, so it may be another box"),
+    ))
+    .try_this(format!("home devices {}", word_for(device)))
+}
+
 /// The answer as JSON when asked for, and otherwise the line.
 fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
     let written = if context.format().is_json() {
