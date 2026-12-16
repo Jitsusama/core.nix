@@ -284,6 +284,11 @@ describe("a checkout packed inside its session's fence, as its carry takes the p
 			"starts with a dash",
 		],
 		[
+			"an origin that names a command for git to run",
+			{ origin: "ext::sh -c id" },
+			"names a program for git to start",
+		],
+		[
 			"a branch git would read as a flag",
 			{ branch: "-D" },
 			"starts with a dash",
