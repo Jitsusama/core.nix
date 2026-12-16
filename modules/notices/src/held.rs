@@ -116,7 +116,9 @@ impl Holding {
     /// already is said again in place: its words, actions and hints are
     /// the new ones, and its place, its judging and whether it's read stay,
     /// as the specification's `replaces_id` means, but for its kind, which
-    /// is what its new words say it is; one held and kept isn't
+    /// is what its new words say it is, and whether it knocks when next
+    /// raised, which the caller says, as it was for any but a meeting's
+    /// (daemon.rs's `notify`); one held and kept isn't
     /// made to pass by it. One held back and
     /// transient is closed at once and never kept, as its sender asked it
     /// pass, and that's answered so its sender is told. Every other is kept
@@ -136,6 +138,7 @@ impl Holding {
             open.category = notice.category;
             open.hints = notice.hints;
             open.notice_kind = notice.notice_kind;
+            open.chimes = notice.chimes;
             open.expire = notice.expire;
             // One held from the screen and kept stays kept: said again to
             // pass, it would drop from every list while still open, and a

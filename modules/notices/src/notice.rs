@@ -128,7 +128,8 @@ pub struct Notice {
     /// Whether it waits to be seen.
     pub missed: bool,
     /// Whether the shell sounds it as it's shown: one to Joel himself from
-    /// a chat program the machine says who he is in (judged.rs).
+    /// a chat program the machine says who he is in, or the calendar's
+    /// telling that a meeting he's in with others has begun (judged.rs).
     pub chimes: bool,
     /// Whether it's a reply in a thread Joel follows, from a chat program
     /// the machine says who he is in, that its card would show: his to

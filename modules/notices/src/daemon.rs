@@ -244,14 +244,19 @@ impl State {
         if let Some((open, _, _, _)) = folding {
             self.close(open, Closed::Folded, now);
         }
+        let quiet = self.sharing || kept_quiet(&self.quiet, now);
         if replacing {
             notice.notice_kind = self.judge.kind(&notice);
-            let was = self.holding.get(id).map(|was| was.picture.clone());
+            let was = self.holding.get(id);
+            // Whether it knocks stays with the rest of its judging, but
+            // for a meeting's, which knocks as it's raised at its start.
+            let chimed = was.is_some_and(|was| was.chimes);
+            notice.chimes = self.judge.knocks(&notice, quiet).unwrap_or(chimed);
+            let was = was.map(|was| was.picture.clone());
             if let Some(was) = was.filter(|was| *was != notice.picture) {
                 picture::forget(&was, &self.pictures);
             }
         } else {
-            let quiet = self.sharing || kept_quiet(&self.quiet, now);
             self.judge.judge(&mut notice, quiet);
             let took = folding.and_then(|(_, _, _, kind)| kind);
             notice.notice_kind = notice.notice_kind.max(took);
@@ -820,6 +825,47 @@ mod tests {
         };
         state.notify(charging, 30);
         assert_eq!(kind(&state, id), Some(Kind::NoReaction), "it stayed");
+    }
+
+    #[test]
+    fn a_meetings_reminder_still_open_knocks_once_said_again_as_it_starts() {
+        let mut state = state("starts");
+        let judge = Judge::read("{}", r#"{"meetings": ["calendar"]}"#).expect("they read");
+        let addressed = r#"{"slack": {"names": ["ada"]}}"#;
+        state.judge = judge.addressing(addressed).expect("it reads");
+        let meeting = |words: &str, begun: bool, replaces: u32| {
+            let told = Sent {
+                app: "Calendar".into(),
+                replaces,
+                ..sent(words, &[])
+            };
+            let told = with_hint(told, "x-meeting-others", json!(true));
+            with_hint(told, "x-meeting-begun", json!(begun))
+        };
+        let id = state.notify(meeting("Standup in 10 min", false, 0), 10);
+        let knocks = |state: &State, id: u32| state.holding.get(id).expect("held").chimes;
+        assert!(!knocks(&state, id), "a reminder knocked");
+        state.notify(meeting("Standup now", true, id), 20);
+        assert!(knocks(&state, id), "its start, said in place, was silent");
+        // The next meeting's reminder, said over the same card, is silent.
+        state.notify(meeting("Retro in 10 min", false, id), 30);
+        assert!(!knocks(&state, id), "the next one's reminder knocked");
+        // And its start is silent while notices are held.
+        state.sharing = true;
+        state.notify(meeting("Retro now", true, id), 40);
+        assert!(!knocks(&state, id), "it knocked through Quiet");
+        state.sharing = false;
+        // Any other sender's said again in place knocks as it was judged.
+        let slack = |body: &str, replaces: u32| Sent {
+            app: "Slack".into(),
+            body: body.into(),
+            replaces,
+            ..sent("[work] in #random", &[])
+        };
+        let named = state.notify(slack("Grace: @ada lunch?", 0), 50);
+        assert!(knocks(&state, named), "a mention was silent");
+        state.notify(slack("Grace: lunch?", named), 60);
+        assert!(knocks(&state, named), "its judging moved with its words");
     }
 
     #[test]
