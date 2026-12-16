@@ -6,153 +6,23 @@ import {
 	type LiveCell,
 	STANDINGS,
 } from "../../scripts/idle-cells.ts";
-import { LogCount, type LogDay } from "../../scripts/idle-cells-log.ts";
+import type { LogDay } from "../../scripts/idle-cells-log.ts";
 import { idleSection } from "../../scripts/measure.ts";
+import {
+	call,
+	counted,
+	DAY,
+	delivered,
+	HOUR_MS,
+	JOB,
+	mesh,
+	NOW,
+	on,
+	parkWoke,
+	said,
+} from "./idle-cells-lines.ts";
 
-const DAY = "2026-11-12";
-/** Noon on the day after, so the whole day is counted. */
-const NOW = Date.parse("2026-11-13T12:00:00.000Z");
-const HOUR_MS = 3_600_000;
 const GIB = 2 ** 30;
-
-let sequence = 0;
-
-/** `HH:MM:SS` on the counted day, as an ISO time. */
-function on(clock: string, day = DAY): string {
-	return `${day}T${clock}.000Z`;
-}
-
-/** A model call that ended at `clock`, having taken a second. */
-function call(
-	clock: string,
-	opts: {
-		stop?: string;
-		read?: number;
-		write?: number;
-		cost?: number;
-		tools?: readonly { name: string; command?: string; action?: string }[];
-		id?: string;
-		day?: string;
-	} = {},
-): string {
-	sequence += 1;
-	const ended = Date.parse(on(clock, opts.day));
-	const tools = opts.tools ?? [];
-	const write = opts.write ?? 0;
-	return JSON.stringify({
-		type: "message",
-		id: opts.id ?? `a${sequence}`,
-		timestamp: new Date(ended).toISOString(),
-		message: {
-			role: "assistant",
-			content: tools.map((tool) => ({
-				type: "toolCall",
-				name: tool.name,
-				arguments: {
-					...(tool.command === undefined ? {} : { command: tool.command }),
-					...(tool.action === undefined ? {} : { action: tool.action }),
-				},
-			})),
-			usage: {
-				input: 2,
-				cacheRead: opts.read ?? 100_000,
-				cacheWrite: write,
-				cost: { total: opts.cost ?? 0.1, cacheWrite: write / 100_000 },
-			},
-			stopReason: opts.stop ?? (tools.length > 0 ? "toolUse" : "stop"),
-			timestamp: ended - 1000,
-		},
-	});
-}
-
-/** A user message at `clock`. */
-function said(clock: string, text: string): string {
-	return JSON.stringify({
-		type: "message",
-		timestamp: on(clock),
-		message: { role: "user", content: [{ type: "text", text }] },
-	});
-}
-
-const JOB =
-	"[Automated message, no human input: background work is reporting.]\n\n[j1] sleep 270";
-
-/** A mesh message put in the conversation at `clock`. */
-function mesh(clock: string, head: string): string {
-	return JSON.stringify({
-		type: "custom_message",
-		customType: "mesh",
-		content: `Mesh message [0a1b2c3d] ${head}:\n\nwords`,
-		timestamp: on(clock),
-	});
-}
-
-/**
- * A delivery as the mesh writes it in a log, copied from one of
- * 16 December with its words cut: every message that waited, each with
- * its intent, whom it went to and what it answers, and whether the
- * delivery began a turn. Each says it was sent at `sent`, or half a
- * second before it reached the log.
- */
-function delivered(
-	clock: string,
-	messages: readonly { intent: string; to: readonly string[]; re?: string }[],
-	turn = true,
-	sent?: string,
-): string {
-	const at = Date.parse(on(clock));
-	const stamped = sent === undefined ? at - 500 : Date.parse(on(sent));
-	return JSON.stringify({
-		type: "custom_message",
-		customType: "mesh",
-		content: messages
-			.map(
-				(one) =>
-					`Mesh message [f937e8c3] (${one.intent}) from HARBOR to ${one.to.join(", ")} at 2026-11-11 22:10:\n\nwords`,
-			)
-			.join("\n\n"),
-		display: true,
-		details: {
-			messages: messages.map((one) => ({
-				v: 1,
-				id: "1797402735894-HARBOR-1-f937e8c3",
-				at: new Date(stamped).toISOString(),
-				from: "HARBOR",
-				to: one.to,
-				intent: one.intent,
-				text: "words",
-				pid: 4153135,
-				...(one.re === undefined ? {} : { re: one.re }),
-			})),
-			glanced: [],
-			at,
-			turn,
-			why: ["answering this peer's question"],
-			forThisPeer: true,
-		},
-		id: "0ad05b70",
-		parentId: "675cbf17",
-		timestamp: on(clock),
-	});
-}
-
-/** What a session says as it starts again after a park of `restedMs`. */
-function parkWoke(clock: string, restedMs: number): string {
-	return JSON.stringify({
-		type: "custom_message",
-		customType: "park-woke",
-		content: "This session was parked",
-		details: { restedMs, wokeAt: on(clock) },
-		timestamp: on(clock),
-	});
-}
-
-/** Count `lines` as one log's day. */
-function counted(lines: readonly string[], seen?: Set<string>): LogDay {
-	const count = new LogCount(DAY, seen);
-	for (const line of lines) count.feed(line);
-	return count.done(NOW);
-}
 
 describe("what a log says of a day's rests and wakes", () => {
 	it("reads a call after a run ended as a wake, with how long it rested", () => {
