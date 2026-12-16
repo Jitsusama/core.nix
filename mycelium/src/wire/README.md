@@ -12,6 +12,8 @@ What `../wire.rs` keeps apart from itself for its length:
   it, and how those words are read.
 - `bid.rs`: what the person bids on a change, as a surface asks the
   node to keep it.
+- `business.rs`: what a node has on the machines it links itself,
+  as it answers an ask for its business.
 - `entries.rs`: what is asked of a session's entries and of a recall,
   for this machine and for the machine at a link's other end, and
   what a node says of the entries as its reader says them.
