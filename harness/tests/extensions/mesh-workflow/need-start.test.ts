@@ -20,6 +20,7 @@ import { needRead } from "../../../extensions/mesh-workflow/tools/need.ts";
 import {
 	type NeedStartAsked,
 	type NeedStarted,
+	type NeedStarting,
 	START_GRANTS_NOTHING,
 	startCellFor,
 	startSaid,
@@ -71,15 +72,15 @@ const keptLines = (): Record<string, unknown>[] =>
 		.split("\n")
 		.map((line) => JSON.parse(line));
 
+/** A start asked for the fonts' need from the reef, of `node`. */
+const startFonts = (node: { run: NeedStarting["run"] }): Promise<NeedStarted> =>
+	startCellFor(fonts(), { dir, cwd: "/work/reef", run: node.run });
+
 describe("starting a cell for a need", () => {
 	it("asks the node to sprout it as a worker's session does, naming no cell, with the need's words as its seed", async () => {
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({
 			went: "started",
@@ -172,11 +173,7 @@ describe("starting a cell for a need", () => {
 		});
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("begun");
 		expect(node.asked).toEqual([]);
@@ -214,11 +211,7 @@ describe("starting a cell for a need", () => {
 		mkdirSync(needStartsFile(dir, AT), { recursive: true });
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({
 			went: "unstarted",
@@ -240,11 +233,7 @@ describe("starting a cell for a need", () => {
 		}
 		const node = answering({ code: 0, stdout: SPROUTED, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came).toEqual({ went: "held", by: "asker" });
 		expect(node.asked).toEqual([]);
@@ -256,11 +245,7 @@ describe("starting a cell for a need", () => {
 		});
 		const node = answering({ code: 1, stdout: refused, stderr: "" });
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("unstarted");
 		const [, last] = keptLines();
@@ -276,11 +261,7 @@ describe("starting a cell for a need", () => {
 			timedOut: true,
 		});
 
-		const came = await startCellFor(fonts(), {
-			dir,
-			cwd: "/work/reef",
-			run: node.run,
-		});
+		const came = await startFonts(node);
 
 		expect(came.went).toBe("may-have");
 		expect(keptLines()[1]).toHaveProperty("mayHave");
@@ -347,7 +328,7 @@ describe("what a need's asker is told of its cell", () => {
 		expect(told.said).toContain("answers 8XK2PQ on the mesh once it stands");
 		expect(told.said).toContain("as data");
 		expect(told.said).toContain(
-			"It may spend at most $40, and is one of at most 8 cells an hour this peer's needs may start and 32 this machine's.",
+			"It may spend at most $40, and is one of at most 3 cells an hour this peer's needs may start and 12 this machine's.",
 		);
 		expect(told.said.slice(-START_GRANTS_NOTHING.length)).toBe(
 			START_GRANTS_NOTHING,
@@ -407,13 +388,13 @@ describe("what a need's asker is told of its cell", () => {
 	it("says which number held it back, and leaves the asker to ask on", () => {
 		expect(startSaid({ went: "held", by: "asker" }, "8XK2PQ", AT)).toEqual({
 			holds: false,
-			said: " No cell was started for it: this peer's needs have started 8 cells in the last hour, the most they may.",
+			said: " No cell was started for it: this peer's needs have started 3 cells in the last hour, the most they may.",
 		});
 		expect(startSaid({ went: "held", by: "machine" }, "8XK2PQ", AT).said).toBe(
-			" No cell was started for it: needs on this machine have started 32 cells in the last hour, the most they may.",
+			" No cell was started for it: needs on this machine have started 12 cells in the last hour, the most they may.",
 		);
 		expect(startSaid({ went: "held", by: "day" }, "8XK2PQ", AT).said).toBe(
-			" No cell was started for it: needs on this machine have started 96 cells in the last day, the most they may.",
+			" No cell was started for it: needs on this machine have started 36 cells in the last day, the most they may.",
 		);
 	});
 
@@ -584,7 +565,7 @@ describe("a need no live cell holds", () => {
 		const said = await answered(holding(lost({ words: [] }), start));
 
 		expect(said).toContain(
-			"so it is counted as lost and passed to nobody in its place. No cell was started for it: this peer's needs have started 8 cells in the last hour, the most they may. Say it in other words of the work, or name the peers it is for by address.",
+			"so it is counted as lost and passed to nobody in its place. No cell was started for it: this peer's needs have started 3 cells in the last hour, the most they may. Say it in other words of the work, or name the peers it is for by address.",
 		);
 	});
 
