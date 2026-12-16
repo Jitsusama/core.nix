@@ -95,6 +95,7 @@ builtins.toJSON (
   // lib.optionalAttrs (prefersIn != [ ]) { prefers_in = prefersIn; }
   // lib.optionalAttrs (fenced != { }) { fence = fenced; }
   // lib.optionalAttrs cfg.declares.piFencesItself { pi_fences_itself = true; }
+  // lib.optionalAttrs (cfg.declares.leavesBy != null) { leaves_by = cfg.declares.leavesBy; }
   # Both words as given, since the node resolves where the program leads
   # itself, at each proof; left out whole where the machine names none.
   // lib.optionalAttrs (cfg.provesSurfaces != null) {

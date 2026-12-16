@@ -37,7 +37,9 @@ in
       holds. The person's portal asks it for the record of a session
       whose log isn't on the portal's own machine. Null, the default,
       gives the node no reader, and it refuses each such ask, saying
-      so. No module of core sets it yet. A further realm's node is
+      so. No module of core sets it: pi offers its reader by a link,
+      `jitsusama.pi.recordReader`, for a machine to say here itself.
+      A further realm's node is
       given none either way, since the reader reads the home realm's
       logs.
       It needs a mycelium that knows the flag: where the source the
@@ -47,7 +49,9 @@ in
       and never a checkout: the node runs the reader outside any session's
       fence, so a reader in a folder a fenced command can write is one that
       command can rewrite and have the node run. The switch warns of each
-      word that names a path outside the store and /run/current-system.
+      word that names a path outside the store and /run/current-system,
+      but for one under /etc/profiles/per-user, where the system lays an
+      account's packages as links only root repoints.
       On Linux, where no switch restarts the node, it takes hold at the
       node's next start (systemctl --user restart mycelium).
     '';

@@ -293,6 +293,60 @@ fn a_waiting_folder_holding_only_its_note_counts_no_points() {
 }
 
 #[test]
+fn each_line_a_list_lets_name_what_builds_on_it_is_counted_by_its_place() {
+    // An entry a line, an entry with its day, and a folder's row, beside
+    // a note that holds none however it reads and a deeper file, no entry.
+    let [dated, holds, waits] = NAMES_HELD;
+    let by = "{\n  \"src/guarded.rs\" = {\n    by = \"2026-12-18\";\n    lines = 2;\n  };\n}\n";
+    let files = [
+        file(&format!("{waits}README.md"), "As \"a.ts\" = 9;\n"),
+        file(&format!("{waits}a.ts.nix"), "{ \"a.ts\" = 1; }\n"),
+        file(&format!("{dated}src+guarded.rs.nix"), by),
+        file(
+            &format!("{holds}modules+reef.nix"),
+            "# Its row.\n{ \"modules/reef\" = 135; }\n",
+        ),
+        file(&format!("{holds}old/kept.nix"), "{ \"b.ts\" = 7; }\n"),
+    ];
+    let health = measure(&paths(&files), &files);
+    assert_eq!(
+        health.named["names-held"],
+        [
+            "modules/reef: 135 lines",
+            "src/guarded.rs: 2 lines",
+            "a.ts: 1 lines"
+        ],
+        "a place a list holds was missed, misnamed or out of order"
+    );
+    assert!(
+        (health.figures["names-held"] - 138.0).abs() < f64::EPSILON,
+        "the figure didn't match the lines named: {health:?}"
+    );
+}
+
+#[test]
+fn lists_holding_only_their_notes_count_no_lines() {
+    // Every name gone, a figure of 0, not a repository keeping no list.
+    let files = [file(&format!("{}README.md", NAMES_HELD[0]), "Names.\n")];
+    let health = measure(&paths(&files), &files);
+    assert_eq!(
+        health.figures.get("names-held"),
+        Some(&0.0),
+        "lists every name left weren't counted as 0: {health:?}"
+    );
+}
+
+#[test]
+fn a_repository_keeping_no_list_of_names_has_no_figure_for_them() {
+    let files = [file("a.rs", "fn a() {}\n")];
+    let health = measure(&paths(&files), &files);
+    assert!(
+        !health.figures.contains_key("names-held"),
+        "lists nobody keeps were counted as empty: {health:?}"
+    );
+}
+
+#[test]
 fn a_repository_holding_no_daemons_to_the_convention_has_no_figure_for_it() {
     let files = [file("a.rs", "fn a() {}\n")];
     let health = measure(&paths(&files), &files);

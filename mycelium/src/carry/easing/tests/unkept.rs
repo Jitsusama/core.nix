@@ -90,9 +90,13 @@ async fn the_log_is_told_once_of_two_lines_a_folder_cant_keep_and_nothing_of_one
         [""; 0],
         "a line that is kept tells the log nothing"
     );
-    assert!(
-        folder.join("2026-11-16.jsonl").exists(),
-        "and stands in its day's file"
+    let day = now().to_zoned(jiff::tz::TimeZone::UTC).date();
+    let kept = fs::read_dir(&folder).expect("the folder a kept line makes");
+    let kept: Vec<_> = kept.map(|file| file.expect("a file").file_name()).collect();
+    assert_eq!(
+        kept,
+        [format!("{day}.jsonl").as_str()],
+        "and stands in one file there, named for the day the case's clock says"
     );
 
     // A file where the folder's parent would be, so none is made.

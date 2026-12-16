@@ -149,6 +149,6 @@ it("names Slack in the words a session reads before it loads the tool", async ()
 
 	expect(index).toMatch(/mesh_sense: .*a pull request \(PR\).* a Slack thread/);
 	expect(started.tools.get("mesh_send")?.promptSnippet).toMatch(
-		/mesh_sense sets up a receptor .* a pull request \(PR\) or Slack/,
+		/mesh_sense sets up a receptor .* a pull request \(PR\), Slack/,
 	);
 });

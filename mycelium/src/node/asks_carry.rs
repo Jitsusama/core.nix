@@ -24,6 +24,8 @@ use crate::store::Store;
 use crate::wire::{ByAProgram, Reply, Response};
 use serde_json::Value;
 
+mod leaves;
+
 /// The longest a turn is held for a carry asked between a pair of
 /// machines whose session is seen neither where it went nor again
 /// where it left, and doesn't say it refused it.
@@ -186,8 +188,11 @@ impl<S: Store> Shared<S> {
     /// which of those failed, once for the same words. Its reason is
     /// held here to what the room holds it to ([`reason`]), so a
     /// program hears of its own node that it said none. What these
-    /// give: a program's word moves a seat only among rooms made for
-    /// agents, and never to or from the machine it runs on.
+    /// give: a program's word moves a session only among machines
+    /// made for agents, never onto the machine it runs on, and off
+    /// that machine only where it is the one unit the machine
+    /// declares its sessions leave by, which this node carries
+    /// itself ([`Self::leaves_by`], [`Self::carry_off_here`]).
     ///
     /// A quest is carried one session at a time between a pair of
     /// machines, and the pair carries [`TURNS_A_PAIR`] quests' at
@@ -210,6 +215,11 @@ impl<S: Store> Shared<S> {
             return self.carry_back(quest, to).await;
         };
         let sessions = self.lock().state.sessions();
+        if self.leaves_by(&unit, &sessions, quest, to) {
+            return self
+                .carry_off_here((&unit, why), (quest, to), &sessions)
+                .await;
+        }
         let from = match self.between_machines(&sessions, quest, to) {
             Ok(from) => from,
             Err(unasked) => {

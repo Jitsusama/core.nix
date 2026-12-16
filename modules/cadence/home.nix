@@ -200,6 +200,15 @@ let
   # The account's own programs, mycelium among them, for reviving and for
   # asking a realm's node.
   onProfile = reviving || realms != [ ];
+  # No repository in cadence's state folder or above it is its clone's
+  # to read. The tick and the hour name the clone as the repository
+  # itself; the other readers run git inside it, where a clone git won't
+  # take, or none yet, sends git looking upward, to a `.git` a session's
+  # command laid beside the clone (#12498's round, F18). The program
+  # names the same ceiling for every git it runs (src/unasked.rs), so a
+  # cadence typed by hand is held too; the units keep theirs as a second
+  # hold, on whatever else they start.
+  ceiling = "GIT_CEILING_DIRECTORIES=${config.xdg.stateHome}/cadence";
 in
 {
   # A machine still setting the orchestrator by its old name, a word the
@@ -726,6 +735,7 @@ in
               pkgs.systemd
             ]
           }${lib.optionalString onProfile ":${config.home.profileDirectory}/bin:/run/current-system/sw/bin"}"
+          ceiling
         ];
         Slice = "background.slice";
         # A tick still starting holds back every tick after it. Each ask of
@@ -788,6 +798,7 @@ in
               pkgs.systemd
             ]
           }:/run/current-system/sw/bin"
+          ceiling
         ];
         Slice = "background.slice";
         # As the day's: a switch no longer ends a hung review, so this does.
@@ -826,6 +837,7 @@ in
               pkgs.systemd
             ]
           }:/run/current-system/sw/bin"
+          ceiling
         ];
         Restart = "always";
         RestartSec = 5;
@@ -906,6 +918,7 @@ in
               ]
             )
           }${lib.optionalString (realms != [ ]) ":${config.home.profileDirectory}/bin"}"
+          ceiling
         ]
         # The origins path.sh samples, so the hour measures each named one
         # whether or not a sample came, a comma apart as systemd would split

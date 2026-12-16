@@ -36,8 +36,11 @@ listed() {
 }
 
 # Why the machine left is one whose sessions this program can't carry
-# and read back, or nothing. One whose system doesn't declare
-# `arrives_fenced` runs a build older than the carry asked here.
+# and read back, or nothing. One whose system declares neither
+# `arrives_fenced` nor the unit its sessions leave by (`leaves_by`)
+# runs a build older than the carry asked here: a worker machine says
+# the first, and a machine a person works at, whose own node carries a
+# session off it at that unit's asking, the second.
 # `unlisted` where the list of machines can't be read.
 unready() {
 	local list
@@ -48,12 +51,14 @@ unready() {
 	fi
 	jq -r --arg from "$from" '
 		[.Ok.Machines[] | select(.name == $from)] as $found
+		| ($found[0].declared.leaves_by
+			| if type == "string" then length > 0 else false end) as $leaves
 		| if ($found | length) == 0
 			then "no machine of that name is listed; `mycelium machines` names each"
 			elif $found[0].state != "ready"
 			then "it is \($found[0].state), not ready; "
 				+ "ask again once `mycelium machines` says it is"
-			elif ($found[0].declared.arrives_fenced // false) != true
+			elif ($found[0].declared.arrives_fenced // false) != true and ($leaves | not)
 			then "its system doesn'"'"'t declare `arrives_fenced`; "
 				+ "switch it to a system that does first"
 			else "" end' <<<"$list"
@@ -121,8 +126,14 @@ unfit() {
 # (`ask`), passed over for what a minute may end, a turn or a command
 # out (`wait`), or passed over for the whole run (`pass`), its id,
 # address, quest, whether the person drives it, whether it is asked
-# after the others, and why it is passed over; those asked first, of
-# them those asked after the others last, and those not driven first.
+# after the others, the others of its quest on the machine (`-` or an
+# `ID=ADDRESS` each, a comma between), and why it is passed over;
+# those asked first, of them those asked after the others last, and
+# those not driven first. The node carries every session of a quest
+# on a machine in one carry, so those are judged as one: none is
+# asked unless each is named and fit, one barred or not named bars
+# them all, one a minute may free has them all wait, and all are
+# asked after the others where one of them is.
 # One the person spoke to is passed over for that never: it is asked
 # after the others, as one they spoke to inside a day (1), one whose
 # word of when can't be read (2) and, asked for every session, one
@@ -137,9 +148,11 @@ unfit() {
 # command is said with no control character in it, since a session's
 # words must reach nobody's terminal as they came.
 judged() {
-	local day
+	local day brought
 	day=$(($(date -u +%s) - 86400))
+	brought=$(brought_there)
 	jq -r --arg from "$from" --argjson all "$all" --argjson only "$named" \
+		--argjson brought "$brought" \
 		--argjson waits "$with_waits" --argjson day "$day" --argjson typed "$typed" \
 		--arg to "$to" --argjson wants "$to_wants" '
 		# The commands a session has out that its harness does not say
@@ -161,25 +174,46 @@ judged() {
 					| {question: "a question", approval: "an approval",
 						blocked: "a block"}[tostring] // empty][0]
 				end;
-		.Ok.Sessions as $every
-		| $every[] | select(.machine == $from) | . as $one
-		| ([$every[] | select(.quest != null and .quest == $one.quest)]) as $kin
-		| (.presence.spoken_at // null) as $said
-		| (if $typed != null
-			then (if $typed | index($one.address // "" | tostring | ascii_upcase) then $day + 1 else 0 end)
-			elif $said == null then null
-			else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
-			end) as $spoke
-		| (if $spoke == "unread" then 2
-			elif $spoke != null and $spoke > $day then 1
-			elif $all == 1 and $spoke == null and .presence.driven != false then 3
-			else 0 end) as $late
-		| (if $all == 0 and ((.address as $a | $only | index($a)) == null)
-			then "not named"
-			elif .quest == null then "it has no quest, and a carry names a quest"
-			elif ([$kin[] | select(.machine == $from)] | length) > 1
-			then "its quest has another session on this machine"
-			elif ([$kin[] | .machine] | unique | length) > 1
+		# Whether a session is still there to carry: any but one that
+		# ended, and one that ended only where it waits parked for its
+		# holder to start it again. One ended for good is left where it
+		# lies by a carry of its quest, so it keeps no other from one.
+		def there: .state != "ended" or (try .presence.state catch null) == "parked";
+		# Whether a session is asked after the others, and why: one the
+		# person spoke to inside a day (1), one whose word of when can'"'"'t
+		# be read (2), and, asked for every session, one they wrote in
+		# that says no time (3).
+		def late:
+			(.presence.spoken_at // null) as $said
+			| .address as $address
+			| (if $typed != null
+				then (if $typed | index($address // "" | tostring | ascii_upcase)
+					then $day + 1 else 0 end)
+				elif $said == null then null
+				else (try ($said | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601) catch "unread")
+				end) as $spoke
+			| if $spoke == "unread" then 2
+				elif $spoke != null and $spoke > $day then 1
+				elif $all == 1 and $spoke == null and .presence.driven != false then 3
+				else 0 end;
+		# Whether the run was asked to move a session.
+		def named: $all != 0 or ((.address as $a | $only | index($a)) != null);
+		# Whether what bars a session is what a minute may end.
+		def passing: . == "it is in a turn" or startswith("it has a command out: ");
+		# Whether one of a quest stands apart from those the run moves:
+		# on a machine that is neither the one left nor, for one this
+		# program asked a carry of, the landing machine. A
+		# carry the node made in part leaves a quest on both, and the
+		# rest are asked after those it took.
+		def apart: .machine != $from
+			and ((.machine == $to and ((.id as $id | $brought | index($id)) != null)) | not);
+		# What bars a session whatever the others of its quest are at,
+		# those still there to carry being `$kin`; nothing where nothing
+		# of its own does.
+		def alone($kin):
+			if .quest == null then "it has no quest, and a carry names a quest"
+			elif (there | not) then "it ended and waits for no start, so a carry would find none of it"
+			elif any($kin[]; apart)
 			then "its quest has a session on a second machine"
 			elif .presence == null
 			then "its presence isn'"'"'t in the list, so what it is at can'"'"'t be read"
@@ -194,12 +228,46 @@ judged() {
 			elif $waits == 0 and (kept | length) > 0
 			then "it has a command out: " + ((try kept[0].label catch null) // "" | tostring
 				| gsub("\\p{Cc}"; " ") | .[0:80])
-			else "" end) as $why
-		| [(if $why == "" then "ask"
-				elif $why == "it is in a turn" or ($why | startswith("it has a command out: "))
-				then "wait" else "pass" end), .id, .address, (.quest // "-"),
-			((.presence.driven // false) | tostring), $late, $why]
+			else "" end;
+		.Ok.Sessions as $every
+		| $every[] | select(.machine == $from) | . as $one
+		| ([$every[] | select(.quest != null and .quest == $one.quest and there)]) as $kin
+		| ([$kin[] | select(.machine == $from and .id != $one.id)] | sort_by(.id)) as $with
+		| alone($kin) as $own
+		| ([$with[] | {address: (.address | tostring), named: named, why: alone($kin)}]) as $theirs
+		| ([$theirs[] | select(.named | not)][0]) as $unnamed
+		| ([$theirs[] | select(.named and .why != "" and (.why | passing | not))][0]) as $barred
+		| ([$theirs[] | select(.named and .why != "")][0]) as $busy
+		| (if (named | not) then ["pass", "not named"]
+			elif $own != "" and ($own | passing | not) then ["pass", $own]
+			elif $unnamed != null
+			then ["pass", "its quest goes whole, and \($unnamed.address) of it on this "
+				+ "machine isn'"'"'t named: name it too"]
+			elif $barred != null
+			then ["pass", "its quest goes whole, and \($barred.address) of it is passed "
+				+ "over: \($barred.why)"]
+			elif $own != "" then ["wait", $own]
+			elif $busy != null
+			then ["wait", "its quest goes whole, and \($busy.address) of it isn'"'"'t at "
+				+ "rest: \($busy.why)"]
+			else ["ask", ""] end) as $judged
+		| [$judged[0], .id, .address, (.quest // "-"),
+			((.presence.driven // false) | tostring),
+			([late, ($with[] | late)] | max),
+			(if ($with | length) == 0 then "-"
+				else [$with[] | "\(.id)=\(.address)"] | join(",") end),
+			$judged[1]]
 		| @tsv' | sort -t "$tab" -k1,1 -k6,6 -k5,5
+}
+
+# The ids of the sessions this program asked a carry of, by the file
+# it keeps its askings in, as a list.
+brought_there() {
+	if [[ ! -f "$state/asked.tsv" ]]; then
+		echo '[]'
+		return
+	fi
+	cut -f2 "$state/asked.tsv" | jq -Rsc 'split("\n") | map(select(. != "")) | unique'
 }
 
 # How often this program asked a session inside thirty minutes.
@@ -217,21 +285,23 @@ asked_lately() {
 # How the session of an id reads by a list read now: «ask», «gone»
 # where it no longer stands on the machine, else how it is passed
 # over (`wait` or `pass`, as `judged` says), a tab and its why; nothing
-# where the list can't be read. Under «ask», on a line of its own,
-# what the session says of its carry in that same list.
+# where the list can't be read. After «ask», a tab and the others of
+# its quest on the machine as `judged` says them, and on a line of its
+# own what the session says of its carry in that same list.
 judged_now() {
 	local anew again
 	anew=$(listed sessions 2>/dev/null)
 	if [[ -z "$anew" ]]; then
 		return
 	fi
-	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" '$2 == id { print $1 "\t" $7 }')
+	again=$(judged <<<"$anew" | awk -F '\t' -v id="$1" \
+		'$2 == id { print $1 "\t" ($1 == "ask" ? $7 : $8) }')
 	if [[ -z "$again" ]]; then
 		echo gone
-	elif [[ "${again%%"$tab"*}" == ask ]]; then
-		echo ask
-		carry_said "$1" <<<"$anew"
 	else
 		echo "$again"
+		if [[ "${again%%"$tab"*}" == ask ]]; then
+			carry_said "$1" <<<"$anew"
+		fi
 	fi
 }

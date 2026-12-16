@@ -14,6 +14,8 @@
 use super::*;
 
 mod as_session;
+mod dialled;
+mod looser;
 
 /// What a node answers an ask for entries it takes: that its
 /// reader reads them here.
@@ -579,7 +581,7 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
             "the ask is put to the link, whose answer it waits on"
         );
     }
-    let by = Some("stays-asker".to_owned());
+    let by = Some(looser::asking("stays-asker", false));
     let stays = tokio::time::timeout(PATIENCE, asks.entries("tern", a_follow_of("stays-1"), by))
         .await
         .expect("the link answers the asker that stays in time")
@@ -597,9 +599,9 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
     heard.extend(heard_until(&mut lines, ended).await);
     let asked: Vec<(u64, &str, Option<&str>)> = (heard.iter())
         .filter_map(|frame| match frame {
-            Frame::Entries { ask, asked, asker } => {
-                Some((*ask, asked.session.as_str(), asker.as_deref()))
-            }
+            Frame::Entries {
+                ask, asked, asker, ..
+            } => Some((*ask, asked.session.as_str(), asker.as_deref())),
             _ => None,
         })
         .collect();
@@ -624,12 +626,12 @@ async fn entries_whose_asker_left_before_its_link_took_them_are_asked_of_nobody(
 
 #[tokio::test]
 async fn entries_are_read_for_no_end_a_key_didnt_prove_and_for_no_worker() {
-    let unproved = "skiff says a session's entries only when asked over a link its key proved, \
-                    which this one isn't";
+    let unproved = "skiff says a session's entries only over a link that proved who asks: a \
+                    key pinned to its name, or its own dial of a line of its SSH file or of a \
+                    machine it booked or placed; ask from a machine linked so";
     let a_workers = "skiff says no session's entries for a worker";
     for (carrier, why) in [
         (Carrier::Unkeyed, unproved),
-        (Carrier::Line, unproved),
         (Carrier::Sibling, a_workers),
         (Carrier::Claimant, a_workers),
     ] {
@@ -671,6 +673,7 @@ async fn entries_another_than_its_maker_asks_are_handed_its_node_unvouched_which
         (Carrier::Unread, "kestrel"),
         (Carrier::Unkept, "kestrel"),
         (Carrier::WayPinned, "kestrel"),
+        (Carrier::Line, "kestrel"),
     ] {
         let says = vec!["{\"Err\":\"only its maker is answered\"}".to_owned()];
         let mut skiff = skiff_reading(carrier, says, false).await;
@@ -728,8 +731,9 @@ async fn entries_a_session_asks_are_handed_its_node_as_that_sessions() {
 async fn entries_asked_as_what_is_no_sessions_id_are_refused_and_no_node_is_asked() {
     let no_id = "skiff reads no session in who asks: an id is 1 to 64 lowercase letters, \
                  digits and `-`";
-    let unproved = "skiff says a session's entries only when asked over a link its key proved, \
-                    which this one isn't";
+    let unproved = "skiff says a session's entries only over a link that proved who asks: a \
+                    key pinned to its name, or its own dial of a line of its SSH file or of a \
+                    machine it booked or placed; ask from a machine linked so";
     let long = "a".repeat(65);
     for (carrier, asker, why) in [
         (Carrier::Maker, json!(""), no_id),

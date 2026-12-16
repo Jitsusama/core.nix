@@ -64,6 +64,7 @@ mod lends;
 mod newest;
 mod said;
 mod saturation;
+mod taken;
 mod unkept;
 pub use asked::{asked_on, emptied_for};
 use fill::{fills, tightest};
@@ -72,6 +73,8 @@ use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
+use taken::cores_free;
+pub(crate) use taken::{HELD, cores_taken};
 pub use unkept::Unkept;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
@@ -865,10 +868,10 @@ pub type Loads = BTreeMap<String, Load>;
 /// The starts a node placed lately, and the runs taking cores or
 /// holding memory, kept in memory only: each is load on its machine
 /// until that machine says its room [`A_START_SHOWS_AFTER`] it or
-/// later, as its room then shows it, or for [`STARTS_COUNT_FOR`] at
-/// most, and is then forgotten. A run is forgotten as soon as it ends
-/// besides ([`Starts::ended`]), so its cores and its memory are counted
-/// only while it may hold them.
+/// later, as its room then shows it (a run's cores later still where
+/// its machine shows only what they use, [`taken::placed_at`]), or
+/// for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run ended
+/// is forgotten at once ([`Starts::ended`]): it counts while it holds.
 #[derive(Debug, Default)]
 pub struct Starts {
     placed: Vec<(String, jiff::Timestamp)>,
@@ -952,7 +955,8 @@ impl Starts {
             !shown && now.duration_since(at) < STARTS_COUNT_FOR
         };
         self.placed.retain(|(machine, at)| counts(machine, *at));
-        self.ran.retain(|(machine, _, at)| counts(machine, *at));
+        self.ran
+            .retain(|(machine, _, at)| counts(machine, taken::placed_at(machines, machine, *at)));
         self.held.retain(|(machine, _, at)| counts(machine, *at));
         let mut loads: Loads = machines
             .iter()
@@ -2436,71 +2440,9 @@ fn is(machine: &Machine, need: &Need, now: jiff::Timestamp) -> Option<bool> {
     }
 }
 
-/// Whether `machine` has `asked` of its cores free as of `now`, or
-/// unknown where what is taken of them is ([`cores_taken`]). That is
-/// the rule by which a machine's own queue turns a run away, with the
-/// cores busy where the queue reads its load, each counted whole, so a
-/// run sent by this is seldom turned away there, and the queue's word
-/// is still the last.
-///
-/// Taken besides are `placed`, the cores of the runs placed there that
-/// its room doesn't yet show ([`Starts::ran`]): none where a need is
-/// judged, which a machine's own word alone refuses, and those counted
-/// where a machine is ranked ([`judge`]). Its room may already show a
-/// run still counted, which is then counted twice, so the count only
-/// ever sends a run elsewhere first and never keeps one from a machine.
-/// Ranked, `placed` has those kept for sessions ([`lends::counted`]).
-fn cores_free(machine: &Machine, asked: u32, placed: u32, now: jiff::Timestamp) -> Option<bool> {
-    let (cores, taken) = cores_taken(machine, now)?;
-    Some(taken + f64::from(placed) + f64::from(asked) <= f64::from(cores))
-}
-
 /// Whether `need` is of cores.
 fn names_cores(need: &Need) -> bool {
     matches!(need, Need::Cores(_))
-}
-
-/// The cores work on `machine` may use and how many of them are taken
-/// as of `now`, or unknown: where it says neither the cores work there
-/// may use nor those it has, where its room, said within
-/// [`ROOM_HEARD_WITHIN`], says no heavy runs in hand, or where some of
-/// those runs said no cores and nothing covers them. One count, for
-/// placing a run that names its cores and for weighing whether the
-/// machines that cost money pack ([`crate::balance`]), so the two agree
-/// on which machines may take a run; which of them a run is sent to
-/// first also minds the runs just placed ([`cores_free`]).
-///
-/// Its cores are those it declares work may use, as [`headroom`] counts
-/// them, else those it shows ([`cores_of`]). Taken are the greater of
-/// the cores its runs in hand said, running and waiting, and the cores
-/// busy now ([`busy_cores`]), never their sum: a run in hand isn't
-/// counted twice, while work nobody said still counts.
-///
-/// A run running that said no cores is covered by the cores busy, which
-/// may all be its own, so there the two are summed, and it is unknown
-/// where the cores busy are unsaid. A run waiting uses nothing yet, so
-/// one that said none, or whose cores its harness doesn't say, is
-/// covered by nothing.
-pub(crate) fn cores_taken(machine: &Machine, now: jiff::Timestamp) -> Option<(u32, f64)> {
-    let cores = cores_of(machine)?;
-    let in_hand = machine
-        .room
-        .as_ref()?
-        .in_hand
-        .filter(|_| heard(machine, now))?;
-    let waiting = match in_hand.waiting_cores {
-        Some(waiting) if waiting.unsaid == 0 => waiting.said,
-        None if in_hand.waiting == 0 => 0,
-        _ => return None,
-    };
-    let busy = busy_cores(machine, now);
-    let said = f64::from(in_hand.cores.said) + f64::from(waiting);
-    let taken = if in_hand.cores.unsaid > 0 {
-        said + busy?
-    } else {
-        said.max(busy.unwrap_or(0.0))
-    };
-    Some((cores, taken))
 }
 
 /// Whether `machine`, away now, could have `asked` of its cores free
@@ -2523,30 +2465,6 @@ fn cores_ever(machine: &Machine, asked: u32) -> Option<bool> {
 /// says its cores free.
 pub(crate) fn cores_free_later(machine: &Machine, asked: u32, now: jiff::Timestamp) -> bool {
     heard(machine, now) && cores_ever(machine, asked) == Some(true)
-}
-
-/// How many of `machine`'s cores are busy as of `now`, counted whole as
-/// a queue counts its load, so part of a busy core takes none: the share
-/// busy of those it shows, one below none read as none busy, since a
-/// share is a peer's word and less than none would give back cores its
-/// runs said. None where it says no share, or one that is
-/// no number, where it shows no cores, or where the share was measured
-/// longer from now than a room is heard within ([`ROOM_HEARD_WITHIN`]),
-/// either way, or at no time it says. None too of a machine that
-/// declares its cores: it is given a share of its host, its busy share
-/// is of the processors that host lists ([`crate::busy`]), and it says
-/// only the cores it is given, so the share is of a count nobody says.
-fn busy_cores(machine: &Machine, now: jiff::Timestamp) -> Option<f64> {
-    let declares = |said: &Declared| said.cores.is_some();
-    if machine.declared.as_ref().is_some_and(declares) {
-        return None;
-    }
-    let measured = machine.measured_at.parse::<jiff::Timestamp>().ok()?;
-    if now.duration_since(measured).abs() > ROOM_HEARD_WITHIN {
-        return None;
-    }
-    let busy = machine.cpu.busy.filter(|busy| busy.is_finite())?;
-    Some((busy * f64::from(machine.cpu.cores?)).floor().max(0.0))
 }
 
 /// Whether `need` is of memory.
@@ -2650,6 +2568,7 @@ pub(crate) mod tests {
     mod judged;
     mod kits_with_space;
     mod lends;
+    mod taken;
     use super::*;
     use std::collections::BTreeMap;
 

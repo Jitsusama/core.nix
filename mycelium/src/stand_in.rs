@@ -21,6 +21,9 @@
 //!
 //! And a shared quest's ledger as another process of the machine
 //! finds it on the disk and keeps it ([`ledgers`]).
+//!
+//! And a folder set to a mode, with why this system lets no case be
+//! judged by it where it doesn't ([`folder_set_to`]).
 
 use std::io::Write;
 use std::os::unix::process::CommandExt;
@@ -290,6 +293,40 @@ pub fn holds_locked(process: &Path, nth: &str, file: &Path) {
          lock:\t1: FLOCK  ADVISORY  WRITE 31 00:1d:{numbered} 0 EOF\n"
     );
     std::fs::write(said.join(nth), lock).expect("its lock is written");
+}
+
+/// Sets the folder at `path` to `mode`, and reads it back.
+///
+/// # Errors
+///
+/// Where `mode` holds the bit that passes a folder's group on and
+/// this system refuses it, as a build's sandbox does, or takes the
+/// call and keeps none, as a build's folder on a Mac does: why no
+/// case is judged by that folder, for the case to say.
+///
+/// # Panics
+///
+/// Where the mode can't be set or read back for another cause, and
+/// where the folder stands at another mode than was set.
+pub fn folder_set_to(path: &Path, mode: u32) -> Result<(), &'static str> {
+    use std::os::unix::fs::PermissionsExt;
+    let passes_on = mode & 0o2000 != 0;
+    let set = std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode));
+    let refused = |error: &std::io::Error| error.kind() == std::io::ErrorKind::PermissionDenied;
+    if passes_on && set.as_ref().is_err_and(refused) {
+        return Err("this system refuses the setgid bit on a folder");
+    }
+    set.expect("the folder's mode set");
+    let stands = std::fs::metadata(path).expect("the folder read");
+    let stands = stands.permissions().mode() & 0o7777;
+    if passes_on && stands == mode & !0o2000 {
+        return Err("this system keeps no setgid bit on a folder");
+    }
+    assert_eq!(
+        stands, mode,
+        "the control: the folder stands at the mode set"
+    );
+    Ok(())
 }
 
 /// A pipe laid in a file's place and a read of it made apart, for the

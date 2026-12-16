@@ -8,9 +8,72 @@
 //! reads before an evaluation (`pressure.rs`) could rise, and a session
 //! was killed for memory at 00:26. So a run evaluating here takes a turn,
 //! a lock every run on the machine shares, and the rest wait for it.
+//!
+//! A machine that builds for itself gives the far side's run one of its
+//! four turns instead, which nix-offload holds for it (its
+//! `changed/turns/back.rs` says why four). That turn bounds the memory
+//! of evaluating, so the run says when it has evaluated ([`evaluated`])
+//! and builds with the turn given back to the next gate.
 
-use std::fs::{File, TryLockError};
+use std::fs::{File, OpenOptions, TryLockError};
+use std::io::Write;
 use std::path::Path;
+
+/// The variable naming the pipe a run says it has evaluated on, as
+/// nix-offload sets it where it holds a turn for the run.
+const EVALUATED: &str = "CHANGED_CHECKS_EVALUATED";
+
+/// Says this run has evaluated, where it was told a pipe to say so on,
+/// so whoever holds a turn for it gives the turn back while it builds.
+pub fn evaluated() {
+    if let Some(pipe) = std::env::var_os(EVALUATED)
+        && let Err(error) = told(Path::new(&pipe))
+    {
+        // The two a starter brings about, in plain words: the system's
+        // own for them name neither a reader nor a link.
+        let why = match error.raw_os_error() {
+            Some(libc::ENXIO) => "nobody reads it".to_owned(),
+            Some(libc::ELOOP) => "it is a link".to_owned(),
+            _ => error.to_string(),
+        };
+        eprintln!(
+            "changed-checks: couldn't say it had evaluated on {}, so a turn held for \
+             this run stays held until it ends: {why}",
+            Path::new(&pipe).display()
+        );
+    }
+}
+
+/// Writes the letter that says a run has evaluated to the pipe at
+/// `pipe`, which is opened as it is found and never made. Its reader
+/// made it and holds it open while it lives, yet the name comes from
+/// this run's starter, which may be gone or may be no nix-offload at
+/// all. So it is opened without waiting, without following a link and
+/// without taking a terminal as its own, and only what was opened is
+/// asked whether it is a pipe, which is less than nix-offload asks of a
+/// turn's file (`open_turn`: its owner and its one name besides): a pipe nobody reads is refused
+/// at once where a plain open would wait for a reader for good, with
+/// the lock every run here shares still held, and a name swapped
+/// between a look and an open has no file written (council 000004 of
+/// #12668, F40 and F46). What is there and is no pipe is left
+/// unwritten, since a file its starter names is not this run's to
+/// change. A pipe that can't be written costs the run nothing but its
+/// turn held to its end, which its caller says.
+fn told(pipe: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{FileTypeExt, OpenOptionsExt};
+    OpenOptions::new()
+        .write(true)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(pipe)
+        .and_then(|opened| {
+            if opened.metadata()?.file_type().is_fifo() {
+                Ok(opened)
+            } else {
+                Err(std::io::Error::other("it is no pipe"))
+            }
+        })
+        .and_then(|mut pipe| pipe.write_all(b"e"))
+}
 
 /// Take the turn the lock at `path` gives, calling `waiting` once first
 /// when another run holds it. The turn lasts until what's given is
@@ -34,6 +97,7 @@ pub fn taken(path: &Path, waiting: impl FnOnce()) -> Result<File, String> {
 mod tests {
     use super::*;
     use crate::scratch::Scratch;
+    use std::os::unix::fs::OpenOptionsExt;
     use std::sync::mpsc;
     use std::time::Duration;
 
@@ -66,5 +130,78 @@ mod tests {
         drop(held);
         assert_eq!(heard.recv_timeout(Duration::from_secs(5)), Ok("taken"));
         waiter.join().unwrap();
+    }
+
+    #[test]
+    fn a_run_that_has_evaluated_says_so_where_it_was_told_to_and_makes_nothing() {
+        let scratch = Scratch::new("turn-evaluated");
+        std::fs::create_dir_all(&scratch).unwrap();
+        let pipe = scratch.join("evaluated");
+        // What it was refused with, the system's number where it has
+        // one, or none where the letter was written.
+        let refused = |pipe: &Path| told(pipe).err().map(|error| error.raw_os_error());
+        assert_eq!(refused(&pipe), Some(Some(libc::ENOENT)), "a name not there");
+        assert!(!pipe.exists(), "it made what it was to say so on");
+        // A plain file by that name is none of its own to write.
+        std::fs::write(&pipe, "").unwrap();
+        assert_eq!(refused(&pipe), Some(None), "a plain file is no pipe");
+        assert_eq!(std::fs::read(&pipe).unwrap(), b"", "it wrote a file");
+        std::fs::remove_file(&pipe).unwrap();
+        // A pipe its reader holds open both ways, as nix-offload does:
+        // the opening and the letter wait on nobody, and the reader
+        // finds the one letter there.
+        let made = std::process::Command::new("mkfifo")
+            .arg(&*pipe)
+            .status()
+            .unwrap();
+        assert!(made.success(), "the reader's pipe");
+        let mut reader = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&pipe)
+            .unwrap();
+        told(&pipe).expect("a pipe its reader holds");
+        let mut letter = [0_u8; 1];
+        std::io::Read::read_exact(&mut reader, &mut letter).unwrap();
+        assert_eq!(&letter, b"e", "the letter its reader takes");
+        // A pipe whose reader has gone: the opening returns, where a
+        // plain open would wait for a reader that never comes, and the
+        // case with it. It is refused as a pipe with no reader is, so
+        // an opening that waited and was let go by some reader is told
+        // from one that never waited (council 000007 of #12763, F3).
+        drop(reader);
+        let mut gone = refused(&pipe);
+        for _ in 0..400 {
+            if gone == Some(Some(libc::ENXIO)) {
+                break;
+            }
+            // Polls: a child another case started holds this reader's
+            // end until it becomes its program, and no event says so.
+            std::thread::sleep(Duration::from_millis(5));
+            gone = refused(&pipe);
+        }
+        assert_eq!(gone, Some(Some(libc::ENXIO)), "a pipe nobody reads");
+        // A link by that name isn't followed, though it leads to a
+        // pipe a reader holds: followed, the letter would be written
+        // there, where a link to a plain file is refused either way
+        // (F6).
+        let theirs = scratch.join("theirs");
+        std::fs::rename(&pipe, &theirs).unwrap();
+        let mut reader = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(&theirs)
+            .unwrap();
+        // Emptied of any letter written while such a child held it.
+        while std::io::Read::read(&mut reader, &mut letter).is_ok() {}
+        std::os::unix::fs::symlink(&theirs, &pipe).unwrap();
+        assert_eq!(refused(&pipe), Some(Some(libc::ELOOP)), "a link to a pipe");
+        let none = std::io::Read::read(&mut reader, &mut letter).unwrap_err();
+        assert_eq!(
+            none.kind(),
+            std::io::ErrorKind::WouldBlock,
+            "it wrote through a link"
+        );
     }
 }

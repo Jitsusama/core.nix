@@ -629,6 +629,28 @@ parked hold, a refusal, a node too old for the ask, no link or no
 answer, leaves the step to fail as it does, and so does the four
 hours' end. A node that has stopped asks none, and a command's own
 carry, which has no link to ask by, asks none.
+Where that machine is one asked each start first, which takes the
+quest's handover only once it let an arrival of the carry, an arrival
+that still runs so may have nothing whole to begin from: the machine
+has not said it holds the session's done file, and nothing of the
+quest crossed for those 5 minutes. The carry then looks once more at
+what runs there and, where that look reads and shows the session
+neither running nor parked under its start's hold, asks that
+machine's node to end the hold, as a start this node relayed
+(`"End"`, A Link). Ended, the step fails, its line saying `NAME
+started on THERE, but THERE never said it holds its done file and
+nothing of QUEST crossed to it for the length of this wait, so its
+arrival there had nothing whole to begin from and was ended at HERE's
+asking; HERE's node starts it on HERE again once THERE's node says
+that arrival began no session`, and the node asks after it as after
+any carry failed at this step (below). Not ended, the 5 minutes begin
+again as for any arrival that still runs, and the `doing` line ends
+`; THERE hasn't said it holds the done file of NAME, but its arrival
+there wasn't ended: WHY`. An arrival whose done file that machine
+holds, or of which what it holds can't be told, is ended by no carry:
+it is fetching its trees. A session that begins in the hold between
+that last look and the end is ended with it, and rests closed on both
+machines until a person opens it.
 A `doing` line of `answer` says what has yet to cross, at most, at
 first sight and no more than every half minute it moves, while a
 start may still come up; the step fails after 5 minutes of nothing
@@ -1565,7 +1587,9 @@ machine, runs no step: it asks this machine's node the daemon's
 the machine that made two machines for agents does to have a session
 carried between them. Typed so from the person's own login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
-two machines made for agents, it is refused as an agent's carry.
+two machines made for agents, it is refused as an agent's carry,
+but for the one unit a machine declares its sessions leave by
+(below).
 Anywhere else, run from the
 orchestrator's own session, it takes the steps above with the steer
 `ordered-carry` in place of `carry`. The node answers each such steer
@@ -1614,6 +1638,32 @@ that step's line is the last, and a line before their push said
 which wasn't told; but where the node carries others on and theirs
 failed before any start, the last line is at `answer` and says they
 weren't carried on.
+
+A machine may declare one unit its sessions leave by (`leaves_by`,
+The Socket). A program in that unit, typing the carry with `--why`
+where the quest's sessions stand on that machine and `to` is a
+machine made for agents, has that machine's own node carry them
+together: the node tells each session an ordered carry under its
+own name, `node@<machine>`, the reason opening `asked by <unit> on
+<machine>:`, keeps each with `askedBy` in a line of its own, and
+carries them on as one carry, answering step `handed` with each
+address as a worker machine's node does where a program on its
+maker asks. Every session of the quest there is judged first, with
+nothing written, and one that stays keeps them all there, in its
+own words; where one can't be told once another was, those told
+are carried on and the answer says which went and which stays
+(The Socket, `"CarryAsked"`).
+Each session is judged as one an orchestrator orders carried is, and
+its quest holds a turn of the pair of machines as a carry between
+two machines made for agents does. It stays, told nothing, where
+its presence says the person wrote in it inside a day (`spoken_at`),
+or says when in words that read as no time up to now; where it runs
+strictly fenced; and where its presence says no fence the node
+reads. One that says no time the person wrote in it is carried, and
+the node's log says so. Any other unit's carry of it, any on a
+machine that declares none, and any that would land a session on
+the machine it is typed on, is refused as an agent's carry.
+
 The quests' records are read only for an ordered carry, which is
 refused when they can't be. With no session of the quest here, or only
 parked ones passed over, it is refused too: only a session's steer

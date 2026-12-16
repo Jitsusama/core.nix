@@ -205,7 +205,6 @@
         disk-guard = ./modules/disk-guard/home.nix;
         du = ./modules/du/home.nix;
         eero = ./modules/eero/home.nix;
-        elsewhere = ./modules/elsewhere/home.nix;
         ergodox = moduleFrom ./modules/ergodox/home.nix { inherit qmk lufa printf; };
         fd = ./modules/fd/home.nix;
         file-link-keys = ./modules/file-link-keys/home.nix;
@@ -296,6 +295,7 @@
         quickshell = moduleFrom ./modules/quickshell/home.nix { inherit wallpapers; };
         reader = ./modules/reader/home.nix;
         repos = moduleFrom ./modules/repos/home.nix { inherit mycelium; };
+        rests-on-battery = ./modules/rests-on-battery/home.nix;
         rhythm = ./modules/rhythm/home.nix;
         ripgrep = ./modules/ripgrep/home.nix;
         sccache = ./modules/sccache/home.nix;
@@ -356,6 +356,7 @@
         linux-builder = ./modules/linux-builder/darwin.nix;
         local-name = ./modules/local-name/darwin.nix;
         mycelium = moduleFrom ./modules/mycelium/system.nix { inherit mycelium; };
+        mycelium-keeps-up = ./modules/mycelium-keeps-up/darwin.nix;
         macos-defaults = ./modules/macos-defaults/darwin.nix;
         netconsole = ./modules/netconsole/darwin.nix;
         nix-daemon = ./modules/nix-daemon/darwin.nix;
@@ -526,10 +527,17 @@
 
       # What core.nix builds that a cache can hold apart from any machine: the
       # kernel for any x86-64 machine, the guide that installs and repairs
-      # one, and the image of the stick it runs on. A machine builds its own
-      # kernel from the same file, for its CPU.
+      # one, the image of the stick it runs on, and the harness whole as a
+      # machine with no checkout takes it. A machine builds its own kernel
+      # from the same file, for its CPU. The harness says the commit and the
+      # time this flake was read at; read from a tree with changes, which is
+      # no one commit, it says neither.
       packages.x86_64-linux = {
         guide = nixpkgs.legacyPackages.x86_64-linux.callPackage ./modules/guide/package.nix { };
+        harness = self.lib.harnessAt {
+          commit = self.rev or null;
+          committed = if self ? rev then self.lastModified else null;
+        };
         stick = stick.config.system.build.image;
         kernel = import ./modules/kernel/package.nix nixpkgs.legacyPackages.x86_64-linux {
           cpu = null;
@@ -544,6 +552,19 @@
       packages.aarch64-darwin.guide =
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./modules/guide/package.nix
           { };
+
+      # The harness whole as this flake's harness folder and recipe build it,
+      # said to be of the commit and the time given. A machine handed a
+      # harness's path with a commit and a time asks this of a main it read
+      # for itself, and takes the path only where this gives the same one
+      # (modules/pi/harness-whole/README.md): the folder and the recipe are
+      # then that main's, whatever the one who handed it over holds.
+      lib.harnessAt =
+        { commit, committed }:
+        import ./modules/pi/harness-whole/package.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          inherit commit committed;
+        };
 
       # A machine's guide, for its own repository to offer as `nix run
       # .#guide`: the stick's image and the machine's payload built in, so
@@ -627,6 +648,13 @@
       # it, with core's windowed patches: `core.lib.windowedPi pkgs` is that
       # pi, built from the pi pkgs gives.
       lib.windowedPi = pkgs: import ./modules/pi/windowed-pi { inherit pkgs; };
+
+      # How a repository built on core gives the machines its provider makes
+      # for mycelium the keeper of the keys their sshd lets in:
+      # `core.lib.nodeKeys pkgs` is node-keys, built with the pkgs the made
+      # machine is, which that machine runs as root before sshd starts
+      # (modules/node-keys/src/lib.rs says what it lets in).
+      lib.nodeKeys = pkgs: pkgs.callPackage ./modules/node-keys/package.nix { };
 
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
@@ -770,6 +798,30 @@
       # waiting = ...; }` is a check that no name says a name the glossary
       # replaces, but those it keeps, each with why.
       lib.namesSayTheGlossary = pkgs: pkgs.callPackage ./tests/repository/names.nix { };
+
+      # How a machine repository holds its modules to being its owner's, so one
+      # any machine could use is seen to belong here: `core.lib.everyModuleSaysWhoseItIs
+      # pkgs { src = ./.; names = [ ... ]; whose = ...; waiting = { ... }; }` is a
+      # check that fails on a module whose opening names nothing of its owner's
+      # by the names given, but those it waits with, and on one waiting to say
+      # that says, or that's gone.
+      lib.everyModuleSaysWhoseItIs =
+        pkgs: pkgs.callPackage ./tests/rules/every-module-says-whose-it-is.nix { };
+
+      # How a repository built on core holds itself to reading core by these
+      # outputs: `core.lib.coreIsReadByItsOutputs pkgs { src = ./.; inputs = [
+      # "core" ]; waiting = { ... }; }` is a check that fails on a file of Nix
+      # holding more lines that follow the input with a path into core's source
+      # than it waits with, and on one holding fewer until its count is lowered.
+      lib.coreIsReadByItsOutputs =
+        pkgs: pkgs.callPackage ./tests/rules/core-is-read-by-its-outputs.nix { };
+
+      # How a repository built on core keeps a rule's waiting list as core
+      # does, a folder of a file an entry (tests/rules/waiting.nix), which
+      # code-health counts where it's named for one of the two rules above:
+      # `(core.lib.waitingLists pkgs).points ./every-module-says-whose-it-is-waiting`
+      # is the set the rule takes, and `.counts` and `.list` read the other kinds.
+      lib.waitingLists = pkgs: import ./tests/rules/waiting.nix { inherit (pkgs) lib; };
 
       # What VM tests' scripts share, for a repository built on core to give
       # its own: `extraPythonPackages = core.lib.vmHelpers pkgs;` lets a

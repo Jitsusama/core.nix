@@ -524,7 +524,7 @@ pub(super) fn spend_watch_allows(runtime: Option<&Path>, named: &str) -> Result<
     // spend-watch lists a budget it has seen spent but was never told of,
     // with no allowances, so a misspelt name would otherwise be lent as
     // if nothing capped it.
-    if standings.iter().any(|standing| standing.undeclared()) {
+    if standings.iter().any(|standing| standing.undeclared) {
         return Err(refused(
             503,
             format!(
@@ -561,24 +561,26 @@ struct Said {
 struct Standing {
     name: String,
     /// Whether spend-watch has only seen it spent, and was never told of
-    /// it: read loosely, so a marker of another type refuses only this
-    /// budget rather than making the whole word unreadable.
-    #[serde(default)]
-    undeclared: serde_json::Value,
+    /// it, so that it is lent nothing: read loosely ([`marked`]), so a
+    /// marker of another type refuses only this budget rather than
+    /// making the whole word unreadable.
+    #[serde(default, deserialize_with = "marked")]
+    undeclared: bool,
     #[serde(default)]
     allowances: Vec<Allowance>,
 }
 
-impl Standing {
-    /// Whether this budget is lent nothing as one spend-watch never knew:
-    /// any marker but none, null or false, so one it can't read is held
-    /// to be one.
-    fn undeclared(&self) -> bool {
-        !matches!(
-            self.undeclared,
-            serde_json::Value::Null | serde_json::Value::Bool(false)
-        )
-    }
+/// Whether the marker `said` hands is one: any but none, null or
+/// false. It is read as it was written, so a map of the name the
+/// library keeps for a word's text is a marker as any other map is,
+/// and one written that can't be read at all is held to be one.
+fn marked<'de, D: serde::Deserializer<'de>>(said: D) -> Result<bool, D::Error> {
+    let (marker, past) = crate::heard::word_or_past(said)?;
+    let none = matches!(
+        marker,
+        serde_json::Value::Null | serde_json::Value::Bool(false)
+    );
+    Ok(past || !none)
 }
 
 /// One of a budget's allowances, as spend-watch says it.

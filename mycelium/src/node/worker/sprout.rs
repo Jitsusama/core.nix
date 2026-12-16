@@ -30,6 +30,7 @@ mod early;
 mod emptied;
 mod ends_with;
 mod lanes;
+pub(super) mod maker;
 mod within;
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -76,7 +77,8 @@ use within::{asks_none, folder_within};
 /// kept as no sprout of the hold here, since that room's sweep knows
 /// nothing of this one's holds, and answered once a session of it is
 /// present there, or refused naming it, ended by nothing
-/// ([`beside::present`]).
+/// ([`beside::present`]). One that names the machine that made this
+/// one is asked of it so too, strict and with no repository ([`maker`]).
 pub(super) async fn sprout<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -90,10 +92,16 @@ pub(super) async fn sprout<S: Store>(
     let record = own::asker_record(&shared.held, client, &shared.processes)?;
     let hold = record.id.clone();
     let session = asking_in(shared, &hold)?;
-    let begins = begins(shared, &hold, asked)?;
+    let begins = match maker::begins(shared, &hold, asked)? {
+        Some(on_its_maker) => on_its_maker,
+        None => begins(shared, &hold, asked)?,
+    };
     let (begins, sent_on) = emptied::sent_on(shared, &hold, asked, begins)?;
     let there = matches!(begins, Begins::Beside { .. } | Begins::OwnBeside(_));
-    let fence = fenced_as(shared, &hold, there)?;
+    let fence = match maker::fenced(shared, &begins) {
+        Some(strict) => strict,
+        None => fenced_as(shared, &hold, there)?,
+    };
     let own = matches!(begins, Begins::Own | Begins::OwnBeside(_));
     let (on, folder, zone) = named(shared, (&hold, &session.address), begins, sent_on);
     let beside = on != shared.machine;

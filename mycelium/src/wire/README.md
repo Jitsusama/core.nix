@@ -34,6 +34,10 @@ What `../wire.rs` keeps apart from itself for its length:
 - `reads_as.rs`: whether a session on another machine reads a quest
   here as it would here, as an end of a link asks its own node and
   is answered.
+- `relayed_ended.rs`: how the holds one machine's relayed starts
+  began on another ended, as the end of the link between the two
+  reads them of one node and tells them to the other, with the most
+  holds either says.
 - `sprout.rs`: new work to start a session on, as a socket is asked
   for it.
 - `started.rs`: a program started held, as a node answers the start
@@ -51,3 +55,7 @@ What `../wire.rs` keeps apart from itself for its length:
   to it, and how that word is read.
 - `unattended.rs`: what a start says of who attends the session it
   starts, and how that word is read.
+- `unbegun.rs`: an arrival asked after, as a node is asked whether
+  it began no session, and the most bytes such an ask may name.
+- `watch.rs`: what a watch asks for, as a socket is asked for one:
+  which groups' messages, how many first, and whether sessions too.

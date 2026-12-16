@@ -26,6 +26,7 @@ import {
 	IDLE_HELD_MS,
 	IDLE_TAKES_PER_SWEEP,
 } from "../../../../lib/core/work/sweep-idle.ts";
+import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
 	disposeAll,
@@ -500,22 +501,48 @@ describe("taking the snapshots a live session pinned and left", () => {
 		).toBe(true);
 	});
 
-	it("keeps an idle one something claims, or whose record names nobody", async () => {
+	it("keeps an idle one something claims", async () => {
 		const setup = await setUp();
 		const claimed = (await leftAlone(setup, "claimed", IDLE)).tree;
-		const nobody = (await leftAlone(setup, "nobody", IDLE)).tree;
-		rewrite(setup, nobody, () => ({ owners: [] }));
 
 		const outcome = await sweepWhileOpen(setup, { claims: [claimed] });
 
 		expect(
 			outcome.taken.map((one) => one.path),
-			"a claimed snapshot, or one nobody holds, was taken as idle",
+			"a claimed snapshot was taken as idle",
 		).toEqual([]);
 		expect(existsSync(claimed), "a claimed tree went").toBe(true);
-		expect(existsSync(nobody), "a tree whose record names nobody went").toBe(
-			true,
-		);
+	});
+
+	it("takes an idle one whose record names no holder, saying so, and keeps one a process works in", async () => {
+		// A record from before the broker stamped who cut a tree reads as
+		// held for good, and nothing took it: on 16 December a Mac kept 16
+		// such trees. The idle rule never goes by who holds a snapshot.
+		const setup = await setUp();
+		const nobodys = await leftAlone(setup, "nobodys", IDLE + HOUR);
+		const stoodIn = await leftAlone(setup, "stood-in", IDLE);
+		// Such a record has no list of holders at all; one a later broker
+		// wrote with none in it reads the same.
+		rewrite(setup, nobodys.tree, () => ({ owners: undefined, sessions: [] }));
+		rewrite(setup, stoodIn.tree, () => ({ owners: [], sessions: [] }));
+		expect(
+			"owners" in (find(setup, nobodys.tree) ?? {}),
+			"the record lists holders",
+		).toBe(false);
+
+		const outcome = await sweepWhileOpen(setup, {
+			busyAmong: async () => new Set([stoodIn.tree]),
+		});
+
+		expect(outcome.taken).toEqual([
+			{
+				path: nobodys.tree,
+				commit: nobodys.commit,
+				why: "unused for 5 h, its record naming no holder",
+			},
+		]);
+		expect(existsSync(nobodys.tree), `${nobodys.tree} stands`).toBe(false);
+		expect(existsSync(stoodIn.tree), `${stoodIn.tree} went`).toBe(true);
 	});
 
 	it("keeps an idle one its holder claims until spent, though it lets idle rules take it", async () => {
@@ -693,6 +720,32 @@ describe("taking the snapshots a live session pinned and left", () => {
 			outcome.refused,
 			"a locked snapshot filled a take, refused only by git",
 		).toEqual([]);
+	});
+
+	it("says which it kept because pi's git wouldn't run there, and takes the rest", async () => {
+		// On 16 December a cloud machine's sweep had had every git it asked
+		// of a tree refused for two days, and kept a clean snapshot 46 hours
+		// idle on a line that read "took 0 trees, kept 2" and named none.
+		const setup = await setUp();
+		const shut = await leftAlone(setup, "shut", IDLE + HOUR);
+		const open = await leftAlone(setup, "open", IDLE);
+		const said = `${shut.tree} is a worktree of ${setup.main}/.git, which the sandbox doesn't keep read-only, so a sandboxed command could have set what git runs there, and pi runs git outside the sandbox.`;
+
+		const outcome = await sweepWhileOpen(setup, {
+			exec: (command, args) =>
+				args[0] === "-C" && args[1] === shut.tree
+					? Promise.resolve({ code: GIT_REFUSED, stdout: "", stderr: said })
+					: exec(command, args),
+		});
+
+		expect(outcome.taken.map((one) => one.path)).toEqual([open.tree]);
+		expect(outcome.kept, "the one git was refused in").toEqual([
+			{ path: shut.tree, why: "pi won't run git there, so it can't be judged" },
+		]);
+		expect(outcome.gitWouldntRun, "with the refusal's words").toEqual([
+			{ path: shut.tree, said },
+		]);
+		expect(existsSync(shut.tree), `${shut.tree} went`).toBe(true);
 	});
 
 	it("takes another provider's spent tree and drops roots though judging open sessions' snapshots fails", async () => {

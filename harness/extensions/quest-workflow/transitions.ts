@@ -19,6 +19,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { keptPriority } from "../../lib/core/quest/said.ts";
 import {
 	type AsyncMutex,
 	createMutex,
@@ -38,6 +39,7 @@ import { askSigning } from "../../lib/internal/session/signing.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { logOf } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -83,7 +85,11 @@ import {
 import { queueOrder } from "./verbs/queue.ts";
 import { priorityJump, priorityShift, reorder } from "./verbs/reorder.ts";
 import { reopenQuest } from "./verbs/seal.ts";
-import { sealHeld } from "./verbs/seal-asked.ts";
+import {
+	saidWithSeal,
+	sealHeld,
+	undeliveredAtSeal,
+} from "./verbs/seal-asked.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,
@@ -415,6 +421,22 @@ async function orOfNode(
 	}
 }
 
+/**
+ * A hypha fed or starved: one step where the call names no growth,
+ * and straight to the growth it names, in the mycelium's word or the
+ * record's. A growth it can't read falls to the step, which refuses it.
+ */
+function fedOrStarved(
+	state: QuestState,
+	direction: "up" | "down",
+	params: QuestToolParams,
+): QuestResult {
+	const to = keptPriority(params.priority);
+	return to
+		? priorityJump(state, to, params)
+		: priorityShift(state, direction, params);
+}
+
 async function dispatch(
 	state: QuestState,
 	pi: ExtensionAPI,
@@ -474,7 +496,10 @@ async function dispatch(
 		case "budget-sweep":
 			return budgetSweep(state, ctx, params, signal);
 		case "mission":
-			return mission(state, params);
+			return mission(state, params, {
+				session: currentSessionId(ctx, undefined),
+				log: logOf(ctx),
+			});
 		case "orchestrate":
 			return orchestrate(state, params, true);
 		case "unorchestrate":
@@ -484,11 +509,24 @@ async function dispatch(
 		case "build":
 			return stageTransition(state, params.action, params);
 		case "conclude":
-		case "retire":
-			return (
-				sealHeld(state, ctx, params.action, params) ??
-				concludeOrRetire(state, params.action, params, signal)
+		case "retire": {
+			// Asked before anything is counted: a merge is not a delivery, so
+			// what the quest merged that no machine of theirs runs is open.
+			const undelivered = await undeliveredAtSeal(
+				state,
+				pi,
+				params.action,
+				params,
+				signal,
 			);
+			return (
+				sealHeld(state, ctx, params.action, params, undelivered) ??
+				saidWithSeal(
+					await concludeOrRetire(state, params.action, params, signal),
+					undelivered,
+				)
+			);
+		}
 		case "reopen":
 			return reopenQuest(state, params);
 		case "top":
@@ -508,9 +546,9 @@ async function dispatch(
 		case "alias-remove":
 			return aliasRemove(state, params);
 		case "promote":
-			return priorityShift(state, "up", params);
+			return fedOrStarved(state, "up", params);
 		case "demote":
-			return priorityShift(state, "down", params);
+			return fedOrStarved(state, "down", params);
 		case "drive":
 			return priorityJump(state, "driving" as QuestPriority, params);
 		case "park":

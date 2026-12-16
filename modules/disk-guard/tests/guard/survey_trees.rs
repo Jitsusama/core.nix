@@ -106,6 +106,40 @@ fn targets_and_installs_are_offered_under_their_roots() {
     );
 }
 
+// On a Mac the guard emptied a test's fixture named `node_modules`, a
+// manifest and a lockfile beside it, in thirty snapshots of one
+// repository: each read as holding work not committed from then on, and
+// the tool that cut them kept every one.
+#[test]
+fn an_install_git_tracks_a_file_in_is_never_offered() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let roots = dir(&home.join("src"));
+    let (_, _, modules) = src(&roots);
+    let snapshot = dir(&roots.join("snapshot"));
+    crate::finished::repository(&snapshot);
+    let fixture = snapshot.join("test/fixtures/rails");
+    file(&fixture.join("package.json"), "{}");
+    file(&fixture.join("yarn.lock"), "");
+    file(&fixture.join("node_modules/test_module.js"), "x");
+    crate::finished::git(&snapshot, &["add", "-f", "test"]);
+    crate::finished::git(&snapshot, &["commit", "-q", "-m", "a fixture"]);
+    let config = config(&format!(
+        r#""installs": {{ "kind": "installs", "roots": ["{}"] }}"#,
+        roots.display()
+    ));
+    let found = offers(&config, &[], &|_| false);
+    let offered: Vec<&Path> = found
+        .iter()
+        .map(|offer| offer.candidate.path.as_path())
+        .collect();
+    assert_eq!(
+        offered,
+        [modules.as_path()],
+        "the installs offered, of one git tracks nothing in and a fixture it tracks"
+    );
+}
+
 #[test]
 fn a_root_targets_and_installs_share_is_walked_once() {
     // One walk finds both, so walking a root once a source is twice the

@@ -35,7 +35,10 @@
  * ask eleven times. The first reply is the one that lays the ask
  * out; those after it mostly say a peer wrote and nothing changed.
  * An ask whose line changed is said, and so is the same line once
- * they have written, since their words ended the one before. So is
+ * they have written, since their words ended the one before: it has
+ * been off their list since, so it is raised anew, and where it comes
+ * within the hour it says when it first stood (kept-wants.ts), so
+ * what orders their list by how long each has waited can. So is
  * a reply that answers a line of theirs, a `Blocked:` that names
  * nothing, and a line its file says stands that nothing is saying.
  *
@@ -89,7 +92,10 @@ import type {
 	KeptLook,
 	KeptWant,
 } from "../../lib/internal/session/kept-wants.ts";
-import { sessionWants } from "../../lib/internal/session/wants.ts";
+import {
+	sessionWants,
+	type WantMore,
+} from "../../lib/internal/session/wants.ts";
 import {
 	type Asking,
 	looksAsking,
@@ -103,7 +109,7 @@ import {
 	freshAnswering,
 	heard,
 } from "./answered.ts";
-import { askIn, needsNothing } from "./asking.ts";
+import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
 
 /** What a `Blocked:` line that names nothing is listed as. */
@@ -262,11 +268,12 @@ export function hereWants(
 		kind: KeptKind,
 		line: string,
 		answers: boolean,
+		more?: WantMore,
 	): boolean =>
 		!answers &&
 		line !== BLOCKED_UNSAID &&
 		stands(kind) &&
-		wanting.says(kind, line);
+		wanting.says(kind, line, more);
 	/** Judge a run that settled on `text` at `now`, the one before at `since`. */
 	const judged = (
 		ctx: ExtensionContext,
@@ -300,10 +307,13 @@ export function hereWants(
 			if (look !== undefined && wanting.sayByLook(asked, text, look)) {
 				return;
 			}
-			// The line it last said: nothing is said anew.
-			if (saidAlready("question", asked, answers)) return;
+			// What makes it whole, where the reply said any under its mark.
+			const parts = askPartsIn(text);
+			const more = parts === undefined ? undefined : { parts };
+			// The line it last said, whole as it was: nothing is said anew.
+			if (saidAlready("question", asked, answers, more)) return;
 			// Its line asks; the launcher shows the whole.
-			wanting.say("question", asked, undefined, text);
+			wanting.say("question", asked, undefined, text, false, false, more);
 			return;
 		}
 		// What the session itself asked stands, whatever this reply answers.
@@ -336,7 +346,7 @@ export function hereWants(
 			const answered = KEPT_KINDS.filter(
 				(kind) => answers(kind) && !anothers(kind),
 			);
-			for (const kind of answered) wanting.settle(kind);
+			for (const kind of answered) wanting.endedByWord(kind, new Date(at));
 			if (awaited) heard(answering, at);
 			return answered;
 		},

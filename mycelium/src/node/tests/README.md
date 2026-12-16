@@ -573,7 +573,7 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one session of a quest at a time and
+  agents; a reason that holds; a quest's sessions in one turn and
   four quests' between a pair of machines, a fifth refused by the
   oldest turn's quest and asked once one goes, a refusal letting the
   turn go; a machine not given the quest to write, refused with whose
@@ -585,7 +585,8 @@ areas sharing one would hide one from a reader:
   and the log saying each ask it refuses once. Held as they stood:
   no turn goes on a session's word of a carry to another machine, of
   one not refused or of one with no time in words, nor on the word
-  of another quest's session.
+  of another quest's session. A carry off the machine itself, asked
+  by the one unit it declares, is kept apart, in `asks_carry/`.
 - `worker_machine_eases.rs`: a worker machine's node easing its
   machine. Serving no quests' record, reading for itself the machine
   that made it and running its sessions as another account, its look
@@ -656,6 +657,14 @@ areas sharing one would hide one from a reader:
   the node reads its own maker for itself, never marked as given too,
   begun in a scratch kept for the asking room alone and nowhere else,
   for no quest, and counted with those let as given, in the same eight.
+- `runs_dialled.rs`: a run a worker asks of the machine that dialled
+  it. It is strictly fenced whatever it says of who asks, asked by no
+  person, begun in the scratch of its quest where that quest counts
+  here and else in a scratch kept for the worker alone, and counted
+  four at once for one worker and eight for all, the refusal saying
+  the count. An agent's run from any other machine that names no
+  folder and no quest that counts here begins in a scratch kept for
+  the machine that asked, and one naming a folder begins in it.
 - `lent.rs`: a carry to a machine a provider's link lent that says a
   carried session starts there. Its arrival is weighed as any other
   and the node's own carry to it goes on, where one that says nothing
@@ -1173,8 +1182,8 @@ areas sharing one would hide one from a reader:
   there. By the book of starts alone: a hold the book started on
   that machine, or a session a start of the book brought in or
   back wherever it landed; the strictest of the starts found, so
-  one started strict is refused in those words and one the book
-  started nothing as in its own; a start that began nothing names
+  one started strict is refused in those words, and one the book
+  holds no start of reads as here; a start that began nothing names
   no session; and an ask that says a word the node doesn't know
   is refused whole, naming the word.
 - `guards.rs`: which networks a node says it was started to guard, to
@@ -1388,7 +1397,8 @@ areas sharing one would hide one from a reader:
   hold to the book.
 - `names_a_hold/`: what else a node tells its book of starts and
   says from it, each a module of that file: how a hold the node
-  began ended, and the `start` kind of the daemon interface.
+  began ended, the `start` kind of the daemon interface, and how the
+  holds of relayed starts ended as a node says and is told them.
 - `names_here.rs`: a presence that names the machine reading it, as
   the node lists it: held, started and counted by nobody, whatever
   its body says in a link's words, where one naming another machine
@@ -1499,7 +1509,8 @@ areas sharing one would hide one from a reader:
   another machine's, brings none back, and the carry waits before it
   is asked after again. Each ask goes by the link of the machine its
   carry went to, and by no other machine's. The failure kept on
-  that yes says it arose where the carry went.
+  that yes says it arose where the carry went. `unbegun/` holds its
+  tests kept apart, each a module of it, with a README of its own.
 - `keeps_the_word.rs`: a start that says nobody attends its session,
   as this node places it. It passes over a machine that hasn't said
   its node keeps that word; the need it is so placed by goes with it
@@ -1913,3 +1924,12 @@ areas sharing one would hide one from a reader:
   word named in its first 64 characters with its control characters
   escaped, and the reason as the asker read it, apostrophes as they
   are.
+- `words_passed.rs`: what a telling of a presence costs the node.
+  One that moves only the words a session says for a viewer (its
+  step and what that is, its footer, what it has used, the lines it
+  pins and when it was written) lists no hold and is passed on to
+  each watch as a whole judgement would make it, a session on
+  another machine too, the hold found of it kept. Any other word
+  moved, and a session come or ended, judges whole. Words passed on
+  take no number, so an ask that waits is answered by a judgement.
+  A judgement lists what is held once.

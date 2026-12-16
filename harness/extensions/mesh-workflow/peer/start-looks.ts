@@ -37,6 +37,7 @@ import {
 	sumLooksAgain,
 } from "../looks-clock.ts";
 import { markOwnerRunning, sayToDos } from "../wait.ts";
+import { takeLeftQuestsFrom } from "./left-quests.ts";
 import { keepLooksFor, LOOKS_CHECK_MS } from "./looks.ts";
 import { looksTriedAgain } from "./looks-again.ts";
 import { tellUnread } from "./looks-unread.ts";
@@ -55,6 +56,14 @@ interface LooksHanding {
 	readonly again: () => Promise<HandedOn | undefined>;
 }
 
+/** What a clock has begun, for one that must wait on it rather than on a time. */
+interface LooksClock {
+	/** Settles once its first word of its looks was said, or couldn't be. */
+	readonly first: Promise<void>;
+	/** Settles once its last tick's keeping of the looks has ended. */
+	kept(): Promise<void>;
+}
+
 /**
  * Set the clock anew for `peer`, where this machine keeps looks.
  * `handing` is what its start still hands it, the looks from before a
@@ -63,15 +72,19 @@ interface LooksHanding {
  * again at each tick, by a try of their own that holds no tick up. The
  * session is told of them only where this clock still stands by then,
  * so one that ended meanwhile, or another started in its place, is
- * told nothing.
+ * told nothing. Answers what it has begun: a tick that comes while the
+ * first word still reads is passed over, so a test that would have a
+ * tick keep the looks waits on the first word, then on the tick.
  */
 export function keepLooksClock(
 	m: MeshState,
 	peer: Peer,
 	handing?: LooksHanding,
-): void {
+): LooksClock {
 	clearInterval(m.looksClock);
 	const looksDir = m.paths.looks;
+	let said = Promise.resolve();
+	let kept = Promise.resolve();
 	if (looksDir) {
 		const asking = peer.session;
 		const questsDir = m.paths.quests;
@@ -117,7 +130,7 @@ export function keepLooksClock(
 			const stands = () => m.looksClock === clock;
 			// A call that lays a look while this tick reads says its own.
 			const before = looksSays(peer);
-			keeping(looksDir, () =>
+			kept = keeping(looksDir, () =>
 				keepLooksFor(
 					m.pi,
 					looksDir,
@@ -149,6 +162,8 @@ export function keepLooksClock(
 			askAboutThisQuests(m, asking);
 			// A change of the quest's found on trunk that nobody said landed.
 			sayUntoldOfThisQuests(m, asking);
+			// The same for the quests no session is left on, a few a turn.
+			takeLeftQuestsFrom(m, asking);
 			// An ask follows what it is of: closed once that left his
 			// list, opened where it stands with none said.
 			void m.asksTrue?.(ended);
@@ -211,8 +226,9 @@ export function keepLooksClock(
 				withSession(asking, () => raiseStanding(own, pickTeller(m.pi)));
 			});
 		};
-		first().catch(() => {
+		said = first().catch(() => {
 			// The looks unreadable now: said at the first tick.
 		});
 	}
+	return { first: said, kept: () => kept };
 }

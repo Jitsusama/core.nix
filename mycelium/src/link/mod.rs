@@ -62,7 +62,7 @@ pub mod carried;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
-mod entries;
+pub(crate) mod entries;
 mod fared;
 mod filed;
 mod frames;
@@ -1078,7 +1078,7 @@ async fn run_paced<S: Store>(
     let skipped_shares = Arc::new(AtomicBool::new(false));
     let came = Arc::new(AtomicU64::new(0));
     let (mut frames, reader) = read_frames(
-        reading,
+        writing.hears(reading),
         (Arc::clone(&arrived), Arc::clone(&came)),
         Arc::clone(&skipped_shares),
     );
@@ -1224,14 +1224,9 @@ async fn run_paced<S: Store>(
         .map_err(turned_away)?;
     let reach = reach_start(&store, &other.machine);
     // What the last link held back or let go is judged again, however long
-    // ago that link was: it kept what it held within its hour, or its week
-    // if held for a hold, and what it let go within the week ([`End::keep_held_back`]).
-    let held_back = HeldBack::of(
-        store
-            .held_back(&other.machine, now() - millis(REACH))
-            .into_iter()
-            .collect(),
-    );
+    // ago that link was: it kept what it held within its hour, an answer two,
+    // or its week if held for a hold, and what it let go within the week.
+    let held_back = HeldBack::kept_for(&store, &other.machine, worker);
     // As it stood before admission, which marks a machine never linked
     // as of now. Admission comes before `asked_of`: the room gate reads
     // the worker mark it sets as soon as the node can ask anything of
@@ -1570,7 +1565,7 @@ async fn run_paced<S: Store>(
     // keeping again what it took up of what waited, which it hasn't
     // judged and the store no longer keeps.
     if let Err(error) = opened {
-        end.keep_tally(&writing.tally);
+        end.keep_tally(&writing.tallied());
         let waited = end.leave_waiting();
         let result = end.leave(Err(error)).await;
         end.watch_left(Vec::new(), waited);
@@ -1673,7 +1668,7 @@ async fn run_paced<S: Store>(
     // both machines, and this end may hear that before it looks.
     drop(superseded);
     let result = takeover::left_for_a_newer(result, &store, &other_machine, asked_before);
-    end.keep_tally(&writing.tally);
+    end.keep_tally(&writing.tallied());
     if let Some(line) = end.late.owed(&end.other) {
         said!("{line}");
     }
@@ -4146,7 +4141,7 @@ impl<S: Store> End<S> {
         writing: &mut Counted<impl AsyncWrite + Unpin>,
     ) -> io::Result<()> {
         if let Some(refused) = self.refused_as_a_worker(&frame).await {
-            let refused = self.told_unread(refused);
+            let refused = self.told_unread(self.counted_unlike(&frame, refused));
             return self.take_refused(frame, refused, writing).await;
         }
         match frame {
@@ -4215,6 +4210,7 @@ impl<S: Store> End<S> {
             Frame::Run { ask, run } if self.asks_as_a_sibling() => {
                 self.run_for_a_sibling(ask, run);
             }
+            Frame::Run { ask, run } if self.lent() => self.run_for_its_worker(ask, run),
             Frame::Run { ask, run } => self.run_here(ask, run),
             Frame::Ran { ask, ran } => self.ran(ask, ran),
             Frame::Taken { ask } => self.runs.taken(ask),
@@ -4222,7 +4218,7 @@ impl<S: Store> End<S> {
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
             Frame::Feed { ask, feed } => self.fed_here(ask, feed),
             Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
-            Frame::Entries { ask, asked, asker } => self.entries_here(ask, asked, asker),
+            asks @ Frame::Entries { .. } => self.entries_here(asks),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
             Frame::Hypha {
@@ -4317,19 +4313,18 @@ impl<S: Store> End<S> {
         // Its own, as a reading is awaited below with this end lent out.
         let other = &self.other.clone();
         match frame {
-            // A sibling room's start of a carried session's arrival is
+            // A sibling's start of a carried session's arrival is
             // judged as it's answered ([`Self::answer_arrival`]), by
-            // the word of the end that made this machine. And the
-            // arrival of a carry this end itself asked the room to
-            // make back here for the person is handed to this
-            // machine's node ([`Self::answer_back`]).
-            Frame::Start { start, .. } if self.asks_an_arrival(start) || self.carried_back(start) => None,
-            // The one start a worker may ask, a gate, is judged as it's
-            // answered ([`Self::answer_gate`]). Only a worker's goes to
-            // the gate: one from an end yet to say what it declares
-            // would be answered as a peer's whole start.
-            // And the other start a sibling room may ask: a whole
-            // start, of an end that answers no gates
+            // the word of the end that made this machine. The arrival
+            // of a carry this end asked back ([`Self::answer_back`])
+            // and a lane a worker this node dialled sprouts here
+            // ([`Self::answer_sprouted`]) go to this machine's node.
+            Frame::Start { start, .. } if self.lets_a_workers(start) => None,
+            // A worker's gate is judged as it's answered
+            // ([`Self::answer_gate`]). Only a worker's goes to the
+            // gate: one from an end yet to say what it declares would
+            // be answered as a peer's whole start. And a sibling may
+            // ask a whole start of an end that answers no gates
             // ([`Self::starts_for_a_sibling`]).
             Frame::Start { .. } if self.gated_or_beside() => None,
             Frame::Start { ask, .. } => Some(self.start_refused(*ask)),
@@ -4351,8 +4346,10 @@ impl<S: Store> End<S> {
             Frame::Hypha { ask, .. } => Some(self.refused(*ask, "answers no quest for")),
             // A sibling room's run is judged as it's answered
             // ([`Self::run_for_a_sibling`]), by the word of the end
-            // that made this machine.
-            Frame::Run { .. } if self.asks_as_a_sibling() => None,
+            // that made this machine, and one a worker this machine
+            // dialled asks is handed to its node strictly fenced
+            // ([`Self::run_for_its_worker`]).
+            Frame::Run { .. } if self.asks_as_a_sibling() || self.lent() => None,
             Frame::Run { ask, .. } => Some(self.run_refused(*ask)),
             Frame::Follow { talks } => Some(self.follow_refused(talks)),
             // Only a home node tells of another machine's session, so a
@@ -6192,7 +6189,7 @@ impl<S: Store> End<S> {
             }
         }
         self.hand_over(writing).await?;
-        self.keep_tally(&writing.tally);
+        self.keep_tally(&writing.tallied());
         Ok(())
     }
 
@@ -6567,8 +6564,8 @@ impl<S: Store> End<S> {
         self.told_first
             .retain(|session| living.contains_key(session));
         let unsaid = self.fewer(&mut living);
-        let mut stubbed = self.stubs_into(&reading, &mut living);
-        stubbed.extend(self.beside_into(&reading, &mut living));
+        let told = self.stubs_into(&reading, &mut living);
+        let beside = self.beside_into(&reading, &mut living);
         let ended: Vec<String> = self
             .sent
             .keys()
@@ -6611,7 +6608,7 @@ impl<S: Store> End<S> {
             }
             // A stub is cut to who its session is already, and one a
             // worker is told past those it is told whole is cut to that.
-            let stub = stubbed.contains(&session);
+            let stub = beside.contains(&session) || stubs::tells(told.as_deref(), &session);
             let light = self.light.contains(&session);
             let whole = Arc::clone(&body);
             let started_by = held
@@ -6983,14 +6980,13 @@ impl<S: Store> End<S> {
 
     /// Puts into `living` a stub of each session living through another
     /// link, where that link or this one is a worker's and this end's
-    /// node is nobody's worker ([`stubs`]), and answers which went in.
+    /// node is nobody's worker ([`stubs`]), and answers what was told,
+    /// as kept for the link: none where it tells no stubs.
     /// Those left out are counted, each once for as long as the link
     /// stands, for a keep to say in a line of all of them with why
     /// ([`left_out`]).
-    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> HashSet<String> {
-        if self.unstubbed.is_none() {
-            return HashSet::new();
-        }
+    fn stubs_into(&mut self, reading: &Reading, living: &mut Living) -> Option<Arc<stubs::Told>> {
+        self.unstubbed.as_ref()?;
         let at = tokio::time::Instant::now();
         let held = self.linked.spared.held(at);
         let there = stubs::There {
@@ -7013,7 +7009,7 @@ impl<S: Store> End<S> {
         );
         self.chosen = chosen;
         self.stubs_lapse = told.lapses;
-        self.linked.spared.keep(told.linked, at);
+        self.linked.spared.keep(told.linked.clone(), at);
         if told.lapsed > 0 {
             said!(
                 "{} is told {} sessions ended that live on machines out of reach \
@@ -7022,22 +7018,17 @@ impl<S: Store> End<S> {
                 told.lapsed
             );
         }
-        for (session, why) in told.unsaid {
-            if self
-                .unstubbed
-                .as_mut()
-                .is_some_and(|unstubbed| unstubbed.insert(session))
-            {
-                self.left_out.add(&why);
+        for (session, why) in &told.unsaid {
+            let counted = |unstubbed: &mut HashSet<String>| {
+                !unstubbed.contains(session) && unstubbed.insert(session.clone())
+            };
+            if self.unstubbed.as_mut().is_some_and(counted) {
+                self.left_out.add(why);
             }
         }
-        let stubbed = told.stubs.keys().cloned().collect();
-        living.extend(
-            told.stubs
-                .into_iter()
-                .map(|(session, stub)| (session, (stub, None))),
-        );
-        stubbed
+        let stubs = told.stubs.iter();
+        living.extend(stubs.map(|(session, stub)| (session.clone(), (Arc::clone(stub), None))));
+        Some(told)
     }
 
     /// `session`'s `body` as the other end reads it: a worker, or a
@@ -8140,6 +8131,8 @@ mod tests {
     mod watched;
     mod ways_counted;
     mod weighed;
+    mod worker_runs;
+    mod worker_sprouts;
 
     use std::cell::Cell;
 
@@ -22443,9 +22436,11 @@ mod tests {
             (vec![true], vec![true]),
             "the maker's are said made: what each below differs from"
         );
-        // Each is a machine a key proved, so both asks reach the node:
-        // the run with what it said of itself dropped.
+        // Each is a machine a key proved, or skiff's dial of a line
+        // did, so both asks reach the node: the run with what it said
+        // of itself dropped.
         for asker in [
+            Carrier::Line,
             Carrier::Peer,
             Carrier::Another,
             Carrier::Unread,
@@ -22457,15 +22452,13 @@ mod tests {
                 "{asker:?}"
             );
         }
-        // No key proved these, so skiff runs nothing for them, and
-        // their start reaches its node as any unproven machine's.
-        for asker in [Carrier::Unkeyed, Carrier::Line] {
-            assert_eq!(
-                made_said_of(asker).await,
-                (vec![false], Vec::new()),
-                "{asker:?}"
-            );
-        }
+        // Nothing proved this one, so skiff runs nothing for it, and
+        // its start reaches its node as any unproven machine's.
+        assert_eq!(
+            made_said_of(Carrier::Unkeyed).await,
+            (vec![false], Vec::new()),
+            "a link that came in by no pinned key"
+        );
         // A room beside skiff's start reaches its node as a sibling's,
         // and its run, which names no quest, doesn't.
         assert_eq!(
@@ -24058,7 +24051,7 @@ mod tests {
         assert_eq!(
             answers,
             BTreeMap::from([
-                (1, Err("skiff starts nothing for a worker".to_owned())),
+                (1, Err(makers::ONLY_A_SPROUT.to_owned())),
                 (2, Err("skiff takes no steers from a worker".to_owned())),
                 (3, Err("skiff updates nothing for a worker".to_owned())),
                 (5, Err("skiff carries nothing for a worker".to_owned())),
@@ -24067,10 +24060,11 @@ mod tests {
             "a worker can't start, steer, update, carry or end anything on the machine that \
              dialled it, even said as the person"
         );
+        let no_node = Ran::Failed("skiff runs nothing over this link".to_owned());
         assert_eq!(
             ran,
-            Some((4, Ran::Failed("skiff runs nothing for a worker".to_owned()))),
-            "nor run anything there"
+            Some((4, no_node)),
+            "nor run there, its link reaching no node"
         );
         assert!(
             !said.iter().any(|frame| matches!(frame, Frame::Share(_))
@@ -32017,7 +32011,7 @@ mod tests {
         );
         assert_eq!(
             starts_of_tern(None, vec![given()]).await,
-            vec![Err("skiff starts nothing for a worker".to_owned())],
+            vec![Err(makers::ONLY_A_SPROUT.to_owned())],
             "as is every worker where skiff answers none"
         );
         let pi: Start =
@@ -32064,7 +32058,7 @@ mod tests {
         );
         assert_eq!(
             starts_of_tern(None, vec![home()]).await,
-            vec![Err("skiff starts nothing for a worker".to_owned())],
+            vec![Err(makers::ONLY_A_SPROUT.to_owned())],
             "and every worker where skiff answers none"
         );
     }
@@ -34425,7 +34419,7 @@ mod tests {
     #[test]
     fn a_known_name_is_refused_a_way_whose_names_cant_be_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let claims = dir.path().join("claims");
+        let claims = dir.path().canonicalize().expect("stands").join("claims");
         let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
             .expect("the folders open");
         let way = "lent-link made-1";
@@ -41503,7 +41497,7 @@ mod tests {
     // start for the cell that asked it, which that node ends only
     // where its book let the start go ahead as relayed from there.
     #[tokio::test]
-    async fn a_machine_hands_its_node_a_starters_end_only_from_a_sibling_something_proved() {
+    async fn a_starters_end_is_handed_on_only_from_a_proven_sibling_or_a_dialled_worker() {
         let proven = || Proven {
             by: member("skiff"),
             far: "tern".to_owned(),
@@ -41533,8 +41527,8 @@ mod tests {
         assert_eq!(reply, handed_on, "answered by skiff's node");
         assert_eq!(ended, to_the_node, "as from the room that line reached");
 
-        // A sibling nothing proved, one an end answering gates hears,
-        // and a worker by its way in end nothing, as before.
+        // A sibling nothing proved and one an end answering gates hears
+        // end nothing, as before: a worker by its way in is handed on.
         let borrowed = |end| Connection {
             worker: true,
             ..end
@@ -41550,8 +41544,8 @@ mod tests {
             an_end_asked_of_a_machine(proven(), borrowed, (true, false), starter()).await;
         assert_eq!(
             (reply, ended),
-            (refused.clone(), None),
-            "a worker by its way"
+            (handed_on, to_the_node),
+            "a worker this node dialled ends the lane it sprouted on skiff"
         );
 
         // A proven sibling ends nothing for the person, whose word no
@@ -42454,12 +42448,6 @@ mod tests {
                 "{word:?}, {reached:?}: and why a record couldn't be read, there alone"
             );
         }
-        // A machine skiff borrowed is a worker by its way in, never a
-        // sibling, though both declare themselves workers.
-        let run = vec![packed(Some(GIVEN))];
-        let (failed, handed) = runs_asked_of_skiff(Word::Given, Reached::AsItsWorker, run).await;
-        assert_eq!(failed, ["skiff runs nothing for a worker"]);
-        assert!(handed.is_empty(), "its node is asked nothing: {handed:?}");
     }
 
     // Our council 000018 (F12, F21, F29), 6 December 2026: each run
@@ -43296,7 +43284,7 @@ mod tests {
         let (reply, relayed) = a_start_asked_of_a_machine(proven(), borrowed, (true, false)).await;
         assert_eq!(
             reply,
-            Err("skiff starts nothing for a worker".to_owned()),
+            Err(makers::ONLY_A_SPROUT.to_owned()),
             "a worker by its way in starts nothing, whatever proved it"
         );
         assert!(relayed.is_none(), "and its node is asked nothing");
@@ -47974,7 +47962,7 @@ mod tests {
             let (reply, handed) = start_asked_back(back, start).await;
             assert_eq!(
                 reply,
-                Err("skiff starts nothing for a worker".to_owned()),
+                Err(makers::ONLY_A_SPROUT.to_owned()),
                 "{what} is refused as every start of a worker's"
             );
             assert!(
@@ -48188,7 +48176,7 @@ mod tests {
         let (replies, handed) = starts_asked_back(again, starts).await;
         let started =
             |reply: &Reply| matches!(reply, Ok(Response::Started(one)) if one.held == "arrived");
-        let refused = Err("skiff starts nothing for a worker".to_owned());
+        let refused = Err(makers::ONLY_A_SPROUT.to_owned());
         assert!(
             started(&replies[0]),
             "a session the carry listed arrives over the link made again: {:?}",
@@ -48375,7 +48363,7 @@ mod tests {
             let (reply, handed) = start_asked_back(back, start).await;
             assert_eq!(
                 reply,
-                Err("skiff starts nothing for a worker".to_owned()),
+                Err(makers::ONLY_A_SPROUT.to_owned()),
                 "{what} is refused as every start of a worker's"
             );
             assert!(
@@ -48424,7 +48412,7 @@ mod tests {
         let reply = started_for(&mut link.lines, &[10]).await.remove(&10);
         assert_eq!(
             reply,
-            Some(Err("skiff starts nothing for a worker".to_owned())),
+            Some(Err(makers::ONLY_A_SPROUT.to_owned())),
             "under another name it is refused, as the ask in hand holds it"
         );
     }
@@ -48547,7 +48535,7 @@ mod tests {
     // machine's start.
     #[tokio::test]
     async fn a_machine_asks_a_start_back_under_no_name_but_its_own() {
-        let refused = "skiff starts nothing for a worker";
+        let refused = makers::ONLY_A_SPROUT;
         for name in [
             None,
             Some("kestrel-0123456789abcdef"),
@@ -48578,7 +48566,7 @@ mod tests {
     // came by, which the node joins to the first.
     #[tokio::test]
     async fn a_carry_asked_back_lets_only_the_sessions_it_listed_each_under_one_name() {
-        let refused = "skiff starts nothing for a worker";
+        let refused = makers::ONLY_A_SPROUT;
         let another = Back {
             lists: &["01b3", CARRIED],
             ..Back::ASKED
@@ -49890,10 +49878,7 @@ mod tests {
         let told = [("kestrel", told_to_skiff(mins(5)))];
         let asked = vec![arrival("tern", "skiff", "s1")];
         let (answers, handed) = arrivals_asked_of_skiff(&told, (true, true), asked).await;
-        assert_eq!(
-            answers,
-            vec![Err("skiff starts nothing for a worker".to_owned())]
-        );
+        assert_eq!(answers, vec![Err(makers::ONLY_A_SPROUT.to_owned())]);
         assert!(handed.is_empty(), "and nothing is started: {handed:?}");
     }
 

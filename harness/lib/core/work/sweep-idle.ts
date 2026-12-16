@@ -11,12 +11,24 @@
  *
  * Narrower than the ended sweep on purpose: only a snapshot with no
  * change, staged or not, and no untracked file, whose HEAD is the commit
- * it was pinned at and never left it. Never one a process works in or
- * holds a file open in, one a session's folder lies in, one something
- * claims, or one whose record names nobody, since nothing can say whose
- * that is; nor one git would refuse to remove, locked or holding
+ * it was pinned at and never left it. Files deleted and not staged are
+ * no change here, since that commit holds each (`onlyDeleted`). Never one a process works in or
+ * holds a file open in, one a session's folder lies in, or one something
+ * claims; nor one git would refuse to remove, locked or holding
  * submodules, which would fill the takes every sweep. Nothing at all
  * where the machine can't say what processes hold.
+ *
+ * One pi's git won't run in is kept too, and said (`refused`): it was
+ * judged by nothing, where the others kept were read and found wanting.
+ * On 16 December a cloud machine's sweep had had every git refused for
+ * two days, its line naming no snapshot it kept for that, while another
+ * machine held 264 clean snapshots that nothing took.
+ *
+ * One whose record names no holder is judged with the rest. It read as
+ * held for good, and no rule took it: on 16 December a Mac's tidy said
+ * of 16 trees that nothing recorded who cut them. What keeps a live
+ * session's tree is its use and who stands in it, which no holder's
+ * name adds to.
  *
  * A session's ask is dated by its record's own file as well as its
  * `usedAt`, since every session on any code rewrites the record on every
@@ -27,7 +39,9 @@ import { existsSync, lstatSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { GIT_REFUSED } from "../../internal/sandbox/tree-git.ts";
 import type { Exec } from "../exec/index.ts";
+import { isOwner } from "../process/index.ts";
 import type { HeldTree } from "./broker.ts";
+import { detachedAt, onlyDeleted } from "./history.ts";
 import {
 	gitMovedAt,
 	resolvedPath as resolved,
@@ -65,6 +79,8 @@ export interface IdleSnapshot {
 	commit: string;
 	/** When it was last used, in milliseconds since the epoch. */
 	usedAt: number;
+	/** That it holds files deleted and not staged, and no other change. */
+	emptied?: true;
 }
 
 /**
@@ -133,6 +149,12 @@ export interface IdleChoice extends UseSigns {
 	 */
 	heldBack?(tree: HeldTree): boolean;
 	/**
+	 * Told each aged snapshot passed over because pi wouldn't run git
+	 * there, with the refusal's words, so a sweep says which it kept
+	 * unjudged. One git ran in and kept is told to nobody.
+	 */
+	refused?(tree: HeldTree, said: string): void;
+	/**
 	 * Waited on once after each worktree given, before the next is judged,
 	 * so takes are spaced; none, by default.
 	 */
@@ -166,6 +188,30 @@ export function lastUsed(tree: HeldTree, asked: number | undefined): number {
 }
 
 /**
+ * Whether a tree's record names no holder, read as the memory reads
+ * one: every record written before the broker stamped who cut a tree,
+ * and one a session writes today where the machine won't say when it
+ * started. Such a tree reads as held for good, since nothing can say
+ * its holder ended, and the idle rules judge it as they judge any
+ * other: they go by a tree's use and by who stands in it now, never by
+ * who holds it.
+ */
+export function namesNoHolder(tree: HeldTree): boolean {
+	return !Array.isArray(tree.owners) || !tree.owners.some(isOwner);
+}
+
+/**
+ * How an idle tree was held while it stood unused, for the line that
+ * says why it went: by a session still open, or by a record naming no
+ * holder, which nothing could ever read as ended.
+ */
+export function heldAs(tree: HeldTree): string {
+	return namesNoHolder(tree)
+		? ", its record naming no holder"
+		: " while its session stayed open";
+}
+
+/**
  * The snapshots {@link eachIdleSnapshot} gives, all of them chosen
  * before any is taken.
  */
@@ -196,8 +242,6 @@ export async function* eachIdleSnapshot(
 		.filter(
 			(tree) =>
 				tree.providerId === "git-worktree" &&
-				Array.isArray(tree.owners) &&
-				tree.owners.length > 0 &&
 				pinnedCommit(tree.identity) !== undefined,
 		)
 		.map((tree) => ({
@@ -240,14 +284,13 @@ export async function* eachIdleSnapshot(
 		}
 		if (busyBefore.has(path)) continue;
 		const commit = pinnedCommit(tree.identity);
-		if (
-			commit === undefined ||
-			!(await untouched(choice.exec, tree.path, commit))
-		) {
-			continue;
-		}
+		if (commit === undefined) continue;
+		const read = await untouched(choice.exec, tree.path, commit);
+		if (typeof read === "object") choice.refused?.(tree, read.refused);
+		if (read !== "clean" && read !== "emptied") continue;
 		given += 1;
-		yield { tree, commit, usedAt };
+		const emptied = read === "emptied" ? { emptied: true as const } : {};
+		yield { tree, commit, usedAt, ...emptied };
 	}
 }
 
@@ -257,8 +300,8 @@ export async function* eachIdleSnapshot(
  * there, at most `choice.most` of them, least recently used first, each
  * judged once the one before it has been dealt with. Kept by every rule
  * a snapshot is kept by (a process working in it, a claim, a session's
- * folder in it), and also when its record names no session to tell and
- * keep its branch for, or it has a change, an untracked file, an ignored
+ * folder in it), and also when its record names a holder and no session
+ * to tell and keep its branch for, or it has a change, an untracked file, an ignored
  * file, a stash on its branch, a head no remote-tracking branch holds, a
  * commit only its own HEAD's reflog holds, or no branch checked out.
  * One `choice.verdicts` says an earlier sweep kept, at a stamp that
@@ -277,10 +320,8 @@ export async function* eachIdleWorktree(
 			(tree) =>
 				tree.providerId === "git-worktree" &&
 				!tree.identity.shareable &&
-				Array.isArray(tree.owners) &&
-				tree.owners.length > 0 &&
-				Array.isArray(tree.sessions) &&
-				tree.sessions.length > 0,
+				(namesNoHolder(tree) ||
+					(Array.isArray(tree.sessions) && tree.sessions.length > 0)),
 		)
 		.map((tree) => ({
 			tree,
@@ -653,21 +694,26 @@ export function madeAgain(tree: string, line: string): boolean {
 }
 
 /**
- * Whether a snapshot is as it was cut: no change, staged or not, no
- * untracked file, and its HEAD at its pin with a reflog naming nothing
- * else, since a commit made there and left is held by that reflog alone.
+ * Whether a snapshot is as it was cut, and how: clean, or emptied,
+ * with no change, staged or not, but files deleted and not staged,
+ * which its commit holds, and then only on no branch; no untracked
+ * file; and its HEAD at its pin with a reflog naming nothing else,
+ * since a commit made there and left is held by that reflog alone.
  * Not one git refuses to remove: locked, or holding submodules. The
  * status, read last as the dearest, takes no optional locks, so it
  * leaves the index as it was rather than marking the tree used.
+ * Where pi wouldn't run its first git at all, the refusal's words:
+ * such a tree was read by nothing.
  */
 async function untouched(
 	exec: Exec,
 	path: string,
 	commit: string,
-): Promise<boolean> {
+): Promise<"clean" | "emptied" | false | { refused: string }> {
 	const git = (...args: string[]) =>
 		exec("git", ["-C", path, "--no-optional-locks", ...args]);
 	const head = await git("rev-parse", "HEAD");
+	if (head.code === GIT_REFUSED) return { refused: head.stderr };
 	if (head.code !== 0 || head.stdout.trim() !== commit) return false;
 	const reflog = await git("reflog", "--format=%H", "HEAD");
 	const been = reflog.stdout.split("\n").filter((line) => line !== "");
@@ -687,7 +733,13 @@ async function untouched(
 		return false;
 	}
 	const status = await git("status", "--porcelain=v1", "--untracked-files=all");
-	return status.code === 0 && status.stdout.trim() === "";
+	if (status.code !== 0) return false;
+	if (status.stdout.trim() === "") return "clean";
+	return (
+		onlyDeleted(status.stdout) &&
+		(await detachedAt(exec, path, commit)) &&
+		"emptied"
+	);
 }
 
 /** The main checkout of the repository a tree was cut from, when git can say. */

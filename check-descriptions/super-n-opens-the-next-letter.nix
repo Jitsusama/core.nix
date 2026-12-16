@@ -4,6 +4,12 @@
   open, a newcomer joining at its end; opens the next once a letter is done with and steps to
   the one beside without wrapping; opens as a letter only what a session asks, a thing to do, a
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an
-  answer or an act that changes things; and says what an ask holds up, since when, and plainly
-  that its session left out what led to it
+  answer or an act that changes things; and says over its rows what led to an ask, what it
+  holds up and since when, or plainly that its session left out what led to it, where it is
+  among those waiting after its path, and the key for the next on the foot while one stands;
+  lists under what it is what he chooses among, never its way in nor the door to its cell;
+  says what follows an answer as a note that stands on its row off the cursor too, with a
+  drawer of the same words for where the row can't say them whole; and says the options an
+  ask lists and the one its session would choose under what led to it where it serves no
+  answers
 ''

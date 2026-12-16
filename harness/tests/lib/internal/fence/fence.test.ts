@@ -194,6 +194,24 @@ describe("what a session asking for the fence is given", () => {
 		expect(none, "no sandbox has nothing to log").toEqual({ kind: "none" });
 	});
 
+	it("looks for a Mac's logger where macOS keeps its own, and nowhere else so", () => {
+		const looked = (platform: NodeJS.Platform) => {
+			let folders: readonly string[] = [];
+			const noting = (program: string, among?: readonly string[]) => {
+				if (program === "logger") folders = among ?? [];
+				return undefined;
+			};
+			// The sources keep their defaults; no sandbox-exec, and pi in none.
+			const [github, gcloud, staged] = [undefined, undefined, undefined];
+			const env = { PI_SANDBOX: FENCE };
+			const bare = [() => false, () => undefined] as const;
+			sandboxFor(env, platform, noting, github, gcloud, staged, ...bare);
+			return folders;
+		};
+		expect(looked("darwin").at(-1), "a Mac's own folder").toBe("/usr/bin");
+		expect(looked("linux"), "off a Mac").not.toContain("/usr/bin");
+	});
+
 	it("carries the GitHub door where the system's profile holds it, and opens a plain session through it", () => {
 		const withDoor = finder({
 			bwrap: "/bin/bwrap",

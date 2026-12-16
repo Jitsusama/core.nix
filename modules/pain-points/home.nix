@@ -31,9 +31,19 @@
 # into the harness's needs folder a need for each pain put to a hub, holding the
 # subject's words and never his; it never sends to the void, and sends
 # and writes nothing until routes.json, beside its state, names who it
-# sends as. It reads the mesh's messages for who took each pain up, and asks
-# git, of the core cadence keeps fetched, whether the landing that
-# answered one is in the core integration last switched to.
+# sends as. On a listener that was set up, routes.json gone, unread or naming
+# no one to send as can't say which cells are kept apart, so its hour then
+# quotes and names nothing, keeping its counts, and a pain first heard then
+# is sent, named and ledgered nowhere until a run that sends places its
+# session. A listener was set up once a run found a routes.json, whole or
+# not: that run lays the file was-set-up beside it, kept for good, so
+# routes.json taken away fails each run until it is put back; to stand a
+# listener down, take was-set-up and heard.jsonl away with it. A build
+# older than this one keeps no word of a pain it hasn't placed, so mend
+# routes.json before rolling back past it. It reads the mesh's messages
+# for who took each pain up, and asks git, of the core cadence keeps
+# fetched, whether the landing that answered one is in the core
+# integration last switched to.
 {
   config,
   lib,

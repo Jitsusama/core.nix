@@ -591,40 +591,72 @@ pub fn harness(history: &History, config: &Config) {
     }
 }
 
-/// Reads what pi's logs added, all of it, a slice at a time.
-pub fn catch_up(history: &History, config: &Config) -> Result<(), String> {
-    catch_up_kept(history, config, &mut Walks::default()).map(|_| ())
-}
-
-/// Reads what pi's logs added, as `catch_up`, going into no folder
-/// `walks` has settled, then settling what's gone quiet. Answers the
-/// logs the last walk found, and how many logs' reads failed and were
-/// passed over, with the folders the walk couldn't list: none where
-/// the read was whole. Each slice walks and reads every log again, so
-/// the count is the most any one slice passed over, and a log that
-/// failed in one slice and read in a later still counts.
+/// Reads what pi's logs added, all of it, a slice at a time, and answers
+/// how many logs and folders the read passed over, none where it was
+/// whole.
 ///
 /// # Errors
 ///
-/// Where this machine's own sessions are there and can't be listed: a
-/// read with none of them is no read, and counted as a folder among
+/// Where this machine's own sessions are there and can't be listed,
+/// once every other log is read. A log the history can't take is one
+/// passed over and counted, never an error.
+pub fn catch_up(history: &History, config: &Config) -> Result<u64, String> {
+    let caught = catch_up_kept(history, config, &mut Walks::default())?;
+    for line in caught.ahead() {
+        eprintln!("{line}");
+    }
+    caught.unread
+}
+
+/// What a catch-up read: the logs its last walk found, and how many
+/// logs' reads failed and were passed over, with the folders the walk
+/// couldn't list, none where the read was whole. Where this machine's
+/// own sessions are there and can't be listed it says why and no count:
+/// a read with none of them is no read, and counted as a folder among
 /// many it would read as one log short of whole.
+struct CaughtUp {
+    logs: Vec<crate::ingest::Found>,
+    unread: Result<u64, String>,
+    /// What its walks and reads have for the journal, as
+    /// [`Walks::unsaid`] gives it, for whoever asked to say.
+    said: Vec<String>,
+}
+
+impl CaughtUp {
+    /// The lines to say ahead of what the read answers: each but the
+    /// one a failed read says itself, which an import said twice.
+    fn ahead(&self) -> impl Iterator<Item = &String> {
+        let failed = self.unread.as_ref().err();
+        (self.said.iter()).filter(move |line| failed.is_none_or(|why| !line.ends_with(why)))
+    }
+}
+
+/// Reads what pi's logs added, as `catch_up`, going into no folder
+/// `walks` has settled, then settling what's gone quiet. Each slice
+/// walks and reads every log again, so the count is the most any one
+/// slice passed over, and a log that failed in one slice and read in a
+/// later still counts. Every log found is read whatever the walk
+/// couldn't list, this machine's own sessions too: the agents' and the
+/// brought machines' spend is most of a month's, and the caps and
+/// warnings are worked from it. A folder that can't be listed, and a
+/// log that can't be read, is handed back to be said in the journal,
+/// once while it stands so.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
-) -> Result<(Vec<crate::ingest::Found>, u64), String> {
-    let mut unread = 0;
+) -> Result<CaughtUp, String> {
+    let (mut unread, mut said) = (0, Vec::new());
+    let reading = crate::ingest::Reading::of(config);
     loop {
         let logs = crate::ingest::found_kept(config, walks);
-        if let Some(why) = walks.own_unlisted() {
-            return Err(format!("this machine's own sessions: {why}"));
-        }
-        let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
+        let pass = crate::ingest::scan_kept(history, &logs, reading, walks)?;
+        said.extend(walks.unsaid());
         unread = unread.max(pass.unread + walks.unlisted());
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
-            return Ok((logs, unread));
+            let unread = walks.own_unlisted().map_or(Ok(unread), Err);
+            return Ok(CaughtUp { logs, unread, said });
         }
     }
 }
@@ -646,23 +678,23 @@ fn read_logs(
     watches: Option<&Watches>,
     now: f64,
 ) -> Option<u64> {
-    match catch_up_kept(history, config, walks) {
-        Ok((logs, unread)) => {
-            if let Some(watches) = watches {
-                for folder in watches.follow(crate::ingest::followed_directories(config, &logs)) {
-                    walks.touched(&folder);
-                }
-            }
-            if let Some(line) = crate::aged::told(history, now) {
-                eprintln!("{line}");
-            }
-            Some(unread)
-        }
-        Err(error) => {
-            eprintln!("reading pi's logs: {error}");
-            None
+    let said = |error: String| eprintln!("reading pi's logs: {error}");
+    let caught = catch_up_kept(history, config, walks).map_err(said).ok()?;
+    for line in &caught.said {
+        eprintln!("{line}");
+    }
+    if let Some(watches) = watches {
+        let followed = crate::ingest::followed_directories(config, &caught.logs);
+        for folder in watches.follow(followed) {
+            walks.touched(&folder);
         }
     }
+    if let Some(line) = crate::aged::told(history, now) {
+        eprintln!("{line}");
+    }
+    // Own sessions that can't be listed were said by the catch-up, once
+    // while they stand so; said here they'd be said at every pass.
+    caught.unread.ok()
 }
 
 /// Reads the clock, then pi's logs as `read_logs` does, and keeps in

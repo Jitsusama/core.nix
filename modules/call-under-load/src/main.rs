@@ -23,7 +23,8 @@
 //! read (src/gate.rs says how, and what it costs). A run its timer starts
 //! off its minute, as one started after a stop does at once, or one
 //! whose machine slept over the minute, is skipped too. A run stopped
-//! or skipped writes nothing.
+//! or skipped writes nothing, but for one on battery, which makes no
+//! call and writes when it rested (src/power.rs).
 //!
 //! `call-under-load watch` watches Joel's own calls as they happen, and
 //! each hour's figures carry the worst of those since the hour before
@@ -45,6 +46,7 @@ mod history;
 mod hour;
 mod launcher;
 mod managed;
+mod power;
 mod tick;
 mod watch;
 
@@ -100,7 +102,8 @@ fn help() -> Help {
                 )
                 .exit(
                     Exit::Done,
-                    "measured, or skipped: a call, a meeting, Joel at the keys, a late tick",
+                    "measured, or skipped: a call, a meeting, Joel at the keys, a late tick, \
+                     a battery",
                 )
                 .exit(
                     Exit::Unavailable,
@@ -319,6 +322,13 @@ fn unwritten(error: &std::io::Error) -> Failure {
     Failure::new(Exit::Failed, "couldn't write the answer").because(error.to_string())
 }
 
+/// A rest on battery that couldn't be written for cadence to read.
+fn unkept(error: &std::io::Error) -> Failure {
+    Failure::new(Exit::Failed, "the rest on battery couldn't be kept")
+        .because(error.to_string())
+        .try_this(format!("ls -ld {}", folder().display()))
+}
+
 fn seconds_now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -500,6 +510,11 @@ fn run(context: &Context) -> Result<(), Failure> {
     // started lands in a switch's own minute.
     if let Some(why) = off_the_tick() {
         return skip(why);
+    }
+    // The hour's own tick on battery rests, and says when for cadence.
+    if let Some(battery) = power::on_battery(Path::new("/")) {
+        power::rested(&folder(), seconds_now()).map_err(|error| unkept(&error))?;
+        return skip(power::why(&battery));
     }
     // Asked up to three times, as the watch does during the call, since
     // one slow answer under the heaviest load would drop just that hour.

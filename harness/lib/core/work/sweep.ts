@@ -11,7 +11,9 @@
  *
  * It is narrower than reclaim on purpose. A worktree the broker has no
  * record of may be anybody's, and a record that names nobody can't say
- * it is spent, so neither is touched. A tree's branch stays, so cutting
+ * it is spent, so neither is touched as ended: one naming no holder
+ * goes only by the idle rules, which judge a tree by its use
+ * (`sweep-idle.ts`). A tree's branch stays, so cutting
  * the tree again at the same branch puts a session back where it left
  * off, unless origin's trunk holds every commit on it: then there is
  * nothing to come back to, and it goes with its config section, as it
@@ -83,11 +85,21 @@ import {
 	clearGoing,
 	noteGoing,
 } from "./sweep-aside-going.ts";
+import {
+	ASIDE_CLAIMED,
+	ASIDE_UNPACED,
+	ASIDE_UNREAD,
+	ASIDE_UNRECORDED,
+	ASIDE_UNSETTLED,
+	NOT_ASIDE,
+	UNPUSHED_KEPT,
+} from "./sweep-aside-why.ts";
 import { dropSettledBranches } from "./sweep-branches.ts";
 import {
 	checkoutOf,
 	eachIdleSnapshot,
 	eachIdleWorktree,
+	heldAs,
 	IDLE_TAKES_PER_SWEEP,
 	type IdleChoice,
 	type IdleSnapshot,
@@ -127,6 +139,12 @@ import {
 	standingRepository,
 	takeOrphan,
 } from "./sweep-orphan.ts";
+import {
+	blindEndsBounded,
+	leftForTheNextRun,
+	type Pacing,
+	pacing,
+} from "./sweep-paced.ts";
 import { putAside } from "./sweep-put-aside.ts";
 import type { GitRefusal } from "./sweep-refused.ts";
 import { markEnded, restingSince, STOOD_DOWN_REST_MS } from "./sweep-rest.ts";
@@ -154,12 +172,11 @@ import {
 } from "./sweep-turns.ts";
 import {
 	CLAIM_SPENT_BY_NODE,
-	ENDED_AT_HELD_COMMIT,
-	ENDED_AT_PIN,
 	ENDED_CLAIM_PUT_ASIDE,
-	ENDED_ON_BRANCH,
 	ENDED_PUT_ASIDE,
 	endedByProvider,
+	endedWhy,
+	IDLE_EMPTIED,
 	stoppedRemoval,
 } from "./sweep-why.ts";
 import {
@@ -205,29 +222,6 @@ const VERDICTS_SAVED_EVERY_MS = 30 * 1000;
 const HERE_WITHIN_MS = 20 * 1000;
 
 /**
- * Why an ended tree on a branch no remote holds is kept, judged now or
- * passed over at a stamp that reads as it did when it was.
- */
-const UNPUSHED_KEPT =
-	"no remote holds its branch, and git can't show its branch holds all it has";
-
-/**
- * What follows a keep's reason where the tree's work was to be put
- * aside and couldn't be, before why not.
- */
-const NOT_ASIDE = "; not put aside: ";
-
-/** Why a run that paces no removals puts no tree's work aside. */
-const ASIDE_UNPACED =
-	"this sweep paces no removals, as one inside a session's host doesn't";
-
-/**
- * Why not where a quest claims the tree, or did: one its node counts
- * spent is kept from going aside all the same.
- */
-const ASIDE_CLAIMED = "a quest claimed it, so its work may be wanted still";
-
-/**
  * The keeps a claim alone makes, of a tree holding no more than
  * commits no remote holds: once the claim is spent the tree's work
  * goes aside, as it does for a keep any ended tree may have.
@@ -237,20 +231,6 @@ const CLAIM_KEEPS: ReadonlySet<string> = new Set([
 	CLAIMED_UNHELD_COMMIT,
 	CLAIMED_UNHELD_HISTORY,
 ]);
-
-/** Why not where nothing recorded the tree's cutting. */
-const ASIDE_UNRECORDED =
-	"nothing recorded its cutting, so it may be wanted still";
-
-/** Why not where git didn't read a snapshot's reflog. */
-const ASIDE_UNREAD =
-	"git didn't read its reflog, so it may sit at its pin still";
-
-/**
- * Why not where the tree's HEAD has not stood still a day, or its git
- * can't be found to say.
- */
-const ASIDE_UNSETTLED = "its HEAD is not known to have stood still a day";
 
 /**
  * `kept`, written only while `ours` says the sweep holds its lock, so a
@@ -411,6 +391,13 @@ export interface SweepDeps extends UseSigns {
 	 */
 	betweenIdleTakes?: () => Promise<void>;
 	/**
+	 * The most takes a run tries of those only a paced run makes, work
+	 * put aside first or a branch no remote holds (`sweep-paced.ts`),
+	 * each tree past it kept for the next run; no bound by default. A
+	 * run given one tells another provider nothing of a tree's sessions.
+	 */
+	pacedTakes?: number;
+	/**
 	 * What each tree's status runs through, so a runner can answer a tree
 	 * unchanged since the last sweep from what it said then; `exec` when
 	 * absent.
@@ -525,6 +512,8 @@ export type SweepClaims =
 			idleMayTake?: readonly string[];
 			/** The ids of the quests that list each tree held until spent. */
 			claimedBy?: ReadonlyMap<string, readonly string[]>;
+			/** Why the quests' claims couldn't all be read, where they couldn't. */
+			unread?: string;
 	  };
 
 /** A tree the sweep took back, with the branch it leaves behind. */
@@ -724,6 +713,10 @@ export interface SweepOutcome {
 	 * of them where another sweep took the lock in a share before theirs.
 	 */
 	endedLeft?: number;
+	/** How many trees it kept untried of those only a paced run takes. */
+	pacedLeft?: number;
+	/** Why it tried none of them, where its quests' claims weren't all read. */
+	pacedUnread?: string;
 	/**
 	 * How many folders of other providers' trees it left unjudged, when
 	 * `stopsJudgingAt` came with some left.
@@ -1262,8 +1255,10 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 		// What another provider is told of a tree's sessions is held to
 		// the same word, by the same runs: on it a provider frees a tree
 		// holding work nobody committed, which comes back only by hand.
+		// A run given a bound tells nothing either: such a release runs in
+		// the provider's own time, which the bound couldn't count.
 		const othersUnended = (path: string): string | undefined =>
-			deps.betweenIdleTakes === undefined
+			deps.betweenIdleTakes === undefined || deps.pacedTakes !== undefined
 				? ASIDE_UNPACED
 				: asideUnspentNow(path);
 		const waiting = ended.filter((tree) =>
@@ -1488,11 +1483,12 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 			string,
 			ReturnType<NonNullable<SweepDeps["mergedHeads"]>>
 		>();
+		const walking = blindEndsBounded(deps);
 		const sliced: SweepDeps =
 			mergedHeads === undefined
-				? deps
+				? walking
 				: {
-						...deps,
+						...walking,
 						mergedHeads: (main, base) => {
 							const key = `${main}\n${base}`;
 							const listing = listings.get(key) ?? mergedHeads(main, base);
@@ -1500,8 +1496,11 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 							return listing;
 						},
 					};
-		/** The unpushed and landed trees taken, between which the runner pauses. */
-		const paced = { takes: 0 };
+		/** The takes the runner pauses between, held to the run's bound. */
+		const paced = pacing(deps, outcome, left, {
+			unread: "held" in asked ? asked.unread : undefined,
+			ours: () => release.ours(),
+		});
 		const keptDir = join(dirname(deps.lockPath), KEPT_BRANCHES);
 		/** Judge the ended worktrees, then drop the branches they settled. */
 		const walkEnded = async () => {
@@ -1845,6 +1844,18 @@ export async function sweepEndedTrees(given: SweepDeps): Promise<SweepOutcome> {
 				: eachIdleSnapshot(live, {
 						...choice,
 						most: share - given,
+						// Said as an ended tree pi's git won't run in is: kept, with
+						// the refusal's kind on the line, never in silence.
+						refused: (tree, said) => {
+							outcome.kept.push({
+								path: tree.path,
+								why: unreadWhy("refused", undefined),
+							});
+							outcome.gitWouldntRun = [
+								...(outcome.gitWouldntRun ?? []),
+								{ path: tree.path, said },
+							];
+						},
 					})) {
 				if (before && !past()) await deps.betweenIdleTakes?.();
 				if (past()) {
@@ -2830,11 +2841,8 @@ async function sweepRepository(
 		begins: (path: string) => void;
 		/** Where a tree stands in the run's order, the lowest asked first. */
 		rank: (path: string) => number;
-		/**
-		 * How many trees the run has taken that it pauses between, across
-		 * every repository and slice, so only the first goes unpaused.
-		 */
-		paced: { takes: number };
+		/** The run's takes it pauses between, across every repository. */
+		paced: Pacing;
 		/** Hears each claimed tree a stash was made on, where it truly lies. */
 		stashed: Set<string>;
 	},
@@ -3003,6 +3011,8 @@ async function sweepRepository(
 			{
 				claimed: (path) => spendable.has(resolved(path)),
 				kept: (path) => !ours.has(resolved(path)) || heavy.has(resolved(path)),
+				// Only a pin its reflog shows the snapshot never left.
+				pinnedAt: (path) => pins.get(resolved(path)),
 				rank: held.rank,
 				statusExec,
 			},
@@ -3073,9 +3083,7 @@ async function sweepRepository(
 			return;
 		}
 		// Paced as every take of a backlog is, the first alone unpaused.
-		if (known.paused !== true && held.paced.takes++ > 0) {
-			await deps.betweenIdleTakes?.();
-		}
+		if (known.paused !== true && !(await held.paced.mayTry(tree))) return;
 		if (held.past()) return leftForTheNextRun(tree, outcome, held.left);
 		let unread = false;
 		await takeBack(
@@ -3240,12 +3248,13 @@ async function sweepRepository(
 		const landed = offer.landed !== undefined;
 		// A landed tree goes the hour its pull request merged, with no day's
 		// settle, and the first run takes the backlog of hundreds, as it does
-		// of settled unpushed trees: each but the first waits the runner's
-		// pause between removals, which hold the directory locks Joel's
-		// windows stalled on.
-		if ((landed || offer.unpushed) && held.paced.takes++ > 0) {
-			await deps.betweenIdleTakes?.();
-		}
+		// of settled unpushed trees and of snapshots holding only deleted
+		// files: each but the first waits the runner's pause between
+		// removals, which hold the directory locks Joel's windows stalled on.
+		const backlog = landed || offer.unpushed || offer.deletedAt !== undefined;
+		// Only the take a paced run alone makes counts against its bound.
+		if (offer.unpushed && !(await held.paced.mayTry(tree))) continue;
+		if (backlog && !offer.unpushed) await held.paced.between();
 		// After the pause, which may itself pass the moment.
 		if (held.past()) {
 			leftForTheNextRun(tree, outcome, held.left);
@@ -3312,12 +3321,7 @@ async function sweepRepository(
 				...(offer.landed === undefined ? {} : { landed: offer.landed }),
 				...(tree.sessions?.length ? { sessions: [...tree.sessions] } : {}),
 				...(offer.atPin === undefined ? {} : { commit: offer.atPin }),
-				why:
-					offer.branch !== undefined
-						? ENDED_ON_BRANCH
-						: offer.atPin === undefined
-							? ENDED_AT_HELD_COMMIT
-							: ENDED_AT_PIN,
+				why: endedWhy(offer),
 			},
 			outcome,
 			// A claimed tree is one a session comes back to, as a landed one
@@ -3345,6 +3349,9 @@ async function sweepRepository(
 					facts,
 				),
 			{
+				...(offer.deletedAt === undefined
+					? {}
+					: { deletedAt: offer.deletedAt }),
 				unread: () => unread,
 				left: () => left,
 				why: () =>
@@ -3356,23 +3363,6 @@ async function sweepRepository(
 			},
 		);
 	}
-}
-
-/** Keeps an ended tree its rules offered, for a run with time to take it. */
-function leftForTheNextRun(
-	tree: HeldTree,
-	outcome: SweepOutcome,
-	left: Set<string>,
-): void {
-	left.add(resolved(tree.path));
-	outcome.kept.push({
-		path: tree.path,
-		why:
-			outcome.stoodDownFor === undefined
-				? "the run stopped judging to end inside its unit, so the next run judges it"
-				: `the run stood down for ${outcome.stoodDownFor}, so the next run judges it`,
-	});
-	outcome.endedLeft = (outcome.endedLeft ?? 0) + 1;
 }
 
 /**
@@ -3476,7 +3466,7 @@ async function takeIdle(
 	const sessions = tree.sessions?.length
 		? { sessions: [...tree.sessions] }
 		: {};
-	const why = `unused for ${hours} h while its session stayed open`;
+	const why = `unused for ${hours} h${heldAs(tree)}${idle.emptied ? IDLE_EMPTIED : ""}`;
 	let unread = false;
 	await takeBack(
 		deps,
@@ -3513,7 +3503,7 @@ async function takeIdle(
 				// hundreds of takes never lists the records folder for one.
 				tree.identity.key,
 			),
-		{ unread: () => unread },
+		{ unread: () => unread, ...(idle.emptied ? { deletedAt: commit } : {}) },
 	);
 }
 
@@ -3538,7 +3528,7 @@ async function takeIdleWorktree(
 	if (main === undefined) return;
 	const hours = Math.floor((now - usedAt) / 3_600_000);
 	const sessions = [...(tree.sessions ?? [])];
-	const why = `unused for ${hours} h while its session stayed open, its branch ${remote === undefined ? "kept in its checkout, which no remote holds" : `on ${remote}`}`;
+	const why = `unused for ${hours} h${heldAs(tree)}, its branch ${remote === undefined ? "kept in its checkout, which no remote holds" : `on ${remote}`}`;
 	const taken = outcome.taken.length;
 	let unread = false;
 	// The note goes in first, so a sweep cut off mid-take leaves the branch
@@ -3628,6 +3618,11 @@ async function takeBack(
 		left?: () => boolean;
 		/** Why the guard kept it, when it read a reason of its own. */
 		why?: () => string | undefined;
+		/**
+		 * The commit a snapshot was pinned at, where files deleted and not
+		 * staged don't keep it while it still sits there (`whyGitKeeps`).
+		 */
+		deletedAt?: string;
 		/**
 		 * Set for a tree kept for `why`, work only it holds: that work is
 		 * put aside whole once the tree is moved, in git's status' place,
@@ -3731,7 +3726,7 @@ async function takeBack(
 					}));
 	const kept =
 		put === undefined
-			? await whyGitKeeps(deps.exec, moved.aside)
+			? await whyGitKeeps(deps.exec, moved.aside, how.deletedAt)
 			: "kept" in put
 				? `${how.aside?.why}${NOT_ASIDE}${put.kept}`
 				: undefined;

@@ -11,7 +11,8 @@
 //! calls Joel is in (meet.rs), the account as it stands (watch.rs), and
 //! everyone its meetings and mail name, for People (people.rs), and the
 //! ready rows as each place's were last told (ready.rs), and how much
-//! mail and how many meetings there are, for the mycelium (receptor.rs).
+//! mail and how many meetings there are, for the mycelium (receptor.rs),
+//! and what its cells sense of the calendar (sense.rs).
 
 pub mod account;
 pub mod api;
@@ -36,6 +37,7 @@ pub mod ready;
 pub mod receptor;
 pub mod rows;
 pub mod saves;
+pub mod sense;
 pub mod state;
 pub mod token;
 pub mod watch;

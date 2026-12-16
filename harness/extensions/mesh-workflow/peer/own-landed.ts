@@ -260,7 +260,7 @@ export interface UntoldPass {
 }
 
 /** What the review provider that claims `url` calls the change there, or none. */
-function hostedLabelOf(url: string): string | undefined {
+export function hostedLabelOf(url: string): string | undefined {
 	const found = resolveReference(url);
 	return found.resolved ? found.change.label : undefined;
 }
@@ -344,8 +344,8 @@ export async function sayUntold(pass: UntoldPass): Promise<void> {
 }
 
 /**
- * Mark the change a merge in the shell is being let through for, after
- * the tool's merge of it failed, so the net says it untold by fault:
+ * Mark the change a merge in the shell was let through for and ended
+ * clean, after the tool's merge of it failed, so the net says it untold by fault:
  * beside the record of the one quest that proposed it, where one did.
  */
 export function keepFaultRoad(

@@ -435,7 +435,7 @@ function takeUpIfCarried(
 		session: id,
 		append: (type, data) => pi.appendEntry(type, data),
 		offer: (work) => offerCarried(pi.events, work),
-		taken: (job) => sayTakenUp(pi.events, job),
+		taken: (job, waits) => sayTakenUp(pi.events, job, waits),
 	};
 	const stranded = strandedIn(branch);
 	if (stranded) takeUp(stranded, into);

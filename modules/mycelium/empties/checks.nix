@@ -34,22 +34,21 @@ onLinux {
   # ../tests/empties-a-machine-keeps.sh (what it keeps of what stayed
   # and says of letting the machine go),
   # ../tests/empties-a-machine-again.sh (how it goes round its sessions
-  # again) and ../tests/empties-a-machine-at-once.sh (how many carries
-  # it has out at once), whose stand-in mycelium
+  # again), ../tests/empties-a-machine-at-once.sh (how many carries
+  # it has out at once), ../tests/empties-a-machine-together.sh (how it
+  # moves the sessions of one quest together) and
+  # ../tests/empties-a-machine-refused.sh (what it says of a carry
+  # that failed at a step), whose stand-in mycelium
   # (../tests/a-node-an-emptying-asks.sh) and sleep, laid by their kit
   # (../tests/empties-a-machine-kit.sh), go ahead of any other on its
-  # path, which the built command's own tools would not let them.
+  # path, which the built command's own tools would not let them. The
+  # files are run each in turn by ../tests/empties-a-machine-cases.sh,
+  # from the folder that holds them all.
   mycelium-empties-a-machine-each-carry-read-back =
     pkgs.runCommandLocal "mycelium-empties-a-machine-each-carry-read-back"
       { nativeBuildInputs = [ pkgs.jq ]; }
       ''
-        bash ${../tests/empties-a-machine.sh} ${held}
-        bash ${../tests/empties-a-machine-asks.sh} ${held}
-        bash ${../tests/empties-a-machine-arrives.sh} ${held}
-        bash ${../tests/empties-a-machine-brings.sh} ${held}
-        bash ${../tests/empties-a-machine-keeps.sh} ${held}
-        bash ${../tests/empties-a-machine-again.sh} ${held}
-        bash ${../tests/empties-a-machine-at-once.sh} ${held}
+        bash ${../tests}/empties-a-machine-cases.sh ${held}
         ${pkgs.lib.getExe command} --help | grep -qx USAGE
         touch "$out"
       '';

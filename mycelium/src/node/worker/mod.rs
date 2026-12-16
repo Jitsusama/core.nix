@@ -26,6 +26,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::{Processes, Shared, write};
 use crate::mesh;
 use crate::store::Store;
+use crate::unlike::Kind;
 use crate::wire::NO_SUCH_ASK;
 
 /// How far from the node's clock a message's time may be, in
@@ -74,6 +75,12 @@ struct Held {
     stands_said: stands::Paces,
     /// When a finding was last told of each hold ([`unsaid`]).
     told: unsaid::Paces,
+    /// What the judge of a hold that presents nothing keeps beside
+    /// each close ([`unsaid::Judge`]).
+    judge: unsaid::Judge,
+    /// How often each hold said each refusal of its harness's today
+    /// ([`unlike::Says`]).
+    unlike_said: unlike::Says,
 }
 
 /// A connection holding a presence, from the process the kernel names.
@@ -268,7 +275,7 @@ pub(super) async fn serve<S: Store>(
             let _ = write(&mut writing, &cells::here(&shared, client, &named)).await;
         }
         Ok(Asked::Hyphae(asking)) => hyphae::answer(&shared, client, asking, writing).await,
-        Ok(Asked::Stands(asked)) => stands::tell(&shared, &asked, writing).await,
+        Ok(Asked::Stands(asked)) => standing::tell(&shared, &asked, writing).await,
         Ok(Asked::Glimpse(asked)) => glimpse::tell(&shared, client, asked, writing).await,
         Ok(Asked::Wanted(named)) => {
             let _ = write(&mut writing, &wanted::here(&shared, answers.senses, &named)).await;
@@ -283,7 +290,13 @@ pub(super) async fn serve<S: Store>(
             let reply = lend::lend(&shared, client, &asked).await.map(Said::Started);
             let _ = write(&mut writing, &reply).await;
         }
-        Ok(Asked::Send { .. } | Asked::End { .. } | Asked::Leases { .. } | Asked::Tidies(_)) => {
+        Ok(
+            Asked::Send { .. }
+            | Asked::End { .. }
+            | Asked::Leases { .. }
+            | Asked::Tidies(_)
+            | Asked::Unlike(_),
+        ) => {
             let _ = write(&mut writing, &Reply::Err(OPENS_WITH.to_owned())).await;
         }
         Err(error) => {
@@ -380,7 +393,8 @@ impl<S: Store> Present<'_, S> {
                         own::joined(self.shared, (self.pid, self.started), &of).await
                     }
                     Ok(Asked::HeldOwn {}) => own::held(self.shared, (self.pid, self.started)),
-                    Ok(Asked::Stands(asked)) => stands::asked(self.shared, &asked),
+                    Ok(Asked::Stands(asked)) => standing::asked(self.shared, &asked),
+                    Ok(Asked::Unlike(saying)) => self.says_unlike(&saying),
                     Ok(
                         Asked::Watch { .. }
                         | Asked::Cells(_)
@@ -564,7 +578,12 @@ impl<S: Store> Present<'_, S> {
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let now = jiff::Timestamp::now().as_millisecond();
-        let (id, body) = rebuilt(message, &holding, self.pid, now)?;
+        let (id, body) = rebuilt(message, &holding, self.pid, now).map_err(|unsaid| {
+            if let Some(kind) = unsaid.unlike {
+                self.unlike(kind, &holding);
+            }
+            unsaid.why
+        })?;
         let store = &self.shared.store;
         if store.message(&id).is_some() {
             return Err(format!(
@@ -585,6 +604,7 @@ impl<S: Store> Present<'_, S> {
             } else {
                 ""
             };
+            self.unlike(Kind::Steer, &holding);
             return Err(format!(
                 "{id} is {steers}, which a worker can't say{answered}"
             ));
@@ -596,6 +616,29 @@ impl<S: Store> Present<'_, S> {
             )),
             Err(error) => Err(format!("the store refused {id}: {error}")),
         }
+    }
+
+    /// Counts a refusal of `kind`, made to the session `holding`
+    /// because it is a worker's, as one a session on a machine made
+    /// for the person wouldn't meet ([`crate::unlike`]): in this
+    /// node's own folder, where it says one.
+    fn unlike(&self, kind: Kind, holding: &Holding) {
+        unlike::counted(self.shared, kind, holding.first.as_deref());
+    }
+
+    /// Counts the refusal `saying` names, which the harness of the
+    /// session this connection holds made itself, where the hold its
+    /// process runs in is within its bound ([`unlike::Says`]): a
+    /// process in no hold this node knows is held to its session's.
+    fn says_unlike(&self, saying: &unlike::Saying) -> Reply {
+        let holding = self
+            .holdings
+            .of(self.id)
+            .ok_or_else(|| "no presence is held on this connection".to_owned())?;
+        let hold = self.hold().unwrap_or_else(|| holding.session.clone());
+        let now = jiff::Timestamp::now().as_second();
+        let takes = |kind| self.holdings.lock().unlike_said.takes(&hold, kind, now);
+        unlike::said(self.shared, saying, holding.first.as_deref(), takes)
     }
 }
 
@@ -636,8 +679,10 @@ mod sensed;
 mod share;
 mod socket;
 mod sprout;
+mod standing;
 pub(super) mod stands;
 mod unheld;
+mod unlike;
 mod unsaid;
 mod wanted;
 mod went;

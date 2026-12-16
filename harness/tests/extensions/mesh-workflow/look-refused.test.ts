@@ -368,7 +368,7 @@ describe("a look show_person can neither keep nor take back", () => {
 		const said = await tools.get("show_person")?.execute("call-s", pr);
 
 		expect(said?.content[0]?.text).toBe(
-			"Nothing was kept: this pi keeps no folder for the person's look list. No call puts a look up from this session, and the folder isn't the person's to make: tell your orchestrator, as a finding, that this pi keeps no look list, by calling mesh_send with intent finding, to orchestrator.",
+			"Nothing was kept: this pi keeps no folder for the person's look list. No call puts a look up from this session, and the folder isn't the person's to make: send as a finding to need (mesh_send to: need, about: look list) that this pi keeps no look list.",
 		);
 	});
 
@@ -378,7 +378,7 @@ describe("a look show_person can neither keep nor take back", () => {
 		expect(
 			await show({ kind: pr.kind, target: pr.target, withdraw: true }),
 		).toBe(
-			"Nothing to take back: neither this session nor its quest has a look standing at that. One already taken back or answered owes nothing more, and one another quest put up isn't this session's to take back: tell your orchestrator, as a finding, which look should go. One of this quest's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.",
+			"Nothing to take back: neither this session nor its quest has a look standing at that. One already taken back or answered owes nothing more, and one another quest put up isn't this session's to take back: tell the cell on that quest, by address, as a finding, which look should go. One of this quest's put up under another kind or target is taken back by those: call show_person again with withdraw set to true and that kind and target.",
 		);
 	});
 });

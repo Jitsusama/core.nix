@@ -101,7 +101,7 @@ fn only_an_app_standing_as_asked_ends_an_act_as_done() {
         ("in standby", Err(Unacted::Standby), Err(Exit::Unavailable)),
     ] {
         let ended = ended_as(&tv, Act::Open, "netflix", acted)
-            .map(|(_, words)| words)
+            .map(|(_, _, words)| words)
             .map_err(|failure| failure.json(false)["exit"].clone());
         assert_eq!(
             ended,

@@ -54,6 +54,24 @@ it("two devices of one name are each addressed by net's id, and land on it", () 
   assert.deepEqual(landed, ids);
 });
 
+it("a name one device alone has lands on it, though another's id reads the same", () => {
+  // Net gives some ids no colon (a switch read without its address is `switch`), and the
+  // house's page links a device by its name: a console named Switch is `switch` on both pages.
+  const printer = records.find((each) => each["name"] === "Hall printer");
+  assert.ok(printer, "the house has its printer");
+  const bare = { ...printer, key: "device:switch", id: "switch", name: "Garage switch" };
+  const id = "mac:00:00:5e:00:53:2f";
+  const named = { ...printer, key: `device:${id}`, id, name: "Switch" };
+  const network = networkFrom([...records, bare, named]);
+  const drawn = network.devices.find((device) => device.id === id);
+  assert.ok(drawn, "the one named Switch was read");
+  assert.equal(addressOf(network, drawn), "#device=switch");
+  assert.equal(linkedTo(network, "#device=switch"), id, "the address the pages write for it");
+  assert.equal(linkedTo(network, "#device=garage-switch"), "switch", "the other, by name");
+  // With no device so named, the address is the other's own, by its id, as it always was.
+  assert.equal(linkedTo(networkFrom([...records, bare]), "#device=switch"), "switch");
+});
+
 it("a bare name and mycelium's #host= still land, since an old address never breaks", () => {
   const network = networkFrom();
   assert.deepEqual(

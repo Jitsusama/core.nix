@@ -54,7 +54,7 @@ afterEach(() => removeAll(made));
 
 /** What a log left where it was costs, as each line and steer says it. */
 const UNTIL =
-	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
+	"Until such a log is renamed to end otherwise than .jsonl, once nothing uses it, pi started in its folder, or reading pi's store itself where the log lies directly in it, opens it in place of the one that came, and a carry of the session at rest may take it for the session's log.";
 
 /** A pi's record of the session, open or closed on a quit (support/carried-back.ts). */
 const recorded = recordedFor(SESSION);
@@ -463,7 +463,7 @@ describe("pi-carry, arriving where the session left an older log in another fold
 				});
 				expect(arrived.stderr).toMatch(
 					new RegExp(
-						`^pi-carry: a place in pi's store couldn't be looked at for an older log of ${SESSION}: ${shut}: .+ isn't known\\. An older log there is one pi started in its folder opens in place of the one that came: .+\\n$`,
+						`^pi-carry: a place in pi's store couldn't be looked at for an older log of ${SESSION}: ${shut}: .+ isn't known\\. An older log there is one pi started in its folder, or reading pi's store itself where it lies directly in it, opens in place of the one that came: .+\\n$`,
 						"u",
 					),
 				);

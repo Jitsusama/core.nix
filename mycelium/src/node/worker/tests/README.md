@@ -8,6 +8,11 @@ area, each a module of `tests.rs` that shares its helpers:
   command where its holder reads the program's own, and names none for
   a process in no hold. A session is named again by its bare id or by
   its record's whole path, and by no other path.
+- `as_written.rs`: an ask read as it was written. A presence's
+  session, a message's words and a list of leases that are each a map
+  of the one name the JSON library keeps to itself are refused as the
+  maps they are, and a word past reading costs each ask that holds a
+  word as it was said its whole reading.
 - `asker.rs`: the process an ask is judged as. An end of the hold it
   runs in, an end of a hold it names and a watch each refuse a process
   the node can't tell from one that took the number of the one that
@@ -192,6 +197,13 @@ area, each a module of `tests.rs` that shares its helpers:
   a week old. It names sixteen more unread markers each tidy, and
   says what it was refused. A session that asks is told which kinds of file
   the node tidies.
+- `unlike.rs`: what a worker's session is refused that a session on
+  a machine made for the person is given, as the socket counts it.
+  Which difference each refusal of a message is, a hold, a pivot, the
+  end of a hold, a word to the whole machine, to a whole kind or to
+  the receptors' network; that a message refused for its own shape
+  is none; and the count in the node's own folder as a session meets
+  one, by its kind, with when and the address last refused.
 - `waits.rs`: a wait a worker machine's process is refused. The node's
   log says it by the hold the kernel names, and why, once a minute; by
   none, and why none, where it can't tell the process from one that

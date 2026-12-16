@@ -25,3 +25,8 @@ again by a session that starts where it holds no line of its last.
 `reading-whose-line.test.ts` shows that reading is nobody's line on
 the roads a log is read some other way: a pi host's held log, a
 client's words over RPC and compaction of the answer that held it.
+`outgrown-wiring.test.ts` drives the signs that a session's work has
+outgrown it through pi's events: told after a `standing` call's
+answer once a sign holds, again only after a compaction or a new
+sign, kept as a line of the machine's record and an entry of the
+session's log, and each cell the session starts kept beside it.

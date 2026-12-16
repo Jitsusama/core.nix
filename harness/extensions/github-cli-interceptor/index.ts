@@ -9,7 +9,8 @@
  *
  * A merge typed in the shell is sent to `review_offer merge`, but for
  * one that tool was making when it failed, which goes through here
- * once, in the minutes after (lib/internal/session/merge-faults.ts).
+ * once, in the minutes after, and is said taken where its command
+ * ends clean (lib/internal/session/merge-faults.ts).
  *
  * Block messages say the form to use instead.
  */
@@ -54,6 +55,11 @@ export default function githubCliInterceptor(pi: ExtensionAPI) {
 		faults.push({ fault, at: Date.now() });
 		if (faults.length > MOST_FAULTS) faults.shift();
 	});
+	// The merges let through and still running, by their call. One is
+	// said taken as its command ends clean and not as it starts: the
+	// saying marks the change as merged by the tool's fault, which a
+	// typed merge the host refused is not.
+	const going = new Map<string, FaultedMerge>();
 	pi.on(
 		"tool_call",
 		async (event): Promise<ToolCallEventResult | undefined> => {
@@ -82,7 +88,10 @@ export default function githubCliInterceptor(pi: ExtensionAPI) {
 					faults.findIndex(({ fault }) => fault === taken),
 					1,
 				);
-				sayFaultRoadTaken(pi.events, taken);
+				going.set(event.toolCallId, taken);
+				// A call another handler refuses never ends, so the oldest go.
+				const [oldest] = going.keys();
+				if (going.size > MOST_FAULTS && oldest) going.delete(oldest);
 			}
 			return refusalUnder(
 				GUARDS.githubCli.name,
@@ -91,4 +100,11 @@ export default function githubCliInterceptor(pi: ExtensionAPI) {
 			);
 		},
 	);
+	pi.on("tool_result", async (event) => {
+		const taken = going.get(event.toolCallId);
+		if (!taken) return undefined;
+		going.delete(event.toolCallId);
+		if (!event.isError) sayFaultRoadTaken(pi.events, taken);
+		return undefined;
+	});
 }

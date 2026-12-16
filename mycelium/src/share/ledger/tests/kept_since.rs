@@ -8,6 +8,9 @@ use super::*;
 use crate::share::tree::content;
 use crate::stand_in::ledgers::on_disk;
 
+mod passed_kept;
+mod read_unopened;
+
 const QUEST: &str = "QEST-20261216-SINCE1";
 
 /// A file of the quest's record.
@@ -21,6 +24,12 @@ fn whole_at(dir: &Path) -> PathBuf {
 /// Where the ledger's lines stand under `dir`.
 fn lines_at(dir: &Path) -> PathBuf {
     dir.join("shared").join(format!("{QUEST}.since"))
+}
+
+/// Where the one file of lines passed over that the quest keeps
+/// stands under `dir`.
+fn aside_at(dir: &Path) -> PathBuf {
+    dir.join("shared").join(format!("{QUEST}.passed"))
 }
 
 /// A file held with `text`.
@@ -419,6 +428,10 @@ fn a_last_line_cut_short_is_passed_over_and_the_next_keep_writes_the_whole() {
     assert!(
         !lines_at(other.path()).exists(),
         "the next keep adds to no file that ends short of a line's end"
+    );
+    assert!(
+        !aside_at(other.path()).exists(),
+        "and keeps no file of a line that was never whole"
     );
     let whole = fs::read_to_string(whole_at(other.path())).expect("the whole read");
     kept(&ledgers, |ledger| {

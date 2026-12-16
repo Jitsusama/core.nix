@@ -4,6 +4,8 @@ What `../declared.rs` keeps apart from itself for its length:
 
 - `basin.rs`: the basin a machine is lent from, read by itself and
   left out alone where it is no name as a DNS label is one.
+- `escapes.rs`: which characters a log line escapes in a name
+  another wrote, and a text with each of them escaped.
 - `for_a_person.rs`: what a machine says for a person to read, what
   an hour there costs and what it is called, each read by itself
   and left out alone where its shape isn't read.
@@ -11,9 +13,12 @@ What `../declared.rs` keeps apart from itself for its length:
   wait on a disk, and its cases.
 - `kept_sealed.rs`: what the file declares to a reader that takes its
   word only where the file is sealed, and its cases.
+- `leaves_by.rs`: the one unit whose asking carries a session off a
+  machine, read by itself and left out alone where it is no unit's
+  own name of 128 bytes at most.
 - `lends.rs`: the share of its cores a machine lends to runs while
   it holds sessions, read by itself and left out alone where it is no
-  number from none to one.
+  number from none to one, the log told by the shape it came in.
 - `raw.rs`: one reading of a machine's file in two steps, what its
   disk gave and what that declares.
 - `seal.rs`: whether a file is sealed, its path's walk and the
@@ -22,6 +27,8 @@ What `../declared.rs` keeps apart from itself for its length:
   this build doesn't read: in the words written where the machine's
   own file says it, and by its shape alone, a few lines an hour,
   where another machine's node said it.
+  A share of its cores that isn't read is told by its shape
+  whoever said it.
 - `standing.rs`: whether a machine is a worker by what it declares,
   as the two questions a judge that may hold no answer asks and the
   one a judge in a node's own process asks.

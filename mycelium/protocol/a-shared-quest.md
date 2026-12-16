@@ -50,7 +50,15 @@ a numbered whole holds already: lines that follow another whole
 are passed over, and of those the log says nothing. A last line
 with no end, as a machine that stopped while writing it leaves,
 is passed over, and the next keep writes the whole and the keep
-after it begins the lines anew. And a mycelium older than lines
+after it begins the lines anew. A whole line that doesn't read as
+what moved is passed over with every line after it, since each
+line is what moved from the ledger the lines before it made: the
+ledger is read as the keep before that line left it, the next
+keep writes the whole, and the file the lines stood in is kept
+beside it as `<QUEST>.passed`, one a quest, a later one taking
+its place, until the ledger ends; the log says once how many
+lines were passed over and where that file is. And a mycelium
+older than lines
 reads none: a whole it writes is made from the whole before
 without them and names no number, so every line kept since that
 whole is lost, up to half its size, or 65,536 bytes where that is
@@ -1264,7 +1272,15 @@ of its node whose judging begins within two seconds after judges
 by too, and so does one that was waiting its turn since before
 that judging began; so a node with many links reads each about
 once in two seconds, and again as a look first says a quest, and
-not once a link. What a worker is told can so rest on a mark read
+not once a link. The marks of the quests workers began it lists
+once for all that judge so, every worker's, as the first quest
+asked of wants them, and it asks the disk again only of a mark that
+listing names and of a worker's marks it couldn't list. One written
+after is read by the round that follows, and sooner where the round
+has yet to list the gifts of the machine whose mark it is: that
+machine's marks are listed again as its gifts are, so a gift so
+listed is weighed with the mark written before it. What a worker
+is told can so rest on a mark read
 up to two seconds before its own judging began: at its oldest it
 is two seconds older than it was, twelve seconds and that
 judging's length where it was ten and that. A look that first

@@ -38,9 +38,13 @@
 //! that stands names a number, it was written after them and holds
 //! what they held. Where it names none, a mycelium that reads no
 //! lines wrote it, from the whole before without them: what they
-//! held is lost, and the log says so once a whole ([`passed_over`]).
+//! held is lost, and the log says so once a whole ([`passed::over`]).
 //! A last line with no end is passed over too: it was never whole on
-//! the disk, so nothing counted on it.
+//! the disk, so nothing counted on it. And a whole line that doesn't
+//! read as what moved is passed over with every line after it, since
+//! each line is what moved from the ledger the lines before it made;
+//! the next keep writes the whole, and the file they stand in is
+//! kept, one a quest, for a hand to read ([`passed::set_aside`]).
 //!
 //! A reader holds no lock. It reads no further into the file of lines
 //! than its length as the read began, and takes nothing from it once
@@ -63,6 +67,8 @@ use super::super::settle::State;
 use super::super::version::Version;
 use super::stamp::Stamp;
 use super::{Entry, Ledger};
+
+mod passed;
 
 /// The bytes of lines a ledger keeps at the least before it is
 /// written whole for their size, however small its whole.
@@ -296,6 +302,11 @@ struct Lines {
     whole_to: u64,
     /// Whether it follows the whole that stood beside it.
     follows: bool,
+    /// How many of its whole lines a read passed over that no whole
+    /// is known to hold: one that doesn't read and each after it.
+    /// The next whole write keeps the file they stand in
+    /// ([`passed::set_aside`]).
+    aside: usize,
 }
 
 /// What this process last found the disk to hold of a ledger, or
@@ -315,10 +326,6 @@ struct Stood {
 
 /// Each ledger as the disk last held it ([`Stood`]), by its path.
 static STOOD: LazyLock<Mutex<HashMap<PathBuf, Stood>>> = LazyLock::new(Mutex::default);
-
-/// The whole each ledger's passed lines were last said under
-/// ([`passed_over`]), by its path.
-static TOLD: LazyLock<Mutex<HashMap<PathBuf, Stamp>>> = LazyLock::new(Mutex::default);
 
 /// Each ledger as the disk last held it, whatever a holder that
 /// panicked left: each entry is put whole.
@@ -398,26 +405,42 @@ fn text_from(path: &Path, from: u64) -> io::Result<Option<(u64, u64, Vec<u8>)>> 
     Ok(Some((found.ino(), found.len(), text)))
 }
 
-/// Each whole line of `text`, and the bytes they take of it: what
-/// follows the last line's end is no line yet.
-fn whole_lines(text: &[u8]) -> (Vec<&[u8]>, u64) {
+/// Each whole line of `text` with where it begins there, and the
+/// bytes they take of it: what follows the last line's end is no
+/// line yet.
+fn whole_lines(text: &[u8]) -> (Vec<(u64, &[u8])>, u64) {
     let ends = text.iter().rposition(|byte| *byte == b'\n');
     let ends = ends.map_or(0, |last| last + 1);
     let whole = text.get(..ends).unwrap_or_default();
-    let lines = whole.split(|byte| *byte == b'\n');
-    let lines = lines.filter(|line| !line.is_empty()).collect();
+    let mut lines = Vec::new();
+    let mut at = 0;
+    for line in whole.split_inclusive(|byte| *byte == b'\n') {
+        let said = line.strip_suffix(b"\n").unwrap_or(line);
+        if !said.is_empty() {
+            lines.push((at, said));
+        }
+        at += u64::try_from(line.len()).unwrap_or(u64::MAX);
+    }
     (lines, u64::try_from(ends).unwrap_or(u64::MAX))
 }
 
-/// What `line`, of the lines of the ledger at `path`, says moved.
-fn line_read(path: &Path, line: &[u8]) -> io::Result<Moved> {
-    serde_json::from_slice(line).map_err(|error| {
-        let why = format!(
-            "a line of {} doesn't read as what moved of its ledger: {error}",
-            beside(path).display()
-        );
-        io::Error::new(io::ErrorKind::InvalidData, why)
-    })
+/// Makes in `ledger` what each of `lines` says moved, up to the
+/// first that doesn't read as that, and answers where that one
+/// begins and how many it and the lines after it are. Those after
+/// it are passed over with it: each line is what moved from the
+/// ledger the lines before it made, so made without one of them it
+/// is a ledger no keep wrote.
+fn laid<'a>(
+    mut lines: impl Iterator<Item = (u64, &'a [u8])>,
+    ledger: &mut Ledger,
+) -> Option<(u64, usize)> {
+    while let Some((at, line)) = lines.next() {
+        match serde_json::from_slice::<Moved>(line) {
+            Ok(moved) => moved.laid_on(ledger),
+            Err(_) => return Some((at, 1 + lines.count())),
+        }
+    }
+    None
 }
 
 /// Whether `first`, the first line of a file of lines, says they
@@ -425,30 +448,6 @@ fn line_read(path: &Path, line: &[u8]) -> io::Result<Moved> {
 fn follows_whole(first: Option<&[u8]>, number: Option<u64>) -> bool {
     let named = first.and_then(|first| serde_json::from_slice::<Opens>(first).ok());
     number.is_some() && named.map(|named| named.follows) == number
-}
-
-/// Says once a whole that `lines` lines of the ledger at `path`,
-/// whose whole is stamped `json` and names no number, are passed
-/// over.
-fn passed_over(path: &Path, json: &Stamp, lines: usize) {
-    let mut told = TOLD.lock().unwrap_or_else(PoisonError::into_inner);
-    if lines == 0 || told.insert(path.to_owned(), *json) == Some(*json) {
-        return;
-    }
-    drop(told);
-    let quest = path.file_stem().unwrap_or_default().to_string_lossy();
-    let passed = if lines == 1 {
-        "the 1 line kept since the whole before it is passed over and what it held is".to_owned()
-    } else {
-        format!(
-            "the {lines} lines kept since the whole before it are passed over and what they \
-             held is"
-        )
-    };
-    said!(
-        "{quest}: a mycelium older than the one that keeps a ledger's changes in lines \
-         beside it wrote this ledger whole, so {passed} lost on this machine"
-    );
 }
 
 /// Keeps `read` as what the disk holds of the ledger at `path`, and
@@ -496,9 +495,7 @@ fn covers(known: Option<Lines>, read: Option<Lines>) -> bool {
 ///
 /// # Errors
 ///
-/// When the file of lines can't be read, or a whole line of one that
-/// follows the whole doesn't read as what moved, saying which file:
-/// read without it the ledger would be older than its disk says.
+/// When the file of lines can't be read.
 pub(super) fn joined(
     path: &Path,
     json: &Stamp,
@@ -518,24 +515,30 @@ pub(super) fn joined(
     if !standing(path, json) {
         return Ok(None);
     }
-    let (lines, whole_to) = whole_lines(&text);
+    let (lines, mut whole_to) = whole_lines(&text);
     let mut lines = lines.into_iter();
-    let first = lines.next();
+    let first = lines.next().map(|(_, first)| first);
     // With no whole line yet, its first is still to come: it follows
     // whatever a later read finds it to.
     let follows = follows_whole(first, number) || (first.is_none() && number.is_some());
+    let mut aside = 0;
     if follows {
-        for line in lines {
-            line_read(path, line)?.laid_on(&mut ledger);
+        if let Some((at, passed)) = laid(lines, &mut ledger) {
+            (whole_to, aside) = (at, passed);
         }
     } else if number.is_none() {
-        passed_over(path, json, lines.count());
+        passed::over(path, json, lines.count());
+    } else if first.is_some_and(|first| serde_json::from_slice::<Opens>(first).is_err()) {
+        // Which whole they follow can't be told, so none is known
+        // to hold them.
+        (whole_to, aside) = (0, 1 + lines.count());
     }
     let lines = Lines {
         inode,
         len,
         whole_to,
         follows,
+        aside,
     };
     Ok(Some(kept_read(path, read(Some(lines), ledger))))
 }
@@ -581,18 +584,23 @@ pub(super) fn read_on(path: &Path, json: &Stamp) -> io::Result<Option<Arc<Ledger
     }
     let (lines, taken) = whole_lines(&text);
     let mut lines = lines.into_iter();
-    if from == 0 && !lines.as_slice().is_empty() && !follows_whole(lines.next(), number) {
-        return Ok(None);
+    if from == 0 && !lines.as_slice().is_empty() {
+        let first = lines.next().map(|(_, first)| first);
+        if !follows_whole(first, number) {
+            return Ok(None);
+        }
     }
     let mut ledger = Ledger::clone(&base);
-    for line in lines {
-        line_read(path, line)?.laid_on(&mut ledger);
-    }
+    let (whole_to, aside) = match laid(lines, &mut ledger) {
+        Some((at, passed)) => (from + at, passed),
+        None => (from + taken, 0),
+    };
     let lines = Lines {
         inode,
         len,
-        whole_to: from + taken,
+        whole_to,
         follows: number.is_some(),
+        aside,
     };
     let read = Stood {
         json: *json,
@@ -674,6 +682,7 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
             len: after.len(),
             whole_to: after.len(),
             follows: true,
+            aside: 0,
         });
     }
     known.ledger = Arc::clone(ledger);
@@ -686,7 +695,8 @@ fn kept_as_line(path: &Path, ledger: &Arc<Ledger>) -> io::Result<bool> {
 /// they held. Lines that can't be taken away follow another whole
 /// from then on, and are passed over.
 fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
-    let before = stood().get(path).and_then(|known| known.number);
+    let found = (stood().get(path)).map_or((None, None), |known| (known.number, known.lines));
+    let (before, passed) = (found.0, found.1.filter(|lines| lines.aside > 0));
     let whole = number_anew(before);
     let staged = path.with_extension("json.mycelium.tmp");
     let text = serde_json::to_vec(&Numbered {
@@ -695,12 +705,18 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
     })?;
     fs::write(&staged, text)?;
     fs::rename(staged, path)?;
-    let _ = fs::remove_file(beside(path));
+    match passed {
+        Some(lines) => passed::set_aside(path, lines),
+        None => {
+            let _ = fs::remove_file(beside(path));
+        }
+    }
     let left = lines_at(path).ok().flatten().map(|(inode, len)| Lines {
         inode,
         len,
         whole_to: 0,
         follows: false,
+        aside: 0,
     });
     // Read after the rename, which moves a file's change time.
     match fs::metadata(path) {
@@ -721,12 +737,14 @@ fn written_whole(path: &Path, ledger: &Arc<Ledger>) -> io::Result<()> {
     Ok(())
 }
 
-/// Takes away the lines of the ledger at `path`, once that ledger is
-/// gone, with what this process kept of the two. Lines that can't be
-/// taken away stay beside no ledger: a ledger written there is whole
-/// and under a number they don't follow.
+/// Takes away the lines of the ledger at `path`, and any file of
+/// lines passed over that its quest keeps, once that ledger is gone,
+/// with what this process kept of them. Lines that can't be taken
+/// away stay beside no ledger: a ledger written there is whole and
+/// under a number they don't follow.
 pub(super) fn taken_away(path: &Path) {
     let _ = fs::remove_file(beside(path));
+    let _ = fs::remove_file(passed::kept_aside(path));
     let_go(path);
 }
 
@@ -734,7 +752,5 @@ pub(super) fn taken_away(path: &Path) {
 /// disk held it, once it is there no longer.
 pub(super) fn let_go(path: &Path) {
     stood().remove(path);
-    TOLD.lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .remove(path);
+    passed::let_go(path);
 }

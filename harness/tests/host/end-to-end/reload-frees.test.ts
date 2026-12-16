@@ -6,24 +6,32 @@
  * conversation reloads between runs when the install moves, and a copy is
  * about 15 MB. These cases showed it doesn't, and hold it there.
  *
- * The first reloads one conversation onto three new versions, reading the
- * host's heap through its inspector after a forced collection each time,
- * and holds the heap after the third within a bound of the first: well
- * under one copy's worth. The third reading, at or over that bound, is
- * made again, since the old runtime's teardown may still be running and
- * only a copy kept stays over it (support/falls-under.ts). So a copy is
- * kept, to this case, where it is still held half a minute after its
- * reload landed, not three seconds after: one let go inside that time
- * passes, and the run says every reading it made, so a pass that needed
- * more than one is on the record. Failing, it names every reading and
- * what holds the scripts each replaced version left, one chain for the
- * first and up to four for each later one, from a heap snapshot of the
- * sealed host. The second holds that
+ * The first reloads one conversation onto three new versions and counts,
+ * in a snapshot of the sealed host's heap, the scripts each version
+ * replaced since the first reload landed still holds
+ * (support/held/retainers.ts): none of its own, to pass, past the few
+ * modules node loaded itself and keeps for good
+ * (support/held/kept-copy.ts). It is what is held that is counted, not
+ * the heap's size, which the machine's load moves by megabytes with
+ * nothing kept; the heap after each reload is said beside the count and
+ * judges nothing. It counts once every timer that gives a reload's
+ * turn back has fired, since a version replaced moments after it
+ * started holds its own, and the four scripts that timer needs, until
+ * then (lib/internal/reload/turn.ts). A count over none is made again,
+ * since the rest of an old runtime's teardown ends by nothing a test
+ * can wait on and only a copy kept stays held
+ * (support/held/falls-under.ts): one let go within those readings
+ * passes, and the run says how many it made and what each earlier one
+ * found, so a pass that needed more than one is on the record.
+ * Failing, it names the scripts held and the chains that hold them,
+ * one for the first version and up to four for each later one. The
+ * second holds that
  * each old runtime's session_shutdown ends what mesh-workflow leaves
  * running process-wide: its teller in priority's awaited registry, the
  * clock of its minute's look and the clocks of its folder mirrors, put
  * down with their watches, any of which would keep its copy's whole
- * module graph.
+ * module graph. It waits on that count itself, not on a moment after
+ * the reload, and fails saying what was still left.
  *
  * Runs on the host's pi, as support/host-pi.ts finds it, skipped saying
  * why without one.
@@ -35,7 +43,14 @@ import { join, resolve } from "node:path";
 import { setTimeout as pause } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { sessionAddress } from "../../../lib/mesh/address.ts";
-import { grewBy, readAfterEach } from "./support/falls-under.ts";
+import { readUntilUnder } from "./support/held/falls-under.ts";
+import {
+	type Holds,
+	keptCopy,
+	keptScripts,
+	readOf,
+} from "./support/held/kept-copy.ts";
+import { heapOf, retainersOf } from "./support/held/retainers.ts";
 import { type HostProcess, startHost } from "./support/host-process.ts";
 import {
 	onHostPi,
@@ -50,7 +65,6 @@ import {
 	inspect,
 } from "./support/inspector.ts";
 import { moveTo, version } from "./support/install.ts";
-import { retainersOf } from "./support/retainers.ts";
 import { SCRIPTED } from "./support/scripted-model.ts";
 import { type Seal, seal } from "./support/seal.ts";
 
@@ -65,33 +79,59 @@ const FOLLOWED = "Reloaded between runs, because the install moved";
 /** The install's versions, in the order the conversation moves onto them. */
 const VERSIONS = ["one", "two", "three", "four"];
 
-const MB = 1024 * 1024;
-
 /**
- * How much the heap may grow over two more reloads once one has landed:
- * what a reload's own records add, well under the 20 MB a copy held.
+ * The versions a reload replaced once the first had landed: what the
+ * first leaves is the jobs' own code, kept for good by design, so it is
+ * said and not judged.
  */
-const GROWTH_BOUND = 8 * MB;
+const REPLACED = VERSIONS.slice(1, -1);
 
-/** How long a reload's teardown is given to finish before the heap is read. */
+/** How long a reload's teardown is given before the host is read or reloaded again. */
 const SETTLE_MS = 3_000;
 
 /**
- * How many times the last reload's heap, at or over the bound, is read,
- * a settle apart, which gives a teardown still running on a loaded
- * machine half a minute to end. A case that fails after them names every
- * reading, so whether the heap was falling is on the record.
+ * How many times what the replaced versions hold is counted while any
+ * holds a script of its own, a settle apart. A case that fails after
+ * them names what was held at the last.
  */
-const MOST_READINGS = 10;
+const MOST_READINGS = 3;
 
 /**
- * How long the readings made again may add to the first case, so a run
- * that fails says what it read rather than timing out: twice their
- * settles. With the bound set under zero on 9 December, a run that read
- * ten times and then named what held the first version took 134 s here,
- * where a passing one took 80.
+ * The function a timer that gives a reload's turn back calls, by the
+ * name lib/internal/reload/turn.ts gives it.
  */
-const READ_AGAIN_MS = MOST_READINGS * SETTLE_MS * 2;
+const GIVES_TURN_BACK = "giveSettledTurnBack";
+
+/**
+ * How long every such timer is given to fire. Each is set for ten
+ * seconds when its runtime starts, so the last one's is the wait; on
+ * 16 December five runs at a load of 91 to 148 on 48 cores that counted
+ * without waiting on it each found the last version replaced holding
+ * its timer's four scripts, and none ten seconds on.
+ */
+const TURNS_BACK_MS = ROUND_TRIP_MS;
+
+/**
+ * How long one count may take: a snapshot of the host's heap, about 190
+ * MB, read here. On 16 December one took 15 s on a room at a load of 90
+ * on 48 cores. The snapshot is read as one string, about 200 MB of the
+ * 512 MB V8 lets a string be: a host whose heap more than doubles fails
+ * here saying the string is too long, and is read in parts from then.
+ */
+const READING_MS = 45_000;
+
+/**
+ * How long the counts may add to the first case, so a run that fails
+ * says what it read rather than timing out.
+ */
+const READ_AGAIN_MS = TURNS_BACK_MS + MOST_READINGS * (READING_MS + SETTLE_MS);
+
+/**
+ * How long each old copy of mesh-workflow is given to end what it left
+ * running: half the minute after which a mirror nobody asks stops its
+ * own clock, so the wait itself lets no kept mirror run out and pass.
+ */
+const LEFT_RUNNING_MS = 30_000;
 
 let sealed: Seal;
 let host: HostProcess | undefined;
@@ -179,50 +219,133 @@ async function meshLeft(inspecting: Inspector): Promise<string> {
 	return `${String(tellers)} awaited tellers, ${looks} look clocks, ${kept}`;
 }
 
+/** What one count of the host's heap read. */
+interface Counted {
+	/** What each replaced version still holds. */
+	readonly holds: readonly Holds[];
+	/** What holds the scripts each version left, the first among them. */
+	readonly holders: readonly string[];
+	/** How many scripts of the version running the snapshot named. */
+	readonly running: number;
+}
+
+/** Count what each version the host no longer runs still holds, in a snapshot of its heap. */
+async function counted(inspecting: Inspector): Promise<Counted> {
+	const heap = heapOf(await inspecting.snapshot());
+	const left = VERSIONS.slice(0, -1).map((version) => {
+		const mark = `/versions/${version}/`;
+		return { version, mark, scripts: heap.scriptsNamed(mark) };
+	});
+	return {
+		// The version running holds its own code, so a snapshot that names
+		// none of it was not read, and one read blind would find no copy.
+		running: heap.scriptsNamed(`/versions/${VERSIONS.at(-1)}/`).named,
+		holds: left
+			.filter(({ version }) => REPLACED.includes(version))
+			.map(({ version, scripts }) => ({
+				version,
+				loaded: scripts.loaded,
+				kept: scripts.kept.map((script) => script.name),
+			})),
+		// The first keeps the jobs' own code for good, by one chain, so one
+		// is named; a later one holding any is a copy kept at a reload, and
+		// its holders are what a failing run is read for. On 12 December a
+		// run that failed named five chains of the first and none of the
+		// third, whose 207 scripts were the growth.
+		holders: left.flatMap(({ mark, scripts }, at) =>
+			retainersOf(mark, scripts, at === 0 ? 1 : 4),
+		),
+	};
+}
+
 it(
 	"a hosted conversation reloaded onto three new versions lets the old ones go",
 	async ({ skip }) => {
 		await onHostPi(skip, said, async (pi) => {
 			const { install, conversation, inspecting } = await openedOnOne(pi);
-			const readings = await readAfterEach(
-				VERSIONS.slice(1).map(
-					(name, moved) => () => reloadOnto(install, conversation, name, moved),
-				),
-				() => inspecting.heapAfterCollect(),
-				GROWTH_BOUND,
+			const heap: number[] = [];
+			for (const [moved, name] of VERSIONS.slice(1).entries()) {
+				await reloadOnto(install, conversation, name, moved);
+				heap.push(await inspecting.heapAfterCollect());
+			}
+			await untilAnswered(
+				"every timer that gives a reload's turn back to have fired",
+				async () => (await inspecting.timersCalling(GIVES_TURN_BACK)) === 0,
+				TURNS_BACK_MS,
+			);
+			const counts: Counted[] = [];
+			await readUntilUnder(
+				async () => {
+					const count = await counted(inspecting);
+					counts.push(count);
+					return keptScripts(count.holds);
+				},
+				1,
 				{
 					most: MOST_READINGS,
-					// A teardown ends by nothing a test can wait on: read again
-					// a settle on, as the first reading waits one.
+					// A teardown ends by nothing a test can wait on: count again
+					// a settle on, as the first count waits one.
 					rest: () => pause(SETTLE_MS),
 				},
 			);
-			const read = readings.map(
-				(after) =>
-					`${after.map((bytes) => (bytes / MB).toFixed(1)).join(" then ")} MB`,
-			);
-			// Said on a pass too: a run that passed only by reading again is
-			// the one thing that shows a copy let go late.
-			process.stdout.write(`reload frees proof: ${read.join(", ")}\n`);
-			const grew = grewBy(readings);
-			// What holds each version a reload replaced. The first keeps the
-			// jobs' own code for good, by one chain, so one is named; a later
-			// one holding as many is a copy kept at a reload, and its holders
-			// are what a failing run is read for. On 12 December a run that
-			// failed named five chains of the first and none of the third,
-			// whose 207 scripts were the growth.
-			const heap = grew < GROWTH_BOUND ? "" : await inspecting.snapshot();
-			const held = VERSIONS.slice(0, heap === "" ? 0 : -1).flatMap((name, at) =>
-				retainersOf(heap, `/versions/${name}/`, at === 0 ? 1 : 4),
-			);
+			const last = counts.at(-1);
+			const run = {
+				heap,
+				holds: last?.holds ?? [],
+				running: last?.running ?? 0,
+			};
+			const read = `${readOf(run)}, at count ${counts.length}`;
+			// Said on a pass too: a run that passed only by counting again is
+			// the one thing that shows a copy let go late, so it says what
+			// each count before the last found held, and by what.
+			process.stdout.write(`reload frees proof: ${read}\n`);
+			for (const [at, count] of counts.slice(0, -1).entries()) {
+				const { holds, holders, running } = count;
+				const found = keptCopy({ heap, holds, running });
+				process.stdout.write(
+					`reload frees count ${at + 1} found: ${found}\n${holders.join("\n")}\n`,
+				);
+			}
 			expect(
-				grew,
-				`the heap after each reload read ${read.join(", ")}; ${held.join("\n")}`,
-			).toBeLessThan(GROWTH_BOUND);
+				keptCopy(run),
+				`${read}; ${last?.holders.join("\n")}`,
+			).toBeUndefined();
 		});
 	},
 	ROUND_TRIP_MS * 4 + READ_AGAIN_MS,
 );
+
+/**
+ * What mesh-workflow leaves running once it is down to `one` copy's
+ * worth, or what it still left when the wait for that ran out.
+ */
+async function leftRunning(
+	inspecting: Inspector,
+	one: string,
+): Promise<string> {
+	let left = await meshLeft(inspecting);
+	let unread: { why: unknown } | undefined;
+	await untilAnswered(
+		"each old copy of mesh-workflow to end what it left running",
+		async () => {
+			try {
+				left = await meshLeft(inspecting);
+			} catch (why) {
+				// An inspector that can't be asked ends the wait, and is said
+				// below as itself, not as a copy left running.
+				unread = { why };
+				return true;
+			}
+			return left === one;
+		},
+		LEFT_RUNNING_MS,
+	).catch(() => {
+		// The wait ran out: the case fails on what was still left, which
+		// says more than that a wait ended.
+	});
+	if (unread) throw unread.why;
+	return left;
+}
 
 it(
 	"a hosted conversation reloaded onto new versions leaves one copy of mesh-workflow running",
@@ -235,7 +358,7 @@ it(
 			const left: string[] = [];
 			for (const [moved, name] of VERSIONS.slice(1, 3).entries()) {
 				await reloadOnto(install, conversation, name, moved);
-				left.push(`onto ${name}: ${await meshLeft(inspecting)}`);
+				left.push(`onto ${name}: ${await leftRunning(inspecting, ONE)}`);
 			}
 			expect(
 				left,
@@ -246,5 +369,7 @@ it(
 	// An open and two reloads, as long as the case above's open and three
 	// reloads: at three round trips it took 255 to 259 s of its 270 s on
 	// passing runs, and timed out at 272 s on a lent builder 12% slower.
-	ROUND_TRIP_MS * 4,
+	// Each reload's wait for what it left running is its own on top, so
+	// a run that waits them out says what was left, not that it timed out.
+	ROUND_TRIP_MS * 4 + 2 * LEFT_RUNNING_MS,
 );

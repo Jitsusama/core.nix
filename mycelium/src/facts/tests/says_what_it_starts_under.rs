@@ -12,6 +12,11 @@ use serde_json::{Value, json};
 use super::super::{Sources, SystemFiles, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
+// How long a measure waits for its reading of a harness's link.
+mod in_time;
+// A build's file read where its look found it.
+mod read_where_looked;
+
 /// A commit, whole.
 const COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";
 
@@ -655,12 +660,12 @@ fn a_ninth_fault_of_a_builds_file_is_untold_and_the_eight_spend_no_line_of_the_s
     assert_eq!(
         faults,
         [1, 1, 1, 1, 1, 1, 1, 1, 0],
-        "eight builds' faults are told and the ninth within the hour is not: {told:?}"
+        "eight links' faults are told and the ninth link's within the hour is not: {told:?}"
     );
     assert_eq!(
         lines_of(&names),
         1,
-        "a fault of the system's file is told after the builds' eight: {told:?}"
+        "a fault of the system's file is told after the links' eight: {told:?}"
     );
 }
 

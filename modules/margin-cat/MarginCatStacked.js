@@ -236,6 +236,44 @@ function moves(from, to, at) {
     return route === null ? Paths.moves(from, to, at) : Object.assign(route, told);
 }
 
+// How far down the screen niri's slide has carried the workspace a move
+// left, `t` ms in, in pixels: up, under nought, on a move down. What lay
+// or stood beside it there rides off that far with its window rather than
+// staying on the glass (Joel, 2026-12-16: "same with the dog & mail
+// &etc"). Null once the slide's done: all of it is out of sight, or home
+// (backHome).
+//
+// A move begun before another's slide was done goes on from it
+// (`at.before`, ranBefore): niri's spring is linear, so the slide it sets
+// off from where the last had the workspaces is that one run on, and
+// this one from rest, added. What rode off is drawn that far, never put
+// back on the glass to ride off again.
+function leftBy(route, t, at) {
+    const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
+    const slid = MarginCat.slid(t + (route.ahead ?? 0), spring);
+    if (slid >= 1 - spring.epsilon) {
+        return null;
+    }
+    const gone = (off, one) =>
+        off - Math.sign(one.way) * apart(at) * MarginCat.slid(t + one.ran, spring);
+    return (at.before ?? []).reduce(gone, -Math.sign(route.way) * apart(at) * slid);
+}
+
+// The moves one begun `t` ms into the move `route` goes on from: those
+// that one went on from (`before`), each run that much longer, and it;
+// each the `way` it went and how long it has `ran`, in ms.
+function ranBefore(before, route, t) {
+    return before.map(one => ({ way: one.way, ran: one.ran + t }))
+        .concat([{ way: route.way, ran: t + (route.ahead ?? 0) }]);
+}
+
+// Whether the workspace the first of those moves left is in front again
+// as `route`'s slide ends, as many of them up as down: what rode off
+// with it is home where it stood, not out of sight.
+function backHome(before, route) {
+    return before.reduce((net, one) => net + Math.sign(one.way), Math.sign(route.way)) === 0;
+}
+
 // The quickest way down or up from `from` to `to`, each foot it can drop
 // off, or head it can leap up off, and each catch across the gap tried:
 // null where there's none, where its seat's on a floating window, or
@@ -331,7 +369,7 @@ function catches(x, now, at) {
         for (const side of [-1, 1]) {
             const corner = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.rows[0].top - at.tall, row: 0, how: "grabs" };
-            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.onScreen(corner.x, at)
+            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.hangs(column, side, at)
                 && Falls.within(corner, now, at) === null) {
                 corners.push(corner);
             }
@@ -363,7 +401,7 @@ function sides(now, at) {
         for (const side of [-1, 1]) {
             const foot = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.bottom - at.tall, row: column.rows.length - 1, how: "grabs" };
-            if (Routes.onScreen(foot.x, at) && Falls.within(foot, now, at) === null) {
+            if (Routes.hangs(column, side, at) && Falls.within(foot, now, at) === null) {
                 feet.push(foot);
             }
         }

@@ -774,15 +774,15 @@ impl Asks {
     }
 
     /// Asks `machine` for the entries `asked` names, of a session it
-    /// runs, through the link reaching it, answering what its reader
-    /// says as it comes and how it ended, or why it can't be asked.
-    /// Dropping what this answers lets the ask go there, which ends
-    /// that reader.
+    /// runs, through the link reaching it, as the session `by` where
+    /// one asks, answering what its reader says as it comes and how
+    /// it ended, or why it can't be asked. Dropping what this
+    /// answers lets the ask go there, which ends that reader.
     pub async fn entries(
         &self,
         machine: &str,
         asked: Entries,
-        by: Option<String>,
+        by: Option<super::entries::Asker>,
     ) -> Result<mpsc::Receiver<Entered>, String> {
         let (entered, said) = mpsc::channel(crate::run::BACKLOG);
         let entries = super::entries::Wanted::by(by, asked);
@@ -1900,8 +1900,8 @@ impl Drop for Keeping {
 /// Hands a start the other end, the machine `from`, asks of `here` to
 /// this machine's node at `node`, pinned to this machine, so nothing is
 /// made for it here, and as relayed, since `from`'s node already judged,
-/// counted and booked it; `proven` says this end's key proved `from`,
-/// and `made` that `from` is the machine kept as having made this one.
+/// counted and booked it; `proven` says this end's key or its node's
+/// dial proved `from`, and `made` that `from` made this machine.
 ///
 /// Where no node was there to be asked it, so that nothing of the
 /// start left this link, it answers that apart ([`NoNode`]), in the

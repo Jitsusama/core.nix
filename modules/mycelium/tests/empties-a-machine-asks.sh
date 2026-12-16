@@ -204,10 +204,46 @@ run --all
 ends 0 "an empty list of what stands"
 says "moved skiff to osprey" "an empty list of what stands"
 passed_over "no quest" "it has no quest" '{}' -
-passed_over "a second of its quest beside it" \
-	"its quest has another session on this machine" '{}' Q-ONE "$beside"
+whole="its quest goes whole, and tern of it on this machine isn't named: name it too"
+passed_over "a second of its quest beside it" "$whole" '{}' Q-ONE "$beside"
 passed_over "a second of its quest elsewhere" \
 	"its quest has a session on a second machine" '{}' Q-ONE "$elsewhere"
+
+# One of its quest that ended is no session a carry would find, on
+# this machine or a second: a helper that ended on another machine
+# would else keep its quest's one session from every carry. So the
+# one that runs is asked, and the ended one is
+# passed over as itself and asked nothing. One that ended and waits
+# parked for its holder to start it again is still there to carry,
+# and keeps the other from a carry as one that runs does.
+# CASE, then the ended session listed beside skiff.
+asked_beside() {
+	fresh
+	listing "$one" "$2"
+	run --all
+	ends 0 "$1"
+	ordered "share Q-ONE carry Q-ONE" "$1"
+	says "moved skiff to osprey" "$1"
+	never_says "passes over skiff" "$1"
+}
+gone='{"state":"ended","presence":{"state":"listening"}}'
+gone_beside=$(session tern kestrel Q-ONE "$gone")
+gone_elsewhere=$(session tern heron Q-ONE "$gone")
+unsaid_elsewhere=$(session tern heron Q-ONE '{"state":"ended","presence":null}')
+case="an ended one of its quest beside it"
+asked_beside "$case" "$gone_beside"
+says "passes over tern: it ended and waits for no start, so a carry would find none of it" \
+	"$case"
+case="an ended one of its quest elsewhere"
+asked_beside "$case" "$gone_elsewhere"
+never_says "tern" "$case"
+asked_beside "an ended one of its quest that says no presence" "$unsaid_elsewhere"
+parked='{"state":"ended","presence":{"state":"parked"}}'
+parked_beside=$(session tern kestrel Q-ONE "$parked")
+parked_elsewhere=$(session tern heron Q-ONE "$parked")
+passed_over "a parked one of its quest beside it" "$whole" '{}' Q-ONE "$parked_beside"
+passed_over "a parked one of its quest elsewhere" \
+	"its quest has a session on a second machine" '{}' Q-ONE "$parked_elsewhere"
 
 # One spoken to more than a day ago, one whose every command out is
 # laid again where it arrives and, with --with-waits, one with any
@@ -239,6 +275,17 @@ listing "$waiting"
 run --all --with-waits
 ends 0 "with waits asked for"
 says "moved skiff to osprey" "with waits asked for"
+
+# The machine a person works at says no `arrives_fenced`, and its
+# sessions are moved off it all the same where it declares the unit
+# they leave by: its own node carries each on at that unit's asking.
+fresh
+worked_at=$(machine kestrel '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}')
+made "$worked_at" "$osprey"
+listing "$one"
+run --all
+ends 0 "a machine left that declares the unit its sessions leave by"
+says "moved skiff to osprey" "a machine left that declares the unit its sessions leave by"
 
 # A machine that isn't fit is refused at 77 before anything is asked:
 # the one left not ready or older than this carry, the landing one not
@@ -275,6 +322,10 @@ unfit "the machine left stopping" \
 	kestrel '{"state":"stopping"}'
 unfit "the machine left older" "$left_be $older" \
 	kestrel '{"declared":{"arrives_fenced":false}}'
+unfit "the machine left naming no unit its sessions leave by" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":""}}'
+unfit "the machine left saying the unit as no name" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":true}}'
 unfit "the machine left not listed" \
 	"$left_be no machine of that name is listed; \`mycelium machines\` names each" \
 	kestrel gone
@@ -286,6 +337,9 @@ unfit "the landing machine starting" \
 	osprey '{"state":"starting"}'
 unfit "the landing machine older" "$takes_none $older, or name another" \
 	osprey '{"declared":{"arrives_fenced":null}}'
+unfit "the landing machine saying only the unit its sessions leave by" \
+	"$takes_none $older, or name another" \
+	osprey '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}'
 never='{"key":"stepping","effect":"never","why":"kept for trials"}'
 trial='{"key":"a trial","effect":"never","why":"lent to one"}'
 rather='{"key":"dear","effect":"prefer_not","why":"costs more"}'

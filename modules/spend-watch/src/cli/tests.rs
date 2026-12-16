@@ -223,6 +223,78 @@ fn an_import_beside_a_running_daemon_is_to_try_again() {
     assert_eq!(imported.exit, Exit::TryAgain, "{}", imported.stderr);
 }
 
+/// Writes the config `ran` reads under `dir`, its sessions at
+/// `dir`'s `sessions`, and answers it as read.
+fn sessions_in(dir: &Path) -> Config {
+    let written = json!({
+        "sessions": dir.join("sessions"), "runs": "/none", "registry": dir,
+        "quests": "/none", "state": dir.join("state"), "zone": "UTC", "runtime": dir,
+    });
+    std::fs::write(dir.join("config.json"), written.to_string()).expect("the config is written");
+    serde_json::from_value(written).expect("a config this test writes reads")
+}
+
+// An import that couldn't list this machine's own sessions read none of
+// them: it fails, and says the logs weren't read rather than that the
+// history couldn't be, with how many turns the history holds, since
+// every other log was read first. One that passed over a folder among
+// them ends well and says how many, to a person and to a program,
+// where it said its turns as if all were read.
+// The words are read from the function that makes them, since a
+// command's own answer goes to the process's output and not the kit's.
+#[test]
+fn an_import_says_what_it_couldnt_list() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let config = sessions_in(dir.path());
+    let sessions = config.sessions.clone();
+    std::os::unix::fs::symlink("sessions", &sessions).expect("sessions that lead to themselves");
+    let barred = ran(dir.path(), &["import"]);
+    assert_eq!(barred.exit, Exit::Failed, "{}", barred.stderr);
+    assert!(
+        barred.stderr.contains("pi's logs couldn't all be read")
+            && barred.stderr.contains("this machine's own sessions")
+            && barred.stderr.contains("; the history holds 0 turns")
+            && !barred.stderr.contains("the history couldn't be read"),
+        "an import over sessions it couldn't list didn't say so: {}",
+        barred.stderr
+    );
+    std::fs::remove_file(&sessions).expect("the sessions' link is removed");
+    std::fs::create_dir(&sessions).expect("the sessions are made");
+    let history = History::memory();
+    assert_eq!(
+        crate::daemon::catch_up(&history, &config),
+        Ok(0),
+        "a whole import's read counted something passed over"
+    );
+    std::os::unix::fs::symlink("project", sessions.join("project")).expect("a project barred");
+    assert_eq!(
+        crate::daemon::catch_up(&history, &config),
+        Ok(1),
+        "an import's read didn't count the folder it passed over"
+    );
+    let short = ran(dir.path(), &["import"]);
+    assert_eq!(short.exit, Exit::Done, "{}", short.stderr);
+    assert_eq!(
+        [
+            imported(3, 1.26, 0),
+            imported(3, 1.26, 1),
+            imported(3, 1.26, 2)
+        ],
+        [
+            "3 turns held, read in 1.3 s.\n",
+            "3 turns held, read in 1.3 s. 1 log or folder couldn't be read and was passed over.\n",
+            "3 turns held, read in 1.3 s. 2 logs or folders couldn't be read and were passed \
+             over.\n",
+        ],
+        "an import didn't say how many logs or folders its read passed over"
+    );
+    assert_eq!(
+        import_facts(3, 1.25, 2),
+        json!({"turns": 3, "read_seconds": 1.25, "passed_over": 2}),
+        "an import didn't answer a program how many logs or folders its read passed over"
+    );
+}
+
 // A watch run beside one answering on the socket is told at once that
 // one is running, rather than waiting ten minutes to take over from it.
 // The watch runs on a thread of its own so one that waits fails this
