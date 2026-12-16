@@ -472,13 +472,20 @@
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
 # asserts another: repeated lines fell to the 37726 counted with it.
-# On 16 December VM tests' lines are held a block of 500 above the 49914
-# counted, at 50414, by the velocity cell's ruling: nine changes in a day
+# On 16 December VM tests' lines are held a block of 1500 above the 49914
+# counted, at 51414, by the velocity cell's ruling: ten changes in a day
 # each raised the one figure, any two of them clashed in git, and the
 # later ran every VM test it names again. Until the figure is counted
-# from the tree against a typed ceiling, a change that adds VM tests'
-# lines and stays under it edits neither the figure nor its day, and
-# says in its own words why only a VM shows the thing.
+# from the tree against a typed ceiling, a change that adds or removes VM
+# tests' lines and stays under it edits nothing here, neither the figure,
+# its day nor this comment, and says in its pull request's words why only
+# a VM shows the thing; the check's line saying to lower the figure is
+# left unheeded for this count meanwhile. One that would pass the figure
+# says so to the figure's reviewer, who raises it. Its day is 18
+# December, when the figure comes back to the count, so no day's record
+# before then lowers code-health's target under the block. Undoing the
+# block sets the figure to the day's count rather than reverting this,
+# which would leave main over it.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -495,11 +502,11 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 50414;
+    vm-test-lines = 51414;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
     suppressions = "2026-12-13";
-    vm-test-lines = "2026-12-16";
+    vm-test-lines = "2026-12-18";
   };
 }
