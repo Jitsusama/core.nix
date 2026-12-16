@@ -312,6 +312,10 @@ fn ready(commit: &str, main: &str) -> Result<ExitCode, String> {
         eprintln!("merge-net: {crosses}");
         return Ok(ExitCode::FAILURE);
     }
+    if let Some(held) = ready::pull::held::told(commit, main)? {
+        eprintln!("merge-net: {held}");
+        return Ok(ExitCode::FAILURE);
+    }
     let on_main = |base: &str| holds(base, main);
     if !holds(main, commit) {
         // On 15 November #4791 rebased four times in 20 minutes as main
