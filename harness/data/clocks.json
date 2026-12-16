@@ -119,6 +119,20 @@
 			"number": 1,
 			"unit": "h",
 			"why": "The shortest quiet a session's flow is read at, and the stretch a cell is held to once its web gives a sign of its end (the hypha it works on or one above it sealed, or its asker ended): long enough that a cell between two runs of its own work is never told, short enough that a cell whose need is gone doesn't wait out its mission's day."
+		},
+		{
+			"name": "CELLS_PATIENCE_MS",
+			"where": "scripts/void-line.ts",
+			"number": 2,
+			"unit": "s",
+			"why": "How long the program that does a line said at the talk line gives the node to list its cells. The person is waiting on the line to say which cell has it, and the agents daemon gives the whole program 20 s; a node that hasn't answered by then leaves the program no live cell to check a claim against, so the line is answered as unclaimed rather than held up."
+		},
+		{
+			"name": "FILES_PATIENCE_MS",
+			"where": "scripts/void-line.ts",
+			"number": 3,
+			"unit": "s",
+			"why": "How long that program waits on a code host for the files of a pull request the line links, which say whose tree the line is about. Past it the line is placed without those files, by what a quest wrote of the link itself: a slow host costs the line one way of claiming it, never its ten seconds."
 		}
 	]
 }
