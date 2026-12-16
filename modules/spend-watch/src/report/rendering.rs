@@ -230,7 +230,7 @@ mod tests {
             },
         };
         Report {
-            title: "Spend by quest".into(),
+            title: "Spend by hypha".into(),
             period: period.into(),
             from: "2026-11-07".into(),
             to: "2026-11-13".into(),

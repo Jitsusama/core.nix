@@ -69,9 +69,10 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
-| `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
+| `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
+| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -98,6 +99,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Messages": {"groups", "limit"}}` | `{"Messages": [message]}`, oldest first |
 | `{"Send": {"from", "groups", "intent", "text", "re", "proposes"?}}` | `{"Sent": message}`, carrying `"proposes": true` where it was kept as a proposal; `proposes` with a missing or empty `re`, or with another realm's `realm`, is refused |
 | `{"Send": {"from", "groups", "intent", "text", "re", "realm"}}` | `{"Sent": message}`, or refused |
+| `{"Send": {"from", "groups", "intent", "text", "re", "program"}}` | `{"Sent": message}`, said under the node's own name for a program that is no session, or refused (below) |
 | `"Flows"` | `{"Flows": {"to"}}`, the realms a `Send` may name |
 | `{"Cross": {"message", "from_realm"}}` | `{"Sent": message}`, or refused |
 | `{"Watch": {"groups", "recent", "messages_only"?}}` | `"Watching"`, then events; no `groups`, no messages; `messages_only`, no sessions |
@@ -154,6 +156,28 @@ the first and `held-nowhere` for the second, and no link says it to
 another machine. A message to the machine-wide group, one said while
 the reading of presences came up short, and one said on a worker that
 made a machine still standing are not judged so, and go as before.
+
+A `Send` carrying `program` is a line a program of this machine says
+that is no session, and so has no name another machine takes a line
+under. `program` is that program's label, 1 to 32 of `a` to `z`, `0`
+to `9` and `-`, and the `from` beside it is empty: the node writes
+the message under its own name, `mycelium@<machine>` with each `-` of
+the machine's name an `_`, and keeps the label as the message's
+`program`, a key only a node writes. So a reader tells a program's
+line by a node's name and that key together, and which program by the
+label alone. The node holds the line as its own, as it does what it
+says of itself, and it goes wherever a node's own line goes; it is
+not judged as a worker's `Send` above is. It is said only for a
+process the kernel names, of the node's own account, that runs in no
+hold kept here, since a session says under its own name. Any other
+asker is answered `Err` in one line that ends with what to say in its
+place, and so is a label that is none, refused whole and never cut, a
+`from` that names a sender and a `realm` other than the node's; none
+of them keeps anything. A node's name is no peer's address, so an
+answer by address to a program's line reaches nobody, and its sayer
+is told so: a line to that name names no group, and is refused as it
+is said. A `Send` with no `program` is written and read as it was
+before the key.
 
 `Business` answers what the node has on each machine whose claim its
 own process holds now, as `{"says", "weighs", "linked"}`. A link holds
@@ -715,11 +739,14 @@ characters; the `ask` it may be answered by, in the harness's names:
 `choices`, 16 at most, each a `value` of at most 200 characters and,
 where it says them, a `label` and a `description`, each cut to 200,
 and what picking it bids of a post in the person's name, a `bid` of
-exactly a `change`, held as a bidding's is, and a `mode`, `post`,
+exactly a `change`, held as a bidding's is, a `mode`, `post`,
 `show` or `decline` ([Biddings](the-socket/biddings.md#biddings)),
+and, where the choice is offered on one, the `showing` a pick bids
+on, 64 lowercase hex letters as a bidding's is,
 kept whole or left out with its choice standing, which the node
 carries and bids nothing by (from 16 December 2026; a node from
-before leaves it out);
+before leaves it out, and one from before `showing` leaves out a
+`bid` that names one);
 then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
@@ -2008,8 +2035,11 @@ what it read last to each measure made between, so `power` and
 `accelerators` may be half a minute old and the length of their
 reading. Only a whole listing is kept: one that couldn't be made,
 that had an entry, a card's driver or a file past reading, a
-peripheral's own battery's aside, or that found no accelerator is
-said as it was found and read again at the next measure. Its
+peripheral's own battery's aside, that held a supply saying no
+kind, or that found no accelerator is said as it was found and
+read again at the next measure. A file past reading says nothing
+of its supply, so mains whose `online` can't be read count as not
+plugged in for that one measure. Its
 `booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came

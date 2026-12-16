@@ -1188,7 +1188,12 @@ areas sharing one would hide one from a reader:
   an agent's, and one whose name, word or path an arrangement can't
   hold are each refused saying why, a path by its place, and nothing
   is kept; and one the node's file can't take is refused, the
-  arrangement it held standing.
+  arrangement it held standing. In its `arrange_asked/heard.rs`, an
+  arrangement a link's end hands the node: one from its own process
+  or the end of its link with the machine that made it is kept with
+  the machine that told it where it takes the place of the one
+  held, and any other, one in a name that is no machine's and one
+  that reads as no arrangement are each refused saying why.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind
@@ -1995,3 +2000,15 @@ areas sharing one would hide one from a reader:
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
   of the sessions the node holds, with no session copied.
+- `program.rs`: a line a program of this machine says that is no
+  session. A worker's node says it under its own name, each `-` of
+  the machine an `_`, with the program's label under `program`,
+  held as its own and said on by each end; a label is at most 32 of
+  few letters, and one that isn't is refused whole; and a process in
+  a hold, one of another account or of none the kernel names, a
+  line that names a sender and one for another realm, at the
+  node's socket too, are each refused whole with nothing kept.
+- `send_read.rs`: a client's `Send` that names no program, written
+  and read in the bytes it always was, one with a key the node
+  doesn't read answered as one without it, and one that can't be
+  read refused in the words it was.

@@ -28,6 +28,7 @@ import {
 	type RosterEntry,
 } from "../../lib/core/session/roster.ts";
 import { isRecord } from "../../lib/internal/record.ts";
+import { socketName } from "../../lib/internal/socket-name.ts";
 import type { HeapSaid } from "./children.ts";
 import type { HostIdentity } from "./dispatch.ts";
 import { jsonLines } from "./framing.ts";
@@ -174,7 +175,7 @@ export function watchChild(
 			reject(signal.reason);
 			return;
 		}
-		const connection = createConnection(socket);
+		const connection = createConnection(socketName(socket));
 		const frames = jsonLines(WATCH_FRAME_BYTES);
 		let answered = false;
 		let over = false;

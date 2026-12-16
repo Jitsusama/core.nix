@@ -24,6 +24,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -82,7 +83,7 @@ let servers: Server[] = [];
 async function listen(path: string): Promise<void> {
 	const server = createServer((client) => client.end());
 	servers.push(server);
-	await new Promise<void>((settle) => server.listen(path, settle));
+	await new Promise<void>((settle) => server.listen(socketName(path), settle));
 }
 
 beforeEach(async () => {

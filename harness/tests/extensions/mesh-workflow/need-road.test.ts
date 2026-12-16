@@ -18,7 +18,7 @@ import {
 	session,
 	startSession,
 } from "./support/mesh.ts";
-import { asker, expectSentToNobody, tiedTo } from "./support/need.ts";
+import { asker, expectSentToNobody, sending, tiedTo } from "./support/need.ts";
 import { closeNodes, node } from "./support/node.ts";
 
 afterEach(closeNodes);
@@ -61,6 +61,36 @@ describe("the road a session on the mesh opens for a need", () => {
 		expect(lineNeedIn(message?.text ?? "")?.words).toBe(
 			"a carry should keep its tree's network.\nwhy doesn't it?",
 		);
+	});
+
+	/** The one message the fixture's session sent, as the mesh keeps it. */
+	const theSent = () => {
+		const transport = folderTransport(join(fixture.paths.mesh, "messages"));
+		const [id] = transport.ids();
+		return id === undefined ? undefined : transport.read(id);
+	};
+
+	it("says its message bears a typed line, for a node to judge where it may go", async () => {
+		const { emit } = await besideLive("Carry a Session");
+
+		await findNeedRoad({ emit })?.({ about: "carry", text: TEXT });
+
+		expect(theSent()?.bears).toBe("typed-line");
+	});
+
+	it("is the only sender of that word: a model's own send says no such thing", async () => {
+		const { tools } = await besideLive("Carry a Session");
+
+		await sending(tools, {
+			to: "need",
+			intent: "finding",
+			text: "Does a carry keep its tree?",
+			about: "carry",
+			bears: "typed-line",
+		});
+
+		expect(theSent()).toMatchObject({ to: ["@5HJZ8Z"], intent: "finding" });
+		expect(theSent()?.bears, "a word a model wrote").toBeUndefined();
 	});
 
 	// News to the one cell whose question this peer took up is taken for
