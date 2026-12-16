@@ -476,8 +476,9 @@ export function registerTools(
 	});
 
 	// A review the posting gate holds for the person's say is shown to
-	// them on a row the mesh words itself (tools/held-review.ts).
-	showHeldReviews(pi.events, local, tellPick);
+	// them on a row the mesh words itself (tools/held-review.ts). It
+	// answers no more once this load ends, so a reload's next one does.
+	pi.on("session_shutdown", showHeldReviews(pi.events, local, tellPick));
 
 	pi.registerTool({
 		name: "show_person",

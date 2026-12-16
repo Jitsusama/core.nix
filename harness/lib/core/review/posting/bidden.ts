@@ -14,9 +14,9 @@
  *
  * A bidding names the change itself, so it is read first: `show` and
  * `decline` hold every post on it. One that says `post` lets go the
- * review he was shown before he pressed, and no later one: a draft of
- * which every item was on the row the harness laid for him, with its
- * verdict and summary as they were (shown.ts), and nothing said
+ * review he was shown before he pressed, once, and no other: the
+ * draft as the row the harness laid for him showed it, item for
+ * item, with its verdict and summary (shown.ts), and nothing said
  * outside a draft. A press made before anything was shown lets
  * nothing go by itself, since a start he asked at a surface already
  * puts him behind that session, which is the road "if i just say
@@ -33,7 +33,7 @@
  * expecting it"). A change he declined is shown him no more.
  *
  * What holds a post gives way to what he says after it: the caller
- * asks whether he has said anything to the session since
+ * asks whether he has asked the session for the post since
  * ({@link Held.since}), and where he has, the rule is again the one it
  * was. He is never left with one road only.
  */
@@ -77,14 +77,14 @@ const SHOWN_FIRST =
  * in the place of what it may do with one that is not.
  */
 export const ON_A_ROW =
-	"The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline. It goes by this same call once they press to post it, or say so to this session themselves. Change the draft and it is shown again. Carry on with what doesn't wait on it, and ask them for no word.";
+	'The review is shown to them as it stands, on a row of their list with a press to post it and a press to decline. It goes by this same call once they press to post it, or type "post it" to this session themselves. Change the draft and it is shown again. Where you are told they pressed to post it and this call still holds it, their machines did not keep the press: say so once in your reply, and no more. Carry on with what doesn\'t wait on it, and ask them for no word.';
 
 /**
  * What a session is told where it first reads a change whose review
  * waits on the person's say: that publishing it is what shows it.
  */
 export const PUBLISH_SHOWS =
-	"Finish the review whole and publish it with review_draft: the publish posts nothing, and shows the review to them on a row of their list with a press to post it and a press to decline. It goes by that same call once they press to post it. Lay no look of your own for it, and ask them for no word.";
+	"Finish the review whole and publish it with review_draft: while it waits on them the publish posts nothing, and shows the review to them on a row of their list with a press to post it and a press to decline. It goes by that same call once they press to post it. Lay no look of your own for it, and ask them for no word.";
 
 /** What a session may still do on a change they declined a post on. */
 const DECLINED =
@@ -116,11 +116,11 @@ export function biddenBy(bidding: Bidding, shown: boolean): Bidden | undefined {
 	if (bidding.mode === "decline") {
 		return {
 			says: "hold",
-			why: `The person declined a post in their name on this change ${made(bidding)}, and has said nothing of it to this session since, so nothing is posted here: no verdict, finding, reply or reaction. ${DECLINED}`,
+			why: `The person declined a post in their name on this change ${made(bidding)}, and has not asked this session since, naming the change, to post on it, so nothing is posted here: no verdict, finding, reply or reaction. ${DECLINED}`,
 			since: bidding.at,
 		};
 	}
-	const held = `The person bid ${made(bidding)} that a review of this change is shown to them before it is posted, and has said nothing of it to this session since, so nothing is posted here yet.`;
+	const held = `The person bid ${made(bidding)} that a review of this change is shown to them before it is posted, and has not asked this session to post it since, so nothing is posted here yet.`;
 	return {
 		says: "hold",
 		why: `${held} ${SHOWN_FIRST}`,
@@ -163,7 +163,7 @@ export async function arrangedBy(
 	if (arrangement.mode === "post") {
 		return { says: "post", on: on("arrangement", arrangement) };
 	}
-	const held = `What the person arranged ${made(arrangement)} for ${arrangement.author}'s requests in ${arrangement.repository} is that each review is shown to them before it is posted, and they have said nothing of this change to this session since, so nothing is posted here yet.`;
+	const held = `What the person arranged ${made(arrangement)} for ${arrangement.author}'s requests in ${arrangement.repository} is that each review is shown to them before it is posted, and they have not asked this session to post this one since, so nothing is posted here yet.`;
 	return {
 		says: "hold",
 		why: `${held} ${SHOWN_FIRST}`,

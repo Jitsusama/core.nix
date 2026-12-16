@@ -9,7 +9,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { vi } from "vitest";
 import { postedFile } from "../../../lib/core/review/posting/posted.ts";
-import { SHOWN_ENTRY } from "../../../lib/core/review/posting/shown.ts";
+import {
+	SHOWN_ENTRY,
+	WENT_ENTRY,
+} from "../../../lib/core/review/posting/shown.ts";
 import { packageConfigPath } from "../../../lib/internal/paths.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import {
@@ -132,12 +135,14 @@ export const over = (
 		return { laid: true };
 	});
 	// pi writes what an extension appends into the session's log; the
-	// stand-in keeps it apart, so each showing is carried over as pi
-	// would write it.
+	// stand-in keeps it apart, so each showing, and what each publish
+	// a press let go left, is carried over as pi would write it.
 	let carried = 0;
 	const logs = () => {
 		for (const one of session.stub.entries.slice(carried)) {
-			if (one.customType !== SHOWN_ENTRY) continue;
+			if (one.customType !== SHOWN_ENTRY && one.customType !== WENT_ENTRY) {
+				continue;
+			}
 			ctx.sessionManager.appendCustomEntry(one.customType, one.data);
 		}
 		carried = session.stub.entries.length;
@@ -146,6 +151,16 @@ export const over = (
 		...session,
 		rows,
 		logs,
+		/** The person types `line` to the session, as its log keeps it. */
+		types: (line: string) =>
+			ctx.sessionManager.appendMessage({
+				role: "user",
+				content: line,
+				timestamp: Date.now(),
+			}),
+		/** Queue thread 1's resolution in the draft, sending nothing. */
+		resolves: () =>
+			session.call("review_draft", pull, { action: "resolve", thread: 1 }, ctx),
 		reviews: (verdict = "comment") => session.reviewsAs(verdict),
 		/** Draft `verdict` over what the draft holds, sending nothing. */
 		drafts: (verdict: string, body = "Looks fine in the shallow end.") =>

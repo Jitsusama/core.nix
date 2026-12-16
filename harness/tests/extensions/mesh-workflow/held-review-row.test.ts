@@ -8,14 +8,30 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import {
+	createEventBus,
+	type ExtensionContext,
+} from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
 	forgetLookEnder,
 	forgetLookTeller,
 	raiseLook,
 } from "../../../extensions/mesh-workflow/look-want.ts";
-import { heldReviewLook } from "../../../extensions/mesh-workflow/tools/held-review.ts";
-import type { HeldReview } from "../../../lib/internal/session/held-review.ts";
+import {
+	heldReviewLook,
+	showHeldReviews,
+} from "../../../extensions/mesh-workflow/tools/held-review.ts";
+import type { Local } from "../../../extensions/mesh-workflow/tools/local.ts";
+import {
+	askShown,
+	type HeldReview,
+} from "../../../lib/internal/session/held-review.ts";
+import {
+	forgetNoPerson,
+	learnNoPerson,
+	NO_PERSON,
+} from "../../../lib/internal/session/no-person.ts";
 import { askFrom } from "../../../lib/internal/session/wants.ts";
 import { pointAt, refusalOf } from "../../../lib/mesh/looks/looks.ts";
 import { bound } from "./support/looks.ts";
@@ -46,6 +62,42 @@ afterEach(() => {
 	rmSync(dir, { recursive: true, force: true });
 	forgetLookTeller();
 	forgetLookEnder();
+	forgetNoPerson();
+});
+
+describe("what answers an ask to show a held review", () => {
+	const ctx = {} as ExtensionContext;
+	const asked = (local: () => Local | undefined, one = review()) => {
+		const bus = createEventBus();
+		showHeldReviews(bus, local, () => {});
+		return askShown(bus, one, ctx);
+	};
+	/** A mesh that keeps a look list in `dir`, as far as a refusal reads it. */
+	const keeping = () =>
+		({ looks: dir, peer: { refresh: () => {}, session: "s1" } }) as Local;
+
+	it("lays no row in a session started with no person", async () => {
+		await learnNoPerson(
+			{ MYCELIUM_WORKER_SOCKET: "/run/mycelium/worker.sock" },
+			async () => true,
+		);
+
+		expect(await asked(keeping)).toEqual({ laid: false, why: NO_PERSON });
+	});
+
+	it("lays no row where this pi keeps no look list", async () => {
+		expect(await asked(() => undefined)).toEqual({
+			laid: false,
+			why: "this pi keeps no look list",
+		});
+	});
+
+	it("lays no row whose words a look may not say, and says which", async () => {
+		const shown = await asked(keeping, review({ label: "SKIFFS/oars#12" }));
+
+		expect(shown).toMatchObject({ laid: false });
+		expect(shown.laid === false && shown.why).toMatch(/can't place/);
+	});
 });
 
 describe("the row a held review is shown on", () => {

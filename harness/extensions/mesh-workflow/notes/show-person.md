@@ -102,7 +102,7 @@ at again keeps its id and its place, so its record counts which
 showing it is (`raised`), and an answer naming the showing it
 read is taken by no later one. One look is laid by no session's
 call: the row a review held for the person's say is shown on
-([`tools/held-review.ts`](../tools/held-review.ts)), which the
+([`held-review.ts`](../tools/held-review.ts)), which the
 review integration asks for over the bus
 (`lib/internal/session/held-review.ts`) and the mesh words itself.
 Each of its two choices carries a `bid`, the change and `post` or

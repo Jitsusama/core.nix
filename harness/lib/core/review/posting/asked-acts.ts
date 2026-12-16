@@ -618,18 +618,24 @@ export function speaksOfOne(typed: string, act: Act): boolean {
 	);
 }
 
-/** What one thing the person typed says of `act` on `change`. */
-function heard(
-	typed: string,
-	act: Act,
-	change: Change,
-): "asks" | "not" | undefined {
+/** The person's own lines of `typed`, and which of them name `change`. */
+function linesOf(typed: string, change: Change) {
 	const [, repo, number] = /([^/#]+)#(\d+)$/.exec(change.label) ?? [];
 	const lines = ownLines(typed, repo?.toLowerCase());
 	const about = (line: OwnLine) =>
 		line.named.some((one) => isNamed(one, change)) ||
 		(number !== undefined &&
 			(line.numbers.includes(number) || line.bare.includes(number)));
+	return { lines, about };
+}
+
+/** What one thing the person typed says of `act` on `change`. */
+function heard(
+	typed: string,
+	act: Act,
+	change: Change,
+): "asks" | "not" | undefined {
+	const { lines, about } = linesOf(typed, change);
 	// What names other changes alone speaks of those, every line of it.
 	if (lines.some(names) && !lines.some(about)) return undefined;
 	const itsWord = ASKS[act];
@@ -688,6 +694,54 @@ export function actAskedFor(
 		const says = heard(one, act, change);
 		if (says === "asks") return { line: one.trim() };
 		if (says === "not") return { not: one.trim() };
+	}
+	return undefined;
+}
+
+/** The word that asks for a written review's post, and for no other word said. */
+const POSTS_IT = "post";
+
+/** A line's words asking that a review be posted: of it, of the review, or bare. */
+const POSTS = new RegExp(
+	[
+		`${asking(POSTS_IT)}\\s+${OF_IT}`,
+		`${asking(POSTS_IT)}\\s+${ofThing("reviews?|drafts?")}`,
+		command(POSTS_IT),
+	].join("|"),
+	"i",
+);
+
+/** A word that makes a post wait on something: "post it after I read it". */
+const WAITS =
+	/(?<![\w-])(?:after|once|when|whenever|if|unless|until|before|first|later|tomorrow|but)(?![\w-])/i;
+
+/**
+ * Whether what the person typed, oldest first, asks that a review of
+ * `change` held for their say be posted: `named` where what asks
+ * names the change, `unnamed` where it names none. It is read
+ * narrower than a comment's line, since it lets a whole review go
+ * that they said to hold: on 16 December our own council found that
+ * "write a review of" the change, "send it to me again" and "thank
+ * Sam for the fix" each read as a comment's ask, and so lifted a hold.
+ * So only the words of a post count, said with nothing it waits on,
+ * and a newer line that says not to stands over them.
+ */
+export function postAskedFor(
+	typed: readonly string[],
+	change: Change,
+): "named" | "unnamed" | undefined {
+	for (const one of [...typed].reverse()) {
+		const says = heard(one, "say", change);
+		if (says === "not") return undefined;
+		if (says !== "asks") continue;
+		const { lines, about } = linesOf(one, change);
+		const posts = lines.some(
+			(line) =>
+				(!names(line) || about(line)) &&
+				POSTS.test(told(line.asIt)) &&
+				!WAITS.test(told(line.said)),
+		);
+		if (posts) return lines.some(about) ? "named" : "unnamed";
 	}
 	return undefined;
 }

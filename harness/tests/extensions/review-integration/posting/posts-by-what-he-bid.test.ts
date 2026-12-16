@@ -121,7 +121,7 @@ describe("a bidding that holds a post back", () => {
 		const { call, rows } = over(4112, windowHolding(`review ${link(4112)}`));
 
 		expect(await call("review_see", 4112, { action: "change" })).toMatch(
-			/shown to them before it is posted.*Finish the review whole and publish it with review_draft: the publish posts nothing, and shows the review to them on a row/s,
+			/shown to them before it is posted.*Finish the review whole and publish it with review_draft: while it waits on them the publish posts nothing, and shows the review to them on a row/s,
 		);
 		expect(rows, "a read lays no row").toEqual([]);
 	});
@@ -146,13 +146,16 @@ describe("a bidding that holds a post back", () => {
 		expect(posts()).toBe(1);
 	});
 
-	it("gives way to a line they typed to the session after it that asks for the post", async () => {
+	it("gives way to a line they typed to the session after it that asks for the post by the change's name", async () => {
 		await nodeHolding({ bidding: [bid(4114, "decline")] });
 		// Where a node can be asked of the start, a log's first line may be
 		// the start's own words, so the line that counts is a later one.
 		const { reviews, posts } = over(
 			4114,
-			windowHolding("look at morgan's pool work", "post it"),
+			windowHolding(
+				"look at morgan's pool work",
+				`post your review of ${link(4114)}`,
+			),
 		);
 
 		expect(await reviews()).not.toMatch(/^⊘/);
@@ -161,14 +164,50 @@ describe("a bidding that holds a post back", () => {
 	});
 
 	it.each([
-		["says not to post", "don't post it"],
+		["says not to post", `don't post your review of ${link(4119)}`],
 		["speaks of something else", "how is the pool work going?"],
-		["the harness wrote", automatedText("a peer's word", "post it")],
+		[
+			"the harness wrote",
+			automatedText("a peer's word", `post your review of ${link(4119)}`),
+		],
+		["asks for a post and names no change", "post it"],
+		["asks for the review", `write a review of ${link(4119)}`],
+		["asks to be sent the review", `send me a review of ${link(4119)} first`],
+		["asks for a word to its author", "thank morgan for the fix"],
+		["asks someone a question", "ask Sam whether the pool is heated"],
+		["asks for a remark mended", "address the second remark"],
+		["asks for the review once more", "send it to me again"],
+		[
+			"asks for the post once something else is done",
+			`post your review of ${link(4119)} after I have read it`,
+		],
+		[
+			"asks for the post of another change",
+			`post your review of ${link(4198)}`,
+		],
 	])("holds through a later line that %s", async (_what, line) => {
 		await nodeHolding({ bidding: [bid(4119, "decline")] });
 		const { reviews, posts } = over(
 			4119,
 			windowHolding("look at morgan's pool work", line),
+		);
+
+		expect(await reviews()).toMatch(DECLINED);
+		expect(posts()).toBe(0);
+	});
+
+	it("holds through a fleet run's log, whose lines are its orchestrator's, though they arranged a post with its author", async () => {
+		vi.stubEnv("SUBAGENT_RUN_ID", "run-1");
+		await nodeHolding({
+			bidding: [bid(4132, "decline")],
+			arrangement: [arranged()],
+		});
+		const { reviews, posts } = over(
+			4132,
+			windowHolding(
+				"look at morgan's pool work",
+				`post your review of ${link(4132)}`,
+			),
 		);
 
 		expect(await reviews()).toMatch(DECLINED);
@@ -222,7 +261,7 @@ describe("a bidding that holds a post back", () => {
 		const ctx = windowHolding("look at morgan's pool work", "and the tides");
 		vi.setSystemTime(now);
 		ctx.sessionManager.appendCustomEntry(START_HANDED, {
-			first: "post your review of it",
+			first: `post your review of ${link(4109)}`,
 			files: false,
 			later: [],
 		});
@@ -375,7 +414,10 @@ describe("a session nobody is behind, on a change whose author the person arrang
 		});
 		const { reviews, posts } = over(
 			4131,
-			windowHolding("look at morgan's pool work", "post it"),
+			windowHolding(
+				"look at morgan's pool work",
+				`post your review of ${link(4131)}`,
+			),
 		);
 
 		expect(await reviews()).toMatch(ARRANGED_SHOWN);

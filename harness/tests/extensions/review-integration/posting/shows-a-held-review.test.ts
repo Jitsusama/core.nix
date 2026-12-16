@@ -1,7 +1,7 @@
 /**
  * A review the posting gate holds for the person's say is shown to
  * them on a row, and goes by their press to post it there: the draft
- * they were shown, and no later one.
+ * they were shown, once, and no other.
  *
  * Joel, 14 December, of a request he did not expect: "i will want for
  * us to internally review it but then i should be prompted before
@@ -10,8 +10,11 @@
  */
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { shownFolder } from "../../../../extensions/review-integration/tools/draft-shown.ts";
 import { postedFile } from "../../../../lib/core/review/posting/posted.ts";
+import { stateDir } from "../../../../lib/internal/paths.ts";
 import { isRecord } from "../../../../lib/internal/record.ts";
 import { useStandInNode } from "../../../support/worker-node.ts";
 import { link, REFUSED, windowHolding } from "../../support/asked-review.ts";
@@ -33,6 +36,18 @@ const pressed = (pull: number, mode: string) => bid(pull, mode, made(-MINUTE));
 
 useStandInNode();
 beforeEach(() => rmSync(postedFile(), { force: true }));
+afterEach(() => vi.useRealTimers());
+
+/** Hold the clock, and answer a call that moves it on a minute. */
+const clock = () => {
+	let now = Date.now();
+	vi.useFakeTimers({ toFake: ["Date"] });
+	vi.setSystemTime(now);
+	return () => {
+		now += MINUTE;
+		vi.setSystemTime(now);
+	};
+};
 
 describe("a review nothing the person said or arranged lets go", () => {
 	it("is shown to them on a row, as a document, with why it waits", async () => {
@@ -61,6 +76,28 @@ describe("a review nothing the person said or arranged lets go", () => {
 		);
 	});
 
+	it("says in the document all a press would send, a thread it resolves with it", async () => {
+		await nodeHolding({ bidding: [] });
+		const { call, resolves, publishes, rows } = over(4215);
+		await call("review_see", 4215, { action: "diff" });
+		await call("review_see", 4215, { action: "threads" });
+		await resolves();
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		const document = readFileSync(rows[0]?.file ?? "", "utf8");
+		expect(document).toMatch(/^## What Posting This Sends/);
+		expect(document).toMatch(/- Resolves /);
+	});
+
+	it("writes the document where a fenced session's commands can't, not in the temporary folder", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, rows } = over(4216);
+		await reviews();
+
+		expect(rows[0]?.file.startsWith(`${shownFolder()}/`)).toBe(true);
+		expect(shownFolder()).toBe(join(stateDir("review-integration"), "shown"));
+	});
+
 	it("is said at the first read of its change to be shown by its publish, with no orchestrator to tell", async () => {
 		await nodeHolding({ bidding: [] });
 		const { call } = over(4210);
@@ -68,7 +105,7 @@ describe("a review nothing the person said or arranged lets go", () => {
 		const read = await call("review_see", 4210, { action: "change" });
 
 		expect(read).toMatch(
-			/Finish the review whole and publish it with review_draft: the publish posts nothing, and shows the review to them on a row/,
+			/Finish the review whole and publish it with review_draft: while it waits on them the publish posts nothing, and shows the review to them on a row/,
 		);
 		expect(read).not.toMatch(/orchestrator/);
 	});
@@ -92,6 +129,38 @@ describe("a review nothing the person said or arranged lets go", () => {
 				.filter((one) => one.event === "session:landed:v1")
 				.map((one) => (isRecord(one.data) ? one.data.posted : undefined)),
 		).toEqual([expect.objectContaining({ on: "bidding", posts: 1 })]);
+	});
+
+	it("is spent by the post it let go: the same words drafted again are held", async () => {
+		const held: Record<string, object[]> = { bidding: [] };
+		await nodeHolding(held);
+		const { reviews, drafts, publishes, logs, posts } = over(4217);
+		await reviews();
+		logs();
+		held.bidding = [pressed(4217, "post")];
+		await publishes();
+		logs();
+		await drafts("comment");
+
+		expect(await publishes()).toMatch(REFUSED);
+		expect(posts(), "the one their press let go, and no second").toBe(1);
+	});
+
+	it("holds a draft cut down after they pressed, though all of it was shown", async () => {
+		const held: Record<string, object[]> = { bidding: [] };
+		await nodeHolding(held);
+		const { call, resolves, drafts, publishes, logs, posts } = over(4218);
+		await call("review_see", 4218, { action: "diff" });
+		await call("review_see", 4218, { action: "threads" });
+		const [, item] = /#(\S+) queued/.exec(await resolves()) ?? [];
+		await drafts("request-changes");
+		await publishes();
+		logs();
+		held.bidding = [pressed(4218, "post")];
+		await call("review_draft", 4218, { action: "drop", item });
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(posts()).toBe(0);
 	});
 
 	it("holds a draft that changed after they pressed, and shows it again", async () => {
@@ -130,11 +199,30 @@ describe("a review nothing the person said or arranged lets go", () => {
 		expect(rows).toHaveLength(1);
 	});
 
-	it("is shown again where they pressed to post and it can't be read as what they pressed on", async () => {
-		await nodeHolding({ bidding: [bid(4206, "post")] });
-		const { reviews, publishes, logs, rows } = over(4206);
+	it("is shown again, once, where they pressed to post and it can't be read as what they pressed on", async () => {
+		const held: Record<string, object[]> = { bidding: [] };
+		await nodeHolding(held);
+		const { reviews, publishes, logs, rows, posts } = over(4206);
 		await reviews();
 		logs();
+		// Their machine's clock reads the press as made before the showing.
+		held.bidding = [bid(4206, "post", made(MINUTE))];
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows).toHaveLength(2);
+		logs();
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(rows, "not at every try, while that press stands").toHaveLength(2);
+		expect(posts()).toBe(0);
+	});
+
+	it("is shown again once a day has passed, when its row has left their list", async () => {
+		await nodeHolding({ bidding: [] });
+		const { reviews, publishes, logs, rows } = over(4219);
+		await reviews();
+		logs();
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(Date.now() + 25 * 60 * MINUTE);
 
 		expect(await publishes()).toMatch(ON_A_ROW);
 		expect(rows).toHaveLength(2);
@@ -198,6 +286,45 @@ describe("a review the person asked to see first", () => {
 		expect(await publishes()).not.toMatch(/^⊘/);
 		expect(posts()).toBe(1);
 		expect(wentOn()).toMatchObject([{ by: "bidding" }]);
+	});
+
+	it("goes once they type to the session, after it was shown, that it be posted", async () => {
+		const tick = clock();
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ mode: "show" })],
+		});
+		const { reviews, publishes, logs, types, posts } = over(
+			4220,
+			windowHolding("look at morgan's pool work", `review ${link(4220)}`),
+		);
+		tick();
+		expect(await reviews()).toMatch(ON_A_ROW);
+		logs();
+		tick();
+		types("post it");
+
+		expect(await publishes()).not.toMatch(/^⊘/);
+		expect(posts()).toBe(1);
+		expect(wentOn()).toEqual([{ by: "line" }]);
+	});
+
+	it("holds through a line that asked for a post before it was shown, of whatever the session was then at", async () => {
+		const tick = clock();
+		await nodeHolding({
+			bidding: [],
+			arrangement: [arranged({ mode: "show" })],
+		});
+		const { reviews, publishes, logs, posts } = over(
+			4221,
+			windowHolding("look at morgan's pool work", "post it"),
+		);
+		tick();
+		expect(await reviews()).toMatch(ON_A_ROW);
+		logs();
+
+		expect(await publishes()).toMatch(ON_A_ROW);
+		expect(posts()).toBe(0);
 	});
 
 	it("is shown no more on a change they declined", async () => {

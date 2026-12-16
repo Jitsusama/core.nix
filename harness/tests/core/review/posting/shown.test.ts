@@ -1,16 +1,18 @@
 /**
  * A review as the person was shown it on a row: what a showing keeps
- * of a draft, which later draft it covers, and which showing a
- * session's log holds for a change.
+ * of a draft, which draft a press made after it lets go, and which
+ * showing a session's log holds for a change.
  */
 
 import { describe, expect, it } from "vitest";
 import type { Marked } from "../../../../lib/core/review/posting/as-shown.ts";
 import {
-	covers,
+	pressLetsGo,
 	SHOWN_ENTRY,
+	sameShowing,
 	showingOf,
 	shownIn,
+	WENT_ENTRY,
 } from "../../../../lib/core/review/posting/shown.ts";
 
 const CHANGE = "https://harbour.example/wren/oars/pull/12";
@@ -30,44 +32,6 @@ const draft = (over: Partial<Marked> = {}): Marked => ({
 
 const shown = showingOf(CHANGE, draft());
 
-describe("what a showing covers", () => {
-	it("covers the draft it was made of", () => {
-		expect(covers(shown, draft())).toBe(true);
-	});
-
-	it("covers what is left of it once part has landed", () => {
-		const rest = draft({
-			items: [finding("2", "The ladder is short a rung.")],
-			verdict: undefined,
-			summary: undefined,
-		});
-
-		expect(covers(shown, rest)).toBe(true);
-		expect(covers(shown, draft({ items: [] }))).toBe(true);
-	});
-
-	it.each<[string, Partial<Marked>]>([
-		[
-			"holds an item written since",
-			{ items: [...draft().items, finding("3", "And the tiles are loose.")] },
-		],
-		[
-			"holds an item whose words changed",
-			{ items: [finding("1", "The pool is fine.")] },
-		],
-		["says another verdict", { verdict: "approve" }],
-		["says another summary", { summary: "Ship it." }],
-	])("covers no draft that %s", (_what, over) => {
-		expect(covers(shown, draft(over))).toBe(false);
-	});
-
-	it("covers no verdict where the draft shown had none", () => {
-		const bare = showingOf(CHANGE, draft({ verdict: undefined }));
-
-		expect(covers(bare, draft())).toBe(false);
-	});
-});
-
 /** A showing as a session's log keeps one, written at `at`. */
 const entry = (at: string, showing: unknown = shown) => ({
 	type: "custom",
@@ -78,6 +42,113 @@ const entry = (at: string, showing: unknown = shown) => ({
 
 const dated = (one: unknown) =>
 	Date.parse((one as { timestamp: string }).timestamp);
+
+const SHOWN_AT = "2026-12-15T18:00:00.000Z";
+const PRESSED = Date.parse("2026-12-15T18:05:00.000Z");
+
+/** What a publish the press at `PRESSED` let go left, as a log keeps it. */
+const went = (left: Marked, pressed = PRESSED) => ({
+	type: "custom",
+	customType: WENT_ENTRY,
+	timestamp: "2026-12-15T18:06:00.000Z",
+	data: { change: CHANGE, pressed, left: showingOf(CHANGE, left) },
+});
+
+/** The half of the draft a publish left unsent. */
+const rest = draft({
+	items: [finding("2", "The ladder is short a rung.")],
+	verdict: undefined,
+	summary: undefined,
+});
+
+const nothing = draft({ items: [], verdict: undefined, summary: undefined });
+
+describe("what a press lets go", () => {
+	const log = [entry(SHOWN_AT)];
+	const letsGo = (branch: unknown[], one: Marked, pressed = PRESSED) =>
+		pressLetsGo(branch, CHANGE, pressed, one, dated);
+
+	it("lets go the draft they were shown before it", () => {
+		expect(letsGo(log, draft())).toBe(true);
+	});
+
+	it("lets the same items go in another order", () => {
+		expect(letsGo(log, draft({ items: [...draft().items].reverse() }))).toBe(
+			true,
+		);
+	});
+
+	it.each<[string, Marked]>([
+		[
+			"holds an item written since",
+			draft({
+				items: [...draft().items, finding("3", "And the tiles are loose.")],
+			}),
+		],
+		[
+			"holds an item whose words changed",
+			draft({ items: [finding("1", "The pool is fine."), draft().items[1]] }),
+		],
+		["says another verdict", draft({ verdict: "approve" })],
+		["says another summary", draft({ summary: "Ship it." })],
+		["was cut down to its verdict alone", draft({ items: [] })],
+		["was cut down to one of its remarks", rest],
+		["lost its summary", draft({ summary: undefined })],
+		["lost its verdict", draft({ verdict: undefined })],
+	])("lets go no draft that %s", (_what, one) => {
+		expect(letsGo(log, one)).toBe(false);
+	});
+
+	it("lets nothing go that was shown only after it", () => {
+		expect(letsGo(log, draft(), Date.parse(SHOWN_AT) - 1)).toBe(false);
+		expect(letsGo([], draft())).toBe(false);
+	});
+
+	it("is held to the newest showing before it, not an older one", () => {
+		const reshown = entry(
+			"2026-12-15T18:02:00.000Z",
+			showingOf(CHANGE, draft({ verdict: "approve" })),
+		);
+
+		expect(letsGo([...log, reshown], draft())).toBe(false);
+		expect(letsGo([...log, reshown], draft({ verdict: "approve" }))).toBe(true);
+	});
+
+	it("lets go what a publish it let go left, and not the whole again", () => {
+		const half = [...log, went(rest)];
+
+		expect(letsGo(half, rest)).toBe(true);
+		expect(letsGo(half, draft())).toBe(false);
+	});
+
+	it("is spent once a publish it let go left nothing", () => {
+		const whole = [...log, went(nothing)];
+
+		expect(letsGo(whole, draft())).toBe(false);
+		expect(letsGo(whole, nothing)).toBe(false);
+		expect(letsGo(whole, draft({ items: [] }))).toBe(false);
+	});
+
+	it("is not spent by what another press let go", () => {
+		expect(letsGo([...log, went(nothing, PRESSED - 1)], draft())).toBe(true);
+	});
+
+	it("lets go no draft with nothing in it", () => {
+		const empty = [entry(SHOWN_AT, showingOf(CHANGE, nothing))];
+
+		expect(letsGo(empty, nothing)).toBe(false);
+	});
+});
+
+describe("whether two showings are of the same review", () => {
+	it("says so of one draft shown twice", () => {
+		expect(sameShowing(shown, { ...showingOf(CHANGE, draft()) })).toBe(true);
+	});
+
+	it("says not of another change's, though the draft is the same", () => {
+		expect(sameShowing(shown, showingOf("another", draft()))).toBe(false);
+	});
+});
 
 describe("the showing a log holds for a change", () => {
 	const earlier = entry("2026-12-15T18:00:00.000Z");
@@ -110,6 +181,26 @@ describe("the showing a log holds for a change", () => {
 		const torn = entry("2026-12-15T18:00:00.000Z", { change: CHANGE });
 
 		expect(shownIn([other, posted, torn], CHANGE, dated)).toBeUndefined();
+	});
+
+	it("is the newest of any change where none is named", () => {
+		const other = entry(
+			"2026-12-15T20:00:00.000Z",
+			showingOf("another", draft()),
+		);
+
+		expect(shownIn([earlier, other], undefined, dated)?.showing.change).toBe(
+			"another",
+		);
+	});
+
+	it("keeps the press a showing was made again for", () => {
+		const again = entry("2026-12-15T21:00:00.000Z", {
+			...shown,
+			after: PRESSED,
+		});
+
+		expect(shownIn([again], CHANGE, dated)?.showing.after).toBe(PRESSED);
 	});
 
 	it("is none where its entry is dated by nothing", () => {

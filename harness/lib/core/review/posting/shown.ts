@@ -7,10 +7,17 @@
  * that change go. A press is their say on the review the row showed
  * them. So the harness keeps what it showed, in the session's log as
  * it lays the row, and a bidding that says post lets a draft go only
- * where a showing made before the press holds every item the draft
- * holds now, with its verdict and summary as they were. The rest of a
- * review that landed in part still goes; an item written after the
- * press does not, and is shown again.
+ * where it is the very draft the newest showing before the press
+ * showed: the same items, verdict and summary, none added and none
+ * taken away. On 16 December our own council found that a draft cut
+ * down after the press still went, so one shown with five remarks
+ * could post its verdict alone.
+ *
+ * A press is spent by what it let go. Each publish it lets go keeps
+ * what was left of the draft once it ended ({@link WENT_ENTRY}), and
+ * the press then lets go that remainder and nothing else: the rest of
+ * a review that landed in part still goes, and once nothing is left
+ * the press lets nothing more go, however long the bidding stands.
  *
  * Nothing is held to the change's head, which its author moves: a
  * draft held to one read as changed with not a word of it different
@@ -23,6 +30,9 @@ import type { Marked } from "./as-shown.ts";
 
 /** The session-log entry a showing is kept under. */
 export const SHOWN_ENTRY = "review-shown";
+
+/** The session-log entry that keeps what a press's publish left. */
+export const WENT_ENTRY = "review-went";
 
 /** What the person was shown of one change's review. */
 export interface Showing {
@@ -51,58 +61,126 @@ export function showingOf(change: string, draft: Marked): Showing {
 	};
 }
 
-/**
- * Whether `draft` is `shown` or what is left of it: every item it
- * holds was shown, and it says no verdict or summary but the one
- * shown. A draft with nothing left to send is covered, and sends
- * nothing.
- */
-export function covers(shown: Showing, draft: Marked): boolean {
-	const now = showingOf(shown.change, draft);
-	const held = new Set(shown.items);
+/** Whether `one` and `other` show the same review, item for item. */
+export function sameShowing(one: Showing, other: Showing): boolean {
+	const held = new Set(one.items);
 	return (
-		now.items.every((item) => held.has(item)) &&
-		(now.verdict === undefined || now.verdict === shown.verdict) &&
-		((draft.summary ?? "") === "" || now.summary === shown.summary)
+		one.change === other.change &&
+		one.items.length === other.items.length &&
+		other.items.every((item) => held.has(item)) &&
+		one.verdict === other.verdict &&
+		one.summary === other.summary
 	);
 }
 
+/** Whether `shown` holds anything a publish would send. */
+function sends(shown: Showing): boolean {
+	return (
+		shown.items.length > 0 ||
+		shown.verdict !== undefined ||
+		shown.summary !== markOf("")
+	);
+}
+
+/**
+ * A showing as the log keeps it: `after` is the press it was shown
+ * again for, where it was, so that one press shows a review again
+ * once and no more.
+ */
+export type KeptShowing = Showing & { readonly after?: number };
+
+/** What a publish a press let go left of its draft, as the log keeps it. */
+export interface Went {
+	readonly change: string;
+	/** The press, by the instant its bidding was made. */
+	readonly pressed: number;
+	/** The draft as it stood once the publish ended. */
+	readonly left: Showing;
+}
+
 /** Whether `data` is a showing as a log keeps one. */
-function isShowing(data: unknown): data is Showing {
+function isShowing(data: unknown): data is KeptShowing {
 	return (
 		isRecord(data) &&
 		typeof data.change === "string" &&
 		Array.isArray(data.items) &&
 		data.items.every((item) => typeof item === "string") &&
 		(data.verdict === undefined || typeof data.verdict === "string") &&
-		typeof data.summary === "string"
+		typeof data.summary === "string" &&
+		(data.after === undefined || typeof data.after === "number")
 	);
 }
 
-/**
- * The newest showing of `change` the log `branch` holds that
- * `counts` takes, each read with the time its entry was written by
- * `writtenAt`; nothing where it holds none, or none dated.
- */
-export function shownIn(
-	branch: readonly unknown[],
-	change: string,
-	writtenAt: (entry: unknown) => number | undefined,
-	counts: (at: number) => boolean = () => true,
-): { readonly showing: Showing; readonly at: number } | undefined {
+/** The custom entries of `type` the log `branch` holds, newest first. */
+function* kept(branch: readonly unknown[], type: string): Generator<unknown> {
 	for (let place = branch.length - 1; place >= 0; place -= 1) {
 		const entry = branch[place];
 		if (
-			!isRecord(entry) ||
-			entry.type !== "custom" ||
-			entry.customType !== SHOWN_ENTRY ||
-			!isShowing(entry.data) ||
-			entry.data.change !== change
+			isRecord(entry) &&
+			entry.type === "custom" &&
+			entry.customType === type
 		) {
-			continue;
+			yield entry;
 		}
+	}
+}
+
+/**
+ * The newest showing of `change`, or of any change where none is
+ * named, that the log `branch` holds and `counts` takes, each read
+ * with the time its entry was written by `writtenAt`; nothing where
+ * it holds none, or none dated.
+ */
+export function shownIn(
+	branch: readonly unknown[],
+	change: string | undefined,
+	writtenAt: (entry: unknown) => number | undefined,
+	counts: (at: number) => boolean = () => true,
+): { readonly showing: KeptShowing; readonly at: number } | undefined {
+	for (const entry of kept(branch, SHOWN_ENTRY)) {
+		if (!isRecord(entry) || !isShowing(entry.data)) continue;
+		if (change !== undefined && entry.data.change !== change) continue;
 		const at = writtenAt(entry);
 		if (at !== undefined && counts(at)) return { showing: entry.data, at };
 	}
 	return undefined;
+}
+
+/** What the newest publish the press made at `pressed` let go left. */
+function leftBy(
+	branch: readonly unknown[],
+	change: string,
+	pressed: number,
+): Showing | undefined {
+	for (const entry of kept(branch, WENT_ENTRY)) {
+		const data = isRecord(entry) ? entry.data : undefined;
+		if (
+			isRecord(data) &&
+			data.change === change &&
+			data.pressed === pressed &&
+			isShowing(data.left)
+		) {
+			return data.left;
+		}
+	}
+	return undefined;
+}
+
+/**
+ * Whether a press made at `pressed` lets `draft`, a review of
+ * `change`, go, by what the log `branch` keeps: it is the draft the
+ * newest showing before the press showed, or, once a publish went by
+ * that press, what that publish left; and it sends something.
+ */
+export function pressLetsGo(
+	branch: readonly unknown[],
+	change: string,
+	pressed: number,
+	draft: Marked,
+	writtenAt: (entry: unknown) => number | undefined,
+): boolean {
+	const shown = shownIn(branch, change, writtenAt, (at) => at < pressed);
+	if (shown === undefined) return false;
+	const owed = leftBy(branch, change, pressed) ?? shown.showing;
+	return sends(owed) && sameShowing(owed, showingOf(change, draft));
 }

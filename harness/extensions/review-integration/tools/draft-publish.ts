@@ -53,7 +53,7 @@ import {
 	type Says,
 	sayApproved,
 } from "./draft-approved.ts";
-import { shownOnRow } from "./draft-shown.ts";
+import { shownOnRow, spentBy } from "./draft-shown.ts";
 import { sayPosted } from "./posted-said.ts";
 import { publishTabs } from "./publish-gate.ts";
 import { type Answer, hostedChange, refuse, say } from "./shared.ts";
@@ -116,6 +116,8 @@ export async function planOrPublish(
 		};
 		keepPosted(ctx.sessionManager.getSessionId(), post);
 		sayPosted(pi, ctx.sessionManager.getEntries(), post);
+		// A press is spent by what it let go, whatever of it landed.
+		spentBy(pi, post, draft);
 		// An approval past the list is said where the person reads it.
 		sayApproved(pi, approved, outcomes);
 	};
@@ -508,6 +510,7 @@ async function sendAcross(
 				};
 				keepPosted(ctx.sessionManager.getSessionId(), post);
 				sayPosted(pi, ctx.sessionManager.getEntries(), post);
+				if (sent?.draft) spentBy(pi, post, sent.draft);
 				said = sayApproved(
 					pi,
 					approved.get(one.ref),

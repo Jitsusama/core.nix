@@ -35,13 +35,13 @@ import {
 	fenceReadRefusal,
 	sessionFileRefusal,
 } from "../../lib/internal/sandbox/session-file-fence.ts";
+import type { WantChoice } from "../../lib/internal/session/want-choice.ts";
 import {
 	type GivenAnswer,
 	LOOK_PART_CHARS,
 	lookFrom,
 	SEEN,
 	sessionWants,
-	type WantChoice,
 	type WantLook,
 	type Wants,
 } from "../../lib/internal/session/wants.ts";

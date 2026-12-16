@@ -54,6 +54,7 @@
 import { basename, join } from "node:path";
 import { questAddress, sessionAddress } from "../../mesh/address.ts";
 import { choiceBidFrom } from "../../mesh/biddings.ts";
+import type { LookChoice } from "../../mesh/looks/choice.ts";
 import { copyFrom } from "../../mesh/looks/copy.ts";
 import {
 	ACT_WORDS,
@@ -61,7 +62,6 @@ import {
 	HAPPENED_CHARACTERS,
 	isLookKind,
 	type Look,
-	type LookChoice,
 	type LookWants,
 	looksIn,
 	MATTERS_CHARACTERS,
