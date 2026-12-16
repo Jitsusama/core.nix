@@ -24,7 +24,8 @@
  *   since a session restored within the week takes up its address and
  *   whatever steer still waits there;
  * - a day's needs (need-route.ts), a week after the day ended, with the
- *   messages they were sent as.
+ *   messages they were sent as, and a day's strains (strain.ts) with
+ *   them.
  *
  * Any peer sweeps, at most once an hour on the machine, off its own
  * turn: each removal is of a file only the sweep would take, so peers
@@ -45,6 +46,7 @@ import { forgetNeeds } from "./need-route.ts";
 import { forgetNeedStarts } from "./need-start.ts";
 import type { Presence, Presences } from "./presence.ts";
 import { forgetInboxes } from "./steer.ts";
+import { forgetStrains } from "./strain.ts";
 import type { Transport } from "./transport.ts";
 import type { TidyKind } from "./worker-tidies.ts";
 
@@ -103,6 +105,7 @@ export async function sweep(
 	if (kept.needs !== undefined) {
 		forgetNeeds(kept.needs, now - KEEP_MS);
 		forgetNeedStarts(kept.needs, now - KEEP_MS);
+		forgetStrains(kept.needs, now - KEEP_MS);
 	}
 	const { present, gone } = await ended(kept.presences.all());
 	if (kept.inboxes !== undefined) {
