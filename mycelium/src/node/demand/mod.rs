@@ -27,6 +27,7 @@ mod cordons;
 mod marked;
 mod name;
 mod taints;
+mod waited;
 
 use marked::Shown;
 pub use marked::marked;
