@@ -2,12 +2,12 @@
 //! change, `{ "ask": "home", "do": "set", "device", "control", "to" }`,
 //! a key pressed, `{ "ask": "home", "do": "press", "device", "key" }`,
 //! or a TV's app opened or closed, `{ "ask": "home", "do": "open", "device",
-//! "app" }`, by its id.
+//! "app" }`, by its id, or a name of one word, which the command resolves.
 //! The device is found in the house the daemon serves now, and the act
 //! made as `home devices NAME ...` makes it: a thermostat's change through
 //! its `HomeKit` pairing, and a TV's by running that very line, or for
-//! its power that line's own step, whose answer the row reads, so a row
-//! does what the command does, word for word. The daemon answers each on
+//! its power or an app that line's own step, whose answer the row reads,
+//! so a row does what the command does, word for word. The daemon answers each on
 //! a thread of its own, since a `HomeKit` write can wait seconds a step and
 //! a TV's wake fifteen, and takes one act of a device at a time, each
 //! starting from the house as the act before it left it, though a TV's
@@ -57,7 +57,8 @@ enum Asked<'a> {
         device: &'a str,
         key: &'a str,
     },
-    /// An app opened, or closed where `open` is false, by its id.
+    /// An app opened, or closed where `open` is false, by its id or a
+    /// name of one word.
     App {
         device: &'a str,
         app: &'a str,
@@ -93,11 +94,18 @@ pub fn peered(served: Weak<Served>) -> Peered {
 /// stand-in that reaches no TV.
 type Powering = Box<dyn Fn(&Network, &Device, &str) -> Result<Set, Refusal> + Send + Sync>;
 
+/// What opens a TV's app, or closes it where the flag is false, answering
+/// the app it acted on: the apps line's step, or, in a case, a stand-in
+/// that reaches no TV.
+type Opening =
+    Box<dyn Fn(&Network, &Device, bool, &str) -> Result<ScreenApp, Refusal> + Send + Sync>;
+
 /// One lock a device, so its acts are made one at a time, and what sets
-/// a TV's power.
+/// a TV's power and opens its apps.
 struct Acting {
     locks: Mutex<BTreeMap<String, Arc<Mutex<()>>>>,
     power: Powering,
+    apps: Opening,
 }
 
 impl Default for Acting {
@@ -112,6 +120,16 @@ impl Acting {
         Self {
             locks: Mutex::default(),
             power,
+            apps: Box::new(ran_app),
+        }
+    }
+
+    /// Acts whose TV's apps `apps` opens and closes.
+    #[cfg(test)]
+    fn opening(apps: Opening) -> Self {
+        Self {
+            apps,
+            ..Self::default()
         }
     }
 
@@ -194,7 +212,12 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
             let heard = powered(to, || (acting.power)(&network, television, to))?;
-            mended(served, &television.id, |said| set_to(said, to, heard));
+            // A wake nobody heard leaves the TV as the round read it, so
+            // it mends nothing and serves nothing afresh, decided here
+            // where the write is rather than inside it.
+            if let Some(answered) = heard.answered() {
+                mended(served, &television.id, |said| set_to(said, to, answered));
+            }
             Ok(())
         }
         Asked::Set {
@@ -219,12 +242,8 @@ fn acted(served: &Served, acting: &Acting, asked: &Value) -> Result<(), Refusal>
         }
         Asked::App { device, app, open } => {
             let television = found(&network, device, "TV", |listed| listed.television.is_some())?;
-            let act = if open { "open" } else { "close" };
-            ran(
-                &television.id,
-                &["devices", &television.id, "apps", act, app],
-            )?;
-            mended(served, &television.id, |said| shown(said, app, open));
+            let took = (acting.apps)(&network, television, open, app)?;
+            mended(served, &television.id, |said| shown(said, &took, open));
             Ok(())
         }
     }
@@ -262,33 +281,40 @@ impl Heard {
             (false, false) => Self::Silent,
         }
     }
+
+    /// Whether the TV answered as asked, or none where it was sent
+    /// something nothing could hear, which says nothing of it.
+    fn answered(self) -> Option<bool> {
+        match self {
+            Self::As => Some(true),
+            Self::Silent => Some(false),
+            Self::Unheard => None,
+        }
+    }
 }
 
-/// A TV's figures once its power was set to `to`. One heard as asked is
+/// A TV's figures once its power was set to `to`, where it `answered` as
+/// asked or answered nothing (`Heard::answered`). One heard as asked is
 /// said to answer, as the launcher drew its row: one woken from a standby
 /// it doesn't answer in, left not answering, would serve no power. One
-/// unheard keeps all the round said, its power too, which its own row
-/// would draw beside its silent mark as a claim nobody heard. One silent
-/// when asked is said not to answer, its power and app unknown, so its row
-/// doesn't go back to the on the round read once the launcher stops
-/// holding what it drew. One put in standby shows no app, as no round of
-/// it says one.
-fn set_to(said: &mut Television, to: &str, heard: Heard) {
-    match heard {
-        Heard::As => {}
-        Heard::Unheard => return,
-        Heard::Silent => {
-            said.power = None;
-            said.answering = false;
-            said.app = None;
-            return;
-        }
+/// silent when asked is said not to answer, its power and app unknown, so
+/// its row doesn't go back to the on the round read once the launcher
+/// stops holding what it drew. One put in standby shows no app and owns
+/// to none, as no round of a TV in standby says either, so it offers no
+/// app to open that the command would refuse as in standby.
+fn set_to(said: &mut Television, to: &str, answered: bool) {
+    if !answered {
+        said.power = None;
+        said.answering = false;
+        said.app = None;
+        return;
     }
     let on = to == "on";
     said.power = Some(if on { "on" } else { "standby" }.to_owned());
     said.answering = true;
     if !on {
         said.app = None;
+        said.apps.clear();
     }
 }
 
@@ -299,25 +325,18 @@ fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television)) {
     served.mended(id, Mend::Television(Box::new(change)));
 }
 
-/// A TV's figures once `app` was opened, on its screen now, or closed,
-/// off it where it was on it. Each takes `app` as the TV's command does,
-/// by its id or else by its name in any case. An open says the TV on and
-/// answering, since it just took the app; a word it has no app for
-/// stands as both id and name.
-fn shown(said: &mut Television, app: &str, open: bool) {
-    let lower = app.to_lowercase();
-    let by_name = |one: &ScreenApp| one.name.to_lowercase() == lower;
-    let taken = |one: &ScreenApp| one.id == app || by_name(one);
+/// A TV's figures once `took`, the app the command answered it acted on,
+/// was opened, on its screen now, or closed, off it where it was on it,
+/// by its id alone: the command resolved the word, so nothing here
+/// matches it again on another list or by another rule. Either says the
+/// TV on and answering, since the command heard it say so on its own
+/// page before it acted, a close as an open.
+fn shown(said: &mut Television, took: &ScreenApp, open: bool) {
+    said.power = Some("on".to_owned());
+    said.answering = true;
     if open {
-        let known = (said.apps.iter().find(|one| one.id == app))
-            .or_else(|| said.apps.iter().find(|one| by_name(one)));
-        said.app = Some(known.cloned().unwrap_or_else(|| ScreenApp {
-            id: app.to_owned(),
-            name: app.to_owned(),
-        }));
-        said.power = Some("on".to_owned());
-        said.answering = true;
-    } else if said.app.as_ref().is_some_and(taken) {
+        said.app = Some(took.clone());
+    } else if said.app.as_ref().is_some_and(|one| one.id == took.id) {
         said.app = None;
     }
 }
@@ -371,6 +390,33 @@ fn ran_power(network: &Network, television: &Device, to: &str) -> Result<Set, Re
     })?;
     eprintln!("{}", told::came(&television.id, &came.line));
     Ok(came)
+}
+
+/// Opens `app` on `television`, or closes it where `open` is false, by
+/// the step `home devices NAME apps` takes, run as that line runs, so a
+/// failure is said as the command says it, and keeps the app it acted on,
+/// which the kit's ending doesn't hold.
+fn ran_app(
+    network: &Network,
+    television: &Device,
+    open: bool,
+    app: &str,
+) -> Result<ScreenApp, Refusal> {
+    let mut took = None;
+    let act = if open { "open" } else { "close" };
+    let words = ["devices", &television.id, "apps", act, app];
+    ran_with(&television.id, &words, |context| {
+        took = Some(crate::television::apps::open::act(
+            context, network, television, act, app,
+        )?);
+        Ok(())
+    })?;
+    took.ok_or_else(|| {
+        (
+            "failed",
+            "net's apps line ended without acting on an app".to_owned(),
+        )
+    })
 }
 
 /// Runs `home` with `words`, as typed at a terminal but with no terminal,

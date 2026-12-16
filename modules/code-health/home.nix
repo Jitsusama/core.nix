@@ -6,7 +6,9 @@
 # that don't say why, suppressions, lines repeated from elsewhere, tests
 # in quarantine and the points of docs/daemons.md daemons still break;
 # lint rules turned off, files nothing reaches, folders with no note and
-# VM test lines; and Terraform not as tofu fmt writes it, what tflint
+# VM test lines; what a machine repository still owes core, the modules
+# on its list of those any machine could use, the lines in them and its
+# lines of Nix that read inside core by a path; and Terraform not as tofu fmt writes it, what tflint
 # finds held to all its own rules and Google's, what trivy finds insecure, what tofu validate refuses or warns of, what
 # says nothing of what it is and what no tofu test tests.
 # It writes hour.json beside them, each figure against the target and

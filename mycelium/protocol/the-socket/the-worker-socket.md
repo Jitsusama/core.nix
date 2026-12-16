@@ -903,29 +903,41 @@ a machine named there as its cell, since no socket answers more.
 
 `{"Entries": {"session": "<id>", ...}}`, a connection's first and
 only ask, reads a session's entries for the session a hold here
-runs, where that session started the one asked for: the ask the
+runs: those of any session this node keeps where the node itself
+says it started that hold looser than strict, and else those of a
+session that session started. It is the ask the
 node's own socket takes of a session, with `after`, `follow`, `last`
 and `before` as there, answered as there, `{"Ok": {"Entering":
 {"machine"}}}`, each `{"Out": ...}` piece and the line that ends
 them, or one `{"Err": "why"}`. The node takes no word of the asker's
-for which session asks. The kernel names the process, the node's
-record of holds names the hold that process runs in, the node lists
-one session in that hold, and its own record of which session each
-hold is for must keep that session alone there, since a presence
-says its own id. A hold that lists no session is refused `no
+for which session asks, or for its fence. The kernel names the
+process, the node's record of holds names the hold that process
+runs in, and the node lists one session in that hold. A hold that
+lists no session is refused `no
 session is listed in <hold>, so none is there to read a session's
 entries; ask that session's quest for them`, one that lists more
 than one `more than one session is listed in <hold>, so which of
-them reads can't be told; ask that session's quest for them`, and
-one whose session the record doesn't keep alone `this node's record
-doesn't say session <id> stands alone in <hold>, so it reads no
-session's entries here; ask that session's quest for them`; a
+them reads can't be told; ask that session's quest for them`; a
 process in no hold here is refused as every ask of an asker's own
-hold is. The session so proved is judged, and takes its turns, as
-one that asks at the node's own socket: it is read what a start of
-its own began anew and nothing else, each refusal in that socket's
-words. The fence its hold was started in is not weighed, so a
-strict hold is read them too. The node's log says `the session in
+hold is. Where the node itself says it started the hold in the
+agent fence or in none, by the word it keeps of each hold it
+starts and no word of the session's, the session listed is read
+the entries of any session this node keeps, as a session judged
+looser than strictly fenced is at the node's own socket (The
+Daemon Interface): a session another started, one the person
+started, its own, and one not a minute old, whose hold the node's
+record of which session each hold is for doesn't keep yet. An id
+the node keeps no session of is refused in that socket's words.
+A hold the node says is strict, one it said no fence of, and one
+on a node whose word of a hold's fence isn't its own alone, is
+read what a start of its own session began anew and nothing else,
+each refusal in that socket's words: there the node's own record
+of which session each hold is for must keep the session listed
+alone in its hold, since a presence says its own id, and one it
+doesn't is refused `this node's record doesn't say session <id>
+stands alone in <hold>, so it reads no session's entries here; ask
+that session's quest for them`. Either takes its turns as one that
+asks at the node's own socket. The node's log says `the session in
 <hold> asks for session <id>'s entries` of an ask that is begun,
 each line about once a minute. Of an ask refused it names the hold
 alone, so no name a session makes up is written there, and counts:
@@ -2152,7 +2164,8 @@ Where it names `on`, the lane begins on a machine beside this one
 instead, as `mycelium sprout --on MACHINE --in ZONE` asks there: a
 machine a link here reaches now, whose record declares it a worker
 and a way to cut a tree, and neither this machine nor the one kept
-as having made it. One of three words must tell of it besides. Its own
+as having made it, which takes a lane with no repository alone, as
+below. One of three words must tell of it besides. Its own
 node's, that no person works there. Or the word of the machine that
 made this one: it is named among the machines that one said it gave
 a quest or that reach one ([A Shared Quest](../a-shared-quest.md#a-shared-quest)), under
@@ -2357,6 +2370,29 @@ kept in
 of this one's holds, so it ends by itself, by the person, by the
 cell that sprouted it or by that machine where no session of it ever
 showed, never because the hold it was asked from is gone.
+
+An `on` that names the machine this node reads for itself as the one
+that made this one, on the reading it says its own `made_by` by, is
+no worker machine beside it, and the lane begins there all the same,
+with no repository: a cell begins a cell wherever it runs, and that
+machine's end of the link takes this one start of a worker ([A
+Link](../a-link.md#a-link)). It names no `folder`, and no `zone` but
+the word `none`, since that machine cuts no tree and the asking
+hold's isn't there; either is refused, `MACHINE made HERE and cuts
+no tree for a sprout, nor is HOLD's tree there, so a lane there
+begins with no repository: ask it there with no folder and no zone`,
+and where no link here reaches that machine, `no link here reaches
+MACHINE, which made HERE, so HOLD sprouts nothing there now: ask
+again once one does`. The start is a sprout's own command, in a
+folder of the sprout's own that machine makes, and it declares
+strict whatever fence the asking hold runs in, so a hold whose lane
+beside would be refused as strict sprouts there too: a person's
+things are on that machine, and its agent fence may open what a
+worker machine's opens none of. It is counted, booked, answered and
+ended as a lane beside is. A machine only kept as having made this
+one, on a looser reading than that, is refused as before, as is a
+run that names either, and neither is among the machines a refusal
+says a sprout could name.
 
 A connection may open with `{"EndStarted": {"held"}}`, the end of
 a lane the asker's cell sprouted, below its own hold on this machine

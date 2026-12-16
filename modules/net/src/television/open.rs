@@ -22,12 +22,12 @@ use terminal_kit::{Context, Exit, Failure};
 
 use super::super::power::{Stands, mine, standing};
 use super::super::{
-    allowed_before, away, off_home_now, reached, said, television, unanswered, word_for,
+    allowed_before, away, off_home_now, reached, said, stranger, television, unanswered, word_for,
 };
 use super::{
     ASKED, App, KNOWN, LISTED, OTHERWISE, REFUSED, Sweep, WARMS, agent, asked, known, listed, url,
 };
-use crate::model::{Device, Network};
+use crate::model::{Device, Network, ScreenApp};
 use crate::sources::samsung;
 
 /// How long an app opened has to come on screen, or one closed to stop:
@@ -279,12 +279,12 @@ fn alike_unsaid(sweep: &Sweep, id: &str) -> usize {
     })
 }
 
-/// Whether the box at `address` is the TV by `mac` and says on its own
-/// page that it's on, asked as an act asks it: the one case in which a TV
-/// saying nothing of its apps may be one just woken, worth listing again.
-pub(super) fn says_on(mac: &str, address: IpAddr) -> bool {
+/// What the box at `address` says of the TV by `mac`, its own page asked
+/// as an act asks it, for the list of its apps to wait on and to word its
+/// failure by.
+pub(super) fn stands(mac: &str, address: IpAddr) -> Stands {
     let (paging, at) = (paging(PAGED), samsung::url(&address.to_string()));
-    standing(mac, &mut || page(&paging, &at)) == Stands::On
+    standing(mac, &mut || page(&paging, &at))
 }
 
 /// Whether the box at the TV's address is the TV, on, as `standing`
@@ -498,14 +498,15 @@ fn settled(
 /// `SETTLES` passes. `network` is the record the TV was found in, which
 /// says whether this machine is likely away, when nothing is asked; at
 /// home, or away before the record says so, the box at the TV's address
-/// is sent nothing unless it gives the TV's own hardware address.
+/// is sent nothing unless it gives the TV's own hardware address. It
+/// answers the app it acted on, so a caller needn't match the word again.
 pub fn act(
     context: &Context,
     network: &Network,
     device: &Device,
     act_word: &str,
     word: &str,
-) -> Result<(), Failure> {
+) -> Result<ScreenApp, Failure> {
     let act = Act::named(act_word).ok_or_else(|| unknown(device, act_word))?;
     // Said before what the TV's state is, as the caller's own mistake.
     if word.split_whitespace().next().is_none() {
@@ -546,8 +547,12 @@ pub fn act(
             Err(words) => waiting.failed(&words),
         };
     }
-    let (answer, words) = ended_as(device, act, word, acted)?;
-    said(context, &answer, &words)
+    let (app, answer, words) = ended_as(device, act, word, acted)?;
+    said(context, &answer, &words)?;
+    Ok(ScreenApp {
+        id: app.id,
+        name: app.name,
+    })
 }
 
 /// How the wait shown once an act is sent ends: done once the app stands
@@ -572,15 +577,15 @@ fn wait_end(
     }
 }
 
-/// What an act's end comes to: the answer and its line where the app
-/// stands as asked, or the failure. One sent that didn't come to stand
-/// so fails, worth trying again, so no act not done exits 0.
+/// What an act's end comes to: the app, the answer and its line where
+/// the app stands as asked, or the failure. One sent that didn't come to
+/// stand so fails, worth trying again, so no act not done exits 0.
 fn ended_as(
     device: &Device,
     act: Act,
     word: &str,
     acted: Result<(App, Ended), Unacted>,
-) -> Result<(Value, String), Failure> {
+) -> Result<(App, Value, String), Failure> {
     match acted {
         Ok((app, Ended::Unsettled { unanswered, heard })) => {
             Err(unsettled(device, act, &app, unanswered.as_deref(), heard))
@@ -588,7 +593,8 @@ fn ended_as(
         Ok((app, ended)) => {
             let already = ended == Ended::Already;
             let words = line(act, already, &device.name, &app.name);
-            Ok((answer(device, act, &app, already), words))
+            let answer = answer(device, act, &app, already);
+            Ok((app, answer, words))
         }
         Err(unacted) => Err(unacted_as(device, act, word, unacted)),
     }
@@ -687,19 +693,7 @@ fn unacted_as(device: &Device, act: Act, word: &str, unacted: Unacted) -> Failur
         Unacted::Away => away(format!("{name} can't be asked")),
         Unacted::Unsaid => which(device, act),
         Unacted::Silent(why) => unanswered(device, &why),
-        Unacted::Stranger(what) => Failure::new(
-            Exit::Unavailable,
-            format!("what answers at {name}'s address isn't it"),
-        )
-        .because(what.map_or_else(
-            || {
-                "it doesn't give the hardware address eero lists the TV by, so it may be another \
-                 box given that address; a TV on a cable gives only its Wi-Fi one"
-                    .to_owned()
-            },
-            |what| format!("{what} where a TV gives its page, so it may be another box"),
-        ))
-        .try_this(format!("home devices {here}")),
+        Unacted::Stranger(what) => stranger(device, what),
         Unacted::Standby => Failure::new(Exit::Unavailable, format!("{name} is in standby"))
             .because(format!(
                 "its page says so, and a TV in standby can't {} an app",

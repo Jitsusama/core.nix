@@ -34420,7 +34420,7 @@ mod tests {
     #[test]
     fn a_known_name_is_refused_a_way_whose_names_cant_be_read() {
         let dir = tempfile::tempdir().expect("a temporary folder");
-        let claims = dir.path().join("claims");
+        let claims = dir.path().canonicalize().expect("stands").join("claims");
         let folders = store::folders::Folders::open(&dir.path().join("mesh"), &claims)
             .expect("the folders open");
         let way = "lent-link made-1";
