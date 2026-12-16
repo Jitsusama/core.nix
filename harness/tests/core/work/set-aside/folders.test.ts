@@ -72,11 +72,14 @@ it("names a folder the harness never wrote, with its files and megabytes", async
 });
 
 it("names none of the folders the harness writes, nor a file or a link beside them", async () => {
-	for (const name of WORK_FOLDERS) folder(name, 1);
-	writeFileSync(join(root, "sweep.log"), "{}\n");
-	symlinkSync(folder("../outside", 3), join(root, "a-link"));
+	// A link to a folder of the case's own, outside what is read.
+	const work = join(root, "work");
+	mkdirSync(work);
+	for (const name of WORK_FOLDERS) mkdirSync(join(work, name));
+	writeFileSync(join(work, "sweep.log"), "{}\n");
+	symlinkSync(folder("outside", 3), join(work, "a-link"));
 
-	expect(await unknownFolders([root])).toEqual([]);
+	expect(await unknownFolders([work])).toEqual([]);
 });
 
 it("stops counting a folder at its bound, and says it holds more", async () => {

@@ -5,11 +5,14 @@
 
 import { execFileSync } from "node:child_process";
 import {
+	chmodSync,
 	mkdirSync,
 	mkdtempSync,
 	readdirSync,
 	rmSync,
+	statSync,
 	symlinkSync,
+	truncateSync,
 	writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -49,10 +52,23 @@ function blobsOf(tree: string): HeldBlobs {
 	return blobs;
 }
 
+/** A length no file of these cases reaches. */
+const ANY_LENGTH = 64 * 1024 * 1024;
+
+/** Git's name for what stands at `path`, in hex, or nothing. */
+function nameOf(path: string, mostBytes = ANY_LENGTH): string | undefined {
+	return blobName(path, mostBytes)?.name.toString("hex");
+}
+
 /** Whether `blobs` holds what stands at `path`. */
 function holds(blobs: HeldBlobs, path: string): boolean {
-	const name = blobName(path);
-	return name !== undefined && blobs.holds(name);
+	const named = blobName(path, ANY_LENGTH);
+	return named !== undefined && blobs.holds(named.name);
+}
+
+/** The objects folder of the bench's repository. */
+function objects(at: Bench): string {
+	return join(at.repo, ".git", "objects");
 }
 
 /** Whether `blobs` holds what stands at `path`, in a word a failure can say. */
@@ -64,9 +80,80 @@ it("names a file's content as git does", async () => {
 	const at = await benchHere();
 	const tree = await cutTree(at, "snapshot-a");
 
-	expect(blobName(join(tree, "src/main.ts"))?.toString("hex")).toBe(
+	expect(nameOf(join(tree, "src/main.ts"))).toBe(
 		await git(tree, "rev-parse", "HEAD:src/main.ts"),
 	);
+});
+
+it("names an empty file and one longer than it reads at once as git does", async () => {
+	const at = await benchHere();
+	const tree = await cutTree(at, "snapshot-a");
+	writeFileSync(join(tree, "empty"), "");
+	writeFileSync(join(tree, "long.bin"), Buffer.alloc(3 * 1024 * 1024 + 7, 9));
+
+	expect(nameOf(join(tree, "empty"))).toBe(
+		await git(tree, "hash-object", "empty"),
+	);
+	expect(nameOf(join(tree, "long.bin"))).toBe(
+		await git(tree, "hash-object", "long.bin"),
+	);
+	expect(blobName(join(tree, "long.bin"), ANY_LENGTH)?.bytes).toBe(
+		3 * 1024 * 1024 + 7,
+	);
+});
+
+it("names no file longer than its bound, and reads none of it", async () => {
+	const at = await benchHere();
+	const tree = await cutTree(at, "snapshot-a");
+	// A claim of 64 GiB that holds nothing, as a sandboxed command can lay.
+	writeFileSync(join(tree, "sparse.bin"), "");
+	truncateSync(join(tree, "sparse.bin"), 64 * 1024 ** 3);
+
+	const started = Date.now();
+
+	expect(nameOf(join(tree, "sparse.bin"))).toBeUndefined();
+	expect(Date.now() - started).toBeLessThan(2_000);
+	// At its bound a file is still named; a byte past it, not.
+	expect(nameOf(join(tree, "src/main.ts"), 11)).toBeDefined();
+	expect(nameOf(join(tree, "src/main.ts"), 10)).toBeUndefined();
+});
+
+it("believes no loose object left empty, as a disk that filled leaves one", async () => {
+	const at = await benchHere();
+	const tree = await cutTree(at, "snapshot-a");
+	const name = await git(tree, "rev-parse", "HEAD:src/main.ts");
+	const object = join(objects(at), name.slice(0, 2), name.slice(2));
+	rmSync(object, { force: true });
+	writeFileSync(object, "");
+
+	expect(heldBy(blobsOf(tree), join(tree, "src/main.ts"))).toBe("not held");
+});
+
+it.each([
+	{
+		named: "left without its pack, as a repack that stopped leaves one",
+		break: (pack: string, index: string) =>
+			rmSync(join(pack, index.replace(/\.idx$/, ".pack")), { force: true }),
+	},
+	{
+		named: "cut shorter than the names it counts",
+		break: (pack: string, index: string) => {
+			// Git writes one read-only.
+			chmodSync(join(pack, index), 0o644);
+			truncateSync(join(pack, index), statSync(join(pack, index)).size - 200);
+		},
+	},
+])("believes no pack index $named", async ({ break: broken }) => {
+	const at = await benchHere();
+	const tree = await cutTree(at, "snapshot-a");
+	await git(at.repo, "repack", "-a", "-d", "-q");
+	const pack = join(objects(at), "pack");
+	const index = readdirSync(pack).find((name) => name.endsWith(".idx")) ?? "";
+	expect(heldBy(blobsOf(tree), join(tree, "src/main.ts"))).toBe("held");
+
+	broken(pack, index);
+
+	expect(heldBy(blobsOf(tree), join(tree, "src/main.ts"))).toBe("not held");
 });
 
 it("finds a blob the repository keeps loose, and not one it never held", async () => {
@@ -187,6 +274,6 @@ it("names no git folder from a `.git` that says none by a whole path", async () 
 it("names nothing for what is neither a file nor a link", async () => {
 	const at = await benchHere();
 
-	expect(blobName(at.trees)).toBeUndefined();
-	expect(blobName(join(at.trees, "none"))).toBeUndefined();
+	expect(nameOf(at.trees)).toBeUndefined();
+	expect(nameOf(join(at.trees, "none"))).toBeUndefined();
 });

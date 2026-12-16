@@ -1,10 +1,14 @@
 /**
- * Walking a folder to count it, never through a link, and naming the
- * folders in the work state folder that the harness never wrote.
+ * Walking a folder to count it, never through a link and never past a
+ * bound, and naming the folders in the work state folder that the
+ * harness never wrote.
  *
  * Such a folder is counted and named in the sweep's line and nothing
  * of it is taken: the harness can't know what a hand laid there, and
- * the list of what it does write is `../work-names.ts`.
+ * the list of what it does write is `../work-names.ts`. Every count a
+ * sweep's line carries stops at `countedEntries` and says the folder
+ * holds more: every host's sweep counts, hourly, on a thread its
+ * conversations share.
  */
 
 import { readdirSync, type Stats } from "node:fs";
@@ -72,7 +76,7 @@ export interface Measured {
 /** Count what the folder at `path` holds, walking at most `most` entries. */
 export async function measured(
 	path: string,
-	most: number = Number.POSITIVE_INFINITY,
+	most: number = SWEEP_NUMBERS.countedEntries,
 ): Promise<Measured> {
 	const counted: Measured = { files: 0, bytes: 0, more: false };
 	let walked = 0;
@@ -123,7 +127,7 @@ function written(name: string): boolean {
  */
 export async function unknownFolders(
 	dirs: readonly string[],
-	most: number = SWEEP_NUMBERS.unknownFolderEntries,
+	most: number = SWEEP_NUMBERS.countedEntries,
 ): Promise<UnknownFolder[]> {
 	const found: UnknownFolder[] = [];
 	const read = new Set<string>();

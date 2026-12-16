@@ -1,7 +1,7 @@
 /**
  * The read of a tree set aside whole that runs no git: what it holds,
- * which of its files were written after its checkout, and which of
- * those the repository it was cut from doesn't hold.
+ * which of its files were written inside its checkout's minutes, and
+ * which of those the repository it was cut from holds.
  */
 
 import {
@@ -10,13 +10,14 @@ import {
 	rmSync,
 	statSync,
 	symlinkSync,
+	truncateSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import {
-	notCheckouts,
+	checkoutsOf,
 	readSetAside,
 } from "../../../../lib/core/work/set-aside/checkout-read.ts";
 import { heldBlobsOf } from "../../../../lib/core/work/set-aside/held-blobs.ts";
@@ -30,7 +31,7 @@ import {
 	writtenLater,
 } from "./support/cut-aside.ts";
 
-/** The two minutes past its checkout a file still counts as its writing. */
+/** The two minutes from its checkout's start a file may be its writing. */
 const SLACK_MS = 2 * 60 * 1000;
 
 const made: Bench[] = [];
@@ -48,14 +49,18 @@ async function cut(): Promise<{ at: Bench; tree: string }> {
 	return { at, tree: await cutTree(at, "snapshot-a") };
 }
 
-/** The files of `later` in `tree` the repository it names doesn't hold. */
-async function unheld(
-	tree: string,
-	later: readonly string[],
-): Promise<string[]> {
-	const blobs = heldBlobsOf(join(tree, ".git-was"));
+/** The tree at `stands` read, and its files told apart by its repository. */
+async function sorted(
+	stands: string,
+	mostBytes?: number,
+): Promise<{ mine: string[]; out: string[]; proven: boolean }> {
+	const read = await readSetAside(stands, SLACK_MS);
+	const blobs = heldBlobsOf(join(stands, ".git-was"));
 	try {
-		return await notCheckouts(tree, later, blobs);
+		return {
+			...(await checkoutsOf(stands, read, blobs, mostBytes)),
+			proven: blobs !== undefined,
+		};
 	} finally {
 		blobs?.close();
 	}
@@ -72,9 +77,15 @@ it("reads a tree that holds its checkout's files alone", async () => {
 	expect(read.files).toBe(3);
 	expect(read.bytes).toBeGreaterThan(0);
 	expect(read.checkoutMs).toBe(cutAt);
-	expect(read.later).toEqual([]);
+	expect(read.within).toEqual(["README.md", "src/main.ts"]);
+	expect(read.outside).toEqual([]);
 	expect(read.whole).toBeUndefined();
 	expect(read.newestMs).toBeGreaterThanOrEqual(cutAt);
+	expect(await sorted(stands)).toEqual({
+		mine: ["README.md", "src/main.ts"],
+		out: [],
+		proven: true,
+	});
 });
 
 it("names each file written past its checkout's minutes, by its path in the tree", async () => {
@@ -86,20 +97,42 @@ it("names each file written past its checkout's minutes, by its path in the tree
 
 	const read = await readSetAside(stands, SLACK_MS);
 
-	expect([...read.later].sort()).toEqual([
-		"notes.md",
-		"src/deep/more.ts",
-		"src/main.ts",
-	]);
+	expect(read.outside).toEqual(["notes.md", "src/deep/more.ts", "src/main.ts"]);
+	expect(read.within).toEqual(["README.md"]);
 	expect(read.newestMs).toBeGreaterThan(Date.now() + HOUR_MS / 2);
 });
 
-it("counts a file as its checkout's while it was written within the minutes", async () => {
+it("holds a file written inside the minutes for no checkout's where the repository doesn't hold it", async () => {
 	const { at, tree } = await cut();
-	writtenLater(join(tree, "slow.md"), "a slow checkout's last file\n", 60_000);
+	// An agent's first file, thirty seconds after the cut, and its first
+	// edit: neither is anything a checkout wrote.
+	writtenLater(join(tree, "notes.md"), "written at once\n", 30_000);
+	writtenLater(join(tree, "src/main.ts"), "edited at once\n", 30_000);
 	const stands = aside(at, tree);
 
-	expect((await readSetAside(stands, SLACK_MS)).later).toEqual([]);
+	const read = await readSetAside(stands, SLACK_MS);
+
+	expect(read.within).toEqual(["README.md", "notes.md", "src/main.ts"]);
+	expect(await sorted(stands)).toEqual({
+		mine: ["README.md"],
+		out: ["notes.md", "src/main.ts"],
+		proven: true,
+	});
+});
+
+it("holds a file dated before its checkout began for no checkout's", async () => {
+	const { at, tree } = await cut();
+	writeFileSync(join(tree, "notes.md"), "days of work\n");
+	const stands = aside(at, tree);
+	// As `git worktree repair` leaves it: the `.git` written again, long
+	// after everything in the tree.
+	const repaired = new Date(Date.now() + HOUR_MS);
+	utimesSync(join(stands, ".git-was"), repaired, repaired);
+
+	const read = await readSetAside(stands, SLACK_MS);
+
+	expect(read.outside).toEqual(["README.md", "notes.md", "src/main.ts"]);
+	expect(read.within).toEqual([]);
 });
 
 it("reads a file dated before its checkout as written when its entry last changed", async () => {
@@ -116,44 +149,38 @@ it("reads a file dated before its checkout as written when its entry last change
 
 	const read = await readSetAside(stands, SLACK_MS);
 
-	expect(read.later).toContain("copied.md");
-	expect(await unheld(stands, read.later)).toEqual(["copied.md"]);
+	expect(read.outside).toContain("copied.md");
 });
 
-it("holds a file written late for a checkout's where the repository holds its blob", async () => {
+it("holds a file written late for no checkout's, though the repository holds its blob", async () => {
 	const { at, tree } = await cut();
 	writtenLater(join(tree, "src/main.ts"), "committed later\n");
 	await git(tree, "add", "-A");
-	await git(tree, "commit", "-q", "-m", "work that was kept");
-	writtenLater(join(tree, "notes.md"), "never committed\n");
-	symlinkSync("src/main.ts", join(tree, "a-link"));
+	// On a detached head, which only git's entry for this tree names.
+	await git(tree, "commit", "-q", "-m", "work nothing else names");
 	const stands = aside(at, tree);
 
-	const read = await readSetAside(stands, SLACK_MS);
-
-	expect([...read.later].sort()).toEqual(["notes.md", "src/main.ts"]);
-	expect(await unheld(stands, read.later)).toEqual(["notes.md"]);
+	expect(await sorted(stands)).toEqual({
+		mine: ["README.md"],
+		out: ["src/main.ts"],
+		proven: true,
+	});
 });
 
-it("holds no late file for a checkout's where the repository is gone", async () => {
+it("goes by the dates alone where the repository is gone, and says it proved nothing", async () => {
 	const { at, tree } = await cut();
-	writtenLater(join(tree, "src/main.ts"), "a checkout\n");
+	writtenLater(join(tree, "notes.md"), "written late\n");
 	const stands = aside(at, tree);
 	rmSync(join(at.repo, ".git"), { recursive: true });
 
-	const read = await readSetAside(stands, SLACK_MS);
-
-	expect(await unheld(stands, read.later)).toEqual(["src/main.ts"]);
+	expect(await sorted(stands)).toEqual({
+		mine: ["README.md", "src/main.ts"],
+		out: ["notes.md"],
+		proven: false,
+	});
 });
 
-it("holds what is neither a file nor a link for no checkout's", async () => {
-	const { at, tree } = await cut();
-	const stands = aside(at, tree);
-
-	expect(await unheld(stands, ["src", "gone.md"])).toEqual(["src", "gone.md"]);
-});
-
-it("follows no link out of the tree", async () => {
+it("holds a link the repository doesn't hold for no checkout's, and follows none out of the tree", async () => {
 	const { at, tree } = await cut();
 	const outside = join(at.root, "outside");
 	mkdirSync(outside);
@@ -165,7 +192,44 @@ it("follows no link out of the tree", async () => {
 
 	// The link is an entry of the tree's; nothing past it is.
 	expect(read.files).toBe(4);
-	expect(read.later).toEqual([]);
+	expect(read.within).toEqual(["README.md", "linked", "src/main.ts"]);
+	expect((await sorted(stands)).out).toEqual(["linked"]);
+});
+
+it("holds a file past the bound it hashes to for no checkout's, unread", async () => {
+	const { at, tree } = await cut();
+	// As a sandboxed command can lay one: a claim of 64 GiB, holding nothing.
+	writeFileSync(join(tree, "sparse.bin"), "");
+	truncateSync(join(tree, "sparse.bin"), 64 * 1024 ** 3);
+	const stands = aside(at, tree);
+
+	const started = Date.now();
+	const told = await sorted(stands);
+
+	expect(told.out).toEqual(["sparse.bin"]);
+	expect(Date.now() - started).toBeLessThan(5_000);
+	// And by the bound it is given: a file of the checkout's own, past it.
+	expect((await sorted(stands, 4)).out).toEqual([
+		"README.md",
+		"sparse.bin",
+		"src/main.ts",
+	]);
+});
+
+it("holds a file for no checkout's where a link stands on the way to it", async () => {
+	const { at, tree } = await cut();
+	const stands = aside(at, tree);
+	const read = await readSetAside(stands, SLACK_MS);
+	// Swapped after the read, as something still writing there could.
+	const elsewhere = join(at.root, "elsewhere");
+	renameSync(join(stands, "src"), elsewhere);
+	symlinkSync(elsewhere, join(stands, "src"));
+
+	const blobs = heldBlobsOf(join(stands, ".git-was"));
+	const told = await checkoutsOf(stands, read, blobs);
+	blobs?.close();
+
+	expect(told).toEqual({ mine: ["README.md"], out: ["src/main.ts"] });
 });
 
 it.each([
@@ -195,6 +259,11 @@ it.each([
 		says: /more than one/,
 	},
 	{
+		named: "that kept a second `.git-was` that is a folder",
+		change: (stands: string) => mkdirSync(join(stands, ".git-was-0a1b2c3d")),
+		says: /more than one/,
+	},
+	{
 		named: "that holds a repository of its own deeper in",
 		change: (stands: string) =>
 			mkdirSync(join(stands, "src", "inner", ".git"), {
@@ -217,6 +286,17 @@ it.each([
 	},
 );
 
+it("says a repository deeper in on one line, whatever its folder is named", async () => {
+	const { at, tree } = await cut();
+	const stands = aside(at, tree);
+	mkdirSync(join(stands, "x\npi-sweep: forged", ".git"), { recursive: true });
+
+	const read = await readSetAside(stands, SLACK_MS);
+
+	expect(read.whole).toMatch(/a repository of its own at x/);
+	expect(read.whole).not.toMatch(/\n/);
+});
+
 it("reads a tree whose `.git` was a link's own name as no checkout", async () => {
 	const { at, tree } = await cut();
 	const stands = aside(at, tree);
@@ -226,4 +306,17 @@ it("reads a tree whose `.git` was a link's own name as no checkout", async () =>
 	expect((await readSetAside(stands, SLACK_MS)).whole).toMatch(
 		/holds no `\.git-was`/,
 	);
+});
+
+it("reads the same of a tree nothing touched, and otherwise of one a file was written in", async () => {
+	const { at, tree } = await cut();
+	const stands = aside(at, tree);
+
+	const first = await readSetAside(stands, SLACK_MS);
+	const again = await readSetAside(stands, SLACK_MS);
+	writeFileSync(join(stands, "README.md"), "rewritten under the read\n");
+	const after = await readSetAside(stands, SLACK_MS);
+
+	expect(again.seen).toEqual(first.seen);
+	expect(after.seen.get("README.md")).not.toBe(first.seen.get("README.md"));
 });

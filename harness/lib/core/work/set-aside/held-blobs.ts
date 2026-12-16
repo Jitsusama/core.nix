@@ -8,7 +8,15 @@
  * bytes, and keeps each object either loose, at `objects/ab/cdef…`, or
  * in a pack, whose `.idx` lists every name it holds in order. A file
  * whose name is found either way is one the repository can write
- * again, however late it was written in the tree.
+ * again.
+ *
+ * Held means the object is there, not that a branch reaches it: that
+ * would take a walk of refs, commits and packs, which is git itself.
+ * It is enough beside the rule it serves (`checkout-read.ts`): only a
+ * file written in its checkout's minutes is asked about, and what a
+ * checkout writes is what its commit holds. A commit made later on a
+ * tree's detached head, which git prunes once the tree's entry is
+ * gone, wrote its files later too, and those are moved out unasked.
  *
  * The tree's `.git-was` names the repository, and whatever ran in the
  * tree could have written it, so every file read through it is opened
@@ -21,8 +29,11 @@
  * pack index of the first version, which git stopped writing in 2008,
  * are read as holding nothing; a file a filter rewrote on its way out,
  * as LFS and line-ending settings do, has other bytes than its blob
- * and reads as held by none; and a blob only staged is held like one
- * committed, though nothing but the repository's own pruning keeps it.
+ * and reads as held by none; a loose object is believed by its name
+ * and its having any length, and a pack by its index standing beside
+ * it, neither read to its end; and a file changed and then staged or
+ * committed within its checkout's minutes is held, though where no
+ * branch reaches it only the repository's own pruning keeps it.
  */
 
 import { createHash } from "node:crypto";
@@ -142,6 +153,9 @@ function openIndex(path: string): PackIndex | undefined {
 	let fd: number | undefined;
 	try {
 		if (!lstatSync(path).isFile()) return undefined;
+		// An index left without its pack, as a repack that stopped leaves
+		// one, lists names the repository can't write again.
+		if (!lstatSync(path.replace(/\.idx$/, ".pack")).isFile()) return undefined;
 		fd = openSync(path, READ);
 		const head = Buffer.alloc(NAMES_AT);
 		if (readSync(fd, head, 0, NAMES_AT, 0) !== NAMES_AT) return undefined;
@@ -190,11 +204,15 @@ function listed(index: PackIndex, name: Buffer): boolean {
 	return false;
 }
 
-/** Whether a loose object named `name` stands in `folder`. */
+/**
+ * Whether a loose object named `name` stands in `folder`, holding
+ * anything: a disk that filled as git wrote one leaves it empty.
+ */
 function loose(folder: string, name: Buffer): boolean {
 	const hex = name.toString("hex");
 	try {
-		return lstatSync(join(folder, hex.slice(0, 2), hex.slice(2))).isFile();
+		const seen = lstatSync(join(folder, hex.slice(0, 2), hex.slice(2)));
+		return seen.isFile() && seen.size > 0;
 	} catch {
 		// No such object here.
 		return false;
@@ -250,23 +268,39 @@ function blobHash(length: number) {
 	return createHash("sha1").update(`blob ${length}\0`);
 }
 
+/** Git's name for some content, and how many bytes were read for it. */
+export interface BlobName {
+	name: Buffer;
+	bytes: number;
+}
+
 /**
  * Git's name for the content of the file or link at `path`, as a
  * checkout of it would have been written from: a file's bytes, or the
  * path a link names. Nothing for anything else, for a file that
- * changed length while it was read, and for one that can't be read.
+ * changed length while it was read, for one that can't be read, and
+ * for one longer than `mostBytes`, which is not read at all: whatever
+ * ran in a tree can make a sparse file claim any length, and one read
+ * whole would hold the thread for as long as it claimed.
  */
-export function blobName(path: string): Buffer | undefined {
+export function blobName(
+	path: string,
+	mostBytes: number,
+): BlobName | undefined {
 	let fd: number | undefined;
 	try {
 		const seen = lstatSync(path);
 		if (seen.isSymbolicLink()) {
 			const named = Buffer.from(readlinkSync(path, "buffer"));
-			return blobHash(named.length).update(named).digest();
+			return {
+				name: blobHash(named.length).update(named).digest(),
+				bytes: named.length,
+			};
 		}
 		if (!seen.isFile()) return undefined;
 		fd = openSync(path, READ);
 		const length = fstatSync(fd).size;
+		if (length > mostBytes) return undefined;
 		const hash = blobHash(length);
 		const chunk = Buffer.alloc(Math.min(CHUNK, Math.max(length, 1)));
 		let read = 0;
@@ -275,8 +309,11 @@ export function blobName(path: string): Buffer | undefined {
 			if (got === 0) break;
 			hash.update(chunk.subarray(0, got));
 			read += got;
+			// Grown since it was opened: no name of the length it had, and
+			// one still being written is never chased to its end.
+			if (read > length) return undefined;
 		}
-		return read === length ? hash.digest() : undefined;
+		return read === length ? { name: hash.digest(), bytes: read } : undefined;
 	} catch {
 		// Unread, so nothing can be shown to hold it.
 		return undefined;

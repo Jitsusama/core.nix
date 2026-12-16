@@ -74,7 +74,7 @@ import {
 	sweepCallWatch,
 } from "./sweep-call.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
-import { setAsideSaid } from "./sweep-set-aside.ts";
+import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { type ParkedPassed, parkedSaid, useSigns } from "./use-signs.ts";
 
 /** How long after a session starts its first sweep runs. */
@@ -492,14 +492,9 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			return "rested";
 		}
 		line = { ...said(outcome), ...parkedSaid(parkedPassed) };
-		// Counted by every run that had its turn, and taken only by one
-		// that paces its removals and stood down for nothing.
+		// Counted, each to a bound, by every run that had its turn.
 		if (outcome.skipped === undefined) {
-			const aside = await setAsideSaid(
-				asks.betweenIdleTakes !== undefined &&
-					outcome.stoodDownFor === undefined,
-				asks.standsDownFor,
-			);
+			const aside = await setAsideCounted();
 			line = { ...line, ...aside.line };
 			setAsideTold = aside.told;
 		}
@@ -615,6 +610,10 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			// A journal that takes no line: the last file's date says its age.
 		}
 	}
+	// A paced run that stood down for nothing takes back the trees set
+	// aside whole: last, in a line of its own, so a long take holds
+	// nothing above.
+	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
 	return end;
 }
 

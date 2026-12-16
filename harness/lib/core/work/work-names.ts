@@ -6,9 +6,11 @@
  * what nothing here wrote is nothing here's to take: on 26 November a
  * session moved a tree of 6,122 MiB into a folder of its own naming
  * there, and no line of any sweep said so for twenty days. A writer
- * that makes a new folder there adds its row in the same change, and
+ * that makes a new folder there adds its row in the same change.
  * `tests/core/work/set-aside/folders.test.ts` holds the rows against
- * each writer's own name for its folder.
+ * the name each writer it lists gives its folder, so a rename shows; a
+ * new writer nobody lists there shows only as its folder named in a
+ * sweep's line, which takes nothing of it.
  *
  * `in` says where a name is written: `state` for an entry of the work
  * state folder, or of the folder the trees lie in where a room keeps
