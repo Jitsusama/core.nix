@@ -77,10 +77,11 @@ export interface Landing {
 	 */
 	readonly byFault?: true;
 	/**
-	 * That an untold landing was merged by a keeper's loop, which found
-	 * no line of its writer's to copy (handed-landing.ts): the merge was
-	 * taken out of the writer's hands, so it is counted apart from a
-	 * session that had a merge in its hands and said nothing.
+	 * That an untold landing was merged by a keeper's loop, with no
+	 * line of its writer's this machine may show (handed-landing.ts):
+	 * the merge was taken out of the writer's hands, so it is counted
+	 * apart from a session that had a merge in its hands and said
+	 * nothing.
 	 */
 	readonly byLoop?: true;
 	/**

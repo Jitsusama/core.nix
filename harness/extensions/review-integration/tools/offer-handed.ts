@@ -36,27 +36,37 @@ import {
 	say,
 } from "./shared.ts";
 
-/** A description split into its paragraphs. */
-const PARAGRAPHS = /\n\s*\n/;
+/** A description's lines without a landing's line an earlier handing left in it. */
+function withoutHandedBlock(body: string): string[] {
+	const kept: string[] = [];
+	let within = false;
+	for (const line of body.split("\n")) {
+		if (isHandedBlock(line)) within = true;
+		else if (within && !line.startsWith(">")) within = false;
+		if (!within) kept.push(line);
+	}
+	return kept;
+}
 
 /**
  * A description with `block` as its landing's line, in place of any it
- * carried: under the TL;DR of one in four sections, where a stack note
- * sits too, and at the end of one in any other shape.
+ * carried. One that is the four sections and nothing else, as this
+ * tool writes every description, takes it under its TL;DR, where a
+ * stack note sits too. Any other is not written anew from its
+ * sections, which would drop whatever stands outside them: it keeps
+ * every line it had and takes the block at its end.
  */
 export function withHandedBlock(body: string, block: string): string {
 	const { fields, context } = readPrFields(body);
-	if (fields.tldr !== undefined) {
+	const whole =
+		fields.tldr !== undefined && reviseFields(body, {}).trim() === body.trim();
+	if (whole) {
 		return reviseFields(body, {}, [
 			...context.filter((one) => !isHandedBlock(one)),
 			block,
 		]);
 	}
-	const kept = body
-		.trim()
-		.split(PARAGRAPHS)
-		.filter((paragraph) => paragraph !== "" && !isHandedBlock(paragraph));
-	return `${[...kept, block].join("\n\n")}\n`;
+	return `${withoutHandedBlock(body).join("\n").trimEnd()}\n\n${block}\n`;
 }
 
 /** Leave `line` on a change another merges, merging nothing. */
@@ -71,6 +81,13 @@ export async function handOver(
 	if (current === undefined) {
 		return refuse(
 			`The ${bound.provider.id} provider cannot read this change's description, so your line can't be left where whoever merges it reads it. Nothing was kept and nothing merged: merge it yourself, or say its landing in your reply once it lands.`,
+		);
+	}
+	// A change already merged or closed has nobody left to hand it to,
+	// and a note of it would say its landing a second time.
+	if (current.state !== "open") {
+		return refuse(
+			`${change.label} is ${current.state} already, so there is nobody left to hand its line to. Nothing was kept. Where it merged with no line, say in the reply that ends your run what it changes for the person, and that you revert it at their word.`,
 		);
 	}
 	const block = handedBlock(line);
@@ -88,10 +105,17 @@ export async function handOver(
 	if (body.trim() !== current.body.trim()) {
 		await authoring.edit(change, { body: { action: "set", value: body } });
 	}
-	// After the description, which a loop on another machine reads: a
-	// note that can't be written fails the call, and asking again writes
-	// the same block and tries the note once more.
-	noteQueued(change, line);
+	// After the description, which a loop on another machine reads. A
+	// note that can't be written fails the call, saying the line is on
+	// the change all the same: asking again tries the note once more.
+	try {
+		noteQueued(change, line);
+	} catch (cause) {
+		throw new Error(
+			`${change.label} carries your line under its description, but it couldn't be noted here, so this session won't say its landing: whoever finds it merged says it with your line.`,
+			{ cause },
+		);
+	}
 	return say(
 		`${GLYPH.queued} ${change.label} handed to whoever merges it, with your line under its description. Nothing was merged. The person is told when it lands, with your line and what undoes it.`,
 		{ ok: true, merged: false, handed: true },

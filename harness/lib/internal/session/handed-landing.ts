@@ -15,17 +15,23 @@
  * The writer leaves its line as a quoted block under the description's
  * TL;DR ({@link handedBlock}), the one place a loop on another machine
  * can read. The loop copies the block's lines into the merge commit's
- * message, letter for letter and composing none, and ends the message
- * on its mark ({@link LOOP_MARK}). Whichever machine then finds the
- * change merged reads both from the commit ({@link mergedByLoop}), with
- * no file of the writer's machine in hand.
+ * message, each with its quote mark taken off and otherwise letter for
+ * letter, composing none: the change's title, a blank line, the lines
+ * one under another, then its mark ({@link LOOP_MARK}) on the very
+ * next line. Whichever machine then finds the change merged reads both
+ * from the commit ({@link mergedByLoop}), with no file of the writer's
+ * machine in hand.
  *
  * What is read back is whatever somebody who may merge there wrote, so
- * a reader shows the line only for a repository that is the person's
- * own (lib/mesh/looks/own-landed.ts), and each part is bound again at
- * the read.
+ * a reader shows the line only of a change the person's own account
+ * wrote in a repository of its own (lib/mesh/looks/own-landed.ts),
+ * and each part is bound again at the read. The line leaves the
+ * machine for its host's page and history, so a credential in it is
+ * taken out as it is written, as one is from anything a session says
+ * to its peers.
  */
 
+import { scrubSecrets } from "../secrets/secrets.ts";
 import { isSaidNoticeKind, type SaidNoticeKind } from "./notice-kind.ts";
 import { oneLine } from "./wants.ts";
 
@@ -52,10 +58,10 @@ const OPENS = {
  */
 export const LOOP_MARK = /^Merged-By-Loop: [A-Za-z0-9]+ for [A-Za-z0-9]+$/;
 
-/** One part as a single bounded line, or none where it says nothing. */
+/** One part as a single bounded line with no credential in it, or none where it says nothing. */
 function part(value: unknown): string | undefined {
 	if (typeof value !== "string") return undefined;
-	return oneLine(value) || undefined;
+	return oneLine(scrubSecrets(value).text) || undefined;
 }
 
 /** A line bound as it is written and as it is read: one line each, a kind a session may say. */
@@ -98,12 +104,31 @@ function after(lines: readonly string[], opens: string): string | undefined {
 	return lines.find((line) => line.startsWith(opens))?.slice(opens.length);
 }
 
+/** The quote mark a copied line may still bear. */
+const QUOTED = /^>\s?/;
+
+/**
+ * The lines a loop copied: the unbroken run of the block's lines
+ * standing directly above its mark. A line of the kind anywhere else,
+ * as a change's title that opens like one, is not the loop's copy.
+ */
+function copiedAbove(lines: readonly string[]): string[] {
+	const opening = Object.values(OPENS);
+	let from = lines.length;
+	while (from > 0) {
+		const plain = (lines[from - 1] ?? "").replace(QUOTED, "");
+		if (!opening.some((opens) => plain.startsWith(opens))) break;
+		from -= 1;
+	}
+	return lines.slice(from).map((line) => line.replace(QUOTED, ""));
+}
+
 /**
  * What a merge commit's `message` says a keeper's loop left in it:
- * the writer's line where the loop copied one, nothing in it where the
- * loop found none, and none at all where the message doesn't end on
- * the loop's mark. A caller reads it of a merge commit alone, as it
- * reads the tool's own trailer.
+ * the writer's line where the loop copied one directly above its mark,
+ * nothing in it where the loop found none, and none at all where the
+ * message doesn't end on the loop's mark. A caller reads it of a merge
+ * commit alone, as it reads the tool's own trailer.
  */
 export function mergedByLoop(message: string): HandedLine | undefined {
 	const lines = message
@@ -111,7 +136,7 @@ export function mergedByLoop(message: string): HandedLine | undefined {
 		.split("\n")
 		.map((line) => line.trimEnd());
 	if (!LOOP_MARK.test(lines.at(-1) ?? "")) return undefined;
-	const above = lines.slice(0, -1);
+	const above = copiedAbove(lines.slice(0, -1));
 	return handedLine({
 		person: after(above, OPENS.person),
 		noticeKind: after(above, OPENS.noticeKind),

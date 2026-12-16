@@ -9,6 +9,10 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	keptOfLeft,
+	leftLine,
+} from "../../../../lib/mesh/looks/left-quests.ts";
 import { keepProposed } from "../../../../lib/mesh/looks/own-changes.ts";
 import {
 	keepStands,
@@ -43,28 +47,34 @@ function loopMessage(...copied: string[]): string {
 	].join("\n");
 }
 
+/** An account as GitHub names one, or nothing of it where `login` is blank. */
+function account(login: string): { login: string } | null {
+	return login === "" ? null : { login };
+}
+
 /**
  * What GitHub says of pull request 7, merged as `message` says, to
- * `viewer` of `owner`'s repository: to nobody it names where `viewer`
- * is blank.
+ * `viewer` of a change `author` wrote in `owner`'s repository; a blank
+ * one is an account GitHub names nothing of.
  */
 function read(
 	message: string,
-	{ viewer = "acme", owner = "acme", parents = 2 } = {},
+	{ viewer = "acme", owner = "acme", author = "acme", parents = 2 } = {},
 ) {
 	const [stands] = standsFrom(
 		1,
 		{
 			data: {
-				...(viewer === "" ? {} : { viewer: { login: viewer } }),
+				viewer: account(viewer),
 				p0: {
-					owner: { login: owner },
+					owner: account(owner),
 					defaultBranchRef: { name: "main" },
 					pullRequest: {
 						state: "MERGED",
 						mergedAt: new Date(NOON - 20 * MINUTE).toISOString(),
 						baseRefName: "main",
 						title: "Count the Widgets Twice",
+						author: account(author),
 						mergeCommit: {
 							oid: OID,
 							message,
@@ -101,14 +111,15 @@ function landed(stands: Stands): Landed {
 }
 
 describe("GitHub's word of a merge a keeper's loop made", () => {
-	it("is asked with who is signed in and whose each repository is", () => {
+	it("is asked with who is signed in, whose each repository is and who wrote each change", () => {
 		const query = ownQueryFor([{ owner: "acme", repo: "widgets", number: 7 }]);
 
 		expect(query).toContain("query { viewer { login } p0: repository(");
 		expect(query).toContain("{ owner { login } defaultBranchRef { name }");
+		expect(query).toContain("title author { login } mergeCommit {");
 	});
 
-	it("keeps the writer's line where the repository is the signed-in account's own", () => {
+	it("keeps the writer's line of the signed-in account's own change in its own repository", () => {
 		expect(read(WITH_LINE, { viewer: "Acme", owner: "acme" }).byLoop).toEqual({
 			person: LINE,
 			noticeKind: "interest",
@@ -116,13 +127,15 @@ describe("GitHub's word of a merge a keeper's loop made", () => {
 		});
 	});
 
-	// Elsewhere whoever merges could write the line, so it is never kept.
-	it("keeps the mark alone where the repository is another's", () => {
-		expect(read(WITH_LINE, { owner: "others" }).byLoop).toEqual({});
-	});
-
-	it("keeps the mark alone where its host doesn't say who is signed in", () => {
-		expect(read(WITH_LINE, { viewer: "" }).byLoop).toEqual({});
+	// Elsewhere whoever writes or merges could write the line, so it is
+	// never kept; nor where nobody is named, which is no match of names.
+	it.each([
+		["the repository is another's", { owner: "others" }],
+		["another account wrote the change", { author: "others" }],
+		["its host doesn't say who is signed in", { viewer: "" }],
+		["its host names nobody at all", { viewer: "", owner: "", author: "" }],
+	])("keeps the mark alone where %s", (_where, whose) => {
+		expect(read(WITH_LINE, whose).byLoop).toEqual({});
 	});
 
 	it("keeps the mark alone of a loop's merge that copied no line", () => {
@@ -175,16 +188,64 @@ describe("what the net does of a change a keeper's loop merged", () => {
 
 	// The merge was taken out of its writer's hands, so it is counted
 	// as the road's and not as a session's silence.
-	it("says one that carries no line untold, and as the loop's", () => {
-		for (const stands of [
-			read(loopMessage()),
-			read(WITH_LINE, { owner: "others" }),
-		]) {
-			expect(judge(landed(stands), { said: false }, NOON)).toMatchObject({
-				judged: "untold",
-				landing: { person: UNTOLD_LINE, untold: true, byLoop: true },
-			});
+	it.each([
+		["the loop copied none", () => read(loopMessage())],
+		["the line isn't one to show", () => read(WITH_LINE, { owner: "others" })],
+	])("says one untold, and as the loop's, where %s", (_where, stands) => {
+		const change = landed(stands());
+		expect(change.stands.byLoop, "the mark alone is kept").toEqual({});
+
+		expect(judge(change, { said: false }, NOON)).toMatchObject({
+			judged: "untold",
+			landing: { person: UNTOLD_LINE, untold: true, byLoop: true },
+		});
+	});
+
+	// A quest with no session left is judged the same, and its landing
+	// kept under no session: the writer's line where one came, and the
+	// fixed line of a left quest, never untold, where none did.
+	it("gives a quest with no session left the writer's line, or the left quest's own", () => {
+		const whose = { quest: QUEST, machine: "skiff" };
+		const said = judge(landed(read(WITH_LINE)), { said: false }, NOON);
+		if (!("landing" in said) || said.landing === undefined) {
+			throw new Error("no landing was judged");
 		}
+
+		const withLine = keptOfLeft(said.landing, NOON, whose);
+		const without = keptOfLeft(
+			{ ...said.landing, person: UNTOLD_LINE, untold: true, byLoop: true },
+			NOON,
+			whose,
+		);
+
+		expect(withLine).toMatchObject({ person: LINE, noSession: true });
+		expect(without).toMatchObject({ person: leftLine(OID), noSession: true });
+		expect(without).not.toHaveProperty("untold");
+		expect(without).not.toHaveProperty("byLoop");
+	});
+
+	// A note of a comment that queued the change keeps no line.
+	it("goes by the loop's line where a session's note kept none", () => {
+		const note = {
+			change: {
+				provider: "github",
+				repo: { key: "github:acme/widgets" },
+				id: "7",
+				label: "acme/widgets#7",
+			},
+			since: "2026-12-16T11:00:00.000Z",
+		};
+
+		expect(
+			judge(
+				landed(read(WITH_LINE)),
+				{ said: false, note: { note, kept: false } },
+				NOON,
+			),
+		).toMatchObject({
+			judged: "kept",
+			landing: { person: LINE, noticeKind: "interest" },
+		});
 	});
 
 	it("says no loop of an untold merge that carries no mark", () => {

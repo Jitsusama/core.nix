@@ -143,7 +143,7 @@ const OFFER_PARAMETERS = Type.Object({
 	handed: Type.Optional(
 		Type.Boolean({
 			description:
-				"For merge: true where another merges the change, as a merge queue's keeper does once its gate passes. Nothing is merged: person, noticeKind and undo are written under its description for whoever merges it and kept here, so the person is told with your line when it lands.",
+				"For merge: true where another merges the change, as a merge queue's keeper does once its gate passes. Nothing is merged: person, noticeKind and undo are written under its description for whoever merges it and kept here, so the person is told with your line when it lands. Hand it again after an edit that rewrites the whole description.",
 		}),
 	),
 	reviewers: Type.Optional(

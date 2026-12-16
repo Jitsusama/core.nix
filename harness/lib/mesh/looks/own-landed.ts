@@ -100,10 +100,12 @@ export interface Stands {
 	 * loop, which merged it for its writer, and the line the writer
 	 * left for the person where the loop copied one
 	 * (lib/internal/session/handed-landing.ts). The line is kept only
-	 * of a repository whose owner is the account signed in to its
-	 * host: there only the person's sessions and their keeper's loop
-	 * merge, so the line is one of theirs, and elsewhere whoever
-	 * merges could write it, so the mark is kept alone.
+	 * of a change the account signed in to its host wrote, in a
+	 * repository that account owns: there only the person's sessions
+	 * and their keeper's loop merge, so the line is one of theirs.
+	 * Elsewhere whoever writes or merges could write it, so the mark
+	 * is kept alone, as it is where the loop found no line or the host
+	 * didn't say who is signed in. Kept as first read, like the rest.
 	 */
 	readonly byLoop?: HandedLine;
 	/**
@@ -407,12 +409,12 @@ function aliasOf(at: number): string {
 
 /**
  * One GraphQL query asking how each pull request stands, its trunk,
- * and whose its repository is beside who is signed in.
+ * and whose it and its repository are beside who is signed in.
  */
 export function ownQueryFor(pulls: readonly PullRef[]): string {
 	const asked = pulls.map(
 		(pull, at) =>
-			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title mergeCommit { oid message parents { totalCount } } } }`,
+			`${aliasOf(at)}: repository(owner: ${JSON.stringify(pull.owner)}, name: ${JSON.stringify(pull.repo)}) { owner { login } defaultBranchRef { name } pullRequest(number: ${pull.number}) { state mergedAt baseRefName headRefName title author { login } mergeCommit { oid message parents { totalCount } } } }`,
 	);
 	return `query { viewer { login } ${asked.join(" ")} }`;
 }
@@ -458,8 +460,8 @@ const MERGE_PARENTS = 2;
 /**
  * What GitHub's answer says of the commit a pull request merged as:
  * its id, whether it is a merge commit, and whether review_offer or a
- * keeper's loop made it. A loop's line is kept only where the
- * repository is the signed-in account's `own`.
+ * keeper's loop made it. A loop's line is kept only where the change
+ * and its repository are the signed-in account's `own`.
  */
 function landedAsSaid(pull: Record<string, unknown>, own: boolean): LandedAs {
 	const title = titled(pull.title);
@@ -536,7 +538,9 @@ export function standsFrom(
 			...named,
 			...landedAsSaid(
 				pull,
-				signedIn !== undefined && loginOf(repository?.owner) === signedIn,
+				signedIn !== undefined &&
+					loginOf(repository?.owner) === signedIn &&
+					loginOf(pull.author) === signedIn,
 			),
 		};
 	});

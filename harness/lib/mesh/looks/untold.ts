@@ -34,9 +34,9 @@
  *   with that line, as a note's is, on whichever machine finds it.
  * - Nobody said anything: the landing is said unmarked, as `untold`,
  *   with what undoes it and a fixed line where the merger's would be.
- *   Where a loop merged it and found no line, it is `byLoop` too: the
- *   merge was taken out of its writer's hands, so it is counted as
- *   the road's and not as a session's silence.
+ *   Where a loop merged it and no line of its writer's is kept, it is
+ *   `byLoop` too: the merge was taken out of its writer's hands, so it
+ *   is counted as the road's and not as a session's silence.
  *
  * Nothing is said until ten minutes past the merge, since a queue's
  * note settles within five and the true line should not follow a
@@ -296,9 +296,11 @@ export function judge(change: Landed, known: Known, now: number): Verdict {
 			},
 		};
 	}
-	// A session's own note first: it is this machine's, and the loop's
-	// copy is whatever the merge commit says.
-	const { person, noticeKind, undo } = known.note?.note ?? byLoop ?? {};
+	// A session's own note first, where it kept a line: it is this
+	// machine's, and the loop's copy is whatever the merge commit says.
+	const note = known.note?.note;
+	const { person, noticeKind, undo } =
+		(note?.person || !byLoop?.person ? note : byLoop) ?? {};
 	return {
 		judged: "kept",
 		landing: {
