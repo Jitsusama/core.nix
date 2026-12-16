@@ -89,6 +89,8 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 	if (isSubagent(env) || !bus) return;
 	/** The lines still on their road, waited on as the session ends. */
 	const going = new Set<Promise<void>>();
+	/** The sums of the lines on their way through the mesh's door now. */
+	const sending = new Set<string>();
 	/** Whether a run is under way, which a note can be steered into. */
 	let running = false;
 	/** Whether the session is ending, when no note may start a turn. */
@@ -125,6 +127,7 @@ export default function lineNeedsWorkflow(pi: ExtensionAPI): void {
 					),
 				complete: runSideCompletion,
 				door: () => findNeedDoor(bus),
+				sending,
 				wentBefore: (sha) => wentBefore(sha, Date.now()),
 				count: (row) => {
 					counts.push(sayLineCounted(bus, row));

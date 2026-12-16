@@ -206,7 +206,7 @@ describe("judging a line with two models", () => {
 
 		await judgeLine(JUDGED, { own: OWN }, registry, complete);
 
-		expect(signal?.aborted).toBe(false);
+		expect(signal).toMatchObject({ aborted: false });
 		expect(JUDGE_WITHIN_MS).toBeLessThanOrEqual(30_000);
 	});
 });

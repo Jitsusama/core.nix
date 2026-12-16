@@ -7,7 +7,7 @@
  * and what is counted of each.
  */
 
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
 	carryLine,
 	LINE_JUDGED,
@@ -126,6 +126,7 @@ function world(
 							}
 						);
 					},
+		sending: new Set<string>(),
 		wentBefore: async () => over.before ?? false,
 		count: (row) => counted.push(row),
 		keep: (entry) => kept.push(entry),
@@ -206,7 +207,7 @@ describe("the seeded case: a line that asks beyond its session's mission", () =>
 		await read();
 
 		expect(told).toHaveLength(1);
-		expect(told[0]?.act).toBe(false);
+		expect(told[0]).toMatchObject({ act: false });
 		expect(told[0]?.words).toContain("the line the person typed at 04:25:10Z");
 		expect(told[0]?.words).toContain(
 			'as a need about "cells for unmet needs" to T3RN01 [9c41d2aa]',
@@ -403,8 +404,7 @@ describe("a line that asks beyond and goes nowhere", () => {
 			why: "Not sent: no live cell within three ties works on it.",
 		});
 		expect(kept).toMatchObject([{ verdict: "beyond", sent: false }]);
-		expect(told).toHaveLength(1);
-		expect(told[0]?.act).toBe(true);
+		expect(told).toMatchObject([{ act: true }]);
 		expect(told[0]?.words).toContain(
 			"could not send it as a need: Not sent: no live cell within three ties works on it.",
 		);
@@ -442,7 +442,7 @@ describe("a line that asks beyond and goes nowhere", () => {
 			fired: 0,
 			why: "this session is not on the mesh",
 		});
-		expect(told[0]?.act).toBe(true);
+		expect(told).toMatchObject([{ act: true }]);
 	});
 
 	it("stays where the door itself fails", async () => {
@@ -487,8 +487,7 @@ describe("a line whose words went as a need already", () => {
 				why: expect.stringContaining("already"),
 			},
 		]);
-		expect(told).toHaveLength(1);
-		expect(told[0]?.act).toBe(false);
+		expect(told).toMatchObject([{ act: false }]);
 		expect(told[0]?.words).toContain("Send it nowhere yourself");
 		expect(told[0]?.words).not.toContain("yours to pass on");
 	});
@@ -499,7 +498,7 @@ describe("a line whose words went as a need already", () => {
 		await read();
 
 		expect(put).toEqual([]);
-		expect(told[0]?.act).toBe(false);
+		expect(told).toMatchObject([{ act: false }]);
 	});
 
 	it("goes once where the same words are read twice at once", async () => {
@@ -507,10 +506,10 @@ describe("a line whose words went as a need already", () => {
 		const gate = new Promise<void>((resolve) => {
 			open = resolve;
 		});
-		const { put, read } = world({ gate });
+		const { put, told, read } = world({ gate });
 
 		const both = Promise.all([read(), read()]);
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await vi.waitFor(() => expect([put.length, told.length]).toEqual([1, 1]));
 		open();
 		await both;
 
@@ -531,7 +530,7 @@ describe("one session's needs in an hour", () => {
 			fired: 0,
 			why: "this session sent 8 lines as needs this hour",
 		});
-		expect(told[0]?.act).toBe(false);
+		expect(told[0]).toMatchObject({ act: false });
 		expect(told[0]?.words).toContain("Send it nowhere yourself");
 		expect(told[0]?.words).toContain("say so to the person");
 		expect(told[0]?.words).not.toContain("yours to pass on");
@@ -548,7 +547,7 @@ describe("one session's needs in an hour", () => {
 		const { put, told, read } = world({ branch, gate });
 
 		const both = Promise.all([read("mend the mast"), read("mend the keel")]);
-		await new Promise((resolve) => setTimeout(resolve, 20));
+		await vi.waitFor(() => expect([put.length, told.length]).toEqual([1, 1]));
 		open();
 		await both;
 

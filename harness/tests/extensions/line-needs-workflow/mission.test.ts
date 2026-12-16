@@ -108,7 +108,7 @@ describe("the mission of the session a line was typed to", () => {
 	it("says a quest that keeps its documents home does", () => {
 		readme(`${FRONT}\ndocuments: home`, BODY);
 
-		expect(missionOf(QUEST, root, "x").home).toBe(true);
+		expect(missionOf(QUEST, root, "x")).toMatchObject({ home: true });
 	});
 });
 
@@ -146,7 +146,7 @@ describe("what the session last said", () => {
 		const end = lastSaid([said(long)]);
 
 		expect(end).toHaveLength(BEFORE_CHARS);
-		expect(end?.endsWith("Shall I fit it?")).toBe(true);
+		expect(end).toMatch(/Shall I fit it\?$/);
 	});
 
 	it("is nothing where it has said nothing", () => {

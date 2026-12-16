@@ -54,14 +54,6 @@ export const NEEDS_AN_HOUR = 8;
 
 const HOUR_MS = 60 * 60_000;
 
-/**
- * The lines on their way through the door now, by session and sum. A
- * line is in the session's log as sent only once the mesh has
- * answered, so lines judged at once would each read the log as it was
- * and pass the cap together; these are counted with it.
- */
-const sending = new Map<string, Set<string>>();
-
 /** What a session's log keeps of a line judged. */
 export interface LineJudged {
 	/** When the line was read, as an ISO time. */
@@ -121,6 +113,14 @@ export interface Ports {
 	readonly complete: Complete;
 	/** The mesh's door now, or none while the session is off the mesh. */
 	door(): NeedDoor | undefined;
+	/**
+	 * The sums of this session's lines on their way through the door
+	 * now, one set for the session's life. A line is in the session's log
+	 * as sent only once the mesh has answered, so lines judged at once
+	 * would each read the log as it was and pass the cap together; these
+	 * are counted with it.
+	 */
+	readonly sending: Set<string>;
 	/** Whether the machine's count holds a need sent for this sum lately. */
 	wentBefore(sha: string): Promise<boolean>;
 	/** Say a holding to the machine's count. */
@@ -261,7 +261,7 @@ export async function carryLine(
 	const before = await ports.wentBefore(sha);
 	// Nothing waits from here to the door, so lines judged at once each
 	// see the ones before them on their way.
-	const under = sending.get(typed.session) ?? new Set<string>();
+	const under = ports.sending;
 	const sent = sentIn(typed.log());
 	if (before || under.has(sha) || sent.some((one) => one.sha === sha)) {
 		// No stop of the mechanism: the need this line makes has gone.
@@ -287,7 +287,7 @@ export async function carryLine(
 		stays("this session is not on the mesh");
 		return;
 	}
-	sending.set(typed.session, under.add(sha));
+	under.add(sha);
 	try {
 		const went = await put(
 			door,
@@ -316,6 +316,5 @@ export async function carryLine(
 		ports.tell(toldWent(at, about, went.reached, went.message), false);
 	} finally {
 		under.delete(sha);
-		if (under.size === 0) sending.delete(typed.session);
 	}
 }

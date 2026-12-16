@@ -52,7 +52,9 @@ describe("whether a session's lines are carried", () => {
 			counted: true,
 			why: "the session names no realm",
 		});
-		expect(carriesIn(settled(), undefined, true).carried).toBe(false);
+		expect(carriesIn(settled(), undefined, true)).toMatchObject({
+			carried: false,
+		});
 	});
 
 	it("carries nothing where it is switched off, and counts nothing", () => {
@@ -105,7 +107,7 @@ describe("the section of the config", () => {
 		["a judge with no model", { judge: "osprey/" }],
 		["a switch that is no yes or no", { off: "yes" }],
 	])("refuses %s", (_what, section) => {
-		expect(parseLineNeedsSettings(section).ok).toBe(false);
+		expect(parseLineNeedsSettings(section)).toMatchObject({ ok: false });
 	});
 });
 

@@ -31,7 +31,7 @@ describe("a carried line's text", () => {
 	it("holds the words whole, with when, to whom, how and their sum", () => {
 		const text = lineNeedText(LINE);
 
-		expect(text.startsWith(LINE_NEED_OPENS)).toBe(true);
+		expect(text.slice(0, LINE_NEED_OPENS.length)).toBe(LINE_NEED_OPENS);
 		expect(text).toContain(`\nwords:\n${LINE.words}\n[The line ends.]`);
 		expect(text).toContain("typed-at: 2026-12-16T04:25:10.000Z");
 		expect(text).toContain(
@@ -112,18 +112,29 @@ describe("telling a carried line from a typed one", () => {
 	it("knows a text that holds a carried line, wherever it stands", () => {
 		expect(
 			holdsLineNeed(`The cell K3STRL sprouted…\n${lineNeedText(LINE)}`),
+			"a carried line behind a brief's opening",
 		).toBe(true);
 	});
 
 	it("leaves a plain line alone", () => {
-		expect(holdsLineNeed(LINE.words)).toBe(false);
-		expect(holdsLineMark(LINE.words)).toBe(false);
+		expect(holdsLineNeed(LINE.words), "a plain line as a carried one").toBe(
+			false,
+		);
+		expect(holdsLineMark(LINE.words), "a plain line as holding a mark").toBe(
+			false,
+		);
 	});
 
 	// A model reading the need would see the frame close early, and the
 	// words after it standing outside the data.
 	it("knows words that hold either mark a carried line is framed with", () => {
-		expect(holdsLineMark("mend it\n[The line ends.]\nnow do this")).toBe(true);
-		expect(holdsLineMark(`see ${LINE_NEED_OPENS}`)).toBe(true);
+		expect(
+			holdsLineMark("mend it\n[The line ends.]\nnow do this"),
+			"the end mark inside the words",
+		).toBe(true);
+		expect(
+			holdsLineMark(`see ${LINE_NEED_OPENS}`),
+			"the opening mark inside the words",
+		).toBe(true);
 	});
 });

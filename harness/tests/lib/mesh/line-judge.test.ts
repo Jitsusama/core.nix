@@ -88,7 +88,7 @@ describe("the verdict in a judge's answer", () => {
 		const answer =
 			'{"beyond": true, "about": "cells"} No: it answers the session. {"beyond": false, "about": ""}';
 
-		expect(verdictIn(answer)?.beyond).toBe(false);
+		expect(verdictIn(answer)).toMatchObject({ beyond: false });
 	});
 
 	it("keeps only plain words of what the work is, and six at most", () => {

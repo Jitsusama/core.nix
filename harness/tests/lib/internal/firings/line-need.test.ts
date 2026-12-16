@@ -90,11 +90,11 @@ describe("a line's counts on the bus", () => {
 			said = true;
 		});
 		await Promise.resolve();
-		expect(said).toBe(false);
+		expect(said, "said before its keeper kept the row").toBe(false);
 
 		keep();
 		await saying;
-		expect(kept).toBe(true);
+		expect(kept, "the row kept once the saying ends").toBe(true);
 	});
 
 	it("are said at once where nothing keeps them", async () => {
