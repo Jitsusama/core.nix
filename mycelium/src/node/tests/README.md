@@ -1174,8 +1174,8 @@ areas sharing one would hide one from a reader:
   there. By the book of starts alone: a hold the book started on
   that machine, or a session a start of the book brought in or
   back wherever it landed; the strictest of the starts found, so
-  one started strict is refused in those words and one the book
-  started nothing as in its own; a start that began nothing names
+  one started strict is refused in those words, and one the book
+  holds no start of reads as here; a start that began nothing names
   no session; and an ask that says a word the node doesn't know
   is refused whole, naming the word.
 - `guards.rs`: which networks a node says it was started to guard, to
