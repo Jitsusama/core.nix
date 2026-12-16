@@ -94,7 +94,9 @@ describe("the waits an ordered carry's close stops", () => {
 
 		await one.ordering.order(ORDER);
 
-		expect(one.noted).toHaveLength(2);
+		// The stop, its taking back, and the refusal kept after both.
+		expect(one.noted).toHaveLength(3);
+		expect(one.noted[2]).toContain("This session refused");
 		expect(
 			isAutomatedText(one.noted[1] ?? ""),
 			`the second note is automated text: ${one.noted[1]}`,
@@ -180,7 +182,13 @@ describe("what an ordered carry leaves for the session's start where it lands", 
 
 		await one.ordering.order(ORDER);
 
-		expect(one.did).toEqual(["leave", "note", "take back", "note"]);
+		expect(one.did, "the last note keeps the refusal").toEqual([
+			"leave",
+			"note",
+			"take back",
+			"note",
+			"note",
+		]);
 		expect(one.refused).toEqual([
 			"its work couldn't be carried: no quest is loaded",
 		]);
@@ -259,7 +267,7 @@ describe("an ordered carry a step of fails", () => {
 		expect(one.refused).toEqual([
 			"it couldn't be looked at: no editor to read",
 		]);
-		expect(one.did).toEqual([]);
+		expect(one.did, "nothing but its refusal, kept").toEqual(["note"]);
 	});
 
 	it("is refused, carrying nothing, when its note can't be written", async () => {
@@ -407,7 +415,7 @@ describe("an ordered carry a step of fails", () => {
 		await one.ordering.order(ORDER);
 
 		expect(one.refused).toEqual(["a build runs"]);
-		expect(one.did).toEqual([]);
+		expect(one.did, "nothing but its refusal, kept").toEqual(["note"]);
 	});
 
 	it("is refused once, for its own reason, though the run it ended can't be taken up", async () => {
@@ -452,6 +460,7 @@ describe("an ordered carry a step of fails", () => {
 			"its work couldn't be carried: no quest is loaded",
 		]);
 		expect(one.did).toEqual([
+			"note",
 			"close: an ordered carry to skiff by WCJQSG, for its camera work needs the Mac",
 		]);
 	});

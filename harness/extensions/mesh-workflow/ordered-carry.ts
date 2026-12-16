@@ -110,10 +110,13 @@ export type { OrderedCarry } from "../../lib/mesh/steer-who.ts";
 
 /**
  * How long an ordered carry waits for the run under way to end before it
- * refuses: ten minutes, inside the quarter hour mycelium waits for a
- * carry in all, so the node hears the refusal before it gives up.
+ * refuses: eight minutes, inside the quarter hour mycelium waits for a
+ * carry in all and the ten minutes the program that empties a machine
+ * gives a session (modules/mycelium/empties/a-machine.sh), with
+ * {@link REFUSE_WRITE_MS} and a minute over for the refusal to be
+ * written and read. At ten it refused as that program gave up.
  */
-export const ORDERED_WAIT_MS = 10 * 60_000;
+export const ORDERED_WAIT_MS = 8 * 60_000;
 
 /** Said after how far behind a session is, where no follower was left to ask. */
 const NOTHING_FOLLOWS =
@@ -405,6 +408,25 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		host.abort();
 	};
 
+	// Keeps a refusal in the conversation, starting no turn: the screen
+	// keeps nothing, and a session nobody watched couldn't tell after
+	// that it was asked to go or why it stayed. Not while a carry takes
+	// the conversation, which would carry words that nothing went.
+	const keep = async (ordered: OrderedCarry, why: string) => {
+		if (carried || underWay !== undefined) return;
+		if (host.carrying?.() === true) return;
+		try {
+			await host.note?.(
+				automatedText(
+					"a carry was refused",
+					`This session refused ${carryOf(ordered).a}: ${why}. Nothing was carried; it stays here, working.`,
+				),
+			);
+		} catch (error) {
+			say(`Its refusal isn't kept in the conversation: ${messageOf(error)}`);
+		}
+	};
+
 	const refuse = async (taken: Taken, ordered: OrderedCarry, why: string) => {
 		// Its node counts any refusal no older than the carry it began, and
 		// began it before it put the steer, so a refusal stamped at the end
@@ -452,6 +474,9 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 			clearTimeout(timer);
 			if (!stamped) refusing = false;
 		}
+		// After the refusal its node waits on. A run it ended says it in
+		// the turn that takes the run up, below.
+		if (!taken.ended) await keep(ordered, why);
 		// Whether its refusal was written, late or not at all, a run an
 		// order ended is taken up again, once, unless the session is carried
 		// since and closing, or another carry is taking it: told to carry on,
