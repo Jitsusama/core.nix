@@ -306,9 +306,10 @@ enum Action {
     /// carry does, which only the person's own login may ask.
     /// With `--why`, the quest's orchestrator orders it, and each session
     /// arrives as carried by it for that reason; one that refuses stops
-    /// the carry with its own. With `--itself` too, the session asking
-    /// carries only itself, arriving as carried by itself, and the
-    /// quest's other sessions stay.
+    /// the carry with its own. Run so by no session, or of a quest on
+    /// another machine, it asks this machine's node, which judges who
+    /// asks. With `--itself` too, the session asking carries only
+    /// itself, as carried by itself, and the quest's others stay.
     #[command(
         after_help = "Example:\n  mycelium carry QEST-20261112-HARBOR --to tern --itself --why memory"
     )]
@@ -3929,17 +3930,17 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             if why.is_none() && to == membership.machine {
                 return carry_home(&socket, &quest, &to).map(|()| ExitCode::SUCCESS);
             }
-            // A quest whose sessions run on another machine has no
-            // step to run here: said with a reason and not of itself,
-            // its carry is asked of this machine's node, which asks
-            // the machine its session runs on.
+            // Said with a reason and not of itself, a carry is its
+            // node's where its sessions run on another machine, which
+            // leaves no step to run here, and where no session runs
+            // this: the node judges who asks, as no step here can.
+            let session = std::env::var("PI_SESSION_ID").ok();
             if let (Some(why), false) = (why.as_deref(), itself)
-                && runs_elsewhere(&socket, &quest, &membership.machine)
+                && nodes_to_carry(&socket, (&quest, &membership.machine), session.is_some())
             {
                 return carry_for_a_reason(&socket, (&quest, &to), why).map(|()| ExitCode::SUCCESS);
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
-            let session = std::env::var("PI_SESSION_ID").ok();
             let said = (why.as_deref(), itself, though_unshown);
             let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
@@ -7885,26 +7886,25 @@ fn carry_home(socket: &Path, quest: &str, here: &str) -> io::Result<()> {
     }
 }
 
-/// Whether the node at `socket` says every session of `quest` that
-/// runs or is parked is on one machine, and that one isn't `here`. A
-/// node that can't be asked, a quest nothing runs and one split
-/// across machines are all no: the carry's own steps then say why.
-fn runs_elsewhere(socket: &Path, quest: &str, here: &str) -> bool {
+/// Whether a carry of `quest` said with a reason is its node's, the
+/// one at `socket`: it says every session of the quest that runs or
+/// is parked is on one machine, and that isn't `here` or no `session`
+/// runs this. A node that can't be asked, a quest nothing runs and one
+/// split across machines are all no: the carry's own steps say why.
+fn nodes_to_carry(socket: &Path, (quest, here): (&str, &str), session: bool) -> bool {
     let sessions = Client::connect(socket).and_then(|mut client| client.ask(&Request::Sessions));
     let Ok(Ok(Response::Sessions(sessions))) = sessions else {
         return false;
     };
-    carry::runs_on(&sessions, quest).is_ok_and(|from| from != here)
+    carry::runs_on(&sessions, quest).is_ok_and(|from| from != here || !session)
 }
 
-/// Asks this machine's node at `socket` to have the one session of
-/// `quest` carried to the machine `to` by the machine it runs on, for the
-/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]):
-/// what a program on the machine that made both machines types, and
-/// from the person's own login the person's carry. A JSON line on
-/// standard output says so first, and that the carry is a node's,
-/// which ending this command doesn't stop. The last
-/// is the node's answer, or a `find` line that failed with why.
+/// Asks this machine's node at `socket` to have `quest`'s sessions
+/// carried to the machine `to` from the one they run on, for the
+/// reason `why` ([`mycelium::carry::through::asked_for_a_reason`]),
+/// and the node judges who asks. A JSON line on standard output
+/// says first that the carry is a node's, which ending this command
+/// doesn't stop; the last is its answer, or a `find` line that failed.
 fn carry_for_a_reason(socket: &Path, (quest, to): (&str, &str), why: &str) -> io::Result<()> {
     print_line(&serde_json::json!({
         "step": "find",

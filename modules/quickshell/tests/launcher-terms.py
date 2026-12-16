@@ -46,6 +46,9 @@ def says(text: str, word: str) -> bool:
     """Say whether text is the word, in any case, singular or plural."""
     said = plainly(text)
     plurals = [f"{word}s", f"{word}es"]
+    # A Latin word ending in a takes ae, as a hypha's Hyphae.
+    if word.endswith("a"):
+        plurals.append(f"{word}e")
     # A word ending in a consonant and y takes ies, as an entry's Entries.
     if len(word) > 1 and word.endswith("y") and word[-2] not in "aeiou":
         plurals.append(f"{word[:-1]}ies")

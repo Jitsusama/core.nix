@@ -67,7 +67,7 @@ fn over(readme: &str, files: &[&str]) -> String {
 #[test]
 fn a_room_s_sessions_read_as_the_readme_s_own_to_each_reader() {
     let read = over(HOME, &[ROOM]);
-    let quest = measures::quest(&read).expect("a quest");
+    let quest = measures::quest(&read).expect("a hypha");
     assert_eq!(
         quest.attached,
         ["room-2"],
@@ -226,7 +226,7 @@ fn a_quest_only_rooms_ran_gains_its_list() {
     let bare = "---\nid: QEST-2-ROOM\nstatus: active\n---\n# Room\n";
     let later = r#"{"sessions": [{"id": "room-2", "status": "detached"},
         {"id": "room-3", "status": "active"}]}"#;
-    let quest = measures::quest(&over(bare, &[ROOM, later])).expect("a quest");
+    let quest = measures::quest(&over(bare, &[ROOM, later])).expect("a hypha");
     assert_eq!(
         quest.attached,
         ["room-3"],
@@ -299,8 +299,8 @@ fn only_a_plain_file_named_for_a_machine_is_read() {
         let file = fs::File::options().write(true).open(name).expect("opened");
         file.set_modified(at).expect("its time set");
     }
-    let record = read(folder).expect("read").expect("a quest");
-    let quest = measures::quest(&record.readme).expect("a quest");
+    let record = read(folder).expect("read").expect("a hypha");
+    let quest = measures::quest(&record.readme).expect("a hypha");
     assert_eq!(
         quest.attached,
         ["room-1", "from-room-7"],
@@ -321,7 +321,7 @@ fn only_a_plain_file_named_for_a_machine_is_read() {
     );
     let left = |name: &str, why: &str| {
         format!(
-            "{} couldn't be read, so what it holds of its quest is left out: {why}",
+            "{} couldn't be read, so what it holds of its hypha is left out: {why}",
             attachments.join(name).display()
         )
     };
@@ -424,15 +424,15 @@ fn what_can_t_be_read_or_listed_is_given_back_to_say() {
     fs::create_dir_all(barred.join(README)).expect("a README that is a folder");
     assert!(
         read(&barred).is_err_and(|said| said.ends_with(
-            "bar red/README.md couldn't be read, so what it holds of its quest is left \
+            "bar red/README.md couldn't be read, so what it holds of its hypha is left \
              out: it isn't a plain file"
         )),
-        "a README that can't be read passed for no quest, or for one read, or a \
+        "a README that can't be read passed for no hypha, or for one read, or a \
          folder's name broke what was said of it into lines"
     );
     assert!(
         read(store.path()).is_ok_and(|none| none.is_none()),
-        "a folder with no README was a quest, or an error"
+        "a folder with no README was a hypha, or an error"
     );
     let elsewhere = store.path().join("elsewhere");
     fs::create_dir_all(&elsewhere).expect("a folder");
@@ -451,7 +451,7 @@ fn what_can_t_be_read_or_listed_is_given_back_to_say() {
         } else {
             std::os::unix::fs::symlink(&elsewhere, attachments).expect("a link");
         }
-        let record = read(&folder).expect("read").expect("a quest");
+        let record = read(&folder).expect("read").expect("a hypha");
         assert_eq!(
             (record.readme.as_str(), record.left.len()),
             (HOME, 1),
@@ -461,7 +461,7 @@ fn what_can_t_be_read_or_listed_is_given_back_to_say() {
         assert_eq!(
             record.left,
             [format!(
-                "{} couldn't be listed, so what each machine keeps of its quest is left \
+                "{} couldn't be listed, so what each machine keeps of its hypha is left \
                  out: it isn't a folder",
                 store.path().join(stands).join(ATTACHMENTS).display()
             )],

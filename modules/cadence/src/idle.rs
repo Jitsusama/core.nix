@@ -590,7 +590,7 @@ pub fn due(
             .map_or_else(String::new, |q| format!(" on {q}"));
         let woken = woken.map_or_else(String::new, |w| {
             let what = if w.next.is_empty() {
-                "its quest"
+                "its hypha"
             } else {
                 "its next step"
             };
@@ -616,12 +616,12 @@ pub fn due(
                 }),
                 true,
             ) => format!(
-                " It wasn't woken, as {by}, on another machine, is attached to {on}, a \
-                 sidequest beneath its quest, and so taken to carry it; if {by} doesn't, \
-                 detach its session {carrier} from {on} with `quest session-detach`."
+                " It wasn't woken, as {by}, on another machine, is attached to {on}, an \
+                 anastomosis beneath its hypha, and so taken to carry it; if {by} doesn't, detach \
+                 its session {carrier} from {on} with `hypha session-detach`."
             ),
-            (None, true) => " It wasn't woken, as its quest's README lists it detached, or \
-                             another session on the quest names a step by its presence."
+            (None, true) => " It wasn't woken, as its hypha's README lists it detached, or \
+                             another session on the hypha names a step by its presence."
                 .to_owned(),
             (_, false) => String::new(),
         };
