@@ -40,7 +40,8 @@ a_sprout_read_before!(
     /// At a node's own socket, before a sprout said the person is
     /// behind its asker.
     OwnBeforeBehind {
-        words, folder, from, on, needs, tolerates, cwd, model, typed, quest, unattended, once
+        words, folder, from, on, needs, tolerates, cwd, model, typed, quest, unattended, once,
+        surface
     }
 );
 a_sprout_read_before!(
@@ -53,7 +54,7 @@ a_sprout_read_before!(
     /// At a node's own socket, before a sprout said that or what was
     /// typed.
     OwnBeforeEither {
-        words, folder, from, on, needs, tolerates, cwd, model, quest, unattended, once
+        words, folder, from, on, needs, tolerates, cwd, model, quest, unattended, once, surface
     }
 );
 a_sprout_read_before!(
