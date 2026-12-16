@@ -908,10 +908,10 @@ static CAP_HELD_FOR: AtomicU8 = AtomicU8::new(HeldFor::Unanswered as u8);
 /// `CAP_HELD_FOR` while no call may be on.
 const NO_CALL: u8 = 0;
 
-/// Keeps why `call` asks agents' download cap now, saying whether that
-/// changed since the last step, which brings the look forward.
-fn held_anew(call: &Call) -> bool {
-    let asked = call.holds_for().map_or(NO_CALL, |why| why as u8);
+/// Keeps why `call` asks agents' download cap at `now`, saying whether
+/// that changed since the last step, which brings the look forward.
+fn held_anew(call: &Call, now: Instant) -> bool {
+    let asked = call.holds_for(now).map_or(NO_CALL, |why| why as u8);
     CAP_HELD_FOR.swap(asked, Ordering::Relaxed) != asked
 }
 
@@ -1306,13 +1306,23 @@ const FIRST_PERSON: u32 = 1000;
 /// until calls-heard answers again (download hold round 2's F2 and F20).
 const CALL_UNSURE: Duration = Duration::from_secs(60);
 
+/// How long agents' download cap is held past a call said to end: a
+/// calls-heard started afresh mid-call, as it is whenever PipeWire goes,
+/// says no call is on until a recording has lasted `calls::STARTS_AFTER`,
+/// after PipeWire's first graph and its own two seconds to restart, so a
+/// said end shorter than this may be that flap, and the line stays the
+/// call's through it. Only the cap waits: apps' UDP and typed turns go as
+/// the answer says (agents' cap round 1's F22 and F29).
+const CALL_ENDING: Duration = Duration::from_secs(10);
+
 /// Whether a call is on in any account, as calls-heard last said, since
-/// when it hasn't answered, whether a call was taken to have ended for its
-/// silence, and the reading.
+/// when it hasn't answered, when it last said a call ended, whether a call
+/// was taken to have ended for its silence, and the reading.
 #[derive(Default)]
 struct Call {
     on: bool,
     unsure: Option<Instant>,
+    ended: Option<Instant>,
     unheard: bool,
     hearing: Hearing,
 }
@@ -1378,6 +1388,7 @@ impl Call {
             };
         }
         self.on = on;
+        self.ended = (!on).then_some(now);
         Some(if on {
             "a call is on, so what apps send by UDP goes as video"
         } else {
@@ -1407,9 +1418,12 @@ impl Call {
     /// typed turn, so a call heard, one gone silent and calls-heard not
     /// answering at all each hold agents' downloads as before calls were
     /// heard, each told apart so status can say which (agents' cap round
-    /// 2's F25).
-    fn holds_for(&self) -> Option<HeldFor> {
-        if self.on {
+    /// 2's F25), and a call said to end at `now` holds it `CALL_ENDING` more.
+    fn holds_for(&self, now: Instant) -> Option<HeldFor> {
+        let ending = self
+            .ended
+            .is_some_and(|at| now.saturating_duration_since(at) < CALL_ENDING);
+        if self.on || ending {
             Some(HeldFor::Call)
         } else if self.unheard {
             Some(HeldFor::Silent)
@@ -1744,7 +1758,7 @@ fn run(options: &Options) -> Result<(), Failure> {
         // step. nixos-rebuild loads the table afresh on a switch, empty, so
         // the sets are also written every few seconds, changed or not.
         let sets = sorted(options, found.now(options, now), &mut call, &mut first, now);
-        if held_anew(&call) {
+        if held_anew(&call, now) {
             last_look = None;
         }
         if last_look.is_none_or(|at| now - at >= Duration::from_secs(1)) {
@@ -5383,7 +5397,7 @@ mod tests {
         ] {
             placed(&mut call, heard, at);
             assert_eq!(
-                call.holds_for(),
+                call.holds_for(at),
                 why,
                 "calls-heard said {heard:?} {:?} after the first read",
                 at - start
@@ -5396,6 +5410,44 @@ mod tests {
             let kept = why.map_or(NO_CALL, |why| why as u8);
             assert_eq!(HeldFor::of(kept), why, "{why:?} didn't read back");
         }
+    }
+
+    // A said end holds the cap `CALL_ENDING` more, as a calls-heard started
+    // afresh mid-call says no call until a recording has lasted, while a
+    // typed turn goes as it says at once; a call back within the while
+    // keeps the cap with no gap (agents' cap round 1's F22 and F29).
+    #[test]
+    fn a_said_end_holds_the_cap_a_while_and_nothing_else() {
+        let start = Instant::now();
+        let ended = start + CALL_EVERY;
+        let mut call = Call::default();
+        placed(&mut call, Some(true), start);
+        let sets = placed(&mut call, Some(false), ended);
+        let late = ended + CALL_ENDING;
+        let just = late
+            .checked_sub(Duration::from_millis(1))
+            .expect("a while past a second");
+        let held = [ended, just, late].map(|at| call.holds_for(at));
+        assert_eq!(
+            held,
+            [Some(HeldFor::Call), Some(HeldFor::Call), None],
+            "a said end let the cap go at once, or held it past its while"
+        );
+        assert!(
+            !call.may_be_on_for_typed(),
+            "a said end held typed turns as for a call"
+        );
+        assert_eq!(
+            sets.typed_video5,
+            [WINDOW],
+            "a said end held a typed turn out of the video tin"
+        );
+        placed(&mut call, Some(true), ended + CALL_EVERY);
+        assert_eq!(
+            call.holds_for(late + CALL_ENDING),
+            Some(HeldFor::Call),
+            "a call back within the while lost the cap"
+        );
     }
 
     // The switch file wins over a call, and no call takes the cap off, so
