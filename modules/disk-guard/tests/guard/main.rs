@@ -149,7 +149,9 @@ mod procs;
 #[cfg(target_os = "linux")]
 mod producers;
 mod quest_heard;
+mod quest_live;
 mod quest_temp;
+mod quest_temp_keeps;
 #[cfg(target_os = "linux")]
 mod quests_gone;
 #[cfg(target_os = "linux")]
