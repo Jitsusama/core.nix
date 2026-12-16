@@ -34,13 +34,17 @@ fail() {
 
 # A time as the record writes one, `ago` seconds before now.
 at() {
-	date -u -d "@$(($(date +%s) - $1))" +%Y-%m-%dT%H:%M:%S.123Z
+	local now
+	now=$(date +%s)
+	date -u -d "@$((now - $1))" +%Y-%m-%dT%H:%M:%S.123Z
 }
 
 # Writes a line of the record: how it came, to which address, on which
 # quest (or null), its words, and how many seconds ago.
 line() {
-	jq -cn --arg at "$(at "${5:-0}")" --arg how "$1" --arg address "$2" --arg quest "$3" \
+	local when
+	when=$(at "${5:-0}")
+	jq -cn --arg at "$when" --arg how "$1" --arg address "$2" --arg quest "$3" \
 		--arg words "$4" \
 		'{at: $at, session: "01a27e4b-f9bc-72c9-8c08-bb9330225940", address: $address,
 		  quest: (if $quest == "null" then null else $quest end), machine: "kestrel",
@@ -67,6 +71,19 @@ field() {
 		'select(.unit == $unit) | .fields[$field]' "$work/said"
 }
 
+# Fails, saying `wrong`, unless that field of that session's line is
+# `want`.
+is() {
+	local got
+	got=$(field "$1" "$2")
+	[[ $got == "$3" ]] || fail "$4: $said $why"
+}
+
+# The sum of `words` as the script should say it.
+sum() {
+	printf '%s' "$1" | sha256sum | cut -c1-64
+}
+
 # The marks a carried line is framed with are the harness's own.
 for mark in '[A line the person typed, carried whole by the harness: ' '[The line ends.]'; do
 	grep -qF -- "$mark" "$typed" || fail "the script knows no mark: $mark"
@@ -84,15 +101,18 @@ line typed 3022594A QEST-20261216-GVLPL9 "$secret"
 asked typed/kestrel
 [ "$ended" -eq 0 ] || fail "a read of one line ended $ended: $why"
 [ "$saidLines" -eq 1 ] || fail "one line typed wasn't said once: $said"
-[ "$(jq -c 'keys' "$work/said")" = '["fields","unit"]' ] || fail "a line says more: $said"
-[ "$(jq -c '.fields | keys' "$work/said")" = '["at","chars","how","quest","sha"]' ] ||
+keys=$(jq -c 'keys' "$work/said")
+[ "$keys" = '["fields","unit"]' ] || fail "a line says more: $said"
+keys=$(jq -c '.fields | keys' "$work/said")
+[ "$keys" = '["at","chars","how","quest","sha"]' ] ||
 	fail "a line's fields aren't the five: $said"
-[ "$(field 3022594A chars)" = "${#secret}" ] || fail "its length wasn't said: $said"
-[ "$(field 3022594A sha)" = "$(printf '%s' "$secret" | sha256sum | cut -c1-64)" ] ||
-	fail "its sum wasn't said: $said"
-[ "$(field 3022594A how)" = typed ] || fail "how it came wasn't said: $said"
-[ "$(field 3022594A quest)" = GVLPL9 ] || fail "its quest wasn't said: $said"
-[[ $(field 3022594A at) =~ ^2[0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] ||
+is 3022594A chars "${#secret}" "its length wasn't said"
+want=$(sum "$secret")
+is 3022594A sha "$want" "its sum wasn't said"
+is 3022594A how typed "how it came wasn't said"
+is 3022594A quest GVLPL9 "its quest wasn't said"
+when=$(field 3022594A at)
+[[ $when =~ ^2[0-9]{3}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$ ]] ||
 	fail "when it was typed wasn't said to the second: $said"
 [[ $why == "typed-lines: 1 handed on; "* ]] || fail "the round wasn't counted: $why"
 
@@ -103,8 +123,8 @@ asked typed/kestrel
 # A line from outside is said so, and a session on no quest says NONE.
 line outside ZJW0VK null "$secret"
 asked typed/kestrel
-[ "$(field ZJW0VK how)" = outside ] || fail "a line from outside wasn't said: $said"
-[ "$(field ZJW0VK quest)" = NONE ] || fail "no quest wasn't said as NONE: $said"
+is ZJW0VK how outside "a line from outside wasn't said"
+is ZJW0VK quest NONE "no quest wasn't said as NONE"
 
 # A look's answer, a skill, a session's start, a line carried back and
 # one typed over five minutes ago are passed by, and counted.
@@ -139,7 +159,7 @@ line typed 3022594A null "one"
 line typed ZJW0VK null "other"
 asked typed/kestrel/ZJW0VK
 [ "$saidLines" -eq 1 ] || fail "a session nobody wanted was said: $said"
-[ "$(field ZJW0VK chars)" = 5 ] || fail "the wanted session's line wasn't said: $said"
+is ZJW0VK chars 5 "the wanted session's line wasn't said"
 [[ $why == *"1 of sessions no cell wanted"* ]] || fail "the line passed by wasn't counted: $why"
 asked typed/kestrel
 [ -z "$said" ] || fail "a line passed by was said to a later asker: $said"
@@ -158,36 +178,38 @@ line typed 3022594A null "second one"
 line typed ZJW0VK null "third"
 asked typed/kestrel
 [ "$saidLines" -eq 1 ] || fail "two lines to one session weren't parted: $said"
-[ "$(field 3022594A chars)" = 5 ] || fail "the first of two wasn't the one said: $said"
+is 3022594A chars 5 "the first of two wasn't the one said"
 [[ $why == *"kept for the next round"* ]] || fail "the wait wasn't said: $why"
 asked typed/kestrel
 [ "$saidLines" -eq 2 ] || fail "the lines kept weren't said the round after: $said"
-[ "$(field 3022594A chars)" = 10 ] || fail "the second of two wasn't said: $said"
-[ "$(field ZJW0VK chars)" = 5 ] || fail "the line after the second wasn't said: $said"
+is 3022594A chars 10 "the second of two wasn't said"
+is ZJW0VK chars 5 "the line after the second wasn't said"
 
 # Letters past ASCII are counted as characters and summed as written,
 # and the line after them is read from the right byte.
 line typed 3022594A null "né 字 🙂"
 line typed ZJW0VK null "next"
 asked typed/kestrel
-[ "$(field 3022594A chars)" = 6 ] || fail "characters weren't counted: $said"
-[ "$(field 3022594A sha)" = "$(printf '%s' "né 字 🙂" | sha256sum | cut -c1-64)" ] ||
-	fail "letters past ASCII weren't summed as written: $said"
-[ "$(field ZJW0VK chars)" = 4 ] || fail "the line after them wasn't read: $said $why"
+is 3022594A chars 6 "characters weren't counted"
+want=$(sum "né 字 🙂")
+is 3022594A sha "$want" "letters past ASCII weren't summed as written"
+is ZJW0VK chars 4 "the line after them wasn't read"
 
 # A line still being written is left, and said once it ends.
-printf '%s' "$(jq -cn --arg at "$(at 0)" \
-	'{at: $at, address: "3022594A", quest: null, how: "typed", words: "whole"}')" >>"$record"
+when=$(at 0)
+unended=$(jq -cn --arg at "$when" \
+	'{at: $at, address: "3022594A", quest: null, how: "typed", words: "whole"}')
+printf '%s' "$unended" >>"$record"
 asked typed/kestrel
 [ -z "$said" ] || fail "a line with no end was said: $said"
 echo >>"$record"
 asked typed/kestrel
-[ "$(field 3022594A chars)" = 5 ] || fail "a line wasn't said once it ended: $said $why"
+is 3022594A chars 5 "a line wasn't said once it ended"
 
 # A file nothing was written to in five minutes is passed whole, a new
 # day's file is read from its start, and a link is never read.
 old=$folder/2026-12-14-from-kestrel.jsonl
-jq -cn --arg at "$(at 0)" \
+jq -cn --arg at "$when" \
 	'{at: $at, address: "3022594A", quest: null, how: "typed", words: "stale"}' >"$old"
 touch -d '10 minutes ago' "$old"
 record=$folder/2026-12-17-from-kestrel.jsonl
@@ -195,14 +217,14 @@ line typed ZJW0VK null "new day"
 ln -s "$old" "$folder/2026-12-18-from-kestrel.jsonl"
 asked typed/kestrel
 [ "$saidLines" -eq 1 ] || fail "a new day's file wasn't read alone: $said $why"
-[ "$(field ZJW0VK chars)" = 7 ] || fail "a new day's line wasn't said: $said"
+is ZJW0VK chars 7 "a new day's line wasn't said"
 [[ $why == *"1 files not written to since"* ]] || fail "the file passed whole wasn't counted: $why"
 
 # A file made again shorter is read from its start.
 : >"$record"
 line typed ZJW0VK null "again"
 asked typed/kestrel
-[ "$(field ZJW0VK chars)" = 5 ] || fail "a file made again wasn't read from its start: $said"
+is ZJW0VK chars 5 "a file made again wasn't read from its start"
 
 # Nothing wanted reads nothing and keeps its place.
 line typed ZJW0VK null "unasked"
@@ -215,8 +237,8 @@ asked typed/kestrel
 # Asked wrongly it ends 64, and its help ends 0.
 for words in "" "read" "read kestrel" "read Kestrel $folder" "write kestrel $folder"; do
 	ended=0
-	# shellcheck disable=SC2086
-	bash "$typed" $words </dev/null >/dev/null 2>&1 || ended=$?
+	read -ra each <<<"$words"
+	bash "$typed" "${each[@]}" </dev/null >/dev/null 2>&1 || ended=$?
 	[ "$ended" -eq 64 ] || fail "asked as '$words' it ended $ended, not 64"
 done
 bash "$typed" --help | grep -q '^USAGE$' || fail "its help has no usage"

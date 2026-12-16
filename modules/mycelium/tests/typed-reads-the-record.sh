@@ -30,15 +30,16 @@ for i in "${!words[@]}"; do
 	if [[ ${words[i]} == --hosts ]]; then told=${words[i + 1]}; fi
 done
 [[ -n $told ]] || fail "the reader names no file of hosts: $reader"
-[[ $(jq -c '.hosts | keys' "$told") == "[\"$word\"]" ]] ||
-	fail "the reader's one host isn't the machine's word: $(<"$told")"
+hosts=$(jq -c '.hosts | keys' "$told")
+[[ $hosts == "[\"$word\"]" ]] || fail "the reader's one host isn't the machine's word: $hosts"
 # Told half a round short of the half minute it reads by, so a round
 # that comes a moment sooner than the one before isn't passed by.
 every=$(jq -r --arg word "$word" '.hosts[$word].every' "$told")
 [[ $every == 15 ]] || fail "the reader is told to read each $every s, not 15: $told"
 
 program=$(jq -r --arg word "$word" '.hosts[$word].programs[0]' "$told")
-read -ra run < <(grep '^exec ' "$program")
+runs=$(grep '^exec ' "$program")
+read -ra run <<<"$runs"
 # The program hands on its first word, written as the shell reads it.
 first=\"\$1\"
 [[ ${run[2]} == "$first" && ${run[3]} == "$word" && ${run[4]} == "$record" && ${#run[@]} -eq 5 ]] ||

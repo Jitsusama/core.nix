@@ -157,17 +157,20 @@ unread=0
 declare -A told=()
 declare -A next=()
 
-# Says the line `line` of the session `address` as its unit holds it,
-# or nothing where its sum can't be made.
+# Keeps in `saying` the line `line` of the session `address` as its
+# unit holds it, or nothing where its sum can't be made. It ends well
+# either way, so a line that can't be said is counted, not the end of
+# the round.
 says() {
 	local line=$1 address=$2 when=$3 how=$4 quest=$5 chars=$6 sha
-	sha=$(jq -j '.words' <<<"$line" 2>/dev/null | sha256sum | cut -c1-64) || return 1
-	[[ $sha =~ ^[0-9a-f]{64}$ && $chars =~ ^[0-9]{1,9}$ ]] || return 1
-	jq -cn --arg unit "typed/$word/$address" --arg at "$when" \
+	saying=""
+	sha=$(jq -j '.words' <<<"$line" 2>/dev/null | sha256sum | cut -c1-64) || return 0
+	[[ $sha =~ ^[0-9a-f]{64}$ && $chars =~ ^[0-9]{1,9}$ ]] || return 0
+	saying=$(jq -cn --arg unit "typed/$word/$address" --arg at "$when" \
 		--argjson chars "$chars" --arg sha "$sha" --arg how "$how" \
 		--arg quest "$quest" \
 		'{unit: $unit,
-		  fields: {at: $at, chars: $chars, sha: $sha, how: $how, quest: $quest}}'
+		  fields: {at: $at, chars: $chars, sha: $sha, how: $how, quest: $quest}}') || saying=""
 }
 
 # Reads `file`, named `name`, on from the byte `from`, saying each line
@@ -189,11 +192,15 @@ reads() {
 			elif [[ -n ${told[$address]:-} ]]; then
 				waits=1
 				break
-			elif says "$line" "$address" "$when" "$how" "$quest" "$chars"; then
-				told[$address]=1
-				handed=$((handed + 1))
 			else
-				unread=$((unread + 1))
+				says "$line" "$address" "$when" "$how" "$quest" "$chars"
+				if [[ -n $saying ]]; then
+					printf '%s\n' "$saying"
+					told[$address]=1
+					handed=$((handed + 1))
+				else
+					unread=$((unread + 1))
+				fi
 			fi
 			;;
 		other) other=$((other + 1)) ;;
@@ -202,7 +209,8 @@ reads() {
 		*) unread=$((unread + 1)) ;;
 		esac
 		at=$((at + ${#line} + 1))
-	done < <(tail -c "+$((from + 1))" -- "$file")
+	# A file gone since it was listed reads as nothing more written.
+	done < <(tail -c "+$((from + 1))" -- "$file" || true)
 	next[$name]=$at
 }
 
@@ -215,6 +223,7 @@ for file in "$folder"/????-??-??-from-*.jsonl; do
 		continue
 	fi
 	size=$(stat -c %s -- "$file")
+	written=$(stat -c %Y -- "$file")
 	from=${read_to[$name]:-0}
 	# A file shorter than it was read to was made again.
 	if [[ $from -gt $size ]]; then
@@ -224,7 +233,7 @@ for file in "$folder"/????-??-??-from-*.jsonl; do
 		next[$name]=$from
 	elif [[ $from -eq $size ]]; then
 		next[$name]=$size
-	elif [[ $((now - $(stat -c %Y -- "$file"))) -gt $fresh ]]; then
+	elif [[ $((now - written)) -gt $fresh ]]; then
 		# Nothing was written to it since a line could be told as new.
 		next[$name]=$size
 		whole=$((whole + 1))

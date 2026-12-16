@@ -1103,8 +1103,8 @@ onLinux {
   # program a machine's reader is told for its word is held to reading
   # the home realm's record under that word, and to the same cases as the
   # machine packages it (tests/typed-reads-the-record.sh).
-  mycelium-typed-lines-reads-each-line =
-    pkgs.runCommandLocal "mycelium-typed-lines-reads-each-line"
+  mycelium-typed-reader-hands-on-what-was-typed =
+    pkgs.runCommandLocal "mycelium-typed-reader-hands-on-what-was-typed"
       {
         nativeBuildInputs = [ pkgs.jq ];
         reader = toString typedReading.systemd.user.services.sense-reader-typed.Service.ExecStart;
@@ -1134,7 +1134,7 @@ onLinux {
   # node still take a sound line after
   # (../slack/tests/locked-node-takes-senses.sh says how it is run, and
   # what the build's sandbox must allow).
-  mycelium-says-typed-lines-as-the-locked-node-takes-them =
+  mycelium-says-what-was-typed-as-the-locked-node-takes-it =
     let
       plain = {
         id = "3022594A";
@@ -1170,7 +1170,7 @@ onLinux {
       one = said "3022594A";
     in
     import ./readers/taken.nix { inherit lib pkgs self; } {
-      name = "mycelium-says-typed-lines-as-the-locked-node-takes-them";
+      name = "mycelium-says-what-was-typed-as-the-locked-node-takes-it";
       inherit (typedReading.systemd.user) services;
       source = "typed";
       reads = "the lines typed";
@@ -6759,15 +6759,16 @@ onLinux {
             "id"
           ]
         ];
+        # Each field's kind, the one a word list last.
         fields = {
           at = "time";
           chars = "count";
+          quest = "id";
           sha = "hex";
           how = [
             "typed"
             "outside"
           ];
-          quest = "id";
         };
       };
       held = {
