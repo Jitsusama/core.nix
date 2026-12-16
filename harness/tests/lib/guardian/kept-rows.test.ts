@@ -148,6 +148,23 @@ describe("what a session's file says of no row", () => {
 		expect(readKeptRows("s-1", dir)).toEqual([{ ...CLOSE, at: NOON + HOUR }]);
 	});
 
+	it("keeps the count a row was raised under, and reads none from what is no count", () => {
+		lies(
+			"s-1",
+			JSON.stringify({
+				rows: [
+					{ ...CLOSE, raised: NOON + 3 },
+					{ ...MERGE, raised: "third" },
+				],
+			}),
+		);
+
+		expect(readKeptRows("s-1", dir)).toEqual([
+			{ ...CLOSE, raised: NOON + 3 },
+			MERGE,
+		]);
+	});
+
 	it("takes an entry that doesn't say whether a typed yes takes it as one it does", () => {
 		const { typed: _typed, ...unsaid } = MERGE;
 		lies("s-1", JSON.stringify({ rows: [unsaid] }));

@@ -45,6 +45,10 @@
  * wants were made, since a want kept through a park or a host's restart
  * is said again under its old id by wants made anew: begun at one each
  * time, their raisings would repeat those an answer was written for.
+ * An ask kept on disk through such a start is raised again under the
+ * count it had (`WantMore.raised`), so it is the ask it was to whatever
+ * rang for it, put it off or holds an answer to it; any other raising
+ * counts anew.
  * Wants held from before raisings, as a session reloaded onto this keeps
  * until it starts again, say none and read none named.
  *
@@ -128,6 +132,14 @@ export interface WantMore {
 	readonly firstSince?: string;
 	/** What makes the ask whole, as its reply said it under its mark. */
 	readonly parts?: WantParts;
+	/**
+	 * The count this ask was raised under by its session's wants before
+	 * these, where it is an ask kept through a start and raised again:
+	 * it is said under that count, so it is the ask it was. One these
+	 * wants could count to themselves, or that a raising standing has,
+	 * is not read, and the raising counts anew.
+	 */
+	readonly raised?: number;
 }
 
 /**
@@ -576,6 +588,12 @@ export interface Wants {
 	relook?(lower: () => void, change: (look: WantLook) => WantLook): boolean;
 	/** Whether the raising `lower` lowers is what its want says now. */
 	saidNow?(lower: () => void): boolean;
+	/**
+	 * Which raising the one `lower` lowers is, while it stands: the
+	 * count to keep with an ask that a start is to raise again. A copy
+	 * from before a count could be kept has no such method.
+	 */
+	raisedAs?(lower: () => void): number | undefined;
 	/** End every raising of this kind, as the person's answer does. */
 	end(kind: WantKind): void;
 	/** Whether a want of this kind stands. */
@@ -778,7 +796,18 @@ export function createWants(from = Date.now()): Wants {
 	// keeps its id as its raisings come and go. Begun at the moment these
 	// wants were made, in milliseconds, which no wants made before have
 	// counted to: they would have raised more asks than milliseconds went by.
-	let raisings = Number.isSafeInteger(from) && from > 0 ? from : 0;
+	const begun = Number.isSafeInteger(from) && from > 0 ? from : 0;
+	let raisings = begun;
+	// The count a raising kept through a start is said under again: one
+	// from before these wants began, which they never count to, that no
+	// raising standing has. Any other counts anew.
+	const countOf = (kept: number | undefined): number => {
+		if (!isRaising(kept) || kept > begun) return ++raisings;
+		for (const want of standing.values()) {
+			if (want.raisings.some((one) => one.raised === kept)) return ++raisings;
+		}
+		return kept;
+	};
 	// Each standing raising by its lowering, so it can be said anew in place.
 	const places = new WeakMap<
 		() => void,
@@ -825,7 +854,7 @@ export function createWants(from = Date.now()): Wants {
 			held,
 			answer,
 			shows: onlyShows(kind, ask),
-			raised: ++raisings,
+			raised: countOf(more?.raised),
 		};
 		// Over those that only show, which stand first, and under the rest.
 		// A held call goes there too: nobody can answer it until back, so
@@ -921,6 +950,12 @@ export function createWants(from = Date.now()): Wants {
 				standing.get(place.kind) === place.want &&
 				saidBy(place.want) === place.raising
 			);
+		},
+		raisedAs(lower) {
+			const place = places.get(lower);
+			return place !== undefined && standing.get(place.kind) === place.want
+				? place.raising.raised
+				: undefined;
 		},
 		end,
 		stands: (kind) => standing.has(kind),

@@ -9,7 +9,11 @@
  * A look standing on another session that hour came back ten seconds
  * after its start, dated as before. So a row is kept in a file of its
  * session and the start that follows raises it again: the ask it
- * was, answered once.
+ * was, answered once. The person's daemon knows an ask by its
+ * session, its kind, its start and the count of its raising
+ * (modules/agents/src/wants.rs, `known`), so a row that says all it
+ * said, its count with it, rings no second time and stays put off
+ * where they put it off.
  */
 
 import { rmSync } from "node:fs";
@@ -18,7 +22,12 @@ import {
 	type ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { beforeEach, describe, expect, it } from "vitest";
-import { keptRowsDir, readKeptRows } from "../../../lib/guardian/kept-rows.ts";
+import {
+	type KeptRow,
+	keptRowsDir,
+	readKeptRows,
+	writeKeptRows,
+} from "../../../lib/guardian/kept-rows.ts";
 import {
 	answerWanted,
 	dropWanted,
@@ -57,14 +66,15 @@ const heardOfPick: string[] = [];
 let clock = NOON + MINUTE;
 
 /**
- * A process's wants, bound to a bus as the mesh binds them: the row
- * that stands, and a pick of the answer it offers as `label`.
+ * A process's wants, made at the clock's time and bound to a bus as
+ * the mesh binds them: the row that stands, and a pick of the answer
+ * it offers as `label`.
  */
 function rows() {
 	const bus = createEventBus();
 	const heard: WantEvent[] = [];
 	onWants(bus, (want) => heard.push(want));
-	const wants = createWants();
+	const wants = createWants(clock);
 	wants.bind(bus);
 	const standing = () => {
 		const last = heard.at(-1);
@@ -99,14 +109,16 @@ const holds = (
 	});
 
 /**
- * The session's process ends and another starts on the same session:
- * nothing the first held in memory is there, and its wants went with
- * it. Answers the new process's rows, raised as a start raises them.
+ * The session's process ends and another starts on the same session,
+ * some seconds on: nothing the first held in memory is there, and
+ * its wants went with it. Answers the new process's rows, raised as
+ * a start raises them.
  */
 function startsAgain(session = SESSION) {
 	delete (globalThis as Record<symbol, unknown>)[
 		Symbol.for("pi:held-for-the-persons-word")
 	];
+	clock += 10_000;
 	const next = rows();
 	tellHeldThrough(session, (text) => heardOfPick.push(text));
 	raiseKeptRows(session, { wants: next.wants, now: () => clock });
@@ -122,7 +134,7 @@ beforeEach(() => {
 });
 
 describe("a row held for the person's word, through a start of its session", () => {
-	it("stands again as the ask it was: its start, its words and its answers' values", () => {
+	it("stands again as the ask it was: its start, its words, its answers' values and its count", () => {
 		const before = rows();
 		holds(before.wants);
 		const was = before.standing();
@@ -136,10 +148,39 @@ describe("a row held for the person's word, through a start of its session", () 
 		expect(standing()?.since, "its start moved").toBe(
 			new Date(NOON).toISOString(),
 		);
-		expect(standing()?.since).toBe(was?.since);
-		expect(standing()?.said).toBe(was?.said);
-		expect(standing()?.asked).toBe(was?.asked);
-		expect(standing()?.ask?.choices).toEqual(was?.ask?.choices);
+		expect(was?.ask?.raised, "it said no count").toBeGreaterThan(0);
+		expect(standing()?.ask?.raised, "it was counted anew").toBe(
+			was?.ask?.raised,
+		);
+		expect(standing(), "something it says changed").toEqual(was);
+	});
+
+	it("is answered under the count they were shown, as a pick made while its session was away is", () => {
+		const before = rows();
+		holds(before.wants);
+		const shown = before.standing();
+		const { wants } = startsAgain();
+
+		const taken = wants.answer?.(
+			wantId("approval", shown?.since ?? ""),
+			{ value: shown?.ask?.choices[0]?.value ?? "" },
+			shown?.ask?.raised,
+		);
+
+		expect(taken, "the pick named a raising the row no longer was").toBe(true);
+		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toContain("Conclude It");
+	});
+
+	it("counts anew, and stands all the same, where its file kept no count", () => {
+		holds(rows().wants);
+		const [kept] = readKeptRows("s-1");
+		const { raised: _raised, ...uncounted } = kept ?? {};
+		writeKeptRows("s-1", [uncounted as KeptRow]);
+
+		const { standing, pick } = startsAgain();
+
+		expect(standing()?.ask?.raised).not.toBe(kept?.raised);
+		expect(pick("Conclude It")).toBe(true);
 	});
 
 	it("is their word on its yes, told to the session once, and stands no more", () => {
@@ -195,15 +236,46 @@ describe("a row held for the person's word, through a start of its session", () 
 		);
 	});
 
-	it("is let go once it has waited half a day, and its act is asked anew", () => {
+	it("stands again however long it waited: held in the evening, it is theirs to answer after a start the next day", () => {
 		holds(rows().wants);
-		clock = NOON + 12 * HOUR;
+		clock = NOON + 13 * HOUR;
 
-		const { wants, standing } = startsAgain();
+		const { standing, pick } = startsAgain();
 
-		expect(standing(), "a row half a day old stood").toBeUndefined();
-		expect(readKeptRows("s-1")).toEqual([]);
-		expect(holds(wants, "seal:conclude:H1", clock), "asked anew").toBe(true);
+		expect(standing()?.since, "a row half a day old was let go").toBe(
+			new Date(NOON).toISOString(),
+		);
+		expect(pick("Conclude It")).toBe(true);
+		expect(yesTo(SESSION, "seal:conclude:H1", clock)).toContain("Conclude It");
+	});
+
+	it("comes back as its session wakes from a park that lowered it after half a day", () => {
+		const before = rows();
+		holds(before.wants);
+		const was = before.standing();
+		const ask = { session: "s-1", refusals: [] as string[] };
+		rowsHoldPark(SESSION, () => NOON + 12 * HOUR)(ask);
+		clock = NOON + 20 * HOUR;
+
+		const { standing } = startsAgain();
+
+		expect(ask.refusals, "the park was refused").toEqual([]);
+		expect(before.standing(), "it stood on through the park").toBeUndefined();
+		expect(standing(), "the wake raised another ask").toEqual(was);
+	});
+
+	it("comes back in a process that outlived the park that lowered it", () => {
+		const { wants, standing } = rows();
+		holds(wants);
+		const was = standing();
+		rowsHoldPark(
+			SESSION,
+			() => NOON + 12 * HOUR,
+		)({ session: "s-1", refusals: [] });
+
+		raiseKeptRows(SESSION, { wants, now: () => clock });
+
+		expect(standing()?.since).toBe(was?.since);
 	});
 
 	it("is raised once where the process that held it still runs, as after a reload", () => {
@@ -263,16 +335,6 @@ describe("a row that no longer waits as its session starts again", () => {
 	it("is one whose act went ahead with nothing left to hold it", () => {
 		holds(rows().wants);
 		dropWanted(SESSION, "seal:conclude:H1");
-
-		expect(startsAgain().standing()).toBeUndefined();
-	});
-
-	it("is one a park let go after half a day", () => {
-		holds(rows().wants);
-		rowsHoldPark(
-			SESSION,
-			() => NOON + 12 * HOUR,
-		)({ session: "s-1", refusals: [] });
 
 		expect(startsAgain().standing()).toBeUndefined();
 	});

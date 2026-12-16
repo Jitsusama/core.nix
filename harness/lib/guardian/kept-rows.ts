@@ -12,10 +12,14 @@
  * is raised, answered or lowered, and the start that follows raises
  * again what the file holds.
  *
- * Only what says the row is kept: its act, its words and when it was
- * first held, so it is raised again saying the same, letter for
- * letter, and whatever kept an answer given while its session was
- * away knows it for the ask it was. A yes is never kept: their word
+ * Only what says the row is kept: its act, its words, when it was
+ * first held and the count its raising had, so it is raised again
+ * saying the same, letter for letter, under the name it had: the
+ * person's daemon knows an ask by its session, its kind, its start
+ * and that count (modules/agents/src/wants.rs, `known`), so it rings
+ * for the row no second time, keeps it put off where they put it
+ * off, and hands on an answer given while its session was away. A
+ * yes is never kept: their word
  * is given to a session that runs, and a file is no place to find
  * one. pi's state is read-only to a fenced command
  * (lib/internal/fence/fence-read-only.ts), so what lies here was
@@ -26,6 +30,7 @@ import { readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../internal/paths.ts";
 import { isRecord } from "../internal/record.ts";
+import { isRaising } from "../internal/session/wants.ts";
 import { writeWhole } from "../internal/write-whole.ts";
 
 /** A row as its session's file holds it while its act waits. */
@@ -48,6 +53,8 @@ export interface KeptRow {
 	readonly leave?: string;
 	/** Why it is held, where that is not that no line asks for the act. */
 	readonly since?: string;
+	/** The count its row was raised under, where its wants said one. */
+	readonly raised?: number;
 }
 
 /** Where sessions' kept rows are, one file a session. */
@@ -74,6 +81,7 @@ function rowFrom(data: unknown): KeptRow | undefined {
 	const more = text(data.more);
 	const leave = text(data.leave);
 	const since = text(data.since);
+	const { raised } = data;
 	return {
 		key,
 		what,
@@ -85,6 +93,8 @@ function rowFrom(data: unknown): KeptRow | undefined {
 		...(more === undefined ? {} : { more }),
 		...(leave === undefined ? {} : { leave }),
 		...(since === undefined ? {} : { since }),
+		// One that is no count is left out: the row then counts anew.
+		...(isRaising(raised) ? { raised } : {}),
 	};
 }
 
@@ -133,8 +143,9 @@ export function writeKeptRows(
 
 /**
  * Take away each file nothing wrote to in `forMs`, but the one of
- * the session `but` names: every row in one is older than that, so
- * no start would raise any of them again.
+ * the session `but` names: a session whose rows nothing touched for
+ * that long is taken for one that is gone, whose rows no start will
+ * raise.
  */
 export function sweepKeptRows(
 	now: number,

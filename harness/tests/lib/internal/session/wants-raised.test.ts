@@ -209,3 +209,64 @@ describe("the raising an ask says", () => {
 		}
 	});
 });
+
+// A new process counts anew from its clock, so an ask its session kept
+// on disk and raised again was another ask to whatever knew it by its
+// count: it rang a second time, and a put-off of it was undone.
+describe("an ask kept through a start of its session", () => {
+	const BEGUN = 1_800_000_000_000;
+	const ask = { choices: [{ value: "yes", label: "Yes" }], take: () => {} };
+
+	/** Wants made at `BEGUN`, and the count each raising of them is said under. */
+	function made() {
+		const wants = createWants(BEGUN);
+		const raise = (raised: number | undefined, kind = "approval" as const) => {
+			const more = raised === undefined ? undefined : { raised };
+			const lower = wants.raise(
+				kind,
+				"Close it?",
+				AT,
+				ask,
+				"",
+				false,
+				false,
+				more,
+			);
+			return wants.raisedAs?.(lower);
+		};
+		return { wants, raise };
+	}
+
+	it("is said under the count it had, one from before these wants were made", () => {
+		const bus = createEventBus();
+		const heard: WantEvent[] = [];
+		onWants(bus, (want) => heard.push(want));
+		const { wants, raise } = made();
+		wants.bind(bus);
+
+		const counted = raise(BEGUN - 60_000);
+
+		expect(counted).toBe(BEGUN - 60_000);
+		expect(heard.at(-1)).toMatchObject({ ask: { raised: BEGUN - 60_000 } });
+		expect(raise(undefined), "the next counts on as it would").toBe(BEGUN + 1);
+	});
+
+	it("counts anew where the count is one these wants reach, one a raising standing has, or none", () => {
+		const { raise } = made();
+
+		expect(raise(BEGUN + 5), "one they count to themselves").toBe(BEGUN + 1);
+		expect(raise(7), "one from before").toBe(7);
+		expect(raise(7), "one a raising standing has").toBe(BEGUN + 2);
+		expect(raise(0), "no count").toBe(BEGUN + 3);
+		expect(raise(1.5), "no whole number").toBe(BEGUN + 4);
+	});
+
+	it("says no count of a raising once it is lowered", () => {
+		const { wants } = made();
+		const lower = wants.raise("approval", "Close it?", AT, ask);
+
+		lower();
+
+		expect(wants.raisedAs?.(lower)).toBeUndefined();
+	});
+});
