@@ -473,6 +473,7 @@
         "sessionUnheard": "its session isn't heard just now",
         "answerKept": "{label} kept \u00b7 it's given once its session is heard again",
         "answerNotKept": "your answer wasn't kept \u00b7 try again in a moment",
+        "ownWordsKept": "your answer \u00b7 kept until its session is heard again",
         "answerLost": "answered {clock} \u00b7 lost before its session got it \u00b7 answer again",
         "answerLostWhole": "given {clock} \u00b7 lost when the agents daemon stopped, before its session got it \u00b7 answer again",
         "followsUnsaid": "it doesn't say what follows",
