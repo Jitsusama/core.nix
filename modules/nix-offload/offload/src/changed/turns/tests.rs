@@ -98,7 +98,7 @@ fn runs_here_go_four_at_a_time_beside_whatever_goes_to_builders() {
     let fifth = here(turns.path(), None);
     assert!(
         matches!(&fifth, Here::Away(why) if why.contains(
-            "already runs 4 changed-checks runs of its own, so this one isn't run here"
+            "4 turns for changed-checks runs of its own are all taken, so this one isn't run here"
         )),
         "a fifth run here wasn't told the machine is full: {fifth:?}"
     );
@@ -168,7 +168,7 @@ fn four_here_once_given_back(turns: &Path) -> Vec<Here> {
             continue;
         }
         assert!(
-            matches!(&turn, Here::Away(why) if why.contains("already runs")),
+            matches!(&turn, Here::Away(why) if why.contains("are all taken")),
             "a run here among four held no turn: {held:?}, then {turn:?}"
         );
         assert!(
@@ -195,7 +195,7 @@ fn a_turn_let_go_stays_taken_while_a_copy_of_its_file_is_open() {
     drop(files);
     let full: Vec<_> = (0..EACH).map(|_| here(turns.path(), None)).collect();
     assert!(
-        matches!(full.last(), Some(Here::Away(why)) if why.contains("already runs")),
+        matches!(full.last(), Some(Here::Away(why)) if why.contains("are all taken")),
         "a fourth run had a turn whose file's copy was still open: {full:?}"
     );
     drop(full);
@@ -571,22 +571,10 @@ fn a_run_that_may_move_is_told_a_full_builder_is_full() {
     );
 }
 
-/// Whether `ask` is so within 5 s, as that a turn was had: a child
-/// another test forks holds copies of the turns' files, and their
-/// locks, until it execs, so one given back may stay taken for that
-/// instant.
+/// Whether `ask` is so soon, as that a turn was had, by the one wait
+/// the unit tests share for a lock let go.
 fn given_back(ask: impl Fn() -> bool) -> bool {
-    let until = std::time::Instant::now() + Duration::from_secs(5);
-    loop {
-        if ask() {
-            return true;
-        }
-        if std::time::Instant::now() > until {
-            return false;
-        }
-        // Long enough for a forked child to reach its exec.
-        thread::sleep(Duration::from_millis(50));
-    }
+    crate::testing::soon(ask)
 }
 
 #[test]

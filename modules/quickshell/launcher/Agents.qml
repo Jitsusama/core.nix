@@ -2306,9 +2306,9 @@ Provider {
     }
 
     // Start New Work (Joel, 16 November: starting new work was too hard to
-    // do at all): From a Link, On a Quest, then one row for each
-    // repository the open quests work in, each asking for a link or a few
-    // words and asking the agents daemon to sprout them (Sprouting.js), a
+    // do at all): From a Link, With No Repository, On a Quest, then one row
+    // for each repository the open quests work in, each asking for a link or
+    // a few words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him
     // once it's up (openSprouted). Folded, found by its name.
     // Its rows are made only when it's stepped into (inside), so it costs
@@ -2320,7 +2320,12 @@ Provider {
         const inside = () => {
             provider.askPlaces();
             const named = Words.name("verb:agents:start-new-work:in");
-            return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link"))]
+            // A few words alone, which name no place, begin in a folder of their own
+            // that the node makes (mycelium's sprout.rs), so nothing asks him where
+            // (Joel, 10 December: "it is possible that I will sometimes need to sprout
+            // something with no repo associated with it").
+            return [newWorkAct("link", "", Words.name("verb:agents:start-new-work:link")),
+                newWorkAct("words", "", Words.name("verb:agents:start-new-work:words"))]
                 .concat(provider.start !== null ? [provider.start] : [],
                     provider.cloudOffers.length > 0 ? [inTheCloud()] : [])
                 .concat(Wheres.acts(provider.startKept, startWheres(),
@@ -2378,7 +2383,7 @@ Provider {
     readonly property var startKept: ({ rows: new Map(), parts: [] })
     readonly property var cloudKept: ({ rows: new Map(), parts: [] })
 
-    // One of Start New Work's acts: `id` link, in or cloud, at `folder` where
+    // One of Start New Work's acts: `id` link, words, in or cloud, at `folder` where
     // one is given, as `name`, sprouting in `start`, the folder unless said,
     // and `on` where it starts elsewhere: "cloud", or a machine by its name
     // (Cloud.ask). In the Cloud's acts start in the cloud, each at a place's
@@ -2584,6 +2589,7 @@ Provider {
                 sproutPressed = Openings.pressedAt(sproutPressed, key, pressed);
             sproutSays(key, words.busy, "pending");
             sproutReaches({ started: false, why: words.busy });
+            sproutEnded(pressed, { why: words.busy });
             return;
         }
         // A walk's Return, refused above, stamps nothing, so no walk from
@@ -2622,6 +2628,7 @@ Provider {
                 : Cloud.refused(folder, elsewhere, offered, words);
             sproutSays(key, why);
             sproutReaches({ started: false, why: why });
+            sproutEnded(pressed, { why: why });
             return;
         }
         sprouting = key;
@@ -2799,6 +2806,7 @@ Provider {
     function lateEnded(how, act) {
         const reach = Sprouting.reach(how, sproutWords());
         sproutJournal(`late, ${reach.journal}`);
+        sproutEnded(act.asked, Openings.endOf(how, false));
         if (how.unanswered === true)
             return;
         if (Openings.saysOnAct(sproutPressed, act.key, act.asked))
@@ -2845,6 +2853,8 @@ Provider {
     // may start from here. One started opens once its session is up.
     function sprouted(how) {
         const key = sprouting;
+        // Ended by this shell's own patience, its answer may yet end it late (lateEnded).
+        const mayYet = Object.keys(sproutUnanswered).includes(sproutToken);
         sprouting = "";
         sproutPatience.stop();
         // Ended here, by its answer or by the patience running out, so the
@@ -2859,6 +2869,7 @@ Provider {
         sproutSays(key, text, how.started ? how.held !== "" ? "running" : "done" : "failed");
         // Told Joel before the daemon is told it's told, so it's kept until he is.
         sproutReaches(how, where ? text : null);
+        sproutEnded(sproutGiven.at, Openings.endOf(how, where || mayYet));
         sproutsKept(rowsKind?.held ?? {});
         Report.say(how.started ? `sprouted new work on ${how.machine}`
             : `couldn't sprout new work: ${how.why}`);
@@ -3097,14 +3108,14 @@ Provider {
     // Each that's up opens and goes, but takes the keys only while Joel
     // still waits on its act in the launcher (Sprouting.waitsOn): once he's
     // at something else, what he types could land in an agent's prompt, so
-    // he's told it's up, by its name, and Go To in Agents opens it. One not
-    // up within the minute is said to be still coming up, and told again as
-    // it comes up, however late, or once it's watched no more
-    // (Sprouting.settled): Joel's at 14:30 on 25 November came up five and a
-    // half minutes after his Return on a loaded machine, and was said
-    // unopened at the minute and never again. What a pass says goes to the
-    // foot for the starts Joel still waits on, and as a notice for the rest
-    // (Openings.toldWhere).
+    // he's told it's up, by its address and its name, as a notice whose Go To
+    // opens it (openOne). One not up within the minute is said to be still
+    // coming up, and told again as it comes up, however late, or once it's
+    // watched no more (Sprouting.settled): Joel's at 14:30 on 25 November came
+    // up five and a half minutes after his Return on a loaded machine, and was
+    // said unopened at the minute and never again. What a pass says of one
+    // still coming up or lost goes to the foot for the starts Joel still waits
+    // on, and as a notice for the rest (Openings.toldWhere).
     function openSprouted() {
         const stood = Sprouting.settled(openings, one => sessionOf(one), Date.now(),
             openingPatience);
@@ -3117,6 +3128,8 @@ Provider {
             `new work held ${one.held} on ${one.machine} is still coming up`));
         stood.gone.forEach(one => {
             sproutJournal(`new work held ${one.held} on ${one.machine} wasn't up in time`);
+            sproutEnded(one.asked,
+                { machine: one.machine, minutes: openingPatience.watch / 60000 });
             // "Lost" answers its "still coming up", as an up word does.
             takeBack(one);
             // Lost, it no longer counts as made, so the same words again start
@@ -3126,11 +3139,7 @@ Provider {
         const told = late.concat(stood.gone.map(one => ({ one, text: said(one, "lost") })));
         told.slice(late.length).forEach(lost => sproutStood(lost.one.key,
             { started: false, why: lost.text, held: lost.one.held }));
-        stood.up.forEach(one => {
-            const text = openOne(one);
-            if (text !== "")
-                told.push({ one, text });
-        });
+        stood.up.forEach(one => openOne(one));
         const where = Openings.toldWhere(told,
             one => Sprouting.waitsOn(launcher, one.key, one.keys, one.letters));
         if (where.foot.length > 0)
@@ -3138,15 +3147,19 @@ Provider {
         if (where.notice.length > 0)
             sproutNoticed(where.notice);
     }
+    // One listed before it has an address isn't up yet to be said by it or gone to.
     function sessionOf(one) {
-        return Sprouting.sproutedOf(Sessions.running, one.held, one.machine);
+        const found = Sprouting.sproutedOf(Sessions.running, one.held, one.machine);
+        return found !== null && String(found.address ?? "") !== "" ? found : null;
     }
     // Says `word` of `one` on its act, unless the act was pressed again
-    // since (Openings.saysOnAct), and gives the words for the foot, its
-    // session named where it's up (footName).
+    // since (Openings.saysOnAct), and gives the words for the foot or a
+    // notice, its session named by its address and what it's for where it's
+    // up (footName).
     function said(one, word) {
         const text = Openings.filled(sproutWords(), word, { machine: one.machine,
-            title: one.session ? footName(one.session) : "",
+            cell: one.session
+                ? Openings.cellSaid(one.session.address, footName(one.session)) : "",
             minutes: String(openingPatience.watch / 60000) });
         // Still coming up, or opening, it's still pending; up, it's done;
         // lost, it failed.
@@ -3156,8 +3169,11 @@ Provider {
             sproutSays(one.key, text, mark);
         return text;
     }
-    // Opens `one`'s session if Joel still waits on its act, giving "", or
-    // gives what the foot says of it left for Go To.
+    // Opens `one`'s session if Joel still waits on its act. One he has left is
+    // told by its address and what it's for, on its act and as a notice whose Go
+    // To opens it (upNoticed): one press wherever he is, where the foot's words
+    // went at his next key and sent him to find it in Agents. The journal says
+    // which of the two ended the start, and how long after his Return.
     function openOne(one) {
         const launcher = provider.launcher ?? null;
         const late = one.late === true ? " late" : "";
@@ -3169,15 +3185,63 @@ Provider {
         sproutStood(one.key, { started: true, up: true, address: one.session.address,
             machine: one.machine, held: one.held });
         const waits = Sprouting.waitsOn(launcher, one.key, one.keys, one.letters);
+        const ended = how => sproutEnded(one.asked,
+            { address: one.session.address, machine: one.machine, how: how });
         if (!Openings.takesKeys(waits, sproutPressed, one)) {
             sproutJournal(`new work held ${one.held} is up${late}; left for Go To`);
-            return said(one, Openings.upWord(one));
+            upNoticed(one.session.address, said(one, Openings.upWord(one)));
+            ended(Openings.SAID);
+            return;
         }
         said(one, "opening");
         launcher.open = false;
         Sessions.goTo(one.session);
         sproutJournal(`opening new work held ${one.held}${late}`);
-        return "";
+        ended(Openings.OPENED);
+    }
+    // Journals a start's end, Return at `asked`, where `end` is one this shell can count
+    // (Openings.endLine): once a start, however it ends.
+    function sproutEnded(asked, end) {
+        const line = Openings.endLine(asked, Date.now(), end);
+        if (line !== null)
+            sproutJournal(line);
+    }
+    // Tells Joel a start is up as a notice that Go To is what opening does: a click
+    // on its card, or Return on it among the notices, goes to its cell. `body` says
+    // its address and what it's for. notify-send prints the act he takes, and waits
+    // until the notice goes, so each has a process of its own.
+    function upNoticed(address, body) {
+        upNotice.createObject(provider, { address: address, body: body });
+    }
+    // Goes to the session at `address` as the launcher goes to any cell asked from
+    // outside (Launcher.qml's goToCell): the notice may be taken long after it was
+    // told, so one parked since is woken, and one ended opens Agents saying so.
+    function goToStarted(address) {
+        const went = provider.launcher?.goToCell(address) ?? { done: false, said: "no launcher" };
+        if (!went.done)
+            sproutJournal(`new work ${address} wasn't gone to: ${went.said}`);
+    }
+    Component {
+        id: upNotice
+
+        Process {
+            id: upTelling
+
+            property string address: ""
+            property string body: ""
+
+            running: address !== ""
+            command: address === "" ? [] : ["notify-send", "--app-name=Agents",
+                `--action=default=${Words.name("verb:agent:switch")}`, "--",
+                Words.name("agents:start-new-work"), Sprouting.noticeBody([body])]
+            stdout: SplitParser {
+                onRead: line => {
+                    if (line.trim() === "default")
+                        provider.goToStarted(upTelling.address);
+                }
+            }
+            onExited: upTelling.destroy()
+        }
     }
     // Takes back what the foot said of `one` late (Openings.takenBack),
     // clearing the foot where nothing is left of it.

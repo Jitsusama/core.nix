@@ -174,7 +174,9 @@ The tests of what a machine says of itself past those in
   that steps back has changed. One that says the word no more is
   judged no longer and is met still: said again unchanged it is
   silent three minutes from its first sight, and said again changed
-  it is heard. One whose record left the store is met still where
+  it is heard. Two looks without the word leave it met as one
+  does, and a second short of the three minutes it is unknown
+  still. One whose record left the store is met still where
   it is back inside three minutes, and forgotten and met anew past
   that, the three minutes run from the last look that held its
   record, whatever it said then. Two that don't hear each other
