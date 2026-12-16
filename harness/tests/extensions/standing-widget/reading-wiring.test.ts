@@ -4,7 +4,8 @@
  * where a count moved since the one before, kept as a line of the
  * machine's record and as an entry of the session's log, and written
  * to the record again where a session starts on a machine that holds
- * no line of its last.
+ * no line of its last. What its quest spent is said with it where the
+ * ledger's keeper answers in time, and left out where it doesn't.
  */
 
 import {
@@ -29,6 +30,10 @@ import {
 	OWN_ON_MESH_ASK,
 } from "../../../lib/internal/session/own-on-mesh.ts";
 import {
+	isQuestSpentAsk,
+	QUEST_SPENT_ASK,
+} from "../../../lib/internal/session/quest-spent.ts";
+import {
 	keepReading,
 	type ReadingLine,
 } from "../../../lib/mesh/own-reading.ts";
@@ -50,9 +55,25 @@ let base: string;
 let places: ReadingPlaces;
 /** What the mesh answers of the session, or nothing where no mesh is loaded. */
 let mesh: { cell: string; unanswered: string[]; waits: number } | undefined;
+/** What the ledger's keeper answers of a quest's spend, or nothing where none is loaded. */
+let ledger: ((quest: string, since: number) => Promise<unknown>) | undefined;
+
+/** A bus on which the mesh and the ledger's keeper answer as the case set them. */
+function answered(channel: string, data: unknown): void {
+	if (channel === QUEST_SPENT_ASK && isQuestSpentAsk(data) && ledger) {
+		data.spent = ledger(data.quest, data.since);
+	}
+	if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
+	if (mesh === undefined || data.session !== SESSION) return;
+	data.cell = mesh.cell;
+	data.unanswered = [...mesh.unanswered];
+	data.waits = mesh.waits;
+}
+
 beforeEach(() => {
 	base = mkdtempSync(join(tmpdir(), "reading-wiring-"));
 	mesh = { cell: "HRDLLP", unanswered: [], waits: 0 };
+	ledger = undefined;
 	places = {
 		readings: join(base, "readings"),
 		ownChanges: join(base, "own-changes"),
@@ -116,16 +137,7 @@ function loaded(start: unknown[] = []) {
 		  }
 		| undefined;
 	const pi = {
-		events: {
-			emit: (channel: string, data: unknown) => {
-				if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
-				if (mesh === undefined || data.session !== SESSION) return;
-				data.cell = mesh.cell;
-				data.unanswered = [...mesh.unanswered];
-				data.waits = mesh.waits;
-			},
-			on: () => () => {},
-		},
+		events: { emit: answered, on: () => () => {} },
 		on: (event: string, handler: Handler) => handlers.set(event, handler),
 		registerTool: (registered: typeof tool & { name?: string }) => {
 			if (registered.name === "standing") tool = registered;
@@ -215,9 +227,56 @@ describe("a session's own reading, at a landing", () => {
 			merged_only: 0,
 			mission: "unstated",
 			unanswered: 1,
+			spent_7d: null,
 		};
 		expect(recorded()).toEqual([line]);
 		expect(session.kept()).toEqual([line]);
+	});
+
+	it("says under its landings what the quest spent in the seven days before, and keeps it in its line", async () => {
+		const asked: unknown[] = [];
+		ledger = async (quest, since) => {
+			asked.push([quest, since]);
+			return { here: 10.34, said: 2 };
+		};
+		const session = loaded();
+
+		const { reading } = await session.call({ landed: "The fix merged" });
+
+		expect(reading?.split("\n").slice(2, 4)).toEqual([
+			"Landings this quest's record holds: 0.",
+			"Spent on this quest in seven days: $12.34 (of it $2.00 said from other machines).",
+		]);
+		expect(asked).toEqual([[QUEST, NOON - 7 * DAY]]);
+		expect(recorded().map((line) => line.spent_7d)).toEqual([12.34]);
+	});
+
+	it("asks nothing of the ledger where no count moved, and never for a session on no quest", async () => {
+		let asks = 0;
+		ledger = async () => {
+			asks += 1;
+			return { here: 1, said: 0 };
+		};
+		const session = loaded();
+		await session.call({ landed: "The fix merged" });
+		await session.call({ landed: "The fix merged, and its test" });
+		places = { ...places, questOf: async () => undefined };
+		const { reading } = await loaded().call({ landed: "The fix merged" });
+
+		expect(asks).toBe(1);
+		expect(reading).not.toContain("Spent");
+	});
+
+	it("is not said again for what the quest spent alone, which moves with every turn", async () => {
+		let dollars = 1;
+		ledger = async () => ({ here: dollars, said: 0 });
+		const session = loaded();
+		await session.call({ landed: "The fix merged" });
+		dollars = 9;
+
+		const { reading } = await session.call({ landed: "The fix merged again" });
+
+		expect([reading, recorded().length]).toEqual([undefined, 1]);
 	});
 
 	it.each([
@@ -365,14 +424,7 @@ describe("a session's own reading, at a landing", () => {
 
 describe("a reading that is slow to count", () => {
 	/** A bus on which the mesh answers what it holds of the session. */
-	const answering = {
-		emit: (channel: string, data: unknown) => {
-			if (channel !== OWN_ON_MESH_ASK || !isOwnOnMeshAsk(data)) return;
-			data.cell = "HRDLLP";
-			data.unanswered = [];
-			data.waits = 0;
-		},
-	};
+	const answering = { emit: answered };
 
 	/** Every step waiting its turn has had it. */
 	const settled = () => new Promise((resolve) => setImmediate(resolve));
@@ -391,6 +443,23 @@ describe("a reading that is slow to count", () => {
 			true,
 			[read?.line],
 		]);
+	});
+
+	it("is said without what the quest spent where the ledger is slow to answer, and its line keeps none", async () => {
+		ledger = () => new Promise(() => {});
+
+		const read = await readingAtLanding(
+			places,
+			answering,
+			SESSION,
+			undefined,
+			NOON,
+			200,
+		);
+
+		expect(read?.said.startsWith(HEADER), "it is said").toBe(true);
+		expect(read?.said).not.toContain("Spent");
+		expect(recorded().map((line) => line.spent_7d)).toEqual([null]);
 	});
 
 	it("is not waited on past its time, and is neither said nor kept once it is counted after", async () => {

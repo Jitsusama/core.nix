@@ -65,10 +65,10 @@ left Landed naming the change before.
   things the quest holds open as the seal counts them (its plan's
   unchecked items, the quests under it still live, its open changes
   and what it has waiting on the person), how many of its own changes
-  that record says are on trunk since its mission was stated, the
-  mission, and the questions put to the session and unanswered
-  (`lib/mesh/own-record.ts` counts them, `lib/mesh/own-reading.ts`
-  words them).
+  that record says are on trunk since its mission was stated, what
+  the quest spent in seven days, the mission, and the questions put
+  to the session and unanswered (`lib/mesh/own-record.ts` counts
+  them, `lib/mesh/own-reading.ts` words them).
   - It is a mirror: no sentence asks, advises or names a way out, no
     model writes it and no word the session read goes in it. Nothing
     acts on it.
@@ -81,6 +81,14 @@ left Landed naming the change before.
     written, or where it isn't counted within two seconds: the call
     is answered all the same, and what is counted after that is
     neither said nor kept.
+  - What the quest spent is asked of whoever keeps the machine's
+    ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
+    once a count has moved, and waited on for at most four tenths of
+    those two seconds. It is the ledger as its last pass left it, so
+    it trails the newest turns. Where no ledger answers in time the
+    sentence is left out and the line keeps no amount: no spend is
+    never said for spend not known. What was spent is no count the
+    saying is compared by, since it moves with every turn.
   - Each saying is one line of this machine's record of readings, a
     file a UTC day under the state folder's `readings/`, which a
     measure reads, and one `own-reading` entry of the session's log,
