@@ -3,7 +3,7 @@
 //! each link's end, so a reading that costs the kernel a folder's
 //! listing and a file of each entry is made once for all of them.
 
-use std::sync::Mutex;
+use std::sync::{Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 /// One reading, kept for a span from the instant it was asked at.
@@ -34,8 +34,15 @@ impl<Read: Clone> KeptFor<Read> {
         now: Instant,
         read: impl FnOnce() -> Option<Read>,
     ) -> Option<Read> {
-        let _ = (now, read, self.span, &self.kept);
-        todo!("a reading kept for its span: its cases come first")
+        let mut kept = self.kept.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((at, held)) = kept.as_ref()
+            && now.saturating_duration_since(*at) < self.span
+        {
+            return Some(held.clone());
+        }
+        let found = read();
+        *kept = found.clone().map(|found| (now, found));
+        found
     }
 }
 

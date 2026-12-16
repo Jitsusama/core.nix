@@ -1985,7 +1985,12 @@ one that names no `kind` or no `driver` in text, is read as
 `null`), and `power`: `on_battery`, true only with a
 battery of its own and nothing plugged in, and `charge`, its own
 batteries' mean in percent, `null` for a machine with none. A fact that
-can't be read is `null`, never a guess. Its `booted` is when it booted
+can't be read is `null`, never a guess. On Linux a node reads its
+`accelerators` once in ten minutes and its power supplies once in
+half a minute, and says what it read last to each measure made
+between, so `accelerators` may be ten minutes old and `power` half
+a minute; supplies that couldn't be listed are read again at the
+next measure. Its `booted` is when it booted
 and what its network has carried since, as its kernel says them: `at`,
 the second it booted, and `received` and `sent`, the bytes that came
 and went since over each interface a default route of its leaves by,

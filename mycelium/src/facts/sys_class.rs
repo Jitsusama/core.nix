@@ -43,8 +43,7 @@ fn supplies_by(
     folder: &Path,
     now: Instant,
 ) -> Option<Vec<linux::Supply>> {
-    let _ = (kept, folder, now);
-    todo!("the supplies kept for their span: their cases come first")
+    kept.or_read(now, || listed(folder))
 }
 
 /// [`accelerators`], the graphics processors listed under `drm` and
@@ -56,8 +55,13 @@ fn accelerators_by(
     accel: &Path,
     now: Instant,
 ) -> Vec<Accelerator> {
-    let _ = (kept, drm, accel, now);
-    todo!("the drivers kept for their span: their cases come first")
+    let read = || {
+        let found = drivers(drm, "card", AcceleratorKind::Gpu)
+            .chain(drivers(accel, "accel", AcceleratorKind::Npu))
+            .collect();
+        Some(found)
+    };
+    kept.or_read(now, read).unwrap_or_default()
 }
 
 /// Each power supply the kernel lists under `folder` now, or none
