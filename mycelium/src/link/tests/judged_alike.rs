@@ -214,9 +214,17 @@ const PROVED_BESIDE: Far = Far {
     ..SIBLING
 };
 
-/// Lays in `dir`'s folder of holds the one skiff's node started for
-/// lane-0's arrival, as carried from `from`.
-fn holds_an_arrival_from(dir: &std::path::Path, from: &str) {
+/// A time `ms` from now, as a hold says when it started.
+fn started(ms: i64) -> String {
+    let at = jiff::Timestamp::now().as_millisecond() + ms;
+    jiff::Timestamp::from_millisecond(at)
+        .expect("a time")
+        .to_string()
+}
+
+/// Lays in `dir`'s folder of holds the one skiff's node started
+/// `since` for lane-0's arrival, as carried from `from`.
+fn holds_an_arrival_from(dir: &std::path::Path, from: &str, since: &str) {
     let held = dir.join("held");
     std::fs::create_dir_all(&held).expect("the held folder");
     let laid = json!({
@@ -225,7 +233,7 @@ fn holds_an_arrival_from(dir: &std::path::Path, from: &str) {
         "folder": dir,
         "holder": std::process::id(),
         "pid": 4242,
-        "since": "2026-12-07T12:00:00Z",
+        "since": since,
     });
     std::fs::write(held.join("a221fed0.json"), laid.to_string()).expect("the hold is kept");
     std::fs::write(held.join("a221fed0.sock"), "").expect("its socket stands");
@@ -234,19 +242,32 @@ fn holds_an_arrival_from(dir: &std::path::Path, from: &str) {
 /// Whether skiff, a worker, keeps a word `far` says signed
 /// [`CARRIED_AS`], which lane-0 here goes by: an answer where
 /// `answers`, and lane-0 held as an arrival from `arrived_from`,
-/// where a hold says one. Skiff has taken a later word of wren's own
-/// session by then, so it has judged this one.
+/// where a hold says one, started a minute after the word was
+/// signed. Skiff has taken a later word of wren's own session by
+/// then, so it has judged this one.
 async fn keeps_a_word_signed_as_lane_0(
     far: Far,
     arrived_from: Option<&str>,
+    answers: bool,
+) -> bool {
+    let arrived = arrived_from.map(|from| (from, started(60_000)));
+    keeps_a_word_of_lane_0_held(far, arrived, answers).await
+}
+
+/// As [`keeps_a_word_signed_as_lane_0`], with lane-0 held as
+/// `arrived` says: the machine it arrived from and when the hold of
+/// its arrival started.
+async fn keeps_a_word_of_lane_0_held(
+    far: Far,
+    arrived: Option<(&str, String)>,
     answers: bool,
 ) -> bool {
     let dir = tempfile::tempdir().expect("a temporary folder");
     let skiff = Memory::default();
     let lane = json!({"session": "lane-0", "addresses": [CARRIED_AS]});
     skiff.start_here("lane-0", lane, true);
-    if let Some(from) = arrived_from {
-        holds_an_arrival_from(dir.path(), from);
+    if let Some((from, since)) = &arrived {
+        holds_an_arrival_from(dir.path(), from, since);
     }
     let (_end, _lines, mut writing) = skiff_linking(&skiff, (dir.path(), true), far).await;
     let (word, after) = (recent(0, CARRIED_AS, 0), recent(0, "wren-1", 1));
@@ -303,6 +324,21 @@ async fn an_answer_of_a_session_carried_here_is_taken_from_the_worker_it_left() 
         keeps_a_word_signed_as_lane_0(PROVED_BESIDE, Some("wren"), true).await,
         "wren's answer signed as lane-0 was refused, where skiff's own hold says lane-0 \
          arrived from wren, the link proved wren and the word answers something"
+    );
+}
+
+// A session carried here gave on the worker it left only what it
+// said before this node started the hold of its arrival. A word
+// that worker signs with its name and stamps later is one the
+// session never gave there: any session on that worker could lay
+// it, for as long as the hold runs.
+#[tokio::test]
+async fn an_answer_stamped_after_its_sayer_arrived_here_is_no_word_of_the_worker_it_left() {
+    let arrived = Some(("wren", started(-60_000)));
+    assert!(
+        !keeps_a_word_of_lane_0_held(PROVED_BESIDE, arrived, true).await,
+        "wren's answer signed as lane-0 was kept, where its id says it was sent a minute \
+         after skiff's node started the hold of lane-0's arrival from wren"
     );
 }
 
