@@ -142,7 +142,8 @@ fn no_start_begins_inside_ten_minutes_of_one_that_ended_well() {
     let began = Instant::now();
     assert!(started.settled(began), "none ended yet");
     started.at(began);
-    assert!(!started.settled(began + SETTLES_WITHIN - Duration::from_secs(1)));
+    let short = began + SETTLES_WITHIN - Duration::from_secs(1);
+    assert!(!started.settled(short), "a second short of ten minutes");
     assert!(started.settled(began + SETTLES_WITHIN), "ten minutes on");
     let mut starting = Starting::default();
     assert_eq!(starting.read(&Ok(Vec::new())), None);
