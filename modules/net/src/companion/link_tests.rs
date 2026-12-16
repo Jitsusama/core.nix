@@ -8,17 +8,11 @@ use std::io::Cursor;
 use ring::rand::SystemRandom;
 
 use super::*;
+use crate::companion::hex;
 use crate::homekit::pairing::tests::{Accessory, controller};
 use crate::homekit::pairing::{self, Missed};
 
 const SOON: Duration = Duration::from_secs(5);
-
-fn hex(text: &str) -> Vec<u8> {
-    (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hex"))
-        .collect()
-}
 
 /// A stand-in Apple TV: each frame written to it is read whole, its kind
 /// kept, and its pairing step handed to `behind`, whose answer comes back

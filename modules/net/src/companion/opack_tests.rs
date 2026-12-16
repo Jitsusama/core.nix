@@ -1,11 +1,5 @@
 use super::*;
-
-fn hex(text: &str) -> Vec<u8> {
-    (0..text.len())
-        .step_by(2)
-        .map(|at| u8::from_str_radix(&text[at..at + 2], 16).expect("hex"))
-        .collect()
-}
+use crate::companion::hex;
 
 fn text(said: &str) -> Opack {
     Opack::Text(said.to_owned())

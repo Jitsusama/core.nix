@@ -146,7 +146,7 @@ fn read() -> Help {
 fn pair() -> Help {
     Help::new(
         "pair",
-        "pair a HomeKit accessory that's in no Apple home, or an Apple TV, with this machine",
+        "pair an Apple TV, or a HomeKit accessory in no Apple home, here",
     )
     .argument(
         "[code]",
