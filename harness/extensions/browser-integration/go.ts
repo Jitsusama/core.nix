@@ -441,7 +441,7 @@ export async function runGo(
 			lent.tokenFor(url, signal),
 		);
 		if (failure) {
-			return refusal(name, kind, lent.said(arrivalFailed(failure)));
+			return refusal(name, kind, await lent.said(arrivalFailed(failure)));
 		}
 		// An error page looks like a page. Saying the status up
 		// front is the difference between checking the site and
@@ -455,7 +455,7 @@ export async function runGo(
 		return answer(
 			name,
 			kind,
-			lent.said(`${arrival}${await pageView(ctx, session)}`),
+			await lent.said(`${arrival}${await pageView(ctx, session)}`),
 		);
 	});
 }

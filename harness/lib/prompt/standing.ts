@@ -24,6 +24,12 @@
  * after every compaction once accounted for 1,206 of 1,406 quest
  * messages over two months, all identical to the one before.
  *
+ * A caller words a change with the frozen text in hand, since that
+ * text is in the system prompt for good: a long context says what
+ * differs from it, and what it says reads whole whatever a compaction
+ * took. A caller whose source can't be read at a turn says it doesn't
+ * know, and what the model was told stands until it does.
+ *
  * The frozen text is a prompt section of its own, not text returned as
  * the whole system prompt. pi treats a returned prompt as forced: every
  * request then opens with that text and the tools as they are now, so
@@ -63,8 +69,12 @@ export interface StandingContextWording {
 	readonly customType: string;
 	/** What is appended to the system prompt for the frozen text. */
 	inPrompt(text: string): string;
-	/** What a change message says, given the state now (null: none). */
-	changed(text: string | null): string;
+	/**
+	 * What a change message says, given the state now (null: none) and
+	 * the text frozen into the system prompt (null or left out: none
+	 * was).
+	 */
+	changed(text: string | null, frozen?: string | null): string;
 }
 
 /** One turn's contribution: the section, any message, the new ledger. */
@@ -77,25 +87,30 @@ export interface StandingContextTurn {
 
 /**
  * The section and any message for this turn, given what the model has
- * been told and the context as it stands.
+ * been told and the context as it stands. A context that isn't known
+ * now (`undefined`) stands as it was last told: nothing is said of it,
+ * and one not yet frozen freezes on nothing, so it is said as a
+ * message once it is known.
  */
 export function standingContextTurn(
 	wording: StandingContextWording,
 	ledger: StandingContextLedger,
-	current: string | null,
+	current: string | null | undefined,
 ): StandingContextTurn {
-	const frozen = ledger.frozen === undefined ? current : ledger.frozen;
+	const frozen =
+		ledger.frozen === undefined ? (current ?? null) : ledger.frozen;
 	const delivered = ledger.delivered === undefined ? frozen : ledger.delivered;
+	const now = current === undefined ? delivered : current;
 	const section = frozen === null ? undefined : wording.inPrompt(frozen).trim();
-	const next = { frozen, delivered: current };
+	const next = { frozen, delivered: now };
 	const said = section === undefined ? {} : { section };
-	if (current === delivered) return { ...said, ledger: next };
+	if (now === delivered) return { ...said, ledger: next };
 	return {
 		...said,
 		ledger: next,
 		message: {
 			customType: wording.customType,
-			content: wording.changed(current),
+			content: wording.changed(now, frozen),
 			display: false,
 		},
 	};
@@ -171,14 +186,15 @@ function unsaid(
  * contribute to every prompt, and reset what was said at compaction.
  * `current` is handed the context of the run that is starting, for a
  * state kept for each conversation: a host begins runs for many in
- * one process. It listens for summaries until its runtime shuts down,
+ * one process; it answers `undefined` where it can't tell the state
+ * now. It listens for summaries until its runtime shuts down,
  * since pi's bus outlives a reload and a copy left on it would tell
  * every later summary the state it last said.
  */
 export function registerStandingContext(
 	pi: ExtensionAPI,
 	wording: StandingContextWording,
-	current: (ctx: ExtensionContext) => string | null,
+	current: (ctx: ExtensionContext) => string | null | undefined,
 ): void {
 	const entry = `${wording.customType}-ledger`;
 	let ledger: StandingContextLedger = {};
@@ -214,7 +230,9 @@ export function registerStandingContext(
 		if (ledger.delivered === undefined || ledger.delivered === ledger.frozen) {
 			return;
 		}
-		data.appendix.push(`\n\n${wording.changed(ledger.delivered)}`);
+		data.appendix.push(
+			`\n\n${wording.changed(ledger.delivered, ledger.frozen)}`,
+		);
 		recordContribution(data, wording.customType, { said: ledger.delivered });
 	});
 	pi.on("session_shutdown", () => {

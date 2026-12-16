@@ -44,6 +44,10 @@ export const WORK_NAMES = {
 		in: "state",
 		what: "The notes of branches kept for sessions whose tree a sweep took (sweep-kept-branches.ts).",
 	},
+	"sweep-untold": {
+		in: "state",
+		what: "What a sweep took and couldn't tell its holders of, kept for the next sweep to say (extensions/work-integration/sweep-untold.ts).",
+	},
 	".writing": {
 		in: "state",
 		what: "Where a file written whole is staged before it is renamed in (lib/internal/write-whole.ts).",
@@ -55,3 +59,10 @@ export const WORK_NAMES = {
 } as const satisfies Readonly<
 	Record<string, { readonly in: "state" | "tree"; readonly what: string }>
 >;
+
+/** A name of {@link WORK_NAMES} written in the work state folder. */
+export type WorkStateName = {
+	[Name in keyof typeof WORK_NAMES]: (typeof WORK_NAMES)[Name]["in"] extends "state"
+		? Name
+		: never;
+}[keyof typeof WORK_NAMES];
