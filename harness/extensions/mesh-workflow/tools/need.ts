@@ -36,7 +36,10 @@
  * cells, and the person found the hub and its spokes still standing.
  * So it names none, wherever the asker sits, and looks for none: the
  * find for a hub asked the node for a second listing on every lost
- * need.
+ * need. A need said with an about that is lost is answered from the
+ * quests' records too (tools/recall.ts): where one holds it, the
+ * refusal names the record, the cells on its quest now and what its
+ * ended cells left, so who held it is heard with the refusal.
  *
  * A need finds who works on something and grants nothing, since a cell
  * is found by what it says it works on, its title, repository and
@@ -62,6 +65,7 @@ import {
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import { type StartSaid, startSaid } from "./need-start.ts";
+import { recallForNeed } from "./recall.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
 /**
@@ -153,18 +157,26 @@ export async function needRead(
 	const fromText = params.about === undefined;
 	const written = params.about ?? params.text;
 	const words = wordsOf(written);
-	const [asker, ...selves] = at.peer.addresses;
 	if (words.length === 0) {
 		return refused(
 			"a need goes to whichever cell works on what it is about, and nothing in it says what that is. Say it in about, in a few words of the work.",
 		);
 	}
+	const [asker, ...selves] = at.peer.addresses;
 	if (asker === undefined || !at.need) {
 		return refused(
 			"this peer has no address to ask a need from yet. Name the peers it is for by address.",
 		);
 	}
 	const standing = await peers(at);
+	// A text's words may hold a token, and a recall keeps its words, so
+	// only a need said with an about is looked for in the records. What
+	// they hold is said last, after the refusal's own word of whom to
+	// name or ask, which other cells' notes must never stand before.
+	const recorded = () =>
+		fromText
+			? Promise.resolve("")
+			: recallForNeed(at, words, standing.present, now);
 	// A peer that stopped this one is not written to, so it can't take
 	// a need from it either; it is there, so it is live and may be found
 	// through, since the need goes to its fit alone, and it is never said
@@ -194,10 +206,13 @@ export async function needRead(
 		});
 		return startSaid(came, asker, now);
 	};
-	const held = (why: string, cell: StartSaid): NeedRead => ({
-		refused: answer(`Not sent to a live cell: ${why}${cell.said}`, {
-			sent: false,
-		} satisfies SendDetails),
+	// A cell begun for a need takes time to stand and answer, and the
+	// records may hold the answer now, so they are said here too.
+	const held = async (why: string, cell: StartSaid): Promise<NeedRead> => ({
+		refused: answer(
+			`Not sent to a live cell: ${why}${cell.said}${await recorded()}`,
+			{ sent: false } satisfies SendDetails,
+		),
 	});
 	const found = await at.need(
 		{
@@ -247,7 +262,7 @@ export async function needRead(
 			return held("no word of its about is one any cell works on.", cell);
 		}
 		return refused(
-			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
+			`no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place.${cell?.said ?? ""} Say it in other words of the work, or name the peers it is for by address. ${FIND_WHO_OWNS_IT}${await recorded()}`,
 		);
 	}
 	const ended = endedText(found);
@@ -284,7 +299,7 @@ export async function needRead(
 		);
 	if (found.fit === null && found.fellShort !== undefined) {
 		return refused(
-			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${FIND_WHO_OWNS_IT}`,
+			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${FIND_WHO_OWNS_IT}${await recorded()}`,
 		);
 	}
 	if (found.fit === null) {
@@ -294,7 +309,7 @@ export async function needRead(
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${FIND_WHO_OWNS_IT}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${FIND_WHO_OWNS_IT}${await recorded()}`,
 		);
 	}
 	if (found.fit === asker) {

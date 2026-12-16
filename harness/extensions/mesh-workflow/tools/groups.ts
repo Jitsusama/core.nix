@@ -3,6 +3,7 @@
  * else is, what each peer is doing, and whom this one is tied to.
  */
 
+import { Type } from "@sinclair/typebox";
 import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
 import {
@@ -190,6 +191,19 @@ async function saidLately(at: Local, group: string): Promise<string> {
 		? `\nSaid in ${group} lately, oldest first (mesh_read has each in full):\n${latest.join("\n")}`
 		: "";
 }
+
+/** mesh_leave as it is registered, but for what runs it. */
+export const LEAVE_TOOL = {
+	name: "mesh_leave",
+	// Called in 1 of 40 sessions from 18 October: loaded on demand.
+	exposure: "deferred" as const,
+	label: "Mesh",
+	description:
+		"Leave a mesh group this peer joined and no longer works on, so its messages stop reaching it. The groups its work puts it in are left with the work.",
+	parameters: Type.Object({
+		group: Type.String({ description: "The group to leave" }),
+	}),
+};
 
 export async function leave(
 	at: Local,

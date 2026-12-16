@@ -62,6 +62,7 @@ import {
 	severalAtOnce,
 } from "./several-at-once.ts";
 import { type Stopwatch, type Timed, timedAct } from "./timings.ts";
+import type { TreesLeft } from "./trees-left.ts";
 import { keepArrivedStanding } from "./waiting-along.ts";
 
 /**
@@ -192,6 +193,11 @@ export interface Arriving extends Placing {
 	 * named.
 	 */
 	readonly scratchLaid?: (laid: ScratchLaid, from: string) => void;
+	/**
+	 * Hears the trees its done file says its carry left on `from`
+	 * (trees-left.ts); not asked where it names none.
+	 */
+	readonly treesLeft?: (left: TreesLeft, from: string) => void;
 	/**
 	 * Where this machine keeps what each session waits on its person for
 	 * (arrived-wants.ts); its state's own folder unless a test names one.
