@@ -16,7 +16,8 @@
 //!
 //! Only what the modem measured of the line and how it registered is
 //! kept (`KEPT`), each field and row held short, and the log's entries
-//! without the hardware addresses each ends with: the record is readable
+//! held short without the hardware or IP addresses in them, in any of the
+//! forms they're written in (`unaddressed`): the record is readable
 //! by every account on the machine, and its serial, hardware addresses,
 //! the addresses it was leased and its provider's file names say who and
 //! where the line is, not how it did. No more than `READS_A_DAY` reads
@@ -97,6 +98,11 @@ const LONGEST_FIELD: usize = 32;
 /// The most characters kept of a log entry's event: its longest seen on
 /// 15 December was 150 with its addresses.
 const LONGEST_EVENT: usize = 200;
+/// What an address in a log event is said as.
+const SAID: &str = "(an address)";
+/// The most bytes an address is read to: an IPv6 address ending in IPv4's
+/// form, the longest written, is 45.
+const LONGEST_ADDRESS: usize = 45;
 /// Where each log event's hardware addresses begin: every one a CODA
 /// logged on 15 December ended with them.
 const ADDRESSES: &str = ";CM-MAC=";
@@ -188,41 +194,128 @@ fn measured(name: &str, page: &Value) -> Value {
         .map_or(Value::Null, |(_, kept)| rows(page, kept, LONGEST_FIELD))
 }
 
-/// What of the modem's log is kept: each entry's time, kind and event,
-/// the event cut where its hardware addresses begin, any other address in
-/// it said as one, and made short.
+/// What of the modem's log is kept: each entry's index, time, kind and
+/// priority held short as a page's fields are, and its event cut where
+/// its hardware addresses begin, any other address in it said as one,
+/// and made short. The event is cut before it's made short, so a long
+/// one can't carry its addresses into what's kept.
 fn logged(log: &Value) -> Value {
     let mut kept = rows(log, LOGGED, usize::MAX);
     for entry in kept.as_array_mut().into_iter().flatten() {
-        if let Some(Value::String(event)) = entry.get_mut("event") {
-            let said = event
-                .find(ADDRESSES)
-                .map_or(event.as_str(), |at| &event[..at]);
-            *event = unaddressed(said).chars().take(LONGEST_EVENT).collect();
+        for (name, field) in entry.as_object_mut().into_iter().flatten() {
+            match field {
+                Value::String(event) if name == "event" => {
+                    let said = event
+                        .find(ADDRESSES)
+                        .map_or(event.as_str(), |at| &event[..at]);
+                    *event = unaddressed(said, LONGEST_EVENT);
+                }
+                Value::String(text) => *text = text.chars().take(LONGEST_FIELD).collect(),
+                _ => {}
+            }
         }
     }
     kept
 }
 
-/// `text` with each hardware address in it, six pairs of hex digits
-/// joined by colons or dashes, said as one.
-fn unaddressed(text: &str) -> String {
+/// `text` with each address in it said as one: a hardware address of six
+/// pairs of hex digits joined by colons or dashes, of three fours joined
+/// by dots, or of twelve hex digits standing alone, and an IP address, of
+/// four numbers joined by dots or of hex joined by colons. It's read only
+/// until `longest` characters are said, so a page past any real log costs
+/// no more to read than one.
+fn unaddressed(text: &str, longest: usize) -> String {
     let bytes = text.as_bytes();
-    let mut said = String::with_capacity(text.len());
+    let mut said = String::with_capacity(text.len().min(longest));
+    let mut count = 0;
     let mut at = 0;
-    while at < bytes.len() {
-        if bytes.get(at..at + 17).is_some_and(hardware) {
-            said.push_str("(an address)");
-            at += 17;
+    while at < bytes.len() && count < longest {
+        if let Some(width) = address(bytes, at) {
+            said.push_str(SAID);
+            count += SAID.len();
+            at += width;
         } else {
             // A char past ASCII is copied whole: an address is ASCII, so
             // none starts inside one.
             let width = text[at..].chars().next().map_or(1, char::len_utf8);
             said.push_str(&text[at..at + width]);
+            count += 1;
             at += width;
         }
     }
-    said
+    said.chars().take(longest).collect()
+}
+
+/// How many of `bytes` an address starting at `at` takes, or none where
+/// none starts there. Every form but six pairs joined stands alone, with
+/// no letter or digit beside it, so a number or a word that only holds
+/// hex digits is kept.
+fn address(bytes: &[u8], at: usize) -> Option<usize> {
+    let rest = bytes.get(at..)?;
+    let rest = &rest[..rest.len().min(LONGEST_ADDRESS)];
+    if rest.get(..17).is_some_and(hardware) {
+        return Some(17);
+    }
+    let beside = |byte: Option<&u8>, joins: &[u8]| {
+        byte.is_some_and(|byte| byte.is_ascii_alphanumeric() || joins.contains(byte))
+    };
+    let before = at.checked_sub(1).and_then(|before| bytes.get(before));
+    let alone =
+        |width: usize, joins: &[u8]| !beside(before, joins) && !beside(bytes.get(at + width), &[]);
+    let dotted = rest.get(..14).is_some_and(|fourteen| {
+        fourteen.iter().enumerate().all(|(place, byte)| {
+            if place % 5 == 4 {
+                *byte == b'.'
+            } else {
+                byte.is_ascii_hexdigit()
+            }
+        })
+    });
+    if dotted && alone(14, b".") {
+        return Some(14);
+    }
+    let bare = rest
+        .get(..12)
+        .is_some_and(|twelve| twelve.iter().all(u8::is_ascii_hexdigit));
+    if bare && alone(12, b"") {
+        return Some(12);
+    }
+    // A dot that ends a sentence isn't the address's.
+    let mut four = run(rest, |byte| byte.is_ascii_digit() || byte == b'.');
+    while let Some(shorter) = four.strip_suffix(b".") {
+        four = shorter;
+    }
+    if numbers(four) && alone(four.len(), b".") {
+        return Some(four.len());
+    }
+    let six = run(rest, |byte| byte.is_ascii_hexdigit() || byte == b':');
+    let colons = six.iter().filter(|byte| **byte == b':').count();
+    let wide = (six.windows(2).any(|pair| pair == b"::") && six.iter().any(u8::is_ascii_digit))
+        || colons >= 6;
+    (wide && alone(six.len(), b":")).then_some(six.len())
+}
+
+/// The longest start of `bytes` whose every byte is `kind`.
+fn run(bytes: &[u8], kind: impl Fn(u8) -> bool) -> &[u8] {
+    let end = bytes
+        .iter()
+        .position(|byte| !kind(*byte))
+        .unwrap_or(bytes.len());
+    &bytes[..end]
+}
+
+/// Whether `bytes` are four numbers to 255 joined by dots, as an IPv4
+/// address is written.
+fn numbers(bytes: &[u8]) -> bool {
+    let parts: Vec<&[u8]> = bytes.split(|byte| *byte == b'.').collect();
+    parts.len() == 4
+        && parts.iter().all(|part| {
+            (1..=3).contains(&part.len())
+                && std::str::from_utf8(part)
+                    .ok()
+                    .and_then(|number| number.parse::<u16>().ok())
+                    .is_some_and(|number| number <= 255)
+        })
 }
 
 /// Whether `bytes`, seventeen, are a hardware address.
@@ -498,6 +591,15 @@ mod tests {
             },
             { "index": 2, "event": "MAC Addr: 02-00-00-00-00-E1 lost" },
             { "index": 3, "event": "é".repeat(300) },
+            {
+                "index": 4,
+                "time": "x".repeat(100),
+                "type": "y".repeat(100),
+                "priority": 3,
+                "event": "Lease 10.0.0.7. Router fe80::200:ff:fe00:e2 dotted 0200.0000.00e3 \
+                           bare 0200000000E4 kept 10:58:59 v1.1 CM-QOS 123456789012345 \
+                           999.0.0.1 dead:beef",
+            },
         ]);
         let kept = logged(&log);
         assert_eq!(
@@ -517,6 +619,20 @@ mod tests {
             kept[2]["event"],
             "é".repeat(LONGEST_EVENT),
             "an event was kept past its length"
+        );
+        assert_eq!(
+            kept[3],
+            json!({
+                "index": 4,
+                "time": "x".repeat(LONGEST_FIELD),
+                "type": "y".repeat(LONGEST_FIELD),
+                "priority": 3,
+                "event": "Lease (an address). Router (an address) dotted (an address) \
+                           bare (an address) kept 10:58:59 v1.1 CM-QOS 123456789012345 \
+                           999.0.0.1 dead:beef",
+            }),
+            "an IP address or a hardware address of another form was kept, a time, a \
+             version or a number was taken for one, or a field was kept past its length"
         );
     }
 
