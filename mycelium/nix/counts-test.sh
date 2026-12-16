@@ -497,6 +497,34 @@ now_put src/a.rs "// On 1 December 2026 it held."
 now_put "${long}" a.sh
 raised "${long}: a.sh 1, main has 0" "a tree that raises a list is told of the list alone"
 led "${listed}" "and ends on the list's way out, its dated comment left for the next ask"
+# A Rust file that can't be read is no file without a day in it: the
+# ask ends above 0 and says which reading failed, in either tree, so
+# the gate refuses on what went unsaid. An account that reads a file
+# shut to all, as root does, can't show it, and says so.
+unsaid="counts.sh: can't read the Rust"
+for shut in "the tree" "main's tree"; do
+  trees
+  now_put src/a.rs "fn a() {}"
+  was_put src/a.rs "fn a() {}"
+  unread="${dir}/src/shut.rs"
+  if [[ ${shut} == main* ]]; then unread="${was}/src/shut.rs"; fi
+  printf '%s\n' "// On 2 December 2026 it fell." > "${unread}"
+  chmod 000 "${unread}"
+  if [[ -r ${unread} ]]; then
+    echo "counts-test: the unread file case is skipped, since this account reads a file" \
+      "shut to all"
+  else
+    code=0
+    said=$(cd "${dir}" &&
+      GIT_DIR="${git_dir}" "${shell}" "${counts}" --name-raised "${was}" 2>&1) || code=$?
+    if ((code == 0)) || [[ ${said} != *"${unsaid}"*"comments that name a day"* ]]; then
+      echo "FAIL a Rust file in ${shut} that can't be read ends the ask above 0, saying" \
+        "so: it exits ${code}, saying: ${said}" >&2
+      failed=1
+    fi
+  fi
+  chmod 600 "${unread}"
+done
 # What names a day: a month's name with a day before it or a year
 # after it, the month whole or as its short form, and a date in
 # figures standing alone. What is code names none, in a string, between

@@ -72,6 +72,15 @@ HIDDEN = {"Cc", "Cf", "Cs", "Co", "Cn", "Zl", "Zp"}
 SPACE = re.compile(r"\s+")
 # How a quest is marked, in the order the record lists them.
 MARKS = ("driving", "active", "queued", "bench", "someday")
+# What the hypha tool says for each mark a record keeps, a copy of the tool's pairs: the
+# record is read beside that tool, so it names a hypha's growth by the same words.
+SAID = {
+    "driving": "apical",
+    "active": "vegetative",
+    "queued": "primordial",
+    "bench": "sclerotial",
+    "someday": "latent",
+}
 
 
 class UnwrittenError(Exception):
@@ -222,6 +231,12 @@ def marked(quest: Json) -> str:
     """Give how a quest is marked, or `unmarked` for a mark this doesn't know."""
     priority = quest.get("priority")
     return priority if priority in MARKS else "unmarked"
+
+
+def growth(quest: Json) -> str:
+    """Give a hypha's mark as the hypha tool says it, or `unmarked` for one unknown."""
+    mark = marked(quest)
+    return SAID.get(mark, mark)
 
 
 def listed(folder: pathlib.Path, now: dt.datetime) -> Listed:
