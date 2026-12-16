@@ -46,7 +46,7 @@ pub(crate) use known_here::{misshapen, shown};
 pub use own_node::{Bar, Count, Counted, OwnNode};
 pub use runs_beside::RunsBeside;
 pub use stopped::Stopped;
-pub use stops_and_starts::{HEARD_WITHIN, Looks, Seen, StopsAndStarts, acts};
+pub use stops_and_starts::{HEARD_WITHIN, Judged, Looks, Seen, StopsAndStarts, acts};
 pub use talked::MOST_TALKED;
 pub use work_disk::WorkDisk;
 

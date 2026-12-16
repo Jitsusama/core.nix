@@ -152,14 +152,7 @@ fn a_done_change_is_served_as_its_row_drew_it_until_a_later_round_reads_it() {
         drawn["side"],
         "a round that read before the change served the old heat again"
     );
-    let mut later = golden();
-    for device in &mut later.devices {
-        if let Some(thermostat) = device.thermostat.as_mut() {
-            thermostat.read_at = Some(READ_AT + 20);
-            thermostat.target_c = Some(23.0);
-        }
-    }
-    served.network(&later);
+    served.network(&later());
     assert_eq!(
         row_of(&served_now(&served), &heat)["side"],
         json!([{"said": "23.0 °C"}]),
@@ -186,6 +179,18 @@ fn golden_with(change: impl Fn(Thermostat) -> Option<Thermostat>) -> Network {
     network
 }
 
+/// The golden record as a round says it once its thermostat was read at
+/// 23 °C after every change, at `READ_AT` + 20.
+fn later() -> Network {
+    golden_with(|said| {
+        Some(Thermostat {
+            read_at: Some(READ_AT + 20),
+            target_c: Some(23.0),
+            ..said
+        })
+    })
+}
+
 /// The golden record as a round says it when its thermostat stays silent,
 /// carrying the last reading it had, from before any act.
 fn silent() -> Network {
@@ -206,9 +211,14 @@ fn unlisted() -> [Network; 2] {
         .devices
         .retain(|device| device.source != crate::sources::eero::NAME);
     away.devices.retain(|device| device.id != THERMOSTAT);
+    let listed = |round: &Network| round.devices.iter().any(|device| device.id == THERMOSTAT);
     assert!(
         !unread.devices.is_empty() && away.devices.len() > unread.devices.len(),
         "an unread round lists its modem and switch, and one off the network its other devices"
+    );
+    assert!(
+        !listed(&unread) && !listed(&away),
+        "a round said to list no thermostat lists it"
     );
     [unread, away]
 }
@@ -305,22 +315,55 @@ fn a_change_is_kept_through_a_round_that_lists_no_such_device() {
 
 // The act's write can take seconds, so a round that lists no thermostat
 // may be served while it runs: the change it ends with is kept for the
-// next round that lists the thermostat, not lost.
+// next round that lists the thermostat, not lost, and judged there as any
+// other: given up on a later read, or on a pairing forgotten meanwhile.
 #[test]
 fn a_change_done_while_no_such_device_is_listed_is_kept_for_its_return() {
     for round in unlisted() {
-        let served = serving(Some(Words::launchers()));
-        served.network(&round);
-        served.mended(
-            THERMOSTAT,
-            Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
-        );
+        let kept = || {
+            let served = serving(Some(Words::launchers()));
+            served.network(&round);
+            served.mended(
+                THERMOSTAT,
+                Mend::Thermostat(Box::new(heat_set(21.5, READ_AT + 10))),
+            );
+            served
+        };
+        let served = kept();
         let meanwhile = thermostat_now(&served);
         served.network(&silent());
+        let back = thermostat_now(&served);
+        served.network(&later());
+        let read = thermostat_now(&served);
+        let held = served
+            .held
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .set
+            .len();
+        let served = kept();
+        served.network(&golden_with(|_| None));
+        let forgotten = thermostat_now(&served);
+        served.network(&golden());
         assert_eq!(
-            (meanwhile, thermostat_now(&served)),
-            (None, Some((false, Some(21.5)))),
-            "a change done while the thermostat went unlisted was served unlisted, or lost"
+            (
+                meanwhile,
+                back,
+                read,
+                held,
+                forgotten,
+                thermostat_now(&served)
+            ),
+            (
+                None,
+                Some((false, Some(21.5))),
+                Some((true, Some(23.0))),
+                0,
+                None,
+                Some((true, Some(22.0)))
+            ),
+            "a change done while the thermostat went unlisted was served unlisted, lost, held \
+             over a later read, or kept past a forget"
         );
     }
 }

@@ -4616,10 +4616,8 @@ fn not_held(dir: &Path, id: &str) -> io::Error {
 /// `recent` it already holds, until the node goes.
 fn watch(socket: &Path, groups: Pattern, recent: usize) -> io::Result<()> {
     let mut client = Client::connect(socket)?;
-    print_line(&client.ask(&Request::Watch {
-        groups: Some(groups),
-        recent,
-    })?)?;
+    let watch = mycelium::wire::Watch::of(Some(groups), recent);
+    print_line(&client.ask(&Request::Watch(watch))?)?;
     while let Some(event) = client.next_event()? {
         print_line(&event)?;
     }
