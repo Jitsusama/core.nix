@@ -51,6 +51,10 @@ beforeEach(() => {
 		readings: join(base, "readings"),
 		ownChanges: join(base, "own-changes"),
 		waiting: join(base, "waiting"),
+		trunkHeld: join(base, "trunk-held"),
+		// No node says a build here, so no host is asked of one.
+		built: async () => undefined,
+		gh: async () => undefined,
 		questOf: async () => QUEST,
 		questsOf: async () => questState().questsRoot,
 	};
