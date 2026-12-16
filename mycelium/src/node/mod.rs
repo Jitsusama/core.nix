@@ -214,6 +214,7 @@ mod signals;
 mod spares;
 mod spawned;
 mod sprouted;
+mod taken_up;
 mod tends;
 pub use spares::{Trees, records_believed};
 pub(crate) mod standing;
@@ -14443,18 +14444,6 @@ impl<S: Store> Shared<S> {
         (self.shown).beside(&held, &self.machine, || self.store.claimed_here())
     }
 
-    /// What this node has on each machine whose claim its own process
-    /// holds ([`business::of`]): read from the store's claims, the
-    /// sessions held and each machine's mark as a worker, so asking
-    /// it moves nothing. The three are read one after another, so an
-    /// answer made as a link comes or goes may hold two moments. The
-    /// sessions are counted under the node's lock and none copied.
-    fn business(&self) -> crate::wire::Business {
-        let linked = self.store.claimed_here();
-        let held = business::counted(self.lock().state.each_session());
-        business::of(&linked, &held, |machine| self.store.is_worker(machine))
-    }
-
     /// Which of the machines whose claim its own process holds this
     /// node would let its link with rest ([`rests::of`]): read from
     /// the store's claims, the sessions held and the starts placed,
@@ -14639,6 +14628,7 @@ impl<S: Store> Shared<S> {
             Request::Chemosense(_) => Err("answered by `chemosense`".into()),
             Request::Keeps {} => self.keeps().map(|keeps| Response::Keeps(Box::new(keeps))),
             Request::Guarded {} => Ok(Response::Guarded(self.guarded.word().said().to_vec())),
+            Request::TakenUp {} => Ok(Response::TakenUp(self.taken_up())),
             Request::ReadsAsHere(asked) => Ok(self.reads_as_here(&asked)),
             Request::Run(_) | Request::Act(_) => Err("a run is answered by `run`".to_owned()),
             Request::Lend(_) | Request::LendBeside { .. } => Err(Self::LEND_BY.into()),

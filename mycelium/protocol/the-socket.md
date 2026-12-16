@@ -71,6 +71,7 @@ keyed, and costs its ask that word alone.
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
+| `{"TakenUp": {}}` | `{"TakenUp": {"made", "quests": {ID: {"began_on", "taken_up", "last_write", "named_by"}}}}`, the hyphae the node took up from the workers that began them, an empty `"quests"` where it shares none |
 | `{"ReadsAsHere": {"machine", "held", "session"}}` | `{"ReadsAsHere": "Yes"}` or `{"ReadsAsHere": {"No": why}}`, whether a session in that hold on that machine reads a quest here as it would here, by this node's book of starts alone ([A Hold That Reads as Here](the-socket/hyphae.md#a-hold-that-reads-as-here)) |
 | `{"Hypha": {"quest", "document", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, a quest this node's store holds: its record, and one document of it where one is named, whole or kept and why ([Hyphae](the-socket/hyphae.md#hyphae)); `asked_by`, `{"machine", "by"}`, is who asked as the end of a link says, for the log alone, and absent where a client asks for itself |
 | `{"HyphaPiece": {"quest", "document", "begins", "hash", "asked_by"}}` | `{"Hypha": {"record", "document"}}`, one piece of a document too long for one answer: the piece that begins `begins` bytes into its text, with the `hash` its first piece gave where this asks a later one ([A Long Document, a Piece an Ask](the-socket/hyphae.md#a-long-document-a-piece-an-ask)); `asked_by` as `Hypha` has it |
@@ -8628,6 +8629,39 @@ where the one before read one, or as it starts, and when an ask
 after reads one. One name stands in the source until every node's
 start names its networks, and no other network is guarded but by a
 node's word.
+
+`"TakenUp"` says the hyphae the node took up from the workers
+that began them, by id. A hypha a worker's session made arrives on
+the machine that takes it up as it stands, its README saying it is
+worked on, and reads so once the worker and its sessions are gone:
+nothing in the hypha says it was left behind, and nothing writes
+that into it. What tells it is what the node alone holds, and this
+says it: `"began_on"` the worker that began the hypha, the one
+whose mark of it is the oldest where a carry marked a second;
+`"taken_up"` when the node took it up; `"last_write"` when the
+node's ledger of it or the ledger's lines last moved, whichever is
+later, and `null` where it keeps no ledger of it, as of a hypha it
+shares no longer; and `"named_by"` the address of each session the
+node knows that names the hypha as the one it works on and hasn't
+ended or is parked, in order, one out of reach among them, an empty
+list where none does. `"made"` is when the answer was made. Each
+time is said in whole seconds and ends in `Z`. The node
+judges no hypha left behind by these: its reader draws that. A
+hypha the node made itself, one a person's act gave it and one
+whose taking up failed part way are not among them, so an id
+absent is a hypha the node took up from no worker. A mark or a
+folder of marks that can't be looked at is passed over, and the
+answer names what could be read. Nothing is shared, stopped or
+moved by asking. It is read from the disk at each ask, every
+worker's marks listed and each mark and its hypha's two ledger
+files looked at, none opened, and a mark is kept for good: so
+what an answer costs grows with the hyphae ever taken up, and it
+is made apart from the node's one thread. A session on a worker
+asks its own machine's node through the worker socket, and is
+answered of that node. A node from before the word refuses it as
+any word it doesn't know, and the command that prints the answer's
+own object as one line fails there, saying that nothing was read
+and that the node answers once a build that holds the word runs.
 
 `"Fork"` starts a new session from one of this machine's, as
 `mycelium fork <session> [-- words]` asks: `session` names it by its id

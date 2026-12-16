@@ -1562,11 +1562,13 @@ why none is named.
 A worker machine's session reads the realm through the worker socket as
 well, since it has no node socket to ask. A connection opening with
 `"Sessions"`, `"Machines"`, `"Builders"`, `"HereMark"`,
-`{"Guarded": {}}`,
+`{"Guarded": {}}`, `{"TakenUp": {}}`,
 `{"Place": {...}}` or `{"Stood": {"machine"}}`, each the line the
 node's own socket takes, is answered as that socket answers it,
-`{"Ok": {"Sessions": [...]}}` and so on, and takes those seven again
-until it hangs up. Any other
+`{"Ok": {"Sessions": [...]}}` and so on, and takes those eight again
+until it hangs up. The hyphae taken up (`TakenUp`) are this
+machine's own node's, asked of no other, and take a turn as a read
+of the sessions does. Any other
 line on it is answered `{"Err": "not a read of the realm: ..."}`,
 which closes it. How a take went (`Stood`, Taking a Build) is the one
 word of a build asked here: a take, a stay mark and an update are no
