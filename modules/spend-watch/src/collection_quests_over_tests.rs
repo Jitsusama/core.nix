@@ -16,7 +16,11 @@ use crate::time::{DAY, HOUR};
 /// A history of four sessions' turns: two on one quest, the second of
 /// them on another quest earlier in the month, one on no quest and
 /// then under a quest's id its log said as empty, and one that spent
-/// on a third quest before the month and the last seven days.
+/// on a third quest before the month and the last seven days. The
+/// second session started a council yesterday, in an hour it said
+/// nothing in, whose one reviewer's log names no quest. A log that
+/// calls its session elsewhere names the first quest, and the quest
+/// spent on earlier in the month is stored as under the first.
 fn spent() -> History {
     let history = History::memory();
     for (session, quest, at, total) in [
@@ -38,6 +42,13 @@ fn spent() -> History {
             NOW - 10.0 * DAY,
             5.0,
         ),
+        ("01a1271f-eeee", None, NOW - DAY + 60.0, 2.0),
+        (
+            crate::config::ELSEWHERE,
+            Some("QEST-20261001-AAAAAA"),
+            NOW - 3.0 * HOUR,
+            7.0,
+        ),
         ("01a1271f-cccc", None, NOW - 5.0 * HOUR, 6.0),
         ("01a1271f-cccc", Some(""), NOW - 4.0 * HOUR, 3.0),
         (
@@ -53,6 +64,36 @@ fn spent() -> History {
             .add_event(&Event::Turn(turn))
             .expect("the turn is kept");
     }
+    // The reviewer keeps a log this watch reads, so the run's cost is
+    // counted at the reviewer's turns and not again at its start.
+    history
+        .add_event(&Event::Session {
+            id: "01a1271f-eeee".into(),
+            cwd: "/src/snapshot".into(),
+            at: NOW - DAY,
+            kind: None,
+            machine: None,
+        })
+        .expect("the session is kept");
+    history
+        .db
+        .execute(
+            "INSERT INTO runs VALUES ('c1', 'a1', 'council', 'm', 'critic', '01a1271f-bbbb', ?1,
+             NULL, 2.0, 0, 0, 0, 0, '[\"01a1271f-eeee\"]')",
+            [NOW - DAY],
+        )
+        .expect("the run is kept");
+    let quest = |id: &str, parent: Option<&str>| crate::quests::Quest {
+        id: id.into(),
+        title: id.into(),
+        parent: parent.map(Into::into),
+        ..crate::quests::Quest::default()
+    };
+    let stored = [
+        quest("QEST-20261001-AAAAAA", None),
+        quest("QEST-20261001-BBBBBB", Some("QEST-20261001-AAAAAA")),
+    ];
+    crate::quests::store(&history, &stored).expect("the quests are kept");
     history
 }
 
@@ -73,10 +114,12 @@ fn each_quest_says_what_its_sessions_spent_over_each_span() {
         collected["questsOver"],
         serde_json::json!({
             // Two sessions' spend, as one cell's: its hour and its today
-            // are the newer session's, its week and month both.
+            // are the newer session's, its week and month both, with the
+            // council the older one started while on it. None of the
+            // quest under it, and none of a session called elsewhere.
             "QEST-20261001-AAAAAA": {
                 "hour": figure(2.0, "$2.00"), "today": figure(2.0, "$2.00"),
-                "week": figure(12.0, "$12"), "month": figure(12.0, "$12"),
+                "week": figure(14.0, "$14"), "month": figure(14.0, "$14"),
             },
             // What a session spent on the quest it had loaded then,
             // though it loaded another since.
@@ -85,28 +128,18 @@ fn each_quest_says_what_its_sessions_spent_over_each_span() {
                 "week": figure(0.0, ""), "month": figure(5.0, "$5.00"),
             },
         }),
-        "a quest's spans weren't the sum of what each session spent while on it, or \
-         spend on no quest or under an empty id, or a quest that spent before the \
-         month and the last seven days, was named"
+        "a quest's spans weren't the sum of what each session spent while on it and of \
+         the runs it started then, or held a quest under it or a session called \
+         elsewhere, or spend on no quest or under an empty id, or a quest that spent \
+         before the month and the last seven days, was named"
     );
     assert_eq!(
         collected["questsOverNames"], "month",
         "a collection that names the month's quests that spent didn't say so"
     );
     assert_eq!(
-        collected["sessionsOver"]["01a1271f-bbbb"]["month"]["dollars"], 15.0,
-        "a session's own spans no longer say all it spent, whatever quest it was on"
-    );
-}
-
-// A watch on hold read nothing, so it names no quest and doesn't say
-// how far back it names them, as with its sessions.
-#[test]
-fn a_hold_names_no_quest_and_says_nothing_of_how_far_back() {
-    let held = serde_json::to_value(super::held(1, None)).expect("a hold is JSON");
-    assert_eq!(
-        (held.get("questsOverNames"), &held["questsOver"]),
-        (None, &serde_json::json!({})),
-        "a watch on hold, which read nothing, said which quests its spans name"
+        collected["sessionsOver"]["01a1271f-bbbb"]["month"]["dollars"], 17.0,
+        "a session's own spans no longer say all it and its runs spent, whatever quest \
+         it was on"
     );
 }

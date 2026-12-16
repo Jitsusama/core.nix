@@ -118,8 +118,9 @@ The tests of what a machine says of itself past those in
   told once of each, heard on a thread of its own. That what is
   free leaves out what only root may write is held only where the
   disk the tests run on keeps some for root.
-  How long a measure waits for that disk is in the folder beside
-  it (`says_its_work_disk/README.md`).
+  How long a measure waits for that disk, and how often the log is
+  told that it didn't answer in time, are in the folder beside it
+  (`says_its_work_disk/README.md`).
 - `reads_the_mark.rs`: how the mark of the person, here or away, is
   read off its file. A file met empty as it is written is read once
   more, by the clock and the wait a case hands the reading and,

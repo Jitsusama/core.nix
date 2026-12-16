@@ -185,10 +185,10 @@ impl Journal {
     }
 
     /// Says what the desktop's shell is told of where he looks, as
-    /// that changes: that he looks at `cell` where `looks`, and at
-    /// none where not, with whether the window's terminal has the
-    /// `keys` then. A bell rung for a cell is judged by these lines:
-    /// they say whether the shell was told he was looking at it.
+    /// that or the `keys` change: that he looks at `cell` where
+    /// `looks`, and at none where not, with whether the window's
+    /// terminal has the keys then. A bell rung for a cell is judged
+    /// by these lines: whether the shell was told he looked at it.
     pub fn looked(&self, cell: &Cell, looks: bool, keys: bool) {
         let message = match (looks, keys) {
             (true, _) => format!("says he looks at {}", named(cell)),

@@ -751,6 +751,58 @@ On a cell's page as the daemon makes it today:
   network's page, below), each of its spans says "none" as that sum
   does, and Its Runs with them. The row says what its Today does, and Its Runs
   says "none" only beside a Today that was read.
+- A cell is its address, and a session's id is not. Beside its book by
+  session the watch keeps one by quest (`questsOver`: a quest's own
+  spend over the four spans, whatever sessions spent it, by the quest's
+  whole id). A cell on its own quest, one whose id ends in the cell's
+  address, is read by that quest wherever the book by quest names it
+  and a book by session names the cell's session, which says the watch
+  reads that session's log: on its page, in its row in a list, its
+  drawer's Spent Today, its figure among a machine's or a network's
+  costliest and each sum over it. Sessions of one quest share its
+  address, and each says the quest's figure, which a sum counts once
+  and a page's costliest list once. A cell on another's quest is read
+  by its session's id, so a helper's spend is in its own figure and in
+  that quest's cell's too. What a session spent on no quest is in no
+  quest's figure, so a cell read by quest can say less than its
+  session spent, and what earlier sessions of a quest spent on a
+  machine whose logs the watch isn't brought is in none. A cell whose
+  session no book by session names is read by that id: it says none
+  only where its session is trusted (a network's page, below) and,
+  where the watch keeps a book by quest and the cell is on its own,
+  that book says `"questsOverNames": "month"` and leaves the quest
+  out; a quest it names spent under some session, so the cell is
+  unread. Its Runs, Context Rebuilt and the
+  day's graph are the watch's by session id alone. The contract's
+  realm holds no `questsOver`, as a watch from before it; cases lay
+  one.
+- Read by its id, under a watch that keeps no book by quest or of a
+  quest that book leaves out, a cell's spans are its session's alone.
+  Where an earlier id held the cell's address, each span its
+  id began inside says a floor, "$16+", and "…" where the id spent
+  under a cent, with a drawer of its own (Peek, `verb:details`, after
+  Copy) whose one fact says that what a cell spent before its session
+  began isn't counted; its row in a list, its drawer's Spent Today and
+  its figure among a machine's or a network's costliest say the same
+  floor. Its Runs, read by the id always, is a floor of an id that
+  began today after an earlier one, each of its parts ("councils
+  $4.00+"), in its drawer as on its page, and "…" with the same
+  drawer where the watch says none. A span that
+  began after the id did says the amount. An earlier id is known only
+  so: the cell is on a quest whose id ends in its address, pi's id
+  opens with the instant it was made (a UUID of version 7), and the
+  day in the quest's id is before that instant's day, in UTC and where
+  Joel is alike. It is an inference, wrong three ways: an id begun on
+  the quest's own day is taken as the address's first, so a second
+  begun that day says whole what is short; a quest whose id holds no
+  day, as one a presence names bare, is never read so; and a quest
+  filed a day before its cell's first id began says a floor of what
+  is the whole. The spans are the watch's, weighed at the daemon's
+  moment: today, the week from Monday and the month, each where Joel
+  is, and its last hour from the start of the clock hour before this
+  one, since it sums by the clock hour.
+- Among its identifying facts the quest's id is named Quest Id
+  (`quest-id`), so no page says Quest twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -822,7 +874,11 @@ says it still runs, its book doesn't say it names the month's
 spenders, it says no read of every log yet, that read isn't of the
 last 15 minutes; then, where such a cell is unread on another machine,
 that it vouches only for cells on its own. A cell it names with no
-figure over the span is counted and has no cause to say. With no
+figure over the span is counted and has no cause to say. A sum over a
+cell whose span is a floor on its own page, an earlier id having held
+its address, is a floor too, and its fact ends by saying that what a
+cell spent before its session began isn't counted; where every cell is
+read that is all it says. With no
 collection read, or one that read no day, each sum says "…" whatever
 figures the file holds, and the fact says the spend watch has no
 reading now; a page of no cells says none over every span all the same.
@@ -831,9 +887,10 @@ A cell the watch leaves out is so trusted only where the watch's log of it was s
 read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
-the collection says when the watch's last read that passed over no log
-began (`logsReadAt`, as text) and that is within the last fifteen
-minutes, the cell runs on the watch's own machine, and it began before
+the watch says when its last read that passed over no log began
+(`logsReadAt`, as text: its status's where that says one, else its
+collection's, as a watch of 15 December says it) and that is within
+the last fifteen minutes, the cell runs on the watch's own machine, and it began before
 that read did. A watch that says no such moment is trusted of nothing.
 The stamp says a cell had spent nothing by then, and a later pass names
 what it has spent since only if it reads that cell's log, so "none" can
@@ -1473,9 +1530,13 @@ of both, only while Health or Agents' top is on screen, since a watch
 there has cadence read each place again as its rows go stale. The
 watch opens as either place is made, and is let go some seconds after
 neither is; the whole's summary, made while the launcher is shut,
-never opens it. So both checks say "…" for a moment as Agents opens,
-for as long as cadence's own read takes, while cadence isn't on this
-machine, and where the daemon follows no node.
+never opens it. A headline that came with the second its reading
+stands until is kept through that second though the watch is let go,
+so Agents opened again inside it says what was last read. Past it both
+checks say "…" as Agents opens, until cadence answers the new watch,
+and the journal says how long that took, once a watch ("cadence
+answered its watch in 3 ms"). They say it too while cadence isn't on
+this machine, and where the daemon follows no node.
 
 Cadence is on this machine where its socket's file was there as the
 daemon started, or it has ever served a headline; elsewhere Health

@@ -146,13 +146,33 @@ fn the_journal_says_each_time_what_the_shell_is_told_of_where_he_looks_changes()
     let lost = Told::Terminal(Event::FocusLost, Instant::now());
     opened.window.hear(lost).expect("it hears");
     assert_eq!(next(), None, "the keys gone still was said again");
-    comes_to_look(&mut opened);
-    let back = next().expect("the keys coming back");
+    // The keys come back before his look has stood, and are said
+    // as they do: one that passes is told from none that came.
+    let here = "MESSAGE=says he looks at no cell, the keys here: GATE01 (";
+    let came = Told::Terminal(Event::FocusGained, Instant::now());
+    opened.window.hear(came).expect("it hears");
+    let back = next().unwrap_or_default();
     assert!(
-        back.starts_with("MESSAGE=says he looks at GATE01 (")
-            && back.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
+        back.starts_with(here) && back.ends_with("\nPORTAL_LOOKS=no\nPORTAL_KEYS=yes\n"),
         "the keys coming back was said as {back:?}"
     );
+    let lost = Told::Terminal(Event::FocusLost, Instant::now());
+    opened.window.hear(lost).expect("it hears");
+    let passed = next().unwrap_or_default();
+    assert!(
+        passed.starts_with("MESSAGE=says he looks at no cell, the keys gone: GATE01 ("),
+        "the keys passing on was said as {passed:?}"
+    );
+    comes_to_look(&mut opened);
+    let back = next().unwrap_or_default();
+    assert!(back.starts_with(here), "the keys back was said as {back:?}");
+    let looks = next().unwrap_or_default();
+    assert!(
+        looks.starts_with("MESSAGE=says he looks at GATE01 (")
+            && looks.ends_with("\nPORTAL_LOOKS=yes\nPORTAL_KEYS=yes\n"),
+        "his look once it stood was said as {looks:?}"
+    );
+    assert_eq!(next(), None, "more was said than changed");
     journal::tests::gone(&folder);
 }
 

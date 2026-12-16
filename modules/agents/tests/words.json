@@ -841,6 +841,7 @@
         "aTurn": "{usual} · {high} at the 95th",
         "anHour": "{rate} an hour",
         "asUsual": "as usual",
+        "earlier": "what a cell spent before its session began isn't counted",
         "elsewhere": "it vouches only for cells on its own machine",
         "itsCells": "its cells {spent}",
         "noReading": "the spend watch has no reading now",
@@ -1070,6 +1071,11 @@
       "id": "agents:folder",
       "in": "agents",
       "name": "Folder"
+    },
+    {
+      "id": "agents:quest-id",
+      "in": "agents",
+      "name": "Quest Id"
     },
     {
       "id": "agents:starts-in",

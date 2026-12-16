@@ -9,6 +9,12 @@
 //! more than a post lying for him as one (Joel, 2026-11-12: "i get
 //! major FOMO if I don't know"). From any other channel only a post's
 //! answer moves it, to one that's to him (addressed.rs).
+//!
+//! The same daemon is asked what Joel set in its program, `addressed`
+//! (modules/slack's settings.rs): his names there and the channels he
+//! set to tell him every message, so nobody types either into a list.
+//! It's asked as the notices daemon starts and every few minutes after,
+//! and what it last said stands while it can't say.
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Write};
@@ -19,7 +25,7 @@ use std::time::Duration;
 
 use serde_json::{Value, json};
 
-use crate::addressed::Asked;
+use crate::addressed::{Asked, Set};
 
 /// How long the daemon has to answer: Slack answers a channel's newest
 /// messages in well under a second, and a knock later than this would
@@ -34,6 +40,23 @@ pub const PATIENCE: Duration = Duration::from_secs(3);
 /// later still is worth little, so a channel many rounds from its name
 /// is let lie.
 pub const AGAIN: Duration = Duration::from_secs(35);
+
+/// How long the daemon has to say what Joel set: it asks Slack for his
+/// settings, his names and, the first time, each channel's name and
+/// his groups, a dozen asks or more where a notice's is one, each with
+/// ten seconds to answer, and nothing waits on it. A first read that
+/// runs past this is said as one that failed and mends at the next,
+/// the daemon having kept each name it was given.
+pub const SETTING: Duration = Duration::from_secs(60);
+
+/// How long what a daemon said he set stands before it's asked again:
+/// a channel he sets to every message in Slack is of the many within
+/// minutes, at three asks of Slack each time.
+pub const STANDS: Duration = Duration::from_secs(600);
+
+/// How long after a daemon couldn't say what he set it's asked again:
+/// one not yet started, or signed out, answers soon after it can.
+pub const RETRY: Duration = Duration::from_secs(60);
 
 /// The socket `posted` names, under the runtime folder where it isn't
 /// absolute.
@@ -52,6 +75,9 @@ pub fn socket(posted: &str, runtime: &Path) -> PathBuf {
 pub enum Answer {
     /// It said which: a post, or not.
     Post(bool),
+    /// It said a post that names Joel in the program's own markup, as
+    /// by a group he's in, which the notice's words may not show.
+    Named,
     /// It answered that it doesn't know the channel by that name yet: it
     /// names each as its rounds reach it, so it may know it a round on.
     Unknown,
@@ -68,6 +94,7 @@ impl Answer {
     pub fn post(self) -> Option<bool> {
         match self {
             Answer::Post(post) => Some(post),
+            Answer::Named => Some(true),
             Answer::Unknown | Answer::Refused | Answer::Silent => None,
         }
     }
@@ -98,7 +125,7 @@ impl Silences {
         let how = match answer {
             Answer::Silent => "isn't answering",
             Answer::Refused => "can't say",
-            Answer::Post(_) | Answer::Unknown => {
+            Answer::Post(_) | Answer::Named | Answer::Unknown => {
                 return silent
                     .remove(socket)
                     .then(|| format!("{named} says again whether a channel's notice was a post"));
@@ -119,11 +146,20 @@ impl Silences {
 /// asked or says nothing in `patience`.
 #[must_use]
 pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer {
-    let Some(said) = answered(socket, asked, at, patience) else {
+    let ask = json!({
+        "id": 1, "ask": "posted", "channel": asked.channel, "words": asked.words, "at": at,
+    });
+    let Some(said) = answered(socket, &ask, patience) else {
         return Answer::Silent;
     };
-    if let Some(post) = said.get("post").and_then(Value::as_bool) {
-        return Answer::Post(post);
+    let flag = |name: &str| said.get(name).and_then(Value::as_bool);
+    if let Some(post) = flag("post") {
+        let named = post && flag("named") == Some(true);
+        return if named {
+            Answer::Named
+        } else {
+            Answer::Post(post)
+        };
     }
     match said.pointer("/error/code").and_then(Value::as_str) {
         Some("unknown") => Answer::Unknown,
@@ -140,27 +176,77 @@ pub fn post(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Answer
 /// once more after `wait`, and never again, whatever it says.
 pub fn settled(
     mut say: impl FnMut() -> Answer,
-    mut told: impl FnMut(Option<bool>) -> bool,
+    mut told: impl FnMut(Answer) -> bool,
     wait: impl FnOnce(),
 ) -> (Answer, bool) {
     let first = say();
-    let moved = told(first.post());
+    let moved = told(first);
     if first != Answer::Unknown || moved {
         return (first, moved);
     }
     wait();
     let again = say();
-    (again, told(again.post()))
+    (again, told(again))
 }
 
-/// The daemon's answer to the ask, or none where no line of JSON came.
-fn answered(socket: &Path, asked: &Asked, at: i64, patience: Duration) -> Option<Value> {
+/// What the daemon at `socket` says Joel set in its program, or none
+/// where it can't be asked, says nothing in `patience` or answers that
+/// it can't say: an answer with none of his names in it is no reading
+/// of his settings, and is never taken as his having set nothing.
+#[must_use]
+pub fn set(socket: &Path, patience: Duration) -> Option<Set> {
+    let said = answered(socket, &json!({"id": 1, "ask": "addressed"}), patience)?;
+    let names = said.get("names")?.as_array()?;
+    if names.is_empty() {
+        return None;
+    }
+    serde_json::from_value(said).ok()
+}
+
+/// Whether a daemon last said what Joel set in its program, so the
+/// journal says when it first does or can't, and each time that turns,
+/// with nothing between: while it can't, a channel he set to every
+/// message in Slack that no machine gives knocks at each post, and
+/// nothing else would say why. It says how many of each it read, never
+/// which: the journal holds no word of a sender's.
+#[derive(Debug, Default)]
+pub struct Reads(Option<bool>);
+
+impl Reads {
+    /// What the journal says of the daemon at `socket` now it said
+    /// `set`, or couldn't.
+    pub fn line(&mut self, socket: &Path, set: Option<&Set>) -> Option<String> {
+        if self.0 == Some(set.is_some()) {
+            return None;
+        }
+        self.0 = Some(set.is_some());
+        let named = socket.display();
+        Some(match set {
+            Some(set) if set.every_unset => format!(
+                "{named} says what Joel set in it: {} of his names, and every channel \
+                 tells him every message but {}",
+                set.names.len(),
+                set.not_every.len()
+            ),
+            Some(set) => format!(
+                "{named} says what Joel set in it: {} of his names and {} channels that \
+                 tell him every message",
+                set.names.len(),
+                set.every_message.len()
+            ),
+            None => format!(
+                "{named} can't say what Joel set in it; until it does, what it last said \
+                 and what the machine gives stand"
+            ),
+        })
+    }
+}
+
+/// The daemon's answer to `ask`, or none where no line of JSON came.
+fn answered(socket: &Path, ask: &Value, patience: Duration) -> Option<Value> {
     let mut stream = UnixStream::connect(socket).ok()?;
     stream.set_read_timeout(Some(patience)).ok()?;
     stream.set_write_timeout(Some(patience)).ok()?;
-    let ask = json!({
-        "id": 1, "ask": "posted", "channel": asked.channel, "words": asked.words, "at": at,
-    });
     writeln!(stream, "{ask}").ok()?;
     let mut line = String::new();
     BufReader::new(stream).read_line(&mut line).ok()?;
@@ -218,6 +304,20 @@ mod tests {
         let said = post(&path, &asked(), 10, PATIENCE);
         assert_eq!(said, Answer::Post(false), "a reply");
         assert_eq!(said.post(), Some(false), "a reply's word");
+        // A post said to name him is that, and still a post; a reply is
+        // never one, whatever is said of it.
+        let named = r#"{"id": 1, "post": true, "named": true}"#;
+        let (path, _) = daemon("named", Some(named));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!((said, said.post()), (Answer::Named, Some(true)), "named");
+        let unnamed = r#"{"id": 1, "post": true, "named": false}"#;
+        let (path, _) = daemon("unnamed", Some(unnamed));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!(said, Answer::Post(true), "a post naming no one");
+        let reply = r#"{"id": 1, "post": false, "named": true}"#;
+        let (path, _) = daemon("named-reply", Some(reply));
+        let said = post(&path, &asked(), 10, PATIENCE);
+        assert_eq!(said, Answer::Post(false), "a reply said named");
     }
 
     #[test]
@@ -256,9 +356,9 @@ mod tests {
         let (mut heard, mut waits) = (Vec::new(), 0);
         let (last, moved) = settled(
             || answers.next().expect("asked more often than it should be"),
-            |post| {
-                heard.push(post);
-                taken(post)
+            |answer| {
+                heard.push(answer.post());
+                taken(answer.post())
             },
             || waits += 1,
         );
@@ -317,6 +417,72 @@ mod tests {
             "its refusing wasn't said: {cant:?}"
         );
         assert_eq!(said(Answer::Refused), "", "said at each notice");
+    }
+
+    #[test]
+    fn what_he_set_is_read_as_the_daemon_answers_and_a_refusal_is_no_reading() {
+        let said = r#"{"id": 1, "names": ["ada"], "everyMessage": ["busy"],
+            "everyUnset": false, "notEvery": []}"#;
+        let (path, heard) = daemon("set", Some(said.replace('\n', " ").leak()));
+        let read = set(&path, PATIENCE).expect("it reads");
+        assert_eq!(read.names, ["ada"], "his names");
+        assert_eq!(read.every_message, ["busy"], "his channels");
+        assert!(!read.every_unset && read.not_every.is_empty(), "{read:?}");
+        let ask: Value = serde_json::from_str(&heard.join().expect("it ran")).expect("JSON");
+        assert_eq!(ask, json!({"id": 1, "ask": "addressed"}), "the ask");
+        // A refusal, an answer with no names and silence are none, never
+        // his having set nothing.
+        let refused = r#"{"id": 1, "error": {"code": "signed-out"}}"#;
+        let nameless = r#"{"id": 1, "names": [], "everyMessage": ["busy"]}"#;
+        let none = [
+            ("set-refused", refused),
+            ("set-empty", r#"{"id": 1}"#),
+            ("set-nameless", nameless),
+        ];
+        for (name, answer) in none {
+            let (path, _) = daemon(name, Some(answer));
+            assert_eq!(set(&path, PATIENCE), None, "{name}");
+        }
+        let (path, _) = daemon("set-silent", None);
+        assert_eq!(set(&path, Duration::from_millis(100)), None, "silence");
+    }
+
+    #[test]
+    fn the_journal_hears_what_was_read_by_its_counts_once_and_each_time_it_turns() {
+        let chat = Path::new("/run/user/7/daemons/chat.sock");
+        let read: Set = serde_json::from_value(json!({
+            "names": ["ada", "Ada L"], "everyMessage": ["secret-plans"],
+        }))
+        .expect("it reads");
+        let mut reads = Reads::default();
+        let first = reads.line(chat, Some(&read)).unwrap_or_default();
+        let counts = first.contains("2 of his names") && first.contains("1 channels");
+        assert!(counts, "not said by its counts: {first:?}");
+        assert!(
+            !first.contains("secret-plans"),
+            "a channel was named: {first}"
+        );
+        assert_eq!(reads.line(chat, Some(&read)), None, "said at each read");
+        let fell = reads.line(chat, None).unwrap_or_default();
+        assert!(
+            fell.contains("can't say"),
+            "its failing wasn't said: {fell:?}"
+        );
+        assert_eq!(reads.line(chat, None), None, "said at each try");
+        assert!(reads.line(chat, Some(&read)).is_some(), "not said back");
+        // One that can't say from the first is said too.
+        let never = Reads::default().line(chat, None);
+        assert!(never.is_some(), "one never read went unsaid");
+        let all = Set {
+            every_unset: true,
+            not_every: vec!["quiet".into()],
+            ..read
+        };
+        let said = Reads::default().line(chat, Some(&all)).unwrap_or_default();
+        assert!(
+            said.contains("every channel") && said.contains("but 1"),
+            "{said:?}"
+        );
     }
 
     #[test]

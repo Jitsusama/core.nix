@@ -1458,7 +1458,9 @@
   # start and sort nothing. As it stops the unit lets go of every slice
   # brake.rs brakes, on that slice's own manager, so a sorter stopped
   # mid-call leaves none held: a quota left on agents.slice holds the
-  # sessions back with no call on, and nothing would say so.
+  # sessions back with no call on, and nothing would say so. It lets go
+  # of the slice battery.rs holds too, so a sorter stopped on battery
+  # leaves agents' work no quota the next one would take for a hand's.
   the-call-brake-is-the-machines =
     let
       machine =
@@ -1478,6 +1480,10 @@
         in
         if found == null then [ ] else [ found ]
       ) (lib.splitString "\n" (builtins.readFile ./jobs-sorter/src/brake.rs));
+      # battery.rs's `HELD`, a manager and its slice.
+      heldOnBattery = builtins.match ''.*pub const HELD: \(&str, &str\) = \("(--user|--system)", "([a-z-]+\.slice)"\);.*'' (
+        builtins.readFile ./jobs-sorter/src/battery.rs
+      );
       given = "${
         (sorter {
           "agents.slice" = 12;
@@ -1497,6 +1503,9 @@
       claims = {
         "brake.rs names three slices on a line each" = lib.length braked == 3;
         "the unit's stop lets go of each slice a call brakes" = lib.all letGo braked;
+        "battery.rs holds jobs-work.slice on the account's manager" = heldOnBattery != null;
+        "the unit's stop lets go of the slice the battery holds" =
+          heldOnBattery != null && letGo heldOnBattery;
         "a slice a call brakes is taken" = lib.all (found: !(refuses { ${lib.last found} = 50; })) braked;
         "a slice no call brakes is refused" = refuses { "agent.slice" = 25; };
         "a share given reaches the sorter" =
