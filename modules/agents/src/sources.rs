@@ -2133,6 +2133,114 @@ pub(crate) mod tests {
         );
     }
 
+    /// SKIFF's session as the node lists one that said it ended, on the
+    /// machine that made a worker machine's: no standing (a change
+    /// takes the one it had away), and the last presence it said,
+    /// whole, ended at `ended` and asking what `still` adds.
+    fn skiff_ended(ended: &str, still: &Value) -> Value {
+        let mut presence = json!({"addresses": ["SKIFF"], "ended": ended});
+        for (part, said) in still.as_object().into_iter().flatten() {
+            presence[part] = said.clone();
+        }
+        json!({"key": "session:a", "kind": "session", "here": false, "state": "ended",
+            "standing": null, "presence": presence})
+    }
+
+    /// What is served of SKIFF five seconds after its session, which
+    /// asked at noon, is listed anew as `last` says it: the want's
+    /// kind, whether it says its session unheard, and how many things
+    /// stand beside it; none where nothing is served.
+    fn skiff_after(asking: &Value, last: &[Value]) -> Option<(Value, Value, usize)> {
+        let folder = std::env::temp_dir().join(format!("agents-ended-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let said = Heard::Sessions(json!({"records": [asking]}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON);
+        let said = Heard::Sessions(json!({"changed": last}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON + 5_000);
+        let want = skiff_want(&inputs, NOON + 5_000);
+        let _ = fs::remove_dir_all(&folder);
+        want.map(|want| {
+            let beside = want["also"].as_array().map_or(0, Vec::len);
+            (want["wants"].clone(), want["unheard"].clone(), beside)
+        })
+    }
+
+    /// What SKIFF asks is let go once the node lists its session ended
+    /// by a last word that names the ask no more: the session took it
+    /// back as it ended for good, and three such rows stood on his list
+    /// with nobody to take an answer (2026-12-16). One the last word
+    /// still names stands, unheard; so does one asked since that end,
+    /// which is another session's; and one a session running under the
+    /// address says, whose word is the newer. A record closed says the
+    /// same as one of no standing.
+    #[test]
+    fn an_ask_its_session_took_back_as_it_ended_is_let_go() {
+        let after = "2026-12-15T12:00:03.000Z";
+        let asked = skiff_asking()["presence"]["wants"].clone();
+        let naming = json!({"wants": asked});
+        let none = json!({});
+        let mut closed = skiff_ended(after, &none);
+        closed["standing"] = json!("closed");
+        let mut running = skiff_asking();
+        running["key"] = json!("session:b");
+        let stands = Some((json!("question"), json!(true), 0));
+        assert_eq!(
+            (
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none)]),
+                skiff_after(&skiff_asking(), &[closed]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &naming)]),
+                skiff_after(
+                    &skiff_asking(),
+                    &[skiff_ended("2026-12-15T11:59:00.000Z", &none)]
+                ),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none), running]),
+            ),
+            (
+                None,
+                None,
+                stands.clone(),
+                stands,
+                Some((json!("question"), Value::Null, 0)),
+            ),
+            "what is served of an ask once its session is listed ended, as (kind, unheard, \
+             how many beside), by a last word: naming it no more, the same of a closed \
+             record, naming it still, said before it was asked, and with a session \
+             running under the address that says it"
+        );
+    }
+
+    /// A session that ends for good settles what waited on his yes and
+    /// leaves its question in its last word (the harness): the yes is
+    /// taken back and the question stands, served first, unheard, as
+    /// the very ask it was beside.
+    #[test]
+    fn a_question_its_ended_session_still_names_stands_as_its_approval_goes() {
+        let question = json!({"kind": "question", "said": "Which tide?", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "ebb", "label": "Ebb"}]}});
+        let approval = json!({"kind": "approval", "said": "Land it?", "forPerson": true,
+            "since": "2026-12-15T12:00:00.000Z",
+            "ask": {"choices": [{"value": "yes", "label": "Yes"}]}});
+        let asking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, question]}});
+        let both = skiff_after(&asking, &[]);
+        let last = json!({"wants": question, "wanting": [question]});
+        let ended = skiff_ended("2026-12-15T12:00:03.000Z", &last);
+        assert_eq!(
+            (both, skiff_after(&asking, &[ended])),
+            (
+                Some((json!("approval"), Value::Null, 1)),
+                Some((json!("question"), json!(true), 0))
+            ),
+            "what is served of a session asking his yes and a question, as (kind, \
+             unheard, how many beside), while it runs and once its last word names the \
+             question alone"
+        );
+    }
+
     /// What SKIFF asks says since when no session record has named
     /// SKIFF, once the node's listing, read whole, has named none for a
     /// quarter of an hour, and stands on unheard all the same: absence
