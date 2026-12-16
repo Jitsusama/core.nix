@@ -66,6 +66,14 @@ impl Knows {
         }
     }
 
+    /// No session and no message.
+    fn nothing() -> Self {
+        Self {
+            sessions: String::new(),
+            messages: String::new(),
+        }
+    }
+
     /// What it answers `line`: its sessions, its messages and the
     /// machines, each as a node's socket does; a refusal of the
     /// messages of a group that names nobody, and of anything else.
@@ -242,4 +250,142 @@ fn json_asked_for_by_name_is_the_same_line_at_a_terminal() {
 fn a_refusal_is_shown_a_terminal_as_it_came() {
     let said = at_a_terminal(&Knows::both(), &["messages", "quest.nobody"], "80");
     assert_eq!(said, format!("{REFUSED}\n"));
+}
+
+// On 16 December `mycelium sessions` printed a person one line of
+// 540,519 characters. At a terminal it is a table: a session a line,
+// sorted by address, what each works on cut at a word to the width.
+#[test]
+fn sessions_are_a_table_at_a_terminal_sorted_by_address_and_cut_to_its_width() {
+    assert_eq!(
+        at_a_terminal(&Knows::both(), &["sessions"], "60"),
+        "ADDRESS  STATE  MACHINE  WORKING ON\n\
+         ABC123   busy   kestrel  A table\n\
+         MID555   ended  skiff    The node\n\
+         ZED999   idle   osprey   Keeping the link to the far…\n"
+    );
+}
+
+// The machine is what a narrow terminal gives up first, whole, so no
+// column is cut to a few letters that say nothing.
+#[test]
+fn sessions_give_up_the_machine_first_at_a_narrow_terminal() {
+    assert_eq!(
+        at_a_terminal(&Knows::both(), &["sessions"], "40"),
+        "ADDRESS  STATE  WORKING ON\n\
+         ABC123   busy   A table\n\
+         MID555   ended  The node\n\
+         ZED999   idle   Keeping the link…\n"
+    );
+}
+
+// `mycelium messages` printed a person one line of 27,502 characters,
+// and `omni mycelium message list` lands on it. At a terminal each
+// message is a line saying when, who, to whom, its intent and its id,
+// then what it says under it, a paragraph for each of its lines.
+#[test]
+fn messages_are_a_list_at_a_terminal_oldest_first_each_over_what_it_says() {
+    assert_eq!(
+        at_a_terminal(&Knows::both(), &["messages"], "80"),
+        "1 Dec  ABC123 to peer.zed999 · question  [0a0a0a0a]\n\
+         \x20 Is the link up?\n\
+         2 Dec  ZED999 to peer.abc123, quest.link  [0b0b0b0b]\n\
+         \x20 It is.\n\
+         \x20 Since noon.\n"
+    );
+}
+
+// A message of the realm runs to thousands of characters and goes to
+// many groups. A list shows its opening, three lines closed by an
+// ellipsis, and names three of its groups and counts the rest, so the
+// next message is still on the screen. A line too long for the
+// terminal gives way at a dot between its items, which goes with the
+// break.
+#[test]
+fn a_long_message_to_many_groups_is_listed_by_its_opening_and_three_groups() {
+    let text = "The link came up at noon and has held since. ".repeat(8);
+    let knows = Knows {
+        messages: [
+            r#"{"id":"3-ABC123-1-0c0c0c0c","at":"2026-12-03T08:00:00.000Z","from":"ABC123","#,
+            r#""groups":["peer.a","peer.b","peer.c","peer.d","peer.e"],"intent":"fyi","#,
+            r#""text":""#,
+            text.trim_end(),
+            r#""}"#,
+        ]
+        .concat(),
+        ..Knows::nothing()
+    };
+    assert_eq!(
+        at_a_terminal(&knows, &["messages"], "60"),
+        "3 Dec  ABC123 to peer.a, peer.b, peer.c and 2 more\n\
+         \x20      fyi  [0c0c0c0c]\n\
+         \x20 The link came up at noon and has held since. The link came\n\
+         \x20 up at noon and has held since. The link came up at noon\n\
+         \x20 and has held since. The link came up at noon and has held…\n"
+    );
+}
+
+// A message said today says its time alone and one said within the week
+// its day too, and who said each still stands in one column.
+#[test]
+fn a_moment_is_said_as_near_as_it_is_and_who_said_each_stands_in_one_column() {
+    let now = jiff::Timestamp::now();
+    let earlier = now - jiff::SignedDuration::from_hours(48);
+    let message = |at: jiff::Timestamp, from: &str| {
+        format!(
+            r#"{{"id":"4-{from}-1-0d0d0d0d","at":"{at}","from":"{from}","groups":["peer.x"],"text":"Up."}}"#
+        )
+    };
+    let knows = Knows {
+        messages: format!("{},{}", message(earlier, "ABC123"), message(now, "ZED999")),
+        ..Knows::nothing()
+    };
+    let said = at_a_terminal(&knows, &["messages"], "80");
+    let zone = jiff::tz::TimeZone::UTC;
+    // The command read its clock between `now` and here: where the day
+    // turned between the two, which day it read is not known, and
+    // nothing is held of it.
+    if now.to_zoned(zone.clone()).date() != jiff::Timestamp::now().to_zoned(zone.clone()).date() {
+        return;
+    }
+    let day = earlier.to_zoned(zone.clone()).strftime("%a %H:%M");
+    let time = now.to_zoned(zone).strftime("%H:%M");
+    assert_eq!(
+        said,
+        format!(
+            "{day}  ABC123 to peer.x  [0d0d0d0d]\n\
+             \x20 Up.\n\
+             {time}      ZED999 to peer.x  [0d0d0d0d]\n\
+             \x20 Up.\n"
+        )
+    );
+}
+
+// `mycelium health` printed a person one line of 7,095 characters. At
+// a terminal it is a title, how many links are up among it, then a
+// machine a line, sorted by name, the one asked among them with no
+// link to itself: how its link stands and how many sessions stand each
+// way on it. A machine whose link is down and that holds no session is
+// counted under them and not named: on that day 54 of 86 were so.
+#[test]
+fn health_is_a_title_and_a_machine_a_line_at_a_terminal() {
+    assert_eq!(
+        at_a_terminal(&Knows::both(), &["health"], "80"),
+        "work · 1 of 3 links up · 0 dead presences\n\
+         \n\
+         MACHINE  LINK  BUSY  IDLE  PARKED  ENDED  UNREACHABLE\n\
+         kestrel  down     1     0       0      0            0\n\
+         osprey   up       0     1       0      0            0\n\
+         skiff             0     0       0      1            0\n\
+         \n\
+         1 more with a link down and no sessions\n"
+    );
+}
+
+// A node that knows of nothing says so in a line, never an empty table.
+#[test]
+fn no_session_and_no_message_are_each_said_in_a_line() {
+    let knows = Knows::nothing();
+    assert_eq!(at_a_terminal(&knows, &["sessions"], "80"), "No sessions\n");
+    assert_eq!(at_a_terminal(&knows, &["messages"], "80"), "No messages\n");
 }
