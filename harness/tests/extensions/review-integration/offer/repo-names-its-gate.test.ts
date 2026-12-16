@@ -79,7 +79,7 @@ beforeEach(async () => {
 		"remote",
 		"add",
 		"origin",
-		"https://example.invalid/quay/world.git",
+		"https://example.invalid/quay/world",
 	);
 });
 afterEach(() => {
