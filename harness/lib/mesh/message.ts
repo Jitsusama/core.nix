@@ -24,9 +24,9 @@ import { type Omni, omniFrom } from "./omni.ts";
  * - fyi: context only.
  * - pivot: change what you are doing, as a quest marked an orchestrator
  *   said it to the sessions below it. No session sends one (see
- *   `SENT_INTENTS`); it is read still, from a session on an install
- *   that sends one and from the end of a session another ordered
- *   (extensions/mesh-workflow/tools/end.ts), until both are gone.
+ *   `SENT_INTENTS`), and nothing in the harness writes one; it is
+ *   read still, from a session on an install that sends one, until
+ *   none is left.
  */
 export const INTENTS = ["hold", "question", "finding", "fyi", "pivot"] as const;
 

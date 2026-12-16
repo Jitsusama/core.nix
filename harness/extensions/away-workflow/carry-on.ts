@@ -161,7 +161,7 @@ export function carryOnText(
 		asked
 			? "Your question stands for the user, who has been reached at their desktop. Carry on with what does not need the answer, and make reversible choices yourself, saying what you chose. When nothing else within reach is left and it still needs their answer, end with `Blocked:` naming it: a `Done:` or `Waiting:` line takes the question back, and so does a last line `Needs you: nothing`, so write none of the three while it still needs their answer."
 			: "Carry on with it. Make reversible choices yourself and say what you chose.",
-		"If the user asked you to stop or wait, do nothing and end with a last line starting `Blocked:` that says so. When nothing within your reach is left, end with `Done:`, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job or time it waits on.",
+		"If the user asked you to stop or wait, do nothing and end with a last line starting `Blocked:` that says so. When nothing within your reach is left, end with `Done:`, `Blocked:` naming what needs the user, or `Waiting:` naming the peer, job, merge or machine it waits on (a time only as the bound of such a wait, or one the user passed in).",
 	].join("\n");
 }
 

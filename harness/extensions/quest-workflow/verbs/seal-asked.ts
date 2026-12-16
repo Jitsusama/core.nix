@@ -97,6 +97,7 @@ import {
 	dropWanted,
 	leftOnItsRow,
 	noteWanted,
+	waitsOnWord,
 	yesTo,
 } from "../../../lib/guardian/wanted.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
@@ -135,6 +136,27 @@ const HOST_PATIENCE_MS = 15_000;
 
 /** What the answer that keeps a quest open is called on its row. */
 const KEEP_IT_OPEN = "Keep It Open";
+
+/** The act a conclude or a retire of `quest` is held under. */
+function sealKey(action: "conclude" | "retire", quest: string): string {
+	return `seal:${action}:${quest}`;
+}
+
+/**
+ * Whether a conclude or a retire of `quest` waits in `session` on the
+ * person's word: held for their yes, or left by them to stay open.
+ * What closes a hypha on no call of its session's asks this first
+ * (../sessions/seeded-hypha-end.ts), so nothing closes under a row and
+ * no row is left standing over a hypha that is closed.
+ */
+export function sealWaitsOnWord(
+	session: ExtensionContext,
+	quest: string,
+): boolean {
+	return (["conclude", "retire"] as const).some((action) =>
+		waitsOnWord(session, sealKey(action, quest)),
+	);
+}
 
 /** Parts said as one phrase: one, one and another, or a list. */
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
@@ -425,8 +447,8 @@ export function sealHeld(
 	) {
 		return undefined;
 	}
-	const key = `seal:${action}:${quest}`;
-	const other = `seal:${action === "conclude" ? "retire" : "conclude"}:${quest}`;
+	const key = sealKey(action, quest);
+	const other = sealKey(action === "conclude" ? "retire" : "conclude", quest);
 	const notOn = action === "conclude" ? (undelivered?.notOn ?? []) : [];
 	const beside = (whom: string) =>
 		action === "conclude" ? openOn(state, quest, whom, askedAt) : [];

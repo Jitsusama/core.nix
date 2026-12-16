@@ -426,16 +426,20 @@ export function nodeSigns(
 		return unseenLook(reading.workspaces ?? questWorkspacesRoot(), here);
 	};
 	return {
-		nodeStands: standingFor(now, () =>
-			readAll(exec, reading.records ?? treeRecordDir(), {
+		nodeStands: standingFor(now, async () => {
+			// Stamped before the readers start: what a record written
+			// since says is later than anything they heard.
+			const askedAt = now();
+			const said = await readAll(exec, reading.records ?? treeRecordDir(), {
 				sockets: reading.sockets ?? (() => socketsToAsk(nodeSockets())),
 				reader: reading.reader ?? nodesReader,
 				own: reading.own ?? ownSockets,
 				freesNothing: reading.freesNothing ?? freesNothingFor,
 				switchedOn: reading.switchedOn ?? nodeWordFreesOn,
 				workerFolder: reading.workerFolder ?? WORKER_SOCKET_FOLDER,
-			}),
-		),
+			});
+			return { ...said, askedAt };
+		}),
 		leftAlive: standingFor(now, () =>
 			leftAlive(
 				reading.workspaces ?? questWorkspacesRoot(),

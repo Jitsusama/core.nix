@@ -341,6 +341,12 @@ function stateIt(
 			held = before;
 			return undefined;
 		}
+		// Said cold, it is the mission it was: a session counts what its
+		// quest landed from when the mission was stated, and a rewording
+		// the harness asked for would otherwise start that count over.
+		if (on !== "free" && on.on === "cold" && before !== undefined) {
+			next["mission-at"] = before.at;
+		}
 		changes = Number(next["mission-changes"]);
 		return { ...fm, _extra: next };
 	});
