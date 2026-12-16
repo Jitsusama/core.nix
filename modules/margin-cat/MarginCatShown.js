@@ -43,6 +43,17 @@ function entered(route, t) {
     return names.filter((name, at) => at === 0 || name !== names[at - 1]);
 }
 
+// Where a walk or a move between workspaces will sit her and how long till it does, in whole
+// ms, `t` ms into its plan `route`: what her puppy is told as she sets off, so it can land by
+// her as she sits and not a walk's length after (Joel, 2026-12-15: "follow after the kitty
+// when I move windows"). Her clock is as far ahead as the plan was told of late, as her
+// frames are. Nothing with no plan, or one that's done.
+function bound(route, t) {
+    const left = (route?.ends ?? 0) - t - (route?.ahead ?? 0);
+    return route?.to && left > 0
+        ? { x: route.to.x, y: route.to.y, left: Math.round(left) } : null;
+}
+
 // How a walk reached the screen, as the journal says it once it sits:
 // `shown`, when niri presented each of its frames, in monotonic ms, so
 // the gaps between them say whether it moved at the screen's rate;

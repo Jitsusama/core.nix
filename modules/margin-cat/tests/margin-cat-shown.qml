@@ -68,6 +68,16 @@ QtObject {
             ["goes", "climbs", "goes"]);
         expect("with no walk, it went through none",
             [Shown.entered(null, 100), Shown.entered(undefined, 100)], [[], []]);
+        // Her puppy is told where she'll sit and how long till she does.
+        const walk = { to: { x: 704, y: 0 }, ends: 5300.4, beats: visit };
+        expect("as she sets off her plan says her seat to be and the ms till she sits on it",
+            [Shown.bound(walk, 0), Shown.bound(walk, 2000)],
+            [{ x: 704, y: 0, left: 5300 }, { x: 704, y: 0, left: 3300 }]);
+        expect("told of late, she sits that much sooner, as her frames are that far ahead",
+            Shown.bound(Object.assign({ ahead: 150 }, walk), 2000).left, 3150);
+        expect("a plan that's done, one with no seat and no plan at all say nothing",
+            [Shown.bound(walk, 5300.4), Shown.bound({ ends: 900 }, 0), Shown.bound(null, 0)],
+            [null, null, null]);
         expect("a play tells the beats it went through beside its frames",
             Shown.walked([100, 116.7], [1], 0, { begun: 2, what: "puppy", passed: whole })
                 .said.passed, whole);
