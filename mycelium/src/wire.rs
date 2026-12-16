@@ -2552,6 +2552,7 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod marked;
     mod regrow;
     mod relayed_ended;
     mod runs;

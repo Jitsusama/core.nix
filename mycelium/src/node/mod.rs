@@ -26562,6 +26562,8 @@ mod tests {
     mod spawner_said;
     // And a tender's word of the hosted session its hold tends.
     mod tends;
+    // And the marks a node keeps of what the person typed and steered.
+    mod persons_marks;
     // And a seat told one carry at a time, whoever asked it.
     mod told_once;
     // And a session a room tells of the room it links itself.
