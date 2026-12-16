@@ -50,8 +50,8 @@ mod held;
 mod laid;
 pub(super) mod links;
 mod listed;
-mod plain;
-mod rows;
+pub(crate) mod plain;
+pub(crate) mod rows;
 
 use plain::{plain_at, read_plain};
 
@@ -3888,22 +3888,21 @@ fn ways(
     plain: &plain::Files,
     claims: &Path,
 ) -> io::Result<impl Iterator<Item = io::Result<Vec<String>>>> {
-    let at = claims.to_path_buf();
-    let unlisted =
-        move |error: io::Error| io::Error::new(error.kind(), format!("{}: {error}", at.display()));
-    let kept = match fs::read_dir(claims) {
-        Ok(kept) => Some(kept),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        Err(error) => return Err(unlisted(error)),
+    let at = claims.display().to_string();
+    let unlisted = move |kind, why: &str| io::Error::new(kind, format!("{at}: {why}"));
+    let named = match plain::listed(claims) {
+        Ok(named) => named,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => plain::Named::default(),
+        Err(error) => return Err(unlisted(error.kind(), &error.to_string())),
     };
-    Ok(kept
-        .into_iter()
-        .flatten()
-        .map(move |entry| entry.map(|entry| entry.path()).map_err(&unlisted))
-        .filter(|path| {
-            (path.as_ref()).map_or(true, |path| path.extension().is_some_and(|it| it == "way"))
-        })
-        .map(move |path| ways_names(plain, &path?)))
+    let unsaid = named.unsaid.as_ref();
+    let unsaid = unsaid.map(|(kind, why)| Err(unlisted(*kind, why)));
+    let ways = named.names.iter().map(|name| claims.join(name));
+    let ways: Vec<_> = ways
+        .filter(|path| path.extension().is_some_and(|it| it == "way"))
+        .collect();
+    let ways = ways.into_iter().map(move |path| ways_names(plain, &path));
+    Ok(unsaid.into_iter().chain(ways))
 }
 
 /// Writes `body` to `dir/file` whole: staged under a name no other write

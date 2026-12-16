@@ -347,7 +347,7 @@ impl super::Folders {
 }
 
 #[cfg(test)]
-pub(super) mod tests {
+pub(crate) mod tests {
     use std::fs;
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
     use std::path::{Path, PathBuf};
@@ -359,7 +359,7 @@ pub(super) mod tests {
     use crate::store::Store;
 
     /// A store over folders of its own, and its claims folder.
-    pub(in super::super) fn store() -> (tempfile::TempDir, Folders, PathBuf) {
+    pub(crate) fn store() -> (tempfile::TempDir, Folders, PathBuf) {
         let dir = tempfile::tempdir().expect("a temporary folder");
         let (mesh, claims) = (dir.path().join("mesh"), dir.path().join("claims"));
         let presence = mesh.join("presence");
@@ -394,7 +394,7 @@ pub(super) mod tests {
     /// Has the file or folder at `path` say it was last written an hour
     /// ago, so the next write there moves its times whatever tick of the
     /// clock it lands in.
-    pub(in super::super) fn aged(path: &Path) {
+    pub(crate) fn aged(path: &Path) {
         fs::File::open(path)
             .and_then(|file| file.set_modified(SystemTime::now() - Duration::from_secs(3600)))
             .expect("its time set back");
@@ -402,7 +402,7 @@ pub(super) mod tests {
 
     /// Has this thread's asks come ten seconds later than the clock
     /// says, so nothing written before now reads as just written.
-    pub(in super::super) fn settled() {
+    pub(crate) fn settled() {
         LATER.set(Duration::from_secs(10));
     }
 
@@ -418,7 +418,7 @@ pub(super) mod tests {
     /// Has this thread's asks come `millis` after the last change of
     /// any of `paths`, or that long before it where it is below zero:
     /// whatever the clock says, and however long the test is held.
-    pub(in super::super) fn asked(paths: &[&Path], millis: i64) {
+    pub(crate) fn asked(paths: &[&Path], millis: i64) {
         let last = paths.iter().map(|path| changed(path)).max();
         let last = last.expect("a path to ask after");
         ASKED.set(Some(last + i128::from(millis) * 1_000_000));

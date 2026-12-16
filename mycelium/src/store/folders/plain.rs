@@ -19,7 +19,8 @@
 //! it is kept itself, so each is opened once more: the keeping holds
 //! memory to a bound whatever a hand lays in the folder.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
+use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read as _};
 use std::path::{Path, PathBuf};
@@ -41,7 +42,10 @@ const KEPT_LARGEST: usize = 32 * 1024;
 thread_local! {
     /// How many files this thread has tried to open to read, for the
     /// tests that hold a reader to few.
-    pub(super) static OPENED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    pub(crate) static OPENED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// How many folders this thread has listed for their names, for
+    /// the same tests.
+    pub(crate) static LISTED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
 }
 
 /// The plain file at `path`, opened to be read, a link followed. It is
@@ -71,6 +75,47 @@ pub(super) fn read_plain(path: &Path) -> io::Result<Vec<u8>> {
     let mut bytes = Vec::new();
     file.read_to_end(&mut bytes)?;
     Ok(bytes)
+}
+
+/// The names a folder held as it was listed.
+#[derive(Debug, Default)]
+pub(crate) struct Named {
+    /// Each name in it.
+    pub(crate) names: BTreeSet<OsString>,
+    /// The first fault met at an entry the system couldn't say, by
+    /// its kind and its words: none where it said every one.
+    pub(crate) unsaid: Option<(io::ErrorKind, String)>,
+}
+
+impl Named {
+    /// The names that are words, in their order.
+    pub(crate) fn said(&self) -> impl Iterator<Item = &str> {
+        self.names.iter().filter_map(|name| name.to_str())
+    }
+}
+
+/// The names in `folder`, listed afresh: an entry the system can't
+/// say is passed over and its fault kept beside the rest.
+///
+/// # Errors
+///
+/// When the folder can't be listed at all.
+pub(crate) fn listed(folder: &Path) -> io::Result<Named> {
+    #[cfg(test)]
+    LISTED.set(LISTED.get() + 1);
+    let mut named = Named::default();
+    for entry in fs::read_dir(folder)? {
+        match entry {
+            Ok(entry) => {
+                named.names.insert(entry.file_name());
+            }
+            Err(error) if named.unsaid.is_none() => {
+                named.unsaid = Some((error.kind(), error.to_string()));
+            }
+            Err(_) => {}
+        }
+    }
+    Ok(named)
 }
 
 /// What is kept of one file.
@@ -146,4 +191,5 @@ impl Files {
 #[cfg(test)]
 mod tests {
     mod kept;
+    mod named;
 }
