@@ -4745,6 +4745,12 @@ What each studio round settled, newest first, with the reason.
   swipe wakes nothing that draws no tile. The cat is drawn that far aside
   of her place and comes to rest on niri's spring; her place, which her
   walks and plays reckon from, is still where her window rests.
+  Workspaces held between two under his fingers are said the same way
+  (Joel, 2026-12-16: "the cat still stays fixed on the screen when moving
+  workspaces instead of staying fixed on the window it is perched on,
+  same with the dog & mail &etc"): she, the puppy, her toys and the mail
+  are drawn as far down as the workspace in front is from its rest, and
+  let go onto the next she rides on from there into her move to it.
 
 - **A shutdown says what it waits on plainly, in the serif, and names the
   generation running** (2026-11-07, from Joel's photographs of a restart).
