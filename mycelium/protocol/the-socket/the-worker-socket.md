@@ -2032,7 +2032,14 @@ A node from before it took the key refuses a sprout
 that says it, as it does any key it doesn't know, and begins
 nothing. A sprout at the node's own socket names its quest on these
 terms too (`"Sprout"`), and `mycelium sprout --quest` says the key to
-whichever socket it asks. It may say `"unattended": true`, that
+whichever socket it asks. It names no `asker`, as a sprout at the
+node's own socket may: the node here proves who asks by its hold,
+so one that says the key, in any shape, is refused before its
+asker's hold is read, `a sprout at a worker socket names no asker,
+since the node here knows who asks by its hold, so nothing was
+started: ask again without it, as` and the call that sprouts in its
+realm, and `mycelium sprout --asker` from a worker's session is
+refused by the command itself. It may say `"unattended": true`, that
 nobody attends its lane: the lane's start says so, on the terms of
 a sprout at the node's own socket (`"Sprout"`), and `mycelium
 sprout --unattended` says the key to whichever socket it asks, and
@@ -2532,7 +2539,7 @@ anything is refused whole, so a word a later build gives it is never
 read as none by this one. The asker is the session the node lists in
 the hold the kernel shows the connection's process below, judged as
 a sprout's is. The node answers
-`{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address"}]}}}`:
+`{"Ok": {"SproutedOwn": {"lanes": [{"machine", "held", "address", "end_asked"}]}}}`:
 each hold its own book of starts, in the newest start held so, names
 that session's address the starter of and names the asker's hold the
 one it was sprouted from, with the machine the book says it landed
@@ -2542,13 +2549,21 @@ the order of their machines and then of their holds. `address` is
 that of the one session this node lists in the lane's hold on the
 lane's machine, not ended and bearing an address, read as the
 asker's own is; it is left out where none is listed so or more than
-one is. A reader given a lane with no address can't tell whose the
-lane is, so it ends nothing by it. A lane that ended is left out, by
+one is, and where more than one session claims the hold, listed or
+not, since an `EndStarted` of it is refused then. A reader given a
+lane with no address can't tell whose the lane is, so it ends
+nothing by it. `end_asked`: when this node asked the lane's machine
+to end it, said while no answer to that has come. The lane may have
+ended since: it is told so until the answer comes, this node sees a
+session run in the lane's hold at ten looks a minute apart, ten
+minutes or more after it asked, or two days pass. Left out of a lane
+no end was asked of. A lane that ended is left out, by
 what this node keeps of an end: one that landed here, once how it
 ended is kept among the held sessions (`<id>.ended`) or neither its
 record nor its socket lies there; one that landed on a machine
-beside, while this node keeps that it relayed an end of it, which is
-two days, or until it sees that hold run on (above). A machine
+beside, while this node keeps that its machine answered an end this
+node relayed, which is two days, or until it sees that hold run on
+(above). A machine
 beside says nothing over a link of a lane that ended there with no
 end asked through this node, so such a lane is told still, with no
 address once no session is listed in its hold, until the book lets

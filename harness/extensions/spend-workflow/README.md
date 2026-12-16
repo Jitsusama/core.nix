@@ -68,9 +68,10 @@ sensor's last seven days day by day, unless `--week` asks for the
 week. Only the tools that load on demand are left out, since only a
 running pi knows which they are. A day's report ends by counting the
 cells a cell started in the last whole UTC day, by the hyphae the
-machine keeps, and how many of them came after their maker was told
-its work had outgrown one cell (`scripts/splits-on-sign.ts`, which
-prints the same for any day with `--day`).
+machine keeps and by its own record of tellings, and how many of them
+came after their maker was told its work had outgrown one cell
+(`scripts/splits-on-sign.ts`, which prints the same for any day with
+`--day`).
 
 ## What the Spend Delivered
 
