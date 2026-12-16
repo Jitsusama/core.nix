@@ -45,8 +45,14 @@ function capture(name: string, days: number): string {
 it("takes a capture a week unwritten at a start, and keeps one written since", async () => {
 	const stale = capture("r-aaaaaa", 8);
 	const fresh = capture("r-bbbbbb", 6);
-	// A pass an earlier case began would hold this one off for a day.
-	rmSync(agedBundlesStamp(BUNDLE_ROOT), { force: true });
+	// A machine past its first pass, which takes nothing, and a pass
+	// long enough ago to hold this one off no more.
+	const before = Date.now() - 2 * DAY;
+	writeFileSync(
+		agedBundlesStamp(BUNDLE_ROOT),
+		JSON.stringify({ began: before, ended: before }),
+	);
+	cleanups.push(() => rmSync(agedBundlesStamp(BUNDLE_ROOT), { force: true }));
 	const loaded = extensionRunner(webSearchIntegration, process.cwd());
 
 	await loaded.start();
@@ -58,7 +64,7 @@ it("takes a capture a week unwritten at a start, and keeps one written since", a
 			const said: unknown = JSON.parse(
 				readFileSync(agedBundlesStamp(BUNDLE_ROOT), "utf8"),
 			);
-			return typeof said === "object" && said !== null && "ended" in said;
+			return typeof said === "object" && said !== null && "folders" in said;
 		} catch {
 			// Not stamped yet, or half written.
 			return false;

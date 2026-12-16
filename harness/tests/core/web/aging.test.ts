@@ -23,6 +23,12 @@ describe("ageStoredBundles", () => {
 
 	beforeEach(() => {
 		root = fs.mkdtempSync(path.join(os.tmpdir(), "bundle-aging-"));
+		// A machine past its first pass, which takes nothing.
+		const before = Date.now() - 2 * DAY;
+		fs.writeFileSync(
+			agedBundlesStamp(root),
+			JSON.stringify({ began: before, ended: before }),
+		);
 	});
 
 	afterEach(() => {
@@ -64,10 +70,44 @@ describe("ageStoredBundles", () => {
 			captures: 2,
 			bytes: 400,
 			stuck: 0,
+			listed: 0,
 		});
 		expect(fs.existsSync(stale), `${stale} is gone`).toBe(false);
 		expect(fs.existsSync(other), `${other} is gone`).toBe(false);
 		expect(fs.existsSync(fresh), `${fresh} is kept`).toBe(true);
+	});
+
+	it("counts and leaves what is past the bound on a machine's first pass, and takes it on the next", async () => {
+		fs.rmSync(agedBundlesStamp(root));
+		const stale = capture("one", "r-aaaaaa", 8);
+		capture("one", "r-bbbbbb", 2);
+
+		const first = await pass();
+
+		expect(first, "what the first pass says").toEqual({
+			folders: 1,
+			captures: 0,
+			bytes: 200,
+			stuck: 0,
+			listed: 1,
+		});
+		expect(fs.existsSync(stale), `${stale} stands a pass more`).toBe(true);
+
+		const tomorrow = Date.now() + DAY + HOUR;
+		const next = await pass({ now: () => tomorrow });
+		expect(next).toMatchObject({ captures: 1, listed: 0 });
+		expect(fs.existsSync(stale), `${stale} is gone`).toBe(false);
+	});
+
+	it("counts and leaves again after a pass that never said it ended", async () => {
+		fs.writeFileSync(
+			agedBundlesStamp(root),
+			JSON.stringify({ began: Date.now() - 2 * DAY }),
+		);
+		const stale = capture("one", "r-aaaaaa", 8);
+
+		expect(await pass()).toMatchObject({ captures: 0, listed: 1 });
+		expect(fs.existsSync(stale), `${stale} stands`).toBe(true);
 	});
 
 	it("keeps a capture one of whose files was written within the bound", async () => {
@@ -169,7 +209,7 @@ describe("ageStoredBundles", () => {
 
 	it("walks once in a while for the whole machine, by a stamp in the root", async () => {
 		capture("one", "r-aaaaaa", 8);
-		expect(await pass(), "the first pass walks").toBeDefined();
+		expect(await pass(), "a pass two days after the last walks").toBeDefined();
 		const later = capture("one", "r-bbbbbb", 8);
 
 		expect(
@@ -225,14 +265,18 @@ describe("ageStoredBundles", () => {
 		}
 	});
 
-	it("takes its pass though the stamp can't be written", async () => {
+	it("keeps every capture where the stamp can be neither read nor written", async () => {
 		const stale = capture("one", "r-aaaaaa", 8);
+		fs.rmSync(agedBundlesStamp(root));
 		fs.mkdirSync(agedBundlesStamp(root));
 
 		const took = await pass();
 
-		expect(took?.captures).toBe(1);
-		expect(fs.existsSync(stale), `${stale} is gone`).toBe(false);
+		expect(took, "no pass is known to have ended, so it counts").toMatchObject({
+			captures: 0,
+			listed: 1,
+		});
+		expect(fs.existsSync(stale), `${stale} stands`).toBe(true);
 	});
 
 	it("answers nothing, and makes no folder, where no root stands", async () => {

@@ -198,14 +198,29 @@ describe("what a real pass stamps, as the sweeper says it", () => {
 		const when = new Date(Date.now() - 30 * DAY);
 		utimesSync(capture, when, when);
 		mkdirSync(join(root, "two"));
-
-		await ageStoredBundles({ root, olderThanMs: 7 * DAY, everyMs: DAY });
-
 		const stamp = agedBundlesStamp(root);
+
+		// A machine's first pass counts what is past the bound and leaves it.
+		await ageStoredBundles({ root, olderThanMs: 7 * DAY, everyMs: DAY });
+		expect(await tookAsSaid("page captures", stamp)).toEqual([
+			"folders read 2",
+			"captures removed 0",
+			"captures that wouldn't go 0",
+			"captures a first pass counted and left 1",
+			"0.0 MiB",
+		]);
+
+		await ageStoredBundles({
+			root,
+			olderThanMs: 7 * DAY,
+			everyMs: DAY,
+			now: () => Date.now() + 2 * DAY,
+		});
 		expect(await tookAsSaid("page captures", stamp)).toEqual([
 			"folders read 2",
 			"captures removed 1",
 			"captures that wouldn't go 0",
+			"captures a first pass counted and left 0",
 			"0.0 MiB",
 		]);
 		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(
