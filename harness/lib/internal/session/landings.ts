@@ -55,6 +55,14 @@ export interface Landing {
 	 */
 	readonly noticeKind?: SaidNoticeKind;
 	/**
+	 * What undoes a merged change, in one line, when it could be told:
+	 * the command to type, or words where no one command is sure to be
+	 * right (landing-undo.ts), or the session's own words where a
+	 * revert is not the whole of it. A session merges what it can undo
+	 * without asking, so its person is told this after, with the rest.
+	 */
+	readonly undo?: string;
+	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
 	 */
@@ -195,6 +203,7 @@ export function isLanding(data: unknown): data is Landing {
 		what,
 		person,
 		noticeKind,
+		undo,
 		url,
 		commit,
 		onto,
@@ -212,6 +221,7 @@ export function isLanding(data: unknown): data is Landing {
 		// kind this one doesn't know would otherwise fall out of every
 		// count of what landed.
 		(noticeKind === undefined || typeof noticeKind === "string") &&
+		(undo === undefined || typeof undo === "string") &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -236,6 +246,7 @@ export function sayLanded(
 		what: string;
 		person?: string;
 		noticeKind?: SaidNoticeKind;
+		undo?: string | undefined;
 		url?: string;
 		commit?: string;
 		onto?: string;
@@ -246,6 +257,7 @@ export function sayLanded(
 	now: number = Date.now(),
 ): Landing {
 	const person = landed.person ? oneLine(landed.person) : "";
+	const undo = landed.undo ? oneLine(landed.undo) : "";
 	const url = landed.url?.trim() ?? "";
 	const said = landed.commit?.trim().toLowerCase() ?? "";
 	// Anything but a commit id is left out rather than sent on to a
@@ -258,6 +270,7 @@ export function sayLanded(
 		what: oneLine(landed.what),
 		...(person ? { person } : {}),
 		...(landed.noticeKind ? { noticeKind: landed.noticeKind } : {}),
+		...(undo ? { undo } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),

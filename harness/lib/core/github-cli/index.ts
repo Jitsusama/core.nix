@@ -100,6 +100,112 @@ export function detectDeleteBranchOnMerge(command: string): string | null {
 	);
 }
 
+/** GitHub's own host, the one whose repositories `review_offer` reaches. */
+const GITHUB_HOST = "github.com";
+
+/** The GraphQL mutations that merge a pull request, or have it merged later. */
+const MERGING_MUTATION =
+	/\b(?:mergePullRequest|enablePullRequestAutoMerge|enqueuePullRequest)\b/;
+
+/** The REST path that merges a pull request. */
+const MERGE_PATH = /(?:^|\/)pulls\/\d+\/merge(?:$|[?#])/;
+
+/** Whether `words`, a `gh api` call's, ask for a PUT, which the merge path takes. */
+function puts(words: readonly string[]): boolean {
+	return words.some(
+		(word, at) =>
+			/^(?:-X|--method=)PUT$/i.test(word) ||
+			(/^(?:-X|--method)$/.test(word) && /^PUT$/i.test(words[at + 1] ?? "")),
+	);
+}
+
+/**
+ * Whether a `gh` command merges a pull request or has it merged: `gh pr
+ * merge`, auto-merge included, though not the flag that turns that off,
+ * and `gh api` on a pull's merge path or with a mutation that merges.
+ */
+function mergesByGh(gh: SimpleCommand): boolean {
+	const words = gh.argv.map((word) => word.text);
+	if (words[1] === "pr" && words[2] === "merge") {
+		return !words.includes("--disable-auto");
+	}
+	if (words[1] !== "api") return false;
+	const asked = words.slice(2);
+	if (asked.some((word) => MERGING_MUTATION.test(word))) return true;
+	return asked.some((word) => MERGE_PATH.test(word)) && puts(asked);
+}
+
+/**
+ * The hosts a `gh` command names for itself: `GH_HOST` set on the
+ * command, else in `env`; `--hostname`; a `--repo` written as
+ * HOST/OWNER/REPO; and a URL among its words.
+ */
+function hostsNamed(
+	gh: SimpleCommand,
+	env: { readonly GH_HOST?: string | undefined },
+): string[] {
+	const words = gh.argv.map((word) => word.text);
+	const set = gh.assignments
+		.map((word) => /^GH_HOST=(.*)$/.exec(word.text)?.[1])
+		.find((host) => host !== undefined);
+	const hosts = [set ?? env.GH_HOST];
+	words.forEach((word, at) => {
+		const valued = /^(--hostname|--repo|-R)(?:=(.*))?$/.exec(word);
+		if (valued) {
+			const value = valued[2] ?? words[at + 1] ?? "";
+			const parts = value.split("/");
+			if (valued[1] === "--hostname") hosts.push(value);
+			else if (parts.length === 3) hosts.push(parts[0]);
+		}
+		hosts.push(/^https?:\/\/(?:[^@/]+@)?([^/:]+)/.exec(word)?.[1]);
+	});
+	return hosts.filter((host): host is string => !!host);
+}
+
+/**
+ * Refuse a merge typed in the shell where `review_offer merge` reaches
+ * the repository.
+ *
+ * A session merges its own change without asking, and its person is
+ * told after, by the landing `review_offer merge` says: what changed
+ * for them and what undoes it. A `gh pr merge` here says no landing,
+ * and passes the repository's merge gate and the head guard besides,
+ * so the rule held on one road only. A fenced command is already
+ * refused this by the door it reaches GitHub through, in the words
+ * this opens with.
+ *
+ * Only on github.com, which is every repository `review_offer`
+ * reaches through `gh`: a command that names another host for itself
+ * goes through, so no session is left with a finished change and no
+ * door. `env` is where `GH_HOST` is read when the command sets none.
+ */
+export function detectMergeOutsideReview(
+	command: string,
+	env: { readonly GH_HOST?: string | undefined } = process.env,
+): string | null {
+	const merging = tokenize(command).commands.find(
+		(one) => one.argv[0]?.text === "gh" && mergesByGh(one),
+	);
+	if (!merging) return null;
+	if (hostsNamed(merging, env).some((host) => host !== GITHUB_HOST)) {
+		return null;
+	}
+
+	return (
+		"Blocked: merge with review_offer merge. It holds the merge to the " +
+		"head you name and to the repository's own merge gate, and says the " +
+		"landing with what changes for the person and what undoes it. A " +
+		"merge typed here does none of that, so they would never hear of " +
+		"it.\n\n" +
+		"Call review_offer with action merge, the change, expectedHead as " +
+		"the full head, and person as one sentence of what changes for " +
+		"them.\n\n" +
+		"A repository on a host other than github.com, which review_offer " +
+		"doesn't reach, merges here: name the host on the command itself, " +
+		"as GH_HOST=HOST before gh, or --repo HOST/OWNER/REPO."
+	);
+}
+
 /** Find a gh pr/issue create or edit command in a bash command. */
 function findGhEntityCommand(command: string): SimpleCommand | undefined {
 	return tokenize(command).commands.find(
@@ -171,6 +277,7 @@ export function checkGithubCli(command: string): string | null {
 	const stripped = stripShellData(stripHeredocBodies(command));
 	return (
 		detectInlineBody(command) ??
+		detectMergeOutsideReview(command) ??
 		detectDeleteBranchOnMerge(stripped) ??
 		detectMissingHeredoc(stripped, command) ??
 		detectUnsafeHeredoc(stripped, command) ??

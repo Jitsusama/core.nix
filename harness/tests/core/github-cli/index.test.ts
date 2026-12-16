@@ -3,6 +3,7 @@ import {
 	checkGithubCli,
 	detectDeleteBranchOnMerge,
 	detectInlineBody,
+	detectMergeOutsideReview,
 } from "../../../lib/core/github-cli/index.ts";
 
 // A create carrying a label or an assignee was refused, with the
@@ -52,6 +53,86 @@ describe("detectInlineBody", () => {
 
 	it("ignores a command that is not gh pr/issue", () => {
 		expect(detectInlineBody('git commit -m "x"')).toBeNull();
+	});
+});
+
+// A session merges its own change without asking, and its person is
+// told after by the landing review_offer merge says. A merge typed in
+// the shell says none, so he would never hear of it: the one failure
+// that would make him take the rule back. A fenced command is already
+// refused this by the door it reaches GitHub through.
+describe("a merge typed in the shell", () => {
+	const noHost = {};
+
+	it.each([
+		"gh pr merge 12 --merge",
+		"gh pr merge --squash",
+		"gh pr merge 12 --auto --merge",
+		"cd repo && gh pr merge 12 --rebase",
+		"gh api -X PUT repos/o/r/pulls/12/merge -f sha=abc",
+		"gh api --method PUT /repos/o/r/pulls/12/merge",
+		"gh api --method=put repos/o/r/pulls/12/merge",
+		"gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'",
+		"gh api graphql -f query='mutation { enablePullRequestAutoMerge(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'",
+		"gh api graphql -f query='mutation { enqueuePullRequest(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'",
+	])(
+		"is sent to review_offer merge, in the fence's own words: %s",
+		(command) => {
+			const refused = detectMergeOutsideReview(command, noHost) ?? "";
+
+			expect(refused).toContain("Blocked: merge with review_offer merge.");
+			expect(refused).toContain("person as one sentence of what changes");
+		},
+	);
+
+	// review_offer reaches github.com alone through gh, so a merge on
+	// another host has no other door and stays open.
+	it.each([
+		["GH_HOST=git.example.com gh pr merge 12 --merge", noHost],
+		["gh pr merge 12 --merge --repo git.example.com/o/r", noHost],
+		["gh pr merge 12 --merge -R git.example.com/o/r", noHost],
+		["gh pr merge https://git.example.com/o/r/pull/12 --merge", noHost],
+		[
+			"gh api --hostname git.example.com -X PUT repos/o/r/pulls/12/merge",
+			noHost,
+		],
+		["gh pr merge 12 --merge", { GH_HOST: "git.example.com" }],
+	] as const)(
+		"goes through on a host review_offer doesn't reach: %s",
+		(command, env) => {
+			expect(detectMergeOutsideReview(command, env)).toBeNull();
+		},
+	);
+
+	it.each([
+		["GH_HOST=github.com gh pr merge 12 --merge", noHost],
+		["gh pr merge 12 --merge --repo o/r", noHost],
+		["gh pr merge https://github.com/o/r/pull/12 --merge", noHost],
+		["gh pr merge 12 --merge", { GH_HOST: "github.com" }],
+	] as const)(
+		"is still refused where the host named is GitHub's own: %s",
+		(command, env) => {
+			expect(detectMergeOutsideReview(command, env)).not.toBeNull();
+		},
+	);
+
+	it.each([
+		"gh pr merge 12 --disable-auto",
+		"gh pr view 12 --json mergeCommit",
+		"gh api repos/o/r/pulls/12/merge",
+		"gh api repos/o/r/pulls/12",
+		"gh pr list --search 'merge'",
+		"git merge main",
+		"echo 'gh pr merge 12 --merge'",
+		"git commit -m 'say why gh pr merge is refused'",
+	])("leaves alone what merges nothing: %s", (command) => {
+		expect(detectMergeOutsideReview(command, noHost)).toBeNull();
+	});
+
+	it("is refused by the check every gh command passes", () => {
+		expect(checkGithubCli("gh pr merge 12 --merge")).toContain(
+			"merge with review_offer merge",
+		);
 	});
 });
 
