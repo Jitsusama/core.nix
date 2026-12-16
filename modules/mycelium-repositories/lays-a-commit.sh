@@ -15,7 +15,43 @@
 # line, where the source holds no such commit or gave another. What it
 # lays is open to the account's group and to nobody else, as the
 # scratch around it is. The node removes what a failed lay left.
+#
+# Its help takes the shape every command of ours does (docs/commands.md),
+# by hand, and is said with the shell's own words: git is the one
+# program on its path.
 set -euo pipefail
+
+case "${1:-}" in
+-h | --help)
+  while IFS= read -r line; do
+    printf '%s\n' "${line}"
+  done << 'EOF'
+mycelium-lays-a-commit  lay one commit in a new folder
+
+  Fetches one commit of a repository, and no history
+  behind it, into a folder that isn't there yet, for a
+  run at a commit. A machine's mycelium node runs it
+  with the source its configuration declares; it reads
+  no git configuration and is given no name, password
+  or key.
+
+USAGE
+  mycelium-lays-a-commit SOURCE ID FOLDER
+
+EXAMPLES
+  mycelium-lays-a-commit /srv/git/some-work \
+    0123456789abcdef0123456789abcdef01234567 /var/tmp/laid
+
+EXIT
+  0     the commit was laid
+  1     the source gave another commit than the one asked
+  64    asked wrongly: other than its three words
+  else  git's own code, where it couldn't fetch the commit
+EOF
+  exit 0
+  ;;
+*) ;;
+esac
 
 if [[ $# -ne 3 ]]; then
   echo "mycelium-lays-a-commit takes where a repository is fetched from, a commit's" \

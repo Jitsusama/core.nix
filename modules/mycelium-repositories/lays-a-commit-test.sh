@@ -5,7 +5,8 @@
 # older one as readily as the newest, in a folder that wasn't there,
 # open to the account's group and closed to everyone else; that a
 # commit its source doesn't hold ends it other than 0, naming the
-# commit; and that given other than its three words it ends 64 and lays
+# commit; that asked its help it ends 0 and says nothing of a failure;
+# and that given other than its three words it ends 64 and lays
 # nothing. It starts the command as a node does: in the root folder,
 # with an empty environment.
 set -euo pipefail
@@ -54,6 +55,10 @@ lacked=0123456789abcdef0123456789abcdef01234567
 as_a_node "file://$here/source" "$lacked" "$here/lacked"
 [[ $ended != 0 ]] || fail "a commit its source doesn't hold is laid"
 grep --quiet "$lacked" "$here/why" || fail "a commit its source doesn't hold isn't named"
+
+as_a_node --help
+[[ $ended == 0 ]] || fail "its help ends it $ended, not 0"
+[[ ! -s $here/why ]] || fail "its help says something of why it failed"
 
 as_a_node "file://$here/source" "$first"
 [[ $ended == 64 ]] || fail "two words end it $ended, not 64"
