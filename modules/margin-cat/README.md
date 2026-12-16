@@ -169,13 +169,17 @@ sits side on, turned to her and the pile, wags, and looks up at her.
 Sat there it's alive and never busy (Joel, 2026-12-16: "he still needs
 a lot of refinement"; `MarginCatRests.js`). One thing each rest, the
 rests 2.5 to 6 seconds and never on a beat. At ease most are small: a
-blink of 150 ms, two, or a breath, which is one drawing in, a hold of
-under a second with no frame drawn, and one drawing out, about one rest
-in five, since at this size a breath is a sigh. About one in four is
-larger: a wag, a look up at her, a scratch, or lying down. A dog that
-lies down stays down: 25 seconds at the least, then up at one rest in
-six, so mostly half a minute to a minute, and at once for a letter, her
-leaving or a hail. After a larger one its next is small and its rest
+blink of 150 ms, two, an ear's twitch, or a breath, which is one
+drawing in, a hold of under a second with no frame drawn, and one
+drawing out, about one rest in five, since at this size a breath is a
+sigh. About one in four is larger: a wag, a look up at her, a scratch,
+or lying down, which is a slide from its sit, its fore paws out under
+its head and its chest down after them, never a stand. A dog that lies
+down stays down: its lids droop and shut at its first rest, a doze
+held as one drawing, for 25 seconds at the least, then up at one rest
+in six, so mostly half a minute to a minute, its eyes open before it
+rises; and at once for a letter, her leaving or a hail, its eyes open
+first. After a larger one its next is small and its rest
 from the longer half, so no two come back to back. Holding a letter
 out it blinks and breathes the same, the letter a row up with its
 mouth on the breath, and wags about once a minute and never within 25
@@ -193,11 +197,9 @@ at a stop is kept for its hail beside her and for its waits; the
 fixed times of its round, a wait's sit-down and wags, a landing and a
 squat, are spread by a roll for each showing, a fifth either way or a
 frame; and a long shove of the pile is slower in its first drawing and
-over its last two pixels. Known wrong: no ear moves yet; holding a
-letter out its head doesn't go after her; sat with its bag on it has
-no blink or breath; lain it has no life, where its eyes should close
-to a doze and open before it rises; and it stands whole to lie down
-where a dog slides its forepaws out from its sit.
+over its last two pixels. Known wrong: holding a letter out its head
+doesn't go after her; sat with its bag on it has no blink or breath;
+and called from lying it gets to its feet through its old crouch.
 
 With somebody waiting it comes in with that letter in its jaws already,
 its bag on, shrugs the bag off its back with its jaws never letting go,

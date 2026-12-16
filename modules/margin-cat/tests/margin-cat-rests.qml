@@ -57,6 +57,13 @@ QtObject {
             [[0.1, 0.5].map(roll => poses(idle(sat3, roll))),
                 [0.1, 0.5].map(roll => frames(idle(sat3, roll)))],
             [[blink, blink.concat(blink)], [[3, 3, 3, 1], [3, 3, 3, 9, 3, 3, 3, 1]]]);
+        // A dog's ear goes at a sound: up at its root, down, and up for less.
+        const flick = ["puppyOfferingFlicked", "puppyOffering", "puppyOfferingFlicked",
+            "puppyOffering"];
+        expect("or an ear twitches, up and down and up again for less, with a letter out too",
+            [poses(idle(sat3, 0.4)), frames(idle(sat3, 0.4)), poses(idle(waiting, 0.5)),
+                Rests.large(idle(sat3, 0.4)), idle(waiting, 0.5).done],
+            [flick, [3, 5, 2, 1], flick, false, waiting]);
         const inward = idle(sat3, 0.6);
         const outward = idle(inward.done, 0.1);
         expect("or he breathes in, a drawing, holds it for a rest of its own with no frame drawn, "
@@ -143,20 +150,35 @@ QtObject {
     // wants him has him up at once.
     function lies(expect) {
         const down = idle(sat3, 0.97);
-        const lain = Ledge.drawn(down).map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
-        const after = (ms, roll) => Posts.idles(down.done, roll,
+        const placed = showing => Ledge.drawn(showing)
+            .map(on => [on.stands.puppy.pose, on.stands.puppy.x]);
+        const after = (from, ms, roll) => Posts.idles(from, roll,
             Object.assign({}, Ledge.pace, { since: ms }));
-        const up = after(25000, 0.9);
-        expect("or he lies down by his crouch, chin on his paws, lies on 25 seconds at the least "
-            + "and then through five rests in six, and is up and sat again; a letter has him up",
-            [lain, down.done.puppy.set, [idle(down.done, 0.9), after(24999, 0.9),
-                after(60000, 0.83)], poses(up).slice(0, 4), up.done.puppy, Rests.large(up),
-                Ledge.beats(Ledge.plan(down.done, 4, false))[0]],
-            [[["puppySettling", 77], [Mail.DRAWN.squats, 78], ["puppyStanding", 78],
-                ["puppyCrouchingA", 78], ["puppyCrouchingB", 79], ["puppyCrouchingC", 80],
-                [Mail.DRAWN.downs, 80], ["puppyLying", 80]], "lying", [null, null, null],
-                [Mail.DRAWN.downs, "puppyCrouchingC", "puppyCrouchingB", "puppyCrouchingA"],
-                sat3.puppy, true, "fetches"]);
+        // A dog slides his fore paws out from his sit: he never stands to lie.
+        expect("or he lies down, chin on his paws: he slides down from his sit, never standing "
+            + "for it, and never over two pixels a drawing",
+            [placed(down), frames(down), down.done.puppy.set, Rests.large(down)],
+            [[["puppySlidingA", 77], ["puppySlidingB", 79], ["puppyLying", 80]], [5, 7, 30],
+                "lying", true]);
+        // Lain he had no life: his eyes close to a doze and open before he rises.
+        const dozed = idle(down.done, 0.3);
+        const up = after(dozed.done, 25000, 0.9);
+        expect("lain, his lids droop and shut at his first rest, a doze held with no frame drawn",
+            [placed(dozed), frames(dozed), Rests.large(dozed),
+                [after(dozed.done, 24999, 0.9), after(dozed.done, 60000, 0.83)]],
+            [[["puppyLyingLidded", 80], ["puppyLyingShut", 80]], [12, 1], false, [null, null]]);
+        expect("he lies on 25 seconds at the least and then through five rests in six; then his "
+            + "eyes open and he's up through his slide and sat again",
+            [placed(up), frames(up), up.done.puppy, Rests.large(up)],
+            [[["puppyLyingLidded", 80], ["puppyLying", 80], ["puppySlidingB", 79],
+                ["puppySlidingA", 77], ["puppyOffering", 76]], [6, 6, 5, 7, 6], sat3.puppy, true]);
+        const called = Ledge.plan(dozed.done, 4, false);
+        expect("a letter has him up at once: his eyes open first, then onto his feet for it",
+            [Ledge.beats(called)[0], placed(called).slice(0, 3), frames(called).slice(0, 2),
+                Ledge.beats(Ledge.plan(down.done, 4, false))[0],
+                placed(Ledge.plan(down.done, 4, false))[0]],
+            ["fetches", [["puppyLyingLidded", 80], ["puppyLying", 80], [Mail.DRAWN.downs, 80]],
+                [6, 6], "fetches", [Mail.DRAWN.downs, 80]]);
     }
 
     // His head goes after her as she plays in sight of him.
