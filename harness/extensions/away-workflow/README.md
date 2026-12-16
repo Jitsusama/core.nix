@@ -269,8 +269,23 @@ to a pick is not listed as answering you):
 - **A line marked `Needs you:`,** which the model is taught to end
   on when work of its own can't go on without your go, choice or
   answer, whether or not other work goes on meanwhile, and to say
-  whole: what is being decided, what led to it, the options, where
-  each leads, which it would choose and what it holds up. It is
+  whole: what is being decided on that line, and under it, each on
+  a line of its own that opens with its label, what led to it
+  (`Led to it:`), what it holds up (`Holds up:`) and, where there is
+  a choice, the options with where each leads (`Options:`) and the
+  one it would choose (`I'd choose:`). Those lines are lifted into
+  the want as its `parts` (`ledTo`, `options`, `recommended`,
+  `holdsUp`), each one line of at most 300 characters with its cut
+  showing, so a card can show them where it shows the question and
+  a count can tell which were missing: said in prose, none of sixty
+  asks read from the week to 15 December held every part. A reply
+  written without them asks as it always did and says no parts, and
+  no ask is held back for its form. The labels are read in either
+  case, through bold or italics, and wherever a paragraph that
+  opens with one follows the mark's, blank lines or not, since a
+  mark out of reach lists its ask nowhere; a line with no label
+  under one that has it goes on from it, and a labelled line after
+  a paragraph of prose is prose. It is
   not for a go on a step the session can undo, which it takes and
   tells you of after (below). It is read for
   certain, whatever the reply's prose (`asking.ts`): in its last two
@@ -403,7 +418,10 @@ that first said it. On 9 December a seat ended eleven runs in
 seventeen minutes on one `Needs you:` line, each started by a peer's
 message, and you were told of the one ask eleven times. An ask whose
 line changed by a word is another ask and is said, so a reply that
-only rewords its ask still tells you again. Said as before: a reply
+only rewords its ask still tells you again. Where the line is the
+same and a part under it changed, came or went, the row is said
+again under its first start, so it shows what the newest reply says
+and nothing rings. Said as before: a reply
 that answers a line of yours, a `Blocked:` that names nothing, and
 a line nothing is saying though its file holds it.
 
