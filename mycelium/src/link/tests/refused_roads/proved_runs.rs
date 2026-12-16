@@ -14,6 +14,13 @@ use super::*;
 enum Linked {
     /// kestrel dialled skiff, let in by a key pinned to its name.
     ByKey,
+    /// skiff dialled it by a line of its SSH file that a hand wrote,
+    /// which its file names nothing for.
+    ByAHandsLine,
+    /// As `ByAHandsLine`, its file naming that line's machine kestrel.
+    ByALineNamed,
+    /// As `ByAHandsLine`, its file naming that line's machine osprey.
+    ByALineNamedAnother,
     /// kestrel dialled skiff, and no key pinned to its name let it in.
     Unkeyed,
     /// skiff dialled it by a provider's program, at a place that
@@ -42,6 +49,18 @@ async fn run_asked_by_kestrel(linked: Linked) -> (String, Vec<Run>) {
         let end = connection(reading, writing);
         let end = match linked {
             Linked::ByKey | Linked::Unkeyed => end,
+            Linked::ByAHandsLine => dialled_by_a_line(end),
+            Linked::ByALineNamed | Linked::ByALineNamedAnother => {
+                let named = if linked == Linked::ByALineNamed {
+                    "kestrel"
+                } else {
+                    "osprey"
+                };
+                Connection {
+                    lined: Some(dial::Lined::held(named.to_owned())),
+                    ..dialled_by_a_line(end)
+                }
+            }
             Linked::ByAProgram => pinned_over_a_way(end),
             Linked::ByAPlace => Connection {
                 way: Some("lend kestrel".to_owned()),
@@ -138,4 +157,64 @@ async fn a_run_goes_to_the_node_over_a_link_a_key_proved_and_over_none_that_prov
             "{linked:?}: its node is asked nothing, and the run fails ({why}): {handed:?}"
         );
     }
+}
+
+// Of two machines only one dials, and a run was handed on only
+// where a key proved who asked: so one of the person's two machines
+// refused the other's run seconds after its own run there was taken,
+// since it was the one that had dialled (16 December 2026). A line
+// of this node's own SSH file proves the machine it reaches as a key
+// coming in does, so a run asked over it goes to the node too: also
+// where its file names the line another machine, since a hand's line
+// holds its far end to the place written and the name first said.
+#[tokio::test]
+async fn a_run_asked_of_the_machine_that_dialled_by_a_line_of_its_ssh_file_goes_to_its_node() {
+    let lines = [
+        Linked::ByAHandsLine,
+        Linked::ByALineNamed,
+        Linked::ByALineNamedAnother,
+    ];
+    for linked in lines {
+        let (why, handed) = run_asked_by_kestrel(linked).await;
+        assert_eq!(
+            as_handed(&handed),
+            [(Some("kestrel"), Some(By::Agent(Kind::Strict)), false, false)],
+            "{linked:?}: its node is handed the run as kestrel's, as over a link a key proved"
+        );
+        assert_eq!(
+            why, HANDED,
+            "{linked:?}: and what its node answers goes back"
+        );
+    }
+}
+
+// The refusal said only that a key proved nothing, which no asker
+// could act on from a machine that never dials. It says both things
+// that prove a link, and ends on a way: how the run is asked so that
+// it is taken, or what a ways-written line's far end waits on.
+#[tokio::test]
+async fn a_run_refused_for_want_of_proof_says_what_proves_a_link_and_ends_on_a_way() {
+    const ONLY: &str = "skiff runs only what is asked over a link that proved who asks, by a key \
+                        pinned to its name or by skiff's own dial of a line of its SSH file, \
+                        which this one didn't: ";
+    let linked_so = format!("{ONLY}ask from a machine linked so");
+    for linked in [Linked::Unkeyed, Linked::ByAProgram, Linked::ByAPlace] {
+        let (why, _) = run_asked_by_kestrel(linked).await;
+        assert_eq!(
+            why, linked_so,
+            "{linked:?}: what proves a link, then how the run is asked so that it is taken"
+        );
+    }
+    let (why, _) = run_asked_by_kestrel(Linked::ByAWaysLine).await;
+    assert_eq!(
+        why,
+        format!(
+            "{ONLY}skiff dialled kestrel by a line of the file written from the ways it holds, \
+             whose place alone proves nothing: over this link nothing proves it while it \
+             stands, since it opened with no name for that line that a way skiff keeps could \
+             bear out"
+        ),
+        "a ways-written line's far end is told what it waits on, in the words every refusal \
+         of such an end carries"
+    );
 }

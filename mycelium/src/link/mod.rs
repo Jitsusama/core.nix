@@ -22438,9 +22438,11 @@ mod tests {
             (vec![true], vec![true]),
             "the maker's are said made: what each below differs from"
         );
-        // Each is a machine a key proved, so both asks reach the node:
-        // the run with what it said of itself dropped.
+        // Each is a machine a key proved, or skiff's dial of a line
+        // did, so both asks reach the node: the run with what it said
+        // of itself dropped.
         for asker in [
+            Carrier::Line,
             Carrier::Peer,
             Carrier::Another,
             Carrier::Unread,
@@ -22452,15 +22454,13 @@ mod tests {
                 "{asker:?}"
             );
         }
-        // No key proved these, so skiff runs nothing for them, and
-        // their start reaches its node as any unproven machine's.
-        for asker in [Carrier::Unkeyed, Carrier::Line] {
-            assert_eq!(
-                made_said_of(asker).await,
-                (vec![false], Vec::new()),
-                "{asker:?}"
-            );
-        }
+        // Nothing proved this one, so skiff runs nothing for it, and
+        // its start reaches its node as any unproven machine's.
+        assert_eq!(
+            made_said_of(Carrier::Unkeyed).await,
+            (vec![false], Vec::new()),
+            "a link that came in by no pinned key"
+        );
         // A room beside skiff's start reaches its node as a sibling's,
         // and its run, which names no quest, doesn't.
         assert_eq!(
