@@ -73,26 +73,38 @@ function wrapped(env: NodeJS.ProcessEnv): string {
 
 describe("a pi inside a strict run", () => {
 	it("knows it by the folder the strict rules alone hand a command", () => {
-		expect(strictCommand(home, handed("s-1"))).toBe(true);
+		expect(
+			strictCommand(home, handed("s-1")),
+			"a marked folder of the sandbox's own makes a strict command",
+		).toBe(true);
 	});
 
 	it("is none whose temporary folder nothing marked", () => {
 		const { TMPDIR } = handed("s-1");
 
-		expect(strictCommand(home, { TMPDIR })).toBe(false);
+		expect(
+			strictCommand(home, { TMPDIR }),
+			"a temporary folder with no mark makes no strict command",
+		).toBe(false);
 	});
 
 	it("is none whose mark names another folder than its temporary one", () => {
 		const env = { ...handed("s-1"), [STRICT_TMPDIR]: join(base, "other") };
 
-		expect(strictCommand(home, env)).toBe(false);
+		expect(
+			strictCommand(home, env),
+			"a mark naming another folder makes no strict command",
+		).toBe(false);
 	});
 
 	it("is none whose marked folder lies outside the sandbox's own", () => {
 		const elsewhere = join(base, "tmp", "s-1");
 		const env = { TMPDIR: elsewhere, [STRICT_TMPDIR]: elsewhere };
 
-		expect(strictCommand(home, env)).toBe(false);
+		expect(
+			strictCommand(home, env),
+			"a marked folder outside the sandbox's own makes no strict command",
+		).toBe(false);
 	});
 });
 
