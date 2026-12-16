@@ -57,6 +57,13 @@ COUNT_STAND_IN = (
 )
 # What the count is given of a host that exited failing and wasn't started again.
 SAID_OF_HOST = "met|failed|pi-host-test-background|The unit failed: exit-code"
+# A run of the moment that fails, as systemd-run makes one and collects it.
+MOMENT = "a-moment-s-run"
+# Succeeds once no unit that says a pain is running or waiting to.
+SAYING_DONE = (
+    "! systemctl --user list-jobs --no-legend | grep -q pi-unit-pain@"
+    " && ! systemctl --user list-units --no-legend --state=activating 'pi-unit-pain@*' | grep -q ."
+)
 # How many starts the unit is given in ten minutes before it's left down.
 START_LIMIT = 3
 # How long a start, a watchdog's kill and the five seconds before the next start may take.
@@ -107,13 +114,17 @@ class Host:
             f" + _UID=1000 _SYSTEMD_USER_UNIT={unit}",
         )
 
-    def told(self, words: str) -> str:
-        """Wait until the notice that the host is down says these words, and give all it said."""
+    def heard(self, unit: str, words: str) -> None:
+        """Wait until a unit of alice's has told the journal these words."""
         self.machine.wait_until_succeeds(
-            f"journalctl --no-pager _UID=1000 _SYSTEMD_USER_UNIT={NOTICE}"
+            f"journalctl --no-pager _UID=1000 _SYSTEMD_USER_UNIT={unit}"
             f" | grep -qF {shlex.quote(words)}",
             timeout=COMING_BACK,
         )
+
+    def told(self, words: str) -> str:
+        """Wait until the notice that the host is down says these words, and give all it said."""
+        self.heard(NOTICE, words)
         return self.said(NOTICE)
 
     def afresh(self) -> None:
@@ -294,15 +305,28 @@ def test_a_host_that_refuses_what_it_was_given_is_left_down_at_once(host: Host) 
     assert f"journalctl --user -u {UNIT}" in told, told
 
 
-def test_a_host_left_down_says_its_own_pain_into_the_harness_s_count(host: Host) -> None:
-    """A failed unit starts the unit that says its pain, by the drop-in every service is given.
+def test_only_a_unit_left_failed_is_said_into_the_harness_s_count(host: Host) -> None:
+    """A unit left failed is said into the count; one coming back and a run of the moment aren't.
 
-    The saying unit is given no unit to start as it fails itself, or its own failing would say
-    itself without end.
+    Every service is given the drop-in that starts the saying unit, which is itself kept out of
+    it, or its own failing would say itself without end. The count is a stand-in that keeps the
+    words of each saying, so three failures leave it one line.
     """
-    host.run(f"rm -f {SAID}; touch {FOLDER}/refuse")
+    host.until(SAYING_DONE)
+    host.run(f"rm -f {SAID}")
+    # A restart whose stop exits failing: the unit fails, and is up again.
+    host.run(f"touch {FOLDER}/fail-stop")
+    host.run(f"systemctl --user restart {UNIT}")
+    host.until(f"test -e {FOLDER}/failed-stop && systemctl --user is-active {UNIT}")
+    # A run of the moment, gone from the manager once it has failed.
+    host.run(f"systemd-run --user --collect --unit={MOMENT} false")
+    host.heard(f"pi-unit-pain@{MOMENT}.service", "run of the moment")
+    # A host that refuses what it was given, and is left down.
+    host.run(f"touch {FOLDER}/refuse")
     host.run(f"systemctl --user restart {UNIT} || true")
     host.until(f"systemctl --user is-failed {UNIT}")
-    host.until(f"grep -qxF {shlex.quote(SAID_OF_HOST)} {SAID}")
+    host.until(f"test -s {SAID}")
+    host.until(SAYING_DONE)
+    assert host.run(f"cat {SAID}").splitlines() == [SAID_OF_HOST]
     assert host.run(f"systemctl --user show -p OnFailure --value {PAIN}").strip() == ""
     assert PAIN in host.show("OnFailure").split(), host.show("OnFailure")
