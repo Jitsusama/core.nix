@@ -564,6 +564,11 @@ QtObject {
             [Letters.holds(home, doing({ home: null })),
                 Letters.holds(home, doing({ place: null }))],
             [null, null]);
+        expect("a place that's null is nowhere, so no place is there and none is it: the "
+            + "puppy running after her as her seat goes is told so, with no error",
+            [Letters.there(home, { x: 388.4, y: 0 }), Letters.there(home, null),
+                Letters.there(null, home), Letters.there(null, null)],
+            [true, false, false, false]);
         // Her workspace empty, she sits on the floor of a screen 800 high,
         // where something for him is for him still (Joel, 2026-12-14: "i need
         // to have some indication that something needs me").
