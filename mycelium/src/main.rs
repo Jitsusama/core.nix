@@ -3786,7 +3786,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
     // A login that names no folder leaves the one every account shares,
     // so nothing is served there and nothing looked for.
     let node = matches!(action, Action::Node(_));
-    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+    if let Some(why) = place::unplaced(&realm, node, named.as_deref()) {
         tell!("mycelium: {why}");
         return Ok(ExitCode::from(Exit::Refused.code()));
     }
