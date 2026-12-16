@@ -112,5 +112,9 @@ describe("a connection made while a host binds its socket", () => {
 		letGo();
 		await expect(listening).rejects.toThrow("can't be made private");
 		expect(await asking).toMatch(/^ended with /);
+		await expect(
+			controlRequest(path, list),
+			"a request made after it gave up",
+		).rejects.toThrow();
 	});
 });
