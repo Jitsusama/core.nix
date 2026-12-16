@@ -35,7 +35,7 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
-use super::{LISTED, Road, Sprout, Started, begun, judged, unsprouted};
+use super::{Cloud, LISTED, Road, Sprout, Started, begun, judged, unsprouted};
 use crate::cells::Asks;
 use crate::folders;
 
@@ -101,18 +101,21 @@ fn plain(place: &str) -> bool {
 }
 
 /// The line that asks the daemon for `sprout`, of the realm the
-/// window reads its cells from, on a cloud machine as the command
-/// is asked for it.
+/// window reads its cells from, on a cloud machine where `cloud`
+/// says so, as the command is asked for it.
 ///
 /// # Errors
 ///
 /// Why it is no ask of the daemon's: a node's socket was given, or
 /// the place is spelled as the daemon takes none.
-fn request(asks: Asks, sprout: &Sprout) -> Result<Value, String> {
+fn request(asks: Asks, sprout: &Sprout, cloud: Cloud) -> Result<Value, String> {
     if asks.socket.is_some() {
         return Err("the window was given a node's socket, and agents asks its own node".into());
     }
-    let mut ask = json!({"id": ID, "ask": "sprout", "text": sprout.words, "needs": ["cloud"]});
+    let mut ask = json!({"id": ID, "ask": "sprout", "text": sprout.words});
+    if cloud == Cloud::Needed {
+        ask["needs"] = json!(["cloud"]);
+    }
     if let Some(place) = sprout.place.as_deref() {
         if !place.starts_with('/') && !plain(place) {
             return Err(format!(
@@ -134,12 +137,18 @@ fn unknown(said: String) -> Asked {
 }
 
 /// Asks the daemon listening at `socket` to have `sprout` started,
-/// which it has `within` to answer.
-pub(super) fn ask(socket: Option<&Path>, asks: Asks, sprout: &Sprout, within: Duration) -> Asked {
+/// on a cloud machine or with no such need, which it has `within`
+/// to answer.
+pub(super) fn ask(
+    socket: Option<&Path>,
+    asks: Asks,
+    (sprout, cloud): (&Sprout, Cloud),
+    within: Duration,
+) -> Asked {
     let Some(socket) = socket else {
         return Asked::Absent("no runtime folder is named for agents to listen in".into());
     };
-    let request = match request(asks, sprout) {
+    let request = match request(asks, sprout, cloud) {
         Ok(request) => request,
         Err(why) => return Asked::Absent(why),
     };
@@ -289,6 +298,12 @@ mod tests {
             gone(&self.folder);
             asked
         }
+    }
+
+    /// Asks the daemon for work as the window first asks all work:
+    /// on a cloud machine.
+    fn ask(socket: Option<&Path>, asks: Asks, sprout: &Sprout, within: Duration) -> Asked {
+        super::ask(socket, asks, (sprout, Cloud::Needed), within)
     }
 
     fn into(place: &str) -> Sprout {
