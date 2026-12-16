@@ -14,12 +14,20 @@
  * often it has.
  *
  * A session's log is where what it was told is read from, so a start,
- * a compaction or a rollover repeats nothing. A rollover leaves every
- * compaction but the last in the parent log, so each is also kept as a
- * small entry of its own, which a rollover carries: the count is of
- * both, each compaction once. The entry holds the compaction's id and
- * nothing else, its time being its own as pi stamps it, so a hosted
- * session's log and a plain one's hold the same.
+ * a compaction or a rollover repeats nothing. A rollover, and the view
+ * a host keeps of a conversation, leave every compaction but the last
+ * behind, so each is also kept as a small entry of its own, which both
+ * keep: the count is of both, each compaction once. The entry holds
+ * the compaction's id and nothing else, its time being its own as pi
+ * stamps it, so a hosted session's log and a plain one's hold the
+ * same.
+ *
+ * A rollover also carries on under a new id, with every entry copied
+ * as it stood, so a rolled log's tellings and starts name the id
+ * before; a fork's log holds another session's the same way. The two
+ * are told apart by what the roll is asked to carry: the ids the
+ * session has had, and its day's compactions, since the entry beside
+ * a compaction is appended in a handler the roll may not wait for.
  *
  * Each cell the session then starts with `mesh_sprout` is kept as a
  * line naming the telling it came after. Its answer is read here as it
@@ -39,6 +47,10 @@ import type {
 import { isRecord } from "../../lib/internal/record.ts";
 import { sayOutgrownTold } from "../../lib/internal/session/outgrown-told.ts";
 import { askOwnOnMesh } from "../../lib/internal/session/own-on-mesh.ts";
+import {
+	carriedBy,
+	ROLLOVER_CARRY,
+} from "../../lib/internal/session/rollover.ts";
 import { onTrunkSince, ownChanges } from "../../lib/mesh/looks/own-landed.ts";
 import { openOnQuest, questsListed } from "../../lib/mesh/open-on-quest.ts";
 import {
@@ -51,6 +63,7 @@ import {
 	owedTelling,
 	splitLine,
 } from "../../lib/mesh/outgrown.ts";
+import { shapedAsName } from "../../lib/mesh/sprout.ts";
 import type { ReadingPlaces } from "./reading.ts";
 
 /** The custom entry a session's log keeps each of its compactions as. */
@@ -68,12 +81,27 @@ const STANDING_TOOL = "standing";
 /** The tool that starts a cell. */
 const SPROUT_TOOL = "mesh_sprout";
 
+/** What a roll's record keeps of this under. */
+const CARRY_NAME = "outgrown";
+
+/** Most earlier ids carried, which is more rolls than a day holds. */
+const IDS_KEPT = 8;
+
+/**
+ * Most compactions carried: more than a day holds at one every ten
+ * minutes, so a count of the day is never short by it.
+ */
+const COMPACTIONS_KEPT = 200;
+
 /** How far back compactions, landings and starts are counted. */
 const DAY_MS = 24 * 60 * 60_000;
 
 /**
  * The longest a call's answer waits on its telling: past it the answer
- * goes without one, as it does without a reading.
+ * goes without one, as it does without a reading. Only a wait is
+ * bounded so: the walk of the quests and the reads of a quest's record
+ * are the thread's own, and one that stalls holds the call as any read
+ * of the session's does.
  */
 const MOST_WAIT_MS = 2_000;
 
@@ -87,6 +115,8 @@ export function outgrownRecord(places: ReadingPlaces): string {
 
 /** What a session's log holds that a telling is counted from. */
 interface Logged {
+	/** The session's id, then the ids its log had before it rolled over. */
+	readonly sessions: readonly string[];
 	/** When each compaction was, by its entry's id. */
 	readonly compactions: Map<string, number>;
 	/** The telling the session was last given. */
@@ -101,13 +131,43 @@ function timeOf(value: unknown): number | undefined {
 	return typeof at === "number" && Number.isFinite(at) ? at : undefined;
 }
 
+/** What a roll's record carries of a session for its fresh log. */
+interface Carried {
+	/** The ids the session's log has had, the newest first. */
+	readonly sessions: readonly string[];
+	/** The day's compactions, each with its entry's id and its time. */
+	readonly compactions: readonly { id: string; at: string }[];
+}
+
+/** What the roll `entries` carry on from was asked to carry, as far as it reads. */
+function carriedIn(entries: readonly unknown[]): Carried {
+	const carried = carriedBy(entries, CARRY_NAME);
+	const listed = (key: string): unknown[] => {
+		const list = isRecord(carried) ? carried[key] : undefined;
+		return Array.isArray(list) ? list : [];
+	};
+	return {
+		sessions: listed("sessions").filter(
+			(id): id is string => typeof id === "string",
+		),
+		compactions: listed("compactions").flatMap((one) =>
+			isRecord(one) && typeof one.id === "string" && typeof one.at === "string"
+				? [{ id: one.id, at: one.at }]
+				: [],
+		),
+	};
+}
+
 /**
  * What `session`'s branch `entries` hold: its log's compactions, each
- * once, and of the tellings and starts only its own, since a log
- * forked from another's holds that one's.
+ * once, with the ones a roll carried, and of the tellings and starts
+ * only its own, under this id or one its log had before a roll, since
+ * a log forked from another's holds that one's.
  */
 export function loggedIn(entries: readonly unknown[], session: string): Logged {
+	const carried = carriedIn(entries);
 	const logged: Logged = {
+		sessions: [...new Set([session, ...carried.sessions])].slice(0, IDS_KEPT),
 		compactions: new Map(),
 		told: undefined,
 		starts: [],
@@ -118,6 +178,7 @@ export function loggedIn(entries: readonly unknown[], session: string): Logged {
 			logged.compactions.set(id, at);
 		}
 	};
+	for (const one of carried.compactions) compacted(one.id, one.at);
 	for (const entry of entries) {
 		if (!isRecord(entry)) continue;
 		if (entry.type === "compaction") compacted(entry.id, entry.timestamp);
@@ -126,7 +187,7 @@ export function loggedIn(entries: readonly unknown[], session: string): Logged {
 		if (entry.customType === OWN_COMPACTION_ENTRY) {
 			compacted(data.id, entry.timestamp);
 		}
-		if (data.session !== session) continue;
+		if (!logged.sessions.some((id) => id === data.session)) continue;
 		if (entry.customType === OUTGROWN_ENTRY) {
 			logged.told = outgrownLineFrom(data) ?? logged.told;
 		}
@@ -142,6 +203,24 @@ export function loggedIn(entries: readonly unknown[], session: string): Logged {
 const inLastDay = (times: Iterable<number>, now: number): number =>
 	[...times].filter((at) => at > now - DAY_MS && at <= now).length;
 
+/**
+ * What a roll at `now` carries of `logged` for the fresh log: the ids
+ * the session has had, and its compactions of the last day, the
+ * newest kept where there are more than {@link COMPACTIONS_KEPT}.
+ * Nothing for a session whose log holds none of it: no compaction in
+ * the day, no telling and no start.
+ */
+function carriedFrom(logged: Logged, now: number): Carried | undefined {
+	const compactions = [...logged.compactions]
+		.filter(([, at]) => at > now - DAY_MS)
+		.sort(([, first], [, second]) => first - second)
+		.slice(-COMPACTIONS_KEPT)
+		.map(([id, at]) => ({ id, at: new Date(at).toISOString() }));
+	const own = logged.told !== undefined || logged.starts.length > 0;
+	if (compactions.length === 0 && !own) return undefined;
+	return { sessions: logged.sessions, compactions };
+}
+
 /** The part of pi's bus asking needs. */
 interface Bus {
 	emit(channel: string, data: unknown): void;
@@ -156,8 +235,9 @@ export interface OutgrownTold {
 /**
  * What `quest`'s record holds for a telling at `now`: its landings in
  * the last day, its plan's unchecked items and the live quests under
- * it. A record of its changes that can't be read counts no landing,
- * as a reading does.
+ * it. A record of its changes that can't be read holds landings
+ * nobody knows: said as none, it alone would hold the summarizing
+ * sign.
  */
 async function questCounted(
 	places: ReadingPlaces,
@@ -174,11 +254,11 @@ async function questCounted(
 		},
 		quest,
 	);
-	let landings = 0;
+	let landings: number | undefined;
 	try {
 		landings = onTrunkSince(ownChanges(places.ownChanges, quest), now - DAY_MS);
 	} catch {
-		// There and unreadable: no landing is counted.
+		// There and unreadable: the landings are not known.
 	}
 	return {
 		landings,
@@ -209,7 +289,9 @@ async function tellingCounted(
 	const counted: Outgrowth = {
 		quest: quest !== undefined,
 		compactions: inLastDay(logged.compactions.values(), now),
-		unanswered: mesh.unanswered.length,
+		// The cells that wait, and not their questions: no one cell's
+		// messages are the sign.
+		unanswered: new Set(mesh.unanswered).size,
 		started: inLastDay(logged.starts, now),
 		...(quest === undefined
 			? { landings: 0, planUnchecked: undefined, liveUnder: undefined }
@@ -259,16 +341,23 @@ export async function outgrownAtStanding(
 	}
 }
 
-/** Where a start's answer says the cell began, as the tool's details hold it. */
+/**
+ * Where a start's answer says the cell began, as the tool's details
+ * hold it: a machine and the id that holds it there, each only where
+ * it is shaped as a name, since a node-placed start's are held to no
+ * shape before they get here.
+ */
 function startedIn(
 	details: unknown,
 ): { readonly machine?: string; readonly held?: string } | undefined {
 	if (!isRecord(details)) return undefined;
 	const began = details.started ?? details.sprouted;
 	if (!isRecord(began)) return undefined;
+	const named = (value: unknown): value is string =>
+		typeof value === "string" && shapedAsName(value);
 	return {
-		...(typeof began.machine === "string" ? { machine: began.machine } : {}),
-		...(typeof began.held === "string" ? { held: began.held } : {}),
+		...(named(began.machine) ? { machine: began.machine } : {}),
+		...(named(began.held) ? { held: began.held } : {}),
 	};
 }
 
@@ -280,6 +369,8 @@ function startedIn(
 export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 	/** The telling given since this pi started, which its log may not hold. */
 	let toldHere: OutgrownLine | undefined;
+	/** The session this was last asked of, whose branch a roll carries from. */
+	let seen: ExtensionContext | undefined;
 
 	/** Add `data` to the session's log, where it can be. */
 	const logs = (customType: string, data: unknown): void => {
@@ -291,14 +382,43 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 		}
 	};
 
-	/** What the session's log holds, with what it was told since it started. */
+	/**
+	 * What the session's log holds, with what it was told since it
+	 * started: only where that telling was this session's, since one
+	 * loaded extension can go on to another session.
+	 */
 	const loggedFor = (ctx: ExtensionContext, session: string): Logged => {
+		seen = ctx;
 		const logged = loggedIn(ctx.sessionManager.getBranch(), session);
-		return { ...logged, told: toldHere ?? logged.told };
+		const here = toldHere?.session === session ? toldHere : undefined;
+		return { ...logged, told: here ?? logged.told };
 	};
 
-	pi.on("session_compact", async (event) => {
-		logs(OWN_COMPACTION_ENTRY, { id: event.compactionEntry.id });
+	pi.on("session_start", async (_event, ctx) => {
+		seen = ctx;
+	});
+
+	pi.on("session_compact", async (event, ctx) => {
+		seen = ctx;
+		const id = event.compactionEntry?.id;
+		if (typeof id === "string") logs(OWN_COMPACTION_ENTRY, { id });
+	});
+
+	// A log about to roll over names the ids this session has had and
+	// its day's compactions, read from the branch as the roll finds it.
+	pi.events?.on(ROLLOVER_CARRY, (data: unknown) => {
+		if (!seen || !isRecord(data) || !isRecord(data.carried)) return;
+		try {
+			const sessions = seen.sessionManager;
+			const carried = carriedFrom(
+				loggedIn(sessions.getBranch(), sessions.getSessionId()),
+				Date.now(),
+			);
+			if (carried !== undefined) data.carried[CARRY_NAME] = carried;
+		} catch {
+			// A branch that can't be read now carries nothing, and the fresh
+			// log counts what it holds itself: the roll goes on.
+		}
 	});
 
 	/** The telling a `standing` call's answer ends with at `now`, or none. */
@@ -348,8 +468,10 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 			loggedFor(ctx, session).told,
 			where,
 		);
-		if (line === undefined) return;
-		keepOutgrown(outgrownRecord(places), line);
+		// What the session is told it started is what the record holds.
+		if (line === undefined || !keepOutgrown(outgrownRecord(places), line)) {
+			return;
+		}
 		logs(OWN_SPLIT_ENTRY, line);
 	};
 

@@ -305,7 +305,7 @@ export async function create(
 	const said = {
 		...(born.name ? { budget: born.name } : {}),
 		...askerAtBirth(ctx, state.questId),
-		...(await splitAtBirth(state.questId)),
+		...(await splitAtBirth(state.questId, pi, ctx)),
 	};
 	const frontMatter: QuestFrontMatter = {
 		id,
