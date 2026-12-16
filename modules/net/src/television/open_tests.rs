@@ -1,5 +1,8 @@
 //! Opening and closing a TV's app as net names, proves, sends and waits
 //! on it, with no TV reached.
+//!
+//! Long because every case plays one made-up TV through the same
+//! helpers, which split files would each need again.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -145,6 +148,38 @@ fn an_app_is_named_by_its_id_or_by_its_name_in_any_case() {
             .map(|app| app.id.as_str())
             .collect();
         assert_eq!(named, want, "{word:?} names other apps");
+    }
+}
+
+// A row's act asks the TV only of the apps a look heard that its word
+// names, with the other ids apps.txt lists under the same name, and lists
+// every app as before where the house names none, so it holds the TV's
+// turn about a second rather than a list's wait.
+#[test]
+fn an_act_asks_only_of_the_heard_apps_its_word_names_and_their_other_ids() {
+    let mut buggy = crate::television::tests::device("Buggy", &["television"], &["10.0.0.21"]);
+    let heard = |id: &str, name: &str| ScreenApp {
+        id: id.to_owned(),
+        name: name.to_owned(),
+    };
+    buggy.television = Some(crate::model::Television {
+        power: Some("on".to_owned()),
+        answering: true,
+        app: None,
+        apps: vec![
+            heard(NETFLIX, "Netflix"),
+            heard("111299001912", "YouTube"),
+            heard("99", "Ninety Nine"),
+        ],
+    });
+    for (word, ids) in [
+        ("netflix", vec![OLD_NETFLIX, NETFLIX]),
+        ("111299001912", vec!["111299001912"]),
+        (" ninety nine ", vec!["99"]),
+        ("Plex", vec![]),
+        (DISNEY, vec![]),
+    ] {
+        assert_eq!(heard_ids(&buggy, word), ids, "{word:?} asks the wrong apps");
     }
 }
 

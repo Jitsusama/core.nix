@@ -1,6 +1,6 @@
-//! A run a room's session asks of a room beside its own, on the worker
-//! socket, since a room's session has no node socket to ask one
-//! through. The node places it as it places any run and hands it to
+//! A run a room's session asks of a room beside its own, or of the
+//! machine that made its own ([`maker`]), on the worker socket,
+//! since a room's session has no node socket to ask one through. The node places it as it places any run and hands it to
 //! the link reaching that room, whose end there judges for itself
 //! whether the machine that made it said this room was given the
 //! run's quest, or made this room too, and runs it strictly fenced
@@ -25,9 +25,10 @@
 //! for no quest, in a scratch it keeps for the asking room alone;
 //! one that says none asks no run. The ask carries a room
 //! and a command, so nothing a session adds names a folder, a fence,
-//! a quest or a need, and it runs nothing on this machine or on the
-//! one that made it: only a room beside this one, as a sprout may
-//! name one ([`sprout::lacking`]), is asked.
+//! a quest or a need, and it runs nothing on this machine: only a
+//! room beside this one, as a sprout may name one
+//! ([`sprout::lacking`]), or the machine that made this one, is
+//! asked.
 
 use std::sync::Arc;
 
@@ -83,7 +84,8 @@ pub(super) async fn run<S: Store>(
     }
 }
 
-/// The run `asked` of the room beside this one it names, as the node
+/// The run `asked` of the room beside this one it names, or of the
+/// machine that made this one ([`maker::names_it`]), as the node
 /// is asked it, and the node as it asks it of itself: for the session
 /// in the hold the process `client` runs in, while it is still the
 /// one that connected ([`own::asker_hold`]), and for the quest the
@@ -92,7 +94,8 @@ pub(super) async fn run<S: Store>(
 /// of a machine, names no folder, and is asked as an agent in the
 /// agent fence, which is as loose as a hold that may ask one was
 /// started, and the room asked runs it strictly fenced whatever this
-/// says. The hold is held to no count of its runs here: the room
+/// says; one asked of the machine that made this one is asked as a
+/// strictly fenced agent's. The hold is held to no count of its runs here: the room
 /// asked counts what it runs for this one, and for all the rooms
 /// beside it ([`super::super::run_beside`]), and refuses past that
 /// in its own words, so a count here would only refuse a run on a
@@ -109,8 +112,9 @@ pub(super) async fn run<S: Store>(
 /// so is no room; where the node lists no one session in the hold;
 /// where that session says no quest, or one that is no quest's id;
 /// where the room named is none beside this one that a run may name
-/// ([`sprout::lacking`]), this machine and the one that made it among
-/// them.
+/// ([`sprout::lacking`]), this machine among them, and isn't the
+/// machine that made this one; where it is, and no link here reaches
+/// it now.
 fn asking<S: Store>(
     shared: &Shared<S>,
     client: (i32, Option<u64>),
@@ -170,7 +174,13 @@ fn asking<S: Store>(
             session.address
         ));
     }
-    if let Some((lacks, could_be)) = sprout::lacking(shared, &named, sprout::Asks::Run)? {
+    let its_maker = maker::names_it(shared, &hold, &named)?;
+    let lacks = if its_maker {
+        None
+    } else {
+        sprout::lacking(shared, &named, sprout::Asks::Run)?
+    };
+    if let Some((lacks, could_be)) = lacks {
         return Err(format!(
             "{named:?} is no room beside {} that a run here may name, since {lacks}, so \
              {hold} runs nothing there: {could_be}",
@@ -179,8 +189,13 @@ fn asking<S: Store>(
     }
     // Who asked, where and for which quest: the record of runs keeps
     // the command, as it keeps any run's.
+    let which = if its_maker {
+        format!(", which made {},", shared.machine)
+    } else {
+        String::new()
+    };
     said!(
-        "{} in {hold} asks a run on {named} for {quest}",
+        "{} in {hold} asks a run on {named}{which} for {quest}",
         session.address
     );
     let work = Work {
@@ -197,17 +212,22 @@ fn asking<S: Store>(
     };
     // Asked as the node, vouched for as the session the kernel named,
     // as a sprout is, since no client of the node's own socket asks.
+    // Strict where a person's things may be, so placement sends it
+    // to no looser ground than it asks as.
+    let fence = if its_maker { Kind::Strict } else { Kind::Fence };
     let mut node = shared.clone();
     node.client = None;
     node.client_started = None;
     node.vouched = Some(Arc::new(Vouched {
-        by: By::Agent(Kind::Fence),
+        by: By::Agent(fence),
         charged: Some(session.id),
         unfenced: None,
         sprouted_from: None,
     }));
     Ok((node, run))
 }
+
+mod maker;
 
 #[cfg(test)]
 mod tests;

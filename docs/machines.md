@@ -128,10 +128,22 @@ Each list is a folder of a file an entry, as core keeps its own
 (`tests/rules/README.md`), and code-health counts both for a repository it
 reads each day, wherever the folders lie: `modules-for-core`, the modules
 that wait, `module-lines-for-core`, the lines in them, and
-`paths-into-core`, the lines reading inside core. Nothing judges a figure
-until the machine gives it a target among code-health's `targets` for that
-repository: set each to the day's count, and lower it in the change that
-takes an entry off its list.
+`paths-into-core`, the lines reading inside core. It finds a list by its
+folder's name alone, `every-module-says-whose-it-is-waiting` and
+`core-is-read-by-its-outputs-waiting`, and reads each entry as
+`{ "name" = held; }` written out: a list kept under another name, or given
+to its rule as a set written in place, passes the rule and has no figure,
+and an entry written another way is counted as one and said unread. Nothing
+judges a figure until the machine gives it a target among code-health's
+`targets` for that repository: set each to the day's count, and lower it in
+the change that takes an entry off its list.
+
+An entry's file is named for its path, each "/" as "+", so a path holding a
+"+" or an "@" can't wait: rename it, or mend it in the change that meets
+the rule. What counts as a path into core is core's to say, at the commit
+the repository locks, so a move of that lock may raise or lower a file's
+count with no line of the repository changed; whoever moves the lock moves
+the list with it.
 
 ## The Machine's Own Directory
 
@@ -182,6 +194,25 @@ home-manager.users.jitsusama.jitsusama.niri.outputs."eDP-1" = [
   "position x=560 y=1440"
 ];
 ```
+
+A laptop's account names the timed units that rest while it's on battery,
+since a battery is the person's, each by the service its timer starts:
+
+```nix
+home-manager.users.jitsusama.jitsusama.rests-on-battery.units = {
+  repos-count = { };
+  night-shift-repack = {
+    longestHours = 72;
+    ran = "%S/night-shift/repack.done";
+  };
+};
+```
+
+A run due off the charger is skipped and never made up, and the timer keeps
+its beat. A unit naming `longestHours` runs anyway once it has rested that
+long, on a battery over half. The condition is the service's, so a start by
+hand is skipped too: a unit something starts and waits on isn't named. The
+option's own words in `modules/rests-on-battery/home.nix` say the rest.
 
 An unfree package is allowed only by name, so a machine that installs one of
 its own names it in its system configuration, even when its home

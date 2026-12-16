@@ -129,9 +129,15 @@ filled them was runs that told nobody anything new.
   of the commit as a lent builder's shell makes one, and keeps the pass,
   so `merge-net ready` reads it there and the net's evaluations run there.
   What it asks of `nix-offload there` to build, it builds as `--here`
-  would. Four gates run there at once, as a lent builder took four of
-  one machine's: with no turn, a gate that took nine minutes alone took
-  14 to 33 beside three more. A fifth that builds nothing
+  would. Four gates evaluate there at once, as a lent builder took four
+  of one machine's: with no turn, a gate that took nine minutes alone
+  took 14 to 33 beside three more, and each gate's evaluations hold 25
+  to 68 GiB that no slice bounds. A gate gives its turn back once it has
+  evaluated its tree and its base, so what it builds after, which the
+  store's daemon bounds, keeps no gate out; a check it must then build
+  from the flake, its derivation gone from the store, is evaluated
+  alone, 1.4 to 4 GiB, outside any turn. A gate whose changed-checks
+  says nothing of having evaluated holds its turn to its end. A fifth that builds nothing
   (`--name-only`, as `merge-net needs` and the net's comparison ask)
   isn't run and doesn't wait: it ends 75 at once, saying where to take
   it, which is the first line of the machine's file where it has one.

@@ -80,7 +80,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"DialTurn": {"machine", "within"?}}` | `{"DialTurn": turn}`, below |
 | `{"Stays": {"machine", "lift"?, "from"?}}` | `{"Stays": {"machine", "stands"?}}`, what stands as the mark that keeps `machine` on its build once it was laid or lifted, in the mark's own words, and no `stands` where none does |
 | `{"Stops": {"machine", "act", "from"?}}` | `{"Stops": {"machine", "ended"}}`, how keeping the record of a stop in `machine`'s stops folder, or dropping one from it, ended: `ended` is `"kept"`, `"dropped"`, `"no-folder"`, or one of `unreached`, `unknown`, `refused`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
-| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once the one session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries it on; or refused with the seat told nothing (below) |
+| `{"CarryAsked": {"quest", "to", "from", "unit", "why"}}` | `{"Carried": {"step", "state", "machine", "sessions", "handed"}}`, `step` `handed`, once every session of `quest` here is told the carry to `to` that the unit `unit` on `from`, the machine that made this one, asks, and this node carries them on together, `handed` each address; or refused with no session told (below) |
 | `{"Secret": {"session", "want", "given", "argv", "minutes", "value", "from"?}}` | an `Err`: a node of this build has no place to run a secret's command, so a value the end of its link with the machine that made it hands it is refused so, and any other asker's as no such end's (below) |
 | `{"Unbegun": {"session", "held"?, "from"?}}` | `"Noted"` where the arrival of `session` that a carry of the machine `from` asked of this one began no session here, to the end of its link with `from` alone, or an `Err` saying why that can't be said (below) |
 | `{"Take": {"machine", "kind", "path", "from"?, "passed"?, "vouched"?, "to"?, "onward"?, "to_all"?}}` | `{"Taken": taken}`, how `machine` took the signed build at `path`, as its `taken` fact says it |
@@ -8154,8 +8154,9 @@ the ending whole. A switch may restart the node or its link before the
 ending comes back, and then the ask fails, saying so; the machine's
 `updated` fact says how it ended.
 
-`"CarryAsked"` asks that the one session of `quest` standing on this
-machine be carried to `to`, a worker machine beside it, for a program on
+`"CarryAsked"` asks that every session of `quest` standing on this
+machine be carried together to `to`, a worker machine beside it, for
+a program on
 the machine that made this one: the unit `unit` on `from`, for the
 reason `why`. This machine's own end of its link with that machine
 says it (A Link, `Carry` said with `asked`), and the node believes
@@ -8175,10 +8176,13 @@ to what a worker machine beside takes of a session's own arrival's
 reason (A Link): 1024 bytes at most, with no control character, no line
 or paragraph separator and no format character. A blank `why` or
 `unit` is refused with one that doesn't hold, and the log says
-nothing of either. The node then refuses, with
-the session told nothing: while the person's stop of agents' starts
-stands or can't be told; a quest of which no session stands here,
-or more than one; a session it holds in another quest; a machine
+nothing of either. Every session of the quest here is judged
+first, with nothing written, and what refuses one refuses them
+all, in the words of the first refused as the node lists them.
+The node then refuses, with
+no session told: while the person's stop of agents' starts
+stands or can't be told; a quest of which no session stands
+here; a session it holds in another quest; a machine
 whose sessions run as its node's own account; a session in no hold
 this node's own word names, or in one it doesn't say it started
 looser than strict; a session told any carry from here, its own
@@ -8212,7 +8216,9 @@ person took
 back from `to` on this machine and gave there by hand no more
 since, or stopped sharing here, or of which that can't be told,
 since a carry's share step would give it again; a `to` this
-node counts as holding the most sessions it holds; and, asked
+node counts as holding the most sessions it holds, or as having
+fewer places than the quest has sessions here, each counted as
+if the others stood there already; and, asked
 last, a session that ran here again after three failed carries of an
 agent's that began within the hour, until the minute its refusal
 says, as an agent's own carry of such a session is refused.
@@ -8233,23 +8239,37 @@ session's arrival, as any is: a `to` the record names for no quest
 reads as none beside, which is why the word is kept and not only
 believed.
 
-Otherwise the node tells the session an ordered carry by
+Otherwise the node tells each session an ordered carry by
 `node@<machine>`, its own name, which a worker machine beside takes of
 the one that asks it a session's arrival: never by the person, and
 never by the unit, which is no cell's address and orders nothing.
-It keeps the carry so, with the reason, the fence it judges the
+`to` is asked of each first, and its yes to them all lets them
+all. Each is then kept and told in the order the node lists them.
+It keeps each carry so, in a line of its own, with the reason, the
+fence it judges the
 session to run in, never looser than the one it started the session's
 hold in, and a word of its own, `askedBy`, `{"machine", "unit"}`,
-then carries it on as it carries on a
-session's own carry: it waits for the session's done file, shares the
-quest and asks the session's start of `to`, as an agent in the agent
-fence, charged to the session. It answers
+then carries them on together as it carries on a
+session's own carry: it waits for each session's done file, shares
+the quest and asks each session's start of `to`, as an agent in the
+agent fence, charged to the first of them. It answers
 `{"Carried": {"step": "handed", "state": "done", "machine": TO,
-"sessions": [], "handed": [ADDRESS]}}` as soon as the session is
-told, not once it has arrived. Its log says
+"sessions": [], "handed": [ADDRESS, ...]}}` as soon as the sessions
+are told, not once they have arrived. Its log says
 `ADDRESS is told the carry of QUEST to TO that UNIT on FROM asks,
-and this node carries it on`, or `the carry of QUEST to TO that
-UNIT on FROM asks isn't made: WHY`. How the carry ended is told to
+and this node carries it on`, of several `A, B are told` and
+`carries them on together`, or `the carry of QUEST to TO that
+UNIT on FROM asks isn't made: WHY`. Where a session can't be kept
+or told once an earlier one was, those told end as they were
+told, so the node carries them on, and answers an error that says
+why and ends `; told by then, and carried on to TO: ADDRESSES;
+told nothing, and still on MACHINE: ADDRESSES; ask the carry again
+once those told have left, and it takes the rest`. Until then the
+quest stands on both machines: its own trees stay with the
+sessions still here, and go with the last of them. A session kept
+and not told has that kept beside its line as a carry that failed
+at `tell`, so the asking made again finds none of it on its way.
+How the carry ended is told to
 no orderer, the node's own name being no address: a failure is
 kept beside its line, and the cell that line names as having
 started the session is told of one that left it closed, as a carry

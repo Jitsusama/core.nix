@@ -545,9 +545,10 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
     })
     .await
     .expect("skiff answers each ask");
-    let refused: Vec<Reply> = ["starts", "updates", "starts"]
+    let updates = "skiff updates nothing for a worker";
+    let refused: Vec<Reply> = [makers::ONLY_A_SPROUT, updates, makers::ONLY_A_SPROUT]
         .iter()
-        .map(|does| Err(format!("skiff {does} nothing for a worker")))
+        .map(|said| Err((*said).to_owned()))
         .collect();
     assert_eq!(
         answers.into_values().collect::<Vec<_>>(),
@@ -562,5 +563,30 @@ async fn an_ask_answered_no_because_its_asker_is_a_worker_is_counted_on_this_mac
         counts,
         [("link:start", 2), ("link:update", 1)],
         "and counted in skiff's own folder, by what was asked"
+    );
+}
+
+// A machine heard as a worker for what both ends declare, which no
+// key proved and no dial of this node's reached as one, is refused
+// the lane it sprouts here as it is each start, and skiff's node is
+// handed nothing.
+#[tokio::test]
+async fn a_sprout_of_a_machine_only_declared_a_worker_is_refused_as_its_every_start() {
+    let declared = Back {
+        heard: Heard::Declared,
+        carry: None,
+        ..Back::ASKED
+    };
+
+    let (reply, handed) = start_asked_back(declared, makers::a_sprout()).await;
+
+    let refused = reply.expect_err("skiff refuses the start");
+    assert!(
+        refused.starts_with("skiff starts nothing for tern"),
+        "it is refused as an unproven machine beside is: {refused}"
+    );
+    assert!(
+        handed.is_empty(),
+        "skiff's node is handed nothing: {handed:?}"
     );
 }

@@ -18,3 +18,7 @@ released at a place: the machine a release named, and none where a
 make stands at the place, where a line cut short may hide one
 there, where the book keeps no line of it, and where the line is
 another realm's.
+
+`stop.rs` holds the cases of a provider asked to stop a machine it
+made: asked by its place and told who asks, and a stop it refuses
+or that can't be run said as that, in its own words.

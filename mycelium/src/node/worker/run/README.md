@@ -2,6 +2,10 @@
 
 What `../run.rs` keeps apart from itself:
 
+- `maker.rs`: a run asked of the machine that made this one, which
+  is no worker beside it: asked of it as a strictly fenced agent's,
+  whatever fence its asker's hold runs in, and refused where no link
+  here reaches it.
 - `tests.rs`: a run a room's session asks through the worker socket.
   It is asked only from a hold its room's node says it started looser
   than strict, of a room beside this one alone, for the quest its
@@ -9,3 +13,5 @@ What `../run.rs` keeps apart from itself:
   is held to no count of its own: the room asked counts. One refused
   the machine it names is counted as a difference from a machine
   made for the person.
+- `tests/`: the tests `tests.rs` keeps apart, each by what it holds
+  (`tests/README.md`).
