@@ -53,6 +53,8 @@ import {
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
+import { heldAtSweep } from "./endings/held-by-id.ts";
+import { lettingGo } from "./endings/put-down.ts";
 import { logOf } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
 import { addressOf } from "./verbs/address.ts";
@@ -507,9 +509,9 @@ async function dispatch(
 		case "create":
 			return create(state, pi, ctx, params, signal);
 		case "load":
-			return load(state, pi, ctx, params);
+			return lettingGo(state, ctx, () => load(state, pi, ctx, params));
 		case "unload":
-			return unload(state);
+			return lettingGo(state, ctx, () => unload(state));
 		case "show":
 		case "status":
 			// A document, a section or an item is read; a quest is projected.
@@ -567,6 +569,7 @@ async function dispatch(
 			return stageTransition(state, params.action, params);
 		case "conclude":
 		case "retire": {
+			const { action } = params;
 			// Asked before anything is counted, and first, since a change its
 			// host says has merged is then held against their machines: only
 			// a change read open now, or one whose host won't say, is open.
@@ -613,6 +616,9 @@ async function dispatch(
 				params,
 				signal,
 				rewordedAtSeal(state, ctx, params.action, params),
+				// Read only where the call comes to a sweep, of each quest it
+				// names that this session doesn't have loaded.
+				() => heldAtSweep(state, pi, ctx, action, params, signal),
 			);
 			// Sealed by its session: what they were asked before holds nothing after.
 			forgetLeftAtSeal(state, sealed.ok && params.dryRun !== true);
@@ -671,7 +677,7 @@ async function dispatch(
 		case "session-attach":
 			return sessionAttach(state, ctx, params);
 		case "session-detach":
-			return sessionDetach(state, ctx, params);
+			return lettingGo(state, ctx, () => sessionDetach(state, ctx, params));
 		case "session-rename":
 			return sessionRename(state, ctx, params);
 		case "session-audit":

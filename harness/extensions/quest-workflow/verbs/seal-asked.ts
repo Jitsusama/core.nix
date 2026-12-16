@@ -73,8 +73,10 @@
  * it by keeping the hypha open, which stays their answer; and by any
  * seal that goes on, a cell's hypha among them.
  *
- * What this does not stop yet: a quest that a session closes by id
- * without having it loaded, as another session's sweep does.
+ * A quest closed by id, from a session that doesn't have it loaded,
+ * is read the same way, under the same act (../endings/held-by-id.ts), and a
+ * session that puts a quest down lowers the row it raised for it
+ * (../endings/put-down.ts).
  *
  * A quest a session asked for seals as it did, as does any quest
  * where nothing shows the session's rows to the person: a row nobody
@@ -160,7 +162,7 @@ import {
 const HOST_PATIENCE_MS = 15_000;
 
 /** What the answer that keeps a quest open is called on its row. */
-const KEEP_IT_OPEN = "Keep It Open";
+export const KEEP_IT_OPEN = "Keep It Open";
 
 /** The act a conclude or a retire of `quest` is held under. */
 function sealKey(action: "conclude" | "retire", quest: string): string {
@@ -541,7 +543,10 @@ export function saidWithSeal(
  * told, lower each row of the hypha's that stood from before, but a
  * conclude so told leaves one they answered by keeping it open.
  * `startTheirs` says the hypha may be theirs by its session's start,
- * where the caller asked ({@link startTheirsAtSeal}).
+ * where the caller asked ({@link startTheirsAtSeal}). `onIt` says
+ * the session is one of the hypha's own, as one that has it loaded
+ * is: a line of theirs in the log of a session that only names the
+ * hypha by id (../endings/held-by-id.ts) is no line in its session.
  */
 export function sealHeld(
 	state: QuestState,
@@ -551,6 +556,7 @@ export function sealHeld(
 	undelivered?: Undelivered,
 	askedAt?: number,
 	startTheirs = false,
+	onIt = true,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -595,7 +601,9 @@ export function sealHeld(
 		? HELD_AS_THEIRS.asked
 		: startTheirs
 			? HELD_AS_THEIRS.start
-			: theirsByWriting(state, quest, session);
+			: onIt
+				? theirsByWriting(state, quest, session)
+				: undefined;
 	if (why === undefined) return goesOn();
 	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
 	// A record that is not whole refuses the conclude by itself, and

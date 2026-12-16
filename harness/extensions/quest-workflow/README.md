@@ -1082,7 +1082,17 @@ while it waits its turn leaves without running.
   so its session need not wait to ask again: once it has gone
   and the merge is delivered, the machine's turn at hyphae
   nobody is on concludes it
-  (`../mesh-workflow/peer/delivery-closes.ts`).
+  (`../mesh-workflow/peer/delivery-closes.ts`). A quest closed
+  by id from a session that doesn't have it loaded is read the
+  same way, under the same act (`endings/held-by-id.ts`): on
+  16 December a session put its hypha down and concluded it by
+  id, round a row that stood on over it. The rest of a list is
+  swept and the answer names each one held; one whose close
+  another session holds on a row is not closed from there, and
+  no second row is raised. A session that puts a quest down, or
+  takes up another in its place, lowers the row it raised and
+  is told so, and a row they answered Keep It Open stays
+  (`endings/put-down.ts`).
 - A session on screen ends itself once its quest has ended
   (`ends-with-quest.ts`), as Joel asked on 4 November: "make
   sure we are closing any pi processes and/or kitty windows
