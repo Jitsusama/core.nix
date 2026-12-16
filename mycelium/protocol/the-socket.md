@@ -706,7 +706,16 @@ then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
 no such value, being left out whole and never the want, and the look
-an ask stands for never said; and `held` and `answer`, each `true`
+an ask stands for never said; the `panel` a session whose harness
+draws nothing would have drawn of it, for the window that reads this
+record to draw: a `title` of one line and at most 200 characters, its
+`body`, a list of lines as written and never wrapped, each with no
+control character but the tab and each counting its characters and one
+more, to 32,000 at most, and `cut`, how many lines its session left
+out past that, from 1 to 2^53 - 1, a body that is no such list or
+counts past it being left out whole, its title and its count with it,
+and never the want, and a node from before this word (16 December
+2026) saying none; and `held` and `answer`, each `true`
 or left out) while it waits, the `landings` it
 says it made lately, newest first (each `at`, `ref`, a one-line `what`
 and, when it means something to its person, `person`; one that is an
