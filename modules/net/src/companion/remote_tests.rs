@@ -113,7 +113,7 @@ fn a_session_begins_as_apples_remote_begins_one_past_an_older_refusal() {
 
 #[test]
 fn an_apple_tvs_apps_are_never_said_running_or_on_screen() {
-    let device = crate::television::tests::device("Lounge", &["tv"], &["10.0.0.33"]);
+    let device = crate::television::tests::device("Lounge", &["receiver"], &["10.0.0.33"]);
     let apps = [("com.netflix.Netflix".to_owned(), "Netflix".to_owned())];
     let answer = apps_answer(&device, &apps);
     assert_eq!(answer["schema"], "net.apps/1", "{answer}");
