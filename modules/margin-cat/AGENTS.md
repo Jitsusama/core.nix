@@ -1304,18 +1304,18 @@ the letters lie for among them (docs/design.md, The Next Letter).
   beside her there"
 - Held by `margin-cat-letters.qml`: "her report says the letters his to see, where they lie,
   and that he's offered one"
-- Owed since 2026-12-14: a case of the view's own wiring (`MarginCatLedge.qml`), which needs
-  Quickshell: that what the margin says reaches `settle()` as one want, that the pile is
-  drawn above the windows' edge only and no further than her top goes, that under the
-  launcher's card it stands at once with no frame drawn, that her way is read from where
-  she's been, and that the pile is laid while keys come.
+- Owed since 2026-12-14: more of the view's wiring in `margin-cat-ledge-view.qml`: that
+  what the margin says reaches `settle()` as one want, that the pile is drawn above the
+  windows' edge only and no further than her top goes, that under the launcher's card it
+  stands at once with no frame drawn, that her way is read from where she's been, and
+  that the pile is laid while keys come.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
   a seated cat, packed as she walks to another window and laid beside her new seat, and
   gone with her in fullscreen and the overview.
 - Owed since 2026-12-14: the ledge seen on his own screen at 1.5 and at 2. One letter has
   been looked at in the desktop VM's shots at both, beside her on a window and on the
-  floor; a pile of several, the bag and the puppy's round only as drawn from the theme's
-  rows by the scripts, a strip of every drawing in order.
+  floor; a pile of several, the bag and the puppy's round only as strips drawn from the
+  theme's rows.
 - Owed since 2026-12-14: a walk in from the screen's right edge keeping off the corner's
   things, under which it's drawn on its way to its seat.
 
@@ -1449,6 +1449,7 @@ it, and her yarn lying where it comes to lie fades.
 - Held by `margin-cat-ledge-view.qml`: "her sitting starts his drop beside her"
 - Held by `margin-cat-ledge-view.qml`: "the row is held in the drawing it was on"
 - Held by `margin-cat-ledge-view.qml`: "the slide done, it's gone in that turn"
+- Held by `margin-cat-letters.qml`: "the row that rode home goes on as it lay"
 - Held by `margin-cat-ledge-view.qml`: "drawn past her top's end only on his way in"
 - Owed since 2026-12-16: "natural flow of what it does" is not whole: it hides its bag
   as it packs, and a letter come as it sits holding one out slides out with no paw on it.

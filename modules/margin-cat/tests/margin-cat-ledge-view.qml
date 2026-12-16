@@ -40,7 +40,7 @@ ShellRoot {
 
     function does(more: var): var {
         return Object.assign({ place: root.home, sitting: true, departing: false, moving: false,
-            held: false, landed: false, riding: false, sliding: false }, more);
+            held: false, landed: false, riding: false, sliding: false, back: false }, more);
     }
 
     function expect(name: string, got: var, want: var): void {
@@ -194,8 +194,9 @@ ShellRoot {
         until("gone", () => !ledge.up && ledge.showing === null, () => {
             after(400, () => {
                 expect("he's gone while she walks yet, and nothing is drawn until she sits",
-                    [root.doing.departing, ledge.up, ledge.pose, ledge.lie.length, ledge.showing],
-                    [true, false, "", 0, null]);
+                    [root.doing.departing, ledge.up, ledge.pose, ledge.lie.length,
+                        ledge.showing === null],
+                    [true, false, "", 0, true]);
                 sits();
             });
         });
@@ -216,21 +217,40 @@ ShellRoot {
                     fall[0]?.y ?? null, fall.every(on => on.x === land[0]?.x), land[0]?.y ?? null],
                 [["comes", "hails", "unloads"], 0, 200, true, 0]);
             seen = [];
-            until("laid out again", () => rests(2), moves);
+            until("laid out again", () => rests(2), returns);
         });
     }
 
     // Her workspace moves from under the row: held as it slides, gone in
     // the turn the slide ends, and counted, so he comes after her again.
-    function moves(): void {
+    // Moved to another workspace and back before the slide was done: the
+    // row rides home with the workspace she left and goes on as it lay,
+    // though her screen says the slide over a call before it says she's
+    // no longer moving (MarginCatScreen.qml's rodeHome(), then arrive()).
+    function returns(): void {
         expect("the pile lies on her new window, and he was drawn within its top all the way",
             [ledge.within, seen.every(on => on.past === 0 && on.from === 200 && on.to === 560)],
             [{ from: 200, to: 560 }, true]);
-        doing = does({ sitting: false, departing: true, moving: true, sliding: true });
+        doing = does({ departing: true, moving: true, sliding: true });
         const drew = seen.length;
+        after(200, () => {
+            doing = does({ departing: true, moving: true, back: true });
+            doing = does({ back: true });
+            after(400, () => {
+                expect("moved away and back mid-slide, the view keeps the row that rode home",
+                    [seen.length, ledge.lie.length, ledge.about, ledge.showing === null],
+                    [drew, 2, true, true]);
+                moves();
+            });
+        });
+    }
+
+    function moves(): void {
+        const drew = seen.length;
+        doing = does({ sitting: false, departing: true, moving: true, sliding: true });
         after(400, () => {
             expect("her workspace sliding off, the row is held as it lay",
-                [seen.length, ledge.lie.length, ledge.showing], [drew, 2, null]);
+                [seen.length, ledge.lie.length, ledge.showing === null], [drew, 2, true]);
             doing = does({ sitting: false, departing: true });
             expect("the slide done, it's gone in that turn and he keeps count of it",
                 [ledge.up, ledge.stands.seen], [false, 2]);
