@@ -26898,6 +26898,8 @@ mod tests {
     mod sprout_quested;
     // And what a node says it has on each machine it links itself.
     mod business;
+    // And which of its quests it says hold an ask's words.
+    mod chemosense;
     // And which networks it says it was started to guard.
     mod guards;
     // And whether it says a hold on another machine reads as here.
