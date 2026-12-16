@@ -283,7 +283,7 @@ it("begins no taking once it has spent its minutes, and says so", async () => {
 	}
 
 	expect(lines).toEqual([
-		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 0 taken this run; 1 wait for a run after this one; stood down for the ${SWEEP_NUMBERS.keptWorkMinutes} minutes a run gives kept work`,
+		`1 piece of work kept for ended sessions stands, each kept ${DAYS} days from its making; 1 past that; 0 taken this run; 1 wait for a run after this one; stood down at the ${SWEEP_NUMBERS.keptWorkMinutes} minutes a run gives kept work; a run after this one takes the rest`,
 	]);
 	expect(existsSync(folder), `${folder} stands`).toBe(true);
 });
