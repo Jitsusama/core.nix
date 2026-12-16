@@ -22,6 +22,9 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { carriedAway } from "../../../lib/internal/carry/went.ts";
+import { thisMachine } from "../../../lib/internal/machine/machine.ts";
+import { questWorkspacesRoot } from "../../../lib/internal/quest/workspace/workspace-root.ts";
 import { isRecord } from "../../../lib/internal/record.ts";
 import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import type { Census } from "../../../lib/mesh/liveness.ts";
@@ -68,6 +71,28 @@ export interface WaitsSweep {
 	ended(quest: string): boolean;
 	/** Run a change to a quest's file under that quest's lock. */
 	locked<T>(quest: string, change: () => T): T;
+	/**
+	 * Whether this machine's own records say a carry took `session`
+	 * from here ({@link carriedFromHere}): a presence heard from another
+	 * machine is that machine's word alone, and says it of any session.
+	 */
+	carried(session: string): boolean;
+}
+
+/**
+ * Whether the carry's records on this machine say at `now` that a
+ * carry took `session` from here and none brought it back; not where
+ * they can't be read, so its items stand until a sweep that reads them.
+ */
+export function carriedFromHere(session: string, now: number): boolean {
+	try {
+		const workspaces = questWorkspacesRoot();
+		const here = thisMachine();
+		return carriedAway({ workspaces, session, here, now }) !== undefined;
+	} catch {
+		// Unreadable now: nothing says it left, so nothing of it goes.
+		return false;
+	}
 }
 
 /**

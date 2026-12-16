@@ -69,6 +69,7 @@ const sweep = (
 	}),
 	ended: (quest) => quest === DONE,
 	locked: (_quest, change) => change(),
+	carried: () => true,
 	...over,
 });
 
@@ -177,6 +178,65 @@ describe("a sweep of what waits on the person", () => {
 			"unsaid there",
 			"here too",
 			"said here since",
+		]);
+	});
+
+	it("keeps an item said from another machine under the id of a session no carry took from here", async () => {
+		const since = new Date(NOW - 1000).toISOString();
+		const owner = (session: string) => ({ session, address: session });
+		addWaiting(folder, item({ id: "carried", owner: owner("S1") }));
+		addWaiting(folder, item({ id: "never carried", owner: owner("S2") }));
+		const saying = (session: string, id: string) =>
+			presence({
+				session,
+				quest: LIVE,
+				machine: "kestrel",
+				at: since,
+				toDos: toDosToSay([item({ id })]),
+			});
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			saying("S1", "carried"),
+			saying("S2", "never carried"),
+		];
+		const asked: string[] = [];
+		const carried = (session: string): boolean => {
+			asked.push(session);
+			return session === "S1";
+		};
+
+		await sweepWaits(sweep(heard, [], { carried }), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"never carried",
+		]);
+		// Asked only of a session whose item would go, once a sweep.
+		expect(asked.sort()).toEqual(["S1", "S2"]);
+	});
+
+	it("takes away an item another session says where its carried session landed, as one that took it up there", async () => {
+		const owner = (session: string) => ({ session, address: session });
+		addWaiting(folder, item({ id: "taken up", owner: owner("S1") }));
+		addWaiting(folder, item({ id: "of another quest", owner: owner("S1") }));
+		const heard = [
+			presence({ session: "ME", quest: LIVE }),
+			// The session that took its place there, as a rollover does.
+			presence({
+				session: "S1-NEXT",
+				quest: LIVE,
+				machine: "kestrel",
+				at: new Date(NOW - 1000).toISOString(),
+				toDos: toDosToSay([
+					item({ id: "taken up" }),
+					item({ id: "of another quest", quest: IDLE }),
+				]),
+			}),
+		];
+
+		await sweepWaits(sweep(heard), NOW);
+
+		expect(waitingOf(folder, LIVE).map((one) => one.id)).toEqual([
+			"of another quest",
 		]);
 	});
 

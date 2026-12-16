@@ -217,6 +217,7 @@ describe("a carried session's waiting items, where it lands", () => {
 				scratch: join(folder(made, "workspaces"), QUEST),
 				waitingInto: join(state, "waiting"),
 				questsAt: join(state, "quests"),
+				machine: "kestrel",
 				wantsLeft: (why: string) => {
 					left.push(why);
 				},
@@ -367,6 +368,37 @@ describe("a carried session's waiting items, where it lands", () => {
 			["earlier", "Approve earlier", 7],
 		]);
 		expect(left).toHaveLength(1);
+	});
+
+	it("leave one that stands there under another running session, or from the same saying, and say so", () => {
+		const { here, left, arriving } = landing();
+		const another = (state?: "ended") => ({
+			owner: { session: "01a19111-another", address: "ZZ99ZZ", state },
+		});
+		const stood = [
+			item("anothers", { said: 2, title: "Another's there", ...another() }),
+			item("left ended", { said: 2, title: "Left there", ...another("ended") }),
+			item("same", { title: "As it stood there" }),
+		];
+		for (const one of stood) addWaiting(here, one);
+		const sent = named([item("anothers"), item("left ended"), item("same")]);
+
+		keepArrivedWaiting(handover(sent), arriving, NOW);
+
+		expect(
+			waitingOf(here, QUEST).map((one) => [
+				one.id,
+				one.title,
+				one.owner?.session,
+			]),
+		).toEqual([
+			["anothers", "Another's there", "01a19111-another"],
+			["left ended", "Approve left ended", SESSION],
+			["same", "As it stood there", SESSION],
+		]);
+		expect(left).toEqual([
+			`Of the 3 its done file says session ${SESSION} has waiting on its person, 1 is kept on kestrel. 2 stood there already, said as late or by another running session, and stand as before.`,
+		]);
 	});
 
 	it("keep nothing where its done file says nothing of them, or no list", () => {
