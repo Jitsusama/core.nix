@@ -18,6 +18,13 @@
  * session, which is told it is its own to pass on with the secret
  * left out.
  *
+ * Before any model is asked, the machine's node is: a line the
+ * session's own terminal gave it is said typed there, and the node's
+ * answer to whether it holds the line's mark (`marks.ts`) is told to
+ * the session beside where the line went and kept beside a line that
+ * stays. A line is carried as before whatever the node says: its word
+ * is for whoever weighs the line, and stops nothing.
+ *
  * Whatever comes of a line is said three ways and waited on by nothing:
  * to the machine's count of mechanisms that stop without a word, as a
  * custom entry in the session's own log, and, where the line asks
@@ -38,6 +45,7 @@ import {
 	lineSha,
 } from "../../lib/mesh/line-need.ts";
 import type { NeedRoad } from "../../lib/mesh/need-road.ts";
+import type { Vouch } from "../../lib/mesh/typed-mark.ts";
 import {
 	type Complete,
 	type JudgeModel,
@@ -46,7 +54,13 @@ import {
 } from "./judge.ts";
 import { lastSaid, type Mission } from "./mission.ts";
 import type { Carries, LineNeedsSettings } from "./settings.ts";
-import { toldHeld, toldSecret, toldStayed, toldWent } from "./told.ts";
+import {
+	toldHeld,
+	toldSecret,
+	toldStayed,
+	toldWent,
+	withNode,
+} from "./told.ts";
 
 /** The custom type of the entry a session's log keeps of each line judged. */
 export const LINE_JUDGED = "line-judged";
@@ -90,6 +104,8 @@ export interface Stayed {
 	readonly sha: string;
 	readonly how: CarriedHow;
 	readonly words: string;
+	/** What the machine's node said of it. */
+	readonly node: Vouch;
 }
 
 /** A line as the session read it. */
@@ -97,6 +113,11 @@ export interface Read {
 	readonly words: string;
 	/** When pi read it, in milliseconds since the epoch. */
 	readonly at: number;
+	/**
+	 * Whether pi's own terminal's input gave it: never a script's, a
+	 * command line's, a host's prompt, a steer or an extension's.
+	 */
+	readonly terminal?: boolean;
 }
 
 /** The session a line was typed to, as far as its road needs it. */
@@ -150,6 +171,15 @@ export interface Ports {
 	 * before is held there already.
 	 */
 	hold(line: Stayed, came: "within" | "stayed" | "unjudged"): void;
+	/**
+	 * The machine's node's word of the line, asked once and before any
+	 * model is; a line the terminal gave is said typed there first.
+	 */
+	vouched(line: {
+		readonly sha: string;
+		readonly at: number;
+		readonly terminal: boolean;
+	}): Promise<Vouch>;
 	/** Tell the session; `act` where it has something to do about it. */
 	tell(words: string, act: boolean): void;
 	now(): number;
@@ -234,6 +264,15 @@ export async function carryLine(
 		ref: sha,
 		...(why !== undefined && { why }),
 	});
+	// Only a line typed at the window can be the terminal's: one said
+	// from outside it came in the harness's frame, whatever handed it on.
+	const node = await ports.vouched({
+		sha,
+		at: read.at,
+		terminal: read.terminal === true && how === "typed",
+	});
+	const tell = (note: string, act: boolean) =>
+		ports.tell(withNode(note, node), act);
 	if (!ports.carries.carried) {
 		if (ports.carries.counted) {
 			ports.count(row(LINE_JUDGE, 0, ports.carries.why));
@@ -244,7 +283,7 @@ export async function carryLine(
 	// A quest kept home says none of its words elsewhere, the person's
 	// to its session included, so its lines are not read for a need.
 	if (mission.home) return;
-	const whole = { at, sha, how, words };
+	const whole = { at, sha, how, words, node };
 	if (typed.own === undefined) {
 		ports.count(row(LINE_JUDGE, 0, "the session has no model"));
 		ports.hold(whole, "unjudged");
@@ -289,19 +328,19 @@ export async function carryLine(
 			ports.hold(whole, "stayed");
 		}
 		ports.keep({ ...beyond, sent: false, why });
-		ports.tell(toldHeld(at, `${why}${more}`), false);
+		tell(toldHeld(at, `${why}${more}`), false);
 	};
 	const stays = (why: string) => {
 		ports.count(row(LINE_NEED, 0, counted(why, about)));
 		ports.keep({ ...beyond, sent: false, why });
 		ports.hold(whole, "stayed");
-		ports.tell(toldStayed(at, about, why), true);
+		tell(toldStayed(at, about, why), true);
 	};
 	if (holdsSecret(words)) {
 		// Kept in no quest's record either: a record travels as a need does.
 		ports.count(row(LINE_NEED, 0, HOLDS_SECRET));
 		ports.keep({ ...beyond, sent: false, why: HOLDS_SECRET });
-		ports.tell(toldSecret(at, about), true);
+		tell(toldSecret(at, about), true);
 		return;
 	}
 	const before = await ports.wentBefore(sha);
@@ -359,7 +398,7 @@ export async function carryLine(
 			...(went.message !== undefined && { need: went.message }),
 			to: went.reached,
 		});
-		ports.tell(toldWent(at, about, went.reached, went.message), false);
+		tell(toldWent(at, about, went.reached, went.message), false);
 	} finally {
 		under.delete(sha);
 	}
