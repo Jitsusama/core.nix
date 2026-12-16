@@ -84,12 +84,43 @@ function answerOf(printed: string): unknown {
 }
 
 /**
+ * Words as a listing line carries them: on one line, with no double quote. A
+ * window's title is a page's to choose, and one holding a newline or a quoted
+ * id of its own would otherwise read as an entry the launcher doesn't have.
+ */
+function onOneLine(words: string): string {
+  return words.replace(/\s+/gu, " ").replace(/"/gu, "'").trim();
+}
+
+/**
+ * The id a listing's quotes held, where it was copied with them or with the
+ * escapes they put on a quote or a backslash; nothing where it reads the same.
+ */
+function asListed(id: string): string | undefined {
+  const quoted = id.length > 1 && id.startsWith('"') && id.endsWith('"') ? id : `"${id}"`;
+  try {
+    const held: unknown = JSON.parse(quoted);
+    return typeof held === "string" && held !== id ? held : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether the launcher refused a run outright, having done nothing. */
+function refused(printed: string): boolean {
+  const parsed = answerOf(printed);
+  return isRecord(parsed) && typeof parsed.error === "string";
+}
+
+/**
  * One line for each entry, closing on its id in quotes, as the model needs it
  * to run one. An id opening the line before a colon couldn't be told from the
  * words after it ("…›session:Log Out: Machine › Power › Log Out"), and a
  * small model ran ids that aren't there. A disruptive entry's mark says
  * nothing is offered until it is run: said as "offered for Return", a listing
- * alone had an answer tell him to press Return on a row never shown.
+ * alone had an answer tell him to press Return on a row never shown. The id's
+ * are the only double quotes on a line, and an entry is one line, whatever a
+ * window's title holds (onOneLine).
  */
 export function listing(printed: string, match?: string): string {
   const parsed = answerOf(printed);
@@ -105,15 +136,15 @@ export function listing(printed: string, match?: string): string {
   }
   return shown
     .map((entry) => {
-      const where = entry.in ? `${entry.in} › ` : "";
-      const now = entry.says ? ` (now ${entry.says})` : "";
+      const where = entry.in ? `${onOneLine(entry.in)} › ` : "";
+      const now = entry.says ? ` (now ${onOneLine(entry.says)})` : "";
       const takes = entry.args?.length
-        ? ` (takes ${entry.args.map((arg) => arg.words ?? arg.name).join(", ")})`
+        ? ` (takes ${entry.args.map((arg) => onOneLine(arg.words ?? arg.name)).join(", ")})`
         : "";
       const care = entry.disruptive
         ? " [disruptive: run it to offer it as a row for Return; nothing is offered until you do]"
         : "";
-      return `${where}${entry.words}${now}${takes}${care}; its id is ${JSON.stringify(entry.id)}`;
+      return `${where}${onOneLine(entry.words)}${now}${takes}${care}; its id is ${JSON.stringify(entry.id)}`;
     })
     .join("\n");
 }
@@ -152,10 +183,18 @@ async function answer(
     return listing(await askLauncher(["list"], signal), params.match);
   }
   if (!params.id) {
-    return "Name the id to run, as list gives it.";
+    return "Name the id to run, as list gives it between quotes.";
   }
-  const call = params.arg ? ["runWith", params.id, params.arg] : ["run", params.id];
-  return outcome(await askLauncher(call, signal));
+  const call = (id: string) => (params.arg ? ["runWith", id, params.arg] : ["run", id]);
+  const printed = await askLauncher(call(params.id), signal);
+  // An id the launcher doesn't have may be one copied with its quotes or its
+  // escapes on: a refusal did nothing, so the id those held is tried once.
+  const held = asListed(params.id);
+  if (held === undefined || !refused(printed)) {
+    return outcome(printed);
+  }
+  const again = await askLauncher(call(held), signal);
+  return outcome(refused(again) ? printed : again);
 }
 
 /** Registers the launcher tool. */

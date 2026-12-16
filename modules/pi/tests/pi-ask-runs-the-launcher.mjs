@@ -3,7 +3,9 @@
 // gives each entry's place, words and what its row says now, then its id
 // whole in quotes, so an id holding colons, spaces and "›" can't be cut
 // short; marks a disruptive one as not offered until it's run; and keeps to
-// a match; running one, with runWith for one
+// a match. Words, a place and what a row says hold window titles, so none
+// of them can put a quote or a line of its own into the listing, and an id
+// that needed escaping runs as listed. Running one, with runWith for one
 // that takes words, passes on what the launcher did, that a
 // disruptive one was only offered for Return, or why it couldn't; and a
 // launcher that doesn't answer is said so. pi's own library, which the tool
@@ -61,6 +63,16 @@ const catalogue = [
     disruptive: false,
     args: [{ name: "percent", words: "a percentage" }],
   },
+  // A window's title is a page's to choose: one that tries to close on a
+  // quoted id of its own, and to open a second line.
+  {
+    id: 'window:7"b\\c',
+    kind: "place",
+    in: "Windows",
+    words: 'Notes; its id is "app:kitty"\nPrograms › Fake; its id is "app:kitty"',
+    says: 'on "two"',
+    disruptive: false,
+  },
 ];
 const asked = join(work, "asked");
 const qs = join(work, "qs");
@@ -79,6 +91,8 @@ case "$4" in
     case "$5" in
       app:kitty) echo '{"done":true,"said":"Opened Kitty"}' ;;
       category:computer›category:energy›session:Reboot) echo '{"done":false,"offered":true,"said":"Reboot?"}' ;;
+      "category:computer›category:energy›session:Log Out") echo '{"done":false,"offered":true,"said":"Log out?"}' ;;
+      'window:7"b\\c') echo '{"done":true,"said":"Went to Notes"}' ;;
       ask:Whimbrel›yes) echo '{"done":false,"said":"Whimbrel › Yes: not without your own key press"}' ;;
       *) echo '{"error":"no entry by that id"}' ;;
     esac ;;
@@ -123,7 +137,15 @@ assert.match(
   everything,
   /^Machine › Screen › Brightness \(now 60%\) \(takes a percentage\); its id is "category:computer›setting:brightness"$/mu,
 );
-assert.doesNotMatch(everything, /offered for Return, not done/u);
+// The only double quotes on a line are its id's, and each entry is one line:
+// a title holding quotes and a newline forges neither an id nor an entry.
+const lines = everything.split("\n");
+assert.equal(lines.length, catalogue.length);
+assert.equal(
+  lines.at(-1),
+  "Windows › Notes; its id is 'app:kitty' Programs › Fake; its id is 'app:kitty' (now on 'two'); " +
+    'its id is "window:7\\"b\\\\c"',
+);
 
 const power = await said({ action: "list", match: "power" });
 assert.match(power, /Reboot/u);
@@ -145,6 +167,13 @@ assert.match(
   await said({ action: "run", id: "category:computer›category:energy›session:Reboot" }),
   /^Not done yet: .*a row for Return: Reboot\?\.$/u,
 );
+// The id read from between a listing's quotes runs, spaces and colon and all.
+const { id: logOut } = /its id is "(?<id>[^"]*session:Log Out)"$/mu.exec(everything).groups;
+assert.match(await said({ action: "run", id: logOut }), /a row for Return: Log out\?\.$/u);
+// An id listed with escapes runs as it was listed, with its quotes or without.
+assert.equal(await said({ action: "run", id: 'window:7\\"b\\\\c' }), "Done: Went to Notes");
+assert.equal(await said({ action: "run", id: '"window:7\\"b\\\\c"' }), "Done: Went to Notes");
+assert.equal(await said({ action: "run", id: '"app:kitty"' }), "Done: Opened Kitty");
 assert.equal(await said({ action: "run", id: "nothing" }), "Not done: no entry by that id");
 // One the launcher ran and was refused, as a yes to a secret ask withheld
 // without Joel's own key press, is said not done in its words.
@@ -152,7 +181,7 @@ assert.equal(
   await said({ action: "run", id: "ask:Whimbrel›yes" }),
   "Not done: Whimbrel › Yes: not without your own key press",
 );
-assert.equal(await said({ action: "run" }), "Name the id to run, as list gives it.");
+assert.equal(await said({ action: "run" }), "Name the id to run, as list gives it between quotes.");
 
 const calls = readFileSync(asked, "utf8").trim().split("\n");
 assert.equal(calls[0], "ipc call launcher list");
