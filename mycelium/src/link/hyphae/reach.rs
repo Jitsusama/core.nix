@@ -3,13 +3,15 @@
 //! quest given: this machine's own book of starts, which its node
 //! reads for the hold the asking session runs in.
 //!
-//! A session this machine's node started on a worker, or on a machine
-//! it made, is read a quest as the same session would be here: by the
-//! fence the book wrote for its hold, and not by what its machine was
-//! given. The asking end's node says the hold and the session, which
-//! it reads of its own records; whether they read as here is this
-//! machine's node's to say of its own book, asked once across its
-//! socket and never tried again. A node that doesn't know the ask, or
+//! A session on a worker of this machine, on a machine it made or on
+//! a machine beside it is read a quest as the same session would be
+//! here: by the fence the book wrote for its hold, and not by what
+//! its machine was given, since the realm bounds a read and a share
+//! only what is copied unasked. The asking end's node says the hold
+//! and the session, which it reads of its own records and says of no
+//! hold it holds strict; whether they read as here is this machine's
+//! node's to say of its own book, asked once across its socket and
+//! never tried again. A node that doesn't know the ask, or
 //! says a word this build doesn't know, reads as no yes; one that
 //! gives no answer at all is said so, as it is of the quest's own
 //! ask, since asking again may find it there.
@@ -27,13 +29,19 @@ use crate::wire::{ReadsAs, ReadsAsHere, Reply, Request, Response};
 
 /// By which of this machine's records an end reaches a quest.
 #[derive(Clone)]
-pub(super) enum Reach {
+pub(in crate::link) enum Reach {
     /// By what this machine gave it ([`reaches`]): its worker, or a
     /// machine it made, whose ask names no hold.
     Given,
     /// By what the machine that made this one said the other was
-    /// given or reaches ([`reaches_beside`]): a machine beside it.
+    /// given or reaches ([`reaches_beside`]): a machine beside it
+    /// whose ask names no hold.
     Beside,
+    /// By what the machine that made this one said, as
+    /// [`Self::Beside`], and else by this machine's book of starts,
+    /// as [`Self::Held`]: a machine beside it, its name proved, for
+    /// the session its node says runs where the reader says.
+    BesideHeld(Reader),
     /// By what this machine gave it, as [`Self::Given`], and else by
     /// this machine's book of starts, for the session its node says
     /// runs where the reader says ([`reads_as_here`]): its worker, or
@@ -48,6 +56,11 @@ pub(super) enum Reach {
 }
 
 impl Reach {
+    /// Whether it is of a machine beside this one.
+    pub(super) const fn beside(&self) -> bool {
+        matches!(self, Self::Beside | Self::BesideHeld(_))
+    }
+
     /// Whether `between.other` reaches `quest` by it, asking the node
     /// at `node` where it goes by the book of starts.
     ///
@@ -62,16 +75,17 @@ impl Reach {
         quest: &str,
     ) -> io::Result<Result<(), Unreached>> {
         let other = &between.other;
-        let reader = match self {
+        let (reader, by_marks) = match self {
             Self::Given => return Ok(reaches(places, other, quest)),
             Self::Beside => return Ok(reaches_beside(places, other, quest)),
             Self::Untaken(why) => {
                 let by_marks = reaches(places, other, quest);
                 return Ok(by_marks.map_err(|by_marks| untaken(by_marks, between, why)));
             }
-            Self::Held(reader) => reader,
+            Self::Held(reader) => (reader, reaches(places, other, quest)),
+            Self::BesideHeld(reader) => (reader, reaches_beside(places, other, quest)),
         };
-        let Err(by_marks) = reaches(places, other, quest) else {
+        let Err(by_marks) = by_marks else {
             return Ok(Ok(()));
         };
         let by_book = reads_as_here(node, places, between, reader, quest)?;
@@ -94,7 +108,7 @@ impl Reach {
     pub(super) fn refusal(&self, here: &str, other: &str) -> String {
         match self {
             Self::Given | Self::Held(_) | Self::Untaken(_) => unreached(here, other),
-            Self::Beside => format!(
+            Self::Beside | Self::BesideHeld(_) => format!(
                 "{here} answers {other}, a machine beside it, for a quest {here} shares \
                  still that the machine that made {here} said {other} was given too or \
                  reaches, and this is none. Ask the machine that gave it"
@@ -108,8 +122,10 @@ impl Reach {
     /// can't say it reaches and of one no word of a hold stood for,
     /// so the refusal tells nothing of what is held here; the log
     /// says which it was, and of a quest it doesn't reach whether
-    /// the ask named no hold ([`named_none`]) or the quest is kept
-    /// home from a session read as here ([`kept_from`]). The book's
+    /// the ask named no hold ([`named_none`]). A session read as
+    /// here is told what is so of a quest it is answered no
+    /// document of ([`no_document`]), and the log says what kept it
+    /// ([`kept_from`]). The book's
     /// reason is told as the node said it; the log says it on its
     /// one line, no longer than any other why, or the mark this
     /// machine couldn't read where there is one.
@@ -125,7 +141,10 @@ impl Reach {
                 (by_marks(), Went::UnreachedSo(named_none(&between.other)))
             }
             Unreached::ByMarks => (by_marks(), Went::Unreached),
-            Unreached::KeptHome => (by_marks(), Went::UnreachedSo(kept_from(&between.here))),
+            Unreached::KeptHome => (
+                Err(no_document(between, quest)),
+                Went::UnreachedSo(kept_from(&between.here)),
+            ),
             Unreached::Unread(mark) => (by_marks(), Went::Unread(one_lined(&mark))),
             Unreached::NoWord(why) => (by_marks(), Went::NotAsHere(one_lined(&why))),
             Unreached::NotAsHere(why, unread) => (
@@ -158,6 +177,23 @@ fn kept_from(here: &str) -> String {
     format!(
         "its session reads as here but the quest keeps its documents home, or {here} holds no \
          README of it that it can read"
+    )
+}
+
+/// What `between.other` is told of `quest`, asked for a session
+/// `between.here`'s book reads as one here, where that machine
+/// holds no README of the quest it can read or the quest keeps its
+/// documents home ([`kept_home`]): what is so, which names no share,
+/// since none would mend it, and the call any cell is answered by.
+/// It tells the two apart no more than the view that call reads
+/// does. The quest is named as it was asked for: the book is asked
+/// only of an id shaped as a quest's ([`reads_as_here`]).
+fn no_document(between: &Between, quest: &str) -> String {
+    let Between { here, other } = between;
+    format!(
+        "{here}'s node answers {other} no document of {quest}: it holds none of it, or the \
+         quest keeps its documents home. Its open view is answered to any cell: `mycelium \
+         hyphae show {quest} --open`"
     )
 }
 

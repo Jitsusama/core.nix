@@ -528,7 +528,8 @@ pub enum Frame {
     /// the quest by this machine's own marks ([`hyphae::reaches`]), or
     /// is a machine beside this one that the machine that made this
     /// one said was given the quest or reaches it
-    /// ([`hyphae::reaches_beside`]).
+    /// ([`hyphae::reaches_beside`]), or one beside it whose ask names
+    /// a hold this machine's book of starts reads as a worker's.
     ///
     /// [`hyphae`]: crate::link::hyphae
     /// [`hyphae::reaches`]: crate::link::hyphae::reaches

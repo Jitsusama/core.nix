@@ -124,9 +124,10 @@ impl<S: Store> End<S> {
     /// or a machine it made, whose node says which hold the asking
     /// session runs in (`reader`), is answered as that session would
     /// be here where this machine's book of starts reads it so
-    /// ([`hyphae::Answering::answer_held`]): a machine beside this one
-    /// never is, nor one whose said fences this end hands its node
-    /// none of ([`Sensing::untaken`]), which the log says.
+    /// ([`hyphae::Answering::answer_held`]), and so is a machine
+    /// beside this one, whose name its link proved; never a worker
+    /// whose said fences this end hands its node none of
+    /// ([`Sensing::untaken`]), which the log says.
     ///
     /// [`Sensing::untaken`]: crate::link::asks::senses::Sensing::untaken
     pub(in crate::link) fn hypha_here(
@@ -191,7 +192,12 @@ impl<S: Store> End<S> {
         let reply = move |reply| {
             let _ = answering.send((ask, reply));
         };
-        if beside {
+        if beside && reader.hold().is_some() {
+            // Its name is proved, and its node says where a session
+            // runs of no hold it holds strict.
+            let reach = hyphae::Reach::BesideHeld(reader);
+            self.hyphae.answer_by(reach, hands, between, asked, reply);
+        } else if beside {
             self.hyphae.answer_beside(hands, between, asked, reply);
         } else if reader.hold().is_some() {
             let untaken = self.sensing.untaken().map(str::to_owned);

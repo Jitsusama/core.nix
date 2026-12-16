@@ -106,8 +106,9 @@ pub(in super::super) async fn far<'by>(
     (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
     after: Duration,
 ) -> Result<(String, Hypha), String> {
-    // Where the asker runs is said to `lender` alone.
-    let (held, by) = by.into().apart();
+    // Where the asker runs is said to each machine asked, which
+    // reads it a quest by that as the same session's own would.
+    let held: AskedFor<'by> = by.into();
     let began = tokio::time::Instant::now();
     let lender_ask = asks.hypha_within(lender, (quest, document, held), QUEST_ANSWERED_WITHIN);
     tokio::pin!(lender_ask);
@@ -127,13 +128,7 @@ pub(in super::super) async fn far<'by>(
     let left = QUEST_ANSWERED_WITHIN.saturating_sub(began.elapsed());
     let mut asking = tokio::task::JoinSet::new();
     for machine in beside {
-        let (asks, machine) = (asks.clone(), machine.clone());
-        let named = (quest.to_owned(), document.map(str::to_owned), by.to_owned());
-        asking.spawn(async move {
-            let asked = (named.0.as_str(), named.1.as_deref(), named.2.as_str());
-            let said = asks.hypha_within(&machine, asked, left).await;
-            (machine, said)
-        });
+        ask_apart(&mut asking, (asks, machine), (quest, document, held), left);
     }
     // Why each machine beside answered nothing.
     let mut refused = BTreeMap::new();
@@ -372,11 +367,10 @@ pub(in super::super) async fn hung_then_beside<'by>(
     (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
     worker: impl Future<Output = bool>,
 ) -> Result<(String, Hypha), (String, Unanswered)> {
-    // Where the asker runs is said to `lender` alone.
-    let (held, by) = by.into().apart();
-    let asked = (quest, document, by);
+    let held: AskedFor<'by> = by.into();
+    let asked = (quest, document, held);
     let began = tokio::time::Instant::now();
-    let said = asks.hypha_within(lender, (quest, document, held), QUEST_ANSWERED_WITHIN);
+    let said = asks.hypha_within(lender, asked, QUEST_ANSWERED_WITHIN);
     match heard(said.await) {
         Ok(said) => answered(lender, asked.0, said).map_err(|why| (why, Unanswered::NONE)),
         Err(why) if !worker.await => Err((why, Unanswered::NONE)),
@@ -402,21 +396,22 @@ pub(in super::super) async fn hung_then_beside<'by>(
 /// one of those answers or refuses, so a machine that says nothing
 /// holds one of the eight and not the rest; and no more than
 /// [`MOST_UNNAMED`] are asked, all inside the one wait a quest's
-/// ask has from `began`, when its asking began. Each answers by its
-/// own record of what the maker said this machine was given or
-/// reaches, so one that holds the quest for another refuses it
-/// here. A machine asked nothing ([`asked_nothing`]) isn't counted
+/// ask has from `began`, when its asking began. Each is told where
+/// the asker runs and answers by its own book of starts, and by its
+/// record of what the maker said this machine was given or reaches
+/// where the ask names no hold. A machine asked nothing
+/// ([`asked_nothing`]) isn't counted
 /// as asked: this machine's own link refused for it, since nothing
 /// proves its far end or the link is too old, or dropped before it
 /// took the ask. That is read from the last words of a refusal,
 /// which a machine that was asked could write too.
-pub(in super::super) async fn unnamed(
+pub(in super::super) async fn unnamed<'by>(
     asks: &Asks,
     (lender, named): (Option<&str>, &[String]),
-    asked: (&str, Option<&str>, &str),
+    (quest, document, by): (&str, Option<&str>, impl Into<AskedFor<'by>>),
     began: tokio::time::Instant,
 ) -> Result<(String, Hypha), Unanswered> {
-    let (quest, document, by) = asked;
+    let held: AskedFor<'by> = by.into();
     let reached = asks.reached();
     let mut reached = reached.iter().filter(|machine| {
         Some(machine.as_str()) != lender && (named.is_empty() || named.contains(machine))
@@ -432,13 +427,7 @@ pub(in super::super) async fn unnamed(
             let Some(machine) = reached.next().filter(|_| !left.is_zero()) else {
                 break;
             };
-            let (asks, machine) = (asks.clone(), machine.clone());
-            let named = (quest.to_owned(), document.map(str::to_owned), by.to_owned());
-            asking.spawn(async move {
-                let asked = (named.0.as_str(), named.1.as_deref(), named.2.as_str());
-                let said = asks.hypha_within(&machine, asked, left).await;
-                (machine, said)
-            });
+            ask_apart(&mut asking, (asks, machine), (quest, document, held), left);
             out += 1;
         }
         let Some(joined) = asking.join_next().await else {
@@ -476,6 +465,30 @@ pub(super) fn asked_nothing(refusal: &str) -> bool {
         ANSWERS_NONE[0],
     ];
     unsent.iter().any(|tail| refusal.ends_with(tail))
+}
+
+/// Asks `machine` inside `left` for the quest and the document
+/// named, saying who it is asked for and where that asker runs, as
+/// a task of `asking` that holds its own copy of each word and
+/// ends with the machine and what came of its ask.
+fn ask_apart(
+    asking: &mut tokio::task::JoinSet<(String, Result<crate::wire::Reply, Unsent>)>,
+    (asks, machine): (&Asks, &str),
+    (quest, document, held): (&str, Option<&str>, AskedFor<'_>),
+    left: Duration,
+) {
+    let (asks, machine) = (asks.clone(), machine.to_owned());
+    let named = (quest.to_owned(), document.map(str::to_owned));
+    let (by, reader) = (held.by.to_owned(), held.reader.cloned());
+    asking.spawn(async move {
+        let held = AskedFor {
+            by: &by,
+            reader: reader.as_ref(),
+        };
+        let asked = (named.0.as_str(), named.1.as_deref(), held);
+        let said = asks.hypha_within(&machine, asked, left).await;
+        (machine, said)
+    });
 }
 
 /// What a machine said to a quest's ask, `said` being what came of

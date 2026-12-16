@@ -1114,7 +1114,9 @@ and not the id. That machine reads a
 quest to a session its own book of starts started as it would to the
 same session there, whatever this machine was given, and it alone
 judges that ([A Link](../a-link.md#a-link)); both words go to it and
-to no machine beside this one, nor to one that keeps copies. Only a
+to each machine beside this one that is asked for the quest, below,
+which judges the same by its own book, and never to one that keeps
+copies, which is asked a view alone. Only a
 record under the quest's own
 key is taken. A hold is judged first, as above, so a strict hold asks no
 machine anything, and a node that can't read its own store asks none
@@ -1214,11 +1216,13 @@ machine that hangs from none whose record does name machines a link here
 reaches for the quest asks those and no other, and it asks for as many
 quests at once as any node asks, a read past them refused
 `this node is asking the machines beside it for as many quests as it
-asks at once; ask again`. Each answers by its own record of what the
-machine that made it said this worker machine was given or reaches,
-as it answers any worker machine beside it, so a worker machine that
-never heard its maker, which keeps no record, reads what those beside it
-hold for it. What is read so rests on the word of the one that answers,
+asks at once; ask again`. Each is told the hold the asking session
+runs in and the session listed there, as the machine hung from is,
+and answers as it would the same session there, by its own book of
+starts ([A Link](../a-link.md#a-link), `Hypha`): any quest its node
+holds that doesn't keep its documents home. So a worker machine that
+never heard its maker, which keeps no record, reads what those beside
+it hold. What is read so rests on the word of the one that answers,
 where a record's naming it was their maker's: the first to answer the
 quest's own record is taken and named as above, and a worker machine a
 link proves that answers a quest it was never given is read as any

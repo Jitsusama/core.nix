@@ -72,10 +72,11 @@
 //! sleeps keeps none of a quest given since. That machine can't be
 //! asked where no link reaches it, where the link's own end asked it
 //! nothing ([`machines::asked_nothing`]), or where the node hangs from none.
-//! Each machine asked answers by its own record of what the maker
-//! said this room was given or reaches, as it answers any room
-//! beside it; so what is read then rests on that machine's word and
-//! no longer on the maker's. This machine's end of a link asks a
+//! Each machine asked is told where the asker runs, and answers as
+//! it would the same session there, by its own book of starts, any
+//! quest its node holds that doesn't keep its documents home; so
+//! what is read then rests on that machine's word and no longer on
+//! the maker's. This machine's end of a link asks a
 //! quest only over a link a key or a line of its SSH file proves, so
 //! an answer comes under the name that key or line holds its link
 //! to. Only a machine that declares itself a worker asks so, and
@@ -493,9 +494,9 @@ async fn elsewhere<S: Store>(
         )
     };
     let asked = (quest, document, by.as_str());
-    // Where the session runs is said to the lender alone, which
-    // judges it by its own book of starts: no machine beside this
-    // one, and none that keeps copies, has a book that started it.
+    // Where the session runs is said to each machine asked for a
+    // document or a record, which judges it by its own book of
+    // starts; a machine that keeps copies is asked a view alone.
     let held = AskedFor { by: &by, reader };
     let whole = (quest, document, held);
     // A view is asked of the lender, and of no machine beside it but
@@ -581,7 +582,12 @@ async fn beside_alone<S: Store>(
         return Some(Err(wait.to_owned()));
     };
     let began = tokio::time::Instant::now();
-    let asked = (quest, document, by.as_str());
+    let reader = reader_in(shared, held);
+    let asked_for = AskedFor {
+        by: &by,
+        reader: Some(&reader),
+    };
+    let asked = (quest, document, asked_for);
     match unnamed(&shared.asks, (None, &named), asked, began).await {
         Ok(read) => Some(Ok(read_from(shared, &by, (quest, document, None), read))),
         Err(none) => {

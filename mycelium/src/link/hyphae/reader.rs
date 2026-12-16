@@ -61,15 +61,6 @@ impl<'asked> From<&'asked str> for AskedFor<'asked> {
     }
 }
 
-impl<'asked> AskedFor<'asked> {
-    /// It whole, for the machine that judges where its session runs,
-    /// and its asker alone, for every other machine asked.
-    #[must_use]
-    pub const fn apart(self) -> (Self, &'asked str) {
-        (self, self.by)
-    }
-}
-
 impl Asked {
     /// The ask for `quest`, and its `document` where one is named,
     /// for `asked_for`.
