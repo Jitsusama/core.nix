@@ -591,13 +591,19 @@ and standby presses the key only while the TV's own page, asked now
 and again once where unanswered, gives its hardware address and says
 it's on, never by what the record last said, which is up to a minute
 old. A page saying standby, or none, leaves it with nothing sent;
-another box's page, one giving no power, or being away fails with
-nothing sent. After the key the page is read for up to 10 s until it
-stops saying on, under a lock per TV in `$XDG_RUNTIME_DIR/net/`, so a
-second standby typed at once waits and then finds it gone. A failed
-press offers `power standby` again, never the bare key or a wake. The
-launcher's Standby row still decides from the record and doesn't take
-that lock yet.
+another box's page, one giving no power, a TV eero gives no address,
+being away, or this machine's own network refusing to send the ask
+(down, unreachable, no address to send from) fails with nothing sent.
+After the key the page is read for up to 10 s until it says standby or
+goes unanswered twice running; a page still on, another box, a status
+or one silence at the end fails as try again, since a TV going dark
+may say on for a moment. It all runs under a lock per TV in
+`$XDG_RUNTIME_DIR/net/`, which holds for one machine and one account,
+so a second standby waits for it, saying so, then finds the TV gone; a
+lock held past 55 s fails as another standby still under way, and one
+that can't be had is warned of. The launcher's Standby row runs this
+same line in the daemon, so it takes the lock too. A failed press
+offers `power standby` again, never the bare key or a wake.
 
 - Keys go over `wss://` on 8002 to `samsung.remote.control`, the only way
   a TV saying `TokenAuthSupport` takes them. Only the fourteen words in

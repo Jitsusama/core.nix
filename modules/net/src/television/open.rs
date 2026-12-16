@@ -114,6 +114,8 @@ pub(crate) enum Paged {
     /// It answered with what isn't a page: a status, or more than a TV's
     /// page says.
     Otherwise(String),
+    /// This machine couldn't ask, which says nothing of the TV: why.
+    Unsent(String),
 }
 
 /// Why the TV didn't take an act.
@@ -283,7 +285,7 @@ fn proven(mac: &str, ask: &mut impl FnMut() -> Paged) -> Result<(), Unacted> {
     match standing(mac, ask) {
         Stands::On => Ok(()),
         Stands::Standby => Err(Unacted::Standby),
-        Stands::Silent(why) => Err(Unacted::Silent(why)),
+        Stands::Silent(why) | Stands::Unsent(why) => Err(Unacted::Silent(why)),
         Stands::Stranger(what) => Err(Unacted::Stranger(what)),
         Stands::Unpowered => Err(Unacted::Unpowered),
     }
@@ -389,8 +391,24 @@ fn paged(read: Result<(u16, String), ureq::Error>) -> Paged {
         Err(ureq::Error::BodyExceedsLimit(_)) => {
             Paged::Otherwise("it said more than a TV's page does".to_owned())
         }
+        Err(error) if mine(&error) => Paged::Unsent(error.to_string()),
         Err(error) => Paged::Silent(error.to_string()),
     }
+}
+
+/// Whether `error` is this machine's own (its network down, an address it can't send from, or
+/// its own refusal), saying nothing of the TV, which in standby times out or goes unreachable.
+pub(crate) fn mine(error: &ureq::Error) -> bool {
+    let ureq::Error::Io(io) = error else {
+        return false;
+    };
+    matches!(
+        io.kind(),
+        ErrorKind::NetworkUnreachable
+            | ErrorKind::NetworkDown
+            | ErrorKind::AddrNotAvailable
+            | ErrorKind::PermissionDenied
+    )
 }
 
 /// What the TV's `answer` to an act says: it took it, or why not. Only a
@@ -420,15 +438,12 @@ fn unsent(error: &ureq::Error) -> bool {
         ureq::Error::Timeout(ureq::Timeout::Resolve | ureq::Timeout::Connect)
         | ureq::Error::HostNotFound
         | ureq::Error::ConnectionFailed => true,
-        ureq::Error::Io(io) => matches!(
-            io.kind(),
-            ErrorKind::ConnectionRefused
-                | ErrorKind::HostUnreachable
-                | ErrorKind::NetworkUnreachable
-                | ErrorKind::NetworkDown
-                | ErrorKind::AddrNotAvailable
-                | ErrorKind::PermissionDenied
-        ),
+        ureq::Error::Io(io) => {
+            matches!(
+                io.kind(),
+                ErrorKind::ConnectionRefused | ErrorKind::HostUnreachable
+            ) || mine(error)
+        }
         _ => false,
     }
 }
