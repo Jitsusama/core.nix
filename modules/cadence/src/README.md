@@ -6,7 +6,8 @@ measures (`hour.rs`), the evening's note (`day.rs`), the ledger of findings
 units and idle sessions it watches (`units.rs`, `idle.rs`), and the axes Joel
 reads (`axes.rs`). `said.rs` gives the word a card says for one a hypha's
 record keeps, by the pairs in `said.json`. `main.rs` says what each command
-does and which module holds it, and `tests.rs` holds the cases over `main.rs` itself.
+does and which module holds it, and `tests.rs` holds the cases over
+`main.rs` itself.
 
 Many entries because a module with parts of its own is both a file and a
 folder of one name, so the thirteen that have grown parts take twenty-six
