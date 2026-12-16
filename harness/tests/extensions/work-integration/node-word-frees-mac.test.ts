@@ -4,11 +4,13 @@
  * folder or its temporary one: the word frees only where every socket
  * asked lies in one of the two folders the Mac's fence keeps a command
  * from writing (lib/internal/fence/fence-node-folders.ts), the folder
- * its owner's alone and each a socket and no link.
+ * standing as the fence's rule names it, its owner's alone, and each a
+ * socket and no link.
  */
 
 import { describe, expect, it } from "vitest";
 import { freesNothingFor } from "../../../extensions/work-integration/node-word-frees.ts";
+import type { NodeFolderDisk } from "../../../lib/internal/fence/fence-node-folders.ts";
 import type { SocketDisk } from "../../../lib/internal/fence/fence-worker-socket.ts";
 
 /** The reader the system's own profile holds, in these cases. */
@@ -38,6 +40,12 @@ const mac: SocketDisk = {
 	keptByItsOwner: () => true,
 };
 
+/** A Mac's disk at a kept folder's name: a folder, spelled as it was asked. */
+const standing: NodeFolderDisk = {
+	kind: () => "folder",
+	spelled: (path) => path,
+};
+
 /** What a word was asked by on a Mac, sound unless `other` says otherwise. */
 function asked(other: Partial<Parameters<typeof freesNothingFor>[0]> = {}) {
 	return {
@@ -48,6 +56,7 @@ function asked(other: Partial<Parameters<typeof freesNothingFor>[0]> = {}) {
 		platform: "darwin" as const,
 		kept: KEPT,
 		disk: mac,
+		folders: standing,
 		...other,
 	};
 }
@@ -119,9 +128,32 @@ describe("whether a node's word may free a tree, on a Mac", () => {
 		).toBe(`${CACHED} isn't a socket`);
 	});
 
-	it("may not where the system names neither folder", () => {
-		expect(freesNothingFor(asked({ kept: [] }))).toBe(
-			"the system names neither the account's cache folder nor its temporary folder, so which folders a Mac's fence keeps a command from writing isn't known",
+	// The disk opens `a-node` whatever case the folder there is in, and a
+	// rule naming it keeps nothing in one the disk calls `A-Node`, which a
+	// command could have left there before the fence kept the name.
+	it("may not where the folder is spelled otherwise on the disk than its rule names it", () => {
+		const otherwise: NodeFolderDisk = {
+			...standing,
+			spelled: (path) => path.replace("/a-node", "/A-Node"),
+		};
+
+		expect(freesNothingFor(asked({ folders: otherwise }))).toBe(
+			`${KEPT[0]} is spelled /private/var/folders/ab/xy/C/A-Node on the disk, so no rule of a Mac's fence keeps it`,
+		);
+	});
+
+	it("may not where the folders the fence keeps can't be named", () => {
+		expect(
+			freesNothingFor(
+				asked({
+					kept: {
+						unnamed:
+							"the account's cache folder, /var/folders/ab/xy/C is a link, not a folder",
+					},
+				}),
+			),
+		).toBe(
+			"the account's cache folder, /var/folders/ab/xy/C is a link, not a folder, so which folders a Mac's fence keeps a command from writing isn't known",
 		);
 	});
 

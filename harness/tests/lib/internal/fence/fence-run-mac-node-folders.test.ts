@@ -4,8 +4,9 @@
  * command from writing, binding, renaming or removing in them, under
  * either kind and whichever folder the run is given, so nothing but a
  * node serves a socket there and the node's word may free a work tree
- * (extensions/work-integration/node-word-frees.ts). The profile is read
- * as sandbox-exec reads it, the last matching rule deciding.
+ * (extensions/work-integration/node-word-frees.ts), and a run whose
+ * fence couldn't keep them is refused. The profile is read as
+ * sandbox-exec reads it, the last matching rule deciding.
  */
 
 import {
@@ -14,10 +15,12 @@ import {
 	mkdtempSync,
 	realpathSync,
 	rmSync,
+	symlinkSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { NodeFolders } from "../../../../lib/internal/fence/fence-node-folders.ts";
 import {
 	type FenceRunAsk,
 	fenceRunText,
@@ -46,20 +49,28 @@ describe("a node's socket folders in the fence on a Mac", () => {
 		rmSync(account, { recursive: true, force: true });
 	});
 
-	/** The text of a run on a Mac in `folder`, the home's work folder unless given. */
-	const onMac = (kind: FenceRunAsk["kind"], folder = join(home, "work")) => {
-		const made = fenceRunText(
+	/** A run on a Mac in `folder`, its node's folders the account's unless given. */
+	const made = (
+		kind: FenceRunAsk["kind"],
+		folder = join(home, "work"),
+		nodeFolders: () => NodeFolders = () => [cached, temporary],
+	) =>
+		fenceRunText(
 			{ kind, folder, words: ["true"] },
 			{
 				env: {},
 				home,
 				platform: "darwin",
 				sandboxExec: "/usr/bin/sandbox-exec",
-				nodeFolders: () => [cached, temporary],
+				nodeFolders,
 			},
 		);
-		if (!("text" in made)) throw new Error(JSON.stringify(made));
-		return made.text;
+
+	/** The text of a run on a Mac in `folder`, the home's work folder unless given. */
+	const onMac = (kind: FenceRunAsk["kind"], folder = join(home, "work")) => {
+		const run = made(kind, folder);
+		if (!("text" in run)) throw new Error(JSON.stringify(run));
+		return run.text;
 	};
 
 	it("makes each folder before the profile names it, for this account alone", () => {
@@ -127,5 +138,39 @@ describe("a node's socket folders in the fence on a Mac", () => {
 				`${kind} writes no socket beside the node's`,
 			).toMatch(/^\(deny /);
 		}
+	});
+
+	// A read-only rule names where a link leads, and is laid again after
+	// the fence's hides: a link left at a node folder's name, leading to
+	// the home's keys, would have every later run read them.
+	it("runs nothing where a link stands at a folder's name, under either kind", () => {
+		mkdirSync(join(home, ".ssh"), { recursive: true });
+		const planted = join(account, "C", "planted");
+		symlinkSync(join(home, ".ssh"), planted);
+
+		for (const kind of ["fence", "strict"] as const) {
+			expect(
+				made(kind, join(home, "work"), () => [planted, temporary]),
+				kind,
+			).toEqual({
+				refused: expect.stringContaining(
+					`the fence won't start: ${planted} is a link, not a folder`,
+				),
+			});
+		}
+	});
+
+	// The sweep that trusts the folders runs later and can't see a run
+	// that went without them, so such a run doesn't start.
+	it("runs nothing where the folders can't be named", () => {
+		expect(
+			made("fence", join(home, "work"), () => ({
+				unnamed: "the system didn't name the account's cache folder",
+			})),
+		).toEqual({
+			refused: expect.stringContaining(
+				"the fence won't start: the system didn't name the account's cache folder, so the folders a node serves its sockets in can't be kept from this command.",
+			),
+		});
 	});
 });

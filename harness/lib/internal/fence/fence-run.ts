@@ -84,7 +84,11 @@ import {
 import { repositoryHomes } from "./fence-home.ts";
 import { layNest, NEST_JOURNAL_FD } from "./fence-nest.ts";
 import { agentsNixDoor, noNixDoorBecause } from "./fence-nix-door.ts";
-import { macNodeFolders, makeNodeFoldersFirst } from "./fence-node-folders.ts";
+import {
+	macNodeFolders,
+	type NodeFolders,
+	nodeFoldersToKeep,
+} from "./fence-node-folders.ts";
 import { fenceNpmrc } from "./fence-npmrc.ts";
 import type { OwnFolders } from "./fence-own.ts";
 import { fenceRuntimeDir } from "./fence-runtime-dir.ts";
@@ -347,9 +351,10 @@ export interface FenceRunPlace {
 	readonly fleetRuns?: readonly string[];
 	/**
 	 * On a Mac, the folders its node serves its sockets in, which no
-	 * command writes (`fence-node-folders.ts`); the account's unless given.
+	 * command writes (`fence-node-folders.ts`), or why they can't be
+	 * named, which refuses the run; the account's unless given.
 	 */
-	readonly nodeFolders?: () => readonly string[];
+	readonly nodeFolders?: () => NodeFolders;
 	/**
 	 * Where the nest journals its runs, where its programs must lie and
 	 * what it hides, its own unless given (`fence-nest.ts`).
@@ -729,8 +734,10 @@ function macFenceText(
 	if (macPlanted) return { refused: macPlanted };
 	// The folders a node serves its sockets in, made first and kept from
 	// writes below, so nothing a command starts serves one in its place.
-	const nodes = (place.nodeFolders ?? macNodeFolders)();
-	makeNodeFoldersFirst(nodes);
+	// A run they can't be kept from doesn't start: the sweep that trusts
+	// them runs later, and can't see a run that went without.
+	const nodes = nodeFoldersToKeep((place.nodeFolders ?? macNodeFolders)());
+	if ("refused" in nodes) return nodes;
 	// The rest of the Mac's runtime folder (AGENTS_RUNTIME_DIR, else the
 	// cache folder) is laid nothing over here yet, a risk ISXEG8 holds to
 	// close, so the copy of npm's settings goes in the person's own
