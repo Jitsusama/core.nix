@@ -54,14 +54,43 @@ says what crosses between machines and how clients speak to a node.
   the names' cell's to lower to its file, so that none is left to
   spend. A word that stays is a line of
   `tests/old-words-kept.txt`, a file, the word and why, and a new line
-  there waits on the lead's yes by sha: so does the line of a head
-  that must write the old word anew to hold that it is still read,
-  which goes when the reading does. Not counted: prose, which is each
-  file's owner's to mend, and what is no Rust.
+  there waits on the lead's yes to the line and its file: so does the
+  line of a head that must write the old word anew to hold that it is
+  still read, which goes when the reading does. Not counted: prose,
+  which is each file's owner's to mend, and what is no Rust.
 - The mesh's own folders are read and written as the mesh writes them,
   so pi sessions never notice the node.
 - A lint is silenced only with `#[expect]` and its reason.
 - A test waits on the change it needs, never on a fixed sleep.
+- A head merges when its checks pass and is read where it landed; what
+  a reading finds is a row for its writer's next head and holds
+  nothing. Asked of the lead before a push are two things alone: a new
+  name on the wire that the node itself reads or says, and a refusal
+  taken away.
+- A page of `protocol/` says what is so now. It names no date, quotes
+  no person and tells no incident: what an older node does otherwise
+  is said of «a node from before this», and how a thing came about is
+  its commit's to say. A head that changes what a page describes
+  changes the page with it, so no merge leaves a page less true.
+- A page's prose is wrapped at 72; a link's or a code line's own line
+  may run past it.
+- A refusal is under 240 characters, names the machine first where it
+  is about one, and ends on a way that works.
+- A row added to a table many heads add to goes where its subject
+  stands, never at the table's end, where two heads' rows meet and
+  the later one conflicts. In `RETRIES.md` that is directly under its
+  keeper's last row, and a keeper with none yet puts its first
+  directly under the table's heading.
+- `RETRIES.md` holds what asks again of a machine, a node or a
+  person. A test that runs itself again is none of those and gets no
+  row.
+- A new command names its heading in `HEADINGS`
+  (`src/main/helped.rs`); a case fails while any command stands under
+  «Other» in the root's help.
+- The gate and every build of the crate run on a machine lent for
+  builds, never in a session's scratch on the machine its session
+  runs on: cargo's output there is tens of gigabytes that nothing
+  gives back, and a build beside sessions takes their processors.
 - The repository is public, so nothing names a real machine, employer,
   account or place: machines are kestrel, osprey, skiff and tern, and
   addresses come from the documentation ranges. The `names-stay-out`
