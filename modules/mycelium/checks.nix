@@ -1123,8 +1123,9 @@ onLinux {
       '';
 
   # A line the person typed to a wanted session is said once, with when,
-  # how many characters, the sum of its words, how it came and its
-  # quest, and never a word of it; a line that came another way, one
+  # how many characters, the sum of its words keyed by a secret the
+  # script keeps, how it came and its quest, and never a word of it or
+  # its plain sha256; a line that came another way, one
   # carried back, one typed too long ago or to a session nobody wanted is
   # passed by; and of two lines to one session the second waits for the
   # next round (readers/typed-lines.sh). The script is held to each case

@@ -10,8 +10,12 @@
 # said here, since a table's word is lowercase letters, digits and `-`
 # and a machine's name may be longer or hold a dot, and ADDRESS the
 # address the session goes by. Its fields are `at`, when the line was
-# typed; `chars`, how many characters it holds; `sha`, the sha256 of its
-# words, which a line the harness carries on names too; `how`, typed at
+# typed; `chars`, how many characters it holds; `sha`, a sum of its
+# words keyed by a secret the reader's program makes once and keeps in
+# its own state, so the same words say the same sum on this machine
+# and the sum says nothing of them anywhere else: a plain sha256
+# beside a length would name a short line to whoever tries the few it
+# could be, wherever a cell's conversation took it; `how`, typed at
 # the session's window or said to it from outside; and `quest`, the last
 # part of the id of the quest the session had loaded, or NONE. Each is
 # of a kind the node holds no sentence in, so a word of the line never
@@ -141,10 +145,13 @@ in
       realm's node each half minute what its cells sense of it and
       hands on, of each line the harness's record holds that was typed
       to a wanted session since the last round: when it was typed, how
-      many characters it holds, the sha256 of its words, whether it was
-      typed at the session or said to it from outside, and the last
-      part of its quest's id, or NONE. Never a word of the line. None
-      by default, and with none nothing is said or read.
+      many characters it holds, a sum of its words keyed by a secret
+      the reader keeps on this machine, whether it was typed at the
+      session or said to it from outside, and the last part of its
+      quest's id, or NONE. Never a word of the line, and the sum is
+      no sha256 of them: it tells two lines of the same words as one
+      on this machine, and compares with nothing elsewhere. None by
+      default, and with none nothing is said or read.
 
       Every reading is of the person's own lines, so a unit
       `senses` opens is a reading granted to the cells it opens it to;
