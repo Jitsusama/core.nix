@@ -1,7 +1,7 @@
 /**
  * The node's mark of a line typed at a pi's own terminal, as the
- * harness says one and asks for one
- * (mycelium/protocol/the-socket/the-persons-marks.md).
+ * harness says one and asks for one. The node's own page of the two
+ * requests comes to the protocol's folder with the node's half.
  *
  * A session's own record says a line was typed in it, and any process
  * of the person's account can write that record. So the machine's node
