@@ -8,22 +8,18 @@
  * where no bubblewrap can make a namespace, as inside another sandbox.
  */
 
-import { spawnSync } from "node:child_process";
 import {
 	cpSync,
 	existsSync,
 	mkdirSync,
-	mkdtempSync,
 	readdirSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { disposeRepo, freshRepo } from "../../../support/git-fixture.ts";
+import { madeHome, ranFenced } from "./support/fenced-home.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -60,22 +56,17 @@ describe.skipIf(bwrap === undefined)(
 
 		/** Whether `script` succeeds as a fenced command in `home`. */
 		function fenced(script: string): boolean {
-			const args = fenceArgs({
+			const place = {
 				home,
 				runtimeDir: undefined,
 				tempCaches: [join(temp, "compiled"), join(temp, "jiti")],
-			});
-			const ran = spawnSync(
-				bwrap ?? "bwrap",
-				["--unshare-user", ...args, "sh", "-c", script],
-				{ encoding: "utf8" },
-			);
-			return ran.status === 0;
+			};
+			return ranFenced(bwrap, place, script);
 		}
 
 		beforeAll(async () => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-clones-")));
-			temp = realpathSync(mkdtempSync(join(tmpdir(), "fence-clones-tmp-")));
+			home = madeHome("fence-clones-");
+			temp = madeHome("fence-clones-tmp-");
 			template = await freshRepo("fence-clones");
 			for (const clone of WORKING) {
 				mkdirSync(dirname(join(home, clone)), { recursive: true });

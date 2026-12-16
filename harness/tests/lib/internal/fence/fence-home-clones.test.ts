@@ -16,6 +16,7 @@ import {
 	CLONE_DEPTH,
 	homeClones,
 } from "../../../../lib/internal/fence/fence-home-clones.ts";
+import { diskOf } from "./support/disk-of.ts";
 
 const HOME = "/home/someone";
 const STATE = `${HOME}/.local/state`;
@@ -26,28 +27,6 @@ function gitAt(git: string): string[] {
 	return ["HEAD", "config", "hooks/", "info/", "objects/", "refs/"].map(
 		(name) => `${git}/${name}`,
 	);
-}
-
-/** A disk of `paths`, a folder where one ends in `/`, and `links`. */
-function diskOf(paths: readonly string[], links: readonly string[] = []): Disk {
-	const kinds = new Map<string, "folder" | "file" | "link">();
-	for (const given of paths) {
-		const folder = given.endsWith("/");
-		const path = folder ? given.slice(0, -1) : given;
-		kinds.set(path, folder ? "folder" : "file");
-		for (let up = path; up.lastIndexOf("/") > 0; ) {
-			up = up.slice(0, up.lastIndexOf("/"));
-			kinds.set(up, "folder");
-		}
-	}
-	for (const link of links) kinds.set(link, "link");
-	return {
-		kind: (path) => kinds.get(path),
-		entries: (folder) =>
-			[...kinds.keys()]
-				.filter((path) => path.slice(0, path.lastIndexOf("/")) === folder)
-				.map((path) => path.slice(folder.length + 1)),
-	};
 }
 
 describe("the clones found in the home folder's state and data", () => {
