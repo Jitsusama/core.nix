@@ -32,6 +32,22 @@ nix develop -c cargo bench --bench grown -- \
   --cells 500,2000,15000 --a-machine 36 --hold 3600 --out grown.json
 ```
 
+With `--beside N` each worker's node also keeps a way of its own to
+the `N` workers named next after it, the last going round to the
+first, as machines made beside each other link. With one fewer than
+there are machines every worker dials every other, and each pair is
+dialled from both ends, as cloud machines given each other's lines
+are. With none the realm is a star: a worker links the person's node
+alone. Two workers that dial each other take each other's link over
+again and again, and a link that began again counts what it sent
+anew, so the workers' bytes read low there. The table counts those
+takeovers from the workers' logs, all summed; a star has none.
+
+```sh
+nix develop -c cargo bench --bench grown -- \
+  --cells 500 --a-machine 36 --beside 13 --hold 600 --out grown.json
+```
+
 It prints a raw table, one line a measure, with `PAST` on each measure
 past its bound, and then the count: the most cells it held with every
 measure inside its bound, and the measure that failed first above it.
