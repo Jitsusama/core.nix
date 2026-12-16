@@ -326,3 +326,28 @@ fn a_carry_with_a_reason_that_no_session_asks_of_a_quest_here_asks_its_node_with
         "and what the node answered is its last line: {printed:?}"
     );
 }
+
+// An orchestrator orders its quest carried from its own session,
+// which its pi names to the command, and each session is told by
+// the steer the node proves that orchestrator by. Its node carries
+// for no session, so the command asks it no carry in one act.
+#[test]
+fn a_carry_with_a_reason_that_a_session_asks_of_a_quest_here_runs_its_own_steps() {
+    let home = tempfile::tempdir().expect("a home");
+    let socket = home.path().join("work.sock");
+    let heard = node_holding(&socket, "", ON_SKIFF);
+    let args = ["--to", "wren", "--why", "wren has more room"];
+    let (ran, _) = carry_run_by(Some("s-orchestrator"), home.path(), &socket, &args);
+    assert!(
+        !ran.status.success(),
+        "the stand-in takes no steer: {ran:?}"
+    );
+    assert!(
+        carries_asked(&heard).is_empty(),
+        "its node is asked no carry in one act"
+    );
+    assert!(
+        !heard.lock().expect("what it heard").is_empty(),
+        "though the node was asked as a carry's steps ask it"
+    );
+}
