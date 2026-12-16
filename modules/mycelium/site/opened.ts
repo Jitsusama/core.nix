@@ -10,6 +10,7 @@
 // from the web alone, apart from the drawing, so each can be tried alone.
 
 import { cellLink } from "../../local-sites/kit/cell.ts";
+import { type Act, actsOf } from "./acts.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import { brief, cut, repoName } from "./names.ts";
@@ -97,7 +98,12 @@ interface Opened {
   readonly asides: readonly Aside[];
   readonly facts: readonly string[];
   readonly ways: readonly Way[];
+  /** What he can do to it where it is, each by a key: none but for a session in reach. */
+  readonly acts: readonly Act[];
 }
+
+/** What a cell he paused, or a cell paused for him, says before how it stands. */
+const PAUSED = "paused";
 
 /** What a mark the node holds no cell for is called. */
 const ENDED = "A cell that has ended";
@@ -426,7 +432,8 @@ function standsOf(cell: Cell, at: string): string {
     return cell.out.parked ? `${reach}; ${HAD_PARKED}` : reach;
   }
   const since = sinceOf(cell, at);
-  return cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);
+  const stands = cell.standing === "quiet" && since !== "" ? `waiting ${since}` : saysOf(cell);
+  return cell.paused === true ? `${PAUSED}; ${stands}` : stands;
 }
 
 /** The one line of facts a session ends on: its context and its turns. */
@@ -474,6 +481,7 @@ const BARE = {
   purpose: UNSAID,
   asides: [],
   ways: [],
+  acts: [],
 } as const satisfies Partial<Opened>;
 
 /** What the mark at `id` opens to, or nothing where the web holds no such mark. */
@@ -525,6 +533,7 @@ function openedOf(web: Web, id: string): Opened | undefined {
     asides: [...talkAsides(web, id), ...placeAside(cell)],
     facts: factsOf(cell),
     ways: waysOf(cell),
+    acts: actsOf(cell),
   };
 }
 
