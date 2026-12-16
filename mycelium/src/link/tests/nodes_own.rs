@@ -515,3 +515,74 @@ async fn a_made_machine_tells_the_machine_that_made_it_of_the_carries_that_left_
         "once none that left skiff is told, kestrel hears of none: {heard:?}"
     );
 }
+
+// Quest ids and reasons aren't work, so what any worker tells of
+// carries is dropped but that of one a make of this node booked:
+// its hello, a key, or a way's first name chooses no such worker.
+#[tokio::test]
+async fn a_worker_no_make_booked_tells_of_carries_and_none_is_kept() {
+    let let_in: [(Shaped, LetIn); 4] = [
+        (dialled_by_a_program, LetIn::Unkeyed),
+        (dialled_by_a_line, LetIn::Unkeyed),
+        (as_it_came, LetIn::AHandsKey),
+        (as_it_came, LetIn::AWaysKey),
+    ];
+    for (shaped, by) in let_in {
+        let (skiff, _reading, mut writing) = skiff_hearing_a_worker("sand-box-1", shaped, by).await;
+        tells_of(
+            &skiff,
+            &mut writing,
+            vec![left_for("sand-box-1", "tern", "s1")],
+            1,
+        )
+        .await;
+        assert_eq!(
+            skiff.told_carries(),
+            BTreeMap::new(),
+            "a worker no make booked has nothing it told of carries kept"
+        );
+    }
+}
+
+// The mark on what the end that made a machine told is that
+// machine's own to write, so no worker's telling bears it, a made
+// worker's neither.
+#[tokio::test]
+async fn a_made_worker_that_tells_of_a_carry_under_its_makers_mark_has_none_kept() {
+    let (skiff, _reading, mut writing) =
+        skiff_hearing_a_worker("sand-box-1", booked_by_a_make, LetIn::Unkeyed).await;
+    let mut marked = left_for("sand-box-1", "tern", "s1");
+    marked[crate::carry::MAKERS] = json!(true);
+    tells_of(&skiff, &mut writing, vec![marked], 1).await;
+    assert_eq!(
+        skiff.told_carries(),
+        BTreeMap::new(),
+        "a carry told under the mark of the end that made a machine is kept of no worker"
+    );
+}
+
+// An end that says it made a machine, and that no key proved, made
+// nobody here: it is any machine beside this one, and hears of this
+// node's carries whole as such a machine does, those that left no
+// session here among them.
+#[tokio::test(start_paused = true)]
+async fn an_end_no_key_proved_made_a_machine_hears_of_its_carries_whole() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let skiff = Memory::default();
+    let asked = json!({
+        "at": "2026-11-16T08:00:00Z", "by": "WCJQSG", "quest": CARRIED,
+        "from": "tern", "to": "osprey", "why": "it needs the camera", "left": false,
+    });
+    let told = [asked, left_for("skiff", "tern", "s1")];
+    skiff
+        .put_told_carries("skiff", &told)
+        .expect("the carries are kept");
+    let (reading, _kestrel, _link) =
+        says_it_made_skiff_let_in(&skiff, dir.path(), ("kestrel", "walgit"), false).await;
+    let tells = |frame: &Frame| matches!(frame, Frame::Carries { .. });
+    let heard = heard_until(&mut BufReader::new(reading).lines(), tells).await;
+    assert!(
+        matches!(heard.last(), Some(Frame::Carries { carries }) if *carries == told),
+        "an end no key proved hears of each, as any machine beside skiff: {heard:?}"
+    );
+}
