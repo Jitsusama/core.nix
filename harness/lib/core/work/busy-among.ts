@@ -78,15 +78,20 @@ export async function sessionFolders(
 		passed: (session, why) => left.set(session, why),
 	};
 	const rosters = everyRealmsDir("state", "host-rosters");
+	const mesh = onTheMesh();
+	const ended: EndedAsk | undefined = parked.ended && {
+		...parked.ended,
+		shown: shownBesideRecords(mesh),
+	};
 	const [present, recorded] = await Promise.all([
-		onTheMesh(),
+		mesh,
 		Promise.all(
 			everyRealmsDir("state", "quest-workflow").map((dir) =>
 				foldersOfSessionsNobodyClosed(
 					join(dir, "sessions"),
 					Date.now() - LOST_HOLDS_FOR_MS,
 					parks,
-					parked.ended,
+					ended,
 				),
 			),
 		),
@@ -107,6 +112,23 @@ export async function sessionFolders(
 	];
 }
 
+/**
+ * The sessions something other than a record shows: those on the mesh
+ * `present` names and those a host's roster keeps. The node's word
+ * passes over none of them, nor is it asked for on their account.
+ */
+export function shownBesideRecords(
+	present: Promise<readonly Presence[]>,
+): () => Promise<ReadonlySet<string>> {
+	return async () =>
+		new Set([
+			...(await present).map((one) => one.session),
+			...everyRealmsDir("state", "host-rosters").flatMap((dir) => [
+				...rosterHolds(dir).keys(),
+			]),
+		]);
+}
+
 /** What {@link sessionFolders} is asked of the parked sessions' folders. */
 export interface ParkedAsks {
 	/**
@@ -122,11 +144,12 @@ export interface ParkedAsks {
 	 */
 	sealed?: (quest: string) => boolean;
 	/**
-	 * The sessions the machine's node says ended, whose records count no
-	 * folder: asked only where a record counts one, since the node's
-	 * reader may take its whole time.
+	 * The machine's node's word of which sessions ended, whose records
+	 * count no folder: asked for only where a record counts a session
+	 * that neither the mesh nor a roster shows, since the node's reader
+	 * may take its whole time.
 	 */
-	ended?: EndedAsk;
+	ended?: Pick<EndedAsk, "by" | "passed">;
 }
 
 /**
@@ -196,11 +219,13 @@ function untrusted(error: unknown): unknown {
  * taken on a reading that may have missed what holds it. `parked`
  * holds what the run keeps for every asking, its reader of finished
  * quests and the sessions the node says ended: the sweep asks this of
- * each tree it is about to take.
+ * each tree it is about to take. `reads` stands in for the machine's
+ * own reading of its processes, where a test hands one in.
  */
 export function busyAmong(
 	paths: readonly string[],
 	parked: ParkedAsks = {},
+	reads: Partial<ProcessReads> = {},
 ): Promise<ReadonlySet<string> | undefined> {
 	return busyAmongBy(paths, {
 		readdir: (path) => readdir(path),
@@ -209,6 +234,7 @@ export function busyAmong(
 		...(process.platform === "darwin"
 			? { openFiles: () => listedOpenFiles() }
 			: {}),
+		...reads,
 	});
 }
 

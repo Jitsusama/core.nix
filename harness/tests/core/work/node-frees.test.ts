@@ -683,15 +683,63 @@ describe("the sessions the nodes' word counts ended", () => {
 				[said("/trees/a", { gone: { is: "carried" } }, "kept")],
 			],
 		],
+		[
+			"another realm's node keeps a record of it through its own wait after the end",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: watched }, "kept")],
+			],
+		],
+		[
+			"another realm's node noted its end by fewer rules",
+			[
+				[said("/trees/a", { gone: watched })],
+				[said("/trees/a", { gone: { is: "ended", by: ["own"] } }, "lesser")],
+			],
+		],
+		[
+			"a record kept by another beside it notes its end by fewer rules",
+			[
+				[said("/trees/a", { gone: watched })],
+				[
+					{
+						...said("/trees/b", { gone: { is: "ended", by: ["own"] } }, "kept"),
+						why: "shared",
+					},
+				],
+			],
+		],
+		[
+			"a record names no tree, as it may be of any",
+			[
+				[
+					said("/trees/a", { gone: watched }),
+					said(undefined, {}, "kept", "nowhere.json"),
+				],
+			],
+		],
 		["no node answered", []],
 	])("are none where %s", (_, answers) => {
 		expect([...endedByNodes(answers)]).toEqual([]);
 	});
 
-	it("still hold one another realm's node says nothing of", () => {
+	it.each([
+		[
+			"another realm's node says nothing of",
+			said("/trees/a", { gone: { is: "unknown" } }, "kept"),
+		],
+		[
+			"another record names beside a session that runs",
+			said("/trees/b", { gone: watched, here: { is: "runs" } }, "kept"),
+		],
+		[
+			"another record names, kept only by a record beside it",
+			{ ...said("/trees/b", { gone: watched }, "kept"), why: "shared" },
+		],
+	])("still hold one %s", (_, other) => {
 		const ended = endedByNodes([
 			[said("/trees/a", { gone: watched })],
-			[said("/trees/a", { gone: { is: "unknown" } }, "kept")],
+			[other],
 		]);
 
 		expect([...ended]).toEqual(["gone"]);

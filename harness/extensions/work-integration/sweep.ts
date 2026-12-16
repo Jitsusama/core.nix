@@ -397,7 +397,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	// The records as this run read them, read for that file from no other.
 	let memory: ReturnType<typeof createTreeMemory> | undefined;
 	const parkedPassed: ParkedPassed = new Map();
-	const nodeEnded: NodeEnded = new Set();
+	const nodeEnded: NodeEnded = { sessions: new Set() };
 	const reads = asks.readsTallied ? cgroupReads() : undefined;
 	const tally = reads === undefined ? undefined : createTally(reads);
 	try {
@@ -499,7 +499,10 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 		line = {
 			...said(outcome),
 			...parkedSaid(parkedPassed),
-			...nodeEndedSaid(nodeEnded),
+			...nodeEndedSaid(
+				nodeEnded,
+				outcome.taken.flatMap((tree) => tree.sessions ?? []),
+			),
 			...bootedSaid(),
 		};
 		swept = outcome;

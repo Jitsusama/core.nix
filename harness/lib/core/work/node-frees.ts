@@ -442,28 +442,46 @@ export function unsaidByNodes(
  * The sessions the nodes' word counts ended for good, from each node's
  * answer read whole: those a record's line that frees names, which is
  * a line said `free` whose every session ended as the node watched it
- * leave, less any session some line says more of than such an end or
- * nothing. The word `free` carries the node's own wait since the end,
- * so an end noted a moment ago is none here; a session another record
- * or another realm's node says runs, is parked or was carried is none;
- * and one whose end was noted by fewer of the node's rules is none, as
- * no word vouches for it.
+ * leave, less any session another line takes back. A line takes a
+ * session back where it says more of it than such an end or nothing:
+ * that it runs, is parked or was carried, or that it ended by fewer of
+ * the node's rules, which no word vouches for. So does a line that
+ * names it ended and is itself kept by nothing but that end, as a
+ * node keeps a record through its own wait after an end: the word
+ * `free` carries one node's wait, and another realm's node may have
+ * seen the session end again since. A line kept by another session it
+ * names, or by a record beside it, takes nothing back. While any
+ * answer holds a record that names no tree, which may be of any, none
+ * is ended, as no tree is spent then ({@link judgedByNode}).
  */
 export function endedByNodes(
 	answers: readonly (readonly ClaimSaid[])[],
 ): Set<string> {
 	const lines = answers.flat();
+	if (lines.some((line) => line.tree === undefined)) return new Set();
 	const ended = new Set(
 		lines.filter(frees).flatMap((line) => [...line.sessions.keys()]),
 	);
 	for (const line of lines) {
+		const keptByItsEnds = !frees(line) && !keptByAnother(line);
 		for (const [session, stands] of line.sessions) {
-			if (!watchedLeaving(stands) && stands.is !== "unknown") {
-				ended.delete(session);
-			}
+			if (stands.is === "unknown") continue;
+			if (!watchedLeaving(stands) || keptByItsEnds) ended.delete(session);
 		}
 	}
 	return ended;
+}
+
+/**
+ * Whether a line the node doesn't say free is kept by something other
+ * than the ends it names: a record beside it, or a session of its own
+ * that hasn't ended.
+ */
+function keptByAnother(line: ClaimSaid): boolean {
+	return (
+		(line.is === "kept" && line.why === "shared") ||
+		[...line.sessions.values()].some((stands) => stands.is !== "ended")
+	);
 }
 
 /** Those of the asked trees the node's word counts as spent. */

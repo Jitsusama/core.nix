@@ -16,6 +16,7 @@ import {
 	LOST_HOLDS_FOR_MS,
 	presentNow,
 	sessionFolders,
+	shownBesideRecords,
 } from "../../lib/core/work/busy-among.ts";
 import type { UseSigns } from "../../lib/core/work/in-use.ts";
 import { endedByNodes } from "../../lib/core/work/node-frees.ts";
@@ -29,6 +30,7 @@ import { everyRealmsDir } from "../../lib/internal/paths.ts";
 import { sealedReader } from "../../lib/internal/quest/discovery/sealed.ts";
 import {
 	type EndedAsk,
+	type EndedWord,
 	sessionsNobodyClosed,
 } from "../../lib/internal/quest/sessions/loaded.ts";
 import type { Presence } from "../../lib/mesh/presence.ts";
@@ -44,60 +46,103 @@ import { nodeSigns } from "./node-stands.ts";
 export type ParkedPassed = Map<string, "aged" | "sealed">;
 
 /**
- * The sessions a run stopped counting by their records alone, since
- * the machine's node says each ended: filled as the signs are asked.
+ * What a run heard of the sessions its records alone count: filled as
+ * the signs are asked.
  */
-export type NodeEnded = Set<string>;
+export interface NodeEnded {
+	/** Each session a record stopped counting, the node saying it ended. */
+	readonly sessions: Set<string>;
+	/**
+	 * Why the node's word could pass over none, where it was asked for
+	 * and couldn't be used.
+	 */
+	unfreed?: string;
+}
 
 /** What {@link useSigns} is asked beside the boot and the parks. */
 export interface SignAsks {
 	/** The node's signs; this machine's own unless given. */
 	node?: Partial<ReturnType<typeof nodeSigns>>;
-	/** Filled with each session the node's word stopped counting. */
+	/** Filled with what the run heard of the node's word. */
 	ended?: NodeEnded;
 }
 
 /**
  * What a run's line says of the sessions its records alone no longer
  * count, the node having said each ended: how many, and the first few
- * by id, so whoever finds a tree gone can tell whose record stopped
- * keeping it. Nothing where there were none.
+ * by id, those a tree that went this run was cut for (`wentFor`) before
+ * the rest, so whoever finds a tree gone can tell whose record stopped
+ * keeping it. Where some record alone counted a session and the word
+ * couldn't be used, it says why in `unfreed`. Nothing where the word
+ * was never asked for or named none.
  */
-export function nodeEndedSaid(ended: NodeEnded): Record<string, unknown> {
-	if (ended.size === 0) return {};
+export function nodeEndedSaid(
+	ended: NodeEnded,
+	wentFor: readonly string[] = [],
+): Record<string, unknown> {
+	if (ended.sessions.size === 0) {
+		return ended.unfreed === undefined
+			? {}
+			: { nodeEnded: { sessions: 0, unfreed: ended.unfreed } };
+	}
+	const went = new Set(wentFor);
+	const ids = [...ended.sessions].sort();
 	return {
 		nodeEnded: {
-			sessions: ended.size,
-			first: [...ended].sort().slice(0, PARKED_NAMED),
+			sessions: ids.length,
+			first: [
+				...ids.filter((id) => went.has(id)),
+				...ids.filter((id) => !went.has(id)),
+			].slice(0, SESSIONS_NAMED),
 		},
 	};
 }
 
 /**
- * The sessions the nodes say ended, where their word may free: every
+ * The nodes' word of which sessions ended, where it may free: every
  * node asked answered whole, by the reader and at the socket a word
  * that frees is asked through, and the owner's switch lets it. A
  * reader that fails, a node not read or one the system's own reader
- * was blind to names none, so a record counts as it did without them.
+ * was blind to names none, so a record counts as it did without them,
+ * and `told` hears why. A machine that lays no worker socket and is
+ * not Linux, as a Mac, is never asked so (`node-word-frees.ts`), and
+ * its word passes over nothing.
  */
 async function endedByWord(
 	nodeStands: () => Promise<NodeStands>,
-): Promise<ReadonlySet<string>> {
+	told: NodeEnded | undefined,
+): Promise<EndedWord> {
+	const asked = Date.now();
+	const none = (why: string): EndedWord => {
+		if (told !== undefined) told.unfreed = why;
+		return NOTHING_HEARD;
+	};
 	let said: NodeStands;
 	try {
 		said = await nodeStands();
 	} catch {
 		// A word that couldn't be asked for frees nothing.
-		return new Set();
+		return none("the node's word couldn't be asked for");
 	}
-	const sound = said.unread === undefined && said.blind === undefined;
-	return sound && said.answers !== undefined
-		? endedByNodes(said.answers)
-		: new Set();
+	const why =
+		said.unfreed ??
+		said.unread ??
+		(said.blind === undefined
+			? undefined
+			: "the system's own reader couldn't read a node");
+	if (why !== undefined) return none(why);
+	if (said.answers === undefined) return none("no node answered whole");
+	return {
+		sessions: endedByNodes(said.answers),
+		since: said.askedAt ?? asked,
+	};
 }
 
-/** How many of the sessions left out a run's line names. */
-const PARKED_NAMED = 5;
+/** The word where none was heard: it names nobody. */
+const NOTHING_HEARD: EndedWord = { sessions: new Set(), since: 0 };
+
+/** How many sessions a run's line names of those it left out. */
+const SESSIONS_NAMED = 5;
 
 /**
  * What a run's line says of the parked sessions whose folders kept
@@ -114,7 +159,7 @@ export function parkedSaid(passed: ParkedPassed): Record<string, unknown> {
 			heldDays: SWEEP_NUMBERS.parkedFolderDays,
 			aged: whys.filter((why) => why === "aged").length,
 			sealed: whys.filter((why) => why === "sealed").length,
-			sessions: [...passed.keys()].sort().slice(0, PARKED_NAMED),
+			sessions: [...passed.keys()].sort().slice(0, SESSIONS_NAMED),
 		},
 	};
 }
@@ -133,14 +178,23 @@ export function useSigns(
 	const node = { ...nodeSigns(), ...asks.node };
 	// The node's word of who ended, heard once for the run: its reader
 	// may take its whole time, and a tree about to go is asked of under
-	// its record's lock.
-	let heard: Promise<ReadonlySet<string>> | undefined;
-	const ended: EndedAsk = {
+	// its record's lock. So each sign may start the hearing only at its
+	// own first asking, which a run makes before any lock; a later
+	// asking, and every asking for a tree about to go, answers from
+	// what was heard, or names nobody where nothing was.
+	let heard: Promise<EndedWord> | undefined;
+	const word = (mayHear: boolean): Pick<EndedAsk, "by" | "passed"> => ({
 		by: () => {
-			heard ??= endedByWord(node.nodeStands);
-			return heard;
+			if (mayHear) heard ??= endedByWord(node.nodeStands, asks.ended);
+			return heard ?? Promise.resolve(NOTHING_HEARD);
 		},
-		passed: (session) => asks.ended?.add(session),
+		passed: (session) => asks.ended?.sessions.add(session),
+	});
+	const asked = { live: false, folders: false };
+	const hearing = (sign: keyof typeof asked) => {
+		const first = !asked[sign];
+		asked[sign] = true;
+		return word(first);
 	};
 	// One census for both signs, since each asks every presence again,
 	// and one reading of every process's folder for the sweep.
@@ -155,18 +209,18 @@ export function useSigns(
 	// take, and each reading signs a realm's whole quest tree.
 	const sealed = sealedReader();
 	return {
-		liveSessions: () => liveSessions(onTheMesh, booted, ended),
+		liveSessions: () => liveSessions(onTheMesh, booted, hearing("live")),
 		sessionFolders: () =>
 			sessionFolders(onTheMesh, {
 				sealed,
 				passed: (session, why) => parkedPassed?.set(session, why),
-				ended,
+				ended: hearing("folders"),
 			}),
 		standingIn: () => {
 			standing ??= standingIn();
 			return standing;
 		},
-		busyAmong: (paths) => busyAmong(paths, { sealed, ended }),
+		busyAmong: (paths) => busyAmong(paths, { sealed, ended: word(false) }),
 		...bootedAt(),
 		...node,
 		...endedHereSign(() => liveSessions(onTheMesh, booted)),
@@ -177,16 +231,22 @@ export function useSigns(
  * The sessions that still hold their trees, by session id: those on
  * the mesh now, those nobody closed, which restore brings back, and
  * those parked before the machine `booted`, which a wake brings back.
- * Given `ended`, a session it names counts by the mesh alone, never by
- * its record; it is asked only where a record alone counts one.
+ * Given `ended`, a session its word names counts by the mesh or a
+ * host's roster alone, never by its record; the word is asked for only
+ * where a record counts a session neither of those shows.
  */
 async function liveSessions(
 	onTheMesh: () => Promise<readonly Presence[]>,
 	booted: Booted,
-	ended?: EndedAsk,
+	ended?: Pick<EndedAsk, "by" | "passed">,
 ): Promise<ReadonlySet<string>> {
+	const mesh = onTheMesh();
+	const asked: EndedAsk | undefined = ended && {
+		...ended,
+		shown: shownBesideRecords(mesh),
+	};
 	const [present, unclosed] = await Promise.all([
-		onTheMesh(),
+		mesh,
 		// A session the machine's shutdown or a closed window took away is
 		// one restore brings back, and it comes back to the trees it had;
 		// so does one a boot found parked, once it is woken.
@@ -196,23 +256,15 @@ async function liveSessions(
 					join(dir, "sessions"),
 					Date.now() - LOST_HOLDS_FOR_MS,
 					booted,
+					asked,
 				),
 			),
 		),
 	]);
-	const shown = new Set(present.map((one) => one.session));
-	const recorded = unclosed
-		.flatMap((ids) => [...ids])
-		.filter((id) => !shown.has(id));
-	const gone =
-		ended === undefined || recorded.length === 0
-			? new Set<string>()
-			: await ended.by();
-	for (const id of recorded) {
-		if (gone.has(id)) ended?.passed?.(id);
-		else shown.add(id);
-	}
-	return shown;
+	return new Set([
+		...present.map((one) => one.session),
+		...unclosed.flatMap((ids) => [...ids]),
+	]);
 }
 
 /**
