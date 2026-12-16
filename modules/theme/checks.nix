@@ -276,9 +276,15 @@ let
     "yarnRollingB"
     "yarnRollingC"
     "yarnThread"
+    "yarnUnwindingA"
+    "yarnUnwindingB"
+    "yarnUnwindingC"
   ];
   butterflyDrawings = [
     "butterfly"
+    "butterflyFanned"
+    "butterflyHalf"
+    "butterflyOpen"
     "butterflyUp"
   ];
   # The marks drawn as a made thing standing in the gap's corner

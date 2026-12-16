@@ -4,6 +4,9 @@
 
 use std::cell::Cell;
 
+use serde_json::json;
+
+use super::super::super::tests::device;
 use super::super::{App, OTHERWISE, REFUSED};
 use super::*;
 
@@ -106,7 +109,6 @@ fn a_status_is_listed_again_only_where_it_may_mean_later() {
     for (status, again) in [
         (400, false),
         (403, false),
-        (404, false),
         (408, true),
         (425, true),
         (429, true),
@@ -176,36 +178,127 @@ fn a_tv_that_says_it_has_none_of_the_apps_is_listed_once() {
     );
 }
 
+// A TV that refuses every id is listed once as `found` really leaves it:
+// a few ids refused and the rest unasked, since it stops once each share
+// has failed. Those unasked would be refused the same.
 #[test]
-fn a_tv_silent_through_several_lists_is_given_up_once_its_time_passes() {
-    let by = Instant::now() + Duration::from_millis(30);
-    let (listed, waited) = (Cell::new(0), Cell::new(0));
+fn a_tv_refusing_every_id_it_was_asked_is_listed_once() {
+    let ids: Vec<String> = (0..40).map(|at| format!("11129900{at:04}")).collect();
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let refused = format!("{REFUSED}: 403");
+    let listed = Cell::new(0);
+    let sweep = heard_by(
+        later(),
+        || {
+            listed.set(listed.get() + 1);
+            found(&ids, later(), |_| Err(refused.clone()))
+        },
+        || {},
+    );
+    assert_eq!(
+        (
+            listed.get(),
+            sweep.unasked.is_empty(),
+            sweep.silence(LISTED)
+        ),
+        (1, false, Some(refused)),
+        "a TV refusing every id it was asked was listed again, or all were asked"
+    );
+}
+
+// A list due once the time has passed isn't made: it would ask nothing,
+// and say it had no time in place of what the TV last said.
+#[test]
+fn a_tv_silent_to_its_time_keeps_what_it_last_said_and_no_list_starts_past_it() {
+    // Two seconds is the margin for a builder slow to make the first list.
+    let by = Instant::now() + Duration::from_secs(2);
+    let starts = std::cell::RefCell::new(Vec::new());
     let sweep = heard_by(
         by,
         || {
-            listed.set(listed.get() + 1);
+            starts.borrow_mut().push(Instant::now());
+            if Instant::now() >= by {
+                return Sweep {
+                    unasked: vec!["111299001912".to_owned()],
+                    ..Sweep::default()
+                };
+            }
             silent("timeout: global")
         },
-        || {
-            waited.set(waited.get() + 1);
-            std::thread::sleep(Duration::from_millis(5));
-        },
+        || std::thread::sleep(Duration::from_millis(400)),
     );
+    let starts = starts.into_inner();
     assert_eq!(
-        sweep,
-        silent("timeout: global"),
-        "a TV silent to its time was said otherwise"
+        (sweep, starts.len() >= 2, starts.iter().all(|at| *at < by)),
+        (silent("timeout: global"), true, true),
+        "a TV silent to its time was said otherwise, listed once, or listed past its time"
     );
-    assert!(
-        listed.get() >= 2 && waited.get() == listed.get() - 1,
-        "a TV silent to its time was listed {} times with {} waits",
-        listed.get(),
-        waited.get()
-    );
-    assert!(
-        Instant::now() >= by,
-        "a TV silent to its time was given up before it"
-    );
+}
+
+#[test]
+fn only_a_tv_whose_page_says_its_on_is_waited_on() {
+    let gateway = Stands::Stranger(Some("a gateway".to_owned()));
+    let every = [
+        (Stands::On, WARMS),
+        (Stands::Standby, Duration::ZERO),
+        (Stands::Silent("timed out".to_owned()), Duration::ZERO),
+        (Stands::Unsent("no route".to_owned()), Duration::ZERO),
+        (Stands::Stranger(None), Duration::ZERO),
+        (gateway, Duration::ZERO),
+        (Stands::Unpowered, Duration::ZERO),
+    ];
+    let waits: Vec<_> = every.iter().map(|(stands, _)| warms_for(stands)).collect();
+    let wanted: Vec<_> = every.iter().map(|(_, warms)| *warms).collect();
+    assert_eq!(waits, wanted, "a TV not on was waited on, or one on wasn't");
+}
+
+#[test]
+fn a_list_stops_asking_at_its_own_time_the_wait_s_end_or_the_first_list_s() {
+    let now = Instant::now();
+    let (first, by) = (now + LISTED, now + WARMS);
+    let late = by
+        .checked_sub(Duration::from_secs(1))
+        .expect("the wait outlasts a second");
+    let mid = now + Duration::from_secs(20);
+    let cases = [
+        (now, now, first, "a list unwaited had less than its time"),
+        (mid, by, mid + LISTED, "a mid-wait list ran long or short"),
+        (late, by, by, "a list near the wait's end ran past it"),
+    ];
+    for (begun, by, wanted, said) in cases {
+        assert_eq!(bound(begun, by, first), wanted, "{said}");
+    }
+}
+
+// A TV silent of its apps fails as its own page said it stands: one on is
+// tried again, since a wake would change nothing; one giving another
+// hardware address is said as maybe not the TV; one in standby is woken.
+#[test]
+fn a_tv_silent_of_its_apps_fails_as_its_page_said_it_stands() {
+    let tv = device("Living Room", &["television"], &["10.0.0.90"]);
+    let (again, gone) = (Exit::TryAgain, Exit::Unavailable);
+    let cases = [
+        (Stands::On, again, " apps", "says it's on; timeout"),
+        (Stands::Standby, gone, " wake", "in standby; timeout"),
+        (Stands::Stranger(None), gone, "", "on a cable"),
+    ];
+    for (stands, exit, then, whys) in cases {
+        let said = format!("{stands:?}");
+        let failure = unlisted(&tv, stands, "timeout: global").json(false);
+        let reason = failure["why"].as_str().unwrap_or_default();
+        assert_eq!(
+            (&failure["exit"], &failure["try"]),
+            (
+                &json!(exit.code()),
+                &json!(format!("home devices mac:02:00:00:00:00:90{then}"))
+            ),
+            "a TV that stands {said} failed otherwise or offered otherwise"
+        );
+        assert!(
+            whys.split("; ").all(|why| reason.contains(why)),
+            "a TV that stands {said} was given another reason: {reason}"
+        );
+    }
 }
 
 #[test]

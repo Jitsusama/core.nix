@@ -6,13 +6,26 @@
 use std::process::{Command, Stdio};
 
 /// What tells git and ssh where to ask, each left unset, so nothing is
-/// asked; and the config another git passes its children, so none comes in
-/// from whoever started cadence.
-const UNSET: [&str; 4] = [
+/// asked; the config another git passes its children, so none comes in
+/// from whoever started cadence; and what names a repository, its stores
+/// or its programs over the folder git is run on, as a git hook or a
+/// rebase sets them for whatever it starts: a cadence run by hand from
+/// one would else fetch into that repository.
+const UNSET: [&str; 14] = [
     "GIT_ASKPASS",
     "SSH_ASKPASS",
     "GIT_CONFIG_PARAMETERS",
     "GIT_CONFIG_COUNT",
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_TEMPLATE_DIR",
+    "GIT_SSH_COMMAND",
+    "GIT_EXEC_PATH",
 ];
 
 /// Git, ready for its arguments, set never to ask: no terminal prompt, no
@@ -60,6 +73,17 @@ mod tests {
                 set(name),
                 Some(None),
                 "{name} comes in from whoever started it"
+            );
+        }
+        // Named here as well as there, so one dropped from the list shows.
+        let named = "DIR WORK_TREE INDEX_FILE COMMON_DIR OBJECT_DIRECTORY \
+                     ALTERNATE_OBJECT_DIRECTORIES NAMESPACE TEMPLATE_DIR SSH_COMMAND EXEC_PATH";
+        for name in named.split(' ').map(|end| format!("GIT_{end}")) {
+            let name = name.as_str();
+            assert_eq!(
+                set(name),
+                Some(None),
+                "{name} would send git to a repository, a store or a program not asked for"
             );
         }
         let args: Vec<&OsStr> = git.get_args().collect();

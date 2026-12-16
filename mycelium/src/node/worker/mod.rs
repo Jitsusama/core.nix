@@ -26,6 +26,7 @@ use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use super::{Processes, Shared, write};
 use crate::mesh;
 use crate::store::Store;
+use crate::unlike::Kind;
 use crate::wire::NO_SUCH_ASK;
 
 /// How far from the node's clock a message's time may be, in
@@ -564,7 +565,12 @@ impl<S: Store> Present<'_, S> {
             .of(self.id)
             .ok_or_else(|| "no presence is held on this connection".to_owned())?;
         let now = jiff::Timestamp::now().as_millisecond();
-        let (id, body) = rebuilt(message, &holding, self.pid, now)?;
+        let (id, body) = rebuilt(message, &holding, self.pid, now).map_err(|unsaid| {
+            if let Some(kind) = unsaid.unlike {
+                self.unlike(kind, &holding);
+            }
+            unsaid.why
+        })?;
         let store = &self.shared.store;
         if store.message(&id).is_some() {
             return Err(format!(
@@ -585,6 +591,7 @@ impl<S: Store> Present<'_, S> {
             } else {
                 ""
             };
+            self.unlike(Kind::Steer, &holding);
             return Err(format!(
                 "{id} is {steers}, which a worker can't say{answered}"
             ));
@@ -596,6 +603,14 @@ impl<S: Store> Present<'_, S> {
             )),
             Err(error) => Err(format!("the store refused {id}: {error}")),
         }
+    }
+
+    /// Counts a refusal of `kind`, made to the session `holding`
+    /// because it is a worker's, as one a session on a machine made
+    /// for the person wouldn't meet ([`crate::unlike`]): in this
+    /// node's own folder, where it says one.
+    fn unlike(&self, kind: Kind, holding: &Holding) {
+        unlike::counted(self.shared, kind, holding.first.as_deref());
     }
 }
 
@@ -638,6 +653,7 @@ mod socket;
 mod sprout;
 pub(super) mod stands;
 mod unheld;
+mod unlike;
 mod unsaid;
 mod wanted;
 mod went;

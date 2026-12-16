@@ -429,7 +429,7 @@ screens themselves are the machine's, in Machine.
 | corner | the top right of the gap above the windows, a step inside their edge, where the margin's things stand | | `Marks.js`'s `laid` |
 | corner's thing | a small picture of the thing itself, standing in the corner while it's so: a camera, a microphone, a screen, a moon or a battery | | `things.nix`, `Theme.made` |
 | letter | a letter lying in the pile on the cat's ledge, one for each thing that's for Joel, four at most; where the cat is on no screen, one standing in the corner for what needs him now | | `MarginSays.letters`, `things.nix`'s `letter` |
-| opened letter | one thing that needs Joel opened by itself in the launcher, as Super+N opens it: what it is on its first row, what led to it and what it holds up in its drawer, and what ends it in the rows under; drawn for him as a card before it was built | | `launcher/LetterPile.qml`, `launcher/Letters.js` |
+| opened letter | one thing that needs Joel opened by itself in the launcher, as Super+N opens it: what led to it and what it holds up in the card over its rows, what it is on its first row, and what ends it in the rows under, each answer saying what follows it; filed in Needs You; drawn for him as a card before it was built | | `launcher/LetterPile.qml`, `launcher/Letter.qml`, `launcher/Letters.js` |
 | Super+N's pile | the things that need Joel now in the order Super+N opens them: what waits on his answer, then what only he can do, then what is only to read | | `Letters.js`'s `pile`, `LetterPile.qml`'s `things` |
 | margin's cat | the small cat sitting in the gap above the column Joel is in, which says nothing | | `modules/margin-cat`, `MarginCat.qml`, `MarginCatScreen.qml` |
 | margin's puppy | a second small animal in the gap beside the cat, which visits her at play, brings her letters in its mailbag and sits by them | | `MarginCatPuppy.js`, `MarginCatPosts.js`, `animals.nix`'s `puppySitting`, `puppyTrottingA` and `puppyWaiting` |
@@ -571,6 +571,7 @@ off.
 | chosen | of a setting's choices, the one it's at, whoever picked it: Joel, the charger or a profile | | |
 | in use | held by a program, as a camera Chrome has open or a microphone in a call | | |
 | charger | the power cable, and what it's plugged into | mains | AC |
+| rest on battery | of a timed unit that isn't the person's own, starting no run while the machine is off the charger, or none until it has rested the longest it names | | `jitsusama.rests-on-battery.units`, `ConditionACPower` |
 | Keep Awake | the setting that keeps the machine from sleeping or locking while it's on | Caffeinate | |
 | sleep | the machine paused with its memory kept, until it wakes | suspend | `systemctl suspend`, s2idle |
 | wake | coming back from sleep, as the machine does, from a park, as a session does, or from standby, as a television does when net wakes it | | `home devices NAME wake` |

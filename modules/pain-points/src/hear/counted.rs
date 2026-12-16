@@ -32,6 +32,22 @@ pub(super) fn at_addresses_now(mut hour: Hour, renamed: &BTreeMap<String, String
     hour
 }
 
+/// `hour` as a run says it under routes that send nothing on a listener
+/// that was set up: such routes may have lost the cells they keep apart,
+/// so his words are quoted nowhere and no cell is named. Its counts
+/// stay, the pains said again among them: blanked with the rest, a day
+/// he repeated himself in read to cadence as a clean one (round
+/// 20261216T035852, F4).
+pub(super) fn hushed(mut hour: Hour) -> Hour {
+    hour.worst = None;
+    hour.worst_hits = 0;
+    hour.again_latest = None;
+    hour.again_of.clear();
+    hour.sent_to.clear();
+    hour.unanswered.clear();
+    hour
+}
+
 /// The hour as cadence's card says it. A pain said in the void counts in
 /// none: no cell was asked of it. One not yet fixed counts however old,
 /// until its fix or its owner's word closes it; one sent past a day that nobody took up,

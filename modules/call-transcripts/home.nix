@@ -66,6 +66,12 @@
 # says nothing, and an event is named only when the call's meeting was on
 # the Google account the realm declares (jitsusama.google.receptorAccount),
 # as kept with the call, so another account's meetings never reach it.
+#
+# And the calls are read for the realm's cells that sense them, where the
+# machine gives its calls a word (senses.nix): when a call ended, and
+# whether its transcript and its summary stand, from what the daemon
+# holds, so a cell waiting on a call's transcript is told when it stands
+# and reads no folder on a timer.
 {
   mycelium,
   people,
@@ -114,6 +120,12 @@ in
   imports = [
     people
     quickshell
+    # Given the mycelium this was, with the identity a path import has,
+    # as flake.nix gives a module what it takes.
+    {
+      key = toString ./senses.nix;
+      imports = [ (lib.modules.importApply ./senses.nix { inherit mycelium; }) ];
+    }
   ];
 
   options.jitsusama.call-transcripts.summarizerDevice = lib.mkOption {

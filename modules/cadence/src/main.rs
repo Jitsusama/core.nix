@@ -675,8 +675,8 @@ impl Core {
     /// place read-only leaves an empty folder there on a machine with no
     /// clone yet, and nothing renames over that folder or removes it,
     /// which would take the fence's hold off it for the sessions running.
-    /// The clone's config names no remote, so the fetch names `origin` by
-    /// its address.
+    /// The fetch names `origin` by its address: the clone's config names
+    /// it only for a cadence from before the sweep, switched back to.
     fn fetched_from(folder: &Path, origin: &str) -> io::Result<Self> {
         let dir = folder.join("core.git");
         clone::kept(&dir, origin)?;
@@ -692,10 +692,12 @@ impl Core {
         Ok(core)
     }
 
+    /// Git on the clone, named as the repository itself as the hour
+    /// names it ([`clone::git`]): run in the folder, a clone git won't
+    /// take sent it looking in the folders above, to fetch core's main
+    /// over whatever repository one of them held.
     fn git(&self, args: &[&str]) -> io::Result<String> {
-        let mut all = vec!["-C", self.dir.to_str().unwrap_or_default()];
-        all.extend_from_slice(args);
-        command("git", &all)
+        printed("git", args, &clone::git(&self.dir).args(args).output()?)
     }
 
     fn number(&self, args: &[&str]) -> Option<i64> {
@@ -919,7 +921,11 @@ fn command(program: &str, args: &[&str]) -> io::Result<String> {
     } else {
         Command::new(program)
     };
-    let out = run.args(args).output()?;
+    printed(program, args, &run.args(args).output()?)
+}
+
+/// What `program`, run with `args`, printed, or why it failed.
+fn printed(program: &str, args: &[&str], out: &std::process::Output) -> io::Result<String> {
     if out.status.success() {
         Ok(String::from_utf8_lossy(&out.stdout).into_owned())
     } else {
@@ -1350,8 +1356,7 @@ mod tests {
         );
         // A clone killed part way leaves files and no `HEAD`, which git
         // won't clone into: the tick makes it whole itself, as nothing
-        // else would, and reads main by the origin's address, since a
-        // clone kept cadence's own names no remote.
+        // else would, and reads main by the origin's address.
         fs::remove_file(dir.join("HEAD")).expect("its HEAD taken");
         fs::write(dir.join("left"), "").expect("a stray file");
         git_at(&origin, when, &commit);
@@ -1370,13 +1375,20 @@ mod tests {
         );
         git_at(&origin, when, &commit);
         let tip = git_at(&origin, when, &["rev-parse", "HEAD"]);
+        // What a session left in a clone that stands goes at the tick's
+        // own start, before its fetch.
+        fs::write(dir.join("left"), "").expect("a stray file");
         let core = Core::fetched_from(&folder, &origin.to_string_lossy())
             .expect("the tick reads a clone that stands");
         let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
         assert_eq!(
             main.as_deref().map(str::trim),
             Some(tip.as_str()),
-            "a clone that names no remote wasn't fetched from its origin's address"
+            "a clone that stands wasn't fetched from its origin's address"
+        );
+        assert!(
+            !dir.join("left").exists(),
+            "the tick fetched into a clone that stands without sweeping it"
         );
     }
 
@@ -1409,8 +1421,10 @@ mod tests {
         let (folder, file) = tree.split_at(2);
         fs::remove_file(dir.join(".git/objects").join(folder).join(file))
             .expect("the merge's tree is a loose object");
+        // The clone is named as the repository itself, as cadence's own
+        // bare one is.
         let core = Core {
-            dir: dir.to_path_buf(),
+            dir: dir.join(".git"),
         };
         assert_eq!(
             core.commit_time("HEAD"),

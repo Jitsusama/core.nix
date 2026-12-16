@@ -151,6 +151,7 @@ mod hung_up;
 mod hyphae;
 pub(crate) mod idle;
 mod joins;
+mod judged_apart;
 mod kinds;
 pub use kinds::HOLDS;
 mod laying;
@@ -7999,7 +8000,7 @@ fn millis_read(time: &str) -> Option<i64> {
 #[derive(Default)]
 struct Inner {
     state: State,
-    watches: HashMap<u64, mpsc::Sender<Event>>,
+    watches: HashMap<u64, watches::Kept>,
     routes: Routes<u64>,
     next_watch: u64,
     /// The connection each present process holds now, by its id, so a
@@ -8299,6 +8300,10 @@ impl Reads {
 struct Judgements {
     begun: std::sync::atomic::AtomicU64,
     ended: watch::Sender<u64>,
+    /// Whether a pass was asked for by more than a telling of a
+    /// presence since the last began, so the next judges
+    /// ([`judged_apart`]).
+    whole: std::sync::atomic::AtomicBool,
     /// What the last judgement to set the sessions made of each
     /// presence, which the next keeps where it stands.
     last: Mutex<KeptSessions>,
@@ -10622,39 +10627,6 @@ impl<S: Store> Shared<S> {
         );
     }
 
-    /// Judges every session again as [`Shared::read_sessions`] does, off
-    /// the node's one thread, then tells `judged` whether what this machine
-    /// holds is at work. Its reads open every presence and what is held,
-    /// which on a busy disk waits for seconds; the node's loop, waiting,
-    /// took no client. One judgement runs at a time, and any number asked
-    /// while it does become one more after it, since it reads them all.
-    /// It answers the judging begun, or none where one already runs.
-    fn judge_sessions_apart(&self) -> Option<tokio::task::JoinHandle<()>> {
-        if !self.judging.begin() {
-            return None;
-        }
-        let shared = self.clone();
-        Some(tokio::task::spawn_blocking(move || {
-            let judging = Reading(&shared.judging);
-            loop {
-                // Numbered before it reads, so a pass numbered past what
-                // an ask saw began reading after that ask.
-                let pass = shared
-                    .judgements
-                    .begun
-                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
-                    + 1;
-                shared.read_sessions();
-                shared.judgements.ended.send_replace(pass);
-                // A node whose loop has ended keeps nothing awake.
-                let _ = shared.judged.send(shared.holds_work());
-                if !judging.0.again() {
-                    break;
-                }
-            }
-        }))
-    }
-
     /// Judges every session again each time one comes to be held twice
     /// by a far machine, or no longer is ([`Asks::twice_moved`]),
     /// for as long as the node runs: what the record says of it moves
@@ -10800,6 +10772,11 @@ impl<S: Store> Shared<S> {
     /// ([`KeptSession`]), so only the sessions that moved are made again and
     /// compared with the ones held.
     fn read_sessions(&self) {
+        drop(self.sessions_read());
+    }
+
+    /// Judges as [`Self::read_sessions`] says: what it listed as held.
+    fn sessions_read(&self) -> Vec<hold::Held> {
         let began = tokio::time::Instant::now();
         self.returns_first();
         let returns = (self.returns_now(), self.held_before.all());
@@ -10830,29 +10807,7 @@ impl<S: Store> Shared<S> {
             let is_made = |session: &str| made.contains(session);
             (self.returns).with_no_session(&returns.0, is_made, &self.machine, &held)
         };
-        let twice = self.asks.twice();
-        let mut inner = self.lock();
-        let presences = &reading.presences;
-        let within = &mut *inner;
-        let placing = (
-            &mut within.state,
-            &within.joins,
-            self.machine.as_str(),
-            &twice,
-        );
-        let events = (self.judgements).set(placing, presences, (judged, lines), &last);
-        self.heard_judged(&reading, || within.state.sessions());
-        // Said while the sessions it set are still held, so a look
-        // at what a room's seats are owed reads them with this
-        // judgement's word and no other's.
-        self.rouse_judging(began, &reading);
-        if !events.is_empty() {
-            self.said.sessions_moved();
-        }
-        for event in events {
-            inner.send_all(&event);
-        }
-        drop(inner);
+        self.set_judged(&reading, (judged, lines), &last, Some(began));
         // A room's seat that parked with a line owed it is woken, and
         // one that ran on long enough to take its line is owed it no
         // more.
@@ -10860,6 +10815,7 @@ impl<S: Store> Shared<S> {
         // A seat or a hold found anew has its line kept now, and not
         // at the minute's look.
         self.keep_sessions_lines(&held);
+        held
     }
 
     /// The questions waiting and holds standing on the mesh as the daemon
@@ -13399,9 +13355,9 @@ impl<S: Store> Shared<S> {
     }
 
     /// This machine's receptors as the daemon interface holds them:
-    /// those the node serves ([`Sensing::keeps`]), each saying how many
-    /// units are wanted of it where the node knows
-    /// ([`Sensing::wanted_of`]). One left out is said in the log, once.
+    /// those the node serves ([`Sensing::keeps`]), each saying what the
+    /// node counted of the cells it reads for where the node knows
+    /// ([`Sensing::counted_of`]). One left out is said in the log, once.
     fn receptor_records(&self) -> BTreeMap<String, serde_json::Value> {
         let mut held = self
             .receptors
@@ -13412,9 +13368,8 @@ impl<S: Store> Shared<S> {
             said!("{line}");
         }
         held.retain(|source, _| self.sensing.keeps(source));
-        receptor::records(&held, &self.machine, |source| {
-            self.sensing.wanted_of(source)
-        })
+        let now = jiff::Timestamp::now().as_millisecond();
+        receptor::records(&held, &self.machine, |of| self.sensing.counted_of(of, now))
     }
 
     /// Each of the latest messages of every group as a record: the one
@@ -13823,7 +13778,7 @@ impl<S: Store> Shared<S> {
     fn changed(&self, change: Change) {
         match change {
             Change::Message(id) => self.read_message(&id),
-            Change::Presence => drop(self.judge_sessions_apart()),
+            Change::Presence => drop(self.presence_told()),
             Change::Rescan => {
                 // Every message is listed off the node's one thread, as
                 // at start, and so are the sessions, one judgement at a
@@ -13838,17 +13793,16 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Whether what this machine holds is at work, by what is held, the
-    /// jobs queued and the sessions as last judged: a folder and a file
-    /// read, so asked off the node's loop.
-    fn holds_work(&self) -> bool {
-        let held = hold::held(&self.held);
+    /// Whether what this machine holds is at work, by `held`, what a
+    /// judgement just listed as held, the jobs queued and the sessions
+    /// as last judged: a file read, so asked off the node's loop.
+    fn holds_work(&self, held: &[hold::Held]) -> bool {
         let sessions = self.lock().state.sessions();
         let now = jiff::Timestamp::now().as_second();
         let queued = place::queue()
             .map(|queue| room::queued_by(&queue, now))
             .unwrap_or_default();
-        awake::at_work(&self.machine, &held, &sessions, &queued)
+        awake::at_work(&self.machine, held, &sessions, &queued)
     }
 
     /// What the node does each minute: it measures this machine, hands its
@@ -15007,7 +14961,7 @@ impl<S: Store> Shared<S> {
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
-            Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
+            Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
             Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
@@ -15113,18 +15067,18 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Tells what this machine was handed to lend itself how the
-    /// machine it borrows from is seen, by whether one of this node's
-    /// links reaches it, before anything is lent of it: the first
-    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
-    /// borrowing from none tells it nothing.
+    /// Tells what this machine was handed to lend itself its realm
+    /// and how the machine it borrows from is seen, by whether one of
+    /// this node's links reaches it, before anything is lent of it:
+    /// the first telling stands ([`crate::lend::lender::Lender::sees`]).
+    /// A node borrowing from none tells it its realm alone.
     fn sees_its_lender(&self) {
-        let Some(lender) = self.lends_from.clone() else {
-            return;
-        };
-        let (asks, from) = (self.asks.clone(), lender.clone());
-        self.handed
-            .sees(&lender, move || asks.there(&from).is_some());
+        self.handed.counted_for(&self.realm);
+        if let Some(lender) = self.lends_from.clone() {
+            let (asks, from) = (self.asks.clone(), lender.clone());
+            self.handed
+                .sees(&lender, move || asks.there(&from).is_some());
+        }
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -25215,85 +25169,6 @@ impl<S: Store> Shared<S> {
                     && carry.said("quest") == arrives.quest
             })
     }
-
-    /// Starts a watch: its first events are the whole state, taken under
-    /// the same lock as every later change, so none is missed or doubled.
-    fn watch(&self, groups: Option<&Pattern>, recent: usize) -> (u64, mpsc::Receiver<Event>) {
-        self.watch_from(groups, |state| {
-            groups.map_or_else(Vec::new, |groups| state.recent(groups, recent))
-        })
-    }
-
-    /// Starts a watch of `groups` whose first messages are those
-    /// `first` takes of the state, read under the lock as
-    /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
-    /// file: a worker's watch takes every message shared there and
-    /// none as its first, then walks them for the latest within its
-    /// own reach once the node is let go.
-    fn watch_from(
-        &self,
-        groups: Option<&Pattern>,
-        first: impl FnOnce(&State) -> Vec<Message>,
-    ) -> (u64, mpsc::Receiver<Event>) {
-        let mut inner = self.lock();
-        let (sender, receiver) = mpsc::channel(WATCH_BACKLOG);
-        let first = [
-            Event::SessionsChanged {
-                sessions: inner.state.sessions(),
-            },
-            Event::MessagesChanged {
-                messages: first(&inner.state),
-            },
-        ];
-        for event in first {
-            // The channel is new and holds more than two, so this can't fail.
-            let _ = sender.try_send(event);
-        }
-        let id = inner.next_watch;
-        inner.next_watch += 1;
-        inner.watches.insert(id, sender);
-        if let Some(groups) = groups {
-            inner.routes.insert(groups, id);
-        }
-        (id, receiver)
-    }
-
-    fn unwatch(&self, id: u64) {
-        let mut inner = self.lock();
-        inner.watches.remove(&id);
-        inner.routes.remove(&id);
-    }
-}
-
-impl Inner {
-    fn send_message(&mut self, message: Message) {
-        let heard = self.routes.listeners(&message.groups);
-        let event = Event::Message {
-            message: Box::new(message),
-        };
-        for id in heard {
-            self.send(id, &event);
-        }
-    }
-
-    fn send_all(&mut self, event: &Event) {
-        let ids: Vec<u64> = self.watches.keys().copied().collect();
-        for id in ids {
-            self.send(id, event);
-        }
-    }
-
-    /// Sends `event` to one watch, letting it go if it has fallen too far
-    /// behind or left.
-    fn send(&mut self, id: u64, event: &Event) {
-        let Some(sender) = self.watches.get(&id) else {
-            return;
-        };
-        if sender.try_send(event.clone()).is_err() {
-            self.watches.remove(&id);
-            self.routes.remove(&id);
-        }
-    }
 }
 
 /// Says on the node's log, once, that the program held as `id` in `held`
@@ -25430,8 +25305,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             lend_beside(&shared, (from, lend), lines, writing).await;
             return;
         }
-        if let Ok(Request::Watch { groups, recent }) = request {
-            watches::keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
+        if let Ok(Request::Watch(asks)) = request {
+            watches::keep_watching(&shared, &asks, lines, writing).await;
             return;
         }
         if let Ok(Request::Sense { senses, after }) = request {
@@ -27110,6 +26985,8 @@ mod tests {
     mod names_folded;
     // And that a judgement makes again only the sessions that moved.
     mod moved_alone;
+    // And what a telling of a presence costs, by what it moved.
+    mod words_passed;
     // And what its log is told of a mission that is not kept.
     mod missions_told;
     // And what a shut launcher's watch hears of a session that works.
@@ -57031,10 +56908,10 @@ esac
         let (stop, node) = alone_with(&store, &socket, given);
         let asked = tokio::task::spawn_blocking(move || {
             let mut watch = Client::connect(&socket).expect("the watch connects");
-            let watching = watch.ask(&Request::Watch {
-                groups: Some(Pattern::new("peer.*").expect("a valid pattern")),
-                recent: 10,
-            });
+            let watching = watch.ask(&Request::Watch(crate::wire::Watch::of(
+                Some(Pattern::new("peer.*").expect("a valid pattern")),
+                10,
+            )));
             assert_eq!(watching.expect("the node answers"), Ok(Response::Watching));
             let Some(Event::SessionsChanged { sessions }) =
                 watch.next_event().expect("the state comes")

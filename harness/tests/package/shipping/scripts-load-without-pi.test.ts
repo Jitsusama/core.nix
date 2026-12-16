@@ -56,6 +56,9 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/host-reach.ts": () => import("../../../scripts/host-reach.ts"),
 	"scripts/host-release.ts": () => import("../../../scripts/host-release.ts"),
 	"scripts/host-take-up.ts": () => import("../../../scripts/host-take-up.ts"),
+	"scripts/idle-cells.ts": () => import("../../../scripts/idle-cells.ts"),
+	"scripts/idle-cells-log.ts": () =>
+		import("../../../scripts/idle-cells-log.ts"),
 	"scripts/learning-sensor.ts": () =>
 		import("../../../scripts/learning-sensor.ts"),
 	"scripts/lent-check-errors.ts": () =>
@@ -80,7 +83,10 @@ const SCRIPT_MODULES: Record<string, () => Promise<unknown>> = {
 	"scripts/pi-verbs.ts": () => import("../../../scripts/pi-verbs.ts"),
 	"scripts/redraw-tally.ts": () => import("../../../scripts/redraw-tally.ts"),
 	"scripts/restore-file.ts": () => import("../../../scripts/restore-file.ts"),
+	"scripts/runs-by-pair.ts": () => import("../../../scripts/runs-by-pair.ts"),
 	"scripts/spawn-decide.ts": () => import("../../../scripts/spawn-decide.ts"),
+	"scripts/splits-on-sign.ts": () =>
+		import("../../../scripts/splits-on-sign.ts"),
 	"scripts/stamp-quest-realms.ts": () =>
 		import("../../../scripts/stamp-quest-realms.ts"),
 	"scripts/ts-import-specifiers.ts": () =>
