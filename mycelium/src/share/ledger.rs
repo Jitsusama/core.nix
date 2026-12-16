@@ -37,6 +37,7 @@ use super::version::Version;
 
 mod apart;
 mod lies;
+mod since;
 mod stamp;
 mod stopped;
 mod workers;
@@ -972,8 +973,9 @@ impl Looked {
 }
 
 impl Held {
-    /// Writes the ledger back, by rename so no reader sees half of it, and
-    /// keeps it as read, so the next hold need not parse what it wrote.
+    /// Writes the ledger back, as what moved of it or whole
+    /// ([`since::keep`]), and keeps it as read, so the next hold need
+    /// not parse what it wrote.
     /// One of a quest a person stopped sharing here ([`Ledgers::stop`])
     /// is written only as a quest above another's, for its README: a link
     /// looks whether a quest is shared before it holds its ledger, so a
@@ -1023,7 +1025,7 @@ impl Held {
     ///
     /// When the ledger can't be written.
     pub(super) fn keep_anew(&self) -> io::Result<()> {
-        write_whole(&self.path, Arc::new(self.ledger.clone()))
+        since::keep(&self.path, Arc::new(self.ledger.clone()))
     }
 
     /// Keeps the ledger as [`Self::keep`] does, for a change made only
@@ -1100,29 +1102,6 @@ impl Held {
         }
         Ok(())
     }
-}
-
-/// Writes `ledger` to `path`, whose lock its caller holds, by rename
-/// so no reader sees half of it, and keeps it as read, so the next
-/// hold need not parse what was written. Nothing of it is held back
-/// unwritten after ([`Held::keep_soon`]).
-fn write_whole(path: &Path, ledger: Arc<Ledger>) -> io::Result<()> {
-    #[cfg(test)]
-    KEPT.with(|kept| kept.set(kept.get() + 1));
-    let staged = path.with_extension("json.mycelium.tmp");
-    let text = serde_json::to_vec(&*ledger).map_err(io::Error::other)?;
-    fs::write(&staged, text)?;
-    fs::rename(staged, path)?;
-    unwritten().remove(path);
-    // Read after the rename, which moves a file's change time, and
-    // while the ledger is held, so no other writer comes between. The
-    // ledger is written by then, so a stamp that can't be read only
-    // leaves the next hold to parse it.
-    match fs::metadata(path) {
-        Ok(metadata) => read_before().insert(path.to_owned(), (Stamp::of(&metadata), ledger)),
-        Err(_) => read_before().remove(path),
-    };
-    Ok(())
 }
 
 /// How many changes a ledger holds back to be made again
@@ -1225,7 +1204,7 @@ fn write_held_back(path: &Path, ledger: &mut Arc<Ledger>, whenever: bool) -> io:
     if theirs {
         *ledger = laid_on(path, ledger);
     }
-    write_whole(path, Arc::clone(ledger)).inspect_err(|_| tried_later(path))
+    since::keep(path, Arc::clone(ledger)).inspect_err(|_| tried_later(path))
 }
 
 /// The ledger at `path` as another process left it, `theirs`, with
@@ -1339,12 +1318,16 @@ thread_local! {
 /// whole ledgers, of up to 7.3 MB, took a third of a node's time, as each
 /// link's look took every shared quest's once a second. It answers
 /// to read again where the ledger was written under the read of it
-/// and of the file it names ([`apart::joined`]).
+/// and of the file it names ([`apart::joined`]) or of its lines
+/// ([`since::joined`]). One read before is the copy kept only while
+/// no line was added beside it since, and is read on from its lines
+/// alone where one was ([`since::read_on`]).
 fn read_once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> {
     let mut file = match fs::File::open(path) {
         Ok(file) => file,
         Err(error) if error.kind() == io::ErrorKind::NotFound => {
             read_before().remove(path);
+            since::let_go(path);
             return Ok(ControlFlow::Break(None));
         }
         Err(error) => return Err(error),
@@ -1354,11 +1337,18 @@ fn read_once(path: &Path) -> io::Result<ControlFlow<Option<Arc<Ledger>>>> {
         .get(path)
         .filter(|(before, _)| *before == stamp)
         .map(|(_, ledger)| Arc::clone(ledger));
-    if before.is_some() {
+    if before.is_some() && since::stands(path, &stamp) {
         return Ok(ControlFlow::Break(before));
     }
-    let ledger = parsed(&mut file)?;
-    Ok(match apart::joined(path, &file, &stamp, ledger)? {
+    if let Some(ledger) = since::read_on(path, &stamp)? {
+        return Ok(ControlFlow::Break(Some(read_as(path, stamp, ledger))));
+    }
+    let (number, ledger) = numbered(&mut file)?;
+    let whole = (number, ledger.apart.is_some());
+    let Some(ledger) = apart::joined(path, &file, &stamp, ledger)? else {
+        return Ok(ControlFlow::Continue(()));
+    };
+    Ok(match since::joined(path, &stamp, whole, ledger)? {
         Some(ledger) => ControlFlow::Break(Some(read_as(path, stamp, ledger))),
         None => ControlFlow::Continue(()),
     })
@@ -1371,7 +1361,14 @@ fn read_ledger(path: &Path) -> io::Result<Option<Arc<Ledger>>> {
 }
 
 /// The ledger `file` holds, read whole.
+#[cfg(test)]
 fn parsed(file: &mut fs::File) -> io::Result<Ledger> {
+    numbered(file).map(|(_, ledger)| ledger)
+}
+
+/// The ledger `file` holds, read whole, and the number its whole
+/// names itself by ([`since`]).
+fn numbered(file: &mut fs::File) -> io::Result<(Option<u64>, Ledger)> {
     let mut text = Vec::new();
     file.read_to_end(&mut text)?;
     let ledger: Ledger = serde_json::from_slice(&text)
@@ -1380,12 +1377,12 @@ fn parsed(file: &mut fs::File) -> io::Result<Ledger> {
     PARSED.with(|parsed| parsed.set(parsed.get() + 1));
     #[cfg(test)]
     tests::kept_apart::as_parsed();
-    Ok(ledger)
+    Ok((since::number_of(&text), ledger))
 }
 
 /// Keeps `ledger`, parsed from the file at `path` as it stood at
 /// `stamp`, as read, and returns the ledger to read the file as.
-fn read_as(path: &Path, stamp: Stamp, ledger: Ledger) -> Arc<Ledger> {
+fn read_as(path: &Path, stamp: Stamp, ledger: impl Into<Arc<Ledger>>) -> Arc<Ledger> {
     // One kept under this file's stamp while it was parsed here is
     // as new as the file or newer, as one kept soon is: this read
     // holds no lock, so its parse never stands over that.
@@ -1393,7 +1390,7 @@ fn read_as(path: &Path, stamp: Stamp, ledger: Ledger) -> Arc<Ledger> {
     if let Some((_, kept)) = read.get(path).filter(|(before, _)| *before == stamp) {
         return Arc::clone(kept);
     }
-    let ledger = Arc::new(ledger);
+    let ledger = ledger.into();
     // A file written since this read opened it is older than what
     // is kept as read by now, a change kept soon among it: its
     // parse is handed back and kept as read by none. A reader that
@@ -1434,8 +1431,8 @@ impl Ledgers {
     }
 
     /// What this machine knows of `quest` as last kept, read without
-    /// holding it, since [`Held::keep`] writes it whole by rename, and
-    /// shared with the copy kept as read rather than copied, as a look's
+    /// holding it, since [`Held::keep`] leaves no half of a write to
+    /// read, and shared with the copy kept as read, as a look's
     /// is ([`Self::look`]): a reader changes nothing.
     ///
     /// # Errors
@@ -1739,6 +1736,7 @@ impl Ledgers {
             Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
             _ => {
                 apart::taken_away(&held.path);
+                since::taken_away(&held.path);
                 Ok(())
             }
         }
@@ -1805,8 +1803,8 @@ impl Ledgers {
     /// link does as it ends: no look of its own comes after, and a
     /// link that is a process of its own takes what it held back
     /// with it. One another holds is left to a later look or to the
-    /// node's stop, which the log says. Each is written whole, so it
-    /// is for a thread that may block.
+    /// node's stop, which the log says. Each is written to the disk,
+    /// so it is for a thread that may block.
     pub fn write_as_a_link_ends(&self) {
         self.write_held(true, false);
     }
@@ -1924,6 +1922,7 @@ mod tests {
 
     mod cut_by;
     pub(super) mod kept_apart;
+    mod kept_since;
 
     fn quest(dir: &Path) -> Quest {
         Quest::new(dir.join("record"), dir.join("home"))
