@@ -215,8 +215,9 @@ walks it gallops first, to close, and is down to its trot by 240
 her and stops no sooner than a quarter of a second after she sits;
 where that needs it, it stands and watches her go first, its tail
 wagging now and then. Once she has sat it gallops to 64 pixels short of
-its stop, no pile lying there yet; of galloping to close and galloping
-once she has sat it takes the way that's sooner there, never both. Her plan is only
+its stop, no pile lying there yet. It gallops once in a run: of closing
+first and of trotting till she sits, it takes the way that's there
+sooner. Her plan is only
 a plan, so the view holds it in the drawing it's in, never in the air,
 wherever its next would be nearer her than the bag's place
 (`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
