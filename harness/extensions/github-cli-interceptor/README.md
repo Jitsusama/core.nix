@@ -53,6 +53,6 @@ blocks by default. See
   or `--rebase` beside. Once, within five minutes of the failure:
   letting it through spends it, whatever comes of the command, a
   merge typed later is sent back to the tool, and a merge that
-  fails in the tool again opens it again. Any other flag, `--admin` and `--auto`
-  among them, is refused as any merge is, and the refusal names
-  the command
+  fails in the tool again opens it again. Any other flag, `--admin`
+  and `--auto` among them, is refused as any merge is, and the
+  refusal names the command
