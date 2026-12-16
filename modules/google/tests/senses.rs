@@ -277,6 +277,41 @@ fn each_wanted_unit_is_said_from_the_daemons_meetings_and_no_word_of_one() {
 }
 
 #[test]
+fn whether_a_meeting_is_near_is_said_alone_under_its_own_word() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at + 5 * 60_000, at + HOUR),
+        record("held", "def456", at - 3 * HOUR, at - 2 * HOUR),
+        account("ready", Some("someone@work.example")),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at - 5000)));
+    let output = read(&folder, &["calendar/work-near", "calendar/home-near"]);
+    assert!(
+        output.status.success(),
+        "it ended {:?}: {}",
+        output.status,
+        erred(&output)
+    );
+    let said = lines(&output);
+    assert_eq!(said.len(), 1, "the one unit of its word is said: {said:?}");
+    assert_eq!(said[0]["unit"], "calendar/work-near");
+    let fields = said[0]["fields"].as_object().expect("its fields");
+    let named: Vec<&str> = fields.keys().map(String::as_str).collect();
+    assert_eq!(
+        named,
+        ["near", "since"],
+        "no count, id or other time is said"
+    );
+    assert_eq!(fields["near"], "yes");
+    let written = wrote(&output);
+    assert!(
+        !written.contains("ABC123") && !written.contains("abc123"),
+        "a meeting's id was written: {written}"
+    );
+}
+
+#[test]
 fn each_wanted_unit_of_the_mail_is_said_and_no_word_of_a_piece() {
     let folder = Folder::new();
     // Noon on Wed 16 Dec 2026, in milliseconds.

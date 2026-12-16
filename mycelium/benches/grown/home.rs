@@ -115,6 +115,25 @@ impl Home {
             .join(format!("{REALM}-worker.sock"))
     }
 
+    /// The file a follower of the swarm's health keeps its latest
+    /// count in, whole (`src/vita/followed.rs`).
+    pub fn count_kept(&self) -> PathBuf {
+        self.root().join("s/mycelium/vita/now.json")
+    }
+
+    /// Writes the file naming what this home's node serves from files,
+    /// the count last kept as the kind `vita`, as a person's node is
+    /// told to (`modules/mycelium/serves.nix`), and says the words
+    /// that have a node read it.
+    pub fn serves(&self) -> io::Result<Vec<String>> {
+        let folder = self.root().join("c/mycelium");
+        fs::create_dir_all(&folder)?;
+        let file = folder.join(format!("serves-{REALM}.json"));
+        let said = serde_json::json!({"vita": {"file": self.count_kept(), "whole": true}});
+        fs::write(&file, said.to_string())?;
+        Ok(vec!["--serves".to_owned(), file.display().to_string()])
+    }
+
     /// The variables a command run in this home is given, each with
     /// the folder it names.
     pub fn variables(&self) -> [(&'static str, PathBuf); 6] {
@@ -134,12 +153,27 @@ impl Home {
         self.root().join("node.log")
     }
 
+    /// The folder that goes first on the search path of every command
+    /// run in this home: a program laid there stands in for the
+    /// machine's own of that name, as a worker's `ssh` does.
+    pub fn searched_first(&self) -> PathBuf {
+        self.root().join("bin")
+    }
+
     /// `mycelium` as run in this home and realm, with `words` after
     /// the realm, its input empty.
     pub fn command(&self, mycelium: &Path, words: &[&str]) -> Command {
         let mut command = Command::new(mycelium);
         for name in NOT_INHERITED {
             command.env_remove(name);
+        }
+        let searched = std::env::var_os("PATH").unwrap_or_default();
+        let searched =
+            std::iter::once(self.searched_first()).chain(std::env::split_paths(&searched));
+        // A folder whose name holds a colon can't go on a search path;
+        // the path is then left as it was, and a stand-in is not found.
+        if let Ok(searched) = std::env::join_paths(searched) {
+            command.env("PATH", searched);
         }
         command
             .args(["--realm", REALM])

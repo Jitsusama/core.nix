@@ -8214,6 +8214,11 @@ Singleton {
                 // names were let go while another ask of its want stood
                 // over it (WantRaisings.js's wantWent).
                 const went = WantRaisings.wantWent(raisings, session.address, thing);
+                // Or as an ask its session's harness, started again, says
+                // under a new count (WantRaisings.js's wantAgain), which
+                // the one it last rang for is then kept by.
+                const again = WantRaisings.wantAgain(raisings, session.address, thing);
+                rung = WantRaisings.wantCarried(raisings, session.address, thing, rung);
                 // Gone by the bell, whatever comes of it below: what
                 // comes up from beneath this one is asked of that.
                 raisings = WantRaisings.wantBelled(raisings, session.address, thing);
@@ -8228,9 +8233,9 @@ Singleton {
                 // want's stamp and came since (WantRaisings.js's wantOver).
                 if (Date.parse(thing.since ?? "") < began && !over)
                     continue;
-                if (beneath) {
+                if (beneath || again) {
                     console.info(SessionLines.wantBellUnrung(session.address, thing.wants,
-                        wordsShown, "beneath"));
+                        wordsShown, again ? "again" : "beneath"));
                     continue;
                 }
                 // He's looking at it: in its own window, or in a portal that

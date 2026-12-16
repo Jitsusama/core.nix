@@ -5,8 +5,10 @@ The parts of `../steer.rs` kept apart from it:
 - `answering.rs`: what a steer says only of an answer, which is what
   it answers, what it gives, and which showing of that it names.
 - `asked.rs`: who asked a steer, which is what its own words claim
-  of it and what the node lays on its line once it proved which of
-  the person's surfaces asked.
+  of it and what the node lays on its line once it proved it: which
+  of the person's surfaces asked, and that the person typed its
+  words, laid at the node's own socket or at a link's far end on
+  the proof each has, and refused whole without it.
 - `waking.rs`: the wake file a steer writes where a parked session's
   holder looks for it, which steers wake none and so count for none
   waiting unread, and what is said of a wake that can't be written
