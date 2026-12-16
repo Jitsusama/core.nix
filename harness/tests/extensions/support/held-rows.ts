@@ -45,6 +45,18 @@ export function aHomeEachCase(prefix: string): void {
 }
 
 /**
+ * End the session's process, as a start of it on a new harness
+ * does: what it held in memory for the person's word goes, and its
+ * wants with it, lowered by nobody. What it kept on disk stays.
+ */
+export function processEnds(): void {
+	delete (globalThis as Record<symbol, unknown>)[
+		Symbol.for("pi:held-for-the-persons-word")
+	];
+	forgetWants();
+}
+
+/**
  * Hear the rows this session raises from here on, its wants `shown`
  * to the person as the mesh shows them, or not: the row that stands,
  * and a pick of the answer it offers as `label`, which answers

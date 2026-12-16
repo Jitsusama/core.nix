@@ -17,7 +17,11 @@ import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
 import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
 import { session, told, WINDOW } from "../../support/asked-review.ts";
-import { aHomeEachCase, rowsHeard } from "../../support/held-rows.ts";
+import {
+	aHomeEachCase,
+	processEnds,
+	rowsHeard,
+} from "../../support/held-rows.ts";
 import { HEADLESS } from "../../support/review-extension.ts";
 
 const UNASKED =
@@ -198,6 +202,29 @@ describe("an act on another's change, held for the person's word", () => {
 
 		picks("Leave It");
 		expect(parks(), "once the row was answered").toEqual([]);
+	});
+
+	// A session started again on a new harness is another process, and
+	// until 16 December its rows went with the one that ended.
+	it("stands through a start of its session as the row it was, and is done on its yes", async () => {
+		const first = await over([63], HEADLESS);
+		await first.offer(63, "close");
+		const was = first.row();
+		processEnds();
+
+		const { offer, row, picks, stub, writes } = await over([63], HEADLESS);
+
+		expect(was?.said).toBe("Held for your word: closing Harbour/world#63");
+		expect(row()?.since, "its start moved").toBe(was?.since);
+		expect(row()?.said).toBe(was?.said);
+		expect(row()?.asked).toBe(was?.asked);
+		expect(row()?.ask?.choices).toEqual(was?.ask?.choices);
+		expect(picks("Close Harbour/world#63"), "the pick was taken").toBe(true);
+		expect(stub.sent.at(-1)).toMatchObject({
+			content: expect.stringMatching(/closing Harbour\/world#63.*do it now/su),
+		});
+		expect(await offer(63, "close")).not.toContain("wrote this change");
+		expect(writes()).not.toEqual([]);
 	});
 
 	it("promises no row where the session was started with no person", async () => {
