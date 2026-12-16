@@ -30,7 +30,9 @@ areas sharing one would hide one from a reader:
   handed on until it ends, and an older node's refusal is heard as
   what it means. Each refusal ends with the ask that works or who
   is told, and leaves a line in the node's log.
-  `acted/refused.rs` holds the older node's refusal and the line
+  `acted/dialled.rs` holds an act a worker this machine dialled
+  asks, handed on to the machine it names and counted,
+  `acted/refused.rs` the older node's refusal and the line
   each refusal leaves, and `acted/held_apart.rs` an act whose
   machine declares how far apart its runs are held, refused when
   asked sooner.

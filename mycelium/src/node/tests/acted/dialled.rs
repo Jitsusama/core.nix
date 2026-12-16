@@ -12,8 +12,8 @@
 //! link is to the machine that made it, and the act that would have
 //! unblocked it is declared by a third.
 
-use super::super::runs_beside::{heard, refused};
-use super::super::runs_dialled::{WORKER, a_machine_that_dialled};
+use super::super::runs_beside::{GOES_ON, heard, refused, says_beside, taken};
+use super::super::runs_dialled::{WORKER, a_machine_that_dialled, asked_from};
 use super::*;
 
 /// The act these cases ask.
@@ -80,6 +80,116 @@ async fn a_dialled_workers_act_naming_the_machine_that_dialled_it_runs_what_that
         (&began["from"], &began["on"], &began["act"], &began["asker"]),
         (&json!(WORKER), &json!("skiff"), &json!(ACT), &json!(ASKER)),
         "kept by its name, from the worker, with the address that asked: {began}"
+    );
+}
+
+// The person's words, 11 December 2026, above: the act was declared
+// by a machine the cell's worker had no link to. Its one link is to
+// the machine that dialled it, so that machine hands the act on to
+// the one machine it names, as its name, its machine and the address
+// the worker's node proved, a strictly fenced agent's whatever the
+// ask said of who asks, and keeps it from the worker.
+#[tokio::test]
+async fn a_dialled_workers_act_naming_another_machine_is_handed_on_to_it_strictly_fenced() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    let wren = link.asks.running_as("wren", vec![Ran::Exited(0)]);
+    let mut asked = act_from(WORKER, "wren");
+    asked.by = None;
+    asked.asked_by = Some(By::Person);
+    asked.quest = Some("QEST-20261115-HARBOR".to_owned());
+    let (on, mut says) = (link.run(asked).await).expect("skiff hands it on to wren");
+    assert_eq!(on, "wren", "it runs on the machine it names");
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Exited(0)),
+        "what wren says of it comes back"
+    );
+    let crossed = wren.lock().expect("what wren was asked");
+    let [(crossed, _)] = crossed.as_slice() else {
+        panic!("wren is asked one run: {}", crossed.len());
+    };
+    let mut only = act_as_a_run(ACT, "wren");
+    only.by = Some(STRICT);
+    only.act = Some(Box::new(crate::wire::Acting {
+        name: ACT.to_owned(),
+        asker: Some(ASKER.to_owned()),
+    }));
+    assert_eq!(
+        crossed, &only,
+        "what crosses is the act's name and machine, as a strictly fenced agent's, with \
+         the address its worker's node proved: no quest, no system and no machine it came \
+         from"
+    );
+    let kept = acts_begun(&link);
+    let [began] = kept.as_slice() else {
+        panic!("the record of runs keeps the one act: {kept:?}");
+    };
+    assert_eq!(
+        (&began["from"], &began["on"], &began["act"], &began["asker"]),
+        (&json!(WORKER), &json!("wren"), &json!(ACT), &json!(ASKER)),
+        "kept from the worker, on the machine named, by its name and who asked: {began}"
+    );
+    assert_eq!(
+        began["by"],
+        serde_json::to_value(STRICT).expect("a fence writes"),
+        "as a strictly fenced agent's: {began}"
+    );
+    let run = began["run"].as_str().expect("its id");
+    assert!(run.starts_with("skiff."), "under an id of skiff's: {run}");
+}
+
+/// How many runs skiff says go for [`WORKER`].
+fn going(link: &Shared<Memory>) -> Value {
+    says_beside(link)["going"][WORKER].clone()
+}
+
+// KP0L6A's yes (000a54c7), 16 December 2026, on a worker's runs:
+// four at once for one machine it made and eight for all. An act
+// handed on for a worker is one of them from before its machine
+// answers until it says how it ended, so a worker fills no more of
+// the machine that dialled it by acts than by runs.
+#[tokio::test]
+async fn a_dialled_workers_act_handed_on_counts_among_its_runs_until_it_ends() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let link = a_machine_that_dialled(dir.path());
+    let wren = link.asks.running_as("wren", Vec::new());
+    let (_, mut says) = (link.run(act_from(WORKER, "wren")).await).expect("skiff hands it on");
+    assert_eq!(going(&link), json!(1), "it is one run going for the worker");
+    let mut runs = Vec::new();
+    for _ in 0..3 {
+        runs.push(taken(&link, asked_from(WORKER, GOES_ON)).await);
+    }
+    let fifth = refused(&link, act_from(WORKER, "wren")).await;
+    assert_eq!(
+        fifth,
+        "a run \"osprey\" asked of skiff, which dialled it, isn't taken: skiff runs 4 for it \
+         already, the most it runs at once for one machine it dialled: ask it again once one \
+         of them ends",
+        "an act past the four is refused as a run is"
+    );
+    let ends = {
+        let asked = wren.lock().expect("what wren was asked");
+        let [(_, ends)] = asked.as_slice() else {
+            panic!("wren is asked the one act: {}", asked.len());
+        };
+        ends.clone()
+    };
+    (ends.send(Ran::Exited(0)).await).expect("wren says how it ended");
+    assert_eq!(
+        next_said(&mut says).await,
+        Some(Ran::Exited(0)),
+        "how it ended comes back"
+    );
+    let freed = async {
+        while going(&link) != json!(3) {
+            tokio::task::yield_now().await;
+        }
+    };
+    assert!(
+        tokio::time::timeout(PATIENCE, freed).await.is_ok(),
+        "once it ended it counts no more: {}",
+        says_beside(&link)
     );
 }
 
