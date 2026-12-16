@@ -1,7 +1,7 @@
-//! `stuck`, `Away`, `Back` and `Bidding`, each read from the line
-//! that crosses and written back, and what `tally.rs`, `turns.rs`,
-//! `copies.rs` and `unread.rs` make of the three frames; a case
-//! names no variant or key of them.
+//! `stuck`, `Away`, `Back`, `Bidding`, `Arrangement` and `EndedHere`,
+//! each read from the line that crosses and written back, and what
+//! `tally.rs`, `turns.rs`, `copies.rs` and `unread.rs` make of the
+//! five frames; a case names no variant or key of them.
 
 use serde_json::{Value, json};
 
@@ -240,6 +240,49 @@ fn an_arrangement_is_a_frame_that_crosses_as_a_bidding_does() {
         assert_eq!(
             unread(line),
             Some(Unread::Body("Arrangement".to_owned())),
+            "what the link makes of {line}"
+        );
+    }
+}
+
+// How holds ended crosses as what a node's book says of each: the
+// hold, how long it was held, and the code or the signal it ended
+// by where one was read, a key left out where none was. Nobody waits
+// on it, it is heard ahead of the shares before it, as it reads
+// nothing they bring, it is counted under its own name, it crosses
+// no link with the machine that keeps copies, and one whose body
+// can't be read is let go, since a link ended for it would be made
+// again and ended again by the same word.
+#[test]
+fn how_holds_ended_is_a_frame_that_crosses_as_what_nothing_waits_on() {
+    let told = json!({"EndedHere": {"ended": [
+        {"held": "h-3", "after_ms": 40, "exit": 0},
+        {"held": "h-2", "after_ms": 9000, "signal": 15},
+        {"held": "h-1", "after_ms": 7},
+    ]}});
+    let frame = serde_json::from_value::<Frame>(told.clone());
+    let frame = frame.unwrap_or_else(|error| panic!("how holds ended is no frame: {error}"));
+
+    assert_eq!(written(&frame), told, "how holds ended, written back");
+    assert_eq!(kind(&frame), "EndedHere", "the name it is counted under");
+    assert!(!awaited(&frame), "nobody waits on what comes of it");
+    assert!(heard_ahead(&frame), "heard ahead of shares before it");
+    for side in [Side::Dialled, Side::DialledIn] {
+        for way in [Way::Said, Way::Heard] {
+            assert!(
+                !crosses(&frame, side, way),
+                "it crosses no link with the machine that keeps copies"
+            );
+        }
+    }
+    for line in [
+        r#"{"EndedHere":7}"#,
+        r#"{"EndedHere":{}}"#,
+        r#"{"EndedHere":{"ended":[{"held":7,"after_ms":1}]}}"#,
+    ] {
+        assert_eq!(
+            unread(line),
+            Some(Unread::Body("EndedHere".to_owned())),
             "what the link makes of {line}"
         );
     }
