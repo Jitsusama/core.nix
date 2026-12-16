@@ -4,6 +4,13 @@ The tests of a worker's session that stands without a connection,
 past those in `../stands.rs`, each a module of it that shares its
 helpers:
 
+- `arriving.rs`: a carried session's arrival that presents while
+  the machine it left is still heard to say it takes its names,
+  and a word that machine says after takes nothing back. And what
+  is refused them still: one whose relay no key proved, one another
+  machine relayed, a start that is no arrival, another session's
+  arrival, a program outside the arrival's hold, and a name another
+  session answers to.
 - `asked.rs`: how a session stands, asked by its id through the
   worker socket by the line the node's own socket takes, answered
   to a process in no hold and on a connection holding a presence.

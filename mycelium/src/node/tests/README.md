@@ -479,6 +479,11 @@ areas sharing one would hide one from a reader:
   ends no seat the node sees in a hold that lives here or running in
   none, one kept as ended that runs again in any living hold is
   forgotten, and a host's hold's end ends no conversation it ran.
+- `ended_reopens.rs`: a session that record keeps as ended is
+  reopened here, though the node let its presence go as its hold
+  ended and none of its sessions says it ended. One that went on to
+  another machine, and one that never stood here, is refused as
+  never ended here.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
@@ -815,6 +820,13 @@ areas sharing one would hide one from a reader:
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in
   the log only where its line is kept.
+- `arrival_kept.rs`: the word a node says on a carry's arrival it
+  relays, that it kept the carry. What a node says afar is what its
+  own record of carries reads, never what the ask said. The node an
+  arrival is relayed to keeps it on its book's line only of a
+  carry's arrival from the machine relaying it, asked by the end
+  holding its claim on that machine over a link a key proved. On the
+  wire it is said only where it is so.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
@@ -1994,6 +2006,12 @@ areas sharing one would hide one from a reader:
   machine that declares no worker or that made one still standing,
   one to the whole machine and one said while the presences read
   short each go as any line does.
+- `kept_read.rs`: what a making reads again of what the node holds.
+  A model of the cells and the networks made for one session's word
+  reads that session for the networks and no other, one made though
+  no session moved reads none, and the teams made for a session's
+  word copy no quest the node serves until the quests are served
+  anew.
 - `held_shared.rs`: what reading the sessions costs the node. The
   kinds a session's word wakes (its own, the teams, the events, the
   cells, the networks, the networks of ties and the carries), the
