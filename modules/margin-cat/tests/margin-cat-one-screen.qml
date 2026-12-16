@@ -39,6 +39,8 @@ QtObject {
         straddled(expect);
         scrolled(expect);
         swiped(expect);
+        lifts(expect);
+        leftBehind(expect);
         movedOff(expect);
         backOnIt(expect);
         carriedHereIt(expect);
@@ -562,6 +564,73 @@ QtObject {
         expect("only a tiled window of the workspace dragged carries it with the view",
             [7, 8, 9, 10, null].map(on => Carried.dragCarries(windows, on, 1)),
             [true, false, false, false, false]);
+    }
+
+    // Workspaces under his fingers and let go (Joel, 2026-12-16: "the cat
+    // still stays fixed on the screen when moving workspaces instead of
+    // staying fixed on the window it is perched on"): it's drawn as far
+    // down as niri says its workspace is from its rest, and let go onto
+    // the next it rides on from there, as fast, into the move niri's word
+    // of that workspace sets off.
+    function lifts(expect) {
+        const at = world({});
+        const slides = MarginCat.slides(at.spring);
+        const heard = now => ({ now, behind: 40 });
+        const word = (workspace, by, velocity, held) => ({ workspace, by, velocity, held });
+        const rests = Carried.undragged();
+        const held = Carried.liftHeard(rests, word(8, -300, 0, true), 8, heard(1000));
+        expect("under his fingers it's drawn as far down as niri drags its workspace",
+            [Carried.dragFrame(held, 1000, at.spring, slides), held.workspace],
+            [{ kept: held, by: -300, runs: false }, 8]);
+        expect("a word of another screen's workspaces moves it nowhere",
+            Carried.liftHeard(rests, word(9, -300, 0, true), 8, heard(1000)), null);
+        const freed = Carried.liftHeard(held, word(8, -320, -900, false), 28, heard(2000));
+        const drawn = t => Carried.dragFrame(freed, 1960 + t, at.spring, slides);
+        expect("let go onto the next, it's still that far down, and going as fast",
+            [freed.phase, drawn(0).by, Math.round((drawn(0.001).by - drawn(0).by) * 1e4),
+                drawn(0).runs],
+            ["freed", -320, -9, true]);
+        expect("and comes to its place on niri's spring, with nothing kept",
+            [drawn(slides).by, drawn(slides).runs, drawn(slides).kept.phase], [0, false, "rests"]);
+        // niri slides the workspace it left a whole screen and a gap off;
+        // its move reckons that from rest, and the lift adds what his
+        // fingers had already done of it.
+        const apart = Stacked.apart(at);
+        const whole = t => -apart * MarginCat.slid(t, at.spring) + drawn(t).by;
+        expect("with the move niri's word of the next sets off, one slide from where he let go",
+            [whole(0), Math.abs(whole(slides) + apart) < 1], [-320, true]);
+        const late = Carried.liftHeard(held, Carried.liftLetGo(held), 28, heard(2000));
+        expect("said in front before its letting go, the next workspace lets it go as it was",
+            [late.phase, late.by, late.velocity,
+                Carried.liftHeard(late, word(8, -320, -900, false), 28, heard(2010)),
+                Carried.liftHeard(rests, Carried.liftLetGo(rests), 28, heard(2000))],
+            ["freed", -300, 0, null, null]);
+        expect("under the launcher's card it's put where niri said, and at its place let go",
+            [held, freed].map(kept => [Carried.dragPut(kept).by, Carried.dragPut(kept).kept.phase]),
+            [[-300, "held"], [0, "rests"]]);
+    }
+
+    // What lay or stood beside it as it moves to another workspace (Joel,
+    // 2026-12-16: "same with the dog & mail &etc"): drawn as far off as
+    // niri's slide has carried the workspace it left, a screen and a gap
+    // ahead of the ground the cat rides in on, and dropped once out of sight.
+    function leftBehind(expect) {
+        const at = world({});
+        const slides = MarginCat.slides(at.spring);
+        const apart = Stacked.apart(at);
+        const from = { x: 312, y: 7 };
+        for (const [way, said] of [[1, "below"], [-1, "above"]]) {
+            const move = Stacked.moves(from, null, world({ way }));
+            const off = t => Stacked.leftBy(move, t, at);
+            const gaps = [0, 40, 120, slides - 20].map(t =>
+                Math.round((Paths.view(move, t) - off(t)) * way));
+            expect(`moved to the one ${said}, what stood by it sets off from where it stood`,
+                [off(0), Math.sign(off(40))], [0, -way]);
+            expect(`moved to the one ${said}, it keeps a screen and a gap off the ground coming in`,
+                gaps, gaps.map(() => Math.round(apart)));
+            expect(`moved to the one ${said}, the slide done, it's out of sight and dropped`,
+                [Math.abs(off(slides - 20)) > at.height, off(slides)], [true, null]);
+        }
     }
 
     // Carried off the screen's side, then moved to the workspace below, it's

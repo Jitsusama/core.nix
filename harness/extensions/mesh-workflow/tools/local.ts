@@ -69,6 +69,12 @@ export interface Local {
 		stopped: (address: string) => boolean,
 	) => Promise<NeedRecord | undefined>;
 	/**
+	 * Keep a need's line where it went by no routing: straight to the
+	 * cell another named as holding it (tools/need-sent-on.ts). Without
+	 * it such a sending is kept nowhere.
+	 */
+	readonly needKept?: (record: NeedRecord) => Promise<void>;
+	/**
 	 * Ask a cell for a need no live cell holds (tools/need-start.ts), and
 	 * say what it came to. Given only where the node itself knows which
 	 * cell asks, as on a room; without it such a need starts nothing.

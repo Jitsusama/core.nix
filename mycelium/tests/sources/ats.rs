@@ -321,6 +321,7 @@ const READS_ANOTHERS_AT: &[&str] = &[
     "node/tie/mod.rs",
     "node/worker/unsaid.rs",
     "node/worker/unsaid/notice.rs",
+    "node/worker/unsaid/web.rs",
     "node/woven.rs",
     "steer.rs",
     "store/folders/gone.rs",

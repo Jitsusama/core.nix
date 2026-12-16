@@ -8000,7 +8000,7 @@ fn millis_read(time: &str) -> Option<i64> {
 #[derive(Default)]
 struct Inner {
     state: State,
-    watches: HashMap<u64, mpsc::Sender<Event>>,
+    watches: HashMap<u64, watches::Kept>,
     routes: Routes<u64>,
     next_watch: u64,
     /// The connection each present process holds now, by its id, so a
@@ -14961,7 +14961,7 @@ impl<S: Store> Shared<S> {
             Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
-            Request::Watch { .. } => Err("a watch is answered by `watch`".to_owned()),
+            Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
             Request::Sense { .. } => Err("a sense is answered by `keep_sensing`".to_owned()),
             Request::Present => Err("being present is answered by `be_present`".to_owned()),
             Request::Joined(_) => Err("a join's window is answered by `be_joined`".to_owned()),
@@ -15067,18 +15067,18 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Tells what this machine was handed to lend itself how the
-    /// machine it borrows from is seen, by whether one of this node's
-    /// links reaches it, before anything is lent of it: the first
-    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
-    /// borrowing from none tells it nothing.
+    /// Tells what this machine was handed to lend itself its realm
+    /// and how the machine it borrows from is seen, by whether one of
+    /// this node's links reaches it, before anything is lent of it:
+    /// the first telling stands ([`crate::lend::lender::Lender::sees`]).
+    /// A node borrowing from none tells it its realm alone.
     fn sees_its_lender(&self) {
-        let Some(lender) = self.lends_from.clone() else {
-            return;
-        };
-        let (asks, from) = (self.asks.clone(), lender.clone());
-        self.handed
-            .sees(&lender, move || asks.there(&from).is_some());
+        self.handed.counted_for(&self.realm);
+        if let Some(lender) = self.lends_from.clone() {
+            let (asks, from) = (self.asks.clone(), lender.clone());
+            self.handed
+                .sees(&lender, move || asks.there(&from).is_some());
+        }
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -23471,9 +23471,9 @@ impl<S: Store> Shared<S> {
 
     /// Starts what `from` relayed here, once any reopening in it is
     /// judged ([`Self::relayed_marked`]), where `proven` says the link's
-    /// key proved `from`, or, of a sibling room, that this node's own
-    /// dial reached it, and `made` that `from` is the machine that made
-    /// this one ([`Self::judged_relaying`]). Its maker's is started as
+    /// key proved `from`, or that this node's own dial reached it, a
+    /// sibling or a worker that sprouts here, and `made` that `from`
+    /// made this one ([`Self::judged_relaying`]). Its maker's is started as
     /// the person's relay is where a person works: in the fence it
     /// declares, a sprout's as [`Self::relayed_begins_in`] says, one
     /// declaring none as the person's own, and booked as from `from`.
@@ -23537,7 +23537,7 @@ impl<S: Store> Shared<S> {
             .await;
         let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
         asked.none_joined = Box::pin(none_joined).await.into();
-        // Booked as relayed from `from` only over a link its key proved,
+        // Booked as relayed from `from` only where its end says it proven,
         // so that machine alone may end it for the cell its own book
         // names as an agent starting it ([`Self::end_start`]): where a
         // person works an agent's start sent from afar lands as the
@@ -25169,85 +25169,6 @@ impl<S: Store> Shared<S> {
                     && carry.said("quest") == arrives.quest
             })
     }
-
-    /// Starts a watch: its first events are the whole state, taken under
-    /// the same lock as every later change, so none is missed or doubled.
-    fn watch(&self, groups: Option<&Pattern>, recent: usize) -> (u64, mpsc::Receiver<Event>) {
-        self.watch_from(groups, |state| {
-            groups.map_or_else(Vec::new, |groups| state.recent(groups, recent))
-        })
-    }
-
-    /// Starts a watch of `groups` whose first messages are those
-    /// `first` takes of the state, read under the lock as
-    /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
-    /// file: a worker's watch takes every message shared there and
-    /// none as its first, then walks them for the latest within its
-    /// own reach once the node is let go.
-    fn watch_from(
-        &self,
-        groups: Option<&Pattern>,
-        first: impl FnOnce(&State) -> Vec<Message>,
-    ) -> (u64, mpsc::Receiver<Event>) {
-        let mut inner = self.lock();
-        let (sender, receiver) = mpsc::channel(WATCH_BACKLOG);
-        let first = [
-            Event::SessionsChanged {
-                sessions: inner.state.sessions(),
-            },
-            Event::MessagesChanged {
-                messages: first(&inner.state),
-            },
-        ];
-        for event in first {
-            // The channel is new and holds more than two, so this can't fail.
-            let _ = sender.try_send(event);
-        }
-        let id = inner.next_watch;
-        inner.next_watch += 1;
-        inner.watches.insert(id, sender);
-        if let Some(groups) = groups {
-            inner.routes.insert(groups, id);
-        }
-        (id, receiver)
-    }
-
-    fn unwatch(&self, id: u64) {
-        let mut inner = self.lock();
-        inner.watches.remove(&id);
-        inner.routes.remove(&id);
-    }
-}
-
-impl Inner {
-    fn send_message(&mut self, message: Message) {
-        let heard = self.routes.listeners(&message.groups);
-        let event = Event::Message {
-            message: Box::new(message),
-        };
-        for id in heard {
-            self.send(id, &event);
-        }
-    }
-
-    fn send_all(&mut self, event: &Event) {
-        let ids: Vec<u64> = self.watches.keys().copied().collect();
-        for id in ids {
-            self.send(id, event);
-        }
-    }
-
-    /// Sends `event` to one watch, letting it go if it has fallen too far
-    /// behind or left.
-    fn send(&mut self, id: u64, event: &Event) {
-        let Some(sender) = self.watches.get(&id) else {
-            return;
-        };
-        if sender.try_send(event.clone()).is_err() {
-            self.watches.remove(&id);
-            self.routes.remove(&id);
-        }
-    }
 }
 
 /// Says on the node's log, once, that the program held as `id` in `held`
@@ -25384,8 +25305,8 @@ async fn serve<S: Store>(stream: UnixStream, mut shared: Shared<S>) {
             lend_beside(&shared, (from, lend), lines, writing).await;
             return;
         }
-        if let Ok(Request::Watch { groups, recent }) = request {
-            watches::keep_watching(&shared, groups.as_ref(), recent, lines, writing).await;
+        if let Ok(Request::Watch(asks)) = request {
+            watches::keep_watching(&shared, &asks, lines, writing).await;
             return;
         }
         if let Ok(Request::Sense { senses, after }) = request {
@@ -27170,7 +27091,7 @@ mod tests {
     // And a document past one answer, asked of it a piece an ask.
     mod long_document;
     // And which of those links it says it would let rest.
-    mod rests;
+    pub(super) mod rests;
     mod rests_asked;
     mod rests_more;
     mod rests_weighed;
@@ -56987,10 +56908,10 @@ esac
         let (stop, node) = alone_with(&store, &socket, given);
         let asked = tokio::task::spawn_blocking(move || {
             let mut watch = Client::connect(&socket).expect("the watch connects");
-            let watching = watch.ask(&Request::Watch {
-                groups: Some(Pattern::new("peer.*").expect("a valid pattern")),
-                recent: 10,
-            });
+            let watching = watch.ask(&Request::Watch(crate::wire::Watch::of(
+                Some(Pattern::new("peer.*").expect("a valid pattern")),
+                10,
+            )));
             assert_eq!(watching.expect("the node answers"), Ok(Response::Watching));
             let Some(Event::SessionsChanged { sessions }) =
                 watch.next_event().expect("the state comes")
