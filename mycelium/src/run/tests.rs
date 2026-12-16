@@ -21,6 +21,92 @@ fn a_run_line_said_stays_json() {
     assert_eq!(read, line, "it reads back as it was");
 }
 
+/// The most a record of runs holds before a line sets it aside, as
+/// the socket's page says it: 64 MiB.
+const BOUND: u64 = 64 * 1024 * 1024;
+
+/// A record of runs in `dir` that is `long` bytes long already, and
+/// where it is set aside.
+fn a_record_of(dir: &Path, long: u64) -> (PathBuf, PathBuf) {
+    let record = dir.join("runs.jsonl");
+    let kept = std::fs::File::create(&record).expect("a record of runs");
+    kept.set_len(long).expect("its length");
+    (record, dir.join("runs.jsonl.1"))
+}
+
+/// How long the file at `path` is, where one is.
+fn long(path: &Path) -> Option<u64> {
+    std::fs::metadata(path).ok().map(|kept| kept.len())
+}
+
+// K205V7, 16 December 2026 (aa8d59d9): the person's machine kept 27
+// days of runs in one file nothing cut, 940,542,583 bytes in 57,816
+// lines, and the day's count of runs, which read it whole, failed on
+// it. KP0L6A (b75d6d72): an append that finds the file past 64 MiB
+// renames it whole in place of any older one and begins a new file.
+#[test]
+fn a_record_past_its_bound_is_set_aside_whole_and_the_line_begins_a_new_one() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (record, aside) = a_record_of(dir.path(), BOUND + 1);
+    let line = serde_json::json!({"run": "skiff.1", "at": "2026-12-16T10:00:00Z"});
+
+    journal(&record, &line);
+
+    assert_eq!(
+        long(&aside),
+        Some(BOUND + 1),
+        "the whole of it is set aside under its name with .1 after"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&record).expect("a record begun anew"),
+        format!("{line}\n"),
+        "and the line begins a new record"
+    );
+}
+
+#[test]
+fn a_record_set_aside_takes_the_place_of_the_one_set_aside_before() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (record, aside) = a_record_of(dir.path(), BOUND + 2);
+    std::fs::write(&aside, "set aside before\n").expect("an older one");
+
+    journal(&record, &serde_json::json!({"run": "skiff.2"}));
+
+    assert_eq!(long(&aside), Some(BOUND + 2), "the newer one lies there");
+    let mut kept: Vec<_> = std::fs::read_dir(dir.path())
+        .expect("the folder")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    kept.sort();
+    assert_eq!(
+        kept,
+        ["runs.jsonl", "runs.jsonl.1"],
+        "and no third file: a machine keeps the record and one set aside"
+    );
+}
+
+#[test]
+fn a_record_of_just_its_bound_takes_one_line_more_before_it_is_set_aside() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (record, aside) = a_record_of(dir.path(), BOUND);
+    let line = serde_json::json!({"run": "skiff.3"});
+    let said = u64::try_from(format!("{line}\n").len()).expect("a line's length");
+
+    journal(&record, &line);
+    assert_eq!(
+        (long(&record), long(&aside)),
+        (Some(BOUND + said), None),
+        "a record of just its bound keeps the line after what it held"
+    );
+
+    journal(&record, &line);
+    assert_eq!(
+        (long(&record), long(&aside)),
+        (Some(said), Some(BOUND + said)),
+        "and the next line, finding it past its bound, sets it aside"
+    );
+}
+
 #[test]
 fn a_long_word_is_kept_by_its_start_length_and_hash() {
     // Two bytes a character after the first, so the bound falls

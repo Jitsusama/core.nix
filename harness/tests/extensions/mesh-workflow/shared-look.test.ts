@@ -180,7 +180,7 @@ describe("what a look's session is told of its quest's share", () => {
 		});
 
 		expect(said).toBe(
-			` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Say to your orchestrator, as a finding, that ${QUEST} is shared on this machine only as a quest above another. The node's words: "${ABOVE}".`,
+			` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: quest share) that ${QUEST} is shared on this machine only as a quest above another. The node's words: "${ABOVE}".`,
 		);
 	});
 

@@ -5,6 +5,7 @@
  */
 
 import { execFile } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { promisify } from "node:util";
 
 /** Runs a program off the event loop and reads its output whole. */
@@ -37,6 +38,36 @@ const LSOF_OUTPUT_MOST = 256 * 1024 * 1024;
 export interface Lister {
 	uid: number | undefined;
 	pid: number;
+	/**
+	 * The asking process's working folder as this process spells a real
+	 * path, where it stands in one that resolves.
+	 */
+	cwd?: string | undefined;
+}
+
+/** This process's working folder by its real path, or nothing where it has none. */
+function realCwd(): string | undefined {
+	try {
+		return realpathSync(process.cwd());
+	} catch {
+		// Its folder is gone, as a tree taken from under it: no spelling
+		// to compare, and the listing is judged without one.
+		return undefined;
+	}
+}
+
+/**
+ * The working folder a listing names for the process `self`, its
+ * `fcwd` field's name, or nothing where the listing names none.
+ */
+function listedCwd(lines: readonly string[], self: string): string | undefined {
+	const from = lines.indexOf(self);
+	for (let at = from + 1; from >= 0 && at < lines.length; at++) {
+		const line = lines[at] ?? "";
+		if (line.startsWith("p")) return undefined;
+		if (line === "fcwd") return lines[at + 1]?.slice(1);
+	}
+	return undefined;
 }
 
 /**
@@ -47,10 +78,18 @@ export interface Lister {
  * writes past its bound or warns of anything, or when the listing leaves
  * out the asking process itself, which shares the account and so is
  * always there in a whole one: each means a holder may have been missed.
+ * Nothing either when it names the asker's own working folder by
+ * another spelling than this process's real path for it, as lsof's
+ * escapes of a byte or a volume's letter case can make it: a tree is
+ * matched to the listing by spelling, so one in use would read free.
  */
 export async function listedOpenFiles(
 	run: RunProgram = promisify(execFile),
-	lister: Lister = { uid: process.getuid?.(), pid: process.pid },
+	lister: Lister = {
+		uid: process.getuid?.(),
+		pid: process.pid,
+		cwd: realCwd(),
+	},
 ): Promise<string | undefined> {
 	if (lister.uid === undefined) return undefined;
 	let listed: { stdout: string; stderr: string };
@@ -74,6 +113,10 @@ export async function listedOpenFiles(
 	}
 	if (listed.stderr.trim() !== "") return undefined;
 	const self = `p${lister.pid}`;
-	const whole = listed.stdout.split("\n").some((line) => line === self);
-	return whole ? listed.stdout : undefined;
+	const lines = listed.stdout.split("\n");
+	if (!lines.includes(self)) return undefined;
+	const named = listedCwd(lines, self);
+	const respelt =
+		lister.cwd !== undefined && named !== undefined && named !== lister.cwd;
+	return respelt ? undefined : listed.stdout;
 }

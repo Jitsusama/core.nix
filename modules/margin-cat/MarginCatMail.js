@@ -57,13 +57,12 @@ const DRAWN = {
     // held out; three quarters round, with nothing, a letter, its bag, or both,
     // before and after the one drawing square on to him; and one of
     // follow-through where it stops, its tail the other way, stood with
-    // nothing, its bag, or its bag and a letter. Until the theme has
-    // those nine, each is played under the drawing nearest it.
-    squats: "puppySettling",
-    heaves: "puppyOffering",
-    veers: { none: "puppySettling", letter: "puppyCarryingB", bag: "puppyPostingB",
-        both: "puppyBearingB" },
-    halts: { none: "puppyStanding", bag: "puppyPostingB", both: "puppyBearingB" },
+    // nothing, its bag, or its bag and a letter.
+    squats: "puppySquatting",
+    heaves: "puppyOfferingRising",
+    veers: { none: "puppyVeering", letter: "puppyCarryingVeering", bag: "puppyPostingVeering",
+        both: "puppyBearingVeering" },
+    halts: { none: "puppyStandingWag", bag: "puppyPostingWag", both: "puppyBearingWag" },
     bag: "mailbag"
 };
 

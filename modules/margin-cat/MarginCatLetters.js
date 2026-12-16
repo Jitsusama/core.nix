@@ -350,6 +350,31 @@ function grounded(now) {
     return Boolean(now.home && now.place) && !(now.moving || now.riding);
 }
 
+// What's kept of the ground sliding under the row, from what was kept
+// (`rode`) and what she does `now`: whether it slides `on`, niri taking
+// her workspace off by a key or holding it between two under his fingers
+// (Joel, 2026-12-16: "the cat still stays fixed on the screen when moving
+// workspaces instead of staying fixed on the window it is perched on,
+// same with the dog & mail &etc"), and whether she `moved` to another
+// workspace while it did. For as long as it's on, the row is held just
+// as it lay, the puppy in the drawing it was on: her screen draws it as
+// far off as the workspace has gone, so no step of the round is taken,
+// nothing new is laid and nothing is taken off it.
+function rides(rode, now) {
+    const on = Boolean(now.sliding);
+    return { on, moved: on && (rode.moved || Boolean(now.moving)) };
+}
+
+// What she's read as doing `now`, the slide done, from what was kept of
+// it (`rode`). Moved with it, she's moving yet, whatever she does by
+// then, so what lay on the workspace she left is gone at once
+// (grounded()), and is never found lying on the next one for her seat
+// there being where her last was. A swipe let go back where it began is
+// no move, and the row goes on as it lay.
+function slid(rode, now) {
+    return rode.moved ? Object.assign({}, now, { moving: true }) : now;
+}
+
 // Whether two places are one, to half a pixel.
 function there(one, other) {
     return Math.abs(one.x - other.x) < 0.5 && Math.abs(one.y - other.y) < 0.5;

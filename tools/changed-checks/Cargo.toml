@@ -8,6 +8,9 @@ license = "MIT"
 publish = false
 
 [dependencies]
+# The flags a pipe named by another is opened with: never waiting for
+# its reader, never through a link (src/turn.rs).
+libc = "0.2"
 # Where merge-net's quarantine list lives and how it reads, one rule for
 # every reader of it.
 quarantine-list = { path = "../../modules/quarantine-list" }

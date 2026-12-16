@@ -27,6 +27,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
   to this machine's node for the program that made a machine.
 - `receptor_saying.rs`: what `mycelium receptors say` takes, and the
   record and items a receptor's say writes.
+- `refused.rs`: how the refusal a command ends on is said, its one
+  line where a program reads it and, at a terminal, what was refused
+  with the rest of the sentence under it.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
 - `sprouting.rs`: what `mycelium sprout` takes.
@@ -45,4 +48,6 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `unit_said.rs`: what a node's unit said of its start in the node's
   environment, and the node started again with each said as its flag
   instead.
+- `vita.rs`: what `mycelium vita` takes and prints, and what
+  `mycelium unanswered` prints, the whole of its row of questions.
 - `tests/`: the command's cases that stand in files of their own.
