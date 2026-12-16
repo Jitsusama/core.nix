@@ -182,6 +182,18 @@ impl<S: Store> Shared<S> {
         }
     }
 
+    /// Stands in for the end a carry this node carries on asks of
+    /// `to`'s node, of the hold `held` there in which the arrival of
+    /// the session going by `address` runs: it asks nothing.
+    pub(super) async fn end_arrival(
+        &self,
+        to: &str,
+        address: &str,
+        held: &str,
+    ) -> Result<(), String> {
+        todo!("no end is asked of {to} for {address}'s arrival in {held}")
+    }
+
     /// Answers whether the arrival `asked` names began no session on
     /// this machine: [`Response::Noted`] where none did
     /// ([`Self::began_none`]), and otherwise why that can't be said.

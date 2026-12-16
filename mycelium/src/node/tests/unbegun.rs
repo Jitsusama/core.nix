@@ -1130,6 +1130,6 @@ async fn a_machine_paces_together_what_it_answers_past_the_arrivals_it_remembers
     );
 }
 
-// Kept apart for this file's length: an arrival asked after once
-// the turn its holder took is over.
+// Kept apart for this file's length, each said in `unbegun/README.md`.
+mod ends_arrival;
 mod turn_over;
