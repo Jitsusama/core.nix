@@ -15,9 +15,18 @@ use std::time::{Duration, Instant};
 /// meanwhile is counted for the next line, and its end goes untold.
 pub(in crate::facts) const BETWEEN: Duration = Duration::from_secs(600);
 
-/// `wait` as a line of the log says it.
+/// `wait` as a line of the log says it: whole, in the largest of
+/// seconds, milliseconds, microseconds and nanoseconds that says
+/// all of it, so a wait under a second is never said as none.
 pub(in crate::facts) fn said_wait(wait: Duration) -> String {
-    format!("{} s", wait.as_secs())
+    let nanos = wait.as_nanos();
+    [(1_000_000_000, "s"), (1_000_000, "ms"), (1_000, "µs")]
+        .into_iter()
+        .find(|(unit, _)| nanos.is_multiple_of(*unit))
+        .map_or_else(
+            || format!("{nanos} ns"),
+            |(unit, name)| format!("{} {name}", nanos / unit),
+        )
 }
 
 /// What is kept of a folder one of whose reads wasn't done in time.
