@@ -833,8 +833,14 @@ PanelWindow {
     // out of sight and are dropped. Whether one rides off now, how far
     // down it's drawn, and whether the ground under the ledge slides, by
     // a move or under his fingers, which the ledge holds its row still for.
+    // A move begun before the last one's slide was done carries what rode
+    // off on from where that slide had it (rodeBefore, Stacked.ranBefore),
+    // where it was dropped on the spot and the ledge put back on the glass
+    // to ride off again; moved back to the workspace it left, it rides home
+    // and stands where it stood (rodeHome).
     property bool ridesOff: false
     property real rodeOff: 0
+    property var rodeBefore: []
     readonly property bool sliding: ridesOff || liftKept.phase !== "rests"
     onMovingChanged: {
         if (moving === null)
@@ -845,15 +851,27 @@ PanelWindow {
         if (!ridesOff)
             return;
         const off = Stacked.leftBy(moving, t, { spring: Theme.motion.spring,
-            slowdown: Theme.motion.slowdown, height: modelData.height, ratio });
-        if (off === null)
-            rodeAway();
-        else
+            slowdown: Theme.motion.slowdown, height: modelData.height, ratio,
+            before: rodeBefore });
+        if (off !== null)
             rodeOff = off;
+        else if (Stacked.backHome(rodeBefore, moving))
+            rodeHome();
+        else
+            rodeAway();
+    }
+    // Home with the workspace it left: it stands where it stood, and what
+    // its halted play left there goes as a play cut short does.
+    function rodeHome(): void {
+        rodeBefore = [];
+        rodeOff = 0;
+        ridesOff = false;
+        playCut();
     }
     function rodeAway(): void {
         if (!ridesOff)
             return;
+        rodeBefore = [];
         for (const fade of [puppyFades, yarnFades, yarnWasFades])
             fade.stop();
         puppyAt = yarnAt = yarnWas = null;
@@ -1129,8 +1147,10 @@ PanelWindow {
     // once niri says the new workspace's column (steer).
     function moveTo(way: int): void {
         landedOn = null;
-        // Before its play is halted, which would fade what rides off.
-        rodeAway();
+        // Before its play is halted, which would fade what rides off; on
+        // from a slide that isn't done, what rides off it rides on.
+        rodeBefore = ridesOff && moving !== null
+            ? Stacked.ranBefore(rodeBefore, moving, mover.elapsedTime * 1000) : [];
         ridesOff = true;
         halt();
         // A close is owned only by the walks it set going.
@@ -1814,8 +1834,11 @@ PanelWindow {
     readonly property bool yarnLies: yarnKept && yarnAt !== null && !yarnFades.running
     onYarnLiesChanged: say()
     onGoingChanged: {
-        if (ridesOff)
-            return;
+        if (!ridesOff)
+            playCut();
+    }
+    // What a play left beside it goes as it sets off on anything else.
+    function playCut(): void {
         if (puppyAt !== null && !puppyFades.running && going?.kind !== "puppy")
             goes(puppyFades);
         if (yarnAt === null || yarnFades.running)

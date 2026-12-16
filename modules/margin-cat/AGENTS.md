@@ -1605,6 +1605,8 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   edge of the screen"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
+- Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
+  where the slide had it"
 - Held by `margin-cat-games.qml`: "the yarn drops in from wholly over the screen's top, two
   cells short of its paws"
 - Held by `margin-cat-games.qml`: "sent off her window's side she pays its thread out in

@@ -363,8 +363,22 @@ gone and the puppy's following begins from her next seat, even where
 that seat is where her last was; a swipe let go back where it began is
 no move, and the puppy goes on from the drawing it was held on.
 
-Known wrong, and owed: a second change of workspace before the first
-slide is done drops what was riding off where it is; under the
+Two workspaces down by two presses, the second before the first slide
+was done, dropped what was riding off where the slide had it, and put
+the ledge back on the glass to ride off a second time. niri's spring is
+linear, so the slide a second move sets off from wherever the first had
+the workspaces is the first run on and the second from rest, added
+(`leftBy()`'s `before`, `ranBefore()`): what rides off is drawn that
+far, so it goes on out of sight with its workspace. Moved back instead,
+it rides home with it (`backHome()`), stands where it stood, and what
+her halted play left there goes as a play cut short does.
+
+Known wrong, and owed: she herself, moved again mid-slide, rides on
+from where she had got to on a slide begun from rest, so she and what
+rode off with her part by what was left of the first slide, and moved
+back she rides the workspace she never reached until her seat is said;
+home again after a move the ledge's row is gone at once, as after any
+move; under the
 launcher's card they go at once, as no frame of the slide is asked
 there; asleep, in the overview or on a workspace two screens share she
 is still held to the glass; and nothing rides in with the window she
