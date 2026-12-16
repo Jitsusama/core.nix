@@ -96,7 +96,7 @@ async fn a_machines_session_asks_its_own_node_to_share_a_quest_made_there() {
         Ok(
             "QEST-20261210-MADE01 is shared here, with its scratch's handover; kestrel, the \
             machine that made this room, takes it up at its next look where it holds no \
-            quest of that id and fewer than 64 quests this room began stand there"
+            quest of that id and fewer than 1024 quests this room began stand there"
         ),
         "the one made here is shared, and nothing says the machine that made it holds it"
     );

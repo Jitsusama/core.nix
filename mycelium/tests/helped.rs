@@ -21,7 +21,7 @@ const HEADINGS: [&str; 8] = [
     "Sessions:",
     "Messages:",
     "Networks:",
-    "Quests:",
+    "Hyphae:",
     "Work:",
     "Machines:",
     "Health:",

@@ -74,6 +74,7 @@ import {
 } from "./sweep-call.ts";
 import { askedOfHolders, holdsSaid } from "./sweep-holds.ts";
 import { commonest, held, writeKept } from "./sweep-kept.ts";
+import { logSetAsideTaken, setAsideCounted } from "./sweep-set-aside.ts";
 import { tendLeftFolders } from "./tree-taken.ts";
 import {
 	agedParks,
@@ -378,6 +379,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 	let taken: string[] = [];
 	let branchesGone: string[] = [];
 	let asides: SweptAside[] = [];
+	// What the journal hears of the trees set aside whole (sweep-set-aside.ts).
+	let setAsideTold: string[] = [];
 	let end: SweepEnd = "failed";
 	let swept: SweepOutcome | undefined;
 	// Who claims what, as this run was answered, for the file of its keeps.
@@ -495,6 +498,9 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 					)
 				: {};
 		line = { ...said(outcome), ...parkedSaid(parkedPassed), ...left };
+		const aside = await setAsideCounted(outcome);
+		line = { ...line, ...aside.line };
+		setAsideTold = aside.told;
 		swept = outcome;
 		taken = outcome.taken.map((tree) => tree.path);
 		// A tree whose leftovers wouldn't go is refused, yet its folder
@@ -555,6 +561,7 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 					...(keptMostFor === undefined ? {} : { keptMostFor }),
 				}),
 			);
+			for (const one of setAsideTold) asks.told?.(one);
 		} catch {
 			// A journal that takes no line: the log holds it, and the holders
 			// are still told what was taken.
@@ -606,6 +613,8 @@ export async function sweepAndLog(asks: SweepAsks): Promise<SweepEnd> {
 			// A journal that takes no line: the last file's date says its age.
 		}
 	}
+	// Last, in a line of its own, so a long take holds nothing above.
+	if (swept !== undefined && whole) await logSetAsideTaken(asks, logSweep);
 	return end;
 }
 

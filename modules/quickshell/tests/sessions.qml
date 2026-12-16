@@ -560,6 +560,7 @@ ShellRoot {
         bellRingsForEachThing(live, bells);
         bellLeavesWhatCameUpFromBeneath(live, bells);
         bellLeavesWhatAStartSaysAgain(live, bells);
+        bellLeavesWhatAParkHeld(live, bells);
         bellLetsGoOfTheGone(bells);
         unheardAsksAreHis(bells);
         // Away again, as the check's Away began, for what waits for him to go, and his
@@ -1447,6 +1448,54 @@ ShellRoot {
             JSON.stringify(noticed[3]) === rangAt(started)
                 && JSON.stringify(noticed[5]) === rangAt(restarted),
             JSON.stringify([noticed[3], noticed[5]]));
+    }
+
+    // An ask the daemon keeps through its session's park is served
+    // unheard and silent while that session is away, and its session,
+    // woken, says it again under a new count, as any start does
+    // (above). With the shell standing through it the ask went by the
+    // bell before the park, so the wake's is one a start says again
+    // and rings for nothing, through a start of the daemon between
+    // too, when the record leaves and comes back as it was kept. A
+    // shell begun while the session was parked heard the ask only as
+    // kept: it had gone by no bell here, so the wake's read as raised
+    // over one heard and rang, for an ask that stood before the shell
+    // (a read for DM2UB0, 2026-12-16). One heard as kept goes by the
+    // bell for nothing (Sessions.qml's onWantsChanged).
+    function bellLeavesWhatAParkHeld(live, bells) {
+        const first = Sessions.wants.LIVE01;
+        const rungWas = Sessions.rung;
+        const now = new Date().toISOString();
+        const asked = 1797417048910;
+        const woken = 1797425627088;
+        const ask = (pile, raised, rings) => ({
+            known: `LIVE01 approval@${pile} raised:${raised}`, wants: "approval",
+            since: pile === "before" ? "2000-01-04T00:00:00.000Z" : now,
+            rings: rings, putOff: false, said: `Allow ${pile}?`,
+            sum: pile === "before" ? "fedcba9876543210" : "89abcdef01234567",
+            answers: { want: `approval@${pile}`, own: false, raised: raised, choices: [
+                { value: "yes", label: "Yes", description: "", recommended: false }] } });
+        // What the daemon serves of LIVE01: its record as it stood, with
+        // `also` beside it, and as one kept through a park where `kept`.
+        const told = (also, kept) => Sessions.wantsKind.said(JSON.stringify({ id: "all",
+            changed: [Object.assign({}, first, also === null ? {} : { also: also },
+                kept ? { unheard: true, parked: true, rings: false } : {})] }));
+        const before = bells();
+        const heard = [[[ask("parked", asked, true)], false],
+            [[ask("parked", asked, false)], true], [null, false],
+            [[ask("parked", asked, false)], true], [[ask("parked", woken, true)], false],
+            [null, false], [[ask("before", asked, false)], true],
+            [[ask("before", woken, true)], false]].map(([also, kept]) => {
+            told(also, kept);
+            return bells() - before;
+        });
+        told(null, false);
+        Sessions.rung = rungWas;
+        expect("the bell rings once for an ask, and for nothing as its session parks, as the "
+            + "daemon starts and serves it kept again and as its session, woken, says it "
+            + "under a new count; and for nothing as a session wakes whose ask a shell "
+            + "begun while it was parked heard only as kept",
+            JSON.stringify(heard) === "[1,1,1,1,1,1,1,1]", JSON.stringify(heard));
     }
 
     // What the bell keeps of asks is bounded: the names and raisings it

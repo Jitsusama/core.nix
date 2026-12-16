@@ -38,5 +38,7 @@ read a cell's records. Each module beside it keeps one part apart:
 - `tied.rs`: the ties a find makes, from a receptor to each cell it
   feeds, and in `tied/kept.rs` how many feedings each receptor
   counted in the day, kept through a start.
+- `here.rs`: which units held a reading made on this machine said,
+  and when, apart from what the machine that made this one told.
 
 Its tests are `tests.rs`, and the cases in `tests/`.

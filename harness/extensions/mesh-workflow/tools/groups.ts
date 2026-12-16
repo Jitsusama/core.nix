@@ -4,7 +4,7 @@
  */
 
 import { Type } from "@sinclair/typebox";
-import { isId, prefixOf } from "../../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../../lib/internal/quest/creation/id.ts";
 import { isAddress } from "../../../lib/mesh/address.ts";
 import {
 	groupNamed,
@@ -420,9 +420,7 @@ function listed(one: Presence): Presence[] {
  * document's id or anything longer than an id is never named as one.
  */
 function questNamed(quest: string | undefined): string | undefined {
-	return quest !== undefined && isId(quest) && prefixOf(quest) === "QEST"
-		? quest
-		: undefined;
+	return quest !== undefined && isHyphaId(quest) ? quest : undefined;
 }
 
 /** How long a step runs before mesh_groups says what it is. */

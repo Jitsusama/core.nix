@@ -788,6 +788,7 @@ fn failed(ran: &Output, said: &str, seconds: u64) -> Unbuilt {
 }
 
 mod again;
+mod held;
 #[cfg(test)]
 mod kept;
 pub(super) mod parts;

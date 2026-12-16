@@ -35,3 +35,9 @@ it:
   for the quest's own trees, held of the function that decides it:
   they go only with a carry that told every session. No case runs
   a carry to where the trees would leave.
+- `not_shown.rs`: a quest the declared unit asks off its machine
+  whose README names another realm. Its sessions aren't shown to
+  be the realm's work, so the node's judge of what leaves the
+  machine refuses the carry in the words any carry of one is
+  refused in, neither session told, nothing kept, and the day's
+  record saying the road and why.

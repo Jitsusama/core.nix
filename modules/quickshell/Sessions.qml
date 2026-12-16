@@ -119,7 +119,9 @@ Singleton {
         const presence = record.presence;
         const address = (presence.addresses ?? [])[0];
         const name = named(presence);
-        return {
+        // What its node says it is stuck on, only where its record says so
+        // (PiSource.js's stuckSaid), as For You reads one standing not presenting.
+        return Object.assign({
             window: windowOf(record, kitties, opened),
             address: address,
             title: name.title || address,
@@ -132,7 +134,7 @@ Singleton {
             attach: record.attach ?? null,
             reachable: record.reachable ?? true,
             changed: record.changed ?? 0
-        };
+        }, record.stuck ? { stuck: record.stuck } : {});
     }
 
     // A session parked, by any address it goes by, or null.
@@ -8151,7 +8153,17 @@ Singleton {
         let standing = [];
         for (const record of Object.values(wants)) {
             for (const thing of WantsLeft.everyAsked(record)) {
-                heard = WantRaisings.wantHeard(heard, record.address, thing);
+                // One the daemon keeps while its session is unheard goes
+                // by the bell for nothing: its session rang for it before
+                // it left, or it stood before the shell. Only heard, the
+                // ask that session said again as it woke, under a new
+                // count, read as raised over one heard, and rang for a
+                // shell begun while the session was parked (a read for
+                // DM2UB0, 2026-12-16); gone by, it is one a start says
+                // again (WantRaisings.js's wantAgain).
+                heard = record.unheard === true
+                    ? WantRaisings.wantBelled(heard, record.address, thing)
+                    : WantRaisings.wantHeard(heard, record.address, thing);
                 standing = standing.concat(WantRaisings.wantNames(record.address, thing));
             }
         }

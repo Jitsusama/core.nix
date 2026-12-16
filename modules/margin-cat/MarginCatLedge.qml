@@ -244,8 +244,11 @@ Item {
         // The puppy at play with her comes with the mail once its visit ends.
         if (visited && stands.puppy === null)
             return;
+        // She's off for another window, or sat by now at a seat that isn't
+        // along its top: the puppy goes after her at once (Posts.leaves).
+        const off = now.departing || (lay.laid !== null && onward === null);
         const wanted = Letters.wants(up, { here: set.here, waited, stands: Letters.grounded(now),
-            left: wentBy, came }, { held: lies, free });
+            left: wentBy, came, off }, { held: lies, free });
         const wants = JSON.stringify(wanted);
         if (wants === wantedFor)
             return;

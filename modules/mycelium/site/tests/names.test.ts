@@ -70,6 +70,11 @@ it("names a lane by the title its window holds in start-world's form, never its 
     { short: "Chart the Bay", from: "purpose" },
     "a lane on a quest minted bare lost its title",
   );
+  assert.deepEqual(
+    started("π - HYPH-20261115-TIDES1 SKIFF1 Chart the Bay"),
+    { short: "Chart the Bay", from: "purpose" },
+    "a lane on a hypha whose id says HYPH lost its title",
+  );
   // With no title after its owner, the window says nothing of the work.
   assert.deepEqual(started(`π - ${SAYS.quest} SKIFF1`), { short: SAYS.quest, from: "quest" });
   for (const blank of [" ", "   "]) {

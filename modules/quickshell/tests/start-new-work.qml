@@ -1,8 +1,8 @@
 // Start New Work, Agents' act that begins new work from a link or words, run
 // in Qt's own JavaScript engine, the one the shell runs it in. The
 // `start-new-work-asks-only-a-sprout` check copies
-// modules/quickshell/launcher/Sprouting.js, Openings.js and StartSaid.js,
-// tests/lib/Expect.js
+// modules/quickshell/launcher/Sprouting.js, Openings.js, StartSaid.js and
+// StartsLeft.js, tests/lib/Expect.js
 // and Agents' words, as words.json, beside this file and runs it offscreen.
 // Long because one copy of Agents' words and one set of made answers stand
 // under every case of a start, from its ask to its end, and a second file
@@ -12,6 +12,7 @@ import "Expect.js" as Expect
 import "launcher/Openings.js" as Openings
 import "launcher/Sprouting.js" as Sprouting
 import "launcher/StartSaid.js" as StartSaid
+import "launcher/StartsLeft.js" as StartsLeft
 
 QtObject {
     // A case that doesn't hold throws, and ends the test as a failure.
@@ -826,5 +827,42 @@ QtObject {
         Expect.same("then minutes and seconds", StartSaid.waited(began, began + 65000),
             "1 min 05 s");
         Expect.same("never less than nothing", StartSaid.waited(began, began - 5000), "0 s");
+
+        // A cell he started and left is held for For You until he's been to it.
+        const leftBar = { address: "Ab12Cd", title: "fix the bar", machine: "laptop", at: began };
+        const leftOne = StartsLeft.left([], leftBar);
+        Expect.same("a cell he left is held as it was said, its address as its session's",
+            leftOne, [leftBar]);
+        const leftTwo = StartsLeft.left(leftOne,
+            { address: "EF34GH", title: "", machine: "cloud", at: began + minute });
+        Expect.same("a second is held after it, the oldest first",
+            leftTwo.map(one => one.address), ["Ab12Cd", "EF34GH"]);
+        Expect.same("one left again at an address is held once, as it was last said",
+            StartsLeft.left(leftTwo, { address: "AB12CD", title: "mend the bar",
+                machine: "laptop", at: began + minute }).map(one => one.title),
+            ["", "mend the bar"]);
+        Expect.same("a start that names no cell is none to hold, and the list is the same one",
+            StartsLeft.left(leftTwo, { address: "", title: "x", machine: "laptop", at: began })
+                === leftTwo, true);
+        Expect.same("nor is one with no time it came up",
+            StartsLeft.left(leftTwo, { address: "IJ56KL", title: "x", machine: "laptop" })
+                === leftTwo, true);
+        Expect.same("he's been to one, in either case of its address, and it's held no more",
+            StartsLeft.without(leftTwo, "ab12cd").map(one => one.address), ["EF34GH"]);
+        Expect.same("been to a cell that isn't held, the list is the same one, so nothing "
+            + "bound to it is made again", StartsLeft.without(leftTwo, "ZZ99ZZ") === leftTwo, true);
+        Expect.same("a cell that has ended is held no more",
+            StartsLeft.standing(leftTwo, ["ef34gh", "MN78OP"]).map(one => one.address),
+            ["EF34GH"]);
+        Expect.same("while each still stands the list is the same one",
+            StartsLeft.standing(leftTwo, ["AB12CD", "EF34GH"]) === leftTwo, true);
+        Expect.same("what's written is read back whole by the next shell",
+            StartsLeft.read(JSON.stringify(leftTwo)), leftTwo);
+        Expect.same("a file that holds no list holds none",
+            [StartsLeft.read(""), StartsLeft.read("{"), StartsLeft.read("{\"address\":\"A\"}")],
+            [[], [], []]);
+        Expect.same("and one out of shape in a list is left out of it",
+            StartsLeft.read(JSON.stringify([{ address: "QR90ST" }, leftBar, null, 4]))
+                .map(one => one.address), ["Ab12Cd"]);
     }
 }
