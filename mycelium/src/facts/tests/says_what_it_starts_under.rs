@@ -617,6 +617,53 @@ fn a_fault_of_the_builds_file_is_told_to_the_log_once_however_often_it_is_measur
     );
 }
 
+// The log is told eight faults of a harness's file within the hour
+// and no ninth, on a list that file has to itself: a fault of the
+// system's own file, measured after them, is told all the same. So
+// whoever writes where a build's links lead spends none of the
+// lines the system's files are told by.
+#[test]
+fn a_ninth_fault_of_a_builds_file_is_untold_and_the_eight_spend_no_line_of_the_systems() {
+    let home = tempfile::tempdir().expect("a folder");
+    let build = pointed_at(home.path(), "build", Some("89abcdef\n"));
+    let links: Vec<_> = (1..=9)
+        .map(|nth| home.path().join(format!("link-{nth}")))
+        .collect();
+    let names = home.path().join("system.json");
+    std::fs::write(&names, "{}").expect("a system's file that names no commit");
+    let told = std::thread::scope(|scope| {
+        let measuring = scope.spawn(|| {
+            for link in &links {
+                linked(&build, link);
+                let _ = measure("tern", &a_machine_whose_profile_is(link));
+            }
+            let mut sources = a_machine_whose_profile_is(Path::new("/nowhere/node-harness"));
+            sources.system.commit.clone_from(&names);
+            let _ = measure("tern", &sources);
+            crate::lines::said()
+        });
+        measuring.join().expect("the measuring ended")
+    });
+    let lines_of = |file: &Path| {
+        let file = format!("{} ", file.display());
+        told.iter().filter(|line| line.contains(&file)).count()
+    };
+    let faults: Vec<_> = links
+        .iter()
+        .map(|link| lines_of(&link.join(FILE)))
+        .collect();
+    assert_eq!(
+        faults,
+        [1, 1, 1, 1, 1, 1, 1, 1, 0],
+        "eight builds' faults are told and the ninth within the hour is not: {told:?}"
+    );
+    assert_eq!(
+        lines_of(&names),
+        1,
+        "a fault of the system's file is told after the builds' eight: {told:?}"
+    );
+}
+
 // A record keeps what another node said a machine's sessions start
 // under, and writes no such key where none was said. A word that
 // names no commit whole is none said; a moment that counts no
