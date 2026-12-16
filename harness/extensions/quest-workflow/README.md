@@ -121,13 +121,36 @@ shipped and tested.
   it reads what is stated and says how to state one. It asks
   nothing of a quest that states none, and takes parameters the
   tool already declared, which every session sends each turn.
+  A cell's own mission resists change: the cell that stated one
+  changes it only with `reason` the new word that changes it, as
+  it was said. With none, nothing is written and the cell is
+  told to put work beyond its mission to the network as a need.
+  The word is looked for in what came in to its session since
+  (a line the person wrote, a peer's message;
+  `lib/internal/session/word-came-in.ts`), and the change is
+  written either way: the Journey keeps the word beside it,
+  with who said it, or as one this session's log does not
+  hold. Nothing is refused on a word not found, since one
+  really said can lie where the look doesn't reach. A session
+  the quest's record doesn't name states it freely, and a cell
+  takes one so stated as its own once. One that holds a name
+  its cell coined (an id, an address, a path, code) is said
+  again in words that read cold on no word, once, since what
+  it is said into reads cold. A `create` that
+  puts its session on the new quest answers with how to state
+  its mission before other work, and a peer's works-on line
+  says the stated purpose in the summary's place.
 - **Told its mission**: a session with a quest loaded is told
   what the quest's cell is for and what ends it, or that the
   quest states neither and how to state it, as a standing
   context (`wiring/mission-told.ts`): in its prompt where it has not
   yet talked, once as a message at its next turn where it has,
   and once more when the mission is stated or stated anew. It
-  refuses nothing, and says so. Only the session whose own work
+  refuses nothing, and says so. A cell's own is told as what it
+  weighs everything that comes in against: what a peer's message
+  or a need asks beyond it goes to the network as a need, a line
+  of the person's beyond it too, done here where no cell takes
+  it. Only the session whose own work
   the quest is is asked to state one; one stated from outside
   the quest is said as that session's ask. Each text is quoted,
   and a character nobody sees is said by its number. A session
