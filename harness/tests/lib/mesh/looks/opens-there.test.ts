@@ -28,7 +28,7 @@ describe("a look the person's launcher opens where they read it", () => {
 		["a page of its own sites", "page", "http://sites.localhost:8484/disk/"],
 		["a change of its own sites", "pr", "http://sites.localhost:8484/x?q=1#a"],
 	])("opens %s", (_what, kind, target) => {
-		expect(opensThere({ kind, target }, QUEST)).toBe(true);
+		expect(opensThere({ kind, target }, QUEST), `${kind} ${target}`).toBe(true);
 	});
 
 	it.each([
@@ -52,15 +52,25 @@ describe("a look the person's launcher opens where they read it", () => {
 		["a terminal", "terminal", "01a15f3a-2255-7463-9909-afa624b025fe"],
 		["a kind no look has", "folder", "https://example.test/"],
 	])("opens nothing of %s", (_what, kind, target) => {
-		expect(opensThere({ kind, target }, QUEST)).toBe(false);
+		expect(opensThere({ kind, target }, QUEST), `${kind} ${target}`).toBe(
+			false,
+		);
 	});
 
 	it("opens a file by the words that went with it, whole or cut", () => {
 		const file = { kind: "file", target: "/work/plan.md" };
 
-		expect(opensThere({ ...file, text: "The plan.\n" }, QUEST)).toBe(true);
-		expect(opensThere({ ...file, text: "The", cut: true }, QUEST)).toBe(true);
-		expect(opensThere({ ...file, text: "x".repeat(32_000) }, QUEST)).toBe(true);
+		expect(opensThere({ ...file, text: "The plan.\n" }, QUEST), "whole").toBe(
+			true,
+		);
+		expect(
+			opensThere({ ...file, text: "The", cut: true }, QUEST),
+			"cut short",
+		).toBe(true);
+		expect(
+			opensThere({ ...file, text: "x".repeat(32_000) }, QUEST),
+			"as long as a want carries",
+		).toBe(true);
 	});
 
 	it("opens nothing of a file whose words did not go, or went blank or too long", () => {
@@ -86,7 +96,10 @@ describe("a look the person's launcher opens where they read it", () => {
 		};
 		const kept = copy("attachments/looks/0123456789ab-shot.PNG");
 
-		expect(opensThere({ ...shot, copy: kept }, QUEST)).toBe(true);
+		expect(
+			opensThere({ ...shot, copy: kept }, QUEST),
+			"kept in its own record",
+		).toBe(true);
 		expect(opensThere(shot, QUEST), "kept nowhere").toBe(false);
 		expect(
 			opensThere({ ...shot, copy: kept }, "QEST-20261211-ZZ99ZZ"),
@@ -114,7 +127,7 @@ describe("a page of a machine's own sites", () => {
 		"http://sites.localhost:8484/disk/#top",
 		"http://sites.localhost:8484/a/../b",
 	])("is %s", (target) => {
-		expect(sitePage(target)).toBe(true);
+		expect(sitePage(target), target).toBe(true);
 	});
 
 	it.each([
@@ -129,6 +142,6 @@ describe("a page of a machine's own sites", () => {
 		"http://a@sites.localhost:8484/x",
 		"http://sites.localhost.example.test:8484/x",
 	])("is not %s", (target) => {
-		expect(sitePage(target)).toBe(false);
+		expect(sitePage(target), target).toBe(false);
 	});
 });

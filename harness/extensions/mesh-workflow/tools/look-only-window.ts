@@ -116,8 +116,8 @@ function fileRefusal(
 	if (opens(whole)) return undefined;
 	const kept = whole?.kept;
 	return kept !== undefined && "none" in kept
-		? `it is a picture no quest's record keeps, since ${kept.none}`
-		: "it is a picture kept in another quest's record than this session's own";
+		? `it is a picture no hypha's record keeps, since ${kept.none}`
+		: "it is a picture kept in another hypha's record than this session's own";
 }
 
 /**
