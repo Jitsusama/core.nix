@@ -23,7 +23,7 @@ import {
 	OWN_FLOW_ASK,
 	type OwnFlowAsk,
 } from "../../../lib/internal/session/own-flow-ask.ts";
-import { isFlowSaid, STRETCH_FIELD } from "../../../lib/mesh/own-flow.ts";
+import { FLOW_REASON, STRETCH_FIELD } from "../../../lib/mesh/own-flow.ts";
 import { addWaiting } from "../../../lib/mesh/waiting.ts";
 import { seedQuest, useQuestsRoot } from "../../core/quest/support/quests.ts";
 
@@ -53,7 +53,7 @@ beforeEach(() => {
 	mesh = { cell: "SKIFF1", web: ["HARBOR"] };
 	askers = [];
 	places = {
-		flow: join(base, "flow"),
+		flow: join(base, "fallow"),
 		readings: join(base, "readings"),
 		ownChanges: join(base, "own-changes"),
 		waiting: join(base, "waiting"),
@@ -82,7 +82,7 @@ const look = (hours: number, waitingOn = false, now = NOON) =>
 		now,
 	});
 
-/** Every line the machine's record of flow holds. */
+/** Every line the machine's fallow record holds. */
 function recorded(): unknown[] {
 	let files: string[];
 	try {
@@ -105,12 +105,12 @@ describe("a session's flow reading, at rest", () => {
 
 		const told = await look(26);
 
-		expect(told && isFlowSaid(told.said)).toBe(true);
+		expect(told?.said).toContain(FLOW_REASON);
 		expect(told?.said).toContain("for 26 hours");
 		expect(told?.said).toContain("Cells live on its mission: HARBOR.");
 		expect(recorded()).toEqual([
 			{
-				kind: "flow",
+				kind: "fallow",
 				session: SESSION,
 				cell: "SKIFF1",
 				at: "2026-12-16T12:00:00.000Z",
@@ -304,7 +304,7 @@ describe("a session's look at its flow", () => {
 		await vi.advanceTimersByTimeAsync(LOOK_EVERY_MS);
 
 		expect(session.said).toHaveLength(1);
-		expect(isFlowSaid(session.said[0] ?? "")).toBe(true);
+		expect(session.said[0]).toContain(FLOW_REASON);
 	});
 
 	it.each<[string, Record<string, unknown>]>([
@@ -347,13 +347,16 @@ describe("a machine's pace of tellings", () => {
 	it("gives one turn a pace, and clears the turns before it", () => {
 		const dir = join(base, "pace");
 
-		expect(takeTurn(dir, NOON)).toBe(true);
-		expect(takeTurn(dir, NOON + 1)).toBe(false);
-		expect(takeTurn(dir, NOON + PACE_MS)).toBe(true);
+		expect(takeTurn(dir, NOON), "the first to ask has the turn").toBe(true);
+		expect(takeTurn(dir, NOON + 1), "none inside the pace has one").toBe(false);
+		expect(takeTurn(dir, NOON + PACE_MS), "the next pace gives one").toBe(true);
 		expect(readdirSync(dir)).toHaveLength(1);
 	});
 
 	it("gives no turn where the folder can't be written", () => {
-		expect(takeTurn("/dev/null/nowhere", NOON)).toBe(false);
+		expect(
+			takeTurn("/dev/null/nowhere", NOON),
+			"a folder that can't be made gives no turn",
+		).toBe(false);
 	});
 });

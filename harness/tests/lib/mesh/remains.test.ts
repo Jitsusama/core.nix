@@ -54,7 +54,7 @@ afterEach(() => {
 describe("a cell's remains as they are said", () => {
 	it("opens as remains, names the cell and its quest, and counts what its record holds open", () => {
 		const said = remainsSaid(REMAINS);
-		expect(isRemainsSaid(said)).toBe(true);
+		expect(isRemainsSaid(said), "it opens as remains do").toBe(true);
 		expect(said).toContain("SKIFF1");
 		expect(said).toContain("QEST-20261215-SKIFF1");
 		expect(said).toContain(
@@ -97,7 +97,10 @@ describe("a cell's remains as they are said", () => {
 
 describe("whether the person has their say first", () => {
 	it("is so where the record names the person and nothing is known to have reached them", () => {
-		expect(hisSayFirst({ ...READING, asker: { by: "person" } }, 1)).toBe(true);
+		expect(
+			hisSayFirst({ ...READING, asker: { by: "person" } }, 1),
+			"the person's ask, unreached, is theirs to speak to first",
+		).toBe(true);
 	});
 
 	it("is not so once every landing its record holds is known as reached", () => {
@@ -110,19 +113,22 @@ describe("whether the person has their say first", () => {
 				},
 				0,
 			),
+			"work known to have reached them needs no say",
 		).toBe(false);
 	});
 
 	it("is so for a record naming nobody only where no cell is live on its mission", () => {
-		expect(hisSayFirst({ ...READING, asker: { by: "nobody" } }, 0)).toBe(true);
-		expect(hisSayFirst({ ...READING, asker: { by: "nobody" } }, 2)).toBe(false);
+		const unnamed = { ...READING, asker: { by: "nobody" } } as const;
+		expect(hisSayFirst(unnamed, 0), "no cell is left to take it").toBe(true);
+		expect(hisSayFirst(unnamed, 2), "two cells live may take it").toBe(false);
 	});
 
 	it("is never so for a cell's ask, or a session on no quest", () => {
-		expect(hisSayFirst(READING, 0)).toBe(false);
-		expect(hisSayFirst({ ...READING, asker: { by: "no-quest" } }, 0)).toBe(
-			false,
-		);
+		expect(hisSayFirst(READING, 0), "a cell's ask is not his").toBe(false);
+		expect(
+			hisSayFirst({ ...READING, asker: { by: "no-quest" } }, 0),
+			"a session on no quest holds no ask of his",
+		).toBe(false);
 	});
 });
 
@@ -138,7 +144,9 @@ describe("what a cell keeps of having put its remains", () => {
 		};
 
 		expect(remainsKept(dir, "the-session")).toBeUndefined();
-		expect(keepRemains(dir, "the-session", kept)).toBe(true);
+		expect(keepRemains(dir, "the-session", kept), "the remains are kept").toBe(
+			true,
+		);
 		expect(remainsKept(dir, "the-session")).toEqual(kept);
 		expect(remainsKept(dir, "another-session")).toBeUndefined();
 		dropRemains(dir, "the-session");
@@ -150,9 +158,10 @@ describe("what a cell keeps of having put its remains", () => {
 		made.push(dir);
 
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
-		expect(keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z")).toBe(
-			true,
-		);
+		expect(
+			keepRowLaid(dir, "the-session", "2026-12-16T05:00:00.000Z"),
+			"the row's laying is kept",
+		).toBe(true);
 		expect(rowLaid(dir, "the-session")).toBe("2026-12-16T05:00:00.000Z");
 		dropRemains(dir, "the-session");
 		expect(rowLaid(dir, "the-session")).toBeUndefined();
@@ -180,6 +189,7 @@ describe("what a cell keeps of having put its remains", () => {
 				at: "2026-12-16T05:00:00.000Z",
 				by: "web",
 			}),
+			"an id that names a path keeps nothing",
 		).toBe(false);
 	});
 });
@@ -292,7 +302,7 @@ describe("the line a cell's end is kept as", () => {
 			taken_by: null,
 			his_say: 1,
 		});
-		expect(keepFlow(dir, line)).toBe(true);
+		expect(keepFlow(dir, line), "the end's line is kept").toBe(true);
 		expect(JSON.parse(readFileSync(flowFile(dir, line.at), "utf8"))).toEqual(
 			line,
 		);

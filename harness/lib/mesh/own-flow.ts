@@ -313,7 +313,7 @@ export function isFlowSaid(text: string): boolean {
 
 /** One telling of a flow reading, as the record keeps it. */
 export interface FlowLine {
-	readonly kind: "flow";
+	readonly kind: "fallow";
 	/** The session's id, as its log and its necromass carry it. */
 	readonly session: string;
 	/** The address the session signs with. */
@@ -354,7 +354,7 @@ export function flowLine(
 		return undefined;
 	}
 	return {
-		kind: "flow",
+		kind: "fallow",
 		session: said.session,
 		cell: said.cell,
 		at: new Date(said.at).toISOString(),
@@ -367,11 +367,14 @@ export function flowLine(
 }
 
 /**
- * Where this machine keeps its record of flow: the readings said to
+ * Where this machine keeps its fallow record: the readings said to
  * its sessions and the ends they made of themselves, a file a UTC day.
+ * The folder, the line's kind and the bus ask say «fallow», not
+ * «flow», which already names what a machine opens between two realms
+ * (lib/mesh/flow.ts).
  */
 export function flowFolder(): string {
-	return stateDir("flow");
+	return stateDir("fallow");
 }
 
 /** The file of `dir` a line said at `at` is kept in: its UTC day's. */

@@ -218,10 +218,10 @@ Pieces, so a change to one piece touches that piece's note.
     quest left open with a Journey line that says who holds them.
     A need the network counted and found no cell for is put all
     the same; one that could not be asked ends nothing.
-  - Each end is one line of the machine's record of flow (`kind:
+  - Each end is one line of the machine's fallow record (`kind:
     "end"`, by itself, the question its remains went as, who they
     were put to and who took them, whether the person had their
-    say), a file a UTC day under the state folder's `flow/`,
+    say), a file a UTC day under the state folder's `fallow/`,
     beside the readings that told it. A session on no quest holds
     nothing a record names and closes at once.
 - `mesh_sprout`: start new work as a cell of its own, in one

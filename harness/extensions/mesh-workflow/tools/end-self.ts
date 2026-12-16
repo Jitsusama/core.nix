@@ -15,7 +15,7 @@
  *   or says it should carry on, which the session then says here;
  * - with no cell live on its mission, or none answering in two hours,
  *   they go to the network as a need, and it ends in the same call;
- * - it keeps the line of its end in the machine's flow record, writes
+ * - it keeps the line of its end in the machine's fallow record, writes
  *   who holds its remains in its quest's Journey, and closes once its
  *   turn is over.
  *
@@ -99,7 +99,7 @@ export interface OwnEnding {
 	readonly open: Remains["open"];
 	/** The cells live on its mission, nearest first, by address. */
 	readonly web: readonly string[];
-	/** The folder of the machine's flow record. */
+	/** The folder of the machine's fallow record. */
 	readonly dir: string;
 	now(): number;
 	/** The mesh's messages sent from `since`, in milliseconds, on. */

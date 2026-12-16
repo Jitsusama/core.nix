@@ -78,21 +78,31 @@ describe("the stretch a mission sets", () => {
 
 describe("starving", () => {
 	it("is quiet past the stretch with nothing holding it", () => {
-		expect(starving(STARVED)).toBe(true);
+		expect(starving(STARVED), "a day quiet and unheld starves").toBe(true);
 	});
 
 	it("is not quiet short of the stretch", () => {
-		expect(starving({ ...STARVED, quietMs: 23 * HOUR })).toBe(false);
+		expect(
+			starving({ ...STARVED, quietMs: 23 * HOUR }),
+			"an hour short of the stretch is no starving",
+		).toBe(false);
 	});
 
 	it("is not a session told once and quiet short of twice the stretch", () => {
-		expect(starving({ ...STARVED, told: 1, quietMs: 47 * HOUR })).toBe(false);
-		expect(starving({ ...STARVED, told: 1, quietMs: 48 * HOUR })).toBe(true);
+		expect(
+			starving({ ...STARVED, told: 1, quietMs: 47 * HOUR }),
+			"told once, it is held to twice the stretch",
+		).toBe(false);
+		expect(
+			starving({ ...STARVED, told: 1, quietMs: 48 * HOUR }),
+			"twice the stretch quiet starves again",
+		).toBe(true);
 	});
 
 	it("is never a mission that sets no stretch", () => {
 		expect(
 			starving({ ...STARVED, stretchMs: undefined, quietMs: 900 * HOUR }),
+			"a mission with no stretch never starves",
 		).toBe(false);
 	});
 
@@ -105,7 +115,7 @@ describe("starving", () => {
 	])("is not a session held by %s", (_what, hold) => {
 		const holds = { ...UNHELD, ...hold };
 		expect(heldBy(holds)).toBe(1);
-		expect(starving({ ...STARVED, holds })).toBe(false);
+		expect(starving({ ...STARVED, holds }), "a held session waits").toBe(false);
 	});
 });
 
@@ -159,7 +169,7 @@ describe("the cells live on a session's mission", () => {
 describe("a flow reading as it is said", () => {
 	it("opens with the harness's header and says it as a flow reading", () => {
 		const said = ownFlowSaid(STARVED);
-		expect(isFlowSaid(said)).toBe(true);
+		expect(isFlowSaid(said), "it reads as a flow reading").toBe(true);
 		expect(said.split("\n")[0]).toContain(FLOW_REASON);
 	});
 
@@ -227,7 +237,7 @@ describe("a telling's line", () => {
 
 	it("keeps counts and hours alone", () => {
 		expect(flowLine(STARVED, SAID)).toEqual({
-			kind: "flow",
+			kind: "fallow",
 			session: SAID.session,
 			cell: "SKIFF1",
 			at: "2026-12-16T05:00:00.000Z",
@@ -252,10 +262,11 @@ describe("a telling's line", () => {
 		made.push(dir);
 		const line = flowLine(STARVED, SAID);
 		if (line === undefined) throw new Error("a starving flow gave no line");
-		expect(keepFlow(join(dir, "flow"), line)).toBe(true);
-		expect(keepFlow(join(dir, "flow"), line)).toBe(true);
-		const kept = readFileSync(flowFile(join(dir, "flow"), line.at), "utf8");
-		expect(flowFile(join(dir, "flow"), line.at)).toMatch(/2026-12-16\.jsonl$/u);
+		const folder = join(dir, "fallow");
+		expect(keepFlow(folder, line), "the first line is kept").toBe(true);
+		expect(keepFlow(folder, line), "the second line is kept").toBe(true);
+		const kept = readFileSync(flowFile(folder, line.at), "utf8");
+		expect(flowFile(folder, line.at)).toMatch(/2026-12-16\.jsonl$/u);
 		expect(
 			kept
 				.trimEnd()
@@ -269,9 +280,11 @@ describe("a telling's line", () => {
 		made.push(dir);
 		expect(
 			keepFlow(dir, { at: "2026-12-16T05:00:00.000Z", long: "x".repeat(2000) }),
+			"a line too long to append whole is not kept",
 		).toBe(false);
 		expect(
 			keepFlow("/dev/null/nowhere", { at: "2026-12-16T05:00:00.000Z" }),
+			"a folder that can't be made keeps nothing",
 		).toBe(false);
 	});
 });

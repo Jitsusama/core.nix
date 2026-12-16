@@ -58,7 +58,7 @@ const TURN = "turn-";
 
 /** Where a machine keeps what a flow reading counts, and its record of them. */
 export interface FlowPlaces extends ReadingPlaces {
-	/** The folder of the machine's record of flow, and of its turns. */
+	/** The folder of the machine's fallow record, and of its turns. */
 	readonly flow: string;
 	/**
 	 * The cell this session's node says started it (lib/mesh/

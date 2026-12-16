@@ -13,7 +13,7 @@
  */
 
 /** Asked on the bus; the payload is an {@link OwnFlowAsk}. */
-export const OWN_FLOW_ASK = "session:own-flow-ask:v1";
+export const OWN_FLOW_ASK = "session:own-fallow-ask:v1";
 
 /** What {@link OWN_FLOW_ASK} carries, filled by whoever keeps the peer. */
 export interface OwnFlowAsk {

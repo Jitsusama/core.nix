@@ -158,9 +158,11 @@ left Landed naming the change before.
   - A machine tells one session each five minutes, by a turn taken in
     the folder its sessions share: on 14 December one message woke
     ten quiet sessions at once and a desktop stalled seven seconds.
-  - Each telling is one line of the machine's record of flow (`kind:
-    "flow"`), a file a UTC day under the state folder's `flow/`, and
-    none is said that the record doesn't hold.
+  - Each telling is one line of the machine's fallow record (`kind:
+    "fallow"`), a file a UTC day under the state folder's `fallow/`,
+    and none is said that the record doesn't hold. It is not named
+    for what flows, since a flow is what a machine opens between two
+    realms.
 - Each change is kept as a `standing` entry on the session, so a park,
   a rejoin or a reload, each of which starts the session again, shows
   the latest again. A session that never set it shows nothing.
