@@ -17,6 +17,7 @@
  */
 import { existsSync, lstatSync, readdirSync, readlinkSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { COUNTS_IN_HOME } from "../counts-folder.ts";
 import { workerSocketRule } from "../fence/fence-worker-socket.ts";
 import { roomWorkFolder } from "../paths.ts";
 import { aroundGits, gitFolderAt, isBareGit, namedBare } from "./git-under.ts";
@@ -233,6 +234,10 @@ function strictPaths(place: SandboxPlace): StrictPaths {
 		home(".config/git"),
 		home(".config/dev"),
 		home(".config/nix/nix.conf"),
+		// The day's counts, the one folder of pi's state a strict command
+		// reads: numbers and listed words alone, so a run asked from
+		// another machine reads a count without a session's turn here.
+		home(COUNTS_IN_HOME),
 		...(place.repository ? [place.repository] : []),
 		...(place.grants?.read ?? []),
 		...(place.fleetRuns ?? []),
