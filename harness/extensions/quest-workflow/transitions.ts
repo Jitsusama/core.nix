@@ -41,6 +41,7 @@ import { setJournalSession } from "../../lib/internal/quest/fields/structural-jo
 import { saySessionQuest } from "../../lib/internal/quest/sessions/session-quest.ts";
 import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
+import { keepAwaitedAtSeal } from "../../lib/mesh/looks/awaited.ts";
 import type { QuestPriority } from "../../lib/quest/index.ts";
 import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
@@ -98,7 +99,6 @@ import {
 	sealHeld,
 	undeliveredAtSeal,
 } from "./verbs/seal-asked.ts";
-import { keepAwaitedAtSeal } from "./verbs/seal-awaits.ts";
 import { spawn } from "./verbs/session.ts";
 import {
 	sessionAttach,

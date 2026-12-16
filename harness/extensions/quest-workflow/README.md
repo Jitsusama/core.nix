@@ -1047,7 +1047,8 @@ while it waits its turn leaves without running.
   any quest where nothing shows the session's rows to the
   person, seals as before. A conclude held with nothing open
   but a merge that is not yet on their machines is kept beside
-  the hypha's record of what it proposed (`verbs/seal-awaits.ts`),
+  the hypha's record of what it proposed
+  (`../../lib/mesh/looks/awaited.ts`),
   so its session need not wait to ask again: once it has gone
   and the merge is delivered, the machine's turn at hyphae
   nobody is on concludes it
