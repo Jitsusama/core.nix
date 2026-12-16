@@ -10,6 +10,10 @@ reads their helpers (`sensing_node`, `runs_pi`, `presence`, `settled`):
   though it keeps what it found before: a session at work, one that
   says no state, one that comes to work, and one whose process is
   gone.
+- `looked_once.rs`: what the node's look keeps of a session between
+  looks. A session at rest that says nothing new is answered as it
+  was looked at, in the look's answer still, and a process proved to
+  hold its session's log is not asked what it holds again.
 - `parked.rs`: the node's parked cells. What a cell its pi host parked
   keeps of its senses and at which fence, and when what it senses wakes
   it: once a while, by no move a lane alone said, and only at an

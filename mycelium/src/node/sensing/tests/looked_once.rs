@@ -49,3 +49,88 @@ pub(super) fn fences_a_command(dir: &Path) {
 pub(super) fn seen_in(shared: &Shared<Memory>) -> Kind {
     shared.fences.strictest("aaaaaa").expect("what was seen")
 }
+
+// A session at rest runs no command, and one that says nothing new
+// has had nothing asked of it: the look before stands, and nothing
+// below its process is read again. The first look after any word of
+// its presence moved looks below it anew.
+#[tokio::test]
+async fn a_session_at_rest_that_says_nothing_new_is_not_looked_below_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let tern = format!("{TERN}/12");
+    says(&shared, Some("idle"), &[&tern]);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(seen_in(&shared), Kind::None, "it shows no fence");
+
+    fences_a_command(dir.path());
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        seen_in(&shared),
+        Kind::None,
+        "it rests and said nothing new, so it is answered as it was looked at"
+    );
+
+    let (twelve, seven) = (tern.as_str(), format!("{TERN}/7"));
+    says(&shared, Some("idle"), &[twelve, &seven]);
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        seen_in(&shared),
+        Kind::Fence,
+        "the first look after its presence moved looks below it again"
+    );
+}
+
+// A session answered as it was looked at is in the look's answer
+// still: left out of it, its cell would be refused what the
+// unfenced may sense as one showing no fence.
+#[tokio::test]
+async fn a_session_answered_as_it_was_looked_at_senses_as_it_did() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let skiff = format!("{SKIFF}/3");
+    says(&shared, Some("idle"), &[&skiff]);
+    shared.gather_senses_once(&open).await;
+    let held = [format!("wanted:{skiff}")];
+    assert_eq!(
+        covered(&shared.sensing),
+        held,
+        "shown unfenced, it senses it"
+    );
+
+    fences_a_command(dir.path());
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        held,
+        "answered as it was looked at, it senses what the unfenced may"
+    );
+}
+
+// Pi holds its session's log open for as long as it owns it, so a
+// process once proved to hold it is not asked again what it holds:
+// forty names read of each process at each look, to find the one
+// the look before found.
+#[tokio::test]
+async fn a_process_proved_to_hold_a_sessions_log_is_not_asked_what_it_holds_again() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (shared, open) = looking(dir.path());
+    let skiff = format!("{SKIFF}/3");
+    says(&shared, Some("busy"), &[&skiff]);
+    shared.gather_senses_once(&open).await;
+    let held = [format!("wanted:{skiff}")];
+    assert_eq!(
+        covered(&shared.sensing),
+        held,
+        "proved and unfenced, it senses it"
+    );
+
+    let process = dir.path().join("proc").join(PI.0.to_string());
+    fs::remove_file(process.join("fd").join("3")).expect("the name of its log is taken away");
+    shared.gather_senses_once(&open).await;
+    assert_eq!(
+        covered(&shared.sensing),
+        held,
+        "the process stands as it was proved, so what it holds is not read again"
+    );
+}
