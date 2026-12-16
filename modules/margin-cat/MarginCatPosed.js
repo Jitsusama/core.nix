@@ -208,7 +208,7 @@ function rounds(faces, clung, onto) {
 // each a step on from the last, where four leapt from one to the next (Joel, 2026-12-16:
 // "the corners are better, but not good enough").
 const ROUNDS = [["pouncing", 10, 32], ["roundingA", 16, 30], ["roundingB", 20, 28],
-    ["roundingC", 21, 17], ["roundingD", 21, 17], ["roundingE", 24, 13], ["roundingF", 24, 8]];
+    ["roundingC", 21, 22], ["roundingD", 21, 17], ["roundingE", 24, 13], ["roundingF", 24, 8]];
 // How many pixels square each of her drawings is.
 const DRAWN = 32;
 
