@@ -3039,9 +3039,13 @@ launcher's own.
   more, as the card cuts what led to it, and is in its drawer once he's
   on it, whole and nothing else, while what led to them stays above. Where
   a session serves no answers but lists its options, those and the one
-  it would choose are said under what led to it, as it labelled them,
-  each begun on a line of its own, so the one it would choose is found
-  at a line's start.
+  it would choose are said under what led to it, as it labelled them:
+  the one it would choose first, half a line under what led to it, since
+  it's the thing he may just agree to (E6N55C, 2026-12-16: "«I'd choose:
+  …» stands FIRST, right under what led to it, then «Options:»"), then
+  each option on a line of its own where its session parts them with a
+  semicolon, a wrapped one hung by a rung so it doesn't blur into the
+  next, with no mark.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,

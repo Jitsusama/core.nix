@@ -40,6 +40,14 @@ Item {
     readonly property int least: 3
 
     readonly property string led: String(says?.led ?? "")
+    // Which of its lines, as its source begins them, are hung: a wrapped
+    // one set in a rung, so an option doesn't blur into the next (E6N55C,
+    // 2026-12-16: "a wrapped one hung by two cells so it doesn't blur
+    // into the next; no mark"). And which line stands half a line under
+    // the one before, 0 for none.
+    readonly property var hung: says?.hung ?? []
+    readonly property int apart: Number(says?.apart ?? 0)
+    readonly property real hang: Theme.space.rung.items
     // What stands in what led to it's place where its source left that
     // out, said in the launcher's own voice since the words are its own.
     readonly property string leftOut: led === "" ? String(says?.left ?? "") : ""
@@ -53,7 +61,8 @@ Item {
     // How many lines what led to it takes whole, at the width it's drawn
     // at and whatever room it's given (fit), and with it what the card
     // is laid by: the lines under those, the room over and under them
-    // all, a line's pitch and the fewest lines it's ever cut to. None of
+    // all with the half line that parts what its session said apart, a
+    // line's pitch and the fewest lines it's ever cut to. None of
     // them follows the height the card then takes, so the card's height
     // is settled once as a letter opens (Y2YBTS, 2026-12-16: "does not
     // move while he is on that letter").
@@ -61,7 +70,7 @@ Item {
     readonly property var sized: ({
             lines: letter.wholeLines,
             more: letter.standing ? 1 : 0,
-            pad: 2 * letter.room,
+            pad: 2 * letter.room + (letter.apart > 0 ? letter.room : 0),
             pitch: letter.pitch,
             least: letter.least
         })
@@ -71,13 +80,22 @@ Item {
     // were written, and in the drawer of the row saying what it is.
     property string shown: ""
     readonly property bool cut: told && shown !== whole
-    readonly property int lines: (told ? Math.max(1, words.lineCount) : 0) + (standing ? 1 : 0)
+    // The lines its source begins, as they're drawn: what each says,
+    // whether it's hung, which it is (`at`), the line of the head it
+    // starts on (`from`) and how many it takes (fit).
+    property var begun: []
+    readonly property int ledLines: begun.reduce((sum, line) => sum + line.lines, 0)
+    // Whether the line that stands apart is among those drawn, and the
+    // half line it then stands under.
+    readonly property bool parted: apart > 0 && begun.length > apart
+    readonly property real gap: parted ? room : 0
+    readonly property int lines: (told ? Math.max(1, ledLines) : 0) + (standing ? 1 : 0)
     // How tall it stands: nothing, with nothing to say.
-    readonly property real tall: lines === 0 ? 0 : 2 * room + lines * pitch
+    readonly property real tall: lines === 0 ? 0 : 2 * room + lines * pitch + gap
     // What it draws, for the launcher's report.
     readonly property var drawn: ({
-            led: letter.told ? words.text : "",
-            lines: letter.told ? words.lineCount : 0,
+            led: letter.told ? letter.shown : "",
+            lines: letter.told ? Math.max(1, letter.ledLines) : 0,
             whole: letter.wholeLines,
             cut: letter.cut,
             stands: letter.standing ? stood.text : "",
@@ -87,24 +105,38 @@ Item {
     implicitHeight: tall
 
     // Fits what led to it to its lines, by laying each cut it tries in a
-    // text the size of the one drawn, which breaks lines as that does:
-    // the whole, then the most whole words that stand in `most` lines
-    // with an ellipsis after them (Reading.js's mostFitting, which asks
-    // few of them). It says whether it cut to the pile that gave it its
-    // words (`cuts`).
+    // text the size of those drawn, which breaks lines as they do, a
+    // line its source begins at a time: the whole, then the most whole
+    // words that stand in `most` lines with an ellipsis after them
+    // (Reading.js's mostFitting, which asks few of them). It says
+    // whether it cut to the pile that gave it its words (`cuts`).
     function fit() {
-        const fits = text => {
-            probe.text = text;
-            return probe.lineCount <= letter.most;
+        const laid = text => {
+            let from = 0;
+            return text.split("\n").map((said, at) => {
+                probe.hung = letter.hung[at] === true;
+                probe.text = "";
+                probe.text = said;
+                const line = { said, at, from, hung: probe.hung,
+                    lines: Math.max(1, probe.lineCount) };
+                from += line.lines;
+                return line;
+            });
         };
-        probe.text = whole;
-        wholeLines = told ? probe.lineCount : 0;
+        const taken = text => laid(text).reduce((sum, line) => sum + line.lines, 0);
+        wholeLines = told ? taken(whole) : 0;
         const parts = whole.split(" ");
         const cutTo = count => Reading.cutAt(parts, count, "\u2026");
-        shown = !told || fits(whole) ? whole
-            : cutTo(Reading.mostFitting(parts.length - 1, count => fits(cutTo(count))));
+        shown = !told || wholeLines <= most ? whole
+            : cutTo(Reading.mostFitting(parts.length - 1, count => taken(cutTo(count)) <= most));
+        begun = told ? laid(shown) : [];
         probe.text = "";
         says?.cuts?.(cut);
+    }
+    // Sets a hung line's wrapped lines in, each as it's laid.
+    function hangs(laid) {
+        laid.x += hang;
+        laid.width -= hang;
     }
     onWholeChanged: fit()
     onMostChanged: fit()
@@ -135,7 +167,7 @@ Item {
         width: Math.max(0, letter.width - x - letter.inset)
         onWidthChanged: letter.fit()
         visible: letter.told
-        text: letter.shown
+        text: letter.begun[0]?.said ?? ""
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         maximumLineCount: letter.most
@@ -150,10 +182,44 @@ Item {
             : Theme.level.voice.variableAxes
     }
 
-    // The text a cut is tried in, set as the one drawn and as wide, and
+    // The lines its source begins under the first, each on the line of
+    // the head it starts on, those from the one that stands apart half a
+    // line lower, a hung one's wrapped lines set in.
+    Repeater {
+        model: letter.told ? letter.begun.slice(1) : []
+
+        Text {
+            id: line
+            required property var modelData
+            x: words.x
+            y: letter.room + modelData.from * letter.pitch
+                + (letter.parted && modelData.at >= letter.apart ? letter.room : 0)
+                + letter.base - baselineOffset
+            width: words.width
+            text: modelData.said
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            lineHeight: letter.pitch
+            lineHeightMode: Text.FixedHeight
+            color: words.color
+            font: words.font
+            onLineLaidOut: laid => {
+                if (line.modelData.hung && laid.number > 0)
+                    letter.hangs(laid);
+            }
+        }
+    }
+
+    // The text a cut is tried in, set as the ones drawn and as wide, and
     // never seen.
     Text {
         id: probe
+        // Whether the line it tries is a hung one.
+        property bool hung: false
+        onLineLaidOut: laid => {
+            if (probe.hung && laid.number > 0)
+                letter.hangs(laid);
+        }
         visible: false
         width: words.width
         textFormat: Text.PlainText
@@ -171,8 +237,8 @@ Item {
         id: stood
         objectName: "letterStands"
         x: words.x
-        y: letter.room + (letter.told ? Math.max(1, words.lineCount) : 0) * letter.pitch
-            + letter.base - baselineOffset
+        y: letter.room + (letter.told ? Math.max(1, letter.ledLines) : 0) * letter.pitch
+            + letter.gap + letter.base - baselineOffset
         width: Math.max(0, since.x - x - (since.text === "" ? 0 : Theme.space.rung.groups))
         visible: letter.standing
         text: letter.stands

@@ -260,21 +260,32 @@ function standsSaid(letter, said) {
 // to handle it in that dialog"): what `led` to it, its lines the head's
 // to break, and under it what its session `labelled` apart, each begun
 // on a line of its own so the one it would choose is found at a line's
-// start and not inside fourteen lines run together; where its source
-// left that out, that it did (`left`); how it `stands`; and `when`, the
-// time it has waited since with how long ago, which what began says it
-// began. `since` is that time said as the launcher says one (sinceSaid),
-// "" with none.
+// start and not inside fourteen lines run together; which of those
+// lines are `hung`, a wrapped one set in so it doesn't blur into the
+// next; which line stands `apart`, half a line under the one before, 0
+// for none, as what its session said apart does under what led to it
+// (E6N55C, 2026-12-16: "a blank half-line between what led to it and
+// the choice, as the card already parts the context from the
+// question"); where its source left what led to it out, that it did
+// (`left`); how it `stands`; and `when`, the time it has waited since
+// with how long ago, which what began says it began. `since` is that
+// time said as the launcher says one (sinceSaid), "" with none.
 function headSaid(letter, said, since) {
-    const led = [letter.led].concat(letter.labelled ?? [])
-        .map(part => String(part ?? "").replace(BLANKS, " ").trim())
-        .filter(part => part !== "").join("\n");
+    const flowed = part => String(part ?? "").replace(BLANKS, " ").trim();
+    const own = flowed(letter.led);
+    const under = (letter.labelled ?? [])
+        .map(part => ({ said: flowed(part.said), hung: part.hung === true }))
+        .filter(part => part.said !== "");
+    const lines = (own === "" ? [] : [{ said: own, hung: false }]).concat(under);
+    const led = lines.map(line => line.said).join("\n");
     const began = letter.began === true && since !== "";
     return {
         led,
         left: led === "" ? leftSaid(letter, said) : "",
         stands: standsSaid(letter, said),
-        when: began ? filled(said.began, { ago: since }) : since
+        when: began ? filled(said.began, { ago: since }) : since,
+        hung: lines.map(line => line.hung),
+        apart: own !== "" && under.length > 0 ? 1 : 0
     };
 }
 
@@ -289,25 +300,41 @@ function headSays(head) {
 // own sentence makes of the words that end it for one that doesn't.
 const ENDED_TWICE = /([.!?\u2026])\.$/;
 
-// The options an ask's session listed and the one it would choose, each
-// under the label its session wrote it by (`tells`) and ended as a
-// sentence, for the letter to say under what led to it. They're `apart`
-// only for an ask that serves no answers to choose among: one that does
-// says them as its rows, where each is his to press.
+// What parts one option from the next in the line its session lists
+// them in.
+const PARTED = /;\s+/u;
+
+// The one an ask's session would choose and then the options it listed,
+// each under the label its session wrote it by (`tells`) and ended as a
+// sentence, for the letter to say under what led to it: lines, each
+// `said` and whether a wrapped one is `hung`. The choice is first, since
+// it's the thing he may just agree to and he reads it before the list
+// (E6N55C, 2026-12-16: "«I'd choose: …» stands FIRST, right under what
+// led to it, then «Options:»"). Options its session parted with "; "
+// each take a line of their own under the label's, hung; one alone
+// stays on the label's line. They're `apart` only for an ask that
+// serves no answers to choose among: one that does says them as its
+// rows, where each is his to press.
 function labelled(apart, tells) {
+    const ended = (words, part) => filled(words, { part }).replace(ENDED_TWICE, "$1");
     const under = (words, part) => {
         const told = String(part ?? "").trim();
-        return told === "" ? "" : filled(words, { part: told }).replace(ENDED_TWICE, "$1");
+        return told === "" ? "" : ended(words, told);
     };
-    return [under(tells.options, apart?.options), under(tells.chooses, apart?.recommended)]
-        .filter(part => part !== "");
+    const each = String(apart?.options ?? "").trim().split(PARTED);
+    const lined = each.length < 2 ? [under(tells.options, each[0])]
+        : ended(tells.options, `\n${each.join(";\n")}`).split("\n").map(line => line.trim());
+    return [{ said: under(tells.chooses, apart?.recommended), hung: false }]
+        .concat(lined.map((said, at) => ({ said, hung: each.length > 1 && at > 0 })))
+        .filter(line => line.said !== "");
 }
 
-// What led to a letter whole, with what its session labelled apart under
-// it, in paragraphs, as the drawer of the row saying what it is says
-// them where the head had to cut them.
+// What led to a letter whole, and under it in a paragraph of their own
+// the lines its session labelled apart, as the drawer of the row saying
+// what it is says them where the head had to cut them.
 function ledWhole(letter) {
-    return [String(letter.led ?? "").trim()].concat(letter.labelled ?? [])
+    return [String(letter.led ?? "").trim(),
+        (letter.labelled ?? []).map(line => line.said).join("\n")]
         .filter(part => part !== "").join("\n\n");
 }
 

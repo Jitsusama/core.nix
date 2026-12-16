@@ -205,7 +205,8 @@ QtObject {
             + "the head's to break, what it holds up and since when",
             Letters.headSaid(asked, said, since),
             { led: "Eleven of March's receipts name two trips. Nothing says which paid.",
-                left: "", stands: "holds up March's other 140 receipts", when: since });
+                left: "", stands: "holds up March's other 140 receipts", when: since,
+                hung: [false], apart: 0 });
         check(failures, "one holding up only the thing its path names says its own work "
             + "waits, never that name again",
             Letters.headSaid(Object.assign({}, asked, { holds: "Receipts Filed by Trip" }),
@@ -215,20 +216,22 @@ QtObject {
             Letters.headSaid({ triggered: "Receipts Filed by Trip", is: "Which trip?", led: " " },
                 said, ""),
             { led: "", left: "Receipts Filed by Trip didn't say what led to this", stands: "",
-                when: "" });
+                when: "", hung: [], apart: 0 });
         check(failures, "what began says who is in it and when it began, never what it "
             + "holds up",
             [Letters.headSaid({ began: true, holds: "Ana Lima and 2 others" }, said, since),
                 Letters.headSaid({ began: true }, said, since)],
             [{ led: "", left: "", stands: "with Ana Lima and 2 others",
-                    when: "began 11:48 \u00b7 12 min ago" },
-                { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago" }]);
+                    when: "began 11:48 \u00b7 12 min ago", hung: [], apart: 0 },
+                { led: "", left: "", stands: "", when: "began 11:48 \u00b7 12 min ago", hung: [],
+                    apart: 0 }]);
         check(failures, "what says what he's to do leaves that to its row, and says here "
             + "only what happens otherwise",
             Letters.headSaid({ triggered: "Battery", is: "8% left", holds: "Reef Quest",
                 does: "plug in to keep going", led: "left unplugged, the machine stops" },
                 said, ""),
-            { led: "left unplugged, the machine stops", left: "", stands: "", when: "" });
+            { led: "left unplugged, the machine stops", left: "", stands: "", when: "",
+                hung: [false], apart: 0 });
         check(failures, "a head saying nothing takes no room, and one saying any part does",
             [Letters.headSays(Letters.headSaid({ is: "Sign In" }, said, "")),
                 Letters.headSays(null),
@@ -274,26 +277,34 @@ QtObject {
             ["it counts in that trip alone", long, "", ""]);
         const labels = { options: "Options: {part}.", chooses: "I'd choose: {part}." };
         const apart = { options: "the first trip; both trips", recommended: "the first trip" };
-        check(failures, "an ask that serves no answers says the options its session listed "
-            + "and the one it would choose, each under its label and ended as a sentence, "
-            + "one that ends its own keeping its end",
+        const line = (words, hung) => ({ said: words, hung: hung === true });
+        check(failures, "an ask that serves no answers says the one its session would choose "
+            + "and then the options it listed, each under its label and ended as a sentence, "
+            + "one that ends its own keeping its end; options parted with a semicolon each "
+            + "take a line under the label's, hung, and one alone stays on the label's",
             [Letters.labelled(apart, labels),
                 Letters.labelled({ options: " keep it; drop it? " }, labels),
+                Letters.labelled({ options: "keep it" }, labels),
                 Letters.labelled(null, labels), Letters.labelled({}, labels)],
-            [["Options: the first trip; both trips.", "I'd choose: the first trip."],
-                ["Options: keep it; drop it?"], [], []]);
+            [[line("I'd choose: the first trip."), line("Options:"),
+                    line("the first trip;", true), line("both trips.", true)],
+                [line("Options:"), line("keep it;", true), line("drop it?", true)],
+                [line("Options: keep it.")], [], []]);
         const asks = { led: "Eleven name\n\ntwo trips. ",
             labelled: Letters.labelled(apart, labels) };
+        const head = Letters.headSaid(asks, {}, "");
+        const bare = Letters.headSaid({ labelled: asks.labelled }, {}, "");
         check(failures, "its head says each on a line of its own under what led to it, "
-            + "whose own lines are the head's to break; whole, they're its paragraphs",
-            [Letters.headSaid(asks, {}, "").led, Letters.ledWhole(asks),
-                Letters.headSaid({ labelled: asks.labelled }, {}, "").led,
-                Letters.ledWhole({ led: " Eleven. " })],
-            ["Eleven name two trips.\nOptions: the first trip; both trips.\n"
-                + "I'd choose: the first trip.",
-                "Eleven name\n\ntwo trips.\n\nOptions: the first trip; both trips.\n\n"
-                + "I'd choose: the first trip.",
-                "Options: the first trip; both trips.\nI'd choose: the first trip.", "Eleven."]);
+            + "whose own lines are the head's to break, the choice half a line under that "
+            + "and the options hung; whole, they're a paragraph under what led to it",
+            [head.led, head.hung, head.apart, Letters.ledWhole(asks), bare.led, bare.hung,
+                bare.apart, Letters.ledWhole({ led: " Eleven. " })],
+            ["Eleven name two trips.\nI'd choose: the first trip.\nOptions:\nthe first trip;\n"
+                + "both trips.", [false, false, false, true, true], 1,
+                "Eleven name\n\ntwo trips.\n\nI'd choose: the first trip.\nOptions:\n"
+                + "the first trip;\nboth trips.",
+                "I'd choose: the first trip.\nOptions:\nthe first trip;\nboth trips.",
+                [false, false, true, true], 0, "Eleven."]);
     }
 
     // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's
