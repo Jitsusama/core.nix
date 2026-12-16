@@ -24,3 +24,6 @@ its length, each a module of it:
   emptying or the worker only would rather not, and is sent to no
   other where the worker costs nothing or refuses by a key of its
   own; and work that names a worker itself is held to none.
+- `judged.rs`: what the placements log keeps of how each machine was
+  judged: no list of preferences met where the work prefers nothing,
+  and a line kept before the list was reads by its count.
