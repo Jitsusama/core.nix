@@ -56,7 +56,7 @@ describe("what the agent hears of an answer", () => {
 		const text = answerText({ state: "refused", why: "" });
 
 		expect(text).toBe(
-			"The ask was refused before it reached Joel, and what refused it said nothing of why. Joel saw nothing of it. Tell your orchestrator, as a finding, that a secret ask was refused with no reason given.",
+			"The ask was refused before it reached Joel, and what refused it said nothing of why. Joel saw nothing of it. Send as a finding to need (mesh_send to: need, about: secret asks) that a secret ask was refused with no reason given.",
 		);
 	});
 
