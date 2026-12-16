@@ -7186,7 +7186,7 @@
             "said": "the last 600 seconds"
           },
           {
-            "name": "Bar at Rest",
+            "name": "Bar",
             "said": "5.00% of a core · 10.0 MB read a minute · 1.00 MB written a minute"
           }
         ],
@@ -8419,7 +8419,7 @@
         {
           "hue": "warning",
           "keep": 5,
-          "said": "1 over at rest"
+          "said": "2 over the bar"
         },
         {
           "keep": 4,
@@ -8450,7 +8450,7 @@
     "row": {
       "acts": [
         {
-          "copy": "10.7 MB written a minute, over its 1.00 MB at rest",
+          "copy": "10.7 MB written a minute, over its bar of 1.00 MB",
           "key": "verb:copy"
         }
       ],
@@ -8463,7 +8463,31 @@
       "place": "footprint",
       "side": [
         {
-          "said": "10.7 MB written a minute, over its 1.00 MB at rest"
+          "said": "10.7 MB written a minute, over its bar of 1.00 MB"
+        }
+      ]
+    }
+  },
+  {
+    "key": "row:footprint:node:machine:osprey",
+    "kind": "row",
+    "row": {
+      "acts": [
+        {
+          "copy": "31.0% of a core, over its bar of 7.00%",
+          "key": "verb:copy"
+        }
+      ],
+      "depth": 1,
+      "key": "row:footprint:node:machine:osprey",
+      "kind": "figure",
+      "name": "osprey",
+      "order": 21504,
+      "parent": "row:footprint:node",
+      "place": "footprint",
+      "side": [
+        {
+          "said": "31.0% of a core, over its bar of 7.00%"
         }
       ]
     }

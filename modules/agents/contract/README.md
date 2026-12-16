@@ -889,8 +889,8 @@ read: the collection says `"sessionsOverNames": "month"` (the value,
 not the key; a watch from before 15 December named only the last seven
 days' spenders and says none), a heartbeat vouches for the watch now,
 the watch says when its last read that passed over no log began
-(`logsReadAt`, as text: its status's where that says one, else its
-collection's, as a watch of 15 December says it) and that is within
+(`logsReadAt`, as text, in its status alone: a collection that says it
+too, as a watch of 15 December did, is not read for it) and that is within
 the last fifteen minutes, the cell runs on the watch's own machine, and it began before
 that read did. A watch that says no such moment is trusted of nothing.
 The stamp says a cell had spent nothing by then, and a later pass names
@@ -1296,13 +1296,14 @@ What the mycelium node itself takes of each machine, from the key
 `read_calls_bytes` (a minute), `memory` (bytes resident), `sent` (bytes
 its links sent in the last hour, with `received` beside it once a node
 counts that), `disk` (bytes its state holds),
-`seconds` (what the rates span), `busy_sessions` and `bar` (the most a
-node at rest may take of `processor`, `read` and `written`). A key the
+`seconds` (what the rates span), `busy_sessions` and `bar` (the most
+the node may take of `processor`, `read` and `written`). A key the
 record leaves out wasn't read and says "…", never nought; a key this
-doesn't name is passed over. A figure is held to its bar only where
-`busy_sessions` is 0: a node with a session busy, or one that doesn't
-say, is held to none; a figure at its bar isn't over it, and a bar of
-nought holds a figure to nothing. A share below nought, or a count of
+doesn't name is passed over. A figure is held to its bar as the record
+says it, whatever `busy_sessions` says: the node raises its own bar for
+each session busy, so no reader works that out. A figure at its bar
+isn't over it, and a bar of nought, or one left out, holds a figure to
+nothing. A share below nought, or a count of
 bytes that isn't whole, is read as left out. What its links sent is a
 least by the node's own word, so it wears a plus by its number wherever
 it is said ("3.20+ MB sent in the last hour").
@@ -1313,25 +1314,25 @@ each over the reached machines whose `node` says it ("0.326+ cores ·
 A sum that fewer machines say than the node reaches is a floor and
 wears the plus ("0.326+ cores"); one no machine says is "…"; and while
 some reached say no `node` the side ends with how many do ("4 of 5
-machines read"). Where any node at rest is over its bar the side leads, in
-`warning`, with how many ("1 over at rest"), and the three furthest
+machines read"). Where any node is over its bar the side leads, in
+`warning`, with how many ("2 over the bar"), and the three furthest
 over are figures under the part, `row:footprint:node:machine:<name>`,
 each saying what is furthest over ("10.7 MB written a minute, over its
-1.00 MB at rest"). The part steps to `footprint/node`. Where no reached
+bar of 1.00 MB"). The part steps to `footprint/node`. Where no reached
 machine says `node` its side is "…" and its `acts` are empty. It
 raises nothing in Health or For You, and the top's Footprint row says
 nothing of it.
 
 `footprint/node` is one row of kind `machine` for each reached machine
-that says `node`, fifty at most as every list: those held to a bar
-first, the furthest over or nearest it leading, then those held to
-none, by name. A row's side is its processor ("1.20% of a core"),
+that says `node`, fifty at most as every list: those that say a bar
+and a figure it holds first, the furthest over or nearest it leading,
+then the rest, by name. A row's side is its processor ("1.20% of a core"),
 memory, sent and disk, led in `warning` by what is furthest over its
 bar where one is. Its acts are a step to the machine's page and
 `verb:details`, and its `drawer` holds every figure: Processor, Memory,
 Read, Written, Read Calls, Sent, Received (a least as Sent is, and "…"
 of a node that doesn't count it), Disk, Busy Sessions, Measured Over
-and Bar at Rest.
+and Bar.
 
 `head:footprint` says the processors busy and the disk held, with a
 spark of the busy share over the last twenty readings, each at least

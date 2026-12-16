@@ -1189,9 +1189,9 @@
         "disk": 15000000,
         "busy_sessions": 2,
         "bar": {
-          "processor": 0.05,
+          "processor": 0.07,
           "read": 10000000,
-          "written": 1000000
+          "written": 1500000
         }
       },
       "measured_at": "2026-12-14T11:59:57Z",

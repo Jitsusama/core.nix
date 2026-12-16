@@ -241,12 +241,15 @@
   cell's jobs and its place in line leading to the queue only where it says any, a
   machine's traffic said a day since its boot, of none that says no boot, is out of
   reach or has been up under a day, and summed on Footprint over those that say any,
-  what the node itself takes of each machine said from its record's own word: summed
-  on Footprint over the machines that say all of it, as floors with how many were
-  read while that's short of those reached, led by how many at rest are over the bar
+  what the node itself takes of each machine said from its record's own word: each
+  figure summed on Footprint over the machines that say it, as floors with how many
+  were read while that's short of those reached, led by how many are over the bar
   their record carries, a row a machine in a list of fifty at most, the furthest over
-  first, a node with a session busy held to no bar, a key left out said unread and
-  never as nought, and the same figures on the machine's own page,
+  first, a node held to its bar whatever runs on it, a key left out said unread and
+  never as nought, the same figures on the machine's own page, and the first two
+  records real nodes said read as their figures,
+  a cell left out of the spend watch's book trusted only by the last whole read the
+  watch's status says, its collection read for that no longer,
   a machine's boot said as a moment where its node says one and reaches it,
   a network's and a machine's cells' spend summed today, by the hour, the week and
   the month, a sum over cells the watch has read only some of said as a floor, one

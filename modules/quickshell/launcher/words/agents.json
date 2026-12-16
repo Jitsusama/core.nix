@@ -831,10 +831,10 @@
         "nodeWritten": "{size} written a minute",
         "nodeSent": "{size} sent in the last hour",
         "nodeDisk": "{size} on disk",
-        "nodeOver": "{figure}, over its {bar} at rest",
+        "nodeOver": "{figure}, over its bar of {bar}",
         "nodeCalls": "{count} a minute \u00b7 {size}",
         "nodeSpan": "the last {count} seconds",
-        "nodesOver": "{count} over at rest",
+        "nodesOver": "{count} over the bar",
         "nodesRead": "{read} of {all} machines read"
       }
     },
@@ -861,7 +861,7 @@
     { "id": "agents:footprint:node-received", "in": "agents:footprint", "name": "Received" },
     { "id": "agents:footprint:node-span", "in": "agents:footprint", "name": "Measured Over" },
     { "id": "agents:footprint:node-busy", "in": "agents:footprint", "name": "Busy Sessions" },
-    { "id": "agents:footprint:node-bar", "in": "agents:footprint", "name": "Bar at Rest" },
+    { "id": "agents:footprint:node-bar", "in": "agents:footprint", "name": "Bar" },
     {
       "id": "agents:health",
       "in": "agents",

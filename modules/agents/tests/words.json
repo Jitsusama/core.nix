@@ -942,12 +942,12 @@
         "nodeCore": "{share}% of a core",
         "nodeDisk": "{size} on disk",
         "nodeMemory": "{size} memory",
-        "nodeOver": "{figure}, over its {bar} at rest",
+        "nodeOver": "{figure}, over its bar of {bar}",
         "nodeRead": "{size} read a minute",
         "nodeSent": "{size} sent in the last hour",
         "nodeSpan": "the last {count} seconds",
         "nodeWritten": "{size} written a minute",
-        "nodesOver": "{count} over at rest",
+        "nodesOver": "{count} over the bar",
         "nodesRead": "{read} of {all} machines read",
         "noneShort": "none short",
         "of": "{used} of {all}",
@@ -1256,7 +1256,7 @@
     {
       "id": "agents:footprint:node-bar",
       "in": "agents:footprint",
-      "name": "Bar at Rest"
+      "name": "Bar"
     },
     {
       "id": "agents:health:cells",
