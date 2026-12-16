@@ -261,9 +261,10 @@ export function putOff(text: string, now: number): string | undefined {
 }
 
 /**
- * What a message is said to do, for its sender to mend, where its
+ * What a message is said to do, for its sender to mend, in the words
+ * its keeper of words gave (KP0L6A, d422c7bd), where its
  * `words` put work off. It reads on from "It".
  */
 export function putOffSaid(words: string): string {
-	return `puts work off to a day or an hour ("${words}"). A date stands only where the person passed it in, quoted as his with its time. Anything still open is one of four: done now; waiting on a named thing that is not the clock (a merge, a machine, a cell's answer, his word) and taken up the minute that comes; handed on now, as a need put to the network or a cell started for it; or dropped, and said so. It went as written and this is said once: where the day is your own, mend it now with a message that \`supersedes\` this one.`;
+	return `puts work off to a day or an hour ("${words}"). A date stands only where the person passed it in, quoted as his with its time. What is open is one of four: done now; waiting on a named thing that is not the clock (a merge, a machine, a cell's answer, his word); handed on now, as a need put to the network or a cell started for it; or dropped, and said so. It went as written, and this is said once: where the day is your own, send a message that \`supersedes\` this one and names none.`;
 }

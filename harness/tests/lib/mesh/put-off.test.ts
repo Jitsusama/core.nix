@@ -146,12 +146,8 @@ describe("a time that puts nothing off", () => {
 
 describe("what a sender is told of a put-off", () => {
 	it("names the words, the four things an open row is, and whose a date is", () => {
-		const said = putOffSaid("mine by 18:00Z Mon 21 Dec");
-		expect(said).toContain('("mine by 18:00Z Mon 21 Dec")');
-		expect(said).toContain("only where the person passed it in");
-		for (const form of ["done now", "waiting on", "handed on now", "dropped"]) {
-			expect(said, form).toContain(form);
-		}
-		expect(said).toContain("`supersedes`");
+		expect(putOffSaid("mine by 18:00Z Mon 21 Dec")).toBe(
+			'puts work off to a day or an hour ("mine by 18:00Z Mon 21 Dec"). A date stands only where the person passed it in, quoted as his with its time. What is open is one of four: done now; waiting on a named thing that is not the clock (a merge, a machine, a cell\'s answer, his word); handed on now, as a need put to the network or a cell started for it; or dropped, and said so. It went as written, and this is said once: where the day is your own, send a message that `supersedes` this one and names none.',
+		);
 	});
 });
