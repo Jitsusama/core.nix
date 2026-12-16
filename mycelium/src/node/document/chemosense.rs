@@ -1,13 +1,11 @@
 //! Which of this node's quests say an ask's words: a chemosense
 //! ([`crate::wire::Chemosense`]), answered of this machine's own
-//! records and of no other's. Joel, 7 December 2026: «a clean
-//! mechanism to grab these without having direct file access and
-//! instead some sort of distributed querying mechanism»; and 16
-//! November: «we need mycellium to be able to map this out so it is
-//! simple to find». So the node keeps a map, for each document it
-//! would send, of which words it says ([`words::keys`]) and none of
-//! its text, and an ask is answered from the map, with a passage cut
-//! from the few documents that say the most.
+//! records and of no other's. A cell that lacks context has no file
+//! of the quest that holds it, and a store sent whole to be searched
+//! is more than a network carries. So the node keeps a map, for each
+//! document it would send, of which words it says ([`words::keys`])
+//! and none of its text, and an ask is answered from the map, with a
+//! passage cut from the few documents that say the most.
 //!
 //! One judge, and no second: a document is matched, and a passage
 //! cut from it, only where an ask for it by name would be answered
@@ -375,9 +373,10 @@ impl Map {
     }
 }
 
-/// The title the hypha of the quest `id` says among `records`.
+/// The title the hypha of the quest `id` says among `records`, as a
+/// row says one: its first [`Row::TITLE`] characters on one line.
 fn title_of(records: &[Value], id: &str) -> Option<String> {
     let its = |record: &&Value| record["id"].as_str() == Some(id);
-    let record = records.iter().find(its)?;
-    record["title"].as_str().map(str::to_owned)
+    let title = records.iter().find(its)?["title"].as_str()?;
+    Some(words::on_one_line(title.chars().take(Row::TITLE)))
 }

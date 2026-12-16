@@ -175,16 +175,16 @@ in
       description = ''
         The command that reads whether the node answers, run once an
         ask went through or one failed having said it was switching,
-        since either started the node again and what is told goes
-        through it: it ends successfully where the node answers. The
-        agent is no session, so name the realm where the command needs
-        one. It is given twenty seconds, killed five seconds on where
+        since either may have started the node again and what is told
+        goes through it: it ends successfully where the node answers.
+        The agent is no session, so name the realm where the command
+        needs one. It is given twenty seconds, killed five seconds on where
         it doesn't end when told to, and is run again each ten seconds
         while it ends otherwise, seven times in all; what it found is
         kept in the record with what it came after, and a node that
-        doesn't answer is told as well. Empty, nothing reads the node after a move. Its
-        first word can't be `--`, which is what parts it from the
-        telling.
+        doesn't answer is told as well. Empty, nothing reads the node
+        after a move. Its first word can't be `--`, which is what parts
+        it from the telling.
       '';
     };
   };

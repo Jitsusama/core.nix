@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::work_disk::WITHIN;
-use super::{SystemFiles, found_here};
+use super::{SystemFiles, TakesHyph, found_here};
 use crate::place;
 
 /// Where a machine's facts are read from, beyond the machine itself.
@@ -59,6 +59,13 @@ pub struct Sources {
     /// nowhere, as a test's is, whose builder may be too busy to
     /// answer in a second.
     pub reads_within: Duration,
+    /// Whether its node's build reads a hypha's id, as the node
+    /// asked its own reader ([`Sources::taking`]). Any other
+    /// program that measures holds no yes of it, a link's end
+    /// measuring for a node that gives it no answer among them:
+    /// the build it would answer for is its own, which may be
+    /// newer than the node's.
+    pub takes_hyph: TakesHyph,
 }
 
 impl Sources {
@@ -85,6 +92,7 @@ impl Sources {
             system: SystemFiles::here(),
             busy: true,
             reads_within: WITHIN,
+            takes_hyph: TakesHyph::Unread,
         }
     }
 
@@ -145,6 +153,7 @@ impl Sources {
             system: SystemFiles::nowhere(),
             busy: false,
             reads_within: Duration::from_secs(30),
+            takes_hyph: TakesHyph::Unread,
         }
     }
 

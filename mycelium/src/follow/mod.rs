@@ -46,7 +46,18 @@
 //!    with each to a day ([`gap`]), counted from when the ask began,
 //!    so a build a machine can't take costs it a few asks a day and a
 //!    cache that was away is asked again soon.
-//! 8. Otherwise the ask is kept, the node is asked, and its answer
+//! 8. Two other machines' `taken` facts say they pointed back from
+//!    the path: nothing, kept as a wait that counts as an ask, so the
+//!    two are weighed again a gap on and the gap doubles with each
+//!    wait. A build that passed its checks and fails where it runs is
+//!    so started on by the machines whose turn came first and not by
+//!    those after. It is a wait and no ending: once fewer than two
+//!    say so the node is asked, and a take asked by hand is followed
+//!    as ever (3). Known wrong: a machine says one take, its last, so
+//!    one that takes a harness after pointing back says so no more;
+//!    and two machines that pointed back for a fault of their own
+//!    hold the rest to the build before until a record names another.
+//! 9. Otherwise the ask is kept, the node is asked, and its answer
 //!    kept. Nothing is asked that couldn't first be kept.
 //!
 //! What is kept is one path a kind: a record that names another path
@@ -67,6 +78,8 @@ use crate::take::{Kind, LET_GO, POINTED_BACK, RESTARTING, TOOK, Take, Taken, UNP
 pub mod laid;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod waited;
 
 /// The one version of a record this follower reads.
 pub const VERSION: u64 = 1;
@@ -80,6 +93,10 @@ pub const UNANSWERED: &str = "unanswered";
 /// How an ask is kept before its node is asked, and stays kept where
 /// the run ended before its answer was.
 pub const ASKED: &str = "asked";
+
+/// How a path is kept that wasn't asked, since two other machines
+/// pointed back from it.
+pub const WAITED: &str = "waited";
 
 /// How long the node has to say which machine this is.
 pub const ANSWERS_WITHIN: Duration = Duration::from_secs(5);
@@ -132,11 +149,12 @@ pub struct Followed {
     pub sha: String,
     /// Its store path.
     pub path: PathBuf,
-    /// How many times the node was asked to take it.
+    /// How many times the node was asked to take it, or it waited on
+    /// machines that pointed back from it.
     pub asks: u32,
     /// How the last ask ended: one of [`ENDINGS`], or [`RESTARTING`],
-    /// [`REFUSED`], [`UNANSWERED`] or [`ASKED`], after which it is asked
-    /// again.
+    /// [`REFUSED`], [`UNANSWERED`], [`ASKED`] or [`WAITED`], after
+    /// which it is asked again.
     pub ended: String,
     /// Why, where it didn't take.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -169,6 +187,16 @@ pub trait Node {
     ///
     /// Where no answer came, which says nothing of whether it took.
     fn take(&mut self, machine: &str, take: &Take) -> io::Result<Answered>;
+
+    /// Each machine the node knows that has a `taken` fact, by name,
+    /// with the fact: none, of a node that says nothing of others.
+    ///
+    /// # Errors
+    ///
+    /// Where the node doesn't answer.
+    fn others(&mut self) -> io::Result<Vec<(String, Taken)>> {
+        Ok(Vec::new())
+    }
 }
 
 /// What a run follows with.
@@ -427,8 +455,25 @@ fn one(
         && since.is_some_and(|since| since < gap(kept.asks))
     {
         let wait = gap(kept.asks).as_secs() / 60;
-        let why = format!("it is asked again {wait} minutes after its last ask");
+        let last = if kept.ended == WAITED { "wait" } else { "ask" };
+        let why = format!("it is asked again {wait} minutes after its last {last}");
         return nothing(why, true);
+    }
+    let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
+    // Two machines that started on this build and went back to the
+    // one before say of it what its checks didn't: this one waits,
+    // and weighs them again a gap on.
+    if let [first, second, ..] = went_back(node, machine, record).as_slice() {
+        let waited = Followed {
+            asks: kept.map_or(0, |kept| kept.asks).saturating_add(1),
+            ended: WAITED.to_owned(),
+            why: Some(format!("{first} and {second} pointed back from it")),
+            at: now.to_string(),
+            ..fresh(record)
+        };
+        keep(&given.kept, &waited)?;
+        lines.push(Line::of(Did::Nothing, &waited));
+        return Ok(true);
     }
     // A record asks for no passing: each machine that follows it asks
     // its own node, so the build is taken by the one machine.
@@ -438,7 +483,6 @@ fn one(
         onward: crate::take::Onward::No,
         named: false,
     };
-    let now = jiff::Timestamp::from_second(given.now.as_second()).unwrap_or(given.now);
     // Kept before the node is asked: an ask that can't be kept would be
     // asked again each run, and a run that ends before the answer is
     // kept leaves this to say the build was asked.
@@ -475,6 +519,24 @@ fn one(
     lines.push(Line::of(Did::Asked, &followed));
     keep(&given.kept, &followed)?;
     Ok(on)
+}
+
+/// The machines other than `here` whose `taken` fact says they pointed
+/// back from `record`'s build, by name, each once: none where the
+/// node doesn't say, since a node that can't be read of others is
+/// still asked for the build.
+fn went_back(node: &mut dyn Node, here: &str, record: &Record) -> Vec<String> {
+    let others = node.others().unwrap_or_default();
+    let back = others.into_iter().filter(|(name, said)| {
+        name != here
+            && said.kind == record.kind
+            && said.path == record.path
+            && said.ended == POINTED_BACK
+    });
+    let mut names: Vec<String> = back.map(|(name, _)| name).collect();
+    names.sort();
+    names.dedup();
+    names
 }
 
 /// `record`'s path as nothing has been asked of it yet.
