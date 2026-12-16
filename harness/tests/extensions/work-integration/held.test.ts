@@ -24,7 +24,7 @@ import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { treeDir } from "../../../extensions/work-integration/broker.ts";
 import { GLYPH } from "../../../extensions/work-integration/render.ts";
-import { useSigns } from "../../../extensions/work-integration/sweep.ts";
+import { useSigns } from "../../../extensions/work-integration/use-signs.ts";
 import { systemFacts } from "../../../lib/core/process/process.ts";
 import { createTreeMemory } from "../../../lib/core/work/memory.ts";
 import { HAND_LOCKED, strandedDir } from "../../../lib/core/work/stranded.ts";

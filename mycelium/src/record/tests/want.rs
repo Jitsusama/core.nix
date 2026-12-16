@@ -255,6 +255,131 @@ fn a_want_a_link_carried_from_another_machine_is_read_into_its_record_and_back_t
     );
 }
 
+/// An approval begun at [`SINCE`] whose panel is `panel`.
+fn showing(panel: &Value) -> Value {
+    json!({"kind": "approval", "since": SINCE, "said": "Commit", "panel": panel})
+}
+
+// A session whose harness draws nothing has no screen to show a panel
+// on, so it says the panel with its want, and the window that reads a
+// node's record is all that draws it: a record that dropped the panel
+// left that window the want's line and its choices and nothing to
+// decide them by.
+#[test]
+fn a_record_keeps_the_panel_its_want_says_whole_and_in_its_place() {
+    let panel = "\"panel\":{\"title\":\"Commit\",\"body\":[\"fix(tides): drop stale rows\",\
+                 \"\",\"\\t3 files changed\"],\"cut\":2}";
+    let ask = "\"ask\":{\"choices\":[{\"value\":\"__enter__\",\"label\":\"Approve\"}],\
+               \"allowOther\":true,\"raised\":7}";
+    let whole = question(&format!(",{ask},{panel},\"held\":true"));
+    assert_eq!(
+        written(&whole),
+        record(&whole),
+        "a want that says a panel is written with it, after its ask and before its marks"
+    );
+    let bare = json!({"body": []});
+    assert_eq!(
+        kept(&showing(&bare)).get("panel"),
+        Some(&bare),
+        "a panel of no lines, title or count is kept as that"
+    );
+    let presence = Presence {
+        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
+        body: Arc::new(json!({
+            "session": "019a0000-0000-7000-8000-000000000000",
+            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
+            "wants": showing(&json!({"title": "Commit", "body": ["one", "two"]})),
+        })),
+        elsewhere: Some("tern".to_owned()),
+        lives: true,
+        unreachable_since: None,
+    };
+    let far = crate::mesh::session(&presence, "skiff").expect("the presence is a session's");
+    let said = serde_json::to_value(&far).expect("a record is said");
+    assert_eq!(
+        said["wants"]["panel"],
+        json!({"title": "Commit", "body": ["one", "two"]}),
+        "and tern's session says its panel in the record skiff's node makes of it"
+    );
+}
+
+// A panel is a stranger's words as an ask is. One cut short unsaid
+// would read as all its session drew, so a body out of its shape or
+// past its bound costs the want its panel whole, and never the want;
+// its title and its count are only shown, so each out of its shape is
+// left out alone.
+#[test]
+fn a_panel_out_of_its_shape_costs_its_want_the_panel_and_no_more() {
+    let drawn = |panel: &Value| kept(&showing(panel)).get("panel").cloned();
+    let lines = |many: usize, long: usize| json!({"body": vec!["é".repeat(long); many]});
+    assert_eq!(
+        drawn(&lines(32, 999)),
+        Some(lines(32, 999)),
+        "32 lines of 999 characters, each counting one more for its end, are 32,000 and kept"
+    );
+    assert_eq!(
+        drawn(&lines(1, 32_000)),
+        None,
+        "a line of 32,000 characters and its end pass the bound by one"
+    );
+    assert_eq!(
+        drawn(&lines(32_001, 0)),
+        None,
+        "an empty line counts one for its end, so 32,001 of them pass it too"
+    );
+    for unread in [
+        json!("one"),
+        json!(["one"]),
+        json!({"title": "Commit"}),
+        json!({"body": "one"}),
+        json!({"body": [7]}),
+        json!({"body": ["one\ntwo"]}),
+        json!({"body": ["\u{1b}[1mbold"]}),
+        json!({"body": ["one", "two\r"]}),
+    ] {
+        assert_eq!(
+            kept(&showing(&unread)),
+            json!({"kind": "approval", "since": SINCE, "said": "Commit"}),
+            "a panel said as {unread} costs its want the panel alone"
+        );
+    }
+    assert_eq!(
+        drawn(&json!({"body": ["\tby a tab"]})),
+        Some(json!({"body": ["\tby a tab"]})),
+        "a tab is what a table is laid by, and is kept"
+    );
+    for (title, kept_as) in [
+        (json!("é".repeat(200)), true),
+        (json!("é".repeat(201)), false),
+        (json!("two\nlines"), false),
+        (json!(""), false),
+        (json!(7), false),
+    ] {
+        let read = drawn(&json!({"title": title, "body": ["one"]})).expect("its panel is kept");
+        assert_eq!(
+            read.get("title"),
+            kept_as.then_some(&title),
+            "a title said as {title} is one line of at most 200 characters, or left out"
+        );
+    }
+    for (cut, counts) in [
+        (json!(1), true),
+        (json!(9_007_199_254_740_991_u64), true),
+        (json!(0), false),
+        (json!(-1), false),
+        (json!(1.5), false),
+        (json!(9_007_199_254_740_992_u64), false),
+        (json!("3"), false),
+    ] {
+        let read = drawn(&json!({"body": ["one"], "cut": cut})).expect("its panel is kept");
+        assert_eq!(
+            read.get("cut"),
+            counts.then_some(&cut),
+            "a count of lines left out said as {cut} is a count from one, or left out"
+        );
+    }
+}
+
 // A harness from before a want said its id, its ask or its marks says
 // none of them, and a node relays its record to readers that compare
 // what they are sent: a word written for a want that said none, or a
@@ -275,7 +400,7 @@ fn a_want_that_says_none_of_them_is_written_byte_for_byte_as_it_was() {
     }
     let unsaid = plain.replace(
         '}',
-        ",\"id\":null,\"ask\":null,\"held\":false,\"answer\":false}",
+        ",\"id\":null,\"ask\":null,\"panel\":null,\"held\":false,\"answer\":false}",
     );
     assert_eq!(
         written(&unsaid),

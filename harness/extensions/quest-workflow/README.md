@@ -913,7 +913,9 @@ while it waits its turn leaves without running.
   nothing. A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its
-  plan unchecked, child quests live, changes it proposed open
+  plan unchecked, child quests live, changes it proposed open,
+  changes it merged that no machine they work at yet holds
+  (`lib/mesh/looks/undelivered.ts`, each named with the machine)
   or things waiting on them, or retires it, nothing is sealed:
   the act is held on a row of the session's own, answered
   Conclude It (or Retire It) or Keep It Open, and the session

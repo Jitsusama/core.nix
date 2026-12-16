@@ -11,15 +11,18 @@ use std::time::{Duration, Instant};
 use rustix::fs::{Mode, OFlags, StatVfs};
 use serde::Serialize;
 
+use super::Sources;
+
 pub(super) mod in_time;
 
 /// The reads of a work disk that are out
 /// ([`in_time::Reads::within`]).
 static OUT: in_time::Reads<Option<WorkDisk>> = in_time::Reads::none();
 
-/// How long a measure waits for a read of its work disk: a second,
-/// where a disk that answers does so in far less.
-const WITHIN: Duration = Duration::from_secs(1);
+/// How long a machine's own measure waits for a read of its work
+/// disk ([`Sources::here`]): a second, where a disk that answers
+/// does so in far less.
+pub(super) const WITHIN: Duration = Duration::from_secs(1);
 
 /// The disk of the data home a machine's node looks in for a queue's
 /// record another account keeps ([`super::Sources::found_queue`]),
@@ -45,6 +48,25 @@ impl WorkDisk {
         (size > 0 && free <= size).then_some(Self { size, free })
     }
 
+    /// The work disk of a machine measured from `sources`: the disk
+    /// of the data home it looks for a record in
+    /// ([`Sources::found_queue`]), where that is another than its
+    /// home's, read within the wait they name
+    /// ([`Sources::reads_within`]), a second on a machine.
+    pub(super) fn read(sources: &Sources) -> Option<Self> {
+        Self::read_by(sources, folder)
+    }
+
+    /// [`Self::read`], the data home opened by `open` where that is
+    /// another than the system's own way ([`folder`]).
+    pub(super) fn read_by(
+        sources: &Sources,
+        open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
+    ) -> Option<Self> {
+        let record = sources.found_queue.as_deref();
+        Self::read_within(&sources.home, record, open, sources.reads_within)
+    }
+
     /// The disk of the data home `record` is looked for in, where it
     /// is another than `home`'s: none where no record is looked for,
     /// where one disk holds both, and where either can't be read.
@@ -57,26 +79,10 @@ impl WorkDisk {
     /// beneath. It is opened once, only as a folder, so a pipe laid
     /// at its name holds nobody, and both what numbers its disk and
     /// that disk's size are read of what was opened. All of it is
-    /// read within a second ([`WITHIN`]) or none is said
+    /// read within `within` or none is said
     /// ([`in_time::Reads::within`]), so a disk that doesn't answer
     /// holds each measure made of it at once that long, and no
     /// measure after them while a read of theirs is out.
-    pub(super) fn read(home: &Path, record: Option<&Path>) -> Option<Self> {
-        Self::read_by(home, record, folder)
-    }
-
-    /// [`Self::read`], the data home opened by `open` where that is
-    /// another than the system's own way ([`folder`]).
-    pub(super) fn read_by(
-        home: &Path,
-        record: Option<&Path>,
-        open: impl FnOnce(&Path) -> rustix::io::Result<File> + Send + 'static,
-    ) -> Option<Self> {
-        Self::read_within(home, record, open, WITHIN)
-    }
-
-    /// [`Self::read_by`], the read waited for `within` where that is
-    /// another than the measure's own second ([`WITHIN`]).
     pub(super) fn read_within(
         home: &Path,
         record: Option<&Path>,

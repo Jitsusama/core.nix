@@ -335,6 +335,9 @@ struct Fake {
     /// How many tells it refuses before it hears, as a notification
     /// server still starting does.
     deaf_for: usize,
+    /// What each look reads of the power, in turn; past them, the
+    /// charger.
+    power: std::collections::VecDeque<Result<Power, String>>,
 }
 
 impl Desk for Fake {
@@ -355,15 +358,21 @@ impl Desk for Fake {
         Ok(())
     }
 
-    /// On the charger and stalled on nothing, whatever the machine running
-    /// the tests is doing: on 8 November a builder swamped on its disk had
-    /// the guard here hold its routine work.
-    fn senses(&mut self) -> Senses {
+    /// On the charger unless a case says what its looks read, whatever
+    /// the machine running the tests is on.
+    fn power(&mut self) -> Result<Power, String> {
+        self.power.pop_front().unwrap_or(Ok(Power {
+            on_charger: true,
+            battery: None,
+        }))
+    }
+
+    /// Stalled on nothing, whatever the machine running the tests is
+    /// doing: on 8 November a builder swamped on its disk had the guard
+    /// here hold its routine work.
+    fn senses(&mut self, power: Power) -> Senses {
         Senses {
-            power: Power {
-                on_charger: true,
-                battery: None,
-            },
+            power,
             saver: self.saving(),
             pressure: Pressure::default(),
         }
@@ -650,6 +659,37 @@ fn a_healthy_disk_tells_the_desktop_nothing_and_a_deaf_one_is_told_of() {
     );
 }
 
+// The loop took each look's power by itself, one that failed as on
+// the charger: a look that couldn't read, on a laptop on its battery,
+// started the routine work that waits for the charger.
+#[test]
+fn the_loop_goes_by_its_last_look_at_the_power_where_one_fails_and_says_so_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let on_battery = Power {
+        on_charger: false,
+        battery: Some(40),
+    };
+    let unread = || Err("no supply answers".to_owned());
+    let mut desk = Fake {
+        power: [Ok(on_battery), unread(), unread()].into(),
+        ..Fake::default()
+    };
+    let said = stepped(&mut guard(dir.path()), 3, &mut desk);
+    let status = fs::read_to_string(dir.path().join("status.json")).unwrap();
+    let status: serde_json::Value = serde_json::from_str(&status).unwrap();
+    let unread = "disk-guard: reading the power: no supply answers: the last reading stands \
+                  until it reads again\n";
+    assert_eq!(
+        (status["routine"].clone(), said),
+        (
+            serde_json::json!({ "waits_for": "the charger" }),
+            format!("{unread}{STOPPING}")
+        ),
+        "what routine work waits for after a look on a battery and two that couldn't read, \
+         and what the loop said"
+    );
+}
+
 /// What the loop says once it takes its stop, last of all.
 const STOPPING: &str = "disk-guard: stopping\n";
 
@@ -829,7 +869,12 @@ fn a_stop_the_loop_takes_between_steps_is_never_left_for() {
 
 #[test]
 fn this_machine_can_be_sensed() {
-    let senses = senses(true);
+    let on_battery = Power {
+        on_charger: false,
+        battery: Some(40),
+    };
+    let senses = senses(true, on_battery);
+    assert_eq!(senses.power, on_battery, "the power it was handed");
     assert!(senses.saver);
     assert!(senses.pressure.io.some >= 0.0);
 }
