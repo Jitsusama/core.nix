@@ -59,7 +59,10 @@
 //! he answered and when, never what, so the ask comes back saying
 //! when he answered it, and the journal says the loss once. A mark
 //! laid there by another hand makes a row say he answered before,
-//! and grants nothing.
+//! and grants nothing. The page an answer in his words was pressed
+//! on is held with it, in memory and in what the manager is handed,
+//! so the answer is handed as a page's past a start too
+//! (`by_page.rs`).
 //!
 //! Long because near half of it is its cases, which reach the fields
 //! no other file may: when an ask stands and when it is let go are one
@@ -73,6 +76,7 @@ use std::time::Duration;
 use serde_json::{Value, json};
 
 use crate::address::capitals;
+use crate::by_page;
 use crate::clock;
 
 mod owed;
@@ -286,13 +290,15 @@ pub enum Gave {
 }
 
 /// An answer to hand the node now: the session's address, the ask the
-/// daemon's socket takes of an answer (wants.rs's `answer_of`), and
-/// the record it answers.
+/// daemon's socket takes of an answer (wants.rs's `answer_of`), the
+/// record it answers, and the surface it was pressed on where that
+/// was kept with it (`by_page.rs`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Give {
     pub address: String,
     pub ask: Value,
     pub record: Value,
+    pub surface: Option<&'static str>,
 }
 
 /// The asks kept, each by its session's address and its want's id.
@@ -1464,6 +1470,7 @@ impl Kept {
                     address: one.address.clone(),
                     ask,
                     record: one.record.clone(),
+                    surface: by_page::kept_on(answer),
                 })
             })
             .collect()
