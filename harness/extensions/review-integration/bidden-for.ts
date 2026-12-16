@@ -31,6 +31,7 @@ import {
 	writtenAt,
 } from "../../lib/internal/session/person-behind.ts";
 import {
+	type Arranged,
 	arrangementAt,
 	biddingAt,
 	biddingSockets,
@@ -148,18 +149,26 @@ export async function biddenFor(
  * Whose requests in which repository an arrangement for `proposal` is
  * kept by: its host as its page names it, its author as that host
  * names them, and its repository as its key says after its provider's
- * prefix. Nothing for a change with no page, since no host is named.
+ * prefix, with the number that host gives the author's account where
+ * the change says one. Nothing for a change with no page, since no
+ * host is named.
  */
 function arrangedOf(
 	bound: BoundTarget,
 	proposal: Change,
-): { host: string; author: string; repository: string } | undefined {
+): Arranged | undefined {
 	const author = proposal.author.id.trim();
 	const key = bound.repo.key;
 	const repository = key.slice(key.indexOf(":") + 1);
 	if (!proposal.url || author === "" || repository === "") return undefined;
 	try {
-		return { host: new URL(proposal.url).hostname, author, repository };
+		const account = proposal.author.account;
+		return {
+			host: new URL(proposal.url).hostname,
+			author,
+			repository,
+			...(account === undefined ? {} : { account }),
+		};
 	} catch {
 		// A page that is no address names no host.
 		return undefined;

@@ -106,6 +106,12 @@ export interface Arranged {
 	readonly host: string;
 	readonly author: string;
 	readonly repository: string;
+	/**
+	 * The number the host gives the author's account, where it gives
+	 * one: an arrangement for every repository is then read by this
+	 * alone, since a login can pass to another account.
+	 */
+	readonly account?: string;
 }
 
 /** The records a node's list answers with, or nothing where it lists none. */
@@ -255,6 +261,12 @@ const EVERY_REPOSITORY = "*";
 const DECLARED = "declared";
 
 /**
+ * What opens an arrangement's `author` where it names an account by
+ * the number its host gives it. No login holds a colon.
+ */
+const ACCOUNT = "id:";
+
+/**
  * The arrangement a node's list of its `arrangement` kind holds for
  * `of`'s author and repository, its three names matched in any ASCII
  * case, while it stands; nothing where the newest one for them is
@@ -264,6 +276,12 @@ const DECLARED = "declared";
  * declared for every repository of the host is read the same way.
  * One kept for the repository, standing or ended, is the narrower
  * say and decides alone, so a press still ends one repository.
+ *
+ * Where the host numbers its accounts and the change says its
+ * author's (`of.account`), the one for every repository is read only
+ * where its author is that number, said as `id:` and the number,
+ * which no login can spell: a login grants nothing there, since
+ * another account can take one given up.
  */
 export function arrangementFrom(
 	line: string,
@@ -271,15 +289,25 @@ export function arrangementFrom(
 ): Arrangement | undefined {
 	const named = (value: unknown, name: string) =>
 		typeof value === "string" && sameName(value, name);
-	const theirs = (recordsOf(line) ?? []).filter(
-		(record) => named(record.host, of.host) && named(record.author, of.author),
+	const numbered = (value: unknown) =>
+		of.account !== undefined && value === `${ACCOUNT}${of.account}`;
+	const hosted = (recordsOf(line) ?? []).filter((record) =>
+		named(record.host, of.host),
 	);
-	const one = theirs.filter((record) =>
-		named(record.repository, of.repository),
+	const one = hosted.filter(
+		(record) =>
+			named(record.repository, of.repository) &&
+			(named(record.author, of.author) || numbered(record.author)),
 	);
 	if (one.length > 0) return standingOf(one);
 	const every = standingOf(
-		theirs.filter((record) => record.repository === EVERY_REPOSITORY),
+		hosted.filter(
+			(record) =>
+				record.repository === EVERY_REPOSITORY &&
+				(of.account === undefined
+					? named(record.author, of.author)
+					: numbered(record.author)),
+		),
 	);
 	return every?.by === DECLARED && every.paths.length === 0 ? every : undefined;
 }

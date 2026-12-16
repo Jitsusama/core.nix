@@ -80,7 +80,10 @@ describe("how big the change is", () => {
 	// GitHub gives an account stays its own, so what trusts an author
 	// for good reads the number.
 	it("says the author's account number beside their login, and none for the ghost", async () => {
-		const numbered = { ...JSON.parse(pullJson), user: { login: "someone", id: 1284 } };
+		const numbered = {
+			...JSON.parse(pullJson),
+			user: { login: "someone", id: 1284 },
+		};
 		const { provider: gh } = provider([
 			{
 				when: ["repos/Harbour/world/pulls/123"],

@@ -98,6 +98,13 @@ export interface Actor {
 	id: string;
 	/** Display name, when the provider offers one. */
 	name?: string;
+	/**
+	 * The number their host gives the account, where it gives one. An
+	 * `id` that is a login can be given up and taken by another; the
+	 * number stays the account's own, so what trusts someone for good
+	 * reads this.
+	 */
+	account?: string;
 }
 
 /** A hosted change, read back. */

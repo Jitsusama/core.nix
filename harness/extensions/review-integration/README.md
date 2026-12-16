@@ -163,7 +163,13 @@ machines need to be treated the same").
   same way; one kept for the repository, standing or ended,
   decides alone, so a press of theirs still ends one repository. A
   node from before that list serves none, and a `*` one a press
-  made is never read.
+  made is never read. Where the change's host numbers its accounts
+  (GitHub's pull request says its author's), the `*` one is read
+  only where its `author` is that number, written `id:` and the
+  number, which no login can spell: a login there grants nothing,
+  since another account can take one given up. A host that says no
+  number, as one that names an author by address, is read by the
+  author's name.
 - What holds a post gives way to a newer say of theirs on that
   post: a line of their own in the session's log dated later that
   asks for the post, or the words of a start they asked themselves,
