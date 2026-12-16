@@ -11,6 +11,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SaidFooter } from "../../../../lib/internal/session/footer.ts";
+import {
+	type LoadMark,
+	MOST_UNASKED_AN_HOUR,
+	type SaidLoad,
+	saidWith,
+} from "../../../../lib/mesh/load.ts";
 import { localPeer, type Surroundings } from "../../../../lib/mesh/peer.ts";
 import {
 	createPresences,
@@ -99,6 +105,24 @@ const usageOf = (turns: number) => ({
 	...noUsage(localDay(new Date(clock))),
 	turns: { today: turns },
 });
+
+/** A model call made now, as a load counts one. */
+const called = (): LoadMark => ({ kind: "called", at: clock, by: "own" });
+
+/** `heard` messages handed over in full now, none of them asked for. */
+const handed = (heard: number): LoadMark => ({
+	kind: "handed",
+	at: clock,
+	heard,
+	awaited: 0,
+	beside: 0,
+	glanced: 0,
+	asked: false,
+});
+
+/** What a cell says of its load once these marks are counted. */
+const loadOf = (...marks: LoadMark[]): SaidLoad =>
+	marks.reduce<SaidLoad>(saidWith, saidWith(undefined, called()));
 
 describe("the words of a presence only a person reads", () => {
 	it("tells a run of a footer's words as its first and its last, the last when 30 s are up", () => {
@@ -252,6 +276,45 @@ describe("the words of a presence only a person reads", () => {
 			expect(told.length, "the held words were told with it").toBe(held + 1);
 		},
 	);
+
+	it("holds a load's count with the words, a model call starting no telling of its own", () => {
+		// A load moves at each model call and each note handed over, so a
+		// count told as it moves is a telling for every step of a run.
+		const { peer, told, seen } = wording();
+		peer.setBusy(true);
+		const running = told.length;
+
+		pass(1_000);
+		const load = loadOf(called(), handed(MOST_UNASKED_AN_HOUR));
+		peer.setLoad(load);
+		peer.setStep("read");
+		expect(told.length, "within its bars, it waits").toBe(running);
+
+		pass(EVERY_MS - 1_000);
+		expect(told.length, "one telling for the count and the step").toBe(
+			running + 1,
+		);
+		expect(seen()).toMatchObject({ step: "read", load });
+	});
+
+	it("tells a load that passes a bar at once, and the count that follows at the pace", () => {
+		// A sender reads whether a cell is over a bar before it sends the
+		// next, so that is told as it happens.
+		const { peer, told, seen } = wording();
+		peer.setBusy(true);
+		pass(1_000);
+		peer.setLoad(loadOf(handed(MOST_UNASKED_AN_HOUR)));
+		const within = told.length;
+
+		const over = loadOf(handed(MOST_UNASKED_AN_HOUR + 1));
+		peer.setLoad(over);
+		expect(told.length, "over the bar").toBe(within + 1);
+		expect(seen()?.load).toEqual(over);
+
+		peer.setLoad(saidWith(over, called()));
+		peer.setStep("read");
+		expect(told.length, "still over it").toBe(within + 1);
+	});
 
 	it("tells who draws the line, a part's tone, its rank and a part coming or going at once", () => {
 		// The session reads its own cell back to learn who draws its line
