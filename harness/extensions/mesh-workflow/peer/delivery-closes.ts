@@ -9,27 +9,34 @@
  * A hypha is concluded only where all of this holds. No session is
  * heard on it on any machine, a parked one counting as on it, and no
  * session its own record names is heard at all, since one heard
- * from far off may say no hypha: read before and again just before
- * the conclude. This machine keeps a
+ * from far off may say no hypha. This machine keeps a
  * record of what it proposed, with a landing and no change that may
  * still be open. A cell asked for it; or the person did and a
  * conclude of it was held with nothing open but the merge
- * ({@link keepConcludeAwaits}), so its session gave the word that
+ * (lib/mesh/looks/awaited.ts), so its session gave the word that
  * delivery completes. Nothing else is open on it, as the seal reads
  * it (lib/mesh/open-on-quest.ts), and its record is whole. And every
  * landing is on every machine whose build holds its repository, with
- * none undone on trunk.
+ * none undone on trunk. All but the last are read before the hosts
+ * are asked and again, afresh, just before the conclude, since the
+ * asks take a while.
  *
  * A hypha with something else open is left as it is, and the cell
  * that asked for it is told once, from the machine, when what it
  * merged is delivered; so is one whose landing was undone. The
  * person is told nothing.
  *
- * The conclude is a bulk conclude's, which `undo` and `reopen` take
- * back: status, priority and the documents' stage. No scratch folder
- * is removed and no tree pruned, since no session gave the word. A
- * hypha so concluded is left for good: one opened again is never
- * concluded by delivery a second time.
+ * The conclude is a bulk conclude's, which `reopen` takes back:
+ * status, priority and the documents' stage. It is journalled as no
+ * session's, so the `undo` of the session whose clock took the turn
+ * never takes it for its own newest change. No scratch folder is
+ * removed and no tree pruned, since no session gave the word. A
+ * hypha is left for good before it is concluded, so one opened again
+ * is never concluded by delivery a second time, whatever cut the
+ * turn short between the two.
+ *
+ * One hypha whose record can't be read or written holds up no
+ * other: it is passed over, and held again at a later turn.
  */
 
 import { existsSync, statSync } from "node:fs";
@@ -43,8 +50,11 @@ import { bulkConcludeOrRetire } from "../../../lib/core/quest/verbs/structural.t
 import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { appendJourneyByPath } from "../../../lib/internal/quest/documents/append-journey.ts";
 import { askerSaid } from "../../../lib/internal/quest/fields/asker.ts";
+import {
+	journalSession,
+	setJournalSession,
+} from "../../../lib/internal/quest/fields/structural-journal.ts";
 import { isSealedStatus } from "../../../lib/internal/quest/status.ts";
-import { writeWhole } from "../../../lib/internal/write-whole.ts";
 import { FROM_PERSON, isAddress } from "../../../lib/mesh/address.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
 import {
@@ -55,8 +65,11 @@ import {
 	deliveryOf,
 	heldAgainst,
 	keepHeldAgainst,
+	keepOnce,
+	keepTried,
 	leaveForGood,
 	leftOpenLine,
+	triedAgainst,
 	undoneLine,
 } from "../../../lib/mesh/looks/delivered.ts";
 import { LEFT_ASKED_FOR_MS } from "../../../lib/mesh/looks/left-quests.ts";
@@ -77,7 +90,7 @@ import {
 } from "../../../lib/mesh/open-on-quest.ts";
 import { count } from "../../../lib/ui/count.ts";
 
-/** The most hyphae one turn holds against the builds, asking their host. */
+/** The most hyphae one turn holds against the builds, reading each and asking its host. */
 export const MOST_HELD_A_TURN = 5;
 
 /** The file, in a hypha's record, that says its asker was told of it. */
@@ -120,13 +133,31 @@ interface Awaiting {
 	readonly changes: readonly OwnChange[];
 }
 
-/** Whether a change is merged onto trunk or closed, so its host has no more to say. */
+/**
+ * Whether a change is closed or merged where its host placed it, onto
+ * trunk or beneath another, so its host has no more to say. One
+ * merged beneath another reaches trunk with the one it merged into,
+ * which is settled or not by itself.
+ */
 function settled(change: OwnChange): boolean {
 	const { stands } = change;
 	return (
 		stands?.state === "closed" ||
-		(stands?.state === "merged" && stands.onTrunk === true)
+		(stands?.state === "merged" && stands.onTrunk !== undefined)
 	);
+}
+
+/** Whether two readings of a hypha's changes are of the same, standing the same. */
+function sameChanges(
+	one: readonly OwnChange[],
+	other: readonly OwnChange[],
+): boolean {
+	const said = (changes: readonly OwnChange[]) =>
+		changes
+			.map(({ url, stands }) => `${url} ${stands?.state} ${stands?.commit}`)
+			.sort()
+			.join("\n");
+	return said(one) === said(other);
 }
 
 /** When a folder was last written, or never where it can't be read. */
@@ -161,13 +192,52 @@ function depthOf(index: QuestIndex, quest: string): number {
 }
 
 /**
- * The hyphae delivery may conclude, the deepest first, so one under
- * another is concluded before the one above it is read: each keeps a
- * record in `dir` written within thirty days, is in `index` and not
- * sealed, has nobody on it as `heard` tells, was asked for by a cell
- * or had its conclude held for delivery, and has a landing and no
- * change still to settle. One whose record can't be read now is
- * passed over.
+ * `quest` as a hypha delivery may conclude, or nothing where it may
+ * not: it keeps a record in `dir` written within thirty days, is in
+ * `index` and not sealed, has nobody on it as `heard` tells, has a
+ * landing and no change still to settle, and was asked for by a cell
+ * or had its conclude held for delivery with the changes it has now.
+ * One whose record can't be read now is passed over.
+ */
+function awaitingOne(
+	dir: string,
+	index: QuestIndex,
+	heard: HeardOn,
+	quest: string,
+	now: number,
+): Awaiting | undefined {
+	const entry = index.quests.get(quest);
+	if (entry === undefined || someoneOn(heard, index, quest)) return undefined;
+	if (isSealedStatus(entry.doc.frontMatter.status)) return undefined;
+	if (now - writtenAt(ownerFolder(dir, quest)) > LEFT_ASKED_FOR_MS) {
+		return undefined;
+	}
+	const said = askerSaid(index, quest);
+	const cell = said !== undefined && said !== FROM_PERSON;
+	try {
+		const changes = ownChanges(dir, quest);
+		if (!changes.every(settled) || landingsOf(changes).length === 0) {
+			return undefined;
+		}
+		const urls = changes.map(({ url }) => url);
+		if (!cell && !concludeAwaits(dir, quest, urls)) return undefined;
+		return {
+			quest,
+			dir: entry.dir,
+			title: entry.doc.title,
+			asker: cell ? said : undefined,
+			changes,
+		};
+	} catch {
+		// Its record unreadable now: read again next turn.
+		return undefined;
+	}
+}
+
+/**
+ * The hyphae delivery may conclude ({@link awaitingOne}), the deepest
+ * first, so one under another is concluded before the one above it
+ * is read.
  */
 function awaiting(
 	dir: string,
@@ -176,31 +246,8 @@ function awaiting(
 	now: number,
 ): Awaiting[] {
 	const found = questsKept(dir).flatMap((quest) => {
-		const entry = index.quests.get(quest);
-		if (entry === undefined || someoneOn(heard, index, quest)) return [];
-		if (isSealedStatus(entry.doc.frontMatter.status)) return [];
-		const said = askerSaid(index, quest);
-		const cell = said !== undefined && said !== FROM_PERSON;
-		if (!cell && !concludeAwaits(dir, quest)) return [];
-		if (now - writtenAt(ownerFolder(dir, quest)) > LEFT_ASKED_FOR_MS) return [];
-		try {
-			const changes = ownChanges(dir, quest);
-			if (!changes.every(settled) || landingsOf(changes).length === 0) {
-				return [];
-			}
-			return [
-				{
-					quest,
-					dir: entry.dir,
-					title: entry.doc.title,
-					asker: cell ? said : undefined,
-					changes,
-				},
-			];
-		} catch {
-			// Its record unreadable now: read again next turn.
-			return [];
-		}
+		const one = awaitingOne(dir, index, heard, quest, now);
+		return one === undefined ? [] : [one];
 	});
 	const depth = new Map(
 		found.map(({ quest }) => [quest, depthOf(index, quest)]),
@@ -219,7 +266,9 @@ function wasSaid(dir: string, quest: string): boolean {
 
 /**
  * Tell the cell that asked for `one` a line, once: never the person,
- * and nobody where its asker's name is no address.
+ * and nobody where its asker's name is no address. That it was said
+ * is kept first and by one caller alone, so two turns taken at once
+ * say it once, and a line that can't be kept as said is not said.
  */
 function tellOnce(
 	pass: DeliveryPass,
@@ -228,8 +277,7 @@ function tellOnce(
 	text: string,
 	now: number,
 ): void {
-	if (wasSaid(dir, one.quest)) return;
-	writeWhole(join(ownerFolder(dir, one.quest), SAID), `${now}\n`);
+	if (!keepOnce(dir, one.quest, SAID, now)) return;
 	if (one.asker !== undefined && isAddress(one.asker)) {
 		pass.tell(one.asker, text);
 	}
@@ -243,13 +291,19 @@ function named(one: Awaiting): string {
 
 /**
  * How many things stand open on `one` beside what it merged, as the
- * seal counts them, a record that is not whole counting as one.
+ * seal counts them among the hyphae of `index`, a record that is not
+ * whole counting as one.
  */
-function openBeside(pass: DeliveryPass, dir: string, one: Awaiting): number {
+function openBeside(
+	pass: DeliveryPass,
+	dir: string,
+	index: QuestIndex,
+	one: Awaiting,
+): number {
 	const open = openOnQuest(
 		{
 			questDir: one.dir,
-			index: questsListed(pass.questsRoot),
+			index,
 			ownChanges: dir,
 			waiting: pass.waiting,
 		},
@@ -259,24 +313,158 @@ function openBeside(pass: DeliveryPass, dir: string, one: Awaiting): number {
 	return openCount(open) + (whole ? 0 : 1);
 }
 
+/** Whether `quest` reads as sealed now among the hyphae under `root`. */
+function sealedNow(root: string, quest: string): boolean {
+	const status = questsListed(root)?.quests.get(quest)?.doc.frontMatter.status;
+	return status !== undefined && isSealedStatus(status);
+}
+
 /**
- * Conclude `one` as delivered, with the line that says by which
- * build; not one that was sealed while the hosts were asked.
+ * Run `act` with what it journals being no session's, and not the
+ * newest change of the session whose clock took this turn, whose
+ * `undo` would else take back what it never did.
+ */
+function asNobody<T>(act: () => T): T {
+	const author = journalSession();
+	setJournalSession(undefined);
+	try {
+		return act();
+	} finally {
+		setJournalSession(author);
+	}
+}
+
+/**
+ * Conclude `quest` as a bulk conclude does, journalled as no
+ * session's: whether this call sealed it. One sealed already is not
+ * this call's, and one whose conclude threw is, where it reads as
+ * sealed after.
+ */
+function sealed(root: string, quest: string): boolean {
+	try {
+		const result = asNobody(() =>
+			bulkConcludeOrRetire(createQuestState({ questsRoot: root }), "conclude", {
+				action: "conclude",
+				id: quest,
+			}),
+		);
+		const changes = result.ok ? result.details?.changes : undefined;
+		return Array.isArray(changes) && changes.length > 0;
+	} catch {
+		// Cut short: what the README says now is what happened.
+		return sealedNow(root, quest);
+	}
+}
+
+/**
+ * Conclude `one` as delivered and then say in its Journey by which
+ * build: whether this call concluded it. It is left for good first,
+ * so nothing that cuts the turn short leaves it to be concluded by
+ * delivery twice; one that could not be concluded and stands open is
+ * held against `builds` as any other, to be held again at the next.
  */
 function conclude(
 	pass: DeliveryPass,
+	dir: string,
 	one: Awaiting,
 	delivery: Extract<Delivery, { found: "delivered" }>,
+	builds: string,
 ): boolean {
-	const now = questsListed(pass.questsRoot)?.quests.get(one.quest);
-	if (now === undefined) return false;
-	if (isSealedStatus(now.doc.frontMatter.status)) return false;
-	if (!appendJourneyByPath(one.dir, deliveredLine(delivery))) return false;
-	return bulkConcludeOrRetire(
-		createQuestState({ questsRoot: pass.questsRoot }),
-		"conclude",
-		{ action: "conclude", id: one.quest },
-	).ok;
+	leaveForGood(dir, one.quest);
+	if (!sealed(pass.questsRoot, one.quest)) {
+		if (!sealedNow(pass.questsRoot, one.quest)) {
+			keepHeldAgainst(dir, one.quest, builds);
+		}
+		return false;
+	}
+	try {
+		appendJourneyByPath(one.dir, deliveredLine(delivery));
+	} catch {
+		// Concluded with the bulk conclude's line alone.
+	}
+	return true;
+}
+
+/** What one turn's pass holds its hyphae against. */
+interface Held {
+	readonly built: readonly BuiltFrom[];
+	/** The builds as one line ({@link buildsSaid}). */
+	readonly builds: string;
+	readonly now: number;
+}
+
+/**
+ * Whether `one` may still be concluded as it was read: read afresh,
+ * it has nobody on it, the same changes standing the same, and
+ * nothing open beside them.
+ */
+async function standsYet(
+	pass: DeliveryPass,
+	dir: string,
+	on: () => Promise<HeardOn | undefined>,
+	one: Awaiting,
+	now: number,
+): Promise<boolean> {
+	const still = await on();
+	const fresh = questsListed(pass.questsRoot);
+	if (still === undefined || fresh === undefined) return false;
+	const again = awaitingOne(dir, fresh, still, one.quest, now);
+	if (again === undefined || !sameChanges(again.changes, one.changes)) {
+		return false;
+	}
+	return openBeside(pass, dir, fresh, again) === 0;
+}
+
+/**
+ * Hold `one` against the builds of `held`, asking its changes' host,
+ * and conclude it where it is delivered with nothing else open:
+ * whether it was concluded. What was found is kept against those
+ * builds, but for no answer and for a hypha that changed while its
+ * host was asked, which are tried again. The hyphae are listed
+ * afresh for it, since one under it may have been concluded earlier
+ * in the same turn.
+ */
+async function heldOne(
+	pass: DeliveryPass,
+	dir: string,
+	on: () => Promise<HeardOn | undefined>,
+	one: Awaiting,
+	held: Held,
+): Promise<boolean> {
+	const index = questsListed(pass.questsRoot);
+	if (index === undefined) return false;
+	const open = openBeside(pass, dir, index, one);
+	if (open > 0 && wasSaid(dir, one.quest)) {
+		// Said already and still open: nothing to ask of anybody.
+		keepHeldAgainst(dir, one.quest, held.builds);
+		return false;
+	}
+	const delivery = await deliveryOf(one.changes, {
+		trunkHeld: pass.trunkHeld,
+		built: async () => held.built,
+		gh: pass.gh,
+		now: held.now,
+	});
+	if (delivery.found === "unanswered") return false;
+	if (delivery.found === "waits") {
+		keepHeldAgainst(dir, one.quest, held.builds);
+		return false;
+	}
+	if (delivery.found === "undone") {
+		keepHeldAgainst(dir, one.quest, held.builds);
+		const line = undoneLine(named(one), delivery.changes);
+		tellOnce(pass, dir, one, line, held.now);
+		return false;
+	}
+	if (open > 0) {
+		keepHeldAgainst(dir, one.quest, held.builds);
+		const beside = `${count(open, "thing")} open beside what it merged`;
+		const line = leftOpenLine(named(one), delivery, beside);
+		tellOnce(pass, dir, one, line, held.now);
+		return false;
+	}
+	if (!(await standsYet(pass, dir, on, one, held.now))) return false;
+	return conclude(pass, dir, one, delivery, held.builds);
 }
 
 /**
@@ -286,7 +474,11 @@ function conclude(
  * any machine, or nothing where that can't be said, which holds
  * nothing. A node that gives no answer, or names
  * no build, holds nothing either. At most {@link MOST_HELD_A_TURN}
- * are held a turn, and none twice against the same builds.
+ * are held a turn, none twice against the same builds once an answer
+ * of it is kept, and none more often than a hypha is tried against
+ * the same builds with no answer. That a hypha is tried is kept
+ * before it is read, so one that can't be kept takes no place among
+ * those held, and one that throws is passed over.
  */
 export async function closeDelivered(
 	pass: DeliveryPass,
@@ -307,42 +499,16 @@ export async function closeDelivered(
 	for (const one of waiting) {
 		if (heldAgainst(dir, one.quest, builds)) continue;
 		if (held === MOST_HELD_A_TURN) break;
-		const open = openBeside(pass, dir, one);
-		if (open > 0 && wasSaid(dir, one.quest)) {
-			// Said already and still open: nothing to ask of anybody.
-			keepHeldAgainst(dir, one.quest, builds);
-			continue;
+		try {
+			const tries = triedAgainst(dir, one.quest, builds) + 1;
+			keepTried(dir, one.quest, builds, tries);
+			held += 1;
+			const at = { built, builds, now };
+			if (await heldOne(pass, dir, on, one, at)) concluded.push(one.quest);
+		} catch {
+			// Its record or its README not to be read or written now: the
+			// others are held all the same, and this one at a later turn.
 		}
-		held += 1;
-		const delivery = await deliveryOf(one.changes, {
-			trunkHeld: pass.trunkHeld,
-			built: async () => built,
-			gh: pass.gh,
-			now,
-		});
-		if (delivery.found === "unanswered") continue;
-		if (delivery.found === "waits") {
-			keepHeldAgainst(dir, one.quest, builds);
-			continue;
-		}
-		if (delivery.found === "undone") {
-			keepHeldAgainst(dir, one.quest, builds);
-			tellOnce(pass, dir, one, undoneLine(named(one), delivery.changes), now);
-			continue;
-		}
-		if (open > 0) {
-			keepHeldAgainst(dir, one.quest, builds);
-			const beside = `${count(open, "thing")} open beside what it merged`;
-			tellOnce(pass, dir, one, leftOpenLine(named(one), delivery, beside), now);
-			continue;
-		}
-		// Read again, since the asks took a while: a hypha a session came
-		// to meanwhile is that session's to conclude.
-		const still = await on();
-		if (still === undefined || someoneOn(still, index, one.quest)) continue;
-		if (!conclude(pass, one, delivery)) continue;
-		leaveForGood(dir, one.quest);
-		concluded.push(one.quest);
 	}
 	return concluded;
 }

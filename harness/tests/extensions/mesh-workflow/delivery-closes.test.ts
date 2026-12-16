@@ -5,11 +5,21 @@
  * open for good, and the person is told nothing.
  */
 
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DeliveryPass } from "../../../extensions/mesh-workflow/peer/delivery-closes.ts";
+import {
+	type DeliveryPass,
+	MOST_HELD_A_TURN,
+} from "../../../extensions/mesh-workflow/peer/delivery-closes.ts";
 import {
 	forgetLeftTurns,
 	type Heard,
@@ -17,10 +27,23 @@ import {
 	takeLeftQuests,
 } from "../../../extensions/mesh-workflow/peer/left-quests.ts";
 import { readJourneyFile } from "../../../lib/internal/quest/documents/journey.ts";
+import {
+	journalSession,
+	setJournalSession,
+} from "../../../lib/internal/quest/fields/structural-journal.ts";
 import type { BuiltFrom } from "../../../lib/mesh/built-from.ts";
-import { keepConcludeAwaits } from "../../../lib/mesh/looks/delivered.ts";
-import { LEFT_TURN_MS } from "../../../lib/mesh/looks/left-quests.ts";
-import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
+import {
+	keepConcludeAwaits,
+	MOST_TRIES_A_BUILD,
+} from "../../../lib/mesh/looks/delivered.ts";
+import {
+	LEFT_ASKED_FOR_MS,
+	LEFT_TURN_MS,
+} from "../../../lib/mesh/looks/left-quests.ts";
+import {
+	ownChangesBeside,
+	ownerFolder,
+} from "../../../lib/mesh/looks/own-changes.ts";
 import { keepOfCommit } from "../../../lib/mesh/looks/trunk-held.ts";
 import { addWaiting } from "../../../lib/mesh/waiting.ts";
 import {
@@ -65,6 +88,19 @@ afterEach(() => {
 	rmSync(root, { recursive: true, force: true });
 });
 
+/** Keep change `n` of the hypha `id` as merged onto main a minute before noon. */
+function landed(id: string, n: number): void {
+	keepStanding(dir, id, pull(n), {
+		state: "merged",
+		readAt: NOON - MINUTE,
+		mergedAt: NOON - MINUTE,
+		onTrunk: true,
+		base: "main",
+		commit: MERGED_AS,
+		mergeCommit: true,
+	});
+}
+
 /**
  * The hypha, asked for by a cell unless `asker` says who, or nobody
  * where it is null, with change `n` merged onto main a minute before
@@ -75,25 +111,33 @@ function merged(asker: string | null = ASKER, n = 1): string {
 		id: HYPHA,
 		...(asker === null ? {} : { _extra: { asker } }),
 	});
-	keepStanding(dir, HYPHA, pull(n), {
-		state: "merged",
-		readAt: NOON - MINUTE,
-		mergedAt: NOON - MINUTE,
-		onTrunk: true,
-		base: "main",
-		commit: MERGED_AS,
-		mergeCommit: true,
-	});
+	landed(HYPHA, n);
 	return made;
+}
+
+/** Something of the hypha's that waits on the person. */
+function waitsOnThem(): void {
+	addWaiting(join(root, "waiting"), {
+		id: "a",
+		title: "Press the button",
+		why: "only a hand can",
+		minutes: 1,
+		window: null,
+		quest: HYPHA,
+		ready: true,
+		doneWhen: { by: "person" },
+	});
 }
 
 /**
  * What the turns of a case asked and said, and the pass they share:
- * the host says the merge was `undone` or not, or gives no answer.
+ * the host says the merge was `undone` or not, or gives no answer,
+ * and `whileAsked` happens as it is asked whether the merge stands.
  */
 function passing(
 	built: readonly BuiltFrom[] | undefined,
 	undone: boolean | "no answer" = false,
+	whileAsked: () => void = () => {},
 ) {
 	const told: { to: string; text: string }[] = [];
 	const asked: string[] = [];
@@ -111,14 +155,16 @@ function passing(
 				const made = new Date(NOON - 5 * MINUTE).toISOString();
 				return JSON.stringify({ status: "behind", made });
 			}
+			whileAsked();
 			if (undone === "no answer") return undefined;
-			return JSON.stringify({
-				count: undone ? 2 : 1,
-				said: undone
-					? // The merge itself, then the commit that says it reverts it.
-						["Merge it", `Revert it\n\nThis reverts commit ${MERGED_AS}.`]
-					: ["Merge it"],
-			});
+			// The merge itself, then the commit that says it reverts it.
+			const itself = { sha: MERGED_AS, message: "Merge it" };
+			const reverts = {
+				sha: NEXT_BUILD,
+				message: `Revert it\n\nThis reverts commit ${MERGED_AS}.`,
+			};
+			const said = undone ? [itself, reverts] : [itself];
+			return JSON.stringify({ count: said.length, cut: false, said });
 		},
 		tell: (to, text) => told.push({ to, text }),
 	};
@@ -236,16 +282,38 @@ describe("a hypha whose merge was undone on trunk", () => {
 		]);
 	});
 
-	it("stays open where the host won't say whether it was undone, and is asked again", async () => {
-		const made = merged();
-		const { turn, asked } = passing(kestrel(NOON), "no answer");
+	it("is held once against the same builds, asking and telling nobody again", async () => {
+		merged();
+		const { turn, told, asked } = passing(kestrel(NOON), true);
 
 		await turn();
 		const first = asked.length;
 		await turn([TAKERS], NOON + LEFT_TURN_MS);
 
+		expect(asked.length, "no host is asked again for the same build").toBe(
+			first,
+		);
+		expect(told).toHaveLength(1);
+	});
+
+	it("stays open where the host won't say whether it was undone, and is asked again only a few times for the same builds", async () => {
+		const made = merged();
+		const { turn, asked } = passing(kestrel(NOON), "no answer");
+
+		const after: number[] = [];
+		for (let taken = 0; taken <= MOST_TRIES_A_BUILD; taken += 1) {
+			await turn([TAKERS], NOON + taken * LEFT_TURN_MS);
+			after.push(asked.length);
+		}
+
 		expect(status(made)).toBe("active");
-		expect(asked.length).toBeGreaterThan(first);
+		expect(after[1], "asked again at the next turn").toBeGreaterThan(
+			after[0] ?? 0,
+		);
+		expect(
+			after[MOST_TRIES_A_BUILD],
+			"and not once it was tried as often as one is",
+		).toBe(after[MOST_TRIES_A_BUILD - 1]);
 	});
 });
 
@@ -310,6 +378,77 @@ describe("a delivered hypha that is not delivery's to conclude", () => {
 		]);
 	});
 
+	it("stays open where its record is not whole", async () => {
+		const made = merged();
+		writeFileSync(join(made, "stray.txt"), "left behind\n");
+		const { turn } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+	});
+
+	it("stays open with a live hypha under it, and the cell that asked for it is told once", async () => {
+		const made = merged();
+		seedQuest(questState(), "Still Water", {
+			id: "QEST-20261216-UNDER1",
+			parent: HYPHA,
+		});
+		const { turn, told } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+		expect(told.map(({ to }) => to)).toEqual([ASKER]);
+	});
+
+	it("stays open where something came to wait on them while its host was asked", async () => {
+		const made = merged();
+		const { turn } = passing(kestrel(NOON), false, waitsOnThem);
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+	});
+
+	it("stays open where a session came onto it while its host was asked", async () => {
+		const made = merged();
+		const heard: Heard[] = [TAKERS];
+		const { turn } = passing(kestrel(NOON), false, () => {
+			heard.push({ session: ON_IT, quest: HYPHA });
+		});
+
+		await turn(heard);
+
+		expect(status(made)).toBe("active");
+	});
+
+	it("stays open where nothing was written to its record in thirty days", async () => {
+		const made = merged();
+		const long = new Date(NOON - LEFT_ASKED_FOR_MS - MINUTE);
+		utimesSync(ownerFolder(dir, HYPHA), long, long);
+		const { turn, asked } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+		expect(asked).toEqual([]);
+	});
+
+	it("stays open where every change it proposed was closed and none merged", async () => {
+		const made = seedQuest(questState(), "Calm Water", {
+			id: HYPHA,
+			_extra: { asker: ASKER },
+		});
+		keepStanding(dir, HYPHA, pull(1), { state: "closed", readAt: NOON });
+		const { turn, asked } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+		expect(asked).toEqual([]);
+	});
+
 	it("stays open with a change it proposed not yet merged", async () => {
 		const made = merged();
 		keepStanding(dir, HYPHA, pull(2), { state: "open", readAt: NOON });
@@ -355,6 +494,47 @@ describe("a delivered hypha that is not delivery's to conclude", () => {
 	});
 });
 
+describe("what a turn that concludes by delivery costs and leaves", () => {
+	it("holds only so many hyphae a turn, and the rest at the next", async () => {
+		const ids = Array.from(
+			{ length: MOST_HELD_A_TURN + 1 },
+			(_, at) => `QEST-20261215-MANY0${at}`,
+		);
+		for (const [at, id] of ids.entries()) {
+			seedQuest(questState(), `Water ${at}`, { id, _extra: { asker: ASKER } });
+			landed(id, at + 1);
+		}
+		const { turn } = passing(kestrel(NOON));
+
+		const first = await turn();
+		const second = await turn([TAKERS], NOON + LEFT_TURN_MS);
+
+		expect(first?.concluded).toEqual(ids.slice(0, MOST_HELD_A_TURN));
+		expect(second?.concluded).toEqual(ids.slice(MOST_HELD_A_TURN));
+	});
+
+	it("journals the conclude as no session's, so the taker's undo never takes it back", async () => {
+		merged();
+		setJournalSession(TAKER);
+		const { turn } = passing(kestrel(NOON));
+
+		await turn();
+
+		const journal = join(questState().questsRoot, ".structural-journal.jsonl");
+		const entries = readFileSync(journal, "utf8")
+			.trim()
+			.split("\n")
+			.map((line) => JSON.parse(line));
+		expect(entries.map(({ op, session }) => ({ op, session }))).toEqual([
+			{ op: "conclude", session: undefined },
+		]);
+		expect(journalSession(), "the taker's own changes stay its own").toBe(
+			TAKER,
+		);
+		setJournalSession(undefined);
+	});
+});
+
 describe("a delivered hypha under another that is delivered too", () => {
 	it("concludes first, so the one above it concludes in the same turn and nobody is told", async () => {
 		const above = merged();
@@ -384,7 +564,7 @@ describe("a delivered hypha under another that is delivered too", () => {
 describe("a hypha the person asked for, whose conclude was held for delivery", () => {
 	it("concludes by itself once delivered, and tells them nothing", async () => {
 		const made = merged("person");
-		keepConcludeAwaits(dir, HYPHA, NOON - MINUTE);
+		keepConcludeAwaits(dir, HYPHA, [pull(1)]);
 		const { turn, told } = passing(kestrel(NOON));
 
 		await turn();
@@ -393,19 +573,21 @@ describe("a hypha the person asked for, whose conclude was held for delivery", (
 		expect(told).toEqual([]);
 	});
 
+	it("stays open where it merged another change since that conclude was held", async () => {
+		const made = merged("person");
+		keepConcludeAwaits(dir, HYPHA, [pull(1)]);
+		landed(HYPHA, 2);
+		const { turn } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(made)).toBe("active");
+	});
+
 	it("stays open with something waiting on them, and tells them nothing", async () => {
 		const made = merged("person");
-		keepConcludeAwaits(dir, HYPHA, NOON - MINUTE);
-		addWaiting(join(root, "waiting"), {
-			id: "a",
-			title: "Press the button",
-			why: "only a hand can",
-			minutes: 1,
-			window: null,
-			quest: HYPHA,
-			ready: true,
-			doneWhen: { by: "person" },
-		});
+		keepConcludeAwaits(dir, HYPHA, [pull(1)]);
+		waitsOnThem();
 		const { turn, told } = passing(kestrel(NOON));
 
 		await turn();

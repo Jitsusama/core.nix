@@ -90,7 +90,8 @@ const theirs = async () => {
 		base: "main",
 		readAt: NOON,
 	});
-	const awaits = () => concludeAwaits(ownChangesBeside(stateDir("looks")), id);
+	const awaits = () =>
+		concludeAwaits(ownChangesBeside(stateDir("looks")), id, [PULL]);
 	return { state, act, id, awaits };
 };
 
@@ -120,6 +121,23 @@ describe("a conclude of their hypha that merged a change", () => {
 
 		expect(held).toMatchObject({ ok: false });
 		expect(awaits(), "a conclude delivery can't complete is kept").toBe(false);
+	});
+
+	it("is forgotten where a later conclude of it is held by something else", async () => {
+		await kestrelHolds(NOON - 5 * MINUTE);
+		const { act, id, awaits } = await theirs();
+		await act({ action: "conclude", id });
+		keepStanding(
+			ownChangesBeside(stateDir("looks")),
+			id,
+			"https://github.com/acme/widgets/pull/52",
+			{ state: "open", readAt: NOON },
+		);
+
+		const held = await act({ action: "conclude", id });
+
+		expect(held).toMatchObject({ ok: false });
+		expect(awaits(), "the earlier held conclude still stands").toBe(false);
 	});
 
 	it("is not kept where the merge is delivered and the conclude goes on", async () => {

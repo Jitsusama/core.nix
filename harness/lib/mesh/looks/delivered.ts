@@ -28,14 +28,27 @@
  * A hypha is held once against each set of builds: what it found is
  * kept beside its record with the builds it was held against, so a
  * turn that finds the same builds reads one file of it and asks
- * nobody. Only an ask that got no answer is not kept, and a hypha
- * concluded by delivery is left for good.
+ * nobody. An ask that got no answer is tried again, at most
+ * {@link MOST_TRIES_A_BUILD} times against the same builds, so a
+ * host that never answers of a hypha costs that many asks a build
+ * and no place in every turn. A hypha concluded by delivery is left
+ * for good. Keeping these leaves the time its record was last
+ * written as it was, since that time is what ends the holding of a
+ * hypha nobody has touched in thirty days.
  *
  * What it can't tell: a revert that names no commit, as one made by
- * hand, and a revert of a revert, which still reads as undone.
+ * hand, and a revert of a revert, which still reads as undone. A
+ * change merged beneath another is not searched for: undoing the one
+ * it merged into undoes it, and that one is searched.
  */
 
-import { existsSync, readFileSync } from "node:fs";
+import {
+	readFileSync,
+	rmSync,
+	statSync,
+	utimesSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { isRecord } from "../../internal/record.ts";
 import { writeWhole } from "../../internal/write-whole.ts";
@@ -63,6 +76,16 @@ const HELD = ".delivery-held";
 /** What a hypha's record keeps once it is left for good: nothing holds it again. */
 const LEFT = "left";
 
+/** How a hypha's record keeps that it was tried against builds and not yet held. */
+const TRIED = /^tried (\d+) (.+)$/;
+
+/**
+ * The most times a hypha is tried against the same builds where its
+ * host or the node gave no answer; past it, it waits for other
+ * builds.
+ */
+export const MOST_TRIES_A_BUILD = 3;
+
 /** A commit as its host names one, whole. */
 const COMMIT = /^[0-9a-f]{40,64}$/;
 
@@ -75,22 +98,75 @@ const MOST_COMMITS_READ = 100;
 /** Names said as one phrase: one, one and another, or a list. */
 const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
 
+/** Changes as a hypha's record keeps them: the same for the same in any order. */
+function changesKept(changes: readonly string[]): string {
+	return [...changes].sort().join("\n");
+}
+
 /**
- * Keep that a conclude of `quest` was held at `now` with nothing open
- * but what it merged that was not delivered: its session asked for
- * the conclude, so delivery may give it.
+ * Write into a hypha's record `folder` as `write` does, leaving the
+ * time the folder was last written as it was: a mark of this pass is
+ * no work on the hypha, and that time bounds how long one is held.
+ */
+function keptUnstamped(folder: string, write: () => void): void {
+	let before: { atime: Date; mtime: Date } | undefined;
+	try {
+		before = statSync(folder);
+	} catch {
+		// No folder yet: the write makes it, and its time is the write's.
+	}
+	write();
+	if (before === undefined) return;
+	try {
+		utimesSync(folder, before.atime, before.mtime);
+	} catch {
+		// Its time stays the write's: held a little longer, nothing more.
+	}
+}
+
+/**
+ * Keep that a conclude of `quest` was held with nothing open but
+ * `changes`, what it merged that was not delivered: its session
+ * asked for the conclude of the hypha as it stood with those, so
+ * delivery may give it.
  */
 export function keepConcludeAwaits(
 	dir: string,
 	quest: string,
-	now: number,
+	changes: readonly string[],
 ): void {
-	writeWhole(join(ownerFolder(dir, quest), AWAITS), `${now}\n`);
+	writeWhole(
+		join(ownerFolder(dir, quest), AWAITS),
+		`${changesKept(changes)}\n`,
+	);
 }
 
-/** Whether a conclude of `quest` was so held ({@link keepConcludeAwaits}). */
-export function concludeAwaits(dir: string, quest: string): boolean {
-	return existsSync(join(ownerFolder(dir, quest), AWAITS));
+/**
+ * Whether a conclude of `quest` was so held ({@link
+ * keepConcludeAwaits}) while its record held `changes` and no others:
+ * a hypha that proposed something since was not asked to conclude as
+ * it stands now.
+ */
+export function concludeAwaits(
+	dir: string,
+	quest: string,
+	changes: readonly string[],
+): boolean {
+	try {
+		const kept = readFileSync(join(ownerFolder(dir, quest), AWAITS), "utf8");
+		return changes.length > 0 && kept.trim() === changesKept(changes);
+	} catch {
+		// Never held so, or not readable now: no session gave the word.
+		return false;
+	}
+}
+
+/**
+ * Forget that a conclude of `quest` was so held: a later conclude
+ * that went on, or was held by something else, is the newer word.
+ */
+export function forgetConcludeAwaits(dir: string, quest: string): void {
+	rmSync(join(ownerFolder(dir, quest), AWAITS), { force: true });
 }
 
 /**
@@ -104,22 +180,50 @@ export function buildsSaid(built: readonly BuiltFrom[]): string {
 		.join(" ");
 }
 
+/** What a hypha's record keeps of its holding, or nothing where it keeps none. */
+function heldKept(dir: string, quest: string): string | undefined {
+	try {
+		return readFileSync(join(ownerFolder(dir, quest), HELD), "utf8").trim();
+	} catch {
+		// Never held, or its mark being replaced: held now.
+		return undefined;
+	}
+}
+
+/**
+ * How many times `quest` was tried against `builds` with no answer
+ * kept of it ({@link keepTried}): none where it was tried against
+ * other builds, or never.
+ */
+export function triedAgainst(
+	dir: string,
+	quest: string,
+	builds: string,
+): number {
+	const tried = TRIED.exec(heldKept(dir, quest) ?? "");
+	return tried?.[2] === builds ? Number(tried[1]) : 0;
+}
+
 /**
  * Whether `quest` needs no holding against `builds`: it was held
- * against the same already, or is left for good ({@link leaveForGood}).
+ * against the same already, was tried against them as often as one
+ * is ({@link MOST_TRIES_A_BUILD}), or is left for good ({@link
+ * leaveForGood}).
  */
 export function heldAgainst(
 	dir: string,
 	quest: string,
 	builds: string,
 ): boolean {
-	try {
-		const kept = readFileSync(join(ownerFolder(dir, quest), HELD), "utf8");
-		return kept.trim() === builds || kept.trim() === LEFT;
-	} catch {
-		// Never held, or its mark being replaced: held now.
-		return false;
-	}
+	const kept = heldKept(dir, quest);
+	if (kept === builds || kept === LEFT) return true;
+	return triedAgainst(dir, quest, builds) >= MOST_TRIES_A_BUILD;
+}
+
+/** Keep what a hypha's record says of its holding. */
+function keepHeld(dir: string, quest: string, said: string): void {
+	const folder = ownerFolder(dir, quest);
+	keptUnstamped(folder, () => writeWhole(join(folder, HELD), `${said}\n`));
 }
 
 /** Keep that `quest` was held against `builds`, so it is not again until they differ. */
@@ -128,7 +232,45 @@ export function keepHeldAgainst(
 	quest: string,
 	builds: string,
 ): void {
-	writeWhole(join(ownerFolder(dir, quest), HELD), `${builds}\n`);
+	keepHeld(dir, quest, builds);
+}
+
+/**
+ * Keep that `quest` is being tried against `builds` for the
+ * `tries`th time, before anybody is asked: where the try ends with no
+ * answer, or is cut short, this is what stands of it.
+ */
+export function keepTried(
+	dir: string,
+	quest: string,
+	builds: string,
+	tries: number,
+): void {
+	keepHeld(dir, quest, `tried ${tries} ${builds}`);
+}
+
+/**
+ * Keep `name` in the record of `quest` as said at `now`, where it
+ * was not kept already: whether this call kept it, so what is said
+ * once is said by one caller alone, and by none where it can't be
+ * kept.
+ */
+export function keepOnce(
+	dir: string,
+	quest: string,
+	name: string,
+	now: number,
+): boolean {
+	const folder = ownerFolder(dir, quest);
+	try {
+		keptUnstamped(folder, () =>
+			writeFileSync(join(folder, name), `${now}\n`, { flag: "wx" }),
+		);
+		return true;
+	} catch {
+		// Kept already, or not to be kept: not this caller's to say.
+		return false;
+	}
 }
 
 /**
@@ -137,7 +279,7 @@ export function keepHeldAgainst(
  * session concludes it.
  */
 export function leaveForGood(dir: string, quest: string): void {
-	keepHeldAgainst(dir, quest, LEFT);
+	keepHeld(dir, quest, LEFT);
 }
 
 /**
@@ -166,14 +308,18 @@ export function undoneAskOf(
 		"-f",
 		`per_page=${MOST_COMMITS_READ}`,
 		"--jq",
-		"{count: .total_count, said: [.items[].commit.message]}",
+		"{count: .total_count, cut: .incomplete_results, said: [.items[] | {sha, message: .commit.message}]}",
 	];
 }
 
 /**
  * Whether the host's answer holds a commit that says it reverts
  * `commit`, as git writes of a revert; or nothing where the answer is
- * not one this reader knows, as one refused or cut short.
+ * not one this reader knows, as one refused or cut short. An answer
+ * the host says is not whole, one with more commits than it gives,
+ * and one that does not hold `commit` itself are not known either: a
+ * search that can't find the merge can't be trusted to find what
+ * undid it, as on a repository its host does not search.
  */
 export function undoneFrom(
 	answer: string,
@@ -187,11 +333,14 @@ export function undoneFrom(
 		return undefined;
 	}
 	if (!isRecord(said) || typeof said.count !== "number") return undefined;
-	if (!Array.isArray(said.said)) return undefined;
+	if (said.cut !== false || !Array.isArray(said.said)) return undefined;
+	const found: unknown[] = said.said;
+	if (said.count > found.length) return undefined;
+	const commits = found.filter(isRecord);
+	if (!commits.some(({ sha }) => sha === commit)) return undefined;
 	const reverts = `This reverts commit ${commit}`;
-	return said.said.some(
-		(message: unknown) =>
-			typeof message === "string" && message.includes(reverts),
+	return commits.some(
+		({ message }) => typeof message === "string" && message.includes(reverts),
 	);
 }
 
@@ -199,7 +348,9 @@ export function undoneFrom(
  * The changes among `landings` that a later commit on their trunk
  * says it reverts, asking their host through `run`; or nothing where
  * one could not be asked or gave no answer, since a landing not known
- * to stand is not known to be delivered.
+ * to stand is not known to be delivered. A change merged beneath
+ * another is not asked of: it stands or falls with the one it merged
+ * into, which is among the landings.
  */
 export async function undoneOnTrunk(
 	landings: readonly OnTrunk[],
@@ -207,6 +358,7 @@ export async function undoneOnTrunk(
 ): Promise<string[] | undefined> {
 	const undone: string[] = [];
 	for (const { change } of landings) {
+		if (change.stands?.onTrunk === false) continue;
 		const commit = change.stands?.commit ?? "";
 		const args = undoneAskOf(repositoryOf(change.url), commit);
 		if (args === undefined) return undefined;
