@@ -16083,6 +16083,7 @@ mod tests {
     use rustix::io::Errno;
 
     mod emptied_then_written;
+    mod ended_owed;
     mod ended_unread;
     mod gift_named_next;
     mod given_read_once;
