@@ -623,7 +623,9 @@ describe("a room's seat parking as its person asks", () => {
 	it("refuses on a room that keeps no conversation across a start, which a wake would open empty", () => {
 		watching({ MYCELIUM_WORKER_SOCKET: ROOM.MYCELIUM_WORKER_SOCKET });
 
-		expect(ask().why).toBe(ROOM_KEEPS_NONE);
+		expect(ask().why).toBe(
+			"this machine's launcher did not say, as this session began, that it keeps a conversation across a start, so a wake would open an empty one",
+		);
 		expect(ask(true)).toEqual({
 			session: SESSION,
 			check: true,
