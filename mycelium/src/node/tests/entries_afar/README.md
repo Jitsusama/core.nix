@@ -39,3 +39,16 @@ it:
 - `given_back.rs`: a turn an ask made as a session took, given
   back. With the four reads taken a fifth is refused, and once one
   of the four is let go the next ask is answered.
+- `looser.rs`: a session its own machine's node says runs looser
+  than strictly fenced. Over a link whose key proved its machine it
+  is read a session this node's record shows on a quest that names
+  this node's realm and whose documents it sends, one another
+  session started among them, from a machine beside this one,
+  whether a person works here or none does. One on a quest that
+  names no realm, another's, or this one in no way that is sure,
+  that keeps its documents home, or that the store holds none of,
+  on no quest, or that the record doesn't list, is refused as
+  staying on this machine. Said over a link no
+  key proved, or by a session's own process, the word is refused in
+  one fixed line; an id the node keeps no session of is refused
+  saying so; and no reader hears of any.

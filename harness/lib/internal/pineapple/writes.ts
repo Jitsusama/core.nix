@@ -26,6 +26,12 @@
 import { isAbsolute, join, resolve } from "node:path";
 import { effectiveCwd, tokenize } from "../../command/index.ts";
 import type { CommandLine, SimpleCommand, Word } from "../../command/types.ts";
+import {
+	HYPHA_TOOL,
+	keptAction,
+	OLD_TOOL,
+	saidActions,
+} from "../../core/quest/said.ts";
 import { needNamed } from "../../mesh/group.ts";
 import { unquote } from "../../shell/index.ts";
 import {
@@ -288,7 +294,11 @@ const REVIEW_READS = new Set(["capabilities"]);
 /** review_offer's actions that open a new change rather than touch one. */
 const OPENS = new Set(["propose", "propose-stack"]);
 
-/** The quest tool's actions that start a pi session. */
+/**
+ * The hypha tool's actions that start a pi session, in the words the
+ * workflow keeps: a call reaches here as the model said it or as the
+ * tool reworded it, so each is read by the word kept for it.
+ */
 const SPAWNS = new Set(["spawn", "spawn-tab", "spawn-pane", "spawn-window"]);
 
 /**
@@ -324,8 +334,9 @@ export function writeInTool(
 			return action === "publish"
 				? reviewWrite(tool, action, args, cwd)
 				: undefined;
-		case "quest":
-			return questStart(action, args);
+		case HYPHA_TOOL:
+		case OLD_TOOL:
+			return hyphaStart(action, args);
 		case "subagent":
 			return { action: "subagent", kind: "start" };
 		case "mesh_sprout":
@@ -360,15 +371,22 @@ export function writeInTool(
 	}
 }
 
-/** A quest spawn, or a reopening of lost sessions that isn't a dry run. */
-function questStart(
-	action: string | undefined,
+/**
+ * An inoculation, or a reopening of lost sessions that isn't a dry
+ * run, under the tool's name or the one it had and in any word that
+ * says the act. The refusal names it as a session would say it now.
+ */
+function hyphaStart(
+	said: string | undefined,
 	args: Record<string, unknown>,
 ): WriteCall | undefined {
-	if (args.dryRun === true || action === undefined) return undefined;
+	if (args.dryRun === true || said === undefined) return undefined;
+	const action = keptAction(said);
 	const starts =
 		SPAWNS.has(action) || (action === "reopen-sessions" && args.force === true);
-	return starts ? { action: `quest ${action}`, kind: "start" } : undefined;
+	if (!starts) return undefined;
+	const now = SPAWNS.has(action) ? saidActions("spawn")[0] : action;
+	return { action: `${HYPHA_TOOL} ${now}`, kind: "start" };
 }
 
 function reviewWrite(

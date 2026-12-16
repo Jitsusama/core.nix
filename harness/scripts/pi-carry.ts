@@ -763,7 +763,7 @@ if (arriving) {
 	}
 	// Whole or not: a tree put aside stays so, and one the records don't
 	// name the session on is left behind by a carry onward from here.
-	here.ended();
+	here.ended(whole && !onAnother, record);
 	process.exit(whole ? 0 : 1);
 }
 

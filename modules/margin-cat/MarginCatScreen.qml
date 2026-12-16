@@ -26,6 +26,7 @@ import "MarginCatPuppy.js" as Puppy
 import "MarginCatShown.js" as Shown
 import "MarginCatStacked.js" as Stacked
 import "MarginCatTiles.js" as Tiles
+import "MarginCatYarn.js" as Yarn
 import "../Pixels.js" as Pixels
 
 PanelWindow {
@@ -2550,7 +2551,7 @@ PanelWindow {
             }
         }
 
-        // A click on it rolls its yarn in.
+        // A click on it drops its yarn in.
         TapHandler {
             onTapped: window.clicked()
         }
@@ -2592,9 +2593,11 @@ PanelWindow {
     }
 
     // Its ball of yarn and the puppy, where a play has them, in the cat's
-    // own cells and shades, on the screen's own pixels as the cat is, and
-    // drawn only within its room, so they come out from behind the room's
-    // edge and go back behind it.
+    // own cells and shades, on the screen's own pixels as the cat is. The
+    // puppy is drawn only within its room, so it comes out from behind the
+    // room's edge and goes back behind it; the yarn and the butterfly over
+    // the whole screen, which only its edge cuts (Joel, 2026-12-16:
+    // "disappearing at a window edge instead of a screen edge").
     Companion {
         at: window.yarnWas
         remains: window.yarnWasLeft
@@ -2619,12 +2622,14 @@ PanelWindow {
         required property var at
         required property real remains
         required property var drawn
-        // Where its thread lies, the yarn's alone: from the edge of its
-        // room it's held at to under the ball's middle, where it leaves
-        // the ground (Games.threadLaid).
+        // Where its thread lies, the yarn's alone, once it's sent off:
+        // along the ground from the end the cat holds to under the ball's
+        // middle, and, the ball over its window's side, down that side to
+        // the ball (MarginCatYarn.js's lay and laid).
         readonly property bool threaded: at !== null && at.thread !== undefined
         readonly property var thread: threaded
-            ? Games.threadLaid(at, window.size, window.snapped) : { x: 0, width: 0, fromRight: false }
+            ? Yarn.laid(at.thread, window.snapped) : { x: 0, width: 0, fromRight: false }
+        readonly property var hangs: threaded ? at.thread.hangs : null
 
         x: at ? window.snapped(at.within.left) : 0
         width: at ? window.snapped(at.within.right) - window.snapped(at.within.left) : 0
@@ -2640,17 +2645,17 @@ PanelWindow {
         opacity: remains
         visible: at !== null
 
-        // The yarn's thread, lying from the edge the ball came out from to
-        // the ball, so it's as long as the ball has rolled and winds back
-        // up as it rolls back (Joel, 2026-12-14: "having a trailing string
-        // that stsays the same length makes no sense"). Squares of the
-        // theme's thread are laid once along its whole room from that edge,
-        // where they stay, and only what's seen of them changes as the
-        // ball rolls: one item moves a step, and a roll builds nothing.
+        // The yarn's thread, lying from the end the cat holds to the ball,
+        // so it's as long as the ball has rolled (Joel, 2026-12-14: "having
+        // a trailing string that stsays the same length makes no sense").
+        // Squares of the theme's thread are laid once along the screen from
+        // the held end, where they stay, and only what's seen of them
+        // changes as the ball rolls: one item moves a step, and a roll
+        // builds nothing.
         Loader {
             active: companion.threaded
-            x: companion.thread.x
-            y: companion.at ? window.snapped(companion.at.y) : 0
+            x: companion.thread.x - companion.x
+            y: companion.threaded ? window.snapped(companion.at.thread.y) : 0
             width: companion.thread.width
             height: window.size
             clip: true
@@ -2673,6 +2678,41 @@ PanelWindow {
                             Shades {
                                 model: window.threadShades
                             }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Its thread where it hangs down its window's side to the ball, as
+        // the ball falls and unwinds (Joel, 2026-12-16: "it should unravel
+        // and disappear off the edge of the window down to the bottom of
+        // the screen"): the same squares turned a quarter, so the thread
+        // runs down their left, laid from where it leaves the ground.
+        Loader {
+            active: companion.hangs !== null
+            x: companion.hangs ? window.snapped(companion.hangs.x) - companion.x
+                - Yarn.THICK * window.pixel / 2 : 0
+            y: companion.hangs ? window.snapped(companion.hangs.from) : 0
+            width: window.size
+            height: companion.hangs
+                ? Math.max(0, window.snapped(companion.hangs.to) - y) : 0
+            clip: true
+
+            sourceComponent: Item {
+                Repeater {
+                    model: Math.ceil(companion.height / window.size)
+
+                    Item {
+                        required property int index
+
+                        y: index * window.size
+                        width: window.size
+                        height: window.size
+                        rotation: 90
+
+                        Shades {
+                            model: window.threadShades
                         }
                     }
                 }
