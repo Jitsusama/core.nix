@@ -230,14 +230,24 @@ impl Looked {
     /// What stands at `link`, or none where no link does, a folder
     /// in its place being none.
     pub(super) fn at(link: &Path) -> Option<Self> {
+        Self::at_by(link, stands_at)
+    }
+
+    /// [`Self::at`], the build's file found by `stands` where that
+    /// is another than the system's own look ([`stands_at`]). The
+    /// place a look found is the place read, whatever the link, or
+    /// a link among its build's folders, is pointed at meanwhile.
+    pub(super) fn at_by(
+        link: &Path,
+        stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
+    ) -> Option<Self> {
         if !is_link(link) {
             return None;
         }
         // The real place is read, never the path told: read by
         // that, a way moved between the look and the read would be
-        // followed anew, and on a way that stands still no case
-        // could tell the two apart.
-        let held = stands_at(link)
+        // followed anew.
+        let held = stands(link)
             .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
         let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
@@ -245,16 +255,6 @@ impl Looked {
             named,
             since: pointed(link),
         })
-    }
-
-    /// [`Self::at`], the build's file found by `stands`. A
-    /// stand-in: its cases come first, and what they ask for is
-    /// laid after them.
-    pub(super) fn at_by(
-        _link: &Path,
-        _stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
-    ) -> Option<Self> {
-        todo!("a build's file read where a look handed in found it")
     }
 }
 
