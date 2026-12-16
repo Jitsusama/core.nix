@@ -163,7 +163,7 @@ pub(crate) fn until_past(
 /// As `until_or`, with the machine as `senses` say it is, the guard's
 /// own time `past` steps on as it begins.
 #[track_caller]
-fn until_sensing(
+pub(crate) fn until_sensing(
     guard: &mut Guard,
     wall: f64,
     past: u32,
@@ -681,16 +681,23 @@ fn a_count_begins_on_a_battery_over_half_three_days_after_the_last_spare_moment(
         &ended,
         &unmet,
     );
-    let later = [4.0, 5.9, 6.0].map(|days| {
+    // A guard started again knows of no count at its first look, and
+    // looks the last one up before the bound lets one begin.
+    drop(guard);
+    let mut guard = home.guard(declaring(&home));
+    counting(&mut guard, &Arc::new(AtomicUsize::new(0)), false);
+    still(&mut guard);
+    let later = [4.0, 4.0, 5.9, 6.0].map(|days| {
         let then = tick(NIGHT + days * DAY, 1000);
         guard.step(&then, &on_battery(51)).unwrap();
         guard.counting()
     });
     assert_eq!(
         later,
-        [false, false, true],
-        "whether a count begins on a battery at 51% a day, 2.9 days and three days \
-         after one the bound let run began"
+        [false, false, false, true],
+        "whether a count begins on a battery at 51%, for a guard started again, at \
+         its first look and its second a day after one the bound let run began, 2.9 \
+         days after it and three days after it"
     );
 }
 

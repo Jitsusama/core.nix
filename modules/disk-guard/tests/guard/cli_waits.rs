@@ -2,6 +2,7 @@
 //! waiting, from a status file laid by hand.
 
 use crate::cli::{Machine, write_file};
+use terminal_kit::{Room, layout};
 
 // A guard that rests for the charger left its healthy disk's trash
 // and its old count standing with no word of why: the status says
@@ -47,6 +48,17 @@ fn status_says_what_routine_work_waits_for_and_since_when_the_bound_lets_it_go()
             "status ended {code} without {says:?}: {out}"
         );
     }
+    // The last row's 240 characters, in a narrow terminal.
+    let (code, out, _) = machine.run_in("status", Room::Cells(60));
+    let folded = out
+        .lines()
+        .skip(1)
+        .find(|line| layout::width(line) > 60 || !(line.is_empty() || line.starts_with("  ")));
+    assert!(
+        code == 0 && folded.is_none() && out.contains("  Routine work waits for the charger."),
+        "status ended {code} at 60 columns with {folded:?}, under the guard's own line, \
+         past the width or its inset: {out}"
+    );
     write_file(
         &machine.env.status,
         &format!(r#"{{ "version": 2, "heartbeat": {at}, "filesystems": [] }}"#),

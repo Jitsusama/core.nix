@@ -14,7 +14,7 @@ impl Guard {
     /// Reads what the guard reads of its disks by itself, each on a
     /// thread of its own: who holds them, and the count for their
     /// account, which begins only while the machine is `powered`.
-    pub(super) fn read_disks(&mut self, now: f64, powered: bool) {
+    pub(super) fn read_disks(&mut self, now: f64, powered: super::routine::Powered) {
         self.measure_holders(now);
         // Anywhere but Linux no disk keeps trees a count could read.
         #[cfg(target_os = "linux")]
@@ -45,6 +45,7 @@ mod by_night {
     use crate::accounting::Counted;
     use crate::band::Band;
     use crate::config::{Class, Scope};
+    use crate::daemon::routine::Powered;
     use crate::disk_reads::Walk;
     use crate::journal::Line;
     use std::collections::{BTreeMap, BTreeSet};
@@ -562,15 +563,15 @@ mod by_night {
         }
 
         /// Whether what's kept has been looked up, and when the last
-        /// count that ran to its end began.
+        /// count that ended its night began, counting nothing included.
         pub(in crate::daemon) fn count_last_ended(&self) -> (bool, Option<f64>) {
             (self.counts.looked, self.counts.last)
         }
 
         /// Starts a count of the disks its classes' roots are on, when the
         /// machine declares classes, the night's hours hold, no writers' hold
-        /// stands, the last count is most of a day old, the machine is
-        /// `powered`, on the charger and not saving power,
+        /// stands, the last count is most of a day old, the power can
+        /// spare a `count` (`Guard::count_powered`),
         /// no disk is nearly full, since a count keeps its runs on one, and
         /// none is being moved, as by a balance, or was seen so in the last
         /// five minutes, which the guard asks only once the rest holds, so
@@ -580,7 +581,7 @@ mod by_night {
         /// comes to be nearly full,
         /// stops itself when its disk is moved, and goes on from the
         /// subvolumes it finished the next time one may start.
-        pub(super) fn count_disks(&mut self, now: f64, powered: bool) {
+        pub(super) fn count_disks(&mut self, now: f64, Powered { count, store }: Powered) {
             let asked = &self.config.account;
             if self.config.scope != Scope::System {
                 return;
@@ -598,10 +599,9 @@ mod by_night {
                 && !thread.is_finished()
             {
                 let roomy = self.worst_band() < Band::NearlyFull;
-                let goes_on = may && powered && roomy;
+                let goes_on = may && count && roomy;
                 if !goes_on && !self.counts.stop.load(Ordering::Relaxed) {
-                    let why =
-                        crate::counting::said::stands_down_for(self.writers_held, may, powered);
+                    let why = crate::counting::said::stands_down_for(self.writers_held, may, count);
                     let stands_down = format!(
                         "disk-guard: the count of the disks for their account stands down \
                          for {why}, keeping what it read"
@@ -626,11 +626,11 @@ mod by_night {
                 self.counts.looked = true;
             }
             let roomy = self.worst_band() < Band::NearlyFull;
-            let begins = may && powered && roomy && crate::counting::due(self.counts.last, now);
+            let begins = may && count && roomy && crate::counting::due(self.counts.last, now);
             if begins {
                 self.counts.store.left_to_the_count();
             }
-            if self.reads_store(may, powered) || !begins {
+            if self.reads_store(may, store) || !begins {
                 return;
             }
             // Asked last, and only of a count that would begin.
