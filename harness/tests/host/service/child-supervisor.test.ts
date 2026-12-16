@@ -27,6 +27,7 @@ import {
 	became,
 	becameTold,
 	childOf,
+	closedTold,
 	conversation,
 	deferred,
 	ended,
@@ -1589,6 +1590,7 @@ describe("what a child says", () => {
 			roster.held.map((held) => held.sessionId),
 			"the newer child's hold kept",
 		).toContain(a);
+		expect(closedTold, "nor is it said closed for good").toEqual([]);
 	});
 
 	// F3 on #2521: a newer child's route in another spelling is its route.
@@ -1616,6 +1618,39 @@ describe("what a child says", () => {
 		await childOf(a).end("closed");
 
 		await vi.waitFor(() => expect(roster.held, "no hold left").toEqual([]));
+	});
+
+	it("says a child closed its conversation for good only once the roster has let it go", async () => {
+		await supervisor.resume(entry(a));
+
+		await childOf(a).end("closed");
+
+		await vi.waitFor(() =>
+			expect(closedTold, "told once, the hold gone").toEqual([[a, false]]),
+		);
+	});
+
+	it("says no close of a conversation its child released, parked or failed", async () => {
+		roster.held = [entry(a), entry(b)];
+		await supervisor.resume(entry(a));
+		await supervisor.resume(entry(b));
+
+		await childOf(a).end("released");
+		await childOf(b).end("parked");
+
+		await vi.waitFor(() =>
+			expect(ended).toEqual([
+				[a, "released"],
+				[b, "parked"],
+			]),
+		);
+		await vi.waitFor(() =>
+			expect(
+				roster.held.map((held) => held.sessionId),
+				"the release's drop has landed",
+			).toEqual([b]),
+		);
+		expect(closedTold).toEqual([]);
 	});
 
 	it("stops trusting a child that says what it can't read", async () => {

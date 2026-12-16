@@ -57,6 +57,11 @@ export let endedAs: Promise<ChildUnitEnding | undefined>[];
 export let atRest: string[];
 /** What each child's conversation became, as the supervisor told it on. */
 export let becameTold: [string, string][];
+/**
+ * Each conversation the supervisor said a child closed for good, with
+ * whether the roster still held it as that was said.
+ */
+export let closedTold: [string, boolean][];
 export let supervisor: ChildSupervisor;
 
 /** A conversation as its child reports it. */
@@ -552,6 +557,12 @@ function supervise(clocks: Clocks = {}): ChildSupervisor {
 		},
 		atRest: (sessionId) => atRest.push(sessionId),
 		became: (previousId, nextId) => becameTold.push([previousId, nextId]),
+		closed: async (sessionId) => {
+			closedTold.push([
+				sessionId,
+				roster.held.some((held) => held.sessionId === sessionId),
+			]);
+		},
 		listensWithinMs: 5_000,
 		answersWithinMs: 500,
 		exitsWithinMs: 500,
@@ -647,6 +658,7 @@ export function superviseEachTest(): void {
 		endedAs = [];
 		atRest = [];
 		becameTold = [];
+		closedTold = [];
 		supervisor = supervise();
 	});
 

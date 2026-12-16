@@ -7,7 +7,11 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ageStoredBundles } from "../../../lib/core/web/aging.ts";
+import {
+	agedBundlesStamp,
+	ageStoredBundles,
+} from "../../../lib/core/web/aging.ts";
+import { diskSink } from "../../../lib/core/web/envelope/sink.ts";
 import { removeTree } from "../../../lib/internal/files/remove-tree.ts";
 
 const HOUR = 60 * 60 * 1000;
@@ -59,6 +63,7 @@ describe("ageStoredBundles", () => {
 			folders: 2,
 			captures: 2,
 			bytes: 400,
+			stuck: 0,
 		});
 		expect(fs.existsSync(stale), `${stale} is gone`).toBe(false);
 		expect(fs.existsSync(other), `${other} is gone`).toBe(false);
@@ -78,12 +83,48 @@ describe("ageStoredBundles", () => {
 		).toBe(true);
 	});
 
+	it("keeps a capture whose folder was written within the bound, old though its files are, or with none yet", async () => {
+		const opened = capture("one", "r-aaaaaa", 20);
+		dated(opened, 1);
+		const empty = path.join(root, "one", "r-bbbbbb");
+		fs.mkdirSync(empty);
+
+		const took = await pass();
+
+		expect(took?.captures).toBe(0);
+		expect(fs.existsSync(opened), "a file came or went there lately").toBe(
+			true,
+		);
+		expect(fs.existsSync(empty), "one a sink has only just made").toBe(true);
+	});
+
+	it("leaves a long-held sink writing after its capture was aged out under it", async () => {
+		const session = path.join(root, "one");
+		const sink = diskSink(session);
+		sink.writeText("dom.html", "<p/>");
+		dated(path.join(sink.dir, "dom.html"), 8);
+		dated(sink.dir, 8);
+
+		const took = await pass();
+		expect(took?.captures, "an idle week takes it").toBe(1);
+		expect(fs.existsSync(sink.dir), "its folder with it").toBe(false);
+
+		const written = sink.writeText("later.html", "<p>later</p>");
+		expect(fs.readFileSync(written, "utf8")).toBe("<p>later</p>");
+		expect(
+			fs.readFileSync(
+				sink.writeBinary("tile.png", Buffer.from("png").toString("base64")),
+				"utf8",
+			),
+		).toBe("png");
+	});
+
 	it("takes nothing that is not a capture, and no session's folder", async () => {
 		const session = path.join(root, "one");
 		fs.mkdirSync(session);
 		const owner = path.join(session, "owner.json");
 		fs.writeFileSync(owner, "{}");
-		const loose = path.join(session, "r-loose");
+		const loose = path.join(session, "r-looses");
 		fs.writeFileSync(loose, "a file named as a capture is");
 		const hand = path.join(session, "kept-by-hand");
 		fs.mkdirSync(hand);
@@ -91,6 +132,14 @@ describe("ageStoredBundles", () => {
 		fs.writeFileSync(path.join(elsewhere, "theirs"), "another folder's file");
 		const link = path.join(session, "r-linked");
 		fs.symlinkSync(elsewhere, link);
+		// A link where a session's folder stands, to a folder holding what
+		// reads as an old capture: the one place a pass could leave its root.
+		const theirs = path.join(elsewhere, "r-eeeeee");
+		fs.mkdirSync(theirs);
+		dated(theirs, 40);
+		fs.symlinkSync(elsewhere, path.join(root, "linked-session"));
+		// What a close moved aside lies under a dot, and is no session's.
+		const aside = capture(".closed", "r-ffffff", 40);
 		const emptied = capture("emptied", "r-dddddd", 40);
 		for (const at of [owner, loose, hand, link, session]) dated(at, 40);
 
@@ -98,6 +147,9 @@ describe("ageStoredBundles", () => {
 			const took = await pass();
 
 			expect(took?.captures, "only the one capture went").toBe(1);
+			expect(took?.folders, "the two sessions' folders alone are read").toBe(2);
+			expect(fs.existsSync(theirs), "nothing past a linked session").toBe(true);
+			expect(fs.existsSync(aside), "nor what a close moved aside").toBe(true);
 			expect(fs.existsSync(emptied), `${emptied} is gone`).toBe(false);
 			for (const kept of [owner, loose, hand, session]) {
 				expect(fs.existsSync(kept), `${kept} is kept`).toBe(true);
@@ -142,10 +194,45 @@ describe("ageStoredBundles", () => {
 
 		expect(took?.captures, "it took its most and no more").toBe(2);
 		expect(took?.full, "and said it stopped full").toBe(true);
+		const stamped: unknown = JSON.parse(
+			fs.readFileSync(agedBundlesStamp(root), "utf8"),
+		);
+		expect(
+			stamped,
+			"the stamp says so, which brings the next pass on",
+		).toMatchObject({ captures: 2, full: true, stuck: 0 });
 		const left = ["one/r-aaaaaa", "one/r-bbbbbb", "two/r-cccccc"].filter((at) =>
 			fs.existsSync(path.join(root, at)),
 		);
 		expect(left.length, "one capture waits for the pass after").toBe(1);
+	});
+
+	it("counts a capture past the bound that won't go, and takes the rest", async () => {
+		const stuck = capture("one", "r-aaaaaa", 8);
+		const goes = capture("one", "r-bbbbbb", 8);
+		// A folder its owner can't write holds what rm can't unlink.
+		fs.chmodSync(stuck, 0o500);
+		dated(stuck, 8);
+
+		try {
+			const took = await pass();
+
+			expect(took).toMatchObject({ captures: 1, stuck: 1 });
+			expect(fs.existsSync(stuck), `${stuck} stands`).toBe(true);
+			expect(fs.existsSync(goes), `${goes} is gone`).toBe(false);
+		} finally {
+			fs.chmodSync(stuck, 0o700);
+		}
+	});
+
+	it("takes its pass though the stamp can't be written", async () => {
+		const stale = capture("one", "r-aaaaaa", 8);
+		fs.mkdirSync(agedBundlesStamp(root));
+
+		const took = await pass();
+
+		expect(took?.captures).toBe(1);
+		expect(fs.existsSync(stale), `${stale} is gone`).toBe(false);
 	});
 
 	it("answers nothing, and makes no folder, where no root stands", async () => {

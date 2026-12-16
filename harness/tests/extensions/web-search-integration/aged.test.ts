@@ -6,6 +6,7 @@ import {
 	existsSync,
 	lutimesSync,
 	mkdirSync,
+	readFileSync,
 	rmSync,
 	writeFileSync,
 } from "node:fs";
@@ -50,7 +51,20 @@ it("takes a capture a week unwritten at a start, and keeps one written since", a
 
 	await loaded.start();
 
-	await until("the stale capture to go", () => !existsSync(stale));
+	// The pass is over once its stamp says when it ended: only then is
+	// what stands what it kept.
+	await until("the pass to end", () => {
+		try {
+			const said: unknown = JSON.parse(
+				readFileSync(agedBundlesStamp(BUNDLE_ROOT), "utf8"),
+			);
+			return typeof said === "object" && said !== null && "ended" in said;
+		} catch {
+			// Not stamped yet, or half written.
+			return false;
+		}
+	});
+	expect(existsSync(stale), `${stale} is gone`).toBe(false);
 	expect(existsSync(fresh), `${fresh} is kept`).toBe(true);
 	expect(
 		existsSync(join(BUNDLE_ROOT, HELD)),

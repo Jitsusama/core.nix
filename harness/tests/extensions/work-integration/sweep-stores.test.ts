@@ -205,6 +205,7 @@ describe("what a real pass stamps, as the sweeper says it", () => {
 		expect(await tookAsSaid("page captures", stamp)).toEqual([
 			"folders read 2",
 			"captures removed 1",
+			"captures that wouldn't go 0",
 			"0.0 MiB",
 		]);
 		expect(countsIn(stamp), "every count the pass wrote is one said").toEqual(

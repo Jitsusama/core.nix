@@ -36,7 +36,7 @@ import { type HostRoster, openRoster } from "../../../host/service/roster.ts";
 import { listenControl } from "../../../host/service/server.ts";
 import { ambientSession, sessionEnv } from "../../../lib/core/session/index.ts";
 import { heldSessionStatus } from "../../../lib/core/session/roster.ts";
-import { until } from "../../support/until.ts";
+import { quietFor, until } from "../../support/until.ts";
 
 const KEY = "work-attended";
 const owner = { pid: process.pid, startedAt: 1 };
@@ -708,10 +708,10 @@ describe("hostBackend", () => {
 		const asked: { id: string; held: boolean }[] = [];
 		const backend = backendWith(fake, undefined, {
 			say: besideStarts(said),
-			leftovers: async (id) => {
+			leftovers: async (id, say) => {
 				const held = roster.entries().some((entry) => entry.sessionId === id);
 				asked.push({ id, held });
-				return `${id}: what its tools kept went with its close`;
+				say?.(`${id}: what its tools kept went with its close`);
 			},
 		});
 		const ids: string[] = [];
@@ -735,10 +735,6 @@ describe("hostBackend", () => {
 		});
 		await host.stop(stopped);
 
-		await until(
-			"the journal's line of each close for good",
-			() => said.filter((line) => line.includes("tools kept")).length === 2,
-		);
 		expect(
 			asked,
 			"each close for good, running or not, and only once no roster holds it",
@@ -753,6 +749,46 @@ describe("hostBackend", () => {
 			`${closed}: what its tools kept went with its close`,
 			`${parked}: what its tools kept went with its close`,
 		]);
+	});
+
+	it("answers a close only once what its tools kept is moved aside", async () => {
+		const { fake } = engine();
+		let moved = (): void => undefined;
+		const aside = new Promise<void>((resolve) => {
+			moved = resolve;
+		});
+		const backend = backendWith(fake, undefined, { leftovers: () => aside });
+		const { sessionId } = parseOpenResult(await backend.execute(anOpen()));
+		let answered = false;
+
+		const closing = backend
+			.execute({ v: 1, id: "c", op: "close", sessionId })
+			.then(() => {
+				answered = true;
+			});
+		await until("the roster to let it go", () => roster.entries().length === 0);
+		await quietFor(20);
+		expect(answered, "the close waits on the move").toBe(false);
+		moved();
+		await closing;
+
+		expect(answered, "answered once it was").toBe(true);
+	});
+
+	it("leaves a child's close to its supervisor, taking nothing in the conversation's own process", async () => {
+		const { fake } = engine();
+		const asked: string[] = [];
+		const backend = backendWith(fake, undefined, {
+			ownProcess: true,
+			leftovers: async (id) => {
+				asked.push(id);
+			},
+		});
+		const { sessionId } = parseOpenResult(await backend.execute(anOpen()));
+
+		await backend.execute({ v: 1, id: "c", op: "close", sessionId });
+
+		expect(asked).toEqual([]);
 	});
 
 	it("closes with the caller a request names, and journals a close of one held but not running", async () => {
