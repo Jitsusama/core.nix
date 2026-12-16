@@ -1,5 +1,5 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
@@ -11,6 +11,7 @@ import {
 } from "../../../../lib/core/tree/index.ts";
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { addTreeToQuest } from "../../../../lib/internal/quest/workspace/trees.ts";
+import { displayPath } from "../../../../lib/ui/path.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { until } from "../../../support/until.ts";
 import { createEnvGuard } from "../_helpers.ts";
@@ -202,6 +203,228 @@ describe("the tree a prune acts on", () => {
 
 		expect(result).toMatchObject({ ok: true });
 		expect(seen.pruned).toEqual([inner]);
+	});
+});
+
+/** The quest's tree records, each as its path and the machine it names. */
+function recordsOn(state: { questDir: string | null }): string[] {
+	const readme = readFileSync(join(state.questDir ?? "", "README.md"), "utf8");
+	return (parseQuestFrontMatter(readme)?.frontMatter.trees ?? []).map(
+		(t) => `${t.path} on ${t.host}`,
+	);
+}
+
+/**
+ * A loaded quest whose record of the tree at `path` names each of
+ * `hosts`, as a quest moved between machines reads where its tree's
+ * path is the same on each.
+ */
+async function questRecordedOn(
+	path: string,
+	hosts: string[],
+	origin?: "scaffolded" | "adopted",
+) {
+	const state = await questWithTrees([]);
+	for (const host of hosts) {
+		addTreeToQuest(state.questDir ?? "", {
+			path,
+			providerId: "recording",
+			repoRoot: path,
+			host,
+			...(origin ? { origin } : {}),
+		});
+	}
+	return state;
+}
+
+describe("a tree the quest cut whose record names other machines only", () => {
+	it("is released where its folder stands here, and the other machines' records stay", async () => {
+		const seen = recordingProvider();
+		const moved = join(tmpRoot, "moved");
+		mkdirSync(moved);
+		const state = await questRecordedOn(
+			moved,
+			["kestrel", "osprey"],
+			"scaffolded",
+		);
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: moved,
+		});
+
+		expect(result).toMatchObject({
+			ok: true,
+			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The quest's records of it on kestrel and osprey stay, theirs to release, though the folder each names may no longer stand there.`,
+			details: { path: moved, recordedOn: ["kestrel", "osprey"] },
+		});
+		expect(seen.pruned).toEqual([moved]);
+		expect(recordsOn(state)).toEqual([
+			`${moved} on kestrel`,
+			`${moved} on osprey`,
+		]);
+	});
+
+	it("is the only tree, when none is named", async () => {
+		const seen = recordingProvider();
+		const moved = join(tmpRoot, "moved");
+		mkdirSync(moved);
+		const state = await questRecordedOn(moved, ["kestrel"], "scaffolded");
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+		});
+
+		expect(result).toMatchObject({
+			ok: true,
+			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The quest's record of it on kestrel stays, its to release, though the folder it names may no longer stand there.`,
+		});
+		expect(seen.pruned).toEqual([moved]);
+		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
+	});
+
+	it("stays where its provider refuses it, as over a change", async () => {
+		registerTreeProvider({
+			id: "recording",
+			priority: 100,
+			appliesTo: () => true,
+			create: async () => ({ path: "", providerId: "recording" }),
+			release: async () => {
+				throw new Error("The tree holds uncommitted changes.");
+			},
+		});
+		const moved = join(tmpRoot, "moved");
+		mkdirSync(moved);
+		const state = await questRecordedOn(moved, ["kestrel"], "scaffolded");
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: moved,
+		});
+
+		expect(result).toMatchObject({ ok: false });
+		if (!result.ok) {
+			expect(result.guidance).toContain(
+				"Tree release blocked: The tree holds uncommitted changes.",
+			);
+		}
+		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
+	});
+
+	it("stays while a session of the quest stands within it", async () => {
+		const seen = recordingProvider();
+		const moved = join(tmpRoot, "moved");
+		mkdirSync(moved);
+		const state = await questRecordedOn(moved, ["kestrel"], "scaffolded");
+		const within = {
+			cwd: moved,
+			sessionManager: { getSessionId: () => "sess-within" },
+		} as unknown as Parameters<typeof handle>[2];
+		const attached = await handle(state, fakePi(), within, {
+			action: "session-attach",
+			cwd: moved,
+		});
+		expect(attached).toMatchObject({ ok: true });
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: moved,
+		});
+
+		expect(result).toMatchObject({ ok: false });
+		if (!result.ok) {
+			expect(result.guidance).toContain(
+				"is kept by the session attached within it: sess-within.",
+			);
+		}
+		expect(seen.pruned).toEqual([]);
+	});
+
+	it("is refused where no folder stands here, as another machine's", async () => {
+		const seen = recordingProvider();
+		const away = join(tmpRoot, "away");
+		const state = await questRecordedOn(away, ["kestrel"], "scaffolded");
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: away,
+			force: true,
+		});
+
+		expect(result).toMatchObject({
+			ok: false,
+			guidance: `⊘ Tree at ${displayPath(away)} is on kestrel, not this machine; only kestrel can release it.`,
+		});
+		expect(seen.pruned).toEqual([]);
+		expect(recordsOn(state)).toEqual([`${away} on kestrel`]);
+	});
+
+	it.each([
+		["adopted", "adopted" as const],
+		["unmarked", undefined],
+	])(
+		"is refused where the quest's record of it is %s, though its folder stands here",
+		async (_kind, origin) => {
+			const seen = recordingProvider();
+			const moved = join(tmpRoot, "moved");
+			mkdirSync(moved);
+			const state = await questRecordedOn(moved, ["kestrel"], origin);
+
+			const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+				action: "tree-release",
+				cwd: moved,
+				force: true,
+			});
+
+			expect(result).toMatchObject({
+				ok: false,
+				guidance: `⊘ Tree at ${displayPath(moved)} is on kestrel, not this machine; only kestrel can release it.`,
+			});
+			expect(seen.pruned).toEqual([]);
+			expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
+		},
+	);
+
+	it("gives way to this machine's own record of the path, the only one dropped", async () => {
+		const seen = recordingProvider();
+		const both = join(tmpRoot, "both");
+		mkdirSync(both);
+		const state = await questRecordedOn(
+			both,
+			["kestrel", hostname()],
+			"scaffolded",
+		);
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-release",
+			cwd: both,
+		});
+
+		expect(result).toMatchObject({
+			ok: true,
+			message: `Tree at ${displayPath(both)} released.`,
+		});
+		expect(seen.pruned).toEqual([both]);
+		expect(recordsOn(state)).toEqual([`${both} on kestrel`]);
+	});
+
+	it("is not expanded from here", async () => {
+		const seen = recordingProvider();
+		const moved = join(tmpRoot, "moved");
+		mkdirSync(moved);
+		const state = await questRecordedOn(moved, ["kestrel"], "scaffolded");
+
+		const result = await handle(state, fakePi(), fakeCtx(tmpRoot), {
+			action: "tree-expand",
+			cwd: moved,
+			ref: "system/longshore",
+		});
+
+		expect(result).toMatchObject({
+			ok: false,
+			guidance: `⊘ Tree at ${displayPath(moved)} is on kestrel, not this machine; only kestrel can expand it.`,
+		});
+		expect(seen.expanded).toEqual([]);
 	});
 });
 
