@@ -17,7 +17,9 @@ outside it to read from the install, so the two can't drift.
   So a number changes here in the change that changes it in code, and
   a new clock comes with its row. A bound held to another borrows it
   by name in code, by import where it lives in another file, and the
-  rule reads the borrowed number for its row. `pnpm check` reaches the
+  rule reads the borrowed number for its row. A script's constant,
+  `NAME=digits` at the left margin of a `.sh` or `.bash` file, takes a
+  row the same way, its unit in the row's words. `pnpm check` reaches the
   rule only through the rule's own files, so after changing a clock
   run it by name; every gate runs it. The table is not yet whole, and
   three things are kept by review alone. The list holds the

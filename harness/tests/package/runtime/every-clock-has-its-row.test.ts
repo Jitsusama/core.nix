@@ -39,7 +39,9 @@
  * What it doesn't hold: a bound named some other way, which has a row
  * only where somebody wrote one, and whose row can leave with nothing
  * said; a number said in an object, by a call or as a bigint, which
- * the rule can't read; a constant made any way but `const`; and a
+ * the rule can't read; a constant made any way but `const`, or in a
+ * script anywhere but its left margin; a script's time named in
+ * seconds, minutes, hours or days, which wants no row; and a
  * row's why, which is prose nothing checks. `pnpm check` reaches this
  * rule only through its own files, so after changing a clock run it by
  * name; every gate runs it with the rest of `tests/package`.

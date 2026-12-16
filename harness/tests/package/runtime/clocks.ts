@@ -13,6 +13,13 @@
  * a row can't yet be written for it. Nor is a name inside a function
  * followed: which declaration it means there is the scope's to say,
  * and this reads no scopes.
+ *
+ * A script's constant is read by its line: in a `.sh` or `.bash` file,
+ * a name in capitals set at the left margin, its number the digits it
+ * is set to where the line holds nothing else but a comment. A name
+ * set inside a function, by a command or from another name is not a
+ * number this reads, and a line of a here-document that looks like one
+ * is read as one.
  */
 import { posix } from "node:path";
 import { parse } from "@babel/parser";
@@ -66,6 +73,19 @@ const TIME_UNITS: ReadonlyMap<string, number> = new Map([
 	["h", HOUR],
 	["d", DAY],
 ]);
+
+/** A file read as a script, by its line and not as a module. */
+const SCRIPT = /\.(?:sh|bash)$/;
+
+/**
+ * A script's line that sets a constant at the left margin: what may
+ * come before the name, the name, and what it is set to.
+ */
+const SCRIPT_SETS =
+	/^(?:(?:readonly|export)[ \t]+|declare[ \t]+-r[ \t]+)?([A-Z][A-Z0-9_]*)=(.*)$/;
+
+/** What a script's constant is set to when it is a number: digits, then at most a comment. */
+const SCRIPT_NUMBER = /^(\d+)[ \t]*(?:#.*)?$/;
 
 /** The table's version this rule reads. */
 const VERSION = 1;
@@ -208,6 +228,21 @@ function reckoned(
 /** The number each constant of each file says, by file and by name. */
 type Said = Map<string, Map<string, (number | undefined)[]>>;
 
+/** What a script's constants say, each line that sets one at the margin an entry. */
+function scriptSaid(source: string): Map<string, (number | undefined)[]> {
+	const constants = new Map<string, (number | undefined)[]>();
+	for (const line of source.split("\n")) {
+		const [, name, set] = SCRIPT_SETS.exec(line) ?? [];
+		if (name === undefined || set === undefined) continue;
+		const [, digits] = SCRIPT_NUMBER.exec(set) ?? [];
+		constants.set(name, [
+			...(constants.get(name) ?? []),
+			digits === undefined ? undefined : Number(digits),
+		]);
+	}
+	return constants;
+}
+
 /** The same, as the weighing reads it. */
 type SaidRead = ReadonlyMap<
 	string,
@@ -220,7 +255,8 @@ type SaidRead = ReadonlyMap<
  * each file and each constant's name, one entry for each place the name
  * is declared: its number, or `undefined` where what it is set to is
  * not arithmetic this reads. `faults` names each file that doesn't
- * parse, whose constants are then not read at all.
+ * parse, whose constants are then not read at all. A script is read by
+ * its lines ({@link scriptSaid}), and so always reads.
  */
 export function codeSaid(sources: ReadonlyMap<string, string>): {
 	said: Said;
@@ -229,6 +265,7 @@ export function codeSaid(sources: ReadonlyMap<string, string>): {
 	const files = new Map<string, FileRead>();
 	const faults: string[] = [];
 	for (const [file, source] of sources) {
+		if (SCRIPT.test(file)) continue;
 		try {
 			files.set(file, fileRead(file, source));
 		} catch (error) {
@@ -296,6 +333,9 @@ export function codeSaid(sources: ReadonlyMap<string, string>): {
 			]);
 		}
 		said.set(file, constants);
+	}
+	for (const [file, source] of sources) {
+		if (SCRIPT.test(file)) said.set(file, scriptSaid(source));
 	}
 	return { said, faults };
 }
@@ -399,8 +439,11 @@ function rowFaults(row: Row, said: SaidRead): string[] {
 	}
 	return numbers.flatMap((number) => {
 		if (number === undefined) {
+			const how = SCRIPT.test(row.where)
+				? "in a script, say it as NAME=digits at the left margin, alone on its line but for a comment"
+				: "say it as arithmetic over numbers and constants named at a file's top, its own or one it imports by name";
 			return [
-				`${at} is set to something the rule can't read as a number: say it as arithmetic over numbers and constants named at a file's top, its own or one it imports by name`,
+				`${at} is set to something the rule can't read as a number: ${how}`,
 			];
 		}
 		if (same(number, wanted)) return [];
