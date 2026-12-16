@@ -11,7 +11,6 @@ import {
 	CHECKS_CARRIED_MOST,
 	CHECKS_WATCH_MS,
 	type ChecksFound,
-	takeUpChecks,
 	takeUpChecksUnit,
 	watchChecks,
 } from "../../../extensions/review-integration/checks-job.ts";
@@ -190,7 +189,10 @@ describe("a checks watch taken up from another machine", () => {
 		]);
 	});
 
-	it("gives a record that says it began later than now two hours from now", () => {
+	// A start in the future would else be a watch that never gives up:
+	// the clock the watch runs by is the one asserted, not only its record.
+	it("gives a record that says it began later than now two hours from now", async () => {
+		let now = 2000;
 		const taking = takeUpChecksUnit(
 			{
 				kind: "review-checks-unit",
@@ -200,16 +202,26 @@ describe("a checks watch taken up from another machine", () => {
 			{
 				found: async () => found(202, async () => rollup("pending")),
 				pollMs: 5,
-				now: () => 2000,
+				now: () => now,
 			},
 		);
-		taking?.start(fakeJob("j7").job);
+		const { job, outcomes } = fakeJob("j7");
+		taking?.start(job);
 
 		expect(taking?.carry?.anywhere?.()).toEqual({
 			kind: "review-checks-unit",
 			unit: unitOf(202),
 			startedAt: 2000,
 		});
+		await quietFor(LOOK_MS, A_FEW_LOOKS);
+		expect(outcomes, "within two hours of now").toEqual([]);
+
+		now = 2000 + CHECKS_WATCH_MS;
+		await until("the watch to give up", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.summary).toMatch(
+			/still pending after two hours of watching/,
+		);
 	});
 
 	it("watches no longer than two hours, whatever a record says of how long", async () => {
@@ -262,6 +274,50 @@ describe("a checks watch taken up from another machine", () => {
 			taking?.carry?.anywhere?.(),
 			"nothing left to carry on",
 		).toBeUndefined();
+	});
+
+	// A provider that read the name loosely would have the watch ask
+	// for word of one change and read another.
+	it("says a name can't be watched where what was found goes by another", async () => {
+		const taking = takeUpChecksUnit(
+			{ kind: "review-checks-unit", unit: unitOf(208), startedAt: 1000 },
+			{ found: async () => found(999, async () => rollup("passing")) },
+		);
+		const { job, outcomes } = fakeJob("j7");
+
+		taking?.start(job);
+		await until("the failure said", () => outcomes.length > 0);
+
+		expect(outcomes[0]?.summary).toMatch(
+			/no provider here reads the name it was written down by/,
+		);
+	});
+
+	it("ends, saying so, where the change it names is watched here already", async () => {
+		watching(209);
+		const taking = takeUpChecksUnit(
+			{ kind: "review-checks-unit", unit: unitOf(209), startedAt: 1000 },
+			{
+				// Spelled as another log might: one change all the same.
+				found: async () => ({
+					...found(209, async () => rollup("pending")),
+					key: "github:Shop/App#209",
+				}),
+				pollMs: 5,
+			},
+		);
+		const { job, outcomes } = fakeJob("j7");
+
+		taking?.start(job);
+		await until("its end said", () => outcomes.length > 0);
+
+		expect(outcomes).toEqual([
+			{
+				summary:
+					"Checks on shop/app#209 are watched here under another job already, so this watch of them, which came with the session, ends.",
+			},
+		]);
+		expect(taking?.carry?.anywhere?.(), "nothing to carry on").toBeUndefined();
 	});
 
 	it("says why where the change can't be looked for here", async () => {
@@ -356,11 +412,15 @@ describe("a checks watch taken up from another machine", () => {
 
 describe("how many checks watches a move brings a session", () => {
 	/** Take up a watch of pull request `number`, started under a job. */
-	function taken(number: number) {
+	function taken(
+		number: number,
+		state: ChecksRollup["state"] = "pending",
+		unit = unitOf(number),
+	) {
 		const taking = takeUpChecksUnit(
-			{ kind: "review-checks-unit", unit: unitOf(number), startedAt: 1000 },
+			{ kind: "review-checks-unit", unit, startedAt: 1000 },
 			{
-				found: async () => found(number, async () => rollup("pending")),
+				found: async () => found(number, async () => rollup(state)),
 				pollMs: 5,
 				now: () => 2000,
 			},
@@ -370,11 +430,15 @@ describe("how many checks watches a move brings a session", () => {
 		return { taking, ...made };
 	}
 
-	it("is one of a change, however often a log names it", () => {
+	it("is one of a change, however often a log names it or however it spells it", () => {
 		const first = taken(301);
 
 		expect(first.taking, "the first").toBeDefined();
 		expect(taken(301).taking, "the same change again").toBeUndefined();
+		expect(
+			taken(301, "pending", "changes/github.com/Shop/App/301").taking,
+			"the same change in other letters",
+		).toBeUndefined();
 	});
 
 	it("is six, and one more once a watch among them is over", () => {
@@ -383,10 +447,42 @@ describe("how many checks watches a move brings a session", () => {
 		);
 
 		expect(CHECKS_CARRIED_MOST).toBe(6);
+		expect(
+			all.filter((one) => one.taking !== undefined),
+			"each of the six",
+		).toHaveLength(6);
 		expect(taken(320).taking, "a seventh").toBeUndefined();
 		all[0]?.controller.abort(jobStopReason("agent"));
 
 		expect(taken(321).taking, "with one stopped").toBeDefined();
+		expect(taken(322).taking, "and no more than that one").toBeUndefined();
+	});
+
+	it("counts a watch no longer once it has said its end", async () => {
+		const all = Array.from({ length: CHECKS_CARRIED_MOST }, (_, at) =>
+			taken(330 + at, at === 0 ? "passing" : "pending"),
+		);
+		await until(
+			"the first to settle",
+			() => (all[0]?.outcomes.length ?? 0) > 0,
+		);
+
+		expect(taken(340).taking, "with one settled").toBeDefined();
+	});
+
+	// A listener added to a signal already aborted never hears it.
+	it("counts a watch no longer whose job was stopped before it began", () => {
+		const taking = takeUpChecksUnit(
+			{ kind: "review-checks-unit", unit: unitOf(350), startedAt: 1000 },
+			{ found: async () => found(350, async () => rollup("pending")) },
+		);
+		const { job, controller } = fakeJob("j350");
+		controller.abort(jobStopReason("agent"));
+
+		taking?.start(job);
+
+		expect(taking?.carry?.anywhere?.(), "nothing to carry on").toBeUndefined();
+		expect(taken(350).taking, "its name free again").toBeDefined();
 	});
 });
 
@@ -481,84 +577,5 @@ describe("a taken-up checks watch through another move", () => {
 		expect(carry?.anywhere?.()).toBeUndefined();
 		expect(looks(), "no look after the hand-off").toBe(seen);
 		expect(outcomes).toEqual([]);
-	});
-});
-
-describe("a checks watch a move within one machine carried", () => {
-	const change = targetOf(501);
-	const record = {
-		kind: "review-checks",
-		key: "github:shop/app#501",
-		label: "shop/app#501",
-		startedAt: 1000,
-		watchMs: CHECKS_WATCH_MS,
-	};
-	const here = {
-		reading: async () => ({
-			read: async () => rollup("pending"),
-			render: (r: ChecksRollup) => `state ${r.state}`,
-		}),
-		now: () => 2000,
-	};
-
-	// No watch is started on a range or a stack, so a record naming one
-	// is nobody's watch, and binding it would read a folder it chose.
-	it("is not taken up where its record names a checkout to read", () => {
-		expect(
-			takeUpChecks(
-				{
-					...record,
-					target: {
-						kind: "range",
-						repo: { key: "local:/srv/app", localPath: "/srv/app" },
-						base: "main",
-						head: "topic",
-					},
-				},
-				here,
-			),
-			"a range",
-		).toBeUndefined();
-		expect(
-			takeUpChecks(
-				{
-					...record,
-					target: {
-						kind: "stack",
-						repo: { key: "local:/srv/app", localPath: "/srv/app" },
-						refs: ["one", "two"],
-					},
-				},
-				here,
-			),
-			"a stack",
-		).toBeUndefined();
-		expect(
-			takeUpChecks(
-				{ ...record, target: { kind: "change", change: null } },
-				here,
-			),
-			"a change that is nothing",
-		).toBeUndefined();
-	});
-
-	it("holds a record's times to what a watch begun here could say", () => {
-		const taking = takeUpChecks(
-			{ ...record, target: change, startedAt: 1e15, watchMs: 1e300 },
-			here,
-		);
-
-		expect(taking?.carry?.what()).toMatchObject({
-			startedAt: 2000,
-			watchMs: CHECKS_WATCH_MS,
-		});
-	});
-
-	it("leaves nothing to hand on once handed on before it is bound", () => {
-		const taking = takeUpChecks({ ...record, target: change }, here);
-
-		taking?.carry?.handed();
-
-		expect(taking?.carry?.what()).toBeUndefined();
 	});
 });

@@ -310,7 +310,11 @@ describe("a checks watch through a move", () => {
 		});
 		const { job, outcomes } = fakeJob("j1");
 		taking?.start(job);
-		expect(taking?.carry?.what(), "carried as it came").toEqual(work);
+		// Its key is made again from the change, never read from the record.
+		expect(taking?.carry?.what(), "carried as it was read").toEqual({
+			...work,
+			key: "github:shop/app#7",
+		});
 		taking?.carry?.handed();
 		bind?.();
 		// A real pause is the point: no look may come in the time several would.

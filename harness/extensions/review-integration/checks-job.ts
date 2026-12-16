@@ -35,11 +35,19 @@
  * and nothing else: the machine it lands on finds the change from the
  * name by a provider that reads its whole shape, gives it two hours
  * from a start no later than its own now, and takes up only so many.
+ *
+ * Nothing tells a log that came from another machine from one this
+ * machine wrote, so the record a move within a machine leaves is read
+ * as narrowly: a provider's word, a repository's key and a change's id
+ * of plain shapes, and two times held to what a watch begun here could
+ * say. Its label, its key, a checkout's path and a remote are made
+ * again here or left out, and it counts toward the same few.
  */
 
 import type { EventBus } from "@earendil-works/pi-coding-agent";
 import { withCallSignal } from "../../lib/core/exec/index.ts";
 import type {
+	ChangeRef,
 	ChecksRollup,
 	ReviewTarget,
 } from "../../lib/core/review/index.ts";
@@ -79,9 +87,9 @@ export const CHECKS_WORK = "review-checks";
 export const CHECKS_UNIT_WORK = "review-checks-unit";
 
 /**
- * The most watches a move from another machine brings one session:
- * each is a read of a forge every half minute at worst, and a log
- * names as many as whoever wrote it liked.
+ * The most watches a move brings one session, from this machine or
+ * another: each is a read of a forge every half minute at worst, and
+ * a log names as many as whoever wrote it liked.
  */
 export const CHECKS_CARRIED_MOST = 6;
 
@@ -154,9 +162,18 @@ function watchingIn(session?: SessionRef): Set<string> {
 
 const CARRIED_SLOT = "agentic-harness.review-integration.checks-carried.v1";
 
-/** The changes a conversation took up from another machine, by name. */
+/** The watches a conversation took up from a move and still holds. */
 function carriedIn(session?: SessionRef): Set<string> {
 	return sessionSlot(CARRIED_SLOT, session, () => new Set<string>());
+}
+
+/**
+ * A change's key or name as the sets above hold one: in lower case,
+ * since a forge reads `Harbour/App` and `harbour/app` as one
+ * repository, and two spellings of one change are one watch.
+ */
+function fold(name: string): string {
+	return name.toLowerCase();
 }
 
 /** A watch under way, which a move can stop without saying anything. */
@@ -209,7 +226,8 @@ function carryOf(
 /** Hold the waiting as a job, or say why it cannot be. */
 export function watchChecks(watch: ChecksWatch): Job | WatchRefusal {
 	const watching = watchingIn(watch.session);
-	if (watching.has(watch.key)) return "already-watching";
+	const key = fold(watch.key);
+	if (watching.has(key)) return "already-watching";
 	const host = findJobHost(watch.bus);
 	if (host === undefined) return "no-host";
 	const started = (watch.now ?? Date.now)();
@@ -220,12 +238,12 @@ export function watchChecks(watch: ChecksWatch): Job | WatchRefusal {
 		label: `checks on ${watch.label}`,
 		...(carry ? { carry } : {}),
 	});
-	watching.add(watch.key);
+	watching.add(key);
 	armed = arm(
 		job,
 		watch,
 		started,
-		() => watching.delete(watch.key),
+		() => watching.delete(key),
 		findSenseWatcher(watch.bus),
 	);
 	return job;
@@ -266,9 +284,25 @@ function arm(
 		// Word came while a look was out: what that look read may be older.
 		let again = false;
 		let failed = 0;
+		// Whether the node's last word was of checks that no longer run.
+		let settling = false;
 		const pollMs = watch.pollMs ?? CHECKS_POLL_MS;
 		const sensedMs = watch.sensedMs ?? CHECKS_SENSED_MS;
-		const every = (ms: number) => {
+		let everyMs: number | undefined;
+		/**
+		 * Look on the clock the watch's state asks for: the slow one only
+		 * while the node tells of the change, its last word was of checks
+		 * still running and the last look read the forge. A forge that
+		 * can't be read is asked on the half minute, so five failures are
+		 * said within minutes where on the slow clock they were most of
+		 * an hour; a look that reads it again puts the slow clock back.
+		 */
+		const pace = () => {
+			if (ended) return;
+			const slow = unsense !== undefined && !settling && failed === 0;
+			const ms = slow ? sensedMs : pollMs;
+			if (ms === everyMs) return;
+			everyMs = ms;
 			clearInterval(timer);
 			timer = setInterval(look, ms);
 			timer.unref?.();
@@ -285,13 +319,10 @@ function arm(
 				try {
 					rollup = await watch.read();
 					failed = 0;
+					pace();
 				} catch (error) {
 					failed += 1;
-					// A forge that can't be read is asked on the half minute,
-					// so the watch says it can't within minutes: on the slow
-					// clock five failures are most of an hour of silence. It
-					// stays there until the node says the checks still run.
-					if (failed === 1 && !ended) every(pollMs);
+					pace();
 					if (failed >= MAX_FAILED_LOOKS) {
 						const why = error instanceof Error ? error.message : String(error);
 						done(
@@ -332,28 +363,25 @@ function arm(
 				? undefined
 				: senses?.watch(changeSense(unit), {
 						word: (record) => {
-							// Still running: the slow clock is enough again.
-							if (checksStillRun(record, unit)) {
-								every(sensedMs);
-								return;
-							}
+							// Still running: the slow clock is enough again, where
+							// the forge is read.
+							settling = !checksStillRun(record, unit);
+							pace();
+							if (!settling) return;
 							// Looked at now, and on the half minute until a look
 							// settles it: a read that fails, or a forge a moment
 							// behind the node, would else wait out the slow clock.
-							every(pollMs);
 							if (looking) again = true;
 							else void look();
 						},
 						// Nothing tells of it here any more: look as before.
 						lost: () => {
 							unsense = undefined;
-							if (!ended) every(pollMs);
+							pace();
 						},
 					});
-		if (typeof sensed === "function") {
-			unsense = sensed;
-			every(sensedMs);
-		} else every(pollMs);
+		if (typeof sensed === "function") unsense = sensed;
+		pace();
 		if (first) void look();
 
 		job.signal.addEventListener("abort", stop, { once: true });
@@ -361,43 +389,79 @@ function arm(
 	return { ended: () => ended, stop };
 }
 
+/** A word no command reads as a flag and no folder as a way up. */
+const PLAIN = "[A-Za-z0-9][\\w.-]{0,99}";
+
+/** A provider's id as a record may name one. */
+const PROVIDER = /^[a-z][a-z0-9-]{0,31}$/;
+
+/** A change's id as a record may name one. */
+const CHANGE_ID = new RegExp(`^${PLAIN}$`);
+
+/** A repository's key as a record may name one: `github:Harbour/app`. */
+const REPO_KEY = new RegExp(`^[a-z][a-z0-9-]{0,31}:${PLAIN}(/${PLAIN}){1,2}$`);
+
 /**
- * Whether a value is a hosted change as a watch writes one down. No
- * watch is started on a range or a stack, whose checks nothing
- * reports, so a record naming one is not a watch's: binding it would
- * read a checkout the record chose.
+ * The hosted change a record's target names, made again from its
+ * provider's word, its repository's key and its id, each of a plain
+ * shape; nothing where any is another. No watch is started on a range
+ * or a stack, whose checks nothing reports, so a record naming one is
+ * not a watch's. What a target holds beside is not read: a checkout's
+ * path or a remote would be the record's choice of where a provider
+ * runs, and its label the record's choice of what the model is told.
  */
-function isTarget(value: unknown): value is ReviewTarget {
-	if (typeof value !== "object" || value === null) return false;
-	if (!("kind" in value && "change" in value)) return false;
-	const { kind, change } = value;
+function changeOf(target: unknown): ChangeRef | undefined {
+	if (typeof target !== "object" || target === null) return undefined;
+	if (!("kind" in target && "change" in target)) return undefined;
+	const { kind, change } = target;
 	if (kind !== "change" || typeof change !== "object" || change === null)
-		return false;
+		return undefined;
 	if (!("provider" in change && "id" in change && "repo" in change))
-		return false;
+		return undefined;
 	const { provider, id, repo } = change;
-	return (
-		typeof provider === "string" &&
-		typeof id === "string" &&
-		typeof repo === "object" &&
-		repo !== null &&
-		"key" in repo &&
-		typeof repo.key === "string"
-	);
+	if (typeof provider !== "string" || typeof id !== "string") return undefined;
+	if (typeof repo !== "object" || repo === null || !("key" in repo))
+		return undefined;
+	const { key } = repo;
+	if (typeof key !== "string") return undefined;
+	if (!(PROVIDER.test(provider) && CHANGE_ID.test(id) && REPO_KEY.test(key)))
+		return undefined;
+	// Named as the providers name a change of a repository of theirs.
+	const label = `${key.slice(key.indexOf(":") + 1)}#${id}`;
+	return { provider, id, label, repo: { key } };
 }
 
-/** Whether carried work is a checks watch this version can read. */
-function isCarriedChecks(work: CarriedWork): work is CarriedChecks {
-	return (
-		work.kind === CHECKS_WORK &&
-		typeof work.key === "string" &&
-		typeof work.label === "string" &&
-		typeof work.startedAt === "number" &&
-		Number.isFinite(work.startedAt) &&
-		typeof work.watchMs === "number" &&
-		Number.isFinite(work.watchMs) &&
-		isTarget(work.target)
-	);
+/** A checks watch as read from the record a move left of it. */
+interface ReadChecks {
+	readonly key: string;
+	readonly label: string;
+	readonly target: ReviewTarget;
+	readonly startedAt: number;
+	readonly watchMs: number;
+}
+
+/**
+ * The checks watch carried work is, read at `now`; nothing when it is
+ * not one this version can read. Its times are held to what a watch
+ * begun here could say: a start no later than now, and no longer than
+ * a watch is given.
+ */
+function readChecks(work: CarriedWork, now: number): ReadChecks | undefined {
+	if (work.kind !== CHECKS_WORK) return undefined;
+	const { startedAt, watchMs } = work;
+	if (typeof startedAt !== "number" || !Number.isFinite(startedAt))
+		return undefined;
+	if (typeof watchMs !== "number" || !Number.isFinite(watchMs))
+		return undefined;
+	const change = changeOf(work.target);
+	if (change === undefined) return undefined;
+	return {
+		key: `${change.provider}:${change.label}`,
+		label: change.label,
+		target: { kind: "change", change },
+		startedAt: Math.min(startedAt, now),
+		watchMs: Math.min(Math.max(watchMs, 0), CHECKS_WATCH_MS),
+	};
 }
 
 /** Whether carried work is a checks watch as another machine wrote one. */
@@ -461,64 +525,83 @@ function clocksOf(here: TakingHere) {
 /**
  * Watch on, here, the checks a move carried in, under the job id it had
  * and to the deadline it started with; nothing when the work is not a
- * watch this version can read.
+ * watch this version can read, when this session already watches that
+ * change, or when it has taken up as many as one may.
  */
 export function takeUpChecks(
 	work: CarriedWork,
 	here: TakingChecks,
 ): Taking | undefined {
-	if (!isCarriedChecks(work)) return undefined;
+	const read = readChecks(work, (here.now ?? Date.now)());
+	if (read === undefined) return undefined;
+	const { label, target, startedAt } = read;
+	const name = fold(read.key);
 	const watching = watchingIn(here.session);
-	// A record's times are held to what a watch begun here could say:
-	// a start no later than now, and no longer than a watch is given.
-	const startedAt = Math.min(work.startedAt, (here.now ?? Date.now)());
-	const watch = {
-		key: work.key,
-		label: work.label,
-		target: work.target,
-		watchMs: Math.min(Math.max(work.watchMs, 0), CHECKS_WATCH_MS),
-		...clocksOf(here),
-	};
+	const carried = carriedIn(here.session);
+	if (watching.has(name) || carried.size >= CHECKS_CARRIED_MOST)
+		return undefined;
+	watching.add(name);
+	carried.add(name);
+	const watch = { ...read, ...clocksOf(here) };
 	let armed: Watching | undefined;
-	let failed = false;
-	let handedOn = false;
-	// Until the target is bound here, a move hands on the watch as
-	// carried, and one handed on has nothing left to hand again.
-	const binding: Watching = {
-		ended: () => failed || handedOn,
-		stop: () => {
-			handedOn = true;
-			watching.delete(work.key);
-		},
+	// Over: handed on, stopped, ended or not to be read here.
+	let over = false;
+	const leave = () => {
+		over = true;
+		watching.delete(name);
+		carried.delete(name);
 	};
-	const carry = carryOf(watch, startedAt, () => armed ?? binding);
+	// Until the target is bound here, a move hands on the watch as it
+	// was read, and one handed on has nothing left to hand again.
+	const binding: Watching = { ended: () => over, stop: leave };
+	// Bound, it moves on as a watch begun here does: where its backend
+	// reads its name back, to another machine too.
+	let carry = carryOf(watch, startedAt, () => binding);
 	return {
-		...(carry ? { carry } : {}),
+		carry: {
+			what: () => carry?.what(),
+			anywhere: () => carry?.anywhere?.(),
+			handed: () => carry?.handed(),
+		},
 		start: (job) => {
-			watching.add(work.key);
+			// Stopped before it began: the listener below would never hear.
+			if (job.signal.aborted) {
+				leave();
+				return;
+			}
+			job.signal.addEventListener(
+				"abort",
+				() => {
+					if (armed === undefined) leave();
+				},
+				{ once: true },
+			);
 			const cannot = (why: string) => {
-				failed = true;
-				watching.delete(work.key);
+				leave();
 				job.finish({
-					summary: `Checks on ${work.label} were being watched when this session moved here, but they can't be read here (${why}). Read them again with review_see checks.`,
+					summary: `Checks on ${label} were being watched when this session moved here, but they can't be read here (${why}). Read them again with review_see checks.`,
 					failed: true,
 				});
 			};
-			here.reading(work.target).then(
+			here.reading(target).then(
 				(reading) => {
-					if (job.signal.aborted || handedOn) return;
-					if (reading === undefined) cannot("no provider serves the change");
-					else
-						armed = arm(
-							job,
-							{ ...watch, ...reading },
-							startedAt,
-							() => watching.delete(work.key),
-							here.bus && findSenseWatcher(here.bus),
-						);
+					if (job.signal.aborted || over) return;
+					if (reading === undefined) {
+						cannot("no provider serves the change");
+						return;
+					}
+					const bound = { ...watch, ...reading };
+					armed = arm(
+						job,
+						bound,
+						startedAt,
+						leave,
+						here.bus && findSenseWatcher(here.bus),
+					);
+					carry = carryOf(bound, startedAt, () => armed);
 				},
 				(error: unknown) => {
-					if (job.signal.aborted || handedOn) return;
+					if (job.signal.aborted || over) return;
 					cannot(error instanceof Error ? error.message : String(error));
 				},
 			);
@@ -533,8 +616,8 @@ const CAME =
 /**
  * Watch on, on this machine, the checks a move from another carried
  * in, under the job id it had; nothing when the work is not such a
- * watch, when this session already took that change up, or when it
- * has taken up as many as one may.
+ * watch, when this session already took that name up, or when it has
+ * taken up as many as one may.
  *
  * The record is a change's name and a start. The name is said to
  * nobody until a provider has read the whole of it, the start is held
@@ -547,10 +630,11 @@ export function takeUpChecksUnit(
 ): Taking | undefined {
 	if (!isCarriedUnit(work)) return undefined;
 	const carried = carriedIn(here.session);
-	if (carried.has(work.unit) || carried.size >= CHECKS_CARRIED_MOST)
-		return undefined;
 	const { unit } = work;
-	carried.add(unit);
+	const name = fold(unit);
+	if (carried.has(name) || carried.size >= CHECKS_CARRIED_MOST)
+		return undefined;
+	carried.add(name);
 	const startedAt = Math.min(work.startedAt, (here.now ?? Date.now)());
 	const again: CarriedChecksUnit = { kind: CHECKS_UNIT_WORK, unit, startedAt };
 	let armed: Watching | undefined;
@@ -558,7 +642,7 @@ export function takeUpChecksUnit(
 	let over = false;
 	const leave = () => {
 		over = true;
-		carried.delete(unit);
+		carried.delete(name);
 	};
 	// Until the change is found here the watch moves on as it came,
 	// made afresh from what was read of the record; once found, as any
@@ -576,6 +660,11 @@ export function takeUpChecksUnit(
 			handed: () => carry.handed(),
 		},
 		start: (job) => {
+			// Stopped before it began: the listener below would never hear.
+			if (job.signal.aborted) {
+				leave();
+				return;
+			}
 			job.signal.addEventListener(
 				"abort",
 				() => {
@@ -600,22 +689,23 @@ export function takeUpChecksUnit(
 						return;
 					}
 					const watching = watchingIn(here.session);
-					if (watching.has(found.key)) {
+					const key = fold(found.key);
+					if (watching.has(key)) {
 						leave();
 						job.finish({
 							summary: `Checks on ${found.label} are watched here under another job already, so this watch of them, which came with the session, ends.`,
 						});
 						return;
 					}
-					watching.add(found.key);
+					watching.add(key);
 					const watch = { ...found, ...clocksOf(here) };
 					armed = arm(
 						job,
 						watch,
 						startedAt,
 						() => {
-							watching.delete(found.key);
-							carried.delete(unit);
+							watching.delete(key);
+							carried.delete(name);
 						},
 						here.bus && findSenseWatcher(here.bus),
 						true,

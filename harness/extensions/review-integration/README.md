@@ -609,9 +609,10 @@ so what is taken up is closed:
   says of either, six watches at most for a session, and one of a
   change.
 - **Looked at as it lands**, since nothing there has read the forge
-  yet. A look that fails puts the watch on the half minute, so a
+  yet. A look that fails puts the watch on the half minute until a
+  look reads the forge again, whatever the node says meanwhile, so a
   machine that can't read the forge (no sign-in there, say) says so
-  within minutes.
+  within minutes; a look that reads it puts the slow clock back.
 - **Watched in both places for a moment.** The carry leaves the
   watch in the log before the session closes where it was, so checks
   that settle in between are said by both.
@@ -620,11 +621,26 @@ so what is taken up is closed:
   carry that leaves it; and the person's own Carry of a session,
   which writes no such record yet and ends the watch without a word.
 
-A record of a move within one machine is read more closely than it
-was: only a hosted change is taken up (no watch is started on a
-range or a stack, and binding one would read a folder the record
-chose), and its times are held to a start no later than now and two
-hours at most.
+Nothing tells a log that came from another machine from one this
+machine wrote, so the record a move within one machine leaves
+(`review-checks`) is read as narrowly, wherever it came from:
+
+- **Only a hosted change is taken up.** No watch is started on a
+  range or a stack, and binding one would read a folder the record
+  chose.
+- **Three words are read of it:** a provider's id, a repository's
+  key (`github:Harbour/app`) and a change's id, each of a plain
+  shape that no command reads as a flag and no folder as a way up.
+  The change is bound from those alone. The record's label and key
+  are made again from them, and a checkout's path or a remote it
+  names is left out, which no provider's read of checks needs.
+- **Its times are held** to a start no later than now and two hours
+  at most.
+- **It counts toward the same six**, and is one of a change: a
+  record of a change the session watches already is not taken up,
+  however the change's name is spelled.
+- **Once bound it moves on as a watch begun here does**, to another
+  machine too where its backend reads its name back.
 
 ## Configuration
 
