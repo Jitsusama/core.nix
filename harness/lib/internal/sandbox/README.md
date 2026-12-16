@@ -32,7 +32,8 @@ sandbox its hour-long tokens.
   gone, a bounded pass at a time: one nothing changed in for seven
   days, that no roster holds, no session on the mesh is named by and
   no process stands in. It removes through the folder held open, and
-  a machine's first pass only counts.
+  a machine takes none until a pass of it has counted one that may
+  go.
 
 - **`strict-said.ts`**: what a strict session is told its sandbox
   holds: no credentials, or, where its machine grants more, that the

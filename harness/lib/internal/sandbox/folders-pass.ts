@@ -34,20 +34,37 @@
  * takes none. Its stamp lies in pi's state, which no fenced command
  * writes, so none can say a pass ran that never did.
  *
- * A machine's first pass takes nothing: it counts the folders that
- * may go and the bytes they hold into its stamp, which the work
- * sweep's journal says, and the pass after it takes them. A pass that
- * finds no stamp saying an earlier one ended reads as a first, which
+ * A machine takes nothing until a pass of it has counted a folder
+ * that may go: that pass counts them and the bytes they hold into
+ * its stamp, which the work sweep's journal says, leaves a mark that
+ * it did, and the pass after it takes them. A pass that finds none
+ * leaves no mark, since a new machine's first pass finds none and a
+ * mark made over nothing would let the first real taking follow no
+ * count. A pass that finds no stamp saying an earlier one ended, or
+ * no mark, or that can't stamp its own start, only counts, which
  * fails toward keeping: a stamp that can't be read or written keeps
- * every folder. A pass takes the longest unchanged first and stops
- * once it has taken its most (`../files/pass.ts`).
+ * every folder, and the journal says which. A pass takes the longest
+ * unchanged first and stops once it has taken its most or spent its
+ * minutes (`../files/pass.ts`); a folder that wouldn't go is charged
+ * to that most too, so a disk that stalls ends the pass.
+ *
+ * A folder holding one its owner can't write, as Go's module cache
+ * makes, is made writable and removed again, where the system's
+ * `chmod` passes links by (`../files/remove-tree.ts`); elsewhere it
+ * is counted as one that wouldn't go.
  *
  * Known wrong: a file read and never written counts as unchanged, so
  * a session open a week that only reads what it left loses it. A
  * folder dated ahead of the clock stays until the clock passes it.
- * And a write that lands between the look and the removal goes with
- * the folder: the folder's own dates are looked at once more just
- * before, and nothing deeper.
+ * A write that lands between the look and the removal goes with the
+ * folder: the folder's own dates are looked at once more just
+ * before, and nothing deeper. A folder that went part-way reads as
+ * changed for a week after, and is tried again then. A process's
+ * folder of another pid namespace than this pass's goes by its age
+ * alone, whether its process runs or not. And what is under a folder
+ * is read by path, so a folder inside swapped for a link while it is
+ * read has the pass weigh what the link leads to: it reads dates and
+ * sizes there, and removes nothing by them but the folder judged.
  */
 
 import { existsSync, realpathSync, type Stats } from "node:fs";
@@ -76,6 +93,13 @@ export const SANDBOX_FOLDER_KEPT_MS = 7 * 24 * 60 * 60 * 1000;
 /** The least time between two passes that ended with nothing left. */
 export const SANDBOX_PASS_EVERY_MS = 24 * 60 * 60 * 1000;
 
+/**
+ * How long a pass takes folders before it stops and leaves the rest:
+ * each removal blocks the sweeper, which tells its journal only once
+ * the pass is back.
+ */
+export const SANDBOX_PASS_SPENT_MS = 5 * 60 * 1000;
+
 /** The most one pass takes: a build's folder holds this many files. */
 export const SANDBOX_PASS_MOST: PassBudget = {
 	entries: 200_000,
@@ -92,6 +116,27 @@ const PROCESS = /^pid-\d{1,10}(-\d{1,10})?$/;
 /** Where the last pass is written down, in pi's state. */
 function sandboxFoldersStamp(): string {
 	return join(stateDir("sandbox-folders"), ".passed.json");
+}
+
+/** The mark, beside `stamp`, that a pass counted a folder that may go. */
+export function sandboxCountedMark(stamp: string): string {
+	return join(dirname(stamp), ".counted.json");
+}
+
+/** Whether a pass stamped at `stamp` has counted a folder that may go and ended. */
+async function countedOnce(stamp: string): Promise<boolean> {
+	try {
+		return (await fs.lstat(sandboxCountedMark(stamp))).isFile();
+	} catch {
+		// No mark, or one that can't be looked at: no count is known.
+		return false;
+	}
+}
+
+/** Why something failed, on one line. */
+function whyOf(error: unknown): string {
+	const why = error instanceof Error ? error.message : String(error);
+	return why.replace(/\s+/g, " ").trim();
 }
 
 /** What a pass asks the machine, and when it runs. */
@@ -115,6 +160,10 @@ export interface SandboxPassAsk {
 	readonly keptMs?: number;
 	readonly everyMs?: number;
 	readonly most?: PassBudget;
+	/** How long it takes folders before it stops; the product's unless said. */
+	readonly spentMs?: number;
+	/** Removes the one name in the folder; `removeNamedIn` unless a test says. */
+	readonly remove?: (folder: string, name: string) => void;
 	/** Where open files are named; a test stands in (`held-folder.ts`). */
 	readonly open?: string | null;
 	/**
@@ -128,12 +177,14 @@ export interface SandboxPassAsk {
 export interface SandboxFoldersCounted {
 	/** Folders removed. */
 	taken: number;
-	/** Folders a first pass, or one that couldn't hold their folder, left. */
+	/** Folders a pass that only counts, or one that couldn't hold their folder, left. */
 	listed: number;
 	/** A session's, held by a roster or on the mesh. */
 	held: number;
-	/** Left since a roster, the mesh, the processes or the folder was unread. */
+	/** A session's, left since a roster or the mesh was unread. */
 	unknown: number;
+	/** Left since the processes, the folder it lies in or part of it was unread. */
+	unread: number;
 	/** Changed within the days. */
 	recent: number;
 	/** A process stands in it. */
@@ -150,12 +201,20 @@ export interface SandboxFoldersCounted {
 export interface SandboxFoldersPassed extends SandboxFoldersCounted {
 	/** Unset where an earlier pass holds this one off. */
 	readonly walked: boolean;
-	/** Set where this pass could only count, as a machine's first. */
+	/** Set where no pass here had counted a folder that may go, so this one only counts. */
 	readonly first?: true;
-	/** Set where it stopped at the most a pass takes. */
+	/** Set where it stopped at the most a pass takes, or its minutes. */
 	readonly full?: true;
-	/** Why the first folder that wouldn't go stayed, in pi's words. */
+	/** The first folder that wouldn't go, by its name. */
+	readonly stuckName?: string;
+	/** Why that folder stayed, in pi's words, where pi has any. */
 	readonly stuckWhy?: string;
+	/** Why what the machine was asked failed, so nothing was taken. */
+	readonly failed?: string;
+	/** Why its stamp couldn't be written, at its start or its end. */
+	readonly unstamped?: string;
+	/** Set where its start went unstamped, so it only counted. */
+	readonly countedOnly?: true;
 }
 
 /** A folder that may go. */
@@ -180,6 +239,7 @@ function nothingCounted(): SandboxFoldersCounted {
 		listed: 0,
 		held: 0,
 		unknown: 0,
+		unread: 0,
 		recent: 0,
 		busy: 0,
 		odd: 0,
@@ -211,66 +271,95 @@ async function passed(
 	if (passHeldOff(last, now, ask.everyMs ?? SANDBOX_PASS_EVERY_MS)) {
 		return { walked: false, ...counted };
 	}
-	// No pass is known to have ended here, so this one only counts.
-	const first = last?.ended === undefined;
+	// No pass here is known to have ended, or none that counted a
+	// folder that may go: this one only counts.
+	const first = last?.ended === undefined || !(await countedOnce(stamp));
 	await fs
 		.mkdir(dirname(stamp), { recursive: true, mode: 0o700 })
 		.catch(() => undefined);
-	// A stamp that can't be put holds nothing off, and the next pass
-	// reads as a first again.
-	await stampPass(stamp, { began: now }).catch(() => undefined);
+	// A start that can't be stamped holds no later pass off, so a pass
+	// that took would take again each run: it only counts, and says so.
+	let unstamped: string | undefined;
+	try {
+		await stampPass(stamp, { began: now });
+	} catch (error) {
+		unstamped = whyOf(error);
+	}
+	const countedOnly = unstamped !== undefined;
 	const closes: (() => void)[] = [];
+	const until = Date.now() + (ask.spentMs ?? SANDBOX_PASS_SPENT_MS);
 	let full = false;
-	let whole = true;
+	let failed: string | undefined;
+	let stuckName: string | undefined;
 	let stuckWhy: string | undefined;
 	try {
 		const may = await judged(ask, now, counted, closes);
 		const took = { entries: 0, bytes: 0 };
 		for (const one of may) {
-			if (first || one.countOnly) {
+			if (first || countedOnly || one.countOnly) {
 				counted.listed += 1;
 				counted.bytes += one.bytes;
 				continue;
 			}
-			if (passFull(took, ask.most ?? SANDBOX_PASS_MOST)) {
+			if (passFull(took, ask.most ?? SANDBOX_PASS_MOST) || Date.now() > until) {
 				full = true;
 				break;
 			}
-			const why = await taken(one);
+			const why = await taken(one, ask.remove);
+			if (why === "recent") {
+				counted.recent += 1;
+				continue;
+			}
+			// Charged whether it went or not: a folder that won't go took
+			// its removal's time all the same.
+			took.entries += one.entries;
+			took.bytes += one.bytes;
 			if (why === undefined) {
 				counted.taken += 1;
 				counted.bytes += one.bytes;
-				took.entries += one.entries;
-				took.bytes += one.bytes;
-			} else if (why === "recent") {
-				counted.recent += 1;
 			} else {
 				counted.stuck += 1;
-				stuckWhy ??= why.stuck;
+				if (stuckName === undefined) {
+					stuckName = one.name;
+					stuckWhy = why.stuck;
+				}
 			}
 		}
-	} catch {
-		// What the machine was asked failed: what was counted stands,
-		// and no stamp says this pass ended, so a first one is made again.
-		whole = false;
+	} catch (error) {
+		// What the machine was asked failed, which is before any taking:
+		// no stamp says this pass ended, and the journal says why.
+		failed = whyOf(error);
 	} finally {
 		for (const close of closes) close();
 	}
 	// Without it the stamp of its start stands, as a pass cut short.
-	if (whole) {
-		await stampPass(stamp, {
-			began: now,
-			ended: Date.now(),
-			...counted,
-			...(full ? { full: true } : {}),
-		}).catch(() => undefined);
+	if (failed === undefined && !countedOnly) {
+		try {
+			await stampPass(stamp, {
+				began: now,
+				ended: Date.now(),
+				...counted,
+				...(full ? { full: true } : {}),
+			});
+			// After the stamp of its end, so a pass that didn't end leaves
+			// no mark a taking could follow.
+			if (first && counted.listed > 0) {
+				await stampPass(sandboxCountedMark(stamp), { counted: now });
+			}
+		} catch (error) {
+			unstamped = whyOf(error);
+		}
 	}
 	return {
 		walked: true,
 		...counted,
 		...(first ? { first: true as const } : {}),
 		...(full ? { full: true as const } : {}),
+		...(stuckName === undefined ? {} : { stuckName }),
 		...(stuckWhy === undefined ? {} : { stuckWhy }),
+		...(failed === undefined ? {} : { failed }),
+		...(unstamped === undefined ? {} : { unstamped }),
+		...(countedOnly ? { countedOnly: true as const } : {}),
 	};
 }
 
@@ -305,7 +394,7 @@ async function judged(
 		);
 		if (held === undefined) {
 			// Not there is nothing to take; there and not held is unread.
-			if (await stands(root)) counted.unknown += 1;
+			if (await stands(root)) counted.unread += 1;
 			continue;
 		}
 		closes.push(() => held.close());
@@ -313,7 +402,7 @@ async function judged(
 		try {
 			names = await fs.readdir(held.at);
 		} catch {
-			counted.unknown += 1;
+			counted.unread += 1;
 			continue;
 		}
 		for (const name of names) {
@@ -360,7 +449,7 @@ async function judged(
 			const stays =
 				weight.newest >= before ? "recent" : await weighed(at, before, weight);
 			if (stays !== undefined) {
-				counted[stays === "recent" ? "recent" : "unknown"] += 1;
+				counted[stays === "recent" ? "recent" : "unread"] += 1;
 				continue;
 			}
 			may.push({
@@ -377,7 +466,7 @@ async function judged(
 	if (may.length === 0) return may;
 	const busy = await ask.busy(may.map((one) => one.real));
 	if (busy === undefined) {
-		counted.unknown += may.length;
+		counted.unread += may.length;
 		return [];
 	}
 	counted.busy += may.filter((one) => busy.has(one.real)).length;
@@ -461,6 +550,8 @@ async function weighed(
  */
 async function taken(
 	one: Candidate,
+	remove: (folder: string, name: string) => void = (folder, name) =>
+		removeNamedIn(folder, name, undefined, { evenReadOnly: true }),
 ): Promise<undefined | "recent" | { stuck: string | undefined }> {
 	try {
 		const now = await fs.lstat(one.at);
@@ -477,7 +568,7 @@ async function taken(
 		return "recent";
 	}
 	try {
-		removeNamedIn(one.held, one.name);
+		remove(one.held, one.name);
 		return undefined;
 	} catch (error) {
 		return { stuck: removalReason(error) };
