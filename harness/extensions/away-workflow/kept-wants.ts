@@ -330,6 +330,15 @@ export interface AskedAgain extends WrittenOutcome {
 	readonly asked: string;
 	/** The line that ended, when it began, when it ended and by whose word. */
 	readonly taken: TakenAsk;
+	/**
+	 * Set where the line that ended gave way to another question its
+	 * session asked in its place, with no line of its person's between:
+	 * the one asked now is a new asking of the same want, known by a
+	 * count of its own, so it reaches them as a new ask does. Counted
+	 * to learn how often a session changes what it asks (VV0WMB, 16
+	 * December 2026).
+	 */
+	readonly changed?: true;
 }
 
 /** When the ask `one` first stood, through every asking again. */
@@ -547,11 +556,28 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 					? undefined
 					: firstOf(before);
 			const forgot = forget();
+			// Another ask than the one standing by itself is a new asking of
+			// the same want: a launcher knows an asking by its count and
+			// gives an answer to the one it showed, so said under the old
+			// count this one took the answer written to the one before. The
+			// same ask reworded is the asking it was, and rings nothing.
+			const stood = held.get(kind);
+			const other =
+				stood !== undefined &&
+				stood.look === undefined &&
+				!sameAsk(stood.said, keptLine(said));
 			// Its parts are this saying's; when it first stood is the ask's.
-			const saying = moreOf(first, more?.parts);
-			wants.say(kind, said, began, asked, heldCall, false, asking(saying));
+			const saying = asking(moreOf(first, more?.parts));
+			const takes = other ? { ...saying, anew: true as const } : saying;
+			wants.say(kind, said, began, asked, heldCall, false, takes);
 			const wrote = held.get(kind);
 			keep(kind, said, began, asked, false, undefined, true, saying);
+			if (other) {
+				const { since, firstSince } = stood;
+				const gone = { said: stood.said, since, at: now.toISOString() };
+				const taken = firstSince ? { ...gone, firstSince } : gone;
+				store.askedAgain?.({ asked: keptLine(said), taken, changed: true });
+			}
 			if (before) {
 				if (quiet) again.set(kind, now.getTime());
 				store.askedAgain?.({ asked: keptLine(said), taken: before });
