@@ -585,7 +585,8 @@ areas sharing one would hide one from a reader:
   and the log saying each ask it refuses once. Held as they stood:
   no turn goes on a session's word of a carry to another machine, of
   one not refused or of one with no time in words, nor on the word
-  of another quest's session.
+  of another quest's session. A carry off the machine itself, asked
+  by the one unit it declares, is kept apart, in `asks_carry/`.
 - `worker_machine_eases.rs`: a worker machine's node easing its
   machine. Serving no quests' record, reading for itself the machine
   that made it and running its sessions as another account, its look

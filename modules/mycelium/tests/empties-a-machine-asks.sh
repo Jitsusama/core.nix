@@ -240,6 +240,17 @@ run --all --with-waits
 ends 0 "with waits asked for"
 says "moved skiff to osprey" "with waits asked for"
 
+# The machine a person works at says no `arrives_fenced`, and its
+# sessions are moved off it all the same where it declares the unit
+# they leave by: its own node carries each on at that unit's asking.
+fresh
+worked_at=$(machine kestrel '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}')
+made "$worked_at" "$osprey"
+listing "$one"
+run --all
+ends 0 "a machine left that declares the unit its sessions leave by"
+says "moved skiff to osprey" "a machine left that declares the unit its sessions leave by"
+
 # A machine that isn't fit is refused at 77 before anything is asked:
 # the one left not ready or older than this carry, the landing one not
 # listed, not ready, older, carrying a taint whose effect is `never`,
@@ -275,6 +286,10 @@ unfit "the machine left stopping" \
 	kestrel '{"state":"stopping"}'
 unfit "the machine left older" "$left_be $older" \
 	kestrel '{"declared":{"arrives_fenced":false}}'
+unfit "the machine left naming no unit its sessions leave by" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":""}}'
+unfit "the machine left saying the unit as no name" "$left_be $older" \
+	kestrel '{"declared":{"arrives_fenced":null,"leaves_by":true}}'
 unfit "the machine left not listed" \
 	"$left_be no machine of that name is listed; \`mycelium machines\` names each" \
 	kestrel gone
@@ -286,6 +301,9 @@ unfit "the landing machine starting" \
 	osprey '{"state":"starting"}'
 unfit "the landing machine older" "$takes_none $older, or name another" \
 	osprey '{"declared":{"arrives_fenced":null}}'
+unfit "the landing machine saying only the unit its sessions leave by" \
+	"$takes_none $older, or name another" \
+	osprey '{"declared":{"arrives_fenced":null,"leaves_by":"mover.service"}}'
 never='{"key":"stepping","effect":"never","why":"kept for trials"}'
 trial='{"key":"a trial","effect":"never","why":"lent to one"}'
 rather='{"key":"dear","effect":"prefer_not","why":"costs more"}'

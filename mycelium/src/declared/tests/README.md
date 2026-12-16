@@ -14,6 +14,11 @@ its length, each a module of it:
   what it is called, for a person to read; one said in a shape that
   isn't read is left out alone, the rest stands, and the log is told
   once.
+- `leaves_by.rs`: a machine declares the one unit whose asking
+  carries a session off it, a unit's own name of 128 bytes at most,
+  said again as it was declared; one said in any other shape, as a
+  path or with a space or a character a log line escapes in it, is
+  left out alone, and the rest stands.
 - `lends.rs`: a machine declares the share of its cores it lends to
   runs while it holds sessions, a number from none of them to all,
   said again as it was declared; one said in any other shape is left
