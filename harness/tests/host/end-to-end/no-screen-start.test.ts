@@ -6,7 +6,8 @@
  * lasts as long as the session. Here that pi starts in a terminal of
  * its own, as a hold gives it one. The host lists a conversation in its
  * folder that is told the words and answers, while the terminal's
- * process runs on, showing only the tender's line.
+ * process runs on, showing only the tender's lines: what it tends, and
+ * that no node listens in the case's realm to be told so.
  *
  * Then, each way the two end together: the host closing the session
  * ends the terminal's process cleanly; the terminal hanging up, as a
@@ -157,12 +158,17 @@ onLinux(
 			const terminal = await ended;
 
 			expect(terminal.code, "the tender ends cleanly with its session").toBe(0);
-			// One line, which its terminal wraps.
+			// Two lines, which its terminal wraps: what it tends, and that no
+			// node of the case's realm listens to be told so, said once.
+			const unspaced = (text: string) => text.replace(/\s+/g, "");
 			expect(
-				terminal.screen.join("").trim(),
-				"its terminal shows the tender's line and no frame of pi's",
+				unspaced(terminal.screen.join("")),
+				"its terminal shows the tender's two lines and no frame of pi's",
 			).toBe(
-				`pi tender: ${listed.sessionId} runs in its realm's host with no screen of pi's; this hold lasts as long as it does, and stopping the hold closes it`,
+				unspaced(
+					`pi tender: ${listed.sessionId} runs in its realm's host with no screen of pi's; this hold lasts as long as it does, and stopping the hold closes it` +
+						`pi tender: this machine's node took no word that this hold tends ${listed.sessionId}; the session runs on, and the node is told again, 1 s to 30 s apart`,
+				),
 			);
 		});
 	},
