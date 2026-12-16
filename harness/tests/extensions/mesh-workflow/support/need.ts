@@ -130,10 +130,10 @@ export function expectSentToNobody(): void {
 
 /**
  * That a refusal counts the need as lost, sent to nobody, and points
- * its asker above, never barring it.
+ * its asker at the owner, found in the census.
  */
 export function expectLostToNobody(said: string): void {
-	expect(said, "nothing above to ask").toContain(FIND_WHO_OWNS_IT);
+	expect(said, "the owner, found in the census").toContain(FIND_WHO_OWNS_IT);
 	expect(said).toContain("counted as lost and passed to nobody in its place");
 	expectNoBarAbove(said);
 	expectSentToNobody();
@@ -146,9 +146,8 @@ export function keptNeedFile(): string {
 }
 
 /**
- * A refusal is read at the moment a need fails, and the note's next step
- * is to ask whoever is above who owns it, so no refusal may say a need
- * never goes to an orchestrator. Naming whom to ask there is still free.
+ * A refusal is read at the moment a need fails, and says only what to
+ * do next, so no refusal says where a need never goes.
  */
 export function expectNoBarAbove(said: string): void {
 	expect(said).not.toMatch(

@@ -1465,12 +1465,12 @@ it, and her yarn lying where it comes to lie fades.
   letter in his jaws throughout"
 - Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds, however
   many more are in his bag"
+- Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
   the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
 - Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
   out of the bag under a head that holds one drawing, no tug on them; the spill and the
-  whisk-in have no paw or tug on them; nine drawings between are stood in for
-  (`Mail.DRAWN`); it hides its bag as it packs.
+  whisk-in have no paw or tug on them; it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`settle()`), and that a slide's end clears the row in its own turn
@@ -1605,12 +1605,16 @@ seen under it (`modules/theme/glyphs.nix` says where it lies in each drawing).
   edge of the screen"
 - Held by `margin-cat-one-screen.qml`: "under his fingers it's drawn as far down as niri
   drags its workspace"
+- Held by `margin-cat-one-screen.qml`: "moved again mid-slide, what rode off goes on from
+  where the slide had it"
 - Held by `margin-cat-games.qml`: "the yarn drops in from wholly over the screen's top, two
   cells short of its paws"
 - Held by `margin-cat-games.qml`: "sent off her window's side she pays its thread out in
   three beats, then lets go"
 - Held by `margin-cat-chases.qml`: "the butterfly flies in over the screen's edge, not her
   window's, and off over it"
+- Held by `margin-cat-pets.qml`: "hailed by her puppy she glances its way where she sits, and
+  only sat at rest"
 - Owed since 2026-12-16: the puppy on his mail round cut off at her top's end (at play
   he's whole, A Little Puppy Too); the butterfly never a beetle; and the puppy's flow,
   which The Puppy Brings the Letters holds with these words.

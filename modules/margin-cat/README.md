@@ -229,6 +229,21 @@ that edge. The mail round's puppy still comes from behind his room's
 end; that's the ledge's to mend, with the same drawings and their bagged
 twins.
 
+## Her Glance at Her Puppy
+
+On his mail round the puppy hails her as it comes to her, and looks up
+at her from its seat now and then. Until 2026-12-16 she sat through
+both looking straight out at Joel, so the two shared a window's top and
+no scene (Joel, 06:19Z: "the puppy needs more attention on the quality
+of its animations and natural flow of what it does"). Now she glances
+its way: her eyes go a pixel toward the side the ledge lies on
+(`lookingOver` to her right, `lookingAbout` to her left), the rest of
+her as she sat, for as long as it hails her and 0.9 s at the least,
+since its hail in passing is a fifth of a second and her eyes would
+only flicker. She glances only sat at rest and watched: never going,
+at play, stretching, in his hand or asleep, and the glance moves
+nothing, so it ends no rest and starts no walk.
+
 ## Her Yarn
 
 Her yarn rolled in from behind her window's edge on a thread held there,
@@ -363,8 +378,22 @@ gone and the puppy's following begins from her next seat, even where
 that seat is where her last was; a swipe let go back where it began is
 no move, and the puppy goes on from the drawing it was held on.
 
-Known wrong, and owed: a second change of workspace before the first
-slide is done drops what was riding off where it is; under the
+Two workspaces down by two presses, the second before the first slide
+was done, dropped what was riding off where the slide had it, and put
+the ledge back on the glass to ride off a second time. niri's spring is
+linear, so the slide a second move sets off from wherever the first had
+the workspaces is the first run on and the second from rest, added
+(`leftBy()`'s `before`, `ranBefore()`): what rides off is drawn that
+far, so it goes on out of sight with its workspace. Moved back instead,
+it rides home with it (`backHome()`), stands where it stood, and what
+her halted play left there goes as a play cut short does.
+
+Known wrong, and owed: she herself, moved again mid-slide, rides on
+from where she had got to on a slide begun from rest, so she and what
+rode off with her part by what was left of the first slide, and moved
+back she rides the workspace she never reached until her seat is said;
+home again after a move the ledge's row is gone at once, as after any
+move; under the
 launcher's card they go at once, as no frame of the slide is asked
 there; asleep, in the overview or on a workspace two screens share she
 is still held to the glass; and nothing rides in with the window she
