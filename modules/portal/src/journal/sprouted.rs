@@ -14,6 +14,10 @@
 //! journal couldn't say how four of thirty had ended). A start
 //! whose cell hadn't come at the window's bound is an end of its
 //! own, `unseen`; the cell coming after is a second entry.
+//!
+//! Work asked a second time with no need for a cloud machine is
+//! said as well, with the node's words for why no cloud machine
+//! took it: the line says only where it began.
 
 use super::{Journal, PARTED, Weight, kept};
 
@@ -91,6 +95,18 @@ impl Journal {
         let fields = [
             ("PORTAL_SPROUT_BY", "command".to_owned()),
             ("PORTAL_AGENTS", why),
+        ];
+        self.send(Weight::Said, &message, &fields);
+    }
+
+    /// Says that new work is asked again with no need for a cloud
+    /// machine, and `why` the node said none took it.
+    pub fn sprouted_with_no_cloud(&self, why: &str) {
+        let why = kept(why);
+        let message = format!("new work is asked again with no need for a cloud machine: {why}");
+        let fields = [
+            ("PORTAL_SPROUT_NEED", "none".to_owned()),
+            ("PORTAL_SPROUT_CLOUDLESS", why),
         ];
         self.send(Weight::Said, &message, &fields);
     }

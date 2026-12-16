@@ -1,0 +1,31 @@
+# quest-backup backs up the quest records, the rules and memory into a local
+# git repository and publishes its history as a chain of age-encrypted git
+# bundles; a restore merges a machine's chain back (src/lib.rs says how).
+[package]
+name = "quest-backup"
+version = "4.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# The host name and the local time each log line is stamped with, which std
+# has no way to ask for.
+libc = "0.2"
+# The patterns citations, frontmatter and bundle names are read by, as the
+# harness defines them.
+regex = "1"
+# Memory is a SQLite database, dumped as SQL text and merged back. Bundled,
+# so the SQLite it runs is the one it was tested with on either system.
+# That holds for a build by hand: the Nix build links nixpkgs' SQLite
+# instead (package.nix), so what a dump's SQL can reach is what that one
+# is built with. Limits, so a dump a restore runs can attach no other
+# database (src/memory.rs).
+rusqlite = { version = "0.41", features = ["backup", "bundled", "limits"] }
+# The rules, which keep their keys in the order they were written, and
+# each number as it was written, as Python's json kept an integer exact.
+serde_json = { version = "1", features = ["arbitrary_precision", "preserve_order"] }
+# The fingerprint of the recipients a chain is sealed to.
+sha2 = "0.10"
+# Its help, usage and failures take the shape every command of ours does.
+terminal-kit = { path = "../terminal-kit" }

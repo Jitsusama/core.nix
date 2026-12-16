@@ -1,6 +1,6 @@
 home · 3 profiles · read 1 m 7 s ago
 
-profile    state   paused  blocks   schedule  default  devices  on now  down   up
+PROFILE    STATE   PAUSED  BLOCKS   SCHEDULE  DEFAULT  DEVICES  ON NOW  DOWN   UP
 profile 1  Active  no      nothing  none      no            10       0   0 B  0 B
 profile 2  Active  no      nothing  none      no             3       0   0 B  0 B
 profile 3  Active  no      nothing  none      no             1       0   –    –

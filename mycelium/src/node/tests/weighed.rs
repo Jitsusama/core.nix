@@ -19,6 +19,8 @@ use super::run_whole::QUEST;
 use super::worker_machine_eases::{its_session_to_tern, shares_its_quest};
 use super::*;
 
+mod named;
+
 /// What a room beside answers an arrival weighed that it would let.
 pub(super) const WEIGHED: &str = r#"{"Ok":"Weighed"}"#;
 

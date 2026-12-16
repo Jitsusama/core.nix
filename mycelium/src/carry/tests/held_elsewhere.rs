@@ -30,7 +30,14 @@ fn held_whole(here: &str) -> String {
 fn from_osprey(realm: &mut Realm) -> (Result<Carried, Failed>, Vec<Value>) {
     let mut lines = Vec::new();
     let mut say = |line: &Value| lines.push(line.clone());
-    let done = carry(realm, QUEST, "osprey", "tern", Asked::Person, &mut say);
+    let done = carry(
+        realm,
+        QUEST,
+        "osprey",
+        "tern",
+        Asked::Person(false),
+        &mut say,
+    );
     (done, lines)
 }
 

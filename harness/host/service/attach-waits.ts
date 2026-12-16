@@ -2,8 +2,40 @@
  * What the journal says of a window's attach that waits: when it has
  * waited past a bound and on what, each step after that holds it past
  * the bound again, and how it ended, answered or refused. An attach
- * answered at once says nothing.
+ * answered at once says nothing. Before any of those waits, an attach
+ * to a conversation with no screen of pi's is refused, since no window
+ * of pi's can show it and a wake for one would start it for nothing.
  */
+import type { RosterEntry } from "../../lib/core/session/roster.ts";
+import {
+	asksNoScreen,
+	NO_SCREEN,
+	SCREEN_VARIABLE,
+} from "../../lib/internal/session/screen-variable.ts";
+import { sessionAddress } from "../../lib/mesh/address.ts";
+import { hostRefusal } from "./dispatch.ts";
+
+/** The code a window's attach is refused with for a conversation with no screen of pi's. */
+export const NO_SCREEN_CODE = "no-screen";
+
+/**
+ * The conversation `sessionId`, for a window's attach to show: refused
+ * where the roster's `entries` hold it as launched with no screen of
+ * pi's (screen-variable.ts), parked or running, with words its
+ * requester reads. One the roster doesn't hold yet is answered as
+ * before, by what its start comes to.
+ */
+export function shownByPi(
+	entries: readonly RosterEntry[],
+	sessionId: string,
+): string {
+	const held = entries.find((entry) => entry.sessionId === sessionId);
+	if (!asksNoScreen(held?.launch ?? {})) return sessionId;
+	throw hostRefusal(
+		NO_SCREEN_CODE,
+		`${sessionAddress(sessionId)} (${sessionId}) has no screen of pi's to attach to: it was started with ${SCREEN_VARIABLE}=${NO_SCREEN}, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was.`,
+	);
+}
 
 /**
  * How long a window's attach may wait for its answer, or go undrawn
