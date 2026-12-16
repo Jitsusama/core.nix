@@ -10,6 +10,11 @@ use super::wide::{bare, cache, floors, group, loose, made, meets};
 use super::*;
 use crate::revive::asks::idle;
 
+/// The unit a case counts in where it stands the day's MiB down, so
+/// that either count is under what one ask is for and the ask's own
+/// words say which count sized it.
+const KIB: u64 = 1 << 10;
+
 /// A `memory.stat` that counts `inactive` units of inactive cache,
 /// `active` of active and `mapped` mapped, each unit `unit` bytes,
 /// none of it dirty or being written back.
@@ -61,9 +66,6 @@ fn under_the_older_lists_idle_cache_is_the_active_with_the_inactive_less_the_map
 
 #[test]
 fn the_jobs_slices_own_count_is_by_the_lists_the_reviver_is_told() {
-    // In KiB for MiB, so that either count is under what one ask is for
-    // and the ask's own words say which count sized it.
-    const KIB: u64 = 1 << 10;
     for (name, lists, idle) in [
         ("untold", None, 2920 * KIB),
         ("generations", Some(Lists::Generations), 2920 * KIB),
@@ -109,9 +111,7 @@ fn a_groups_idle_cache_is_counted_by_the_lists_the_reviver_is_told_whichever_is_
             6423,
         ),
     ];
-    // As a group beside the jobs slice, in KiB for MiB, so that either
-    // count is under what one ask is for.
-    const KIB: u64 = 1 << 10;
+    // The day's figures as a group beside the jobs slice.
     for (name, make, idle) in cases {
         let own = bare(&format!("lists-{name}"));
         let agents = own.0.join("agents.slice");
