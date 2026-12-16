@@ -1499,7 +1499,8 @@ areas sharing one would hide one from a reader:
   another machine's, brings none back, and the carry waits before it
   is asked after again. Each ask goes by the link of the machine its
   carry went to, and by no other machine's. The failure kept on
-  that yes says it arose where the carry went.
+  that yes says it arose where the carry went. `unbegun/` holds its
+  tests kept apart, each a module of it, with a README of its own.
 - `keeps_the_word.rs`: a start that says nobody attends its session,
   as this node places it. It passes over a machine that hasn't said
   its node keeps that word; the need it is so placed by goes with it
