@@ -136,6 +136,9 @@ fn said(link: &LinkStatus, room: Room) -> Vec<String> {
             Some(HeldFor::Unanswered) => {
                 format!("{held}: calls-heard can't answer, so a call may be on")
             }
+            Some(HeldFor::Ending) => {
+                format!("{held} a few seconds past a call's end, in case it starts again")
+            }
             None => format!("{held}, a cap shared with any link holding it"),
         }),
         (Some(false), Some(Uncapped::SwitchedOff)) => {
