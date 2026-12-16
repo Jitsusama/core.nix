@@ -10,5 +10,6 @@ records and does one thing more with it.
 - `drawn.rs`: the count as a person reads it in a terminal, a row for
   each thing counted and a line for each web that is not well.
 - `followed.rs`: what a follower adds to each count it keeps, how long
-  the count took and what the node served before it, and the count of
-  no numbers kept for a minute the node gave none.
+  the count took and what the node served before it, the count of no
+  numbers kept for a minute the node gave none, and how many days of
+  its lines stay.

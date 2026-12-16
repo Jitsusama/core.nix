@@ -1,5 +1,5 @@
 /**
- * The mesh's door for a need the harness itself sends: a session on
+ * The mesh's road for a need the harness itself sends: a session on
  * the mesh answers for one over its bus, and what goes through it goes
  * the road mesh_send's `need` takes, as a finding to the live cell that
  * works on what it is about, with the text untouched.
@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lineNeedIn, lineNeedText } from "../../../lib/mesh/line-need.ts";
 import { shortId } from "../../../lib/mesh/message.ts";
-import { findNeedDoor } from "../../../lib/mesh/need-door.ts";
+import { findNeedRoad } from "../../../lib/mesh/need-road.ts";
 import { folderTransport } from "../../../lib/mesh/transport.ts";
 import {
 	fixture,
@@ -43,11 +43,11 @@ const TEXT = lineNeedText({
 	words: "a carry should keep its tree's network.\nwhy doesn't it?",
 });
 
-describe("the door a session on the mesh opens for a need", () => {
+describe("the road a session on the mesh opens for a need", () => {
 	it("sends it as a finding to the live cell that works on it, text whole", async () => {
 		const { emit } = await besideLive("Carry a Session");
 
-		const went = await findNeedDoor({ emit })?.({ about: "carry", text: TEXT });
+		const went = await findNeedRoad({ emit })?.({ about: "carry", text: TEXT });
 
 		expect(went).toMatchObject({ sent: true, reached: ["5HJZ8Z"] });
 		expect(went?.said).toContain("went to 5HJZ8Z");
@@ -75,7 +75,7 @@ describe("the door a session on the mesh opens for a need", () => {
 		});
 		await vi.waitFor(() => expect(sent).toHaveLength(1));
 
-		const went = await findNeedDoor({ emit })?.({ about: "carry", text: TEXT });
+		const went = await findNeedRoad({ emit })?.({ about: "carry", text: TEXT });
 
 		expect(went).toMatchObject({ sent: true, reached: ["5HJZ8Z"] });
 		expect(went?.said).not.toContain("It answers");
@@ -91,7 +91,7 @@ describe("the door a session on the mesh opens for a need", () => {
 	it("hands back the mesh's refusal where no cell works on it", async () => {
 		const { emit } = await besideLive("Carry a Session");
 
-		const went = await findNeedDoor({ emit })?.({ about: "fonts", text: TEXT });
+		const went = await findNeedRoad({ emit })?.({ about: "fonts", text: TEXT });
 
 		expect(went).toMatchObject({ sent: false, reached: [] });
 		expect(went?.said).toContain("Not sent: no word of its about");

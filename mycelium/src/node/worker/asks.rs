@@ -194,16 +194,24 @@ fn written<'de, D: serde::Deserializer<'de>>(said: D) -> Result<Value, D::Error>
 
 /// What an ask that may name nothing names, each word of it read as
 /// [`written`] reads one: a map, so an ask that names anything is
-/// told from one that names nothing by what it wrote.
+/// told from one that names nothing by what it wrote. What is no map
+/// is refused by its kind and never in its words: a refusal is
+/// written wherever its asker logs an answer, and has no bound
+/// where it says back what it was sent.
 fn named<'de, D: serde::Deserializer<'de>>(
     said: D,
 ) -> Result<serde_json::Map<String, Value>, D::Error> {
-    match written(said)? {
-        Value::Object(named) => Ok(named),
-        other => Err(serde::de::Error::custom(format_args!(
-            "what an ask names is a map, which {other} isn't"
-        ))),
-    }
+    let kind = match written(said)? {
+        Value::Object(named) => return Ok(named),
+        Value::Null => "a word that says nothing",
+        Value::Bool(_) => "a yes or no",
+        Value::Number(_) => "a number",
+        Value::String(_) => "text",
+        Value::Array(_) => "a list",
+    };
+    Err(serde::de::Error::custom(format_args!(
+        "what an ask names is a map, which {kind} isn't"
+    )))
 }
 
 /// What the node answers a worker's ask with, when it is done.

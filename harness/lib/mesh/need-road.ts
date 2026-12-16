@@ -1,5 +1,5 @@
 /**
- * The door harness code puts a need to the mesh through, without a
+ * The road harness code puts a need to the mesh by, without a
  * model's tool call.
  *
  * mesh_send's `need` is the model's road: it finds the live cell that
@@ -8,7 +8,7 @@
  * that asks beyond its session's mission goes the same road, sent by
  * the harness itself, so the mesh extension answers here for whatever
  * asks, over the session's bus: the asker imports nothing of the mesh
- * extension, and a session off the mesh has no door, which its asker
+ * extension, and a session off the mesh has no road, which its asker
  * says rather than sending nowhere.
  */
 
@@ -20,7 +20,7 @@ export interface NeedPut {
 	readonly text: string;
 }
 
-/** What became of a need put through the door. */
+/** What became of a need put on the road. */
 export interface NeedWent {
 	readonly sent: boolean;
 	/** The id of the message that carries it, when it went. */
@@ -32,32 +32,32 @@ export interface NeedWent {
 }
 
 /** Puts a need to the mesh as this session. */
-export type NeedDoor = (need: NeedPut) => Promise<NeedWent>;
+export type NeedRoad = (need: NeedPut) => Promise<NeedWent>;
 
-/** The channel a door is asked for on. */
-const NEED_DOOR_ASK = "agentic-harness.pi/mesh/need-door";
+/** The channel a road is asked for on. */
+const NEED_ROAD_ASK = "agentic-harness.pi/mesh/need-road";
 
-/** The door, if the session is on the mesh, found now. */
-export function findNeedDoor(
+/** The road, if the session is on the mesh, found now. */
+export function findNeedRoad(
 	bus: Pick<EventBus, "emit">,
-): NeedDoor | undefined {
-	let found: NeedDoor | undefined;
-	bus.emit(NEED_DOOR_ASK, (door: NeedDoor) => {
-		found ??= door;
+): NeedRoad | undefined {
+	let found: NeedRoad | undefined;
+	bus.emit(NEED_ROAD_ASK, (road: NeedRoad) => {
+		found ??= road;
 	});
 	return found;
 }
 
 /**
- * Answer every asker with the door `open` gives at that moment, which
+ * Answer every asker with the road `open` gives at that moment, which
  * is none while the session is off the mesh. Returns a disposer.
  */
-export function announceNeedDoor(
+export function announceNeedRoad(
 	bus: EventBus,
-	open: () => NeedDoor | undefined,
+	open: () => NeedRoad | undefined,
 ): () => void {
-	return bus.on(NEED_DOOR_ASK, (answer) => {
-		const door = open();
-		if (door !== undefined && typeof answer === "function") answer(door);
+	return bus.on(NEED_ROAD_ASK, (answer) => {
+		const road = open();
+		if (road !== undefined && typeof answer === "function") answer(road);
 	});
 }
