@@ -129,6 +129,7 @@ mod keep;
 mod kitty;
 mod known;
 mod leftovers;
+mod lists;
 mod low;
 mod oom;
 mod own;
@@ -3389,17 +3390,84 @@ mod settings_tests {
     }
 
     #[test]
+    fn the_reviver_the_sorter_runs_counts_idle_cache_by_the_lists_it_is_handed() {
+        use crate::lists::Lists;
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
+        // A node that gave up, 99 pages short of its high watermark, so
+        // the ask is the least, 64 MiB.
+        let gave_up = "Node 0, zone Normal\n  pages free 1\n        high 100\n  \
+                       node_unreclaimable: 1\n";
+        for (name, lists, asked) in [
+            ("generations", Lists::Generations, "67108864"),
+            ("older", Lists::Older, "67108864 swappiness=0"),
+        ] {
+            let own = crate::tests::own_dir(&format!("revive-counts-{name}"));
+            let jobs = own.0.join("jobs.slice");
+            std::fs::create_dir(&jobs).unwrap();
+            // 200 MiB of cache read twice, none of it on the inactive list.
+            let stat = "file 209715200\nfile_mapped 0\nfile_dirty 0\nfile_writeback 0\n\
+                        inactive_file 0\nactive_file 209715200\n";
+            std::fs::write(jobs.join("memory.stat"), stat).unwrap();
+            let zoneinfo = own.0.join("zoneinfo");
+            std::fs::write(&zoneinfo, gave_up).unwrap();
+            let mut reviver =
+                super::reviver(&own.0, &parsed("--revive jobs.slice").unwrap(), lists)
+                    .expect("a reviver for the cgroup the settings name");
+            let mut journal = Vec::new();
+            reviver.turn(&zoneinfo, std::time::Instant::now(), &mut journal);
+            assert_eq!(
+                std::fs::read_to_string(jobs.join("memory.reclaim"))
+                    .ok()
+                    .as_deref(),
+                Some(asked),
+                "the reviver the sorter runs, handed {lists:?}, asked as if it counted the \
+                 jobs slice's idle cache by other lists: {}",
+                String::from_utf8_lossy(&journal)
+            );
+        }
+    }
+
+    #[test]
+    fn the_count_of_idle_cache_is_said_at_the_start_where_the_sorter_asks_for_any() {
+        let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned)).unwrap();
+        let own = crate::tests::own_dir("lists-said");
+        let switch = own.0.join("enabled");
+        std::fs::write(&switch, "0x0000\n").unwrap();
+        let line = format!(
+            "Idle cache is counted on both the kernel's lists, the active with the inactive: \
+             its multi-gen LRU is off ({} reads 0x0000).",
+            switch.display()
+        );
+        for asks in [
+            "--revive jobs.slice",
+            "--ceiling jobs.slice=19 --spare app.slice",
+        ] {
+            assert_eq!(
+                super::ranked_by(&parsed(asks), &switch),
+                (crate::lists::Lists::Older, Some(line.clone())),
+                "a sorter given {asks} didn't take the older lists' count and say so"
+            );
+        }
+        assert_eq!(
+            super::ranked_by(&parsed("--jobs jobs.slice"), &switch),
+            (crate::lists::Lists::Older, None),
+            "a sorter that asks for no idle cache said how it counts it"
+        );
+    }
+
+    #[test]
     fn the_reviver_the_sorter_runs_is_handed_the_cgroup_and_the_slices_never_asked() {
         let parsed = |words: &str| settings(words.split_whitespace().map(str::to_owned));
         let own = crate::tests::own_dir("revive-handed");
         let jobs = own.0.join("jobs.slice");
         std::fs::create_dir(&jobs).unwrap();
+        let generations = crate::lists::Lists::Generations;
         assert!(
-            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap()).is_none(),
+            super::reviver(&own.0, &parsed("--jobs jobs.slice").unwrap(), generations).is_none(),
             "a sorter told of no cgroup that revives was given a reviver"
         );
         let told = "--revive jobs.slice --revive-never app.slice --revive-never session.slice";
-        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap())
+        let mut reviver = super::reviver(&own.0, &parsed(told).unwrap(), generations)
             .expect("a reviver for the cgroup the settings name");
         // A node that gave up, 99 pages short of its high watermark.
         let zoneinfo = own.0.join("zoneinfo");
@@ -3921,10 +3989,21 @@ fn sends_from(root: &Path, settings: &Settings) -> Result<Vec<PathBuf>, String> 
 /// revives: one for that cgroup under the account's own at `root`,
 /// which never asks the slices they name so. It is made here, apart
 /// from `run`, which wants a user manager's cgroup to run at all, so
-/// a case can hold that the names reach the reviver.
-fn reviver(root: &Path, settings: &Settings) -> Option<revive::Reviver> {
+/// a case can hold that the names reach the reviver, and `lists`, by
+/// which it counts idle cache.
+fn reviver(root: &Path, settings: &Settings, lists: lists::Lists) -> Option<revive::Reviver> {
     let cgroup = settings.revive.as_ref()?;
-    Some(revive::watching(&root.join(cgroup), &settings.revive_never))
+    Some(revive::watching(&root.join(cgroup), &settings.revive_never).counting(lists))
+}
+
+/// The lists the kernel whose switch is the file at `switch` ranks pages
+/// by, which say what a group counts of idle cache (src/lists.rs): read
+/// once, for the reviver and the giver of ended work's cache alike, with
+/// the line that names the count taken where `settings` have either ask.
+fn ranked_by(settings: &Settings, switch: &Path) -> (lists::Lists, Option<String>) {
+    let (lists, line) = lists::Lists::read(switch);
+    let asks = settings.revive.is_some() || settings.ceiling.is_some();
+    (lists, asks.then_some(line))
 }
 
 fn run(settings: &Settings) -> Result<(), String> {
@@ -3941,11 +4020,15 @@ fn run(settings: &Settings) -> Result<(), String> {
         settings.jobs.split('/').next().unwrap_or(&settings.jobs)
     );
     let sends = sends_from(&root, settings)?;
-    if let Some(reviver) = reviver(&root, settings) {
+    let (lists, counted) = ranked_by(settings, Path::new(lists::SWITCH));
+    if let Some(line) = counted {
+        eprintln!("{line}");
+    }
+    if let Some(reviver) = reviver(&root, settings, lists) {
         revive::watch(reviver);
     }
     if let Some((held_down, _)) = &settings.ceiling {
-        leftovers::watch(&root.join(held_down));
+        leftovers::watch(&root.join(held_down), lists);
     }
     let mut sorter = Sorter {
         last: uptime_ticks().unwrap_or(0),
