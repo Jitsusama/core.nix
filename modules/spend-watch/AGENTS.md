@@ -813,16 +813,30 @@ feed speaks.
   restarted, saying so and why once in its journal, and each poll is a
   whole walk, the old cost. A count that looks late, or a daemon polling,
   is mended by `systemctl --user restart spend-watch`, which forgets what's
-  settled at the price of one whole walk. It runs at
-  most every 30 seconds while the logs grow and every five minutes while
-  they don't. A slow pass waits four times as long as it took before the
-  next, up to two minutes, since a pass reads its hours from the history,
-  and once the machine drops them from memory each pass reads them from
-  the disk again. On 24 November that was about 60 MB in a pass of 8 to
-  40 seconds, 1.3 to 3.6 MB a second at the busy pace; the half second above
-  is a pass whose hours are still in memory. The two-minute cap bounds how
-  late a warning comes and keeps `budgets.json` within the eleven minutes
-  below, and a pass longer than it says so in the journal, with each of
+  settled at the price of one whole walk. It runs five
+  minutes after its last pass ended, whether the logs grow or not, as
+  soon as its socket is asked to `refresh`, and at once as it starts.
+  While the logs grew a pass once came four times the last one's length
+  after it, 30 seconds at the least and two minutes at the most, and
+  with some ninety sessions writing they always grow: on 16 December a
+  laptop's watch used 128.1 s of processor time in the 2,729 s since its
+  start, 4.7% of a core, and read 128 MB of its own history in one
+  minute, each pass making its picture again though little had moved.
+  So the figures the shell draws, a feed's record and a warning come up
+  to five minutes and a pass late. The harness's runs and quests are
+  read each five minutes by a clock of their own and bring no pass, so
+  what they say reaches one up to five minutes after it is read. A pass
+  reads its hours from the history, and once the machine drops them
+  from memory each pass reads them from the disk again. On 24 November
+  that was about 60 MB in a pass of 8 to 40 seconds, 1.3 to 3.6 MB a
+  second with passes 30 seconds apart; the half second above is a pass
+  whose hours are still in memory. `budgets.json` is stamped as a pass
+  starts, so it ages by that pass, the five minutes and the pass that
+  replaces it: a pass of up to two minutes keeps it within nine, inside
+  the eleven minutes below, and with a minute to spare it stays inside
+  them for passes up to two and a half. A pass longer than two minutes
+  says so in the journal, as past what a pass is given after the five
+  minutes between passes, with each of
   its steps' time, the megabytes and page faults its thread waited on, and
   the pages the service swapped in from the disk and from compressed
   memory, so the step it waited in and what it waited for are named. The
@@ -858,7 +872,7 @@ feed speaks.
   a pass that is counted from when the pass writes its own status;
   once it has ended, from the end of its clearing, a few steps later.
   So a pass that works but reaches its write more than about six
-  minutes in, nine while the logs grow, reads as a stopped watch from
+  minutes in reads as a stopped watch from
   eleven minutes after the last pass ended until it writes; the
   journal says so once a silence, as the first step ends past that,
   where a pass that fails says so only at its end. A pass that begins
