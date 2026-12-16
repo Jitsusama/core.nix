@@ -48,7 +48,7 @@ const TOLD_HERE =
  * its own work.
  */
 const THE_SENDERS =
-	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender is no session that can (a receptor, the node, a session that has ended) tell them yourself, saying who it came from.";
+	"What they must act on in the sender's work is the sender's to tell them, as you tell them yours, and you say it for no other session: ask the sender by address to tell them itself (mesh_send, intent: question, re set to its id), unless the message says it has, as a look or a to-do said by the mesh has. Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.";
 
 /** How a room's session with somebody above it tells the person. */
 const TOLD_FROM_A_ROOM =
@@ -335,6 +335,18 @@ describe("the mesh on screen", () => {
 			expect(content.split("saying who it came from")).toHaveLength(2);
 			expect(content).not.toContain(
 				"If a message holds something the person must act on (a decision, a login, a look, a yes), tell them at once",
+			);
+		}
+	});
+
+	// A session is refused an ask to end a machine's sessions while others
+	// are live there, and sends what needs it to `person`, the steward
+	// (session-ending-interceptor). Sent back to its sender, that ask
+	// would reach nobody.
+	it("still has the hearer tell the person an ask its sender was refused, as one to end a machine's sessions", () => {
+		for (const person of [{ stewards: "WCJQSG" }, undefined] as const) {
+			expect(advisory(undefined, person)).toContain(
+				"Only where the sender can't (a receptor, the node, a session that has ended, or one whose ask was refused it, as an ask to end a machine's sessions is) tell them yourself, saying who it came from.",
 			);
 		}
 	});
