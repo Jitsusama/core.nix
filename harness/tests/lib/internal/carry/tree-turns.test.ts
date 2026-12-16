@@ -220,7 +220,7 @@ describe("a turn left behind", () => {
 			takenBy(turns, 0, NO_PROCESS),
 		);
 
-		expect(at).toBe(true);
+		expect(at, "the tree was made with no wait").toBe(true);
 		expect(lying(turns), "and given back").toEqual([]);
 	});
 
@@ -246,7 +246,7 @@ describe("a turn left behind", () => {
 			takenBy(turns, 0, process.ppid, -(HELD_MOST_MS + 60_000)),
 		);
 
-		expect(at).toBe(true);
+		expect(at, "the tree was made with no wait").toBe(true);
 	});
 
 	it("is taken where it names no holder, empty or not a turn's own words", async () => {
@@ -262,7 +262,7 @@ describe("a turn left behind", () => {
 			takenBy(turns, 0, process.ppid, 0, { boot: "an-earlier-boot" }),
 		);
 
-		expect(at).toBe(true);
+		expect(at, "the tree was made with no wait").toBe(true);
 	});
 
 	// A room's pi is counted in a namespace of its own, where its pid
@@ -272,7 +272,7 @@ describe("a turn left behind", () => {
 			takenBy(turns, 0, NO_PROCESS, 0, { ns: "pid:[1]" }),
 		);
 
-		expect(at).toBe(false);
+		expect(at, "the tree waited for a turn").toBe(false);
 		expect(lying(turns), "and it still lies there").toEqual(["0.turn"]);
 	});
 });
@@ -292,7 +292,9 @@ describe("a tree that finds no turn", () => {
 			waits("1 turn", turns),
 			"its trees waited 5 minutes for a turn, so each still to make is made without one where none is free.",
 		]);
-		expect(existsSync(join(turns, "0.turn"))).toBe(true);
+		expect(lying(turns), "the turn another holds still lies there").toEqual([
+			"0.turn",
+		]);
 	});
 
 	it("waits those five minutes once for an arrival, not once for each of its trees", async () => {
@@ -393,7 +395,7 @@ describe("the trees an arrival brings", () => {
 			},
 		});
 
-		expect(whole).toBe(true);
+		expect(whole, "the session arrived whole").toBe(true);
 		expect(stood, "no tree before its turn, and one by its end").toEqual([
 			false,
 			true,
@@ -421,7 +423,7 @@ describe("the trees an arrival brings", () => {
 			looking,
 		);
 
-		expect(whole).toBe(true);
+		expect(whole, "the session arrived whole").toBe(true);
 		expect([...held], "a turn of this process's lay there").toEqual([
 			process.pid,
 		]);

@@ -59,6 +59,7 @@ await Promise.all(
 	[0, 1, 2].map((tree) =>
 		turn(async () => {
 			appendFileSync(lines, \`begins \${name}\${tree}\\n\`);
+			// Held a tenth of a second, so the three processes' trees overlap.
 			await new Promise((done) => setTimeout(done, 100));
 			appendFileSync(lines, \`ends \${name}\${tree}\\n\`);
 		}),
