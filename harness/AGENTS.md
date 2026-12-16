@@ -187,18 +187,8 @@ pnpm test:host       # the host end to end and its engine, on the host's built p
 bash scripts/lent-check.sh   # the whole merge gate at the commit checked out, pushed first, judged on a cloud room
 pnpm test:browser    # the browser lane, which needs a Chrome
 pnpm exec vitest run <paths>   # the tests a change touches, as you go
-pnpm lay-cost        # whether laying this costs every running session its cache, 10 to 90 s
+pnpm lay-cost        # what laying this costs running sessions' caches (scripts/README.md)
 ```
-
-Run `pnpm lay-cost` before laying a change to what a session's
-request leads with: a tool declared, hidden or reordered, the system
-prompt, a hook on what is sent, or the cache life asked for. It
-begins a session on origin's main (or `--from <ref>`), restarts it on
-the checkout and says "Laying this will cost every running session
-its cache" with the reason, or that it keeps it, and ends 1 or 0; it
-ends 2 where it weighed nothing, which is never a pass. It weighs a
-session's first turn on the checkout's own pi, says with each answer
-what that leaves out, and no gate runs it.
 
 On a machine a person works at, the Linux desktop and the Macs, nothing
 here is checked, built or tested (Joel, 4 December): commit, push the
