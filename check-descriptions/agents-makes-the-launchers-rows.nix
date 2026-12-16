@@ -251,6 +251,10 @@
   host's opening of it where a host holds it, before the watch's last read that
   passed over no log, a read begun within the last fifteen minutes, such
   a cell's own page saying none of each span where the sum counts it nothing, a
+  cell on its own quest read by that quest where spend-watch's book by quest names
+  it and by its session's id otherwise, on its page, its row, its drawer and each
+  sum over it, a cell read by its id whose address an earlier session id held saying
+  a floor of each span that id began inside, in each of those places, with why, a
   machine's rent today and this month said as a floor unless spend-watch says
   under a minute of that span went uncounted, a cell's
   drawer's eyebrow is its address and then its machine, as written, and the

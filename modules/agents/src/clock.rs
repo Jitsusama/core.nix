@@ -119,6 +119,18 @@ pub fn text_of(ms: i64) -> String {
     )
 }
 
+/// The instant the id `id` was made, in milliseconds since 1970, where
+/// it is a UUID of version 7, as pi's id for a session is: its first
+/// twelve hex digits. None of an id of any other shape.
+pub fn stamped(id: &str) -> Option<i64> {
+    let hex: String = id.chars().filter(|part| *part != '-').collect();
+    let shaped = hex.len() == 32 && hex.bytes().all(|digit| digit.is_ascii_hexdigit());
+    if !shaped || hex.as_bytes()[12] != b'7' {
+        return None;
+    }
+    i64::from_str_radix(&hex[..12], 16).ok()
+}
+
 /// Today's date where Joel is, `2026-11-10`, through the C library as
 /// modules/disk-guard reads the local time; none where it can't say.
 pub fn today() -> String {

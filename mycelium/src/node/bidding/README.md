@@ -24,4 +24,6 @@ What `../bidding.rs` keeps apart from itself:
   brought.
 - `heard.rs`: a bidding a link heard at its other end, taken from
   this node's own process or the end of its link with the machine
-  that made it, and kept where it was bid later than the one held.
+  that made it, and kept where it was bid later than the one held;
+  the name it is handed in held to a machine's, and what a refusal
+  shows of why held to 200 letters.

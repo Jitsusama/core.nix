@@ -448,6 +448,10 @@
 # a case with no call on, and the network suite's four checks of where
 # agents' downloads land raise the call's flag around themselves: VM
 # tests' lines rose by 49, and what is held by as many, to 49700.
+# Agents' work is held to one processor on battery, which only the
+# kernel's stand-in battery and the account's own slices show: the
+# slices' test gains a case that takes the charger away and gives it
+# back: VM tests' lines rose by 31, and what is held by 24, to 49724.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -457,7 +461,7 @@
 # walk's step is the desktop's own (`step_into`), outside these lines;
 # what is left is the menus read as they stand, where a count, a lead
 # or an empty menu's words show only with the daemons that fill them:
-# VM tests' lines rose by 54, to 49754.
+# VM tests' lines rose by 54, to 49778.
 # `held` is the most each may count, and `setOn` the day it was set, so a
 # week's records from before it don't lower it.
 # checks.nix holds core to `held` at each change, and code-health's hour
@@ -474,7 +478,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49754;
+    vm-test-lines = 49778;
   };
   setOn = {
     duplicated-lines = "2026-12-15";
