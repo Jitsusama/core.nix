@@ -1592,6 +1592,12 @@ a minute while the node runs: a saying or a gathering within a
 minute of the last rest leaves what moved yet to rest, and the first
 past the minute rests it, which the node's own saying of its cells
 and machines brings inside a second minute where nothing else does.
+A saying that moves nothing moves only when each unit it names was
+last said, and a file that holds the same but for those times is left
+unwritten until something else moves or an hour has passed since it
+was written, so a node at rest writes it once an hour and one that
+starts again reads those times under an hour behind, against the day
+a unit is kept.
 A node that stops rests it whole, whenever it last rested. So a node
 that falls over starts again from a file under two minutes behind
 what its cells were told, as where a rest failed, and one that stops

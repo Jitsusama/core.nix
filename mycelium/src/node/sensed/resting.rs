@@ -1,5 +1,6 @@
 //! When the tray is put to rest: at most once a [`RESTED_EVERY`]
-//! while what it holds moved, and whole as its node stops.
+//! while what it holds moved, once a [`STAMPED_EVERY`] while it was
+//! only said the same again, and whole as its node stops.
 //!
 //! The file is written whole each time, records and all, and every
 //! saying of a receptor leaves the tray to rest, moved or not, since
@@ -11,6 +12,20 @@
 //! the minute, which the node's own saying of its cells each minute
 //! brings inside a second minute where nothing else does
 //! ([`super::kept_said`]). No timer is kept for it.
+//!
+//! A saying that moves nothing still stamps when each unit it names
+//! was last said, which the file holds so that a node that starts
+//! again keeps each for what is left of its day: written at each
+//! saying, those stamps alone cost a node at rest 316 KB seven
+//! times a minute, as one was measured. So a tray that rests as
+//! the file last written does, apart from them, is left unwritten
+//! and stays yet to rest ([`Resting::holds`]), until something else
+//! of it moves or a [`STAMPED_EVERY`] has passed: a node that
+//! starts again reads stamps under that much behind, against the
+//! day a unit is kept.
+//! What it rests as is made again at each asking past the minute to
+//! tell, and only the writing is spared, so a move that follows a
+//! minute of the same rests at once.
 //!
 //! A node that stops puts its tray to rest whole, whatever the
 //! minute ([`Shared::stop_sensing`]), and holds nothing back from
@@ -38,12 +53,17 @@ use crate::store::Store;
 /// How long the tray leaves between two rests while its node runs.
 const RESTED_EVERY: Duration = Duration::from_secs(60);
 
+/// How long a tray only said the same again goes unwritten, so the
+/// file's word of when each unit was last said is no further behind.
+const STAMPED_EVERY: Duration = Duration::from_secs(60 * 60);
+
 /// How the tray last rested. Held while it is put to rest, so two
 /// rests never cross and the one written last is the newer.
 #[derive(Default)]
 pub(super) struct Resting {
-    /// When it last rested in this run, as time awake counts.
-    last: Option<Instant>,
+    /// When it last rested in this run, as time awake counts, and
+    /// the mark of what rested then ([`rest::resting`]).
+    last: Option<(Instant, u64)>,
     /// Whether its node stops, so nothing waits to rest any longer.
     stops: bool,
 }
@@ -52,7 +72,19 @@ impl Resting {
     /// Whether a rest asked for now is made: none was made within a
     /// [`RESTED_EVERY`], or the node stops.
     fn due(&self) -> bool {
-        self.stops || self.last.is_none_or(|last| last.elapsed() >= RESTED_EVERY)
+        self.stops
+            || self
+                .last
+                .is_none_or(|(last, _)| last.elapsed() >= RESTED_EVERY)
+    }
+
+    /// Whether the file holds what bears `mark` already, apart from
+    /// when each unit was last said, and was written within a
+    /// [`STAMPED_EVERY`]: never so as the node stops.
+    fn holds(&self, mark: u64) -> bool {
+        let same =
+            |(last, rested): (Instant, u64)| rested == mark && last.elapsed() < STAMPED_EVERY;
+        !self.stops && self.last.is_some_and(same)
     }
 }
 
@@ -73,30 +105,37 @@ impl Tray {
     /// When the file can't be written or moved; what is held is then
     /// still to be put to rest.
     pub(in crate::node) fn rest(&self) -> io::Result<()> {
-        self.rest_where(|_| true)
+        self.rest_where(true)
     }
 
-    /// Puts the tray to rest as [`Self::rest`] does, where `due` says
-    /// so of how it last rested.
-    fn rest_where(&self, due: impl FnOnce(&Resting) -> bool) -> io::Result<()> {
+    /// Puts the tray to rest as [`Self::rest`] does where `whole`,
+    /// and otherwise only where a rest is due and the file doesn't
+    /// hold the same already ([`Resting::due`], [`Resting::holds`]).
+    fn rest_where(&self, whole: bool) -> io::Result<()> {
         let Some(file) = &self.file else {
             return Ok(());
         };
         let mut rested = self.resting.lock().unwrap_or_else(PoisonError::into_inner);
-        if !due(&rested) {
+        if !(whole || rested.due()) {
             return Ok(());
         }
-        let resting = {
+        let (resting, mark) = {
             let mut held = self.lock();
             if !held.unrested {
                 return Ok(());
             }
+            let resting = rest::resting(&held);
+            if !whole && rested.holds(resting.1) {
+                // Only when units were last said moved: it stays yet
+                // to rest, and a move that follows rests at once.
+                return Ok(());
+            }
             held.unrested = false;
-            rest::resting(&held)
+            resting
         };
         let written = rest::written(file, resting.as_bytes());
         match written {
-            Ok(()) => rested.last = Some(Instant::now()),
+            Ok(()) => rested.last = Some((Instant::now(), mark)),
             Err(_) => self.lock().unrested = true,
         }
         written
@@ -104,10 +143,11 @@ impl Tray {
 
     /// Puts the tray to rest where it moved and none was made within
     /// a [`RESTED_EVERY`], or its node stops; what waits stays yet
-    /// to rest. The line to say where a rest failed and the time
-    /// before didn't.
+    /// to rest, as does a tray the file holds but for when its units
+    /// were last said. The line to say where a rest failed and the
+    /// time before didn't.
     pub(in crate::node) fn rested(&self) -> Option<String> {
-        self.said_of(self.rest_where(Resting::due))
+        self.said_of(self.rest_where(false))
     }
 
     /// Puts the tray to rest as its node stops, whenever it last
