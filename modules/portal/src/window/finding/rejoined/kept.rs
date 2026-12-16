@@ -7,7 +7,10 @@
 //! what went into a way that hung went nowhere unsaid. A wait that
 //! ends with no such join says that none of it was sent, on the
 //! line of the turn and in the journal, which is told how many
-//! bytes and never which.
+//! bytes and never which. What he puts or pastes in it is kept as
+//! what he types is, once the clipboard has said its words, as the
+//! paste the session's screen last asked for, and counted with what
+//! he typed; a picture goes nowhere, said as before (pasting.rs).
 //!
 //! A wait keeps so much and no more, and says of what is typed
 //! past it what it said of it all before; it keeps nothing after
