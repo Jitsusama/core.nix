@@ -731,7 +731,7 @@ fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
     for round in [asleep(), golden()] {
         let served = serving(Some(&round));
         mended(&served, TELEVISION, |said| {
-            set_to(said, "on", Heard::Unheard)
+            set_to(said, "on", Heard::Unheard);
         });
         assert_eq!(
             rows(&served.house().expect("a round was served"), &words),
