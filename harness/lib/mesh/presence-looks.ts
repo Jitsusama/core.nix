@@ -40,6 +40,10 @@
 
 import { isRecord } from "../internal/record.ts";
 import { scrubSecrets } from "../internal/secrets/secrets.ts";
+import {
+	isSaidNoticeKind,
+	type SaidNoticeKind,
+} from "../internal/session/notice-kind.ts";
 import { namesFile } from "../internal/session/wants.ts";
 import { copyFrom, type LookCopy } from "./looks/copy.ts";
 import {
@@ -120,6 +124,12 @@ export interface SaidLook {
 	 * which a reader on a machine the file is not on opens in its place.
 	 */
 	readonly copy?: LookCopy;
+	/**
+	 * Which of the person's kinds of notice its session says it is
+	 * (notice-kind.ts), so a list on another machine files it as the
+	 * machine that keeps it would. Only on a look that asks nothing back.
+	 */
+	readonly noticeKind?: SaidNoticeKind;
 }
 
 /** Words on one line, their secrets out of sight, cut to `most`. */
@@ -190,6 +200,21 @@ function copied(
 	return scrubSecrets(copy.path).text === copy.path ? { copy } : {};
 }
 
+/**
+ * The kind of notice a look's session said of it, where that is one a
+ * session may say and the look asks nothing back: no answer offered
+ * and no words of the person's taken, as its want holds it (wants.ts).
+ * A look that asks needs them by what it is, whatever a record says.
+ */
+function kindSaid(
+	kind: unknown,
+	offered: { choices?: readonly SaidLookChoice[] },
+	words: unknown,
+): { noticeKind?: SaidNoticeKind } {
+	const asksNothing = offered.choices === undefined && words !== true;
+	return asksNothing && isSaidNoticeKind(kind) ? { noticeKind: kind } : {};
+}
+
 /** A showing's count, where it is one. */
 function showing(raised: unknown): { raised?: number } {
 	return typeof raised === "number" && Number.isInteger(raised) && raised > 0
@@ -213,6 +238,9 @@ function saidLook(one: {
 	}
 	if (!isSaidState(one.state) || !isLookKind(one.kind)) return undefined;
 	if (outsideTargetRefusal(one.kind, target)) return undefined;
+	const offered = Array.isArray(one.choices)
+		? choicesOf(one.choices.filter(isRecord))
+		: {};
 	return {
 		id,
 		at,
@@ -227,11 +255,10 @@ function saidLook(one: {
 		...worded("happened", one.happened, HAPPENED_CHARACTERS),
 		...worded("matters", one.matters, MATTERS_CHARACTERS),
 		...worded("act", one.act, NAME_CHARS),
-		...(Array.isArray(one.choices)
-			? choicesOf(one.choices.filter(isRecord))
-			: {}),
+		...offered,
 		...(one.words === true ? { words: true as const } : {}),
 		...copied(one.kind, target, one.copy),
+		...kindSaid(one.noticeKind, offered, one.words),
 	};
 }
 

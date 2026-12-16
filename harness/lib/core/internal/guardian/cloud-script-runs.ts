@@ -6,7 +6,7 @@
  * text is a shell's, and what two judgements found, joined.
  */
 
-import { MOST_CALL_CHARS } from "./cloud-script-programs.ts";
+import { firstLineProgram, MOST_CALL_CHARS } from "./cloud-script-programs.ts";
 import { type ScriptRun, SHELLS } from "./cloud-script-steps.ts";
 import { programName } from "./cloud-shell.ts";
 import type { ProductionFindings } from "./production-cloud-gate.ts";
@@ -133,20 +133,8 @@ const NIX_SHELL_READS = /^#!\s*nix-shell\s[^\n]*?-i\s+(\S+)/m;
  */
 export function readsAsShell(run: ScriptRun, text: string): boolean {
 	if (run.kind !== "named") return run.kind === "shell";
-	const line = /^#!\s*(.*)/.exec(text);
-	if (line === null) return true;
-	const words = (line[1] ?? "").split(/\s+/).filter((word) => word !== "");
-	const first = programName(words[0] ?? "");
-	const program =
-		first === "env"
-			? programName(
-					words
-						.slice(1)
-						.find(
-							(word) => !word.startsWith("-") && !/^[A-Za-z_]\w*=/.test(word),
-						) ?? "",
-				)
-			: first;
+	const program = firstLineProgram(text);
+	if (program === undefined) return true;
 	if (program !== "nix-shell") return SHELLS.has(program);
 	// Its own lines say which program reads the rest: `-i bash`.
 	const reads = NIX_SHELL_READS.exec(text.slice(0, MOST_CALL_CHARS));

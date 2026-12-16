@@ -127,13 +127,21 @@ macro_rules! tell {
 // Declared below the macro it says its lines with.
 #[path = "main/acting.rs"]
 mod acting;
+#[path = "main/hyphae_asked.rs"]
+mod hyphae_asked;
+use hyphae_asked::{HyphaeAsked, hyphae};
 #[path = "main/made_said.rs"]
 mod made_said;
 #[path = "main/starts_asked.rs"]
 mod starts_asked;
 use starts_asked::starts_of;
+#[path = "main/forking.rs"]
+mod forking;
+use forking::{Forking, fork};
 #[path = "main/glimpsing.rs"]
 mod glimpsing;
+#[path = "main/regrowing.rs"]
+mod regrowing;
 use glimpsing::{glimpse_said, glimpses_given};
 use mycelium::node::glimpse::Daemon;
 #[path = "main/keeper.rs"]
@@ -146,6 +154,9 @@ use hosted::attach_hosted;
 #[path = "main/receptor_saying.rs"]
 mod receptor_saying;
 use receptor_saying::{ReceptorSaid, receptor_said};
+#[path = "main/receptors_listed.rs"]
+mod receptors_listed;
+use receptors_listed::{ReceptorAct, ReceptorsAsked};
 
 // Named below `tell!`, which it says its lines through.
 #[path = "main/unit_said.rs"]
@@ -162,6 +173,9 @@ mod tabled;
 use tabled::{print_line, write_line};
 #[path = "main/helped.rs"]
 mod helped;
+#[path = "main/reader.rs"]
+mod reader;
+use reader::{left, reader_left};
 #[path = "main/refused.rs"]
 mod refused;
 
@@ -1022,6 +1036,20 @@ enum Action {
     /// the new session is present, and says how to join it.
     #[command(after_help = "Example:\n  mycelium fork HARBOR -- try the other way")]
     Fork(Forking),
+    /// Begins a session again: what its old hold ran is lost.
+    ///
+    /// For a session of this machine that is gone: its hold ended, or
+    /// runs a program that was not presenting. It comes back as itself,
+    /// on its own conversation, in the folder, tree and fence this
+    /// machine's node kept of it, never where the asker stands. A hold
+    /// of it that still runs is ended first, once the node judged its
+    /// program not presenting; the commands it ran and what it sensed
+    /// end with it, and the session is told so. The person, or any
+    /// session here not strictly fenced, may ask. It answers once the
+    /// session is present, saying how long that took, and ends 1 where
+    /// it regrew none, saying why.
+    #[command(after_help = "Example:\n  mycelium regrow HARBOR")]
+    Regrow(regrowing::Regrowing),
     /// Lists the places work can begin in here.
     ///
     /// Each checkout under ~/src, the trunk's tree of each bare
@@ -1140,15 +1168,15 @@ enum Action {
     /// session, with `"now": true` to say them in the turn under way, or
     /// an `id` to open a talk whose replies come back. Or it does something,
     /// as its `act`: pause, resume, stop or close; fill, putting its `text`
-    /// in the prompt; park, saying when it was asked as `at` and nothing
-    /// but who it is `from`; wake, saying nothing; answer, naming its
-    /// `want` or `look` and a choice's `value`, or a want's words as
-    /// `other`; move, `to` attended, background or pi; or carry, `to` a
-    /// machine. An ordered-carry, an orchestrator's, says `why` and may
-    /// name sessions going `with` it; the node names who it is `by` from
-    /// its own record, and takes it only from the orchestrating session,
-    /// on the machine both run on. A self-carry is a session's own, `to`
-    /// a machine and saying `why`, taken only from that session.
+    /// in the prompt; park, saying when it was asked as `at` and nothing but
+    /// who it is `from`; again, said as a park is, asking it to begin again on
+    /// its own conversation; wake, saying nothing; answer, naming its `want` or
+    /// `look` and a choice's `value`, or a want's words as `other`; move, `to`
+    /// attended, background or pi; or carry, `to` a machine. An ordered-carry,
+    /// an orchestrator's, says `why` and may name sessions going `with` it; the
+    /// node names who it is `by` from its own record, and takes it only from
+    /// the orchestrating session, on the machine both run on. A self-carry is
+    /// a session's own, `to` a machine and saying `why`, taken only from it.
     #[command(after_help = "Example:\n  echo '{\"text\": \"ship it\"}' | mycelium steer HARBOR")]
     Steer {
         /// The session's address.
@@ -2313,41 +2341,6 @@ struct CellsAsked {
     output: Output,
 }
 
-/// What is asked of the quests, by the words after `hyphae`.
-#[derive(clap::Args)]
-struct HyphaeAsked {
-    #[command(subcommand)]
-    act: HyphaeAct,
-}
-
-/// What is read of the quests a node holds.
-#[derive(Subcommand)]
-enum HyphaeAct {
-    /// Lists the quests the node holds, a page at a time.
-    #[command(after_help = "Example:\n  mycelium hyphae list --after QEST-20261116-KESTRL")]
-    List {
-        /// The quest's id the page begins after
-        #[arg(long)]
-        after: Option<String>,
-        #[command(flatten)]
-        output: Output,
-    },
-    /// Shows a quest, one document of it, or what it leaves open.
-    #[command(after_help = "Example:\n  mycelium hyphae show QEST-20261116-KESTRL --open")]
-    Show {
-        /// The quest's id, as `list` says it
-        id: String,
-        /// The document, by the name the quest's record lists
-        document: Option<String>,
-        /// Say what the quest leaves open: each document's stage and
-        /// unticked items, its Summary and who works on it
-        #[arg(long, conflicts_with = "document")]
-        open: bool,
-        #[command(flatten)]
-        output: Output,
-    },
-}
-
 /// What is asked of the forages, by the words after `forage`.
 #[derive(clap::Args)]
 struct ForageAsked {
@@ -2665,21 +2658,6 @@ struct Shared<'a> {
 }
 
 #[derive(clap::Args)]
-struct Forking {
-    /// The session, by its id or address.
-    session: String,
-    /// Joins it from this terminal once it is present, rather than
-    /// leaving it running in no window.
-    #[arg(long)]
-    join: bool,
-    #[command(flatten)]
-    output: Output,
-    /// The new session's first prompt, after `--`.
-    #[arg(last = true)]
-    words: Vec<String>,
-}
-
-#[derive(clap::Args)]
 struct Running {
     /// What the machine must be, as for `place`.
     #[command(flatten)]
@@ -2750,62 +2728,6 @@ enum StopsAct {
     },
 }
 
-/// What is asked of the receptors, by the words after `receptors`.
-#[derive(clap::Args)]
-struct ReceptorsAsked {
-    #[command(subcommand)]
-    act: ReceptorAct,
-}
-
-/// What a receptor does.
-#[derive(Subcommand)]
-enum ReceptorAct {
-    /// Says how this receptor stands now.
-    ///
-    /// Written whole over what it said before, its counts and times
-    /// alone. GitHub's, Slack's and reviews' changes, on a say given
-    /// `--owner`, and calls'
-    /// events, on every reading or quiet say, are written whole to a
-    /// second file beside it, so such a say naming none empties that
-    /// list. Any other word is refused.
-    #[command(
-        override_usage = "mycelium receptors say [OPTIONS] --state <STATE>\n       --every <EVERY> --pid <PID> <SOURCE>",
-        after_help = "Example:\n  mycelium receptors say slack --state reading \\\n    --today 4 --addressed 2 --every 300 --pid 4242"
-    )]
-    Say(ReceptorSaid),
-    /// Prints what this machine's cells want read of a source.
-    ///
-    /// The cover of every sense the node has taken of SOURCE, a unit a
-    /// line in the order units sort by: each wanted unit once, a change
-    /// wanted by its number beside its repository wanted whole, and
-    /// nothing of which cell wants it. A receptor reads these and no
-    /// more, and only of a run that ended well: one
-    /// that didn't says nothing of what is wanted. No line and a run
-    /// that ended well mean no sense of that source is taken here, as
-    /// of a word no unit opens with, since no list of sources is kept.
-    /// A worker machine's reader, with no node's socket, asks the worker
-    /// socket it is told, where it is told the realm asked of too.
-    #[command(after_help = "Example:\n  mycelium receptors wants changes")]
-    Wants(ReceptorWants),
-    /// Hands the node what a reader found a source's units hold now.
-    ///
-    /// Reads its input, a line a unit as the source says one, such as
-    /// `{"unit": "changes/git.example/jsama/tern/12", "fields":
-    /// {"checks": "passing"}, "ends": false}` for `changes`. The node
-    /// keeps what each wanted unit holds and tells each cell that
-    /// senses it what moved. A line of a unit no cell senses is
-    /// dropped. One that is none of its source's is refused whole, the
-    /// rest are still taken, and the run then ends 1. Prints how many
-    /// units moved, held what they held, weren't wanted or were
-    /// refused. Taken only from the person's own login, never a cell;
-    /// or on a worker machine, through the worker socket the reader is
-    /// told, from the account its lanes run as, and marked as its word.
-    #[command(
-        after_help = "Example:\n  mycelium receptors wants changes | a-reader | mycelium receptors found changes"
-    )]
-    Found(ReceptorFound),
-}
-
 /// Which cell's senses to read.
 #[derive(clap::Args)]
 struct SensedAsked {
@@ -2822,51 +2744,9 @@ struct SensedAsked {
     wait: Option<u32>,
 }
 
-/// This machine's own node at a socket, as a follower asks it.
-struct OwnNode<'a>(&'a Path);
-
-impl mycelium::follow::Node for OwnNode<'_> {
-    fn machine(&mut self) -> io::Result<(String, Option<mycelium::take::Taken>)> {
-        let within = mycelium::follow::ANSWERS_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&Request::Machine)? {
-            Ok(Response::Machine(machine)) => {
-                // A fact that isn't how a take ended says nothing of one.
-                let taken = machine
-                    .taken
-                    .and_then(|said| serde_json::from_value(said).ok());
-                Ok((machine.name, taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Err(io::Error::other(why)),
-        }
-    }
-
-    fn take(
-        &mut self,
-        machine: &str,
-        take: &mycelium::take::Take,
-    ) -> io::Result<mycelium::follow::Answered> {
-        use mycelium::follow::Answered;
-        let request = Request::Take {
-            machine: machine.to_owned(),
-            kind: take.kind,
-            path: take.path.clone(),
-            from: None,
-            passed: false,
-            vouched: None,
-            onward: take.onward.clone(),
-        };
-        let within = mycelium::follow::TAKES_WITHIN;
-        match Client::connect_within(self.0, within)?.ask(&request)? {
-            Ok(Response::Taken(said)) => {
-                let taken = serde_json::from_value(said).map_err(io::Error::other)?;
-                Ok(Answered::Taken(taken))
-            }
-            Ok(_) => Err(io::Error::other("the node answered another ask")),
-            Err(why) => Ok(Answered::Refused(why)),
-        }
-    }
-}
+#[path = "main/own_node.rs"]
+mod own_node;
+use own_node::OwnNode;
 
 /// Follows the records in `records` with the node at `socket`
 /// ([`mycelium::follow`]), printing what it did with each kind as a
@@ -3847,35 +3727,6 @@ fn kept_path(homes: [&std::ffi::OsStr; 2], path: &std::ffi::OsStr) -> ExitCode {
     }
 }
 
-/// Whether `error` is `out`'s reader having gone, as when `| head` has
-/// read all it wanted. The answer was taken as far as it was wanted, so
-/// nothing is said and the command succeeds. A broken pipe while `out`
-/// is still read is the node hanging up, and is said. A platform whose
-/// gone reader polls as neither an error nor a hang-up, as macOS may,
-/// has the error said too, which errs on the safe side.
-fn reader_left(error: &io::Error, out: impl AsFd) -> bool {
-    // A pipe's writing end polls as an error once nothing reads it, so
-    // the look is at `out` itself rather than at whatever broke.
-    error.kind() == io::ErrorKind::BrokenPipe && left(out)
-}
-
-/// Whether what read `out` has gone, as a pipe's writing end says
-/// once nothing reads it: looked at now, waiting for nothing. Not
-/// so of a file or a terminal, nor on a platform whose gone reader
-/// polls as neither an error nor a hang-up, as macOS may.
-fn left(out: impl AsFd) -> bool {
-    use rustix::event::{PollFd, PollFlags, Timespec, poll};
-    let mut looked = [PollFd::new(&out, PollFlags::OUT)];
-    let now = Timespec {
-        tv_sec: 0,
-        tv_nsec: 0,
-    };
-    poll(&mut looked, Some(&now)).is_ok()
-        && looked[0]
-            .revents()
-            .intersects(PollFlags::ERR | PollFlags::HUP)
-}
-
 /// What `mycelium orchestrates` asks: to free a quest, to read what the
 /// session claims where it names nothing, or else to claim what it names,
 /// nothing where it forgets.
@@ -3931,6 +3782,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
         })?;
     let named = socket;
+    // A login that names no folder leaves the one every account shares,
+    // so nothing is served there and nothing looked for.
+    let node = matches!(action, Action::Node(_));
+    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(Exit::Refused.code()));
+    }
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a worker machine has no node socket, so what it reads of the
     // realm, and what it reads and says of what cells sense, is asked
@@ -4115,10 +3973,16 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
         Action::Cells(asked) => cells(&socket, worker.as_deref(), &realm, &asked),
         Action::Forage(asked) => forage(reads, &asked),
         Action::Hyphae(HyphaeAsked { act }) => hyphae(&socket, via_worker, act),
-        Action::Receptors(ReceptorsAsked { act }) => match act {
-            ReceptorAct::Say(said) => receptor_said(said, realm, via_worker),
-            ReceptorAct::Wants(asked) => receptor_wants(&socket, via_worker, &asked.source),
-            ReceptorAct::Found(found) => receptor_found(reads, &found.source, io::stdin().lock()),
+        Action::Receptors(ReceptorsAsked { act, output }) => match act {
+            None => receptors_listed::listed(&socket, worker.as_deref(), &realm, &output),
+            Some(ReceptorAct::List { output }) => {
+                receptors_listed::listed(&socket, worker.as_deref(), &realm, &output)
+            }
+            Some(ReceptorAct::Say(said)) => receptor_said(said, realm, via_worker),
+            Some(ReceptorAct::Wants(asked)) => receptor_wants(&socket, via_worker, &asked.source),
+            Some(ReceptorAct::Found(found)) => {
+                receptor_found(reads, &found.source, io::stdin().lock())
+            }
         },
         Action::Sensed(asked) => return sensed(reads, asked, unasked.as_deref()),
         Action::Web(asked) => web(asked),
@@ -4200,6 +4064,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             asked,
         ),
         Action::Fork(asked) => fork(&socket, asked),
+        Action::Regrow(asked) => return regrowing::regrow(&socket, worker.as_deref(), &asked),
         Action::Places { output } => places(&socket, &output),
         Action::Run(asked) => return run_there(&socket, via_worker, asked),
         Action::Act(asked) => return acting::act_there(&socket, via_worker, asked),
@@ -8588,42 +8453,6 @@ fn places(socket: &Path, output: &Output) -> io::Result<()> {
     Ok(())
 }
 
-/// Asks the node to fork the session `asked` names, and says the new
-/// session and how to join it.
-fn fork(socket: &Path, asked: Forking) -> io::Result<()> {
-    use std::io::IsTerminal as _;
-    let words = (!asked.words.is_empty()).then(|| asked.words.join(" "));
-    let forking = Request::Fork(mycelium::wire::Fork {
-        session: asked.session,
-        words,
-    });
-    let answer = Client::connect(socket)?.answer(&forking)?;
-    if asked.output.json() {
-        return print_line(&answer);
-    }
-    let forked = match answer {
-        Answer::Ok(Response::Forked(forked)) => forked,
-        Answer::Ok(other) => return Err(io::Error::other(format!("the node answered {other:?}"))),
-        Answer::Err(why) | Answer::Refused(mycelium::flow::Refusal { why, .. }) => {
-            return Err(io::Error::other(why));
-        }
-    };
-    tell!(
-        "mycelium fork: {} forked {} as {} in {}; join it with: {}",
-        forked.started.machine,
-        forked.from,
-        forked.address,
-        forked.started.folder.display(),
-        forked.started.attach.join(" ")
-    );
-    if asked.join && io::stdin().is_terminal() && io::stdout().is_terminal() {
-        join_started(&forked.started.attach)
-            .map_err(|why| io::Error::other(format!("couldn't join it ({why}); it runs on")))
-    } else {
-        Ok(())
-    }
-}
-
 /// Becomes the words that join a session just started, so this terminal
 /// is that session's from here on; it returns only when it can't.
 fn join_started(words: &[String]) -> io::Result<()> {
@@ -11372,64 +11201,6 @@ fn forage(socket: &Path, asked: &ForageAsked) -> io::Result<()> {
         forage::draw_for_a_pipe(&chosen, asked.cell.as_deref())
     };
     write!(io::stdout().lock(), "{drawn}")
-}
-
-/// Lists the quests a node holds, or shows one quest or prints one
-/// document of it, as `act` asks ([`mycelium::hyphae`]): asked of the
-/// node at `socket`, or of the worker socket `worker`, which a session
-/// on a worker machine was told and held in this realm asks instead. Asked for
-/// JSON, the node's answer is printed as it gave it. A document goes
-/// whole into a pipe, and to a terminal with what would steer it
-/// escaped; one a worker machine's node read from another machine is said on
-/// stderr to be that machine's copy, where no pipe of it takes the
-/// line.
-fn hyphae(socket: &Path, worker: Option<&Path>, act: HyphaeAct) -> io::Result<()> {
-    use mycelium::hyphae::{self, Through};
-    use std::io::IsTerminal as _;
-    let through = worker.map_or(Through::Node(socket), Through::Worker);
-    match act {
-        HyphaeAct::List { after, output } => {
-            let page = hyphae::list(through, after.as_deref())?;
-            if output.json() {
-                return print_line(&page);
-            }
-            let listed = hyphae::listed(&page, after.as_deref());
-            write!(io::stdout().lock(), "{listed}")
-        }
-        HyphaeAct::Show {
-            id,
-            open: true,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, Some(mycelium::wire::OPEN))?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let view = Some(mycelium::wire::OPEN);
-            let opened = hyphae::shown(&answer, view).map_err(io::Error::other)?;
-            write!(io::stdout().lock(), "{opened}")
-        }
-        HyphaeAct::Show {
-            id,
-            document,
-            output,
-            ..
-        } => {
-            let answer = hyphae::show(through, &id, document.as_deref())?;
-            if output.json() {
-                return print_line(&answer);
-            }
-            let shown = hyphae::shown(&answer, document.as_deref()).map_err(io::Error::other)?;
-            if let (Some(name), Some(from)) = (&document, hyphae::read_from(&answer)) {
-                tell!("{name} of {id} was read from {from}");
-            }
-            if document.is_some() && io::stdout().is_terminal() {
-                return write!(io::stdout().lock(), "{}", hyphae::for_a_terminal(&shown));
-            }
-            write!(io::stdout().lock(), "{shown}")
-        }
-    }
 }
 
 /// Prints each record of `kind` the node holds, a JSON line each, oldest

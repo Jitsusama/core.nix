@@ -72,7 +72,7 @@ pub use misses::{
     hosts_started, ledger, live, said, said_fixed, said_none, spared, untested,
 };
 pub use pains::{PAINS_OPEN, SAID_AGAIN, keeper, pains, said_again, summary};
-pub use reports::{REPORTS_SINCE, Report, report, unasked};
+pub use reports::{REPORTS_SINCE, Report, report, unasked, with_carried};
 
 const DAY: i64 = 86_400;
 

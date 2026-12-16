@@ -15,6 +15,7 @@
 //!
 //! - one whose hold has run a program
 //!   [`judge::NOT_PRESENTING_AFTER`] with nothing presenting in it,
+//!   or longer where that program works ([`works`]),
 //!   as its one judge finds it so
 //!   ([`judge`]), which also says it in the session's record: at the
 //!   look the node already makes as what is held changes and each
@@ -143,8 +144,10 @@ mod before;
 mod judge;
 mod notice;
 mod web;
+mod works;
 
 pub(super) use judge::{Closed, END_HELD, Judge, PACE};
+pub(in crate::node) use judge::{NOT_PRESENTING_AFTER, NotPresenting};
 use notice::{By, Names, SessionStood};
 
 /// When a finding was last told of each hold, by its wake, so of one

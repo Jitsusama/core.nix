@@ -160,21 +160,22 @@ QtObject {
                 Letters.wants(true, away({}), rows), Letters.wants(true, away({ left: 1 }), rows),
                 Letters.wants(true, away({ stands: false }), rows)],
             [{ laid: true, count: 4, waited: true, side: 1, gone: false, leaves: null, enters: -1,
-                after: false },
+                after: false, along: null },
                 { laid: true, count: 4, waited: true, side: -1, gone: false, leaves: null,
-                    enters: -1, after: false },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: null,
-                    enters: -1, after: false },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: false, leaves: 1,
-                    enters: -1, after: false },
+                    enters: -1, after: false, along: null },
                 { laid: false, count: 0, waited: false, side: -1, gone: true, leaves: null,
-                    enters: -1, after: false }]);
+                    enters: -1, after: false, along: null }]);
         expect("he's to go after her at once only as she's off for another window",
             [here, Object.assign({ off: true }, here), away({}), away({ off: true })]
                 .map(now => Letters.wants(true, now, rows).after), [false, false, false, true]);
-        expect("he's to go after her at once only as she's off for another window",
-            [here, Object.assign({ off: true }, here), away({}), away({ off: true })]
-                .map(now => Letters.wants(true, now, rows).after), [false, false, false, true]);
+        expect("her way along level tops is wanted only as she's off, never laid beside her",
+            [Object.assign({ along: "sets" }, here), away({ off: true }),
+                away({ off: true, along: "sets" }), away({ off: true, along: "40,8" })]
+                .map(now => Letters.wants(true, now, rows).along), [null, null, "sets", "40,8"]);
         expect("and what lies on either is on what she keeps off",
             [Letters.covers([{ from: 415, to: 473 }], 440, 24),
                 Letters.covers([{ from: 415, to: 473 }], 391, 24),
@@ -688,6 +689,12 @@ QtObject {
         expect("a swipe let go back where it began is no move: the row goes on as it lay",
             Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
             { laid: home, drawn: home, here: true });
+        // Her screen says the slide over while she still reads as moving.
+        const back = Letters.slid({ on: true, moved: true },
+            doing({ back: true, moving: true, departing: true }));
+        expect("moved and back before the slide was done, the row that rode home goes on as it lay",
+            [Letters.lays(up, back), Letters.grounded(back), back.departing],
+            [{ laid: home, drawn: home, here: true }, true, false]);
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the

@@ -197,14 +197,19 @@ Pieces, so a change to one piece touches that piece's note.
   saying the words together, and names up to five records that
   hold it, best first: the quest, the passages it was found by,
   the cells on the quest now to ask by address, and where none
-  is, what its last cell left in the humus. A need is counted
-  in things, an id such as `merge-gate` being one thing however
+  is, what its last cell left in the humus. The asker's own
+  quest is never one of them: where its record holds the words,
+  one sentence after the records says so, with the other cells
+  on that quest, and the line kept names it nowhere. A need is
+  counted in things, an id such as `merge-gate` being one thing however
   many words it joins, and a need of several things is held
   only by a passage saying two or more, never by one shared
   word; a thing counts for more the fewer records say it, and a
   record holds the need only where one passage carries half its
-  weight. It sends nothing and costs no cell a turn. A need said
-  with an `about` that finds no live cell is answered the same
+  weight, or two fifths where it says four or more of its things,
+  so a need said in many words is still held. It sends nothing
+  and costs no cell a turn. A need said with an `about` that
+  finds no live cell is answered the same
   way at the end of its refusal, shorter: two records, read for
   at most three seconds; so is one that went to a cell found by
   one word alone while other words of it found nobody, after
