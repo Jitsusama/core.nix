@@ -18072,6 +18072,38 @@ onLinux {
         # Read: src/link/frames/kinds.rs where it is laid out, and the
         # files named here. Not read: the tests.
         "frame Bidding"
+        # A linked end telling an arrangement its machine's node keeps,
+        # what the person arranged with an author for a repository of
+        # a host, under which that author's requests for their review
+        # are answered in their name, for this machine's node to keep
+        # beside its own. It goes as a bidding does and is taken from
+        # the same machines: an end its node keeps tells each made at
+        # its node, an ended one as any, once as it stands, to an end
+        # whose hello says `arrangements` that it tells its carries
+        # with or that it made (`woken` of
+        # src/link/asks/biddings/told.rs, handed them by `kept_beside`
+        # of src/node/arrangements.rs); one that hears it reads none of
+        # it and gives it to its node only where a bidding would be
+        # given (`takes_a_say` of src/link/asks/biddings.rs,
+        # `take_arrangement` of src/link/asks/arrangements.rs), none
+        # longer than 49152 bytes (`LONGEST` there), 64 waiting at the
+        # most. The node reads it as an arrangement and refuses another
+        # person's, one more than 300 s ahead, and one that finds as
+        # many kept as it keeps with none ended (`arranged_asked` of
+        # src/node/arrangements/heard.rs, `arranged` of
+        # src/node/arrangements/kept.rs), and keeps it with the machine
+        # that told it only where it takes the place of the one held.
+        # So by this frame a proven machine that shows carries or made
+        # this one can lay here, for an author and a repository it
+        # names, the person's standing word on whether reviews post in
+        # their name, or end the one kept, where that word is newer
+        # than the one kept. It crosses no link with the machine that
+        # keeps copies (`crosses` of src/link/frames/copies.rs), and a
+        # body that can't be read is let go, said once a link
+        # (`LET_GO_UNREAD` of src/link/frames/unread.rs).
+        # Read: src/link/frames/kinds.rs where it is laid out, and the
+        # files named here. Not read: the tests.
+        "frame Arrangement"
         "share Shares"
         "share Holds"
         "share Want"

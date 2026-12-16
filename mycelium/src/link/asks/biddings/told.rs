@@ -10,6 +10,10 @@
 //! no more is told to nobody, since each node lets its own lapse by
 //! its own clock. A link the other machine dialled runs apart from
 //! the node and is woken by nothing, so it tells none.
+//!
+//! An arrangement its node keeps is told the same way and after the
+//! biddings ([`Asks::arrangements_told`]), to an end whose hello says
+//! it takes one: each made at this machine, an ended one as any.
 
 use super::ForNode;
 use crate::facts::Here;
@@ -42,6 +46,9 @@ pub(in crate::link) struct Woke {
     /// Every bidding the node keeps that stands, as it last handed
     /// them: none until it hands any.
     told: Option<Arc<Vec<Value>>>,
+    /// Every arrangement made at the node that it keeps, as it last
+    /// handed them: none until it hands any.
+    arranged: Option<Arc<Vec<Value>>>,
 }
 
 impl Woke {
@@ -77,6 +84,11 @@ pub(super) struct Telling {
     moves: u64,
     /// What this end told last: every bidding that stood then.
     told: Option<Arc<Vec<Value>>>,
+    /// Whether the other end's hello says it takes an arrangement
+    /// (`arrangements`).
+    takes_arranged: bool,
+    /// The arrangements this end told last: every one kept then.
+    arranged: Option<Arc<Vec<Value>>>,
 }
 
 impl Telling {
@@ -92,6 +104,8 @@ impl Telling {
             made: releases && !other.releases,
             moves: 0,
             told: None,
+            takes_arranged: other.arrangements,
+            arranged: None,
         }
     }
 
@@ -117,17 +131,37 @@ impl Telling {
         if !(self.takes && (shows || self.made)) {
             return Vec::new();
         }
-        let last = self.told.replace(Arc::clone(standing));
-        let Some(last) = last else {
-            return standing.to_vec();
+        untold(&mut self.told, standing)
+    }
+
+    /// The arrangements of `kept`, what the node handed last, that
+    /// this end is yet to tell the other, as [`Self::owed`] has a
+    /// bidding: none where the other end's hello says it takes none.
+    fn owed_arranged(&mut self, shows: bool, kept: Option<&Arc<Vec<Value>>>) -> Vec<Value> {
+        let Some(kept) = kept else {
+            return Vec::new();
         };
-        if Arc::ptr_eq(&last, standing) {
+        if !(self.takes_arranged && (shows || self.made)) {
             return Vec::new();
         }
-        let told: HashSet<String> = last.iter().map(Value::to_string).collect();
-        let untold = |bidding: &&Value| !told.contains(&bidding.to_string());
-        standing.iter().filter(untold).cloned().collect()
+        untold(&mut self.arranged, kept)
     }
+}
+
+/// Each of `standing` that `told`, what an end told last, doesn't
+/// hold as it stands now: all of them where it told none yet. What
+/// stands is then held as told.
+fn untold(told: &mut Option<Arc<Vec<Value>>>, standing: &Arc<Vec<Value>>) -> Vec<Value> {
+    let last = told.replace(Arc::clone(standing));
+    let Some(last) = last else {
+        return standing.to_vec();
+    };
+    if Arc::ptr_eq(&last, standing) {
+        return Vec::new();
+    }
+    let told: HashSet<String> = last.iter().map(Value::to_string).collect();
+    let untold = |one: &&Value| !told.contains(&one.to_string());
+    standing.iter().filter(untold).cloned().collect()
 }
 
 impl Asks {
@@ -141,16 +175,20 @@ impl Asks {
             .send_modify(|woke| woke.told = Some(standing));
     }
 
-    /// A stand-in until the change that follows hands each link the
-    /// arrangements its node keeps.
-    pub fn arrangements_told(&self, _kept: Arc<Vec<Value>>) {
-        todo!("the change that follows tells a link's other end each arrangement")
-    }
-
     /// What the node last handed its links to tell.
     #[cfg(test)]
     pub(crate) fn biddings_handed(&self) -> Option<Arc<Vec<Value>>> {
         self.moves_said().borrow().told.clone()
+    }
+
+    /// Hands each link the node keeps in its own process every
+    /// arrangement made at its node that the node keeps, `kept`,
+    /// ended ones among them, so each tells the other end those it
+    /// hasn't: the node says it as it starts and each time those
+    /// change. A link the other machine dialled hears nothing of it.
+    pub fn arrangements_told(&self, kept: Arc<Vec<Value>>) {
+        self.moves_said()
+            .send_modify(|woke| woke.arranged = Some(kept));
     }
 }
 
@@ -160,12 +198,19 @@ impl ForNode {
     fn owed(&mut self, shows: bool, woke: &Woke) -> Vec<Value> {
         self.telling.owed(shows, woke.told.as_ref())
     }
+
+    /// The arrangements this end is yet to tell, as
+    /// [`Telling::owed_arranged`] has it.
+    fn owed_arranged(&mut self, shows: bool, woke: &Woke) -> Vec<Value> {
+        self.telling.owed_arranged(shows, woke.arranged.as_ref())
+    }
 }
 
 impl<S: Store> End<S> {
     /// Acts on what the node woke this end with: tells the other end
     /// each bidding its node keeps that it hasn't told
-    /// ([`Telling::owed`]), then, where the node said a move since
+    /// ([`Telling::owed`]), then each arrangement
+    /// ([`Telling::owed_arranged`]), then, where the node said a move since
     /// this end last looked, says its machine again
     /// ([`Self::say_moved`]). A bidding is sent at once, ahead of
     /// the shares that wait: it reads nothing a share brings.
@@ -176,6 +221,9 @@ impl<S: Store> End<S> {
     ) -> io::Result<()> {
         for bidding in self.handed_on.owed(self.shows, &woke) {
             send(writing, &Frame::Bidding { bidding }).await?;
+        }
+        for arrangement in self.handed_on.owed_arranged(self.shows, &woke) {
+            send(writing, &Frame::Arrangement { arrangement }).await?;
         }
         if self.handed_on.telling.moved(&woke) {
             self.say_moved(woke.here, writing).await?;

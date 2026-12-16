@@ -25,6 +25,10 @@ const PATH_MOST: usize = 300;
 /// kept as said, known here or not.
 const WORD_MOST: usize = 64;
 
+/// The most letters of the machine a link brought one from: a
+/// machine's name is a file's wherever the mesh keeps one by it.
+pub const FROM_MOST: usize = 255;
+
 /// A person's arrangement with one author for one repository of a
 /// host. It bears no session and no request: what is asked of the
 /// person there later is held against it by whatever answers for them.
@@ -68,9 +72,11 @@ pub struct Arrangement {
     pub surface: String,
     /// When they made it: since when it stands, or when it ended.
     pub at: Timestamp,
-    /// The machine that told it, where a link brought it. A stand-in
-    /// until the change that follows reads and writes it.
-    #[serde(skip)]
+    /// The machine whose link brought it to the node that keeps it,
+    /// which that node writes itself; none on one made at the node
+    /// that keeps it, which is all a node tells another.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[serde(deserialize_with = "from")]
     pub from: Option<String>,
 }
 
@@ -192,6 +198,24 @@ fn by<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
 /// The surface it was made at, where it is 1 to [`WORD_MOST`] letters.
 fn surface<'de, D: Deserializer<'de>>(said: D) -> Result<String, D::Error> {
     within(String::deserialize(said)?, WORD_MOST, "surface")
+}
+
+/// The machine a link brought it from, where it is one's name
+/// ([`names_a_machine`]). One that says none in so many words, or
+/// another thing than a name, is no arrangement.
+fn from<'de, D: Deserializer<'de>>(said: D) -> Result<Option<String>, D::Error> {
+    let from = String::deserialize(said)?;
+    if !names_a_machine(&from) {
+        return Err(de::Error::custom("`from` names no machine"));
+    }
+    Ok(Some(from))
+}
+
+/// Whether `from` is a machine's name: 1 to [`FROM_MOST`] letters,
+/// each one a file's name on the mesh holds.
+#[must_use]
+pub fn names_a_machine(from: &str) -> bool {
+    from.len() <= FROM_MOST && crate::store::folders::safe(from).is_ok()
 }
 
 /// The paths, where they are [`PATHS_MOST`] at the most and each is a

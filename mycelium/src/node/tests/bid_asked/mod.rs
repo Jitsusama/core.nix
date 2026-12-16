@@ -339,7 +339,7 @@ async fn a_bid_and_an_arranging_at_the_socket_are_each_answered_by_what_keeps_it
         "an arranging is refused in an arrangement's words: {why}"
     );
     let heard = bidden("osprey", json!("post"));
-    let (surface, end) = ("answered by `of_a_surface`", "answered by `bidden_asked`");
+    let (surface, end) = ("answered by `of_a_surface`", "answered by `of_a_link`");
     for (plain, by) in [(show, surface), (arranged, surface), (heard, end)] {
         assert_eq!(
             skiff.answer(plain),

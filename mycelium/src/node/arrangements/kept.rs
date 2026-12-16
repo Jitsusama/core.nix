@@ -14,6 +14,15 @@
 //! stands, so what the node answers as kept is what its next start
 //! reads: an ending held in memory alone would be lost with the node,
 //! and the posts it ended would go again.
+//!
+//! One a link brought is kept only where it takes the place of the
+//! one held, so two nodes that tell each other what they hold never
+//! tell it twice; and never where it says it was made more than 300
+//! seconds past this node's clock, since it would outlast every one
+//! made after it on a machine whose clock is right. It is kept with
+//! the machine that told it, in the file as in memory, and is handed
+//! to no link: a node tells the machines it reaches only what was
+//! made at it, an ended one as any ([`Arrangements::telling`]).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,8 +41,9 @@ use crate::record::arrangement::{Arrangement, Key, State};
 pub const KIND: &str = "arrangement";
 
 /// The fields of an arrangement that change while it is kept: all it
-/// says but its person, since its names are kept as last said.
-pub const LIVE: [&str; 9] = [
+/// says but its person, since its names are kept as last said, and
+/// the machine a link brought it from.
+pub const LIVE: [&str; 10] = [
     "host",
     "author",
     "repository",
@@ -43,11 +53,54 @@ pub const LIVE: [&str; 9] = [
     "by",
     "surface",
     "at",
+    "from",
 ];
 
 /// The most arrangements kept, standing and ended together, where the
 /// file listed no more as the node started.
 pub const MOST: usize = 1024;
+
+/// How far past this node's clock an arrangement a link brought may
+/// say it was made: what two machines' clocks may differ by and no
+/// more.
+pub const AHEAD: SignedDuration = SignedDuration::from_secs(300);
+
+/// Why an arrangement isn't kept, in the words the refusal of one a
+/// link brought ends with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Unkept {
+    /// It says it was made more than [`AHEAD`] past this node's clock.
+    Ahead,
+    /// As many as the node keeps are kept, the number said, and none
+    /// of the others is ended.
+    Crowded(usize),
+    /// The file can't take it, for the reason said.
+    Unwritten(String),
+}
+
+impl std::fmt::Display for Unkept {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Ahead => write!(
+                f,
+                "it says it was made more than {} seconds past this node's clock; set the \
+                 clock of the machine it was made at, or this one's, and it is kept when told \
+                 again",
+                AHEAD.as_secs()
+            ),
+            Self::Crowded(most) => write!(
+                f,
+                "{most} are kept and none of them is ended; end one this node keeps, and it \
+                 is kept when told again"
+            ),
+            Self::Unwritten(why) => f.write_str(why),
+        }
+    }
+}
+
+/// What is handed every arrangement made here that the node keeps,
+/// as a file lays each out.
+type Tell = Box<dyn Fn(Arc<Vec<Value>>) + Send + Sync>;
 
 /// How a refusal names the file a node keeps its arrangements in.
 const OWN_FILE: &str = "this node's file of arrangements";
@@ -69,45 +122,13 @@ pub struct Arrangements {
     held: Mutex<BTreeMap<Key, Arrangement>>,
     /// Told each time what is kept changes.
     said: watch::Sender<u64>,
-}
-
-/// Why an arrangement a link brought isn't kept. A stand-in until
-/// the change that follows says each in words.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Unkept {
-    /// It says it was made too far past this node's clock.
-    Ahead,
-    /// As many as the node keeps are kept, and none is ended.
-    Crowded(usize),
-    /// The file can't take it, for the reason said.
-    Unwritten(String),
-}
-
-impl std::fmt::Display for Unkept {
-    fn fmt(&self, _: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        todo!("the change that follows says why one a link brought isn't kept")
-    }
+    /// What tells the node's links, handed every arrangement made
+    /// here that is kept each time those change: none where the node
+    /// keeps no link.
+    tell: Option<Tell>,
 }
 
 impl Arrangements {
-    /// A stand-in until the change that follows hands `tell` what
-    /// was made here.
-    #[must_use]
-    pub fn telling(self, _tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static) -> Self {
-        todo!("the change that follows hands a node's links what was made at it")
-    }
-
-    /// A stand-in until the change that follows keeps one a link
-    /// brought.
-    pub fn arranged(
-        &self,
-        _one: Arrangement,
-        _from: &str,
-        _now: Timestamp,
-    ) -> Result<Arrangement, Unkept> {
-        todo!("the change that follows keeps an arrangement a link brought")
-    }
-
     /// What `realm`'s own file beside `file` says was arranged, as
     /// [`Arrangements::at`] reads it: one realm's node never reads
     /// another's.
@@ -128,7 +149,21 @@ impl Arrangements {
             keeps,
             held: Mutex::new(held),
             said: watch::Sender::new(0),
+            tell: None,
         }
+    }
+
+    /// These arrangements with `tell` handed every one made here that
+    /// is kept, ended ones among them, at once and again each time
+    /// those change, in the order kept: how the node's links learn
+    /// what to tell the machines they reach. One a link brought is
+    /// handed to nobody, and keeping one hands on nothing unless it
+    /// takes the place of one made here.
+    #[must_use]
+    pub fn telling(mut self, tell: impl Fn(Arc<Vec<Value>>) + Send + Sync + 'static) -> Self {
+        tell(made_here(&self.lock()));
+        self.tell = Some(Box::new(tell));
+        self
     }
 
     /// A watch told each time an arrangement is kept or one goes.
@@ -154,29 +189,78 @@ impl Arrangements {
         mut made: Arrangement,
         now: Timestamp,
     ) -> Result<Arrangement, String> {
-        if !self.keeps {
-            return Err(
-                "this node couldn't read its file of arrangements when it started and has left \
-                 it as it is; its log says why, and it keeps an arrangement once the file is \
-                 put right and it starts again"
-                    .to_owned(),
-            );
-        }
-        let key = made.key();
-        let mut held = self.lock();
+        self.writes()?;
+        let held = self.lock();
         let past = held
-            .get(&key)
+            .get(&made.key())
             .and_then(|held| held.at.checked_add(SignedDuration::from_millis(1)).ok());
         made.at = past.map_or(now, |past| past.max(now));
+        made.from = None;
+        self.keep(held, made).map_err(|why| match why {
+            Unkept::Crowded(most) => format!(
+                "{most} are kept and none of them is ended; end one this node keeps, then ask \
+                 again"
+            ),
+            why => why.to_string(),
+        })
+    }
+
+    /// Takes `one`, which a link brought from the machine `from`, at
+    /// `now`, and answers the one then held by its key: `one` where
+    /// it takes the place of the one held, written to the file with
+    /// `from` before this answers, whatever machine it says itself;
+    /// and else the one held, which stays, no watch told.
+    ///
+    /// Refused, saying why, where it says it was made more than
+    /// [`AHEAD`] past `now`, where as many as the node keeps are kept
+    /// and none of the others is ended, and where the file can't take
+    /// it. What stood then stands, and no watch is told.
+    pub fn arranged(
+        &self,
+        mut one: Arrangement,
+        from: &str,
+        now: Timestamp,
+    ) -> Result<Arrangement, Unkept> {
+        if one.at.duration_since(now) > AHEAD {
+            return Err(Unkept::Ahead);
+        }
+        self.writes().map_err(Unkept::Unwritten)?;
+        let held = self.lock();
+        if let Some(stays) = held.get(&one.key()).filter(|held| !one.replaces(held)) {
+            return Ok(stays.clone());
+        }
+        one.from = Some(from.to_owned());
+        self.keep(held, one)
+    }
+
+    /// Refuses where the file may not be written.
+    fn writes(&self) -> Result<(), String> {
+        if self.keeps {
+            return Ok(());
+        }
+        Err(
+            "this node couldn't read its file of arrangements when it started and has left \
+             it as it is; its log says why, and it keeps an arrangement once the file is \
+             put right and it starts again"
+                .to_owned(),
+        )
+    }
+
+    /// Holds `one` in place of the one `held` has by its key, written
+    /// to the file first, and tells the watch; and where what was
+    /// made here changed by it, hands that to what tells the links.
+    fn keep(
+        &self,
+        mut held: MutexGuard<'_, BTreeMap<Key, Arrangement>>,
+        one: Arrangement,
+    ) -> Result<Arrangement, Unkept> {
+        let key = one.key();
         let mut next = held.clone();
-        next.insert(key.clone(), made.clone());
+        next.insert(key.clone(), one.clone());
         let most = MOST.max(held.len());
         while next.len() > most {
             let Some(ended) = ended_longest_ago(&next, &key) else {
-                return Err(format!(
-                    "{most} are kept and none of them is ended; end one this node keeps, then \
-                     ask again"
-                ));
+                return Err(Unkept::Crowded(most));
             };
             next.remove(&ended);
         }
@@ -187,15 +271,20 @@ impl Arrangements {
                  there stands",
                 self.file.display()
             );
-            return Err(format!(
+            return Err(Unkept::Unwritten(format!(
                 "{OWN_FILE} couldn't be written ({error}), so what it held stands; ask again \
                  once it can be"
-            ));
+            )));
         }
+        let moved = !here(&held).eq(here(&next));
         *held = next;
+        if moved && let Some(tell) = &self.tell {
+            // Handed under the lock, as a bidding is: the latest handed is the latest kept.
+            tell(made_here(&held));
+        }
         drop(held);
         self.said.send_modify(|said| *said += 1);
-        Ok(made)
+        Ok(one)
     }
 
     /// Each arrangement kept, ended ones among them, as the daemon
@@ -227,6 +316,19 @@ impl Arrangements {
         // the arrangement that panicked, so carrying on with it is sound.
         self.held.lock().unwrap_or_else(PoisonError::into_inner)
     }
+}
+
+/// Each arrangement of `held` made at this node, in the order of its
+/// key: none a link brought.
+fn here(held: &BTreeMap<Key, Arrangement>) -> impl Iterator<Item = &Arrangement> {
+    held.values().filter(|one| one.from.is_none())
+}
+
+/// Each arrangement of `held` made at this node, ended ones among
+/// them, as the file lays one out, in the order of its key.
+fn made_here(held: &BTreeMap<Key, Arrangement>) -> Arc<Vec<Value>> {
+    let made = here(held).filter_map(|one| serde_json::to_value(one).ok());
+    Arc::new(made.collect())
 }
 
 /// The key of the arrangement in `kept` that ended longest ago, the

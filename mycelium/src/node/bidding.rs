@@ -36,8 +36,9 @@ const NONE_KEPT: &str = "no bidding is kept";
 /// never reach.
 pub(super) const ANSWERED_BY: &str = "answered by `of_a_surface`";
 
-/// What answers a bidding a link heard, which they never reach either.
-pub(super) const HEARD_ANSWERED_BY: &str = "answered by `bidden_asked`";
+/// What answers a bidding and an arrangement a link heard, which
+/// they never reach either.
+pub(super) const HEARD_ANSWERED_BY: &str = "answered by `of_a_link`";
 
 /// The word a node names its person by: its realm has the one.
 const PERSON: &str = "person";
