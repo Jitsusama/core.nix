@@ -867,7 +867,7 @@ impl Ear {
         path: &Path,
         at: Instant,
         now_ms: u64,
-    ) -> Result<Said, Unheard> {
+    ) -> Result<Word, Unheard> {
         let parts = Signed::of(text).map_err(Unheard::Refused)?;
         let key = self.key(path, at).map_err(Unheard::Unkeyed)?;
         let mut stamps = self.stamps.lock().unwrap_or_else(PoisonError::into_inner);
