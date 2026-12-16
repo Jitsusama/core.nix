@@ -536,17 +536,27 @@ him all through her answer. It now sits turned three quarters her way (`puppySet
 and no drawing of its visit has it square on to him.
 
 Joel, 2026-12-15 19:39Z: "i want more attention on the dog". By her each pose of it was one
-drawing held and then swapped for the next: it stood, held one bow most of a second, was
-sat a frame later and sat frozen a second more, then faced the other way mid-trot. Now it's
-brought from each into the next, as he asked of everything on 14 Dec ("things don't ever
-just pop into view, I want them to be brought in"): it goes down into the bow through two
-drawings and wags in it, comes up through a stand to sit, looks up after her as she hops,
-wags where it sits as she flicks an ear, then gets up, turns about in a drawing of its own
-shown each way, and trots off. By her no drawing of it shows a third of a second, and none
-under two frames.
+drawing held and then swapped for the next. Now it's brought from each into the next, as he
+asked of everything on 14 Dec ("things don't ever just pop into view, I want them to be
+brought in"): down into the bow through two drawings, wagging in it, up through a stand to
+sit, looking up after her as she hops, then up, turned about in a drawing of its own shown
+each way, and off. By her no drawing of it shows a third of a second, and none under two
+frames.
 
-- Held by `margin-cat-puppy.qml`: "from just behind its column's edge, drawn only within it,
-  facing the cat"
+Joel, 2026-12-16 06:19Z: "i see things like balls and butterflies disappearing at a window
+edge instead of a screen edge". At play it never comes out of open desktop at her top's
+end, nor goes into it: it comes by the screen's edge, bounding a short gap to her top, or
+drops in from over the screen's top and springs back up (README, The Puppy's Visit at
+Play).
+
+- Held by `margin-cat-puppy.qml`: "from just behind the screen's edge where her top ends
+  there, facing the cat"
+- Held by `margin-cat-puppy.qml`: "by an end out in the screen it drops in from wholly over
+  the screen's top"
+- Held by `margin-cat-puppy.qml`: "and it goes where it came by a gather and a spring up
+  over the screen's top"
+- Held by `margin-cat-puppy.qml`: "an end within its length and a half of the screen's edge
+  it bounds to from past it"
 - Held by `margin-cat-puppy.qml`: "it goes down into its bow as the cat eyes it and wags
   there, as long as she thinks"
 - Held by `margin-cat-puppy.qml`: "the cat answers with a hop where it sits; it gets up, sits
@@ -863,32 +873,17 @@ The stretch he saw was still the one drawing snapped to; the bow she goes into (
 She Goes Into and Comes Out Of) reached his laptop after he said this.
 
 Of the changes between her drawings, the one that jumped most was between her sit, where
-she faces him, and anything in profile, her stand and her crouch: her whole head, her
-trunk and her tail were somewhere else from one frame to the next. A drawing stands
-between them now (`halfTurned`): she's still sat, her head half round and between the
-two sizes, her chest up off her haunch, her tail half lifted. Any stand or crouch that
-follows her sit or one of her sat poses is drawn so for its first four frames, and any
-that her sit follows for its last four, wherever she walks, climbs, hops or pounces.
-Where she sets off walking or running straight from a sat pose, as after her butterfly
-or up to her yarn, or stops into one, with no stand between, it's that sat pose's own
-last four frames, or first. It changes only what's drawn, never where she is or how
-long the hold is, and a hold too short to show its own drawing besides keeps its own.
-Into a stretch and out of it, where each drawing is held an eighth of a second, it's
-held as long as the rest.
+she faces him, and anything in profile, her stand and her crouch. A drawing stands
+between them now (`halfTurned`), for the first four frames of a stand or crouch after a
+sat pose and the last four of one before it. It changes only what's drawn, never where
+she is or how long the hold is.
 
 On 15 Dec, asking how to see her animations, he said: "i want to make sure all motions
 are smooth and look right." Played one after another from her own scripts, the change
-that still jumped was her turning about. Sat, she's drawn turned the way she last went,
-her tail to that side of her; turned the other way her tail is on the other side and
-she's six columns over in her square. So wherever she turned about, to play the other
-way, to walk back from a play or to follow his keys back, her tail jumped across her
-and she jumped over with it. A drawing stands in that turn now (`turnedAbout`): she
-faces him in the middle of her square, her tail swung behind her. A route's first hold,
-where she sat turned the other way before it, opens on it, ahead of its half turn where
-it has one: four frames, or two where the hold is too short for four and its half turn
-both. A sat hold closes on it where the beat after faces the other way. And a play now
-begins turned the way she sat, where it began turned left whichever way she sat, so she
-turns about only where the play is the other way.
+that still jumped was her turning about: her tail jumped across her and she jumped six
+columns over with it. A drawing stands in that turn now (`turnedAbout`), and a play
+begins turned the way she sat, so she turns about only where the play is the other way
+(`README.md`, The Drawings Between Her Poses, says both in full).
 
 On her feet she still jumped: turned back mid-stride, or landed from a leap and walking
 back the way she came, she was mirrored in the one frame, her head leaping from one end

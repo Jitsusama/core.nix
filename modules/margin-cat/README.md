@@ -181,6 +181,38 @@ with its fore legs out and its rump high, and sits square to him as she
 answers. Her yarn is drawn at her size too, a third bigger than it was.
 Whether the trot looks right now, his eye says on his own screen.
 
+By her each pose of it was once one drawing held and then swapped for
+the next (Joel, 2026-12-15 19:39Z: "i want more attention on the dog"):
+it stood, held one bow most of a second, was sat a frame later and sat
+frozen a second more, then faced the other way mid-trot. The guide says
+how it's brought from each into the next now.
+
+Until 2026-12-16 it came out from behind the end of her room and went
+back behind it, which on a top that ends out in the screen was a puppy
+cut off in open desktop (Joel, 06:19Z: "i see things like balls and
+butterflies disappearing at a window edge instead of a screen edge").
+`MarginCatPuppy.comes` now picks its way by where her room ends:
+
+- at the screen's edge, it trots in from just past that edge, as before;
+- at her top's own end, within its length and a half of the screen's
+  edge, as his full-width columns' are with their 32-pixel gap, it comes
+  from past the screen's edge and bounds the gap in one drawing
+  (`puppyBounding`), a quarter of its height over the ground at the most;
+- anywhere else (a window out in the screen, or room cut short by what
+  she keeps off), it drops in beside the end from wholly over the
+  screen's top, as her yarn does: its legs out, then down for the ground,
+  squashed as it lands, one swing of its tail, and off in a whole stride.
+
+It leaves the way it came, by the bound or by a gather and a spring back
+up over the top. A fall of its own height takes 150 ms and none takes
+over 600, so the drop adds 0.78 s to its coming at the most and 0.69 s to
+its going; on his laptop, her top 32 pixels under the screen's, a third
+of a second and a quarter. It never moves along as it falls, and the
+room it's drawn within reaches the screen's edge only where it comes by
+that edge. The mail round's puppy still comes from behind his room's
+end; that's the ledge's to mend, with the same drawings and their bagged
+twins.
+
 ## Her Yarn
 
 Her yarn rolled in from behind her window's edge on a thread held there,
@@ -218,9 +250,36 @@ rolls off the screen's edge and its thread runs off after it along the
 top. What she keeps off (the letters, the corner's things) limits only
 where the ball comes to lie; sent off, it rolls over them. Known wrong:
 it falls through a window lower down that it meets on its way, and one
-floating over the side it falls down; the puppy still goes behind his
-room's edge, since he walks and a walk past a window's end has no
-ground.
+floating over the side it falls down; the puppy on his mail round still
+goes behind his room's edge, where at play he bounds or drops in (The
+Puppy's Visit at Play).
+
+## The Drawings Between Her Poses
+
+Between her sit, where she faces him, and anything in profile, her whole
+head, her trunk and her tail were somewhere else from one frame to the
+next. In `halfTurned` she's still sat, her head half round and between
+the two sizes, her chest up off her haunch, her tail half lifted. Any
+stand or crouch that follows her sit or one of her sat poses is drawn so
+for its first four frames, and any that her sit follows for its last
+four, wherever she walks, climbs, hops or pounces. Where she sets off
+walking or running straight from a sat pose, as after her butterfly or up
+to her yarn, or stops into one, with no stand between, it's that sat
+pose's own last four frames, or first. A hold too short to show its own
+drawing besides keeps its own. Into a stretch and out of it, where each
+drawing is held an eighth of a second, it's held as long as the rest.
+
+Sat, she's drawn turned the way she last went, her tail to that side of
+her; turned the other way her tail is on the other side and she's six
+columns over in her square. So wherever she turned about, to play the
+other way, to walk back from a play or to follow his keys back, her tail
+jumped across her and she jumped over with it. In `turnedAbout` she
+faces him in the middle of her square, her tail swung behind her. A
+route's first hold, where she sat turned the other way before it, opens
+on it, ahead of its half turn where it has one: four frames, or two where
+the hold is too short for four and its half turn both. A sat hold closes
+on it where the beat after faces the other way. A play began turned left
+whichever way she sat; it begins turned the way she sat now.
 
 ## The Side of a Window Past the Screen's Edge
 
