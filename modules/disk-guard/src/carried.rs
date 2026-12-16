@@ -12,8 +12,11 @@ use std::time::UNIX_EPOCH;
 /// quest where no session ran: the mark the node leaves as it takes a
 /// session to a machine, and the done file the session writes as it
 /// hands over, before it ends. They are `GOING` and `DONE` of
-/// `mycelium/src/carry/through.rs`, held to them by the check
-/// `disk-guard-reads-the-marks-a-carry-writes`, which reads this line.
+/// `mycelium/src/carry/through.rs`, and the session's own `DONE` of
+/// `harness/lib/internal/carry/handover.ts`, held to them by the
+/// check `disk-guard-reads-the-marks-a-carry-writes`, which reads
+/// this line. An ending renamed stays here beside the new one for as
+/// long as marks of it may stand on a disk.
 const MARKS: [&str; 2] = [".going", ".done.json"];
 
 /// The most a record of a machine's name holds, in bytes: the longest

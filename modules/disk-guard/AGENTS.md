@@ -504,7 +504,13 @@ or launchd, and [`home.nix`][2] the account's.
   `src/carried.rs` holds the reading, and repeats the two endings
   mycelium's carry gives its marks and how its writers name a
   machine's folder; the check `disk-guard-reads-the-marks-a-carry-writes`
-  reads both sides' sources and fails when either changes alone.
+  holds certain lines of both sides to each other: the endings as
+  mycelium's carry and a session give them, the handover folder's
+  name, and the lines by which each side takes a machine's name to
+  its first label. It reads text and runs nothing, so a writer that
+  keeps those lines and files its marks another way passes it. An
+  ending renamed is read beside the old one for as long as marks of
+  the old may stand, which the check allows.
   Known and left: nothing takes a mark away when its session comes
   home or ends elsewhere,
   so a quest once carried is held until its mark goes, and one is
