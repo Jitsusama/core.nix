@@ -1,42 +1,121 @@
-//! Reads whether the machine runs on its battery, for the brake, which
-//! holds builds and jobs down while it does (`src/brake.rs`).
+//! Follows whether the machine runs on its battery, for the hold on
+//! agents' work while it does (`src/battery.rs`).
 //!
-//! On 15 December the laptop ran 34 minutes off its dock at 34 W with a
-//! terminal and a browser in use: nine tenths of what it drew wasn't
-//! Joel's, and 87% of one processor of it sat in jobs.slice.
+//! A machine runs on its battery when it has one of its own, nothing
+//! else supplies it and no battery of its own says it is charging or
+//! full, which is the node's own fact (mycelium/src/facts.rs) with the
+//! battery's word added: a laptop whose charger the kernel doesn't list
+//! is then never read as on battery while plugged in. A peripheral's
+//! battery, a mouse's, says `Device` for its scope and is none of the
+//! machine's. Any supply that isn't a battery and whose `online` reads
+//! other than nought supplies it, a programmable USB-C charger's 2 as a
+//! fixed one's 1, and one supply saying so is enough, so a port left
+//! saying it lifts the hold rather than lays it: the hold is for a
+//! battery seen draining, never for one guessed at. A supply whose kind
+//! can't be read is taken for neither, and a folder that can't be
+//! listed is no reading at all, which is said once.
 //!
-//! A machine runs on its battery when it has one of its own and nothing
-//! else supplies it, as the node's own fact says it
-//! (mycelium/src/facts.rs). A peripheral's battery, a mouse's, is none
-//! of the machine's, and a machine with no battery never runs on one,
-//! so a desk machine and a cloud one are never braked for it. A supply
-//! that can't be read supplies nothing and is no battery, so a folder
-//! that can't be listed reads as mains: the brake is for a battery seen
-//! draining, never for one guessed at.
+//! It is read on a thread of its own, twice a minute, since a laptop's
+//! charger and battery are asked of its embedded controller and each
+//! read blocks until that answers (the node reads them once a minute
+//! for the same reason), and the sorter's loop sorts work and brakes for
+//! calls and must never wait on it. A machine that lists its supplies
+//! and has no battery of its own, a desk machine or a cloud one, is read
+//! once and never again.
 
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::thread;
+use std::time::Duration;
 
 /// Where the kernel lists the machine's power supplies.
 pub const SUPPLIES: &str = "/sys/class/power_supply";
 
-/// How many looks pass between reads: a dock leaving is acted on within
-/// ten looks, and nine looks in ten read nothing.
-pub const EVERY: u32 = 10;
+/// How long passes between reads, so a charger leaving is acted on
+/// within half a minute.
+const EVERY: Duration = Duration::from_secs(30);
 
-/// Whether the machine whose supplies are listed under `supplies` runs
-/// on its battery now.
-pub fn on_battery(supplies: &Path) -> bool {
-    let Ok(listed) = fs::read_dir(supplies) else {
-        return false;
-    };
-    let (mut battery, mut plugged) = (false, false);
+/// What a machine's supplies say of it.
+#[derive(Debug, PartialEq, Eq, Clone, Copy)]
+pub enum Supplied {
+    /// It has no battery of its own.
+    NoBattery,
+    /// It has one, and something else supplies it or the battery fills.
+    Charger,
+    /// It runs on its battery.
+    Battery,
+}
+
+/// Whether the machine runs on its battery, from what the thread read
+/// last.
+pub struct Power {
+    on_battery: Arc<AtomicBool>,
+}
+
+impl Power {
+    /// Starts following the supplies listed under `supplies`.
+    pub fn follow(supplies: &Path) -> Power {
+        let on_battery = Arc::new(AtomicBool::new(false));
+        let read = Arc::clone(&on_battery);
+        let supplies = supplies.to_path_buf();
+        let followed = thread::Builder::new()
+            .name("power".into())
+            .spawn(move || follow(&supplies, &read));
+        if let Err(error) = followed {
+            eprintln!(
+                "jobs-sorter: the battery can't be followed, so agents' work isn't held on it: \
+                 {error}"
+            );
+        }
+        Power { on_battery }
+    }
+
+    /// Whether the machine ran on its battery when last read.
+    pub fn on_battery(&self) -> bool {
+        self.on_battery.load(Ordering::Relaxed)
+    }
+}
+
+/// Reads the supplies under `supplies` into `on_battery` every
+/// [`EVERY`], until they say the machine has no battery of its own.
+fn follow(supplies: &Path, on_battery: &AtomicBool) {
+    let mut unread = false;
+    loop {
+        match supplied(supplies) {
+            Some(Supplied::NoBattery) => return,
+            Some(supplied) => {
+                on_battery.store(supplied == Supplied::Battery, Ordering::Relaxed);
+                unread = false;
+            }
+            None => {
+                on_battery.store(false, Ordering::Relaxed);
+                if !unread {
+                    eprintln!(
+                        "Can't list {}, so agents' work isn't held while the machine runs on \
+                         its battery.",
+                        supplies.display()
+                    );
+                }
+                unread = true;
+            }
+        }
+        thread::sleep(EVERY);
+    }
+}
+
+/// What the supplies listed under `supplies` say of the machine now, or
+/// none when they can't be listed.
+pub fn supplied(supplies: &Path) -> Option<Supplied> {
+    let listed = fs::read_dir(supplies).ok()?;
+    let (mut battery, mut fed) = (false, false);
     for supply in listed.filter_map(Result::ok) {
         let read = |file: &str| {
-            // A file a supply doesn't have, as a charger has no `scope`
-            // and a battery no `online`, says nothing of it, and so does
-            // one that can't be read: no kind is no battery, and no
-            // `online` supplies nothing.
+            // A file a supply doesn't have, as a charger has no `status`
+            // and many a battery no `scope`, says nothing of it, and so
+            // does one that can't be read: no kind is neither a battery
+            // nor a charger, and no `online` supplies nothing.
             fs::read_to_string(supply.path().join(file))
                 .map(|said| said.trim().to_owned())
                 .unwrap_or_default()
@@ -45,12 +124,22 @@ pub fn on_battery(supplies: &Path) -> bool {
             continue;
         }
         match read("type").as_str() {
-            "Battery" => battery = true,
             "" => {}
-            _ => plugged |= read("online") == "1",
+            "Battery" => {
+                battery = true;
+                fed |= matches!(
+                    read("status").as_str(),
+                    "Charging" | "Full" | "Not charging"
+                );
+            }
+            _ => fed |= !matches!(read("online").as_str(), "" | "0"),
         }
     }
-    battery && !plugged
+    Some(match (battery, fed) {
+        (false, _) => Supplied::NoBattery,
+        (true, true) => Supplied::Charger,
+        (true, false) => Supplied::Battery,
+    })
 }
 
 #[cfg(test)]
@@ -66,6 +155,7 @@ mod tests {
         fn of(case: &str, supplies: &[(&str, &[(&str, &str)])]) -> Supplies {
             let folder =
                 std::env::temp_dir().join(format!("sorter-power-{case}-{}", std::process::id()));
+            fs::create_dir_all(&folder).unwrap();
             for (name, files) in supplies {
                 let supply = folder.join(name);
                 fs::create_dir_all(&supply).unwrap();
@@ -73,8 +163,11 @@ mod tests {
                     fs::write(supply.join(file), format!("{said}\n")).unwrap();
                 }
             }
-            fs::create_dir_all(&folder).unwrap();
             Supplies(folder)
+        }
+
+        fn says(&self) -> Option<Supplied> {
+            supplied(&self.0)
         }
     }
 
@@ -84,77 +177,108 @@ mod tests {
         }
     }
 
-    const BATTERY: (&str, &[(&str, &str)]) = ("BAT0", &[("type", "Battery"), ("capacity", "58")]);
+    const DRAINING: (&str, &[(&str, &str)]) =
+        ("BAT0", &[("type", "Battery"), ("status", "Discharging")]);
+    const UNPLUGGED: (&str, &[(&str, &str)]) = ("AC", &[("type", "Mains"), ("online", "0")]);
 
     #[test]
     fn a_laptop_off_its_charger_runs_on_its_battery() {
-        let off = Supplies::of(
-            "off",
-            &[BATTERY, ("AC", &[("type", "Mains"), ("online", "0")])],
+        let off = Supplies::of("off", &[DRAINING, UNPLUGGED]);
+        assert_eq!(
+            off.says(),
+            Some(Supplied::Battery),
+            "a battery draining with its charger offline wasn't the supply"
         );
-        assert!(
-            on_battery(&off.0),
-            "a battery with its charger offline wasn't read as the supply"
-        );
-        let alone = Supplies::of("alone", &[BATTERY]);
-        assert!(
-            on_battery(&alone.0),
-            "a battery with no other supply listed wasn't read as the supply"
+        let unsaid = Supplies::of("unsaid", &[("BAT0", &[("type", "Battery")]), UNPLUGGED]);
+        assert_eq!(
+            unsaid.says(),
+            Some(Supplied::Battery),
+            "a battery of no status with its charger offline wasn't the supply"
         );
     }
 
     #[test]
-    fn a_laptop_on_any_charger_does_not() {
+    fn a_laptop_any_charger_feeds_does_not() {
         let mains = Supplies::of(
             "mains",
-            &[BATTERY, ("AC", &[("type", "Mains"), ("online", "1")])],
+            &[DRAINING, ("AC", &[("type", "Mains"), ("online", "1")])],
         );
-        assert!(!on_battery(&mains.0), "a charger online read as battery");
+        assert_eq!(
+            mains.says(),
+            Some(Supplied::Charger),
+            "a charger online read as battery"
+        );
+        // A programmable USB-C charger says 2 where a fixed one says 1.
         let dock = Supplies::of(
             "dock",
             &[
-                BATTERY,
-                ("AC", &[("type", "Mains"), ("online", "0")]),
+                DRAINING,
+                UNPLUGGED,
                 (
                     "ucsi-source-psy-USBC000:001",
-                    &[("type", "USB"), ("online", "1")],
+                    &[("type", "USB"), ("online", "2")],
                 ),
             ],
         );
-        assert!(
-            !on_battery(&dock.0),
-            "a dock's USB-C supply read as battery"
+        assert_eq!(
+            dock.says(),
+            Some(Supplied::Charger),
+            "a dock's programmable supply read as battery"
         );
+        // A laptop whose charger the kernel doesn't list.
+        for status in ["Charging", "Full", "Not charging"] {
+            let unlisted = Supplies::of(
+                "unlisted",
+                &[("BAT0", &[("type", "Battery"), ("status", status)])],
+            );
+            assert_eq!(
+                unlisted.says(),
+                Some(Supplied::Charger),
+                "a battery saying {status} with no charger listed read as draining"
+            );
+        }
     }
 
     #[test]
-    fn a_machine_with_no_battery_of_its_own_never_does() {
+    fn a_machine_with_no_battery_of_its_own_has_none() {
         let desk = Supplies::of("desk", &[]);
-        assert!(
-            !on_battery(&desk.0),
-            "a machine with no supply read as battery"
+        assert_eq!(
+            desk.says(),
+            Some(Supplied::NoBattery),
+            "a machine listing no supply was read as having a battery"
         );
         let mouse = Supplies::of(
             "mouse",
             &[(
                 "hidpp_battery_0",
-                &[("type", "Battery"), ("scope", "Device"), ("capacity", "40")],
+                &[
+                    ("type", "Battery"),
+                    ("scope", "Device"),
+                    ("status", "Discharging"),
+                ],
             )],
         );
-        assert!(
-            !on_battery(&mouse.0),
+        assert_eq!(
+            mouse.says(),
+            Some(Supplied::NoBattery),
             "a mouse's battery read as the machine's"
         );
+        let unread = Supplies::of("unread", &[("BAT0", &[("status", "Discharging")])]);
+        assert_eq!(
+            unread.says(),
+            Some(Supplied::NoBattery),
+            "a supply of no kind read as a battery"
+        );
+    }
+
+    #[test]
+    fn supplies_that_cant_be_listed_are_no_reading() {
         let missing =
             std::env::temp_dir().join(format!("sorter-power-none-{}", std::process::id()));
-        assert!(
-            !on_battery(&missing),
-            "no folder of supplies read as battery"
-        );
-        let unread = Supplies::of("unread", &[("BAT0", &[("capacity", "58")])]);
-        assert!(
-            !on_battery(&unread.0),
-            "a supply of no kind read as a battery"
+        assert_eq!(
+            supplied(&missing),
+            None,
+            "a folder that isn't there was read as a machine's supplies"
         );
     }
 }
