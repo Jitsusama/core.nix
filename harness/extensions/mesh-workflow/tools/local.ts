@@ -25,6 +25,7 @@ import type { Judge } from "../../../lib/mesh/routing.ts";
 import type { Transport } from "../../../lib/mesh/transport.ts";
 import type { DoneProbes } from "../../../lib/orchestration/done-acts.ts";
 import type { Waiting } from "../wait.ts";
+import type { NeedStartAsked, NeedStarted } from "./need-start.ts";
 
 /** What the tools act through, once the session has started. */
 export interface Local {
@@ -67,6 +68,12 @@ export interface Local {
 		live: (address: string) => boolean,
 		stopped: (address: string) => boolean,
 	) => Promise<NeedRecord | undefined>;
+	/**
+	 * Ask a cell for a need no live cell holds (tools/need-start.ts), and
+	 * say what it came to. Given only where the node itself knows which
+	 * cell asks, as on a room; without it such a need starts nothing.
+	 */
+	readonly startForNeed?: (asked: NeedStartAsked) => Promise<NeedStarted>;
 	/**
 	 * Which messages the node serves, which vouches for one under a
 	 * receptor's name (lib/mesh/receptor.ts). Without it, none is vouched.
