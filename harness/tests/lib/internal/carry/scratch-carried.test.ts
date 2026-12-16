@@ -4,7 +4,8 @@
  * arrival lays it for the session it was asked for. It waits for the
  * archive as for any file its done file names only while the
  * session's file or a tree's is still to come, and a minute once
- * they are whole: a share that holds an archive back says so nowhere,
+ * they are whole, or as long as the pace they came at gives it: a
+ * share that holds an archive back says so nowhere,
  * and an arrival once waited hours on one that never came, its
  * session whole beside it all the while.
  */
@@ -31,6 +32,7 @@ import { folder, removeAll } from "./support/machines.ts";
 import { heldIn, wrote } from "./support/scratch-archive.ts";
 
 const ARCHIVE = `${SESSION}.scratch.tar`;
+const MIB = 1024 * 1024;
 
 const made: string[] = [];
 afterEach(() => removeAll(made));
@@ -68,7 +70,7 @@ const NEVER_CAME = {
 	stayed: [
 		{
 			path: ARCHIVE,
-			why: "the archive isn't here a minute after all else came, 2560 bytes by its done file",
+			why: "the archive isn't here, 2560 bytes by its done file, and nothing lays one that comes later",
 			needed: true,
 		},
 	],
@@ -232,18 +234,78 @@ describe("a quest's scratch, going with a carried session", () => {
 		expect(told).toEqual([NEVER_CAME]);
 	});
 
-	it("is not laid where its archive comes three minutes after all else: the arrival came on at one", async () => {
+	// A share sends files side by side: a 20 MiB log four minutes in
+	// coming says a 100 MiB archive is far from across a minute later.
+	it("is waited for at the pace its session's file came at, and laid, where a slow share brings it half an hour on", async () => {
 		const { from } = await carried(undefined, { scratch: left() });
-		const away = join(from, "..", ARCHIVE);
-		renameSync(join(from, ARCHIVE), away);
+		const done = doneIn(from);
+		const log: string = done.sessionFile;
+		const sizes = { ...done.sizes, [log]: 20 * MIB, [ARCHIVE]: 100 * MIB };
+		writeFileSync(
+			doneFileOf(from, SESSION),
+			JSON.stringify({ ...done, sizes }),
+		);
+		const away = (name: string) => join(from, "..", name);
+		for (const name of [log, ARCHIVE]) renameSync(join(from, name), away(name));
 		const clock = fakeClock((now) => {
-			if (now === 3 * 60_000) renameSync(away, join(from, ARCHIVE));
+			if (now === 4 * 60_000) renameSync(away(log), join(from, log));
+			if (now === 30 * 60_000) renameSync(away(ARCHIVE), join(from, ARCHIVE));
 		});
 
 		const { whole, told } = await arriving(from, clock);
 
 		expect(whole, "the arrival ended whole").toBe(true);
-		expect(clock.now(), "it came on at a minute").toBe(60_000);
+		expect(clock.now(), "it took the archive up as it came").toBe(30 * 60_000);
+		expect(told).toEqual([LAID]);
+	});
+
+	// An arrival begun before its done file came knew of nothing to
+	// time until then: the minute it sat is no part of the log's pace.
+	it("is given up on by the pace measured from when its done file was read, not from the arrival's start", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		const done = doneIn(from);
+		const log: string = done.sessionFile;
+		const sizes = { ...done.sizes, [log]: 20 * MIB, [ARCHIVE]: 100 * MIB };
+		const file = doneFileOf(from, SESSION);
+		const away = (name: string) => join(from, "..", name);
+		rmSync(file);
+		rmSync(join(from, ARCHIVE));
+		renameSync(join(from, log), away(log));
+		const clock = fakeClock((now) => {
+			if (now === 60_000)
+				writeFileSync(file, JSON.stringify({ ...done, sizes }));
+			if (now === 5 * 60_000) renameSync(away(log), join(from, log));
+		});
+
+		const { whole, told } = await arriving(from, clock);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(
+			clock.now(),
+			"forty minutes from the log: twice 100 MiB at 20 MiB in four minutes",
+		).toBe(45 * 60_000);
+		expect(told).toMatchObject([{ laid: false }]);
+	});
+
+	// A second carry takes the done file aside before it writes its own,
+	// and its archive is on its way only from then.
+	it("is given its minute anew by a done file that stopped reading and reads again", async () => {
+		const { from } = await carried(undefined, { scratch: left() });
+		rmSync(join(from, ARCHIVE));
+		const file = doneFileOf(from, SESSION);
+		const aside = join(from, "..", "aside.done.json");
+		const clock = fakeClock((now) => {
+			if (now === 50_000) renameSync(file, aside);
+			if (now === 70_000) renameSync(aside, file);
+		});
+
+		const { whole, told } = await arriving(from, clock);
+
+		expect(whole, "the arrival ended whole").toBe(true);
+		expect(
+			clock.now(),
+			"no look came on by a done file that didn't read, nor at once when it did",
+		).toBe(130_000);
 		expect(told).toEqual([NEVER_CAME]);
 	});
 
@@ -290,7 +352,7 @@ describe("a quest's scratch, going with a carried session", () => {
 				stayed: [
 					{
 						path: ARCHIVE,
-						why: "the archive isn't here a minute after all else came, of a size its done file doesn't say",
+						why: "the archive isn't here, of a size its done file doesn't say, and nothing lays one that comes later",
 					},
 				],
 			},
