@@ -14,6 +14,8 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import crashRecord from "../../../extensions/crash-record-workflow/index.ts";
+import { BEGINS_WHERE_HELD_ENV } from "../../../lib/internal/reload/begins-held.ts";
+import { KEEPS_SESSIONS_ENV } from "../../../lib/internal/reload/laid.ts";
 import { quietFor, until } from "../../support/until.ts";
 import {
 	node,
@@ -44,8 +46,8 @@ beforeEach(() => {
 	// As a worker machine's own pi: held by its node, which keeps its
 	// folder of holds to itself, and started by no other pi's command.
 	vi.stubEnv("MYCELIUM_WORKER_SOCKET", join(nodeDir, "worker.sock"));
-	vi.stubEnv("PI_ROOM_KEEPS_SESSIONS", "1");
-	vi.stubEnv("PI_ROOM_BEGINS_WHERE_HELD", "1");
+	vi.stubEnv(KEEPS_SESSIONS_ENV, "1");
+	vi.stubEnv(BEGINS_WHERE_HELD_ENV, "1");
 	for (const unset of [
 		"MYCELIUM_WAKE",
 		"MYCELIUM_AGAIN",
@@ -157,6 +159,19 @@ describe("a held pi names the command that carries its record on", () => {
 
 		await until("its hold is named", () => hold.named !== undefined, 2_000);
 		expect(hold.begins()).toEqual(CARRIES_ON);
+		await pi.ends();
+	});
+
+	it("names nothing for a sprout's first pi, whose hold's command names no session", async () => {
+		const hold = await held(["pi", SEED]);
+		const pi = begun([SEED]);
+
+		await pi.runs();
+
+		await until("its node is asked", () => hold.asked.length > 0, 2_000);
+		await quietFor(10);
+		expect(hold.asked).toEqual(["HeldOwn"]);
+		expect(hold.begins()).toEqual(["pi", SEED]);
 		await pi.ends();
 	});
 

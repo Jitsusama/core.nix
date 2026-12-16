@@ -45,6 +45,10 @@
  * by its own TERM, so it leaves with status 143 rather than 0, or by
  * USR2 where it quit at nobody's ask, which its holder restarts.
  * See `lib/internal/session/slow-end.ts`.
+ *
+ * A held pi killed before it could quit says nothing, so it names the
+ * command that carries its record on while it runs, and its holder
+ * starts it again on the same conversation. See `carries-on.ts`.
  */
 
 import { statSync } from "node:fs";
@@ -89,6 +93,7 @@ import {
 	watchSlowEnd,
 	writeSlowEnd,
 } from "../../lib/internal/session/slow-end.ts";
+import { namesItsRecord } from "./carries-on.ts";
 
 /** How long a pi may take to end before it says what holds it. */
 export const SLOW_END_MS = 2_000;
@@ -108,6 +113,7 @@ export default function crashRecord(pi: ExtensionAPI): void {
 	let stop: (() => void) | undefined;
 	let slowEnd: ReturnType<typeof watchSlowEnd> | undefined;
 	let unlistenKeys: (() => void) | undefined;
+	namesItsRecord(pi, journalCommand("info"));
 	pi.on("session_start", (event, ctx) => {
 		if (ctx.hasUI) ready.started(event.reason, performance.now());
 		unlistenKeys?.();
