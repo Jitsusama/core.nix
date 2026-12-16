@@ -231,6 +231,11 @@ would miss what another binds over it.
   every realm's presences and what earlier censuses saw, loaded by
   `pi-fence` only when the census is asked for, so its run path needs
   no package.
+- **`fence-census-proc.ts`**: what the census reads from the machine,
+  unjudged: each process under /proc as its folder shows it, who
+  started whom, and what stands at a path under a command's root; a
+  read that fails says nothing, so the census says what it couldn't
+  read.
 - **`fence-preflight.ts`**: how the fence's pre-flight runs a check,
   fenced as a session's command or outside, and turns verdicts into a
   report and an exit status (`scripts/fence-preflight.ts`).

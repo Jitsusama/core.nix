@@ -48,6 +48,7 @@ import {
 	wrapFor,
 } from "../../../../lib/internal/sandbox/sandbox.ts";
 import type { Look } from "../../../../lib/internal/sandbox/system-program.ts";
+import { until } from "../../../support/until.ts";
 // Imported only to be named, so `--changed` runs this file when it changes.
 import "../../../support/landrun-stand-in.sh";
 
@@ -131,15 +132,19 @@ describe("the image's word on sudo", () => {
 		],
 		["its folder is a link", { ...LAID, "/etc/pi-fence": {} }],
 	])("is no word where %s", (_, nodes) => {
-		expect(sudoAllowed(looking(nodes))).toBe(false);
+		expect(sudoAllowed(looking(nodes)), "sudo is allowed").toBe(false);
 	});
 
 	it("is no word where nothing is there or a folder can't be looked in", () => {
-		expect(sudoAllowed(() => undefined)).toBe(false);
+		expect(
+			sudoAllowed(() => undefined),
+			"allowed by nothing",
+		).toBe(false);
 		expect(
 			sudoAllowed(() => {
 				throw new Error("EACCES");
 			}),
+			"allowed by a folder it can't look in",
 		).toBe(false);
 	});
 
@@ -170,7 +175,9 @@ describe("the image's word on sudo", () => {
 	it.runIf(link !== undefined && rootsAlone("/") && rootsAlone("/etc"))(
 		"looks at what stands at the name on the disk itself, never where a link there leads",
 		() => {
-			expect(sudoAllowed(undefined, link)).toBe(false);
+			expect(sudoAllowed(undefined, link), `allowed by the link ${link}`).toBe(
+				false,
+			);
 		},
 	);
 });
@@ -263,9 +270,13 @@ describe("the machine's own road for sudo", () => {
 			allowed: () => allowed,
 			programs: () => (has ? programs : undefined),
 		});
-		expect(sudoStands(road(true, true))).toBe(true);
-		expect(sudoStands(road(true, false))).toBe(false);
-		expect(sudoStands(road(false, true))).toBe(false);
+		expect(sudoStands(road(true, true)), "allowed, with its programs").toBe(
+			true,
+		);
+		expect(sudoStands(road(true, false)), "allowed, a program missing").toBe(
+			false,
+		);
+		expect(sudoStands(road(false, true)), "not allowed").toBe(false);
 	});
 });
 
@@ -426,11 +437,15 @@ describe("how a command that begins with sudo runs", () => {
 		const text = out !== undefined && "text" in out ? out.text : "";
 		const relay = /-c '(# sudo'\\''s relay[\s\S]*)' _ /.exec(text)?.[1] ?? "";
 		const script = relay.replaceAll("'\\''", "'");
-		expect(sudoRelay(["/sealed/bash", "-c", script, "_"])).toBe(true);
-		expect(sudoRelay(["/sealed/bash", "-c", "sudo sleep 60"])).toBe(false);
-		expect(sudoRelay(["/sealed/sh", "-c", script])).toBe(false);
-		expect(sudoRelay(["/sealed/bash", script])).toBe(false);
-		expect(sudoRelay([])).toBe(false);
+		const relays = (argv: readonly string[]) =>
+			sudoRelay(argv) ? "the relay" : "not the relay";
+		expect(relays(["/sealed/bash", "-c", script, "_"])).toBe("the relay");
+		expect(relays(["/sealed/bash", "-c", "sudo sleep 60"])).toBe(
+			"not the relay",
+		);
+		expect(relays(["/sealed/sh", "-c", script])).toBe("not the relay");
+		expect(relays(["/sealed/bash", script])).toBe("not the relay");
+		expect(relays([])).toBe("not the relay");
 	});
 });
 
@@ -692,12 +707,6 @@ describe("a fenced session's command that begins with sudo, through stand-ins", 
 				detached: true,
 				stdio: "ignore",
 			});
-			const until = async (holds: () => boolean) => {
-				for (let tries = 0; tries < 200 && !holds(); tries++) {
-					await new Promise((resolve) => setTimeout(resolve, 50));
-				}
-				return holds();
-			};
 			const alive = (pid: number) => {
 				try {
 					process.kill(pid, 0);
@@ -708,18 +717,23 @@ describe("a fenced session's command that begins with sudo, through stand-ins", 
 			};
 			const written = () =>
 				existsSync(pidFile) && /^\d+\n$/.test(readFileSync(pidFile, "utf8"));
-			expect(await until(written), "it never ran").toBe(true);
+			await until(
+				"what sudo was asked to run to write its pid",
+				written,
+				10_000,
+			);
 			const started = Number(readFileSync(pidFile, "utf8"));
 			try {
-				expect(alive(started)).toBe(true);
+				expect(alive(started), "what sudo started is alive").toBe(true);
 
 				// pi's stop: the shell's group, killed outright. The relay left it.
 				process.kill(-(shell.pid ?? 0), "SIGKILL");
 
-				expect(
-					await until(() => !alive(started)),
-					"what sudo started ran on",
-				).toBe(true);
+				await until(
+					"what sudo started to end once its shell's group was killed",
+					() => !alive(started),
+					10_000,
+				);
 			} finally {
 				// Whatever a failed case left: this test's own program, by its pid.
 				if (alive(started)) process.kill(started, "SIGKILL");

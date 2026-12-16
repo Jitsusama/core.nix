@@ -1421,7 +1421,7 @@ describe("the fence's census", () => {
 			expect(census.rows.map((row) => [row.judged, row.why])).toEqual([
 				["unfenced", "a command runs unfenced: sleep, pid 106"],
 			]);
-			expect(censusHolds(census)).toBe(false);
+			expect(censusHolds(census), "the census holds").toBe(false);
 		});
 
 		it.each([
@@ -1435,7 +1435,7 @@ describe("the fence's census", () => {
 			const census = fenceCensus(allowing([presence(ONE, 100)]));
 
 			expect(census.rows.map((row) => row.judged)).toEqual(["unfenced"]);
-			expect(censusHolds(census)).toBe(false);
+			expect(censusHolds(census), "the census holds").toBe(false);
 		});
 
 		it("finds a sudo unfenced that a command reached with no relay, as one the fence failed to hold would", () => {
@@ -1447,7 +1447,7 @@ describe("the fence's census", () => {
 			expect(census.rows.map((row) => [row.judged, row.why])).toEqual([
 				["unfenced", "a command runs unfenced: sleep, pid 105"],
 			]);
-			expect(censusHolds(census)).toBe(false);
+			expect(censusHolds(census), "the census holds").toBe(false);
 		});
 
 		it("finds a sudo unfenced under a program of the worker's own that runs unfenced", () => {
@@ -1477,7 +1477,7 @@ describe("the fence's census", () => {
 			const census = fenceCensus(allowing([presence(ONE, 100)]));
 
 			expect(census.rows.map((row) => row.judged)).toEqual(["unfenced"]);
-			expect(censusHolds(census)).toBe(false);
+			expect(censusHolds(census), "the census holds").toBe(false);
 			expect(censusText(census).split("\n")).toEqual([
 				"1 live session: 0 proven fenced, 0 claimed, 1 unfenced, 0 on sudo's road out of the fence",
 				"unfenced  111111: a command runs unfenced: sleep, pid 104",
