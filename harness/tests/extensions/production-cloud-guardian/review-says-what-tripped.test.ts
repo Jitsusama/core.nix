@@ -142,6 +142,14 @@ describe("a program that only writes out words naming a grave call", () => {
 		expect(guardian.parse("python3 gen.py", here)).toBeNull();
 	});
 
+	it.each([
+		["pipes what it prints into a shell", "python3 gen.py | sh"],
+		["runs what it prints", 'eval "$(python3 gen.py)"'],
+		["feeds what it prints to a shell", "bash <(python3 gen.py)"],
+	])("is held where the command %s", (_how, command) => {
+		expect(guardian.parse(command, here)?.grave).toHaveLength(1);
+	});
+
 	it("takes no line from a file beside it that runs one", async () => {
 		const line = await told("python3 gen.py; python3 rotate.py");
 
