@@ -19,8 +19,9 @@ import {
 	heldOnRow,
 	leftOnItsRow,
 } from "../../../lib/guardian/wanted.ts";
+import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
 import type { QuestState } from "../state.ts";
-import { KEEP_IT_OPEN, sealKey } from "../verbs/seal-asked.ts";
+import { KEEP_IT_OPEN } from "../verbs/seal-asked.ts";
 import type { QuestResult } from "../verbs/shared.ts";
 
 /**
@@ -53,7 +54,7 @@ export async function lettingGo(
 function closesLetGo(session: ExtensionContext, quest: string): string[] {
 	const said: string[] = [];
 	for (const action of ["conclude", "retire"] as const) {
-		const key = sealKey(action, quest);
+		const key = sealActKey(action, quest);
 		if (leftOnItsRow(session, key)) {
 			said.push(
 				`The person answered "${KEEP_IT_OPEN}" on the row for its ${action}: that stays their answer, and it stays open.`,

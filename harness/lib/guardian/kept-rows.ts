@@ -133,14 +133,9 @@ function rowFrom(data: unknown): KeptRow | undefined {
  * next tried.
  */
 export function readKeptRows(session: string, dir = keptRowsDir()): KeptRow[] {
-	return rowsIn(fileOf(dir, session));
-}
-
-/** The rows the file at `path` holds, one an act: none where it can't be read. */
-function rowsIn(path: string): KeptRow[] {
 	let read: unknown;
 	try {
-		read = JSON.parse(readFileSync(path, "utf8"));
+		read = JSON.parse(readFileSync(fileOf(dir, session), "utf8"));
 	} catch {
 		// No file, or one cut short: nothing is known to stand.
 		return [];
@@ -152,41 +147,6 @@ function rowsIn(path: string): KeptRow[] {
 		if (row) rows.set(row.key, row);
 	}
 	return [...rows.values()];
-}
-
-/**
- * A row a session other than `but` keeps of one of the acts `keys`,
- * one the person left before one that waits on them, or nothing
- * where no other session keeps one. An act is held by the session
- * that raised its row, so what would do the act from another session
- * asks here first: their answer on that row is the word for it, and
- * a second row would ask them the same thing twice. A folder that
- * can't be read keeps nothing that is known.
- */
-export function keptElsewhere(
-	keys: readonly string[],
-	but: string | undefined,
-	dir = keptRowsDir(),
-): KeptRow | undefined {
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-	} catch {
-		// No folder yet: no session has kept a row.
-		return undefined;
-	}
-	const own = but === undefined ? undefined : fileOf(dir, but);
-	let waits: KeptRow | undefined;
-	for (const name of names) {
-		const path = join(dir, name);
-		if (!name.endsWith(".json") || path === own) continue;
-		for (const row of rowsIn(path)) {
-			if (!keys.includes(row.key)) continue;
-			if (row.left) return row;
-			waits ??= row;
-		}
-	}
-	return waits;
 }
 
 /**
@@ -231,6 +191,85 @@ export function takeKeptRows(
 		dir,
 	);
 	writeKeptRows(from, [], dir);
+}
+
+/** The sessions that keep a file of rows in `dir`, by the ids their files are named for. */
+function sessionsKept(dir: string): string[] {
+	try {
+		return readdirSync(dir)
+			.filter((name) => name.endsWith(".json"))
+			.map((name) => name.slice(0, -".json".length));
+	} catch {
+		// No session kept a row on this machine.
+		return [];
+	}
+}
+
+/**
+ * Take the rows of the acts `keys` name out of every session's file,
+ * as what did such an act by another road than its session does:
+ * the act is done, so no start of a session that held a row for it
+ * raises one over it. It is for acts whose sessions have ended: a
+ * session that runs holds its rows in its process and writes its
+ * file anew from what it holds. A file its session wrote between
+ * the reading and the writing here is left as that session wrote it.
+ */
+export function dropKeptRowsOf(
+	keys: readonly string[],
+	dir = keptRowsDir(),
+): void {
+	for (const session of sessionsKept(dir)) {
+		const rows = readKeptRows(session, dir);
+		const stand = rows.filter(({ key }) => !keys.includes(key));
+		if (stand.length === rows.length) continue;
+		const now = JSON.stringify(readKeptRows(session, dir));
+		if (now === JSON.stringify(rows)) writeKeptRows(session, stand, dir);
+	}
+}
+
+/**
+ * How the row of the act `key` is kept by the sessions of this
+ * machine, past the end of the one that held it: `left` where a
+ * file says the person left it undone on its row, `stands` where one
+ * holds it unanswered, and nothing where none holds it.
+ */
+export function keptRowOf(
+	key: string,
+	dir = keptRowsDir(),
+): "left" | "stands" | undefined {
+	let stands = false;
+	for (const session of sessionsKept(dir)) {
+		const row = readKeptRows(session, dir).find((one) => one.key === key);
+		if (row?.left === true) return "left";
+		stands ||= row !== undefined;
+	}
+	return stands ? "stands" : undefined;
+}
+
+/**
+ * A row a session other than `but` keeps of one of the acts `keys`,
+ * one the person left before one that waits on them, or nothing
+ * where no other session keeps one. An act is held by the session
+ * that raised its row, so what would do the act from another session
+ * asks here first: their answer on that row is the word for it, and
+ * a second row would ask them the same thing twice.
+ */
+export function keptElsewhere(
+	keys: readonly string[],
+	but: string | undefined,
+	dir = keptRowsDir(),
+): KeptRow | undefined {
+	const own = but === undefined ? undefined : fileOf(dir, but);
+	let waits: KeptRow | undefined;
+	for (const session of sessionsKept(dir)) {
+		if (fileOf(dir, session) === own) continue;
+		for (const row of readKeptRows(session, dir)) {
+			if (!keys.includes(row.key)) continue;
+			if (row.left) return row;
+			waits ??= row;
+		}
+	}
+	return waits;
 }
 
 /**

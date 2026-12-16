@@ -32,12 +32,12 @@ import { heldElsewhere } from "../../../lib/guardian/wanted.ts";
 import { discoverQuests } from "../../../lib/internal/quest/discovery/discovery.ts";
 import { noPersonHere } from "../../../lib/internal/session/no-person.ts";
 import { wantsShown } from "../../../lib/internal/session/wants.ts";
+import { sealActKey } from "../../../lib/mesh/looks/awaited.ts";
 import type { QuestState } from "../state.ts";
 import {
 	changesAskedAtSeal,
 	KEEP_IT_OPEN,
 	sealHeld,
-	sealKey,
 	undeliveredAtSeal,
 } from "../verbs/seal-asked.ts";
 import type { QuestToolParams } from "../verbs/shared.ts";
@@ -78,8 +78,8 @@ export async function heldAtSweep(
 		if (status === closed) continue;
 		const title = entry.doc.title ?? null;
 		const elsewhere = heldElsewhere(session, [
-			sealKey("conclude", id),
-			sealKey("retire", id),
+			sealActKey("conclude", id),
+			sealActKey("retire", id),
 		]);
 		if (elsewhere !== undefined) {
 			const named = title === null ? id : `the hypha ${title}`;

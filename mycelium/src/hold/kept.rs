@@ -42,6 +42,11 @@
 //! while no name in the folder came or went, no record was written
 //! and no holder ended, so whatever else the reader read beside the
 //! holds there, by name, stands with it.
+//!
+//! A reader of another folder, as of the markers a harness lays for
+//! its parked sessions, keeps what it read by the same stamps and
+//! the same bound ([`Looked`]): the folder's own and each file's it
+//! read, looked at before it read them.
 
 use std::collections::HashMap;
 use std::fs;
@@ -91,6 +96,57 @@ impl Stamp {
     /// `began`.
     fn settled_by(&self, began: SystemTime) -> bool {
         (self.written.checked_add(SETTLES)).is_some_and(|settled| settled < began)
+    }
+}
+
+/// A folder and the files in it a reader chose, as they were looked
+/// at before that reader read them: by their stamps, whether a file
+/// came to the folder, went from it or was written since.
+pub struct Looked {
+    /// The folder looked at.
+    dir: PathBuf,
+    /// Its stamp, looked at before its names were.
+    folder: Stamp,
+    /// Each file chosen there, by its path, and its stamp.
+    files: Vec<(PathBuf, Stamp)>,
+}
+
+impl Looked {
+    /// Looks at `dir` and at each file in it that `chosen` takes,
+    /// for a reader about to read them. None where what it reads
+    /// can't be kept by the look: the folder or a file can't be
+    /// looked at, as one that isn't there, or either was written
+    /// within [`SETTLES`] of the look, when a write after it could
+    /// leave a stamp as it was.
+    #[must_use]
+    pub fn at(dir: &Path, chosen: impl Fn(&Path) -> bool) -> Option<Self> {
+        let began = SystemTime::now();
+        let folder = Stamp::of(fs::metadata(dir))?;
+        let mut files = Vec::new();
+        for entry in fs::read_dir(dir).ok()? {
+            let path = entry.ok()?.path();
+            if chosen(&path) {
+                let stamp = Stamp::of(fs::symlink_metadata(&path))?;
+                files.push((path, stamp));
+            }
+        }
+        let settled =
+            folder.settled_by(began) && files.iter().all(|(_, stamp)| stamp.settled_by(began));
+        settled.then(|| Self {
+            dir: dir.to_owned(),
+            folder,
+            files,
+        })
+    }
+
+    /// Whether the folder and each file chosen in it are as they
+    /// were looked at: no name came to the folder or went from it,
+    /// and no chosen file was written. It lists and opens nothing.
+    #[must_use]
+    pub fn stands(&self) -> bool {
+        Stamp::of(fs::metadata(&self.dir)) == Some(self.folder)
+            && (self.files.iter())
+                .all(|(path, was)| Stamp::of(fs::symlink_metadata(path)) == Some(*was))
     }
 }
 

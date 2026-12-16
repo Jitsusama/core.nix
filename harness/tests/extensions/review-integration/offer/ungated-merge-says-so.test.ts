@@ -2,7 +2,8 @@
  * A merge no gate read says that none did.
  *
  * A repo's gate is named in the package config of the machine the merge
- * is asked on (`review.merge.gates`). A machine whose config names none
+ * is asked on (`review.merge.gates`), or by the repository itself in a
+ * file of its checkout. A machine whose config names none
  * for the repo merged it with the words a gated merge ends in, so on a
  * machine laid without the entry every merge went through unread and
  * nothing said so: one such merge put a change onto a main whose gate
@@ -14,7 +15,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
 	registerReviewProvider,
@@ -25,12 +25,7 @@ import {
 } from "../../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import {
-	MERGES_ONLY,
-	signedInAs,
-	stubProvider,
-	unused,
-} from "../../../support/stub-provider.ts";
+import { mergingBackend, panelChange } from "../../support/merging-backend.ts";
 import {
 	activate,
 	HEADLESS,
@@ -42,7 +37,13 @@ const MERGE = { action: "merge", person: "The bar keeps its branch." } as const;
 
 const AT = "b8210c7420448a5390ca3b2d8bc65c5ceab2af0f";
 const KEY = "delta:quay/world";
-const UNGATED = `No merge gate is named for ${KEY} on this machine, so none ran.`;
+/**
+ * Where these merges are asked from unless a case names its own: a
+ * path that is no folder, so what the answer says of the repository's
+ * own gate doesn't turn on the folder the suite was started in.
+ */
+const NOWHERE = join(tmpdir(), "ungated-merge-no-folder-here");
+const UNGATED = `No merge gate is named for ${KEY} in this machine's config, and none was read from the repository (${NOWHERE} is no folder), so none ran.`;
 
 /** What undoes the merge these cases make, as its answer and its details say it. */
 const UNDO =
@@ -58,65 +59,12 @@ const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}. $
 const TOLD_LATER =
 	"The person is told when it lands, with your line and what undoes it.";
 
-const proposal: Change = {
-	ref: {
-		provider: "delta",
-		repo: { key: KEY },
-		id: "438",
-		label: "quay/world#438",
-	},
-	title: "Make a Panel Cover What It Is Drawn Over",
-	body: "### 🌐 Situation\n\nIt did not.\n",
-	state: "open",
-	draft: false,
-	author: { id: "Jitsusama" },
-	base: "main",
-	head: "jitsusama/validate-pr-arc",
-	headCommit: AT,
-	url: "https://example.invalid/438",
-};
-
-/** A backend whose merge ends as `ending` says, counting its merges. */
+/** A backend whose merge ends as `ending` says, keeping what each was asked with. */
 function backend(ending: "merged" | "enqueued") {
-	const merges: unknown[] = [];
-	const edits: unknown[] = [];
-	const provider = stubProvider({
-		id: "delta",
-		priority: 50,
-		claimRepo: () => ({ key: KEY }),
-		claimReference: (input) => ({
-			provider: "delta",
-			repo: { key: KEY },
-			id: input,
-			label: `quay/world#${input}`,
-		}),
-		capabilities: { authoring: MERGES_ONLY },
-		facets: {
-			conversation: signedInAs("Jitsusama"),
-			changes: {
-				fetch: async () => proposal,
-				diff: unused("diff a change"),
-			},
-			authoring: {
-				propose: unused("propose a change"),
-				edit: async (_change: unknown, edit: unknown) => {
-					edits.push(edit);
-					return proposal;
-				},
-				close: unused("close a change"),
-				merge: async (
-					_change: unknown,
-					{ trailer: _trailer, ...request }: { trailer?: string },
-				) => {
-					merges.push(request);
-					return ending === "merged"
-						? { kind: "merged" as const, commit: "deadbeefcafe" }
-						: { kind: "enqueued" as const };
-				},
-			},
-		},
-	});
-	return { provider, merges, edits };
+	return mergingBackend(
+		panelChange(AT, "### 🌐 Situation\n\nIt did not.\n"),
+		ending,
+	);
 }
 
 /** Write `review` as the package config's review section. */
@@ -172,7 +120,7 @@ async function merged(
 	}
 	const answer = (await toolNamed(stub, "review_offer").execute(
 		"1",
-		{ ...MERGE, change: "438", ...params },
+		{ ...MERGE, change: "438", repo: NOWHERE, ...params },
 		undefined,
 		undefined,
 		ctx,

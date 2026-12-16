@@ -140,7 +140,7 @@ const HOST_PATIENCE_MS = 15_000;
 export const KEEP_IT_OPEN = "Keep It Open";
 
 /** The act a conclude or a retire of `quest` is held under. */
-export function sealKey(action: "conclude" | "retire", quest: string): string {
+function sealKey(action: "conclude" | "retire", quest: string): string {
 	return `seal:${action}:${quest}`;
 }
 
