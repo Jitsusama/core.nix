@@ -502,6 +502,7 @@ describe("the package's clocks, paces and bounds", () => {
 			"export MOST=12",
 			"declare -r FEW=3",
 			"CORES=$(nproc)",
+			"ONCE=1 exec true",
 			"lower=4",
 			"give_up() {",
 			"  INSIDE=9",
@@ -518,6 +519,7 @@ describe("the package's clocks, paces and bounds", () => {
 			MOST: [12],
 			FEW: [3],
 			CORES: [undefined],
+			ONCE: [undefined],
 		});
 		const rowOf = (name: string, number: number, unit: string) => ({
 			version: 1,
