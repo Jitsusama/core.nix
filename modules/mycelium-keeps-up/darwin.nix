@@ -159,11 +159,15 @@ in
         the line on its standard input: the commit and what became of
         it, which is the failed tests' names, how the ask ended or that
         the green was set back behind it, and for the first two where
-        the words are kept. It is given a minute,
+        the words are kept. It is given a minute, killed five seconds
+        on where it doesn't end when told to,
         and what it answers is kept with the commit's words; it is
         judged by how it ends alone, so name one that ends
         unsuccessfully where nothing was sent, which `mycelium send`
-        by itself doesn't. Empty, each is kept in the record alone.
+        by itself doesn't. An ask given up after a switch began is
+        told once more where the first telling ended unsuccessfully
+        and `reads` has read the node since. Empty, each is kept in
+        the record alone.
       '';
     };
     reads = mkOption {
@@ -174,16 +178,17 @@ in
       '';
       description = ''
         The command that reads whether the node answers, run once an
-        ask went through or its switch began and failed, since either
-        started the node again and what is told goes through it: it
-        ends successfully where the node answers. The agent is no
-        session, so name the realm where the command needs one. It is
-        given twenty seconds, and is run again each ten seconds while
-        it ends otherwise, seven times in all; what it found is kept in
-        the record beside the ask, and a node that doesn't answer is
-        told as well. Empty, nothing reads the node after a move. Its
-        first word can't be `--`, which is what parts it from the
-        telling.
+        ask went through or one failed having said it was switching,
+        since either may have started the node again and what is told
+        goes through it: it ends successfully where the node answers.
+        The agent is no session, so name the realm where the command
+        needs one. It is given twenty seconds, killed five seconds on where
+        it doesn't end when told to, and is run again each ten seconds
+        while it ends otherwise, seven times in all; what it found is
+        kept in the record with what it came after, and a node that
+        doesn't answer is told as well. Empty, nothing reads the node
+        after a move. Its first word can't be `--`, which is what parts
+        it from the telling.
       '';
     };
   };

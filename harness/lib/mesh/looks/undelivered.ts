@@ -200,11 +200,16 @@ function inOrder(urls: readonly string[]): string[] {
 /**
  * A phrase for each set of machines the changes in `notOn` are not
  * on, naming the machines and the changes as their landings are
- * named (untold.ts), {@link MOST_UNDELIVERED_NAMED} of them at the
- * most: none where every landing is on every machine. A change is
- * named short since the phrase is read on a row, which is cut.
+ * named (untold.ts), `most` of them at the most: none where every
+ * landing is on every machine. A change is named short, and no more
+ * than {@link MOST_UNDELIVERED_NAMED} unless the caller says, since
+ * the phrase is read on a row, which is cut; a session told what
+ * holds its hypha open is told every one.
  */
-export function notOnSaid(notOn: readonly NotOn[]): string[] {
+export function notOnSaid(
+	notOn: readonly NotOn[],
+	most = MOST_UNDELIVERED_NAMED,
+): string[] {
 	const byMachines = new Map<string, string[]>();
 	for (const { url, machines } of notOn) {
 		const named = SAID_TOGETHER.format(inOrder(machines));
@@ -212,7 +217,7 @@ export function notOnSaid(notOn: readonly NotOn[]): string[] {
 	}
 	return [...byMachines].map(([machines, urls]) => {
 		const shown = inOrder(urls)
-			.slice(0, MOST_UNDELIVERED_NAMED)
+			.slice(0, most)
 			.map((url) => refOf({ url }, undefined));
 		const more = urls.length - shown.length;
 		const list = `${shown.join(", ")}${more > 0 ? ` and ${more} more` : ""}`;

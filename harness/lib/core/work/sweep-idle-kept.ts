@@ -78,9 +78,11 @@ export interface IdleVerdicts {
 	stands(path: string, stamp: string): boolean;
 	/**
 	 * Remember `path` kept at `stamp`, read before it was judged, and
-	 * `why` where the memory holds keeps of more than one kind.
+	 * `why` where the memory holds keeps of more than one kind. One kept
+	 * for `lastsMs` stands that long, where the others stand as long as
+	 * the memory says.
 	 */
-	kept(path: string, stamp: string, why?: string): void;
+	kept(path: string, stamp: string, why?: string, lastsMs?: number): void;
 	/** Why `path` was kept, where its verdict says. */
 	whyKept(path: string): string | undefined;
 	/**
@@ -90,11 +92,15 @@ export interface IdleVerdicts {
 	save(): void;
 }
 
-/** A verdict: the stamp a tree was kept at, when, and why where said. */
+/**
+ * A verdict: the stamp a tree was kept at, when, why where said, and
+ * how long it stands where that is a bound of its own.
+ */
 interface Verdict {
 	stamp: string;
 	at: number;
 	why?: string;
+	lastsMs?: number;
 }
 
 /**
@@ -124,7 +130,8 @@ function isVerdicts(value: unknown): value is Record<string, Verdict> {
 				one !== null &&
 				typeof (one as Verdict).stamp === "string" &&
 				typeof (one as Verdict).at === "number" &&
-				["string", "undefined"].includes(typeof (one as Verdict).why),
+				["string", "undefined"].includes(typeof (one as Verdict).why) &&
+				["number", "undefined"].includes(typeof (one as Verdict).lastsMs),
 		)
 	);
 }
@@ -240,13 +247,14 @@ export function idleVerdictsAt(
 			const verdict = verdicts.get(path);
 			if (verdict?.stamp !== stamp) return false;
 			const age = now() - verdict.at;
-			return age >= 0 && age < lastsMs;
+			return age >= 0 && age < (verdict.lastsMs ?? lastsMs);
 		},
-		kept(path, stamp, why) {
+		kept(path, stamp, why, lasts) {
 			verdicts.set(path, {
 				stamp,
 				at: now(),
 				...(why === undefined ? {} : { why }),
+				...(lasts === undefined ? {} : { lastsMs: lasts }),
 			});
 		},
 		whyKept: (path) => verdicts.get(path)?.why,

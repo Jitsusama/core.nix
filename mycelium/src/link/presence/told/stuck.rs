@@ -31,6 +31,11 @@
 //! until one stands again. It mirrors no word of a session living
 //! elsewhere: what its node heard of one stays in the node's process,
 //! so such an end relays none.
+//!
+//! The same connection asks the node's watch of what its judge lets
+//! leave the machine, which is kept in the node's memory alone as
+//! well, and each answer of that watch is said into the end's store
+//! too ([`Mirror`]).
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -40,6 +45,7 @@ use serde_json::{Value, json};
 use tokio::io::{AsyncBufRead, AsyncBufReadExt as _, AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::UnixStream;
 
+use crate::link::messages::sent::leaves::Mirror;
 use crate::link::starts::{Asking, Starting};
 use crate::link::{End, paced};
 use crate::store::{Reading, Store};
@@ -60,6 +66,10 @@ const LONGEST_LINE: usize = 64 * 1024 * 1024;
 
 /// The id the watch is asked under, which each of its answers bears.
 const WATCH: u64 = 1;
+
+/// The id the watch of what the node's judge lets leave is asked
+/// under.
+const LEAVES: u64 = 2;
 
 impl<S: Store> End<S> {
     /// `said`, a session's presence as it would go now, with what goes
@@ -122,9 +132,11 @@ pub(in crate::link) fn mirrored<S: Store>(
 /// again after a wait that doubles to the longest.
 async fn mirror<S: Store>(node: PathBuf, store: S) {
     let (mut wait, mut unread) = (FIRST_WAIT, false);
+    let mut leaves = Mirror::default();
     loop {
         let mut heard = Heard::default();
-        let answered = watch(&node, &store, &mut heard, &mut unread).await;
+        let answered = watch(&node, &store, (&mut heard, &mut leaves), &mut unread).await;
+        leaves.forget(&store);
         // No word is kept past the node that said it.
         heard.forget(&store);
         if !std::mem::replace(&mut unread, true) {
@@ -149,7 +161,12 @@ async fn mirror<S: Store>(node: PathBuf, store: S) {
 /// `store` at each answer what `heard` then holds, and answers whether
 /// the node gave the watch its first answer. `unread` says the log was
 /// told no watch stood, and is told here that one stands again.
-async fn watch<S: Store>(node: &Path, store: &S, heard: &mut Heard, unread: &mut bool) -> bool {
+async fn watch<S: Store>(
+    node: &Path,
+    store: &S,
+    (heard, leaves): (&mut Heard, &mut Mirror),
+    unread: &mut bool,
+) -> bool {
     let Ok(stream) = UnixStream::connect(node).await else {
         return false;
     };
@@ -157,6 +174,7 @@ async fn watch<S: Store>(node: &Path, store: &S, heard: &mut Heard, unread: &mut
     let asks = [
         json!({"id": 0, "ask": "hello"}),
         json!({"id": WATCH, "ask": "watch", "kind": "session", "when": ["stuck", "here"]}),
+        Mirror::ask(LEAVES),
     ];
     for ask in asks {
         let line = format!("{ask}\n");
@@ -169,7 +187,11 @@ async fn watch<S: Store>(node: &Path, store: &S, heard: &mut Heard, unread: &mut
         let Ok(line) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
-        if line.get("id").and_then(Value::as_u64) != Some(WATCH) {
+        let id = line.get("id").and_then(Value::as_u64);
+        if id == Some(LEAVES) {
+            leaves.take(&line, store);
+        }
+        if id != Some(WATCH) {
             continue;
         }
         if line.get("error").is_some() {

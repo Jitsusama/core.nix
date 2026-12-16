@@ -21,6 +21,12 @@ of every session is here.
   audit, the dead sessions and the repair plan.
 - `sprout-start.ts`: a sprout's start, which makes its quest from the
   seed the node handed it, waiting on its link's page.
+- `seeded-hypha-end.ts`: the hypha a sprout's start made goes as
+  abandoned when its session quits, where a cell asked the start,
+  nobody is behind it and nothing was written under it.
+- `cell-asked-at-birth.ts`: the cell the first hypha a started
+  session makes names as its asker, on its node's word, where a
+  cell asked the start and the node may not say the person did.
 - `split-at-birth.ts`: the cell the first quest a started session
   makes says it split from and when its start was counted, on its
   node's word, where a lane was handed no seed; and, where nobody's

@@ -1,0 +1,7 @@
+{
+	"name": "RETRY_MS",
+	"where": "scripts/context-count.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "Within this, a recall said again by the same cell in the same words is counted as one asking in the day's count, so a cell that retries doesn't raise the count of context found."
+}
