@@ -367,10 +367,16 @@ function opened(rows) {
 // none: never one watched `now`, and one only ever watched ahead before one
 // he stepped into (`stepped`, by place), the longest since held first. So a
 // run of rows rested on costs him no place he was in while one he never
-// entered is still kept.
-function letGo(lately, now, stepped) {
+// entered is still kept. Nor does a rest alone, where every place kept is
+// one he was in: while a place is watched `ahead`, none of those is let go
+// and it is kept one past the most, until the rest moves or a step takes it.
+function letGo(lately, now, stepped, ahead) {
     const free = lately.filter(place => !now.includes(place));
-    return free.find(place => stepped[place] !== true) ?? free[0] ?? "";
+    const passed = free.find(place => stepped[place] !== true);
+    if (passed !== undefined || ahead !== "") {
+        return passed ?? "";
+    }
+    return free[0] ?? "";
 }
 
 // The place a row's step leads to, which is watched ahead of that step
@@ -393,15 +399,33 @@ function aheadOf(rests, ahead, held) {
     return rests === ahead || !held ? rests : "";
 }
 
-// What the journal is told as a step first holds `place`, so the steps
+// A place as the journal names it: its first part, which is a word of the
+// daemon's own, `cell`, `network`, `machines`. What follows is a name
+// someone else wrote, a network's or a machine's, which the journal is not
+// told while reports are off (Presented.js's keyShown).
+function kindOf(place) {
+    return partsOf(place)[0] ?? "";
+}
+
+// What the journal is told as a step first shows `place`, so the steps
 // whose rows stood in their first frame can be counted at home: `held`,
 // whether any record of it was held as the step was taken, and `ahead`,
-// whether it was the place watched ahead then. Asked at the step, its rows
-// come a round trip after the step's own frame.
+// whether it was the place watched ahead then. Not held, its rows come a
+// round trip after the step's own frame: asked ahead and not yet answered,
+// where the daemon was slower than his Return, or asked only at the step,
+// where his Return was sooner than the rest.
 function stepSaid(place, held, ahead) {
     const stood = ahead ? "held ahead" : "kept from before";
-    const how = held ? stood : "asked at the step";
-    return `launcher: a step into ${place} of agents: its rows were ${how}`;
+    const late = ahead ? "asked ahead and had not come" : "asked at the step";
+    const how = held ? stood : late;
+    return `launcher: a step into ${kindOf(place)} of agents: its rows were ${how}`;
+}
+
+// What the shell's report is told as the place watched ahead answers, which
+// a test waits on before it steps. Never the journal: it would be a line
+// for every row rested on.
+function aheadSaid(place) {
+    return `launcher: ${kindOf(place)} of agents is held ahead of a step`;
 }
 
 // Whether a step holds Agents, from the rows the steps hold: its own row

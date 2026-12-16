@@ -1710,10 +1710,13 @@ finds itself doing one of those asks for the row instead.
   for every place), so the step finds its rows held. It is the watch the
   step would ask, made sooner, of its rows and head and no drawer's key;
   nothing is drawn or told of it until the step is taken, and the one
-  rested on before is let go as the next rests. Only while a step holds
-  Agents, so a row found by typing at home begins none, and only of a
-  place none of whose records the shell holds: one kept from a step
-  before is drawn from what is kept and watched as it is stepped into. A drawer is read from
+  rested on before is let go as the next rests, as the steps change, as
+  he leaves Agents for home and as the launcher shuts. Only while a step
+  holds Agents, so a row found by typing at home begins none, and only of
+  a place none of whose records the shell holds: one kept from a step
+  before is drawn from what is kept and watched as it is stepped into.
+  What a place only watched ahead holds is let go as a share begins,
+  since no watch of it is live to be served anew. A drawer is read from
   the thing's own record, never from a second watch.
 - **A step follows `to`.** A `to` this page lists under The Places opens
   under the row. Where the row is another thing's own (a cell in a

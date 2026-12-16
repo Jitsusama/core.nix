@@ -15,14 +15,17 @@
   holding records that make no row and tell no change until a step holds the place, so the
   step finds its rows as it's taken, a row unread seconds before saying its mark at once, and
   leaves no place watched ahead; each step says whether its rows were held ahead, kept from
-  before or asked as it was taken;
+  before or asked as it was taken, and the place watched ahead says once it has answered;
   a cell's page is watched ahead from its row though the row's Return is an act, a step's
   watch is asked at the step though a place asked ahead has not answered,
-  one place is watched ahead at a time, its rows and head and no drawer, the one rested on
-  before let go as the next rests; rested on five rows in turn whose places are kept, the
-  daemon is asked to watch the top alone, and
-  the places kept for it are the eight held lately and no more, one only watched ahead let go
-  before any he stepped into; a cell's Return
+  one place is watched ahead at a time, its rows and head, the one rested on before let go
+  as the next rests, and a rest tells no step; rested on five rows in turn whose places are
+  kept, the daemon is asked to watch the top alone; a place watched ahead is let go as the
+  launcher shuts and as he leaves Agents for home; as a share begins the places only watched
+  ahead are let go with what they hold and none he stepped into; and
+  the places kept for it are the eight held lately and no more, but for one past them where
+  every place kept was stepped into, so no rest lets go a place he stepped into; a cell's
+  Return
   is what Agents makes of its first act, its other acts are in reach of its row in the order
   served, and one Agents doesn't make is sent as served; the shell says he went; a cell's page
   holds its parts, names and acts, and a cell, a network or a machine on it is a door, which

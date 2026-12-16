@@ -2978,11 +2978,24 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
     round trip after the step's own frame, drawn as a second change for the key, 72 to 83
     ms from it on his laptop (his journal, 2026-12-15).
     """
+    # A shell that has held no row of Networks: one kept from a step before is watched ahead
+    # by no rest, and this case would then prove nothing of the watch ahead.
+    shell.restart()
     opened(shell)
+    rested = shell.mark()
     shell.down_to("Networks")
-    # Room for Networks, watched ahead once the selection has rested on its row, to answer
-    # before the Return.
-    time.sleep(PAST_A_ROUND_TRIP)
+    # Networks is watched ahead once the selection has rested on its row, and the shell
+    # reports its answer held: waited on, where a guess at how long the rest and the
+    # answer take went red on a loaded builder.
+    deadline = time.monotonic() + 10
+    while not any(
+        "networks of agents is held ahead of a step" in said
+        for said in shell.said_since(rested)[0]
+    ):
+        assert time.monotonic() < deadline, (
+            "Networks, rested on, was never reported held ahead of its step"
+        )
+        time.sleep(0.05)
     since = shell.mark()
     took = presented_after(shell, "ret")
     logging.getLogger(__name__).info("LAB the step into Networks was presented %s ms on", took)
@@ -2996,11 +3009,10 @@ def test_networks_lists_each_shape_under_its_heading_never_selected_those_at_res
     # here, and with its rows held as it steps it says no act moved at all.
     late = [said for said in reports if said.startswith("act moved in agents")]
     assert not late, f"Networks' rows came as a change after the step, not with it: {late}"
-    # The step says where its rows stood as it was taken: held ahead of it, or kept from a
-    # step before, and never asked only then, which is the fill a round trip late.
+    # The step says where its rows stood as it was taken: held ahead of it.
     steps = [said for said in reports if "a step into networks of agents" in said]
-    assert steps and "asked at the step" not in steps[0], (
-        f"the step into Networks didn't say its rows stood for its first frame: {steps}"
+    assert steps and steps[0].endswith("its rows were held ahead"), (
+        f"the step into Networks didn't say its rows were held ahead of it: {steps}"
     )
     shoot("agents-networks")
     # The gutter numbers the rows in view and no heading, one to the last: all of them while

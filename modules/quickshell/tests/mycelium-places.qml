@@ -627,8 +627,12 @@ ShellRoot {
         read: address => root.reads.push(address)
         stepSaid: line => root.steps.push(line)
     }
-    // What each step told the shell's report as it first held a place, in order.
+    // What the shell's report was told of steps, in order: each as it first showed a
+    // place, and each place watched ahead as it answered.
     readonly property var steps: []
+    function stepsTold() {
+        return steps.filter(line => line.startsWith("launcher: a step into ")).length;
+    }
     function stepsInto(place) {
         const told = "launcher: a step into ";
         return steps.filter(line => line.startsWith(`${told}${place} of agents: `))
@@ -707,6 +711,8 @@ ShellRoot {
             aheadKept();
         else if (waiting === "a step past an answer kept back")
             steppedPast();
+        else if (waiting === "rested on, then shut")
+            restedThenShut();
         else if (waiting === "a second row rested on")
             restedNext();
         else if (waiting === "rows rested on in turn")
@@ -1676,8 +1682,9 @@ ShellRoot {
         const tern = named(rows, "tern");
         Expect.same("a step into a place watched ahead finds its rows held as it's taken, says"
             + " so, and leaves no place watched ahead",
-            [rows.length, places.moved, stepsInto("machines"), places.ahead],
-            [7, root.movedAtStep, ["its rows were held ahead"], ""]);
+            [rows.length, places.moved, stepsInto("machines"), places.ahead,
+                steps.includes("launcher: machines of agents is held ahead of a step")],
+            [7, root.movedAtStep, ["its rows were held ahead"], "", true]);
         Expect.same("a row unread in an answer long heard says its mark at once",
             [tern?.side, Showing.stillRead([], [tern]),
                 lookOf(tern?.glyph, tern?.hue, tern?.graph, tern?.note)],
@@ -1886,6 +1893,24 @@ ShellRoot {
             + " under rows next moves, and lets nothing go",
             [kept, places.underMoved(), Object.keys(places.bare.health ?? {})],
             [[moorings.key], 0, []]);
+        // Resting on a cell's row in Cells, whose page nothing has asked for.
+        const reef = named(places.rowsOf("cells"), "Reef Survey");
+        theLauncher.held = [{ row: { key: "collection:agents" } },
+            { row: named(places.rows(), "Cells") }];
+        theLauncher.selected = reef;
+        theLauncher.restsOn = reef;
+        root.restedAt = Date.now();
+        root.waiting = "rested on, then shut";
+    }
+
+    // Its page is watched ahead, and the launcher is shut with it so.
+    function restedThenShut() {
+        const page = String(theLauncher.restsOn?.watches ?? "");
+        const asked = watching().includes(`row+head of ${page}`);
+        if (!asked && Date.now() - restedAt < restWait)
+            return;
+        Expect.same("a cell's page nothing has asked for is watched ahead from its row",
+            [page.startsWith("cell/"), asked, places.ahead], [true, true, page]);
         // Shut with the selection on Footprint, where the launcher next opens, and a
         // launcher that went on saying it rested there.
         theLauncher.held = [{ row: { key: "collection:agents" } }];
@@ -1896,7 +1921,9 @@ ShellRoot {
         root.waiting = "shut on a row";
     }
 
-    // Shut, nothing is watched ahead nor held to be, however long the selection stands.
+    // Shut, nothing is watched ahead nor held to be, however long the selection stands:
+    // the place watched ahead as it shut would be asked for again as it next opened, of a
+    // row nothing rests on.
     function shutOn() {
         if (watching().join() !== "summary of mycelium, every 10000"
             || Date.now() - restedAt < settled)
@@ -2004,6 +2031,7 @@ ShellRoot {
         const skiff = named(places.rowsOf("cells"), "Skiff Repairs");
         theLauncher.held = [{ row: { key: "collection:agents" } },
             { row: named(places.rows(), "Cells") }];
+        root.stepsBefore = stepsTold();
         theLauncher.selected = skiff;
         theLauncher.restsOn = skiff;
         root.restedAt = Date.now();
@@ -2012,17 +2040,25 @@ ShellRoot {
 
     // One place is watched ahead at a time: the page asked ahead before is let go at the
     // daemon as the next rests, since the daemon makes every place watched again at each
-    // of its turns and every step waits on that, and no drawer is asked of a place only
-    // ahead, which draws no row (B3QV1X, 2026-12-15). Then he steps out.
+    // of its turns and every step waits on that (B3QV1X, 2026-12-15). A rest follows the
+    // steps again and they have not changed, so it tells no step. Then he steps out.
+    property int stepsBefore: 0
+    readonly property string restedLast: "Keep the Lamp Lit"
     function restedNext() {
         const page = String(theLauncher.restsOn?.watches ?? "");
         const pages = watching().filter(one => one.includes(" of cell/"));
         if (pages.join() !== `row+head of ${page}` && Date.now() - restedAt < restWait)
             return;
-        Expect.same("one place is watched ahead at a time, its rows and head and no drawer:"
-            + " the one rested on before is let go as the next rests",
-            [page.startsWith("cell/"), pages, places.ahead, root.keyed[page] ?? []],
-            [true, [`row+head of ${page}`], page, []]);
+        Expect.same(`rested on ${theLauncher.restsOn?.name}, one place is watched ahead, its`
+            + " page's rows and head, none rested on before it, and the rest tells no step",
+            [page.startsWith("cell/"), pages, places.ahead, stepsTold() - root.stepsBefore],
+            [true, [`row+head of ${page}`], page, 0]);
+        if (theLauncher.restsOn?.name !== restedLast) {
+            theLauncher.selected = named(places.rowsOf("cells"), restedLast);
+            theLauncher.restsOn = theLauncher.selected;
+            root.restedAt = Date.now();
+            return;
+        }
         theLauncher.held = [{ row: { key: "collection:agents" } }];
         root.turn = -1;
         root.waiting = "rows rested on in turn";
@@ -2053,24 +2089,42 @@ ShellRoot {
         }
         // However many rows he rests on in turn, the places kept for it are those held
         // lately and no more: the one rested on last, and the one longest since let go,
-        // each only watched ahead going before any place he stepped into. The first may
-        // cost a place stepped into, where every place kept was one; none after it does.
+        // each only watched ahead going before any place he stepped into. None costs a
+        // place stepped into: where every place kept is one, the place watched ahead is
+        // kept one past the most.
         const pages = [];
         for (let n = 0; n <= places.keptMost; n += 1)
             pages.push(`cell/AHED0${n}`);
-        let stepped = [];
+        // He leaves Agents for home with a place watched ahead, and no row rests there: the
+        // steps hold no place before or after, so only his leaving lets it go.
+        places.ahead = pages[0];
+        places.follow();
+        theLauncher.held = [];
+        Expect.same("a place watched ahead is let go as he leaves Agents for home",
+            [pages[0] in places.watched, places.ahead], [true, ""]);
+        theLauncher.held = [{ row: { key: "collection:agents" } }];
+        // A share begins: what was only watched ahead is let go, and what he stepped into
+        // is kept.
+        const stepped = Object.keys(places.steppedInto);
+        const passed = () => places.heldLately.filter(place => !stepped.includes(place));
+        const before = passed();
+        places.sharing = true;
+        Expect.same("as a share begins the places only watched ahead are let go with what"
+            + " they hold, and none he stepped into",
+            [before.includes(pages[0]), passed(),
+                stepped.filter(place => !(place in places.watched))], [true, [], []]);
+        places.sharing = false;
         for (const page of pages) {
             places.ahead = page;
             places.follow();
-            if (page === pages[0])
-                stepped = Object.keys(places.steppedInto);
         }
-        Expect.same("places watched ahead are kept among those held lately and no more, and"
-            + " let go before any he stepped into",
+        Expect.same("places watched ahead are kept among those held lately and no more, but"
+            + " for one past the most where every place kept was stepped into, and no rest"
+            + " lets go a place he stepped into",
             [places.heldLately.length, pages[pages.length - 1] in places.watched,
                 pages[0] in places.watched, stepped.length > 1,
                 stepped.filter(place => !(place in places.watched))],
-            [places.keptMost, true, false, true, []]);
+            [Math.max(places.keptMost, stepped.length + 1), true, false, true, []]);
         root.waiting = "the end";
         Qt.callLater(() => Qt.exit(0));
     }

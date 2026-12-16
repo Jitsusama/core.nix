@@ -14,9 +14,11 @@
   and only while a step holds Agents, by its own row from home, the keyless one of Agents
   opened straight into, or one leading to a place of its; a rest begins a watch ahead of
   no place whose rows are held from before and keeps the one it began though its rows came;
-  a step says in one line where its rows stood as it was taken; of
-  the places held lately the one let go is never one watched now, and one only watched ahead
-  before one stepped into; the
+  a step says in one line where its rows stood as it was taken, held ahead, kept from
+  before, asked ahead and not come or asked at the step, naming its place by its kind and
+  never by the name a network, a machine or a cell was given; of
+  the places held lately the one let go is never one watched now, one only watched ahead
+  before one stepped into, and none he stepped into for a place only watched ahead; the
   collections that hold a place of the launcher's are named once each, and the rows whose
   making no longer says whether they hold anything, of those kept as a line or a step, are
   named by place, with those their place serves no more; a cell's answer is made of whether

@@ -244,7 +244,18 @@ QtObject {
             ["launcher: a step into machines of agents: its rows were held ahead",
                 "launcher: a step into machines of agents: its rows were kept from before",
                 "launcher: a step into machines of agents: its rows were asked at the step",
-                "launcher: a step into machines of agents: its rows were asked at the step"]);
+                "launcher: a step into machines of agents: its rows were asked ahead and had not"
+                    + " come"]);
+        Expect.same("a place is named to the journal by its kind, never by the name a"
+            + " network, a machine or a cell was given",
+            ["network/ties.reef02", "machine/heron", "cell/TIDE01", "lens/network/repo.kelp",
+                "networks"].map(place => [Mycelium.stepSaid(place, true, true),
+                Mycelium.aheadSaid(place)].map(line => line.split(" of agents")[0])),
+            [["launcher: a step into network", "launcher: network"],
+                ["launcher: a step into machine", "launcher: machine"],
+                ["launcher: a step into cell", "launcher: cell"],
+                ["launcher: a step into lens", "launcher: lens"],
+                ["launcher: a step into networks", "launcher: networks"]]);
         const ours = { name: "agents" };
         const theirs = { name: "sessions" };
         Expect.same("a place is watched ahead only while a step holds Agents, by its own row"
@@ -270,13 +281,16 @@ QtObject {
         const lately = ["networks", "machines", "cell/TIDE01", "health"];
         const stepped = { networks: true, machines: true, health: true };
         Expect.same("one only watched ahead goes before any stepped into; with none, the"
-            + " longest since held; never one watched now; and none where all are",
-            [Mycelium.letGo(lately, [], stepped),
-                Mycelium.letGo(lately, ["cell/TIDE01"], stepped),
-                Mycelium.letGo(lately, ["networks", "cell/TIDE01"], stepped),
-                Mycelium.letGo(lately, ["cell/TIDE01"], {}),
-                Mycelium.letGo(lately, lately, stepped)],
-            ["cell/TIDE01", "networks", "machines", "networks", ""]);
+            + " longest since held; never one watched now; none where all are; and none he"
+            + " stepped into for a place only watched ahead",
+            [Mycelium.letGo(lately, [], stepped, ""),
+                Mycelium.letGo(lately, ["cell/TIDE01"], stepped, ""),
+                Mycelium.letGo(lately, ["networks", "cell/TIDE01"], stepped, ""),
+                Mycelium.letGo(lately, ["cell/TIDE01"], {}, ""),
+                Mycelium.letGo(lately, lately, stepped, ""),
+                Mycelium.letGo(lately, ["cell/TIDE01"], stepped, "cell/TIDE01"),
+                Mycelium.letGo(lately, ["cell/REEF02"], stepped, "cell/REEF02")],
+            ["cell/TIDE01", "networks", "machines", "networks", "", "", "cell/TIDE01"]);
 
         Expect.same("a bare link is the top", Mycelium.linked(""), { place: "mycelium" });
         Expect.same("Health by its name", Mycelium.linked("health"), { place: "health" });

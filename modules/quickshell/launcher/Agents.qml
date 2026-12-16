@@ -105,6 +105,7 @@ Provider {
         read: address => provider.heard(address)
         pressSaid: line => Report.say(line)
         stepSaid: line => Report.say(line)
+        sharing: Quiet.sharing
     }
     // The launcher's own rows the top stands in are made again as they change.
     onLandedChanged: places.lentMoved()
