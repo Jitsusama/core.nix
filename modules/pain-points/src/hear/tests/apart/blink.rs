@@ -7,7 +7,7 @@ use super::*;
 
 /// Listings that don't name the session a pain was said in: a node that
 /// blinked and named no cells, and one that named others but not it yet.
-const UNPLACED: [(&str, &str); 2] = [
+pub(super) const UNPLACED: [(&str, &str); 2] = [
     ("", "named no cells"),
     (
         r#"{"Ok":{"Sessions":[{"id":"s-void","address":"VOID01","state":"idle"}]}}"#,

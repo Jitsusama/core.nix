@@ -67,6 +67,13 @@ pub struct Heard {
     /// apart only while that cell is, not while any other is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub apart_in: Option<String>,
+    /// When it was first heard, by a run whose routes couldn't say which
+    /// cells they keep apart; none once a run that sends has named its
+    /// session's cell. Until one does it may be a cell's kept apart, so
+    /// no ledger carries it and the keeper hears nothing of it; unsent,
+    /// it leaves with its age.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unjudged_at: Option<i64>,
     /// When a run first gave it up, said in a cell kept apart, so the
     /// hour says so for an hour from then and no longer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -144,6 +151,13 @@ impl Heard {
     #[must_use]
     pub const fn closed(&self) -> bool {
         self.closed_by.is_some() || self.none.is_some() || self.fixed.is_some()
+    }
+
+    /// Whether no run that sends has named its session's cell since it
+    /// was first heard under routes that couldn't say whom they keep apart.
+    #[must_use]
+    pub const fn unjudged(&self) -> bool {
+        self.unjudged_at.is_some()
     }
 
     /// Whether it is a miss of ours for his ledger: sent to a cell, said

@@ -91,7 +91,10 @@ one record for each bidding standing, the bidding's six fields beside
 the interface's own, heard at `at`. A reader finds a change's by the
 `change` and `person` fields and parses no key. No record for a
 change, and a node that knows no such kind, both read as no bidding:
-the review is held for the person.
+the review is held for the person. A session that has the worker
+socket alone lists and watches the kind there, as here
+([The Worker Socket](the-worker-socket.md#the-worker-socket)), from 16
+December 2026; a strict one reads none.
 
 A link's end hands its node a bidding the machine at its other end
 told it with `{"Bidden": {"from", "bidding"}}`, from 15 December 2026:
