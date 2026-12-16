@@ -11,6 +11,7 @@
 use super::*;
 
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::Instant;
 
 use daemon_serve::serve::Shared;
 
@@ -353,9 +354,17 @@ fn what_the_step_came_to_decides_what_is_served() {
     // doesn't answer in it is read.
     for (round, to, sent, heard, now) in [
         ((None, false), "on", true, true, (Some("on"), true)),
-        // A wake nobody heard leaves the TV as the round read it.
+        // A wake nobody heard leaves the TV as the round read it, even
+        // one answering in a standby a written on would hide.
         ((None, false), "on", true, false, (None, false)),
         ((Some("on"), true), "on", true, false, (Some("on"), true)),
+        (
+            (Some("standby"), true),
+            "on",
+            true,
+            false,
+            (Some("standby"), true),
+        ),
         // Nothing pressed, as the TV's own page said it's in standby.
         (
             (Some("on"), true),
@@ -371,15 +380,33 @@ fn what_the_step_came_to_decides_what_is_served() {
     ] {
         let served = serving(Some(&powered_as(round.0, round.1)));
         let (acting, _) = standing_in(Ok((sent, heard)));
+        let asked = Instant::now();
         assert_eq!(
             answered(&served, &acting, &set_power(to)),
             json!({"done": true}),
             "{to} sent {sent} and heard {heard} wasn't done"
         );
+        let now = (now.0.map(str::to_owned), now.1);
         assert_eq!(
             served_power(&served),
-            (now.0.map(str::to_owned), now.1),
+            now,
             "{to} sent {sent} and heard {heard} from {round:?} was served wrong"
+        );
+        // A round that asked the TV before the act ended, and heard it in
+        // standby and silent as no act here leaves it, is laid over by
+        // what an act heard, and stands where nothing was heard.
+        served.round(&powered_as(Some("standby"), false), asked);
+        let mends = heard || !sent;
+        let held = if mends {
+            now
+        } else {
+            (Some("standby".to_owned()), false)
+        };
+        assert_eq!(
+            served_power(&served),
+            held,
+            "{to} sent {sent} and heard {heard} didn't hold what it heard over a round asked \
+             before it, or held what it didn't hear"
         );
     }
 }
@@ -573,8 +600,9 @@ fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
             "opening ({open}) {took:?} left the wrong app on screen, or vouched for it wrongly"
         );
         assert!(
-            held.power && held.answering,
-            "opening ({open}) {took:?} didn't vouch for the TV on and answering"
+            held.power && held.answering && !held.apps,
+            "opening ({open}) {took:?} didn't vouch for the TV on and answering, or vouched for \
+             the apps it owns to, which it didn't hear"
         );
         assert_eq!(
             (said.power.as_deref(), said.answering),
@@ -584,29 +612,59 @@ fn an_open_puts_its_app_on_screen_and_a_close_takes_off_only_the_one_there() {
     }
 }
 
+// A TV put in standby shows no app and owns to none, one woken keeps
+// both, and one silent when asked is said not to answer. Each vouches for
+// what it set, so a round that asked the TV before is laid over by it:
+// the app but after a wake, and the apps after a standby alone.
 #[test]
-fn a_tv_put_in_standby_shows_no_app() {
-    let mut said = powered_as(Some("on"), true)
+fn a_tv_power_set_says_and_vouches_for_what_it_set() {
+    let mut on = powered_as(Some("on"), true)
         .devices
         .into_iter()
         .find_map(|device| device.television)
         .expect("the record has a TV");
-    said.app = Some(ScreenApp {
+    on.app = Some(ScreenApp {
         id: "111299001912".to_owned(),
         name: "YouTube".to_owned(),
     });
-    said.apps = said.app.iter().cloned().collect();
-    let mut woken = said.clone();
-    set_to(&mut said, "standby", true);
-    set_to(&mut woken, "on", true);
-    assert_eq!(
+    on.apps = on.app.iter().cloned().collect();
+    let all = |app, apps| Vouched {
+        power: true,
+        answering: true,
+        app,
+        apps,
+    };
+    for (to, answer, power, shows, vouched) in [
         (
-            (said.app.is_some(), said.apps.len()),
-            (woken.app.is_some(), woken.apps.len())
+            "standby",
+            Answer::As,
+            Some("standby"),
+            (false, 0),
+            all(true, true),
         ),
-        ((false, 0), (true, 1)),
-        "a TV put in standby kept an app on screen or apps to open, or one woken lost them"
-    );
+        ("on", Answer::As, Some("on"), (true, 1), all(false, false)),
+        (
+            "standby",
+            Answer::Silent,
+            None,
+            (false, 1),
+            all(true, false),
+        ),
+    ] {
+        let mut said = on.clone();
+        let held = set_to(&mut said, to, answer);
+        assert_eq!(
+            (
+                said.power.as_deref(),
+                said.answering,
+                (said.app.is_some(), said.apps.len()),
+                held
+            ),
+            (power, answer == Answer::As, shows, vouched),
+            "a TV set {to} ({answer:?}) was left with the wrong figures, or vouched for the \
+             wrong ones"
+        );
+    }
 }
 
 // A round served while the act runs, as the minute's can be, read what
@@ -811,7 +869,7 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
     };
     let power = format!("row:home:{TELEVISION}:power");
     let drawn = keyed(&rows(&asleep, &words), &format!("{power}:on"))["acts"][0]["becomes"].clone();
-    mended(&served, TELEVISION, |said| set_to(said, "on", true));
+    mended(&served, TELEVISION, |said| set_to(said, "on", Answer::As));
     let after = rows(&served.house().expect("a round was served"), &words);
     assert_eq!(
         keyed(&after, &power)["side"],
@@ -825,27 +883,4 @@ fn a_tv_woken_from_a_standby_it_doesnt_answer_in_is_served_as_its_row_drew_it() 
             .contains(&silent),
         "the woken TV was still said not to answer"
     );
-}
-
-// A wake nobody heard changes nothing the round said: not the TV's power,
-// which its own row would draw beside its silent mark, nor whether it
-// answers, whether the round found it silent, on, or answering in a
-// standby a written on would hide.
-#[test]
-fn a_tv_sent_a_wake_nobody_heard_is_served_as_the_round_found_it() {
-    let words = Words::launchers();
-    for round in [asleep(), golden(), powered_as(Some("standby"), true)] {
-        let served = serving(Some(&round));
-        let (acting, _) = standing_in(Ok((true, false)));
-        assert_eq!(
-            answered(&served, &acting, &set_power("on")),
-            json!({"done": true}),
-            "a wake sent wasn't done"
-        );
-        assert_eq!(
-            rows(&served.house().expect("a round was served"), &words),
-            rows(&round, &words),
-            "a wake nobody heard changed what Home serves of the TV"
-        );
-    }
 }
