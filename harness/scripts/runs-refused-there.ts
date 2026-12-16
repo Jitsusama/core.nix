@@ -20,6 +20,7 @@
  */
 
 import { execFileSync } from "node:child_process";
+import { isRecord } from "../lib/internal/record.ts";
 
 /** The name a node counts a run refused at its own socket under. */
 const RUN_THERE = "socket:run-there";
@@ -35,10 +36,6 @@ export interface RefusedThere {
 	readonly counted: number;
 	/** How many said no count for it. */
 	readonly uncounted: number;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /**
