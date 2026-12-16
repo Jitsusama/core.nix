@@ -568,7 +568,7 @@ const WAYS_ON =
 
 /** Why a moved tree gets no more than a plain release. */
 function onPathAlone(tree: QuestTree): string {
-	return `the quest's record of it names another machine, ${tree.host}, so only its path says the folder here is the tree it cut`;
+	return `the hypha's record of it names another machine, ${tree.host}, so only its path says the folder here is the tree it cut`;
 }
 
 /** What stands in place of an offer of force, for a moved tree. */
@@ -609,7 +609,7 @@ export function releasedFromHere(
 	also: string,
 	said: readonly PruneSaid[],
 ): QuestResult {
-	if (!state.questDir) return refuse("Load a quest first.");
+	if (!state.questDir) return refuse("Extend a hypha first.");
 	const machines = machinesNaming(path, trees);
 	const named =
 		machines.length > 1
@@ -622,10 +622,10 @@ export function releasedFromHere(
 	setPendingPrune(state.questDir, null, { clearPath: path });
 	logHarnessEntry(
 		state,
-		`Released tree at ${path} from this machine; the quest's ${stay} may no longer stand there.`,
+		`Released tree at ${path} from this machine; the hypha's ${stay} may no longer stand there.`,
 	);
 	return ok(
-		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The quest's ${stay} may no longer stand there.${also}`,
+		`Tree at ${displayPath(path)} released from this machine, where its folder stood with no record of this machine's. The hypha's ${stay} may no longer stand there.${also}`,
 		{ path, prunesSaid: said, recordedOn: machines },
 	);
 }

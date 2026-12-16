@@ -191,7 +191,7 @@ describe("a quest's tree given back with `tree-release`", () => {
 			asked.map((input) => [input.path, input.ended, input.force]),
 		).toEqual([[path, undefined, false]]);
 		expect(released.message).toContain(
-			`The quest's record of it on ${left} stays`,
+			`The hypha's record of it on ${left} stays`,
 		);
 	});
 

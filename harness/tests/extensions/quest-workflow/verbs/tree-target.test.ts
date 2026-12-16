@@ -276,7 +276,7 @@ function releasingProvider(
 
 /** What a moved tree is told in place of an offer of force. */
 const NO_FORCE =
-	"Force isn't taken for it: the quest's record of it names another machine, kestrel, so only its path says the folder here is the tree it cut.";
+	"Force isn't taken for it: the hypha's record of it names another machine, kestrel, so only its path says the folder here is the tree it cut.";
 
 describe("a tree the quest cut whose record names other machines only", () => {
 	it("is released where its folder stands here, and the other machines' records stay", async () => {
@@ -296,7 +296,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 		expect(result).toMatchObject({
 			ok: true,
-			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The quest's records of it on kestrel, skiff and tern stay, each for its own machine alone to drop, though the folder each names may no longer stand there.`,
+			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The hypha's records of it on kestrel, skiff and tern stay, each for its own machine alone to drop, though the folder each names may no longer stand there.`,
 			details: { path: moved, recordedOn: ["kestrel", "skiff", "tern"] },
 		});
 		expect(seen.pruned).toEqual([moved]);
@@ -309,7 +309,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 			readFileSync(harnessLogPath(state.questDir ?? ""), "utf8"),
 			"the harness log says what went and what stays",
 		).toContain(
-			`Released tree at ${moved} from this machine; the quest's records of it on kestrel, skiff and tern stay, each for its own machine alone to drop, though the folder each names may no longer stand there.`,
+			`Released tree at ${moved} from this machine; the hypha's records of it on kestrel, skiff and tern stay, each for its own machine alone to drop, though the folder each names may no longer stand there.`,
 		);
 	});
 
@@ -325,7 +325,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 		expect(result).toMatchObject({
 			ok: true,
-			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The quest's record of it on kestrel stays, for kestrel alone to drop, though the folder it names may no longer stand there.`,
+			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The hypha's record of it on kestrel stays, for kestrel alone to drop, though the folder it names may no longer stand there.`,
 		});
 		expect(seen.pruned).toEqual([moved]);
 		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
@@ -364,7 +364,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 		expect(result).toMatchObject({
 			ok: false,
-			guidance: `⊘ Tree at ${displayPath(moved)} isn't released by force: the quest's record of it names another machine, kestrel, so only its path says the folder here is the tree it cut. Release it without force, which takes a tree with nothing in it to lose. Record and push the work it holds and release it again, or leave it standing for the machine's sweep of trees to take by its own rules.`,
+			guidance: `⊘ Tree at ${displayPath(moved)} isn't released by force: the hypha's record of it names another machine, kestrel, so only its path says the folder here is the tree it cut. Release it without force, which takes a tree with nothing in it to lose. Record and push the work it holds and release it again, or leave it standing for the machine's sweep of trees to take by its own rules.`,
 		});
 		expect(seen.pruned).toEqual([]);
 		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
@@ -428,7 +428,7 @@ describe("a tree the quest cut whose record names other machines only", () => {
 
 		expect(result).toMatchObject({
 			ok: true,
-			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The quest's record of it on kestrel stays, for kestrel alone to drop, though the folder it names may no longer stand there. Its provider failed once the folder had gone: Its branch couldn't be deleted.`,
+			message: `Tree at ${displayPath(moved)} released from this machine, where its folder stood with no record of this machine's. The hypha's record of it on kestrel stays, for kestrel alone to drop, though the folder it names may no longer stand there. Its provider failed once the folder had gone: Its branch couldn't be deleted.`,
 		});
 		expect(blockedOn(state)).toEqual([]);
 		expect(recordsOn(state)).toEqual([`${moved} on kestrel`]);
