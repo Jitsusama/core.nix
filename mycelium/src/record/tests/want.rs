@@ -51,6 +51,22 @@ fn asking(ask: &Value) -> Value {
     json!({"kind": "question", "since": SINCE, "said": "Which tide?", "ask": ask})
 }
 
+/// The presence a link carried from tern of a session at REEF01 whose
+/// want is `wants`.
+fn carried(wants: &Value) -> Presence {
+    Presence {
+        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
+        body: Arc::new(json!({
+            "session": "019a0000-0000-7000-8000-000000000000",
+            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
+            "wants": wants,
+        })),
+        elsewhere: Some("tern".to_owned()),
+        lives: true,
+        unreachable_since: None,
+    }
+}
+
 /// `many` choices, each valued and labelled by its place.
 fn choices(many: usize) -> Vec<Value> {
     (0..many)
@@ -224,18 +240,7 @@ fn a_want_a_link_carried_from_another_machine_is_read_into_its_record_and_back_t
     let mut wants = asking(&ask);
     wants["id"] = json!(format!("question@{SINCE}"));
     wants["asked"] = json!("The ebb runs at six.\nWhich tide?");
-    let presence = Presence {
-        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
-        body: Arc::new(json!({
-            "session": "019a0000-0000-7000-8000-000000000000",
-            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
-            "wants": wants,
-        })),
-        elsewhere: Some("tern".to_owned()),
-        lives: true,
-        unreachable_since: None,
-    };
-    let far = crate::mesh::session(&presence, "skiff").expect("the presence is a session's");
+    let far = crate::mesh::session(&carried(&wants), "skiff").expect("the presence is a session's");
     let said = serde_json::to_value(&far).expect("a record is said");
     assert_eq!(
         (&said["machine"], &said["wants"]),
@@ -331,18 +336,7 @@ fn a_choice_keeps_what_picking_it_bids_whole_or_not_at_all() {
     }
     let mut wants = offered(&json!({"change": change, "mode": "show"}));
     wants["id"] = json!(format!("question@{SINCE}"));
-    let presence = Presence {
-        session: "019a0000-0000-7000-8000-000000000000".to_owned(),
-        body: Arc::new(json!({
-            "session": "019a0000-0000-7000-8000-000000000000",
-            "addresses": ["REEF01"], "groups": [], "at": "2026-12-14T07:01:00Z",
-            "wants": wants,
-        })),
-        elsewhere: Some("tern".to_owned()),
-        lives: true,
-        unreachable_since: None,
-    };
-    let far = crate::mesh::session(&presence, "skiff").expect("the presence is a session's");
+    let far = crate::mesh::session(&carried(&wants), "skiff").expect("the presence is a session's");
     let said = serde_json::to_value(&far).expect("a record is said");
     assert_eq!(
         said["wants"]["ask"]["choices"][0]["bid"],
