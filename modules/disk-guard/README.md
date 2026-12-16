@@ -12,8 +12,9 @@ work waits for (`routine`, with `waits_for`: the charger, on one,
 power saving to end, and off one saving power, both), and
 `disk-guard status` says it in a line (`src/cli/reads/waits.rs`).
 The wait is bounded: a laptop opened only off the charger would
-otherwise have no upkeep and no count for as long as it was. Three days after the machine's last spare moment on the
-charger, kept in its memory as `spare_at` and counted from a
+otherwise have no upkeep and no count for as long as it was. Three
+days after the machine's last spare moment on the charger, kept in
+its memory as `spare_at` and counted from a
 guard's first look where it remembers none, upkeep goes on a
 battery over half where no upkeep pass has ended for three days
 (`upkeep_ran`), and so does the night's count, in its hours, where
