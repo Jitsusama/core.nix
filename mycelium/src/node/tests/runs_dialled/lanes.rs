@@ -1,5 +1,5 @@
-//! The lanes a worker sprouts on the machine that dialled it, as
-//! they begin beside those that go there already.
+//! The lanes a worker sprouts on the machine that dialled it, held
+//! to a number at once for each worker.
 //!
 //! Each book here is its file laid before the node is made, and each
 //! hold a record laid by hand whose holder is this process, so a
@@ -10,6 +10,11 @@ use super::*;
 
 /// Another worker skiff dialled.
 const OTHER: &str = "kestrel";
+
+/// What skiff answers a lane [`WORKER`] sprouts past its most, whole.
+const NO_MORE: &str = "skiff begins no more lanes for osprey, which it dialled: 4 of them run \
+                       there now, the most at once, so sprout again once one ends, or on \
+                       another machine";
 
 /// A line of skiff's book for a start that landed as the hold `held`
 /// there, the person's, relayed from `from` where it names one, with
@@ -80,6 +85,27 @@ fn four_lanes() -> Vec<Value> {
         .collect()
 }
 
+// A worker's sprout is booked as the person's where a person works,
+// so it counts toward no cell there and nothing held one worker's
+// lanes to a number. Four of them running, the fifth is refused in
+// words that name both machines and end on what to do, and nothing
+// is handed to a holder.
+#[tokio::test]
+async fn a_worker_with_four_lanes_running_where_it_was_dialled_is_refused_a_fifth() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let running = ["aa000001", "aa000002", "aa000003", "aa000004"];
+    let (skiff, lane) = skiff_holding(dir.path(), &four_lanes(), &running);
+    assert_eq!(
+        sprouted(&skiff, dir.path(), WORKER, &lane).await.as_deref(),
+        Some(NO_MORE),
+        "wanted: the fifth lane refused, whole"
+    );
+    assert!(
+        !dir.path().join("given").exists(),
+        "wanted: no holder handed a lane that was refused"
+    );
+}
+
 // What goes is read of the holds that run, never of an end the book
 // was told: with one of the four ended, whatever the book says of
 // it, the worker's next lane begins.
@@ -115,6 +141,38 @@ async fn only_a_workers_own_lanes_count_toward_its_four() {
         sprouted(&skiff, dir.path(), WORKER, &lane).await,
         None,
         "wanted: a fourth lane begun, three of the worker's own running among seven holds"
+    );
+}
+
+// A lane let go ahead and not yet kept runs as no hold, so two of
+// them would pass together: those still beginning count with those
+// that run, and count no more once they are kept as begun nowhere.
+#[tokio::test]
+async fn a_workers_lanes_still_beginning_count_with_those_that_run() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let mut lines = four_lanes();
+    lines.truncate(2);
+    let (skiff, lane) = skiff_holding(dir.path(), &lines, &["aa000001", "aa000002"]);
+    let now = jiff::Timestamp::now().as_millisecond();
+    let beginning = [(); 2].map(|()| {
+        let asked = starts::Kept {
+            relayed_from: Some(WORKER.to_owned()),
+            ..starts::Kept::asked(now, By::Person, &lane)
+        };
+        skiff.starts.admit(asked).expect("the person's is let go")
+    });
+    assert_eq!(
+        sprouted(&skiff, dir.path(), WORKER, &lane).await.as_deref(),
+        Some(NO_MORE),
+        "wanted: refused, two lanes running and two beginning"
+    );
+    for one in beginning {
+        skiff.starts.keep(one, Err("nothing began".to_owned()), 0);
+    }
+    assert_eq!(
+        sprouted(&skiff, dir.path(), WORKER, &lane).await,
+        None,
+        "wanted: a lane begun once the two beginning are kept as begun nowhere"
     );
 }
 
