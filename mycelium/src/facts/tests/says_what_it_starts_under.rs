@@ -655,12 +655,12 @@ fn a_ninth_fault_of_a_builds_file_is_untold_and_the_eight_spend_no_line_of_the_s
     assert_eq!(
         faults,
         [1, 1, 1, 1, 1, 1, 1, 1, 0],
-        "eight builds' faults are told and the ninth within the hour is not: {told:?}"
+        "eight links' faults are told and the ninth link's within the hour is not: {told:?}"
     );
     assert_eq!(
         lines_of(&names),
         1,
-        "a fault of the system's file is told after the builds' eight: {told:?}"
+        "a fault of the system's file is told after the links' eight: {told:?}"
     );
 }
 
