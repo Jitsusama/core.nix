@@ -237,6 +237,37 @@ describe("what a carry about to go leaves here unsaid", () => {
 		);
 	});
 
+	// A fenced command can write such a checkout's settings, and git
+	// started in it as the person would start what they name.
+	it("starts no git in a start checkout only a run inside its session's fence reads, and says nothing was listed of it", async () => {
+		const tree = await treeIgnoring();
+		written(tree, ".env", "TOKEN=1\n");
+		const beside = await treeIgnoring(join(folder(made, "home"), "lib"));
+		written(beside, "run.log");
+		const started: string[] = [];
+		const witnessed: Exec = (program, args) => {
+			started.push(args.join(" "));
+			return exec(program, args);
+		};
+
+		const said = await whatStaysUnsaid({
+			...leaving([tree, beside], async () => 0),
+			exec: witnessed,
+			start: { folder: tree, fenced: {} },
+		});
+
+		expect(
+			started.filter((words) => words.includes(tree)),
+			"git started in it",
+		).toEqual([]);
+		expect(said).toContain(
+			`- ${tree}: git couldn't list what it ignores there: a sandboxed command can write its git settings, so no git of the carry's own is started in it; what git ignores there stays, unlisted`,
+		);
+		expect(said, "the tree beside it is read as ever").toContain(
+			`- ${beside}: 1 path git ignores: "run.log"`,
+		);
+	});
+
 	// A tree gone from here is skipped by the carry, which says so.
 	it("reads no tree whose head can't be read", async () => {
 		const gone = join(folder(made, "home"), "gone");

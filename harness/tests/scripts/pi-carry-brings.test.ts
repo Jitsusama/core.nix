@@ -7,12 +7,14 @@
  * changes nothing in the checkout.
  */
 
-import { execFile } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import {
 	existsSync,
 	mkdirSync,
 	readdirSync,
 	statSync,
+	utimesSync,
 	writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
@@ -124,8 +126,9 @@ describe("pi-carry brings", () => {
 
 	// It runs as the person, with no session's fence to read such a
 	// checkout in, and git started in it would start what a fenced
-	// command wrote in its settings.
-	it("exits 0 for a checkout whose git settings the fence doesn't keep, starting no git, and says its session's carry reads it inside that session's fence", async () => {
+	// command wrote in its settings. Not 0: a session with no fence
+	// leaves such a checkout behind, and 0 never means that.
+	it("exits 2 for a checkout whose git settings the fence doesn't keep, starting no git, and says its session's carry reads it inside that session's fence or goes without it", async () => {
 		const { env, home } = await machine();
 		const unkept = await cloneAt(
 			await bareOrigin(made),
@@ -147,10 +150,13 @@ describe("pi-carry brings", () => {
 			unkept,
 		);
 
-		expect(said.code, said.stderr).toBe(0);
+		expect(said.code, said.stderr).toBe(2);
 		expect(linesOf(said.stdout), "one line").toHaveLength(1);
 		expect(said.stdout).toContain("inside that session's fence");
 		expect(said.stdout).toContain("no git was started in it here");
+		expect(said.stdout).toContain(
+			"A session whose commands run in no fence goes without it",
+		);
 		expect(existsSync(join(home, "git-started")), "a git was started").toBe(
 			false,
 		);
@@ -284,6 +290,70 @@ describe("pi-carry reads and pi-carry packs, which a session's carry runs inside
 			"the patch last",
 		).toBe(true);
 		expect(filesIn(tree).length, "the checkout stands").toBeGreaterThan(0);
+	});
+
+	// A run exits as it answers, and what its reader hasn't taken by
+	// then is lost: the carry then counts fewer bytes than the line
+	// gives and refuses a checkout that packed well.
+	it("packs: every byte the line gives reaches a reader that is slow to take them", async () => {
+		const { env, tree } = await machine();
+		// Past what a pipe holds, and nothing git can make smaller.
+		await commit(
+			tree,
+			"large.bin",
+			randomBytes(2 * 1024 * 1024).toString("hex"),
+		);
+
+		const child = spawn(
+			"node",
+			[
+				"--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+				PI_CARRY,
+				"packs",
+				tree,
+			],
+			{ env, stdio: ["ignore", "pipe", "ignore"] },
+		);
+		const pieces: Buffer[] = [];
+		const code = new Promise<number | null>((done) =>
+			child.once("close", done),
+		);
+		// The reader takes nothing for a moment, so the pipe fills and
+		// the run waits on it, as a carry busy writing to disk makes it.
+		await new Promise((taken) => setTimeout(taken, 1500));
+		child.stdout.on("data", (piece: Buffer) => pieces.push(piece));
+
+		expect(await code).toBe(0);
+		const wrote = Buffer.concat(pieces);
+		const end = wrote.indexOf(0x0a);
+		const line = JSON.parse(wrote.subarray(0, end).toString());
+		expect(line.bundle, "a bundle past what a pipe holds").toBeGreaterThan(
+			1024 * 1024,
+		);
+		expect(wrote.length, "the whole of what the line gives").toBe(
+			end + 1 + line.bundle + line.patch,
+		);
+	}, 120_000);
+
+	// A pack its carry stopped at its clock is killed, and takes away
+	// nothing: every try of that carry would leave another bundle.
+	it("packs: takes away the folder a pack killed long ago left in the temporary folder, and leaves a young one", async () => {
+		const { env, home, tree } = await machine();
+		const temporary = join(home, "tmp");
+		const old = join(temporary, "pi-carry-packs-killed");
+		const young = join(temporary, "pi-carry-packs-going");
+		mkdirSync(old, { recursive: true });
+		mkdirSync(young);
+		writeFileSync(join(old, "packed.bundle"), "half a bundle");
+		const anHourAgo = new Date(Date.now() - 60 * 60_000);
+		utimesSync(old, anHourAgo, anHourAgo);
+
+		const said = await wrote({ ...env, TMPDIR: temporary }, "packs", tree);
+
+		expect(said.code).toBe(0);
+		expect(readdirSync(temporary), "its own folder gone too").toEqual([
+			"pi-carry-packs-going",
+		]);
 	});
 
 	it("packs: the read's own line, and no bytes, for a checkout a carry would not bring", async () => {

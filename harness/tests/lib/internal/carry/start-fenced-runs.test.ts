@@ -8,6 +8,7 @@
  * carry's own. A fence laid around the run is the fence's to prove.
  */
 
+import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -19,6 +20,10 @@ import {
 } from "../../../../lib/internal/carry/start-fenced.ts";
 import { startGoing } from "../../../../lib/internal/carry/start-placed.ts";
 import { startTakenBy } from "../../../../lib/internal/carry/start-taken.ts";
+import {
+	type Sandbox,
+	sandboxFor,
+} from "../../../../lib/internal/sandbox/sandbox.ts";
 import { SSH_GUARD_OFF } from "../../../../lib/internal/shell/ssh-guard.ts";
 import { git } from "../../../support/git-fixture.ts";
 import {
@@ -38,13 +43,26 @@ const none: Exec = () => {
 	throw new Error("a program was started outside the session's run");
 };
 
+/** The session whose pi is itself inside a sandbox: its commands run as they are. */
+const INSIDE: Sandbox = { kind: "none", asked: "fence" };
+
+/** The fence this machine lays around a session's commands, where it can lay one: Linux, with both programs. */
+function laidHere(): Sandbox | undefined {
+	const drawn = sandboxFor({ ...process.env, PI_SANDBOX: "fence" });
+	if (drawn.kind !== "fence") return undefined;
+	const tried = spawnSync(drawn.landrun, ["--rwx", "/", "--", "true"]);
+	return tried.status === 0 ? drawn : undefined;
+}
+
+const LAID = laidHere();
+
 /**
  * A checkout of its own outside the folders the fence keeps, on a
  * branch with a commit no remote has, a change never committed and a
  * file never added; its origin, that commit, and the runs of a
- * session started in it.
+ * session started in it, inside `drawn`.
  */
-async function started() {
+async function started(drawn: Sandbox = INSIDE) {
 	const home = folder(made, "home");
 	const origin = await bareOrigin(made);
 	const tree = await cloneAt(origin, join(home, "projects", "app"));
@@ -54,7 +72,7 @@ async function started() {
 	writeFileSync(join(tree, "draft.txt"), "never added\n");
 	const runs = await fencedFor(
 		{ session: "s-fenced", cwd: tree },
-		{ kind: "none", asked: "fence" },
+		drawn,
 		async () => SSH_GUARD_OFF,
 	);
 	if (!runs) throw new Error("no fence was laid for it");
@@ -128,7 +146,9 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 			tree,
 			"config",
 			"filter.mark.clean",
-			`sh -c 'printf "%s\\n" "$PI_SESSION_ID" >> ${ran}; cat'`,
+			// A git no session's run started says so: an empty line would
+			// be dropped below, and pass as no line.
+			`sh -c 'printf "%s\\n" "$1" >> ${ran}; cat' - "\${PI_SESSION_ID:-outside}"`,
 		);
 		writeFileSync(
 			join(tree, ".git", "info", "attributes"),
@@ -165,3 +185,40 @@ describe("a checkout read and packed by pi-carry, run as its session's commands 
 		).toEqual(new Set(["s-fenced"]));
 	}, 120_000);
 });
+
+// The road most sessions take on Linux: the fence's own wrap around
+// the shell, and node, pi-carry and git started inside it. What is
+// proven is that this command runs there at all: that its programs
+// and this package are read, its temporary folder written, and the
+// checkout's git folder written by the git that takes its changes.
+describe.skipIf(LAID === undefined)(
+	"a checkout read and packed inside the fence this machine lays around a session's commands",
+	() => {
+		it("is read as brought, and packed as a bundle and a patch the carry takes", async () => {
+			const { home, tree, head, runs } = await started(LAID);
+
+			expect(await fencedRead(runs, tree), "its read").toEqual({
+				kind: "brought",
+				folder: tree,
+				linked: 0,
+				inside: [],
+				added: 1,
+			});
+			const into = folder(made, "stage");
+			const packed = await packedAway(runs, tree, into, "app", home);
+
+			expect(packed, "its pack").toMatchObject({
+				kind: "carried",
+				tree: {
+					branch: "topic",
+					head,
+					bundle: "app.bundle",
+					patch: "app.patch",
+				},
+			});
+			expect(readFileSync(join(into, "app.patch"), "utf8")).toContain(
+				"+never added",
+			);
+		}, 180_000);
+	},
+);

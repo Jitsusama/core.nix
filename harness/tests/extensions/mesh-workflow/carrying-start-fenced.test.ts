@@ -11,10 +11,13 @@
  * own, as a checkout under `src` does. The fence here is the one a
  * session has whose pi is itself inside a sandbox, so its commands
  * run as they are; that a fence holds what runs in it is the fence's
- * own to prove.
+ * own to prove. What is proven here is whose run starts git in the
+ * checkout: a git first on `PATH` writes down each start, and across
+ * the whole carry every one in the checkout is the session's.
  */
 
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { carryThisSession } from "../../../extensions/mesh-workflow/carrying.ts";
@@ -54,6 +57,9 @@ vi.mock("../../../lib/internal/sandbox/sandbox.ts", async (original) => ({
 }));
 
 const QUEST = "QEST-20261216-FENCED";
+
+/** Where a machine keeps its hyphae's scratch folders, from its home. */
+const SCRATCHES = join(".cache", "pi", "scratch");
 const ID = "s-fenced";
 
 const made: string[] = [];
@@ -68,7 +74,33 @@ afterEach(() => {
 	])
 		rmSync(kept, { recursive: true, force: true });
 	removeAll(made);
+	vi.unstubAllEnvs();
 });
+
+/** This machine's git, as `PATH` finds it before a case puts another first. */
+const GIT = execFileSync("sh", ["-c", "command -v git"], {
+	encoding: "utf8",
+}).trim();
+
+/**
+ * Puts a git first on `PATH` that writes down whose run started it,
+ * in which folder and with which words, then runs this machine's;
+ * answers the file it writes to. A session's run names its session,
+ * and a git the carry starts itself names none.
+ */
+function witnessedGit(): string {
+	const bin = folder(made, "bin");
+	const log = join(bin, "started");
+	writeFileSync(
+		join(bin, "git"),
+		`#!/bin/sh\nprintf '%s\\t%s\\t%s\\n' "${"$"}{PI_SESSION_ID:-outside}" "$PWD" "$*" >> ${log}\nexec ${GIT} "$@"\n`,
+		{ mode: 0o755 },
+	);
+	vi.stubEnv("PATH", `${bin}:${process.env.PATH}`);
+	// The session's id is its run's alone to say.
+	vi.stubEnv("PI_SESSION_ID", "");
+	return log;
+}
 
 /** Where the work tool cuts its trees under `home`, on either machine. */
 const treesOf = (home: string) => join(home, "state", "work", "trees");
@@ -89,6 +121,8 @@ function fileOf(cwd: string): string {
  * a change never committed and a file never added.
  */
 async function started(home: string, at: string) {
+	// The machine's scratches lie under its home, as they do on one.
+	vi.stubEnv("PI_QUEST_WORKSPACES", join(home, SCRATCHES));
 	const tree = await cloneAt(await bareOrigin(made), join(home, at));
 	await git(tree, "checkout", "-q", "-b", "topic");
 	const head = await commit(tree, "work.txt", "unpushed\n");
@@ -97,18 +131,32 @@ async function started(home: string, at: string) {
 	return { tree, head };
 }
 
-/** Carries the session started in `cwd` to skiff, keeping what it is told. */
+/**
+ * Carries the session started in `cwd` to skiff, keeping what it is
+ * told and each git started while it went, as {@link witnessedGit}
+ * wrote it down.
+ */
 async function carriedFrom(home: string, cwd: string) {
 	loaded(ID, QUEST);
 	const told: string[] = [];
-	await carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
-		home,
-		trees: treesOf(home),
-		note: (text) => {
-			told.push(text);
-		},
-	});
-	return { told, done: readHandover(doneFileOf(handover(), ID)) };
+	const path = process.env.PATH;
+	const log = witnessedGit();
+	try {
+		await carryThisSession(session(ID, cwd, fileOf(cwd)), "skiff", {
+			home,
+			trees: treesOf(home),
+			note: (text) => {
+				told.push(text);
+			},
+		});
+	} finally {
+		// What the case itself asks of git afterwards is no carry's.
+		vi.stubEnv("PATH", path ?? "");
+	}
+	const gits = existsSync(log)
+		? readFileSync(log, "utf8").split("\n").filter(Boolean)
+		: [];
+	return { told, gits, done: readHandover(doneFileOf(handover(), ID)) };
 }
 
 /** The session's arrival on the machine whose home is `arriving`: whether it went through whole. */
@@ -141,7 +189,9 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 			"a folder the person keeps outside the ones the fence guards",
 			"projects/app",
 		],
-		["another hypha's scratch", ".cache/pi/scratch/QEST-20261007-OTHERS/app"],
+		// Its own, which a fence lets its commands write: another's is
+		// read-only inside one, and a pack there can't write its objects.
+		["its own hypha's scratch", join(SCRATCHES, QUEST, "app")],
 	])(
 		"takes one in %s through the session's own runs, and it arrives as a tree of the session's own with its branch, its commit no remote has and its changes",
 		async (_where, at) => {
@@ -149,7 +199,27 @@ describe("a fenced session's carry and a start checkout whose git settings a fen
 			const { tree, head } = await started(home, at);
 			const before = await stoodAs(tree);
 
-			const { done, told } = await carriedFrom(home, tree);
+			const { done, told, gits } = await carriedFrom(home, tree);
+
+			const inIt = gits.filter((started) => started.includes(tree));
+			expect(
+				inIt.filter((started) => started.startsWith(`${ID}\t`)).length,
+				"git was started in the checkout by the session's own runs",
+			).toBeGreaterThan(0);
+			expect(
+				inIt.filter((started) => !started.startsWith(`${ID}\t`)),
+				"and by nothing else: no git of the carry's own, start to end",
+			).toEqual([]);
+			expect(
+				told.filter((text) =>
+					text.includes("git couldn't list what it ignores"),
+				),
+				"and the session is told nothing git ignores in it was listed",
+			).toEqual([
+				expect.stringContaining(
+					`- ${tree}: git couldn't list what it ignores there: a sandboxed command can write its git settings`,
+				),
+			]);
 
 			expect(done?.trees, "its done file names the one tree").toHaveLength(1);
 			const named = done?.trees[0];

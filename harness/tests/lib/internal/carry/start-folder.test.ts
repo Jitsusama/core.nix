@@ -299,6 +299,23 @@ describe("the folder a session was started in, as its carry would take it", () =
 		);
 	});
 
+	// An arrival refuses such an origin, so it is refused where its
+	// work still is, and not found stranded once its session has left.
+	it("refuses one whose origin names a program for git to start", async () => {
+		const places = machine();
+		const bridged = await checkout(places, "src/bridged");
+		await git(
+			bridged,
+			"config",
+			"remote.origin.url",
+			"hg::https://example.com/app",
+		);
+
+		expect(await judged(bridged, places)).toBe(
+			"refused: Its origin names a program for git to start, which no machine takes from a done file, so it isn't carried: point its origin at an address git reaches itself first.",
+		);
+	});
+
 	it("refuses one with no origin, with no commit, or whose settings name another work tree", async () => {
 		const places = machine();
 		const unset = await checkout(places, "src/unset");

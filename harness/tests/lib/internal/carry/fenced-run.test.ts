@@ -4,6 +4,7 @@
  * it is opened by a name a fenced command could have swapped.
  */
 
+import { spawnSync } from "node:child_process";
 import {
 	existsSync,
 	readFileSync,
@@ -17,6 +18,7 @@ import {
 	EXIT_ABORTED,
 	EXIT_SAID_TOO_MUCH,
 	EXIT_TIMED_OUT,
+	withCallSignal,
 } from "../../../../lib/core/exec/index.ts";
 import {
 	EXIT_UNKEPT,
@@ -64,11 +66,21 @@ async function runs(drawn: Sandbox = INSIDE): Promise<Fenced> {
 
 const ROOMY = { size: 1_000_000, clockMs: 20_000 };
 
-/** Whether the process a run left is gone. */
-const gone = (pidFile: string) => () =>
-	expect(() =>
-		process.kill(Number(readFileSync(pidFile, "utf8")), 0),
-	).toThrow();
+/**
+ * Whether the process whose id a run wrote in `pidFile` is gone. The
+ * id is read first: a file never written would otherwise pass as a
+ * process gone.
+ */
+const gone = (pidFile: string) => () => {
+	const pid = Number(readFileSync(pidFile, "utf8"));
+	expect(pid, "the id its command wrote").toBeGreaterThan(0);
+	expect(() => process.kill(pid, 0), "it is gone").toThrow();
+};
+
+/** Whether this machine has a program that starts one in a session of its own. */
+const SETSID =
+	spawnSync("sh", ["-c", "command -v setsid"], { stdio: "ignore" }).status ===
+	0;
 
 describe("whether a fence is laid for a session's commands", () => {
 	it("is laid where they are fenced or the pi that runs them is, and nowhere else", () => {
@@ -84,7 +96,7 @@ describe("whether a fence is laid for a session's commands", () => {
 		).toEqual([false, false, true, true, true]);
 	});
 
-	it("runs nothing where none is laid, or where its ssh guard can't be read", async () => {
+	it("runs nothing where none is laid", async () => {
 		const place = { session: "this-session", cwd: checkout };
 		expect(
 			[
@@ -94,12 +106,20 @@ describe("whether a fence is laid for a session's commands", () => {
 					{ kind: "refused", reason: "no fence on this machine" },
 					unguarded,
 				),
-				await fencedFor(place, INSIDE, () =>
-					Promise.reject(new Error("a config that can't be read")),
-				),
 			],
-			"unfenced, refused, unguarded",
-		).toEqual([undefined, undefined, undefined]);
+			"unfenced, refused",
+		).toEqual([undefined, undefined]);
+	});
+
+	// Answered as no fence, its session would go without its checkout.
+	it("throws where one is laid and its ssh guard can't be read, so it is never taken for no fence", async () => {
+		await expect(
+			fencedFor({ session: "this-session", cwd: checkout }, INSIDE, () =>
+				Promise.reject(new Error("a config that can't be read")),
+			),
+		).rejects.toThrow(
+			"this session's ssh guard couldn't be read, so nothing is started inside its fence",
+		);
 	});
 });
 
@@ -199,7 +219,7 @@ describe("a run whose standard output is kept as a file of the carry's", () => {
 		const ran = await (await runs()).into(
 			`sleep 30 & echo $! > ${pid}; echo begun; wait; true`,
 			kept,
-			{ size: 1000, clockMs: 300 },
+			{ size: 1000, clockMs: 2000 },
 		);
 
 		expect(ran.code, "stopped at its clock").toBe(EXIT_TIMED_OUT);
@@ -230,6 +250,60 @@ describe("a run whose standard output is kept as a file of the carry's", () => {
 		expect(existsSync(kept), "a file kept of it").toBe(false);
 		await vi.waitFor(gone(pid), { timeout: 5000 });
 	}, 30_000);
+
+	it("is ended as the call its carry runs for ends, where it is given no ending of its own", async () => {
+		const kept = join(staging, "kept");
+		const pid = join(checkout, "pid");
+		const call = new AbortController();
+		const ran = withCallSignal(call.signal, async () =>
+			(await runs()).into(
+				`sleep 30 & echo $! > ${pid}; wait; true`,
+				kept,
+				ROOMY,
+			),
+		);
+		await vi.waitFor(
+			() => expect(existsSync(pid), "its command began").toBe(true),
+			{ timeout: 5000 },
+		);
+
+		call.abort();
+
+		expect((await ran).code, "ended, not waited to its clock").toBe(
+			EXIT_ABORTED,
+		);
+		await vi.waitFor(gone(pid), { timeout: 5000 });
+	}, 30_000);
+
+	// A command a fenced one chose can leave the group a run is killed
+	// by and keep the run's output open: it must hold no carry.
+	it.skipIf(!SETSID)(
+		"answers at its clock though a process that left its group holds its output open",
+		async () => {
+			const pid = join(checkout, "pid");
+			const began = Date.now();
+
+			const ran = await (await runs()).said(
+				`setsid sleep 20 & echo $! > ${pid}; wait; true`,
+				{ size: 1000, clockMs: 1000 },
+			);
+
+			expect(ran.code, "stopped at its clock").toBe(EXIT_TIMED_OUT);
+			expect(Date.now() - began, "not held by what left").toBeLessThan(10_000);
+			// What left the group runs on, as the note says: ended here.
+			process.kill(Number(readFileSync(pid, "utf8")), "SIGKILL");
+		},
+		40_000,
+	);
+
+	it("answers that it couldn't be started, and throws nothing, where no process can be given its text", async () => {
+		const ran = await (await runs()).said(
+			`: ${"x".repeat(3 * 1024 * 1024)}`,
+			ROOMY,
+		);
+
+		expect(ran).toEqual({ code: 127, bytes: 0, said: "" });
+	});
 
 	it("writes through no name that is already there, and leaves what it names alone", async () => {
 		const elsewhere = join(checkout, "elsewhere");

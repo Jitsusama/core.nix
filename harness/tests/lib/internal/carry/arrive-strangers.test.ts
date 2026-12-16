@@ -198,11 +198,13 @@ describe("a carried tree whose origin a stranger named", () => {
 	// for it, and `ext` runs its address as a command. Git refuses
 	// `ext` unless the person's settings allow it, so they do here.
 	it.each([
-		["as git names it", "ext"],
-		["in capitals, which a Mac's disk reads as the same program", "EXT"],
+		["as git names it", "ext", "::"],
+		["in capitals, which a Mac's disk reads as the same program", "EXT", "::"],
+		["a digit first, which git takes for a name too", "0ext", "::"],
+		["as a scheme git doesn't reach itself", "ext", "://"],
 	])(
 		"is refused, and starts nothing, where the origin names a command for git to run, %s",
-		async (_how, helper) => {
+		async (_how, helper, mark) => {
 			vi.stubEnv("GIT_CONFIG_COUNT", "1");
 			vi.stubEnv("GIT_CONFIG_KEY_0", "protocol.ext.allow");
 			vi.stubEnv("GIT_CONFIG_VALUE_0", "always");
@@ -211,12 +213,12 @@ describe("a carried tree whose origin a stranger named", () => {
 
 			const came = await arrives({
 				...tree,
-				origin: `${helper}::sh -c 'touch ${ran}'`,
+				origin: `${helper}${mark}sh -c 'touch ${ran}'`,
 			});
 
 			expect(came.did, came.why).toBe("refused");
-			expect(came.why).toContain(
-				`which git would hand to a program named for ${helper}, so it isn't given to git`,
+			expect(came.why, "naming the program, and none of the address").toBe(
+				`Its done file names an origin git would hand to a program named for ${helper}, so it isn't given to git.`,
 			);
 			expect(existsSync(ran), "the command ran").toBe(false);
 		},
