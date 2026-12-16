@@ -129,10 +129,12 @@ unseen.
 Three things such lines have read are outputs already:
 
 ```nix
-# The command that exits 0 while a call is on, to hold a unit's start back.
+# The command that exits 0 while a call is on, 1 while none is and 69 when
+# it can't tell; given --here it asks about this machine alone.
 aCallIsOn = lib.getExe (core.lib.aCallIsOn pkgs);
-# The terminal kit's crate, for a Rust package that lays it beside its own.
-beside.terminal-kit = core.lib.terminalKit;
+# The terminal kit's crate alone, which a Rust package lays beside its own
+# crate (commands.md says how its Cargo.toml names it).
+kit = core.lib.terminalKit;
 # A VM test whose tests are a file of pytest tests.
 boots = core.lib.pytestVmTest pkgs {
   name = "boots";

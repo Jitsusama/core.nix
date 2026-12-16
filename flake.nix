@@ -665,15 +665,26 @@
       # How a repository built on core holds work of its own back while a
       # call is on, as core's units do: `lib.getExe (core.lib.aCallIsOn pkgs)`
       # is a-call-is-on, built with the pkgs the machine is, which exits 0
-      # while one is on (modules/calls/src/main.rs says what a call is).
+      # while one is on, 1 while none is and 69 when it can't tell
+      # (modules/calls/src/main.rs says what a call is, and what `--here`
+      # leaves out).
       lib.aCallIsOn = pkgs: pkgs.callPackage ./modules/calls/package.nix { };
 
-      # Where the terminal kit's crate lies, for a repository built on core
-      # whose commands take their shape from it: its Rust package lays this
-      # folder beside its own, as core's commands name the kit by a path
-      # beside theirs (modules/terminal-kit). A string, not a path, so it
-      # names the folder in core's own source and copies none.
-      lib.terminalKit = "${self}/modules/terminal-kit";
+      # The terminal kit's crate, for a repository built on core whose
+      # commands take their shape from it: its Rust package lays this folder
+      # beside its own crate, whose Cargo.toml names the kit by a path beside
+      # it as core's commands do (docs/commands.md). It's the crate's
+      # manifest and source alone, a folder of its own in the store, so a
+      # package built on it is built again only when the kit changes, not
+      # with every commit of core's, and nothing else of core's source is
+      # read through it.
+      lib.terminalKit = "${nixpkgs.lib.fileset.toSource {
+        root = ./modules/terminal-kit;
+        fileset = nixpkgs.lib.fileset.unions [
+          ./modules/terminal-kit/Cargo.toml
+          ./modules/terminal-kit/src
+        ];
+      }}";
 
       # How a repository built on core holds its docs to naming only what
       # exists, as core does: `core.lib.docsNameWhatExists pkgs { src = ./.;
@@ -850,7 +861,9 @@
       # How a repository built on core writes a VM test as a file of pytest
       # tests, as core's are: `core.lib.pytestVmTest pkgs { name = ...; tests =
       # ./tests.py; nodes = { ... }; }` is that test, and
-      # tests/lib/pytest-vm-test.nix says what else it takes.
+      # tests/lib/pytest-vm-test.nix says what else it takes. The driver's
+      # own check of the test's types is left off, as for core's, whose
+      # linters hold the tests to them (`treefmtModules`).
       lib.pytestVmTest = pkgs: import ./tests/lib/pytest-vm-test.nix { inherit pkgs; };
 
       # The least machine of each class, as one module, which core's checks
