@@ -206,6 +206,9 @@ extensions/spend-workflow/unread.ts UNREAD_QUIET_MS
 extensions/standing-widget/count.ts COUNT_EVERY_MS
 extensions/standing-widget/count.ts COUNT_STALE_MS
 extensions/standing-widget/ended.ts ENDED_WORK_MS
+extensions/standing-widget/flow.ts LOOK_EVERY_MS
+extensions/standing-widget/flow.ts SHORTEST_STRETCH_MS
+extensions/standing-widget/flow.ts START_GRACE_MS
 extensions/standing-widget/outgrown.ts MOST_WAIT_MS
 extensions/standing-widget/passed.ts MOST_TURN_MS
 extensions/standing-widget/passed.ts PASSED_WORK_MS
@@ -500,6 +503,7 @@ lib/core/work/sweep-lock.ts LOCK_FRESH_EVERY_MS
 lib/core/work/sweep-lock.ts LOCK_FRESH_FOR_MS
 lib/core/work/sweep-lock.ts SWEEP_STALE_MS
 lib/core/work/sweep-lock.ts TAKEN_STANDS_MS
+lib/core/work/sweep-numbers.ts PARKED_FOLDER_HOLDS_MS
 lib/core/work/sweep-orphan.ts STOPPED_REMOVAL_MS
 lib/core/work/sweep-rest.ts OUTSIDE_SWEEP_HOLDS_MS
 lib/core/work/sweep-rest.ts STOOD_DOWN_REST_MS
@@ -803,6 +807,7 @@ lib/jobs/hand-off.ts STEERED_MS
 lib/mesh/address.ts RESTARTED_WITHIN_MS
 lib/mesh/asks-kept.ts RENEWS_AFTER_MS
 lib/mesh/attention.ts FYI_MS
+lib/mesh/behind-green.ts WITHIN_MS
 lib/mesh/built-from.ts BUILT_PATIENCE_MS
 lib/mesh/cell-steer.ts STEER_PATIENCE_MS
 lib/mesh/flow.ts CROSS_PATIENCE_MS
@@ -843,6 +848,7 @@ lib/mesh/node.ts TIE_HALF_LIFE_MS
 lib/mesh/orchestrates.ts CLAIM_PATIENCE_MS
 lib/mesh/owed.ts ASK_AGAIN_MS
 lib/mesh/owed.ts OWED_FOR_MS
+lib/mesh/own-flow.ts PACE_MS
 lib/mesh/own-hold.ts PARK_OWN_PATIENCE_MS
 lib/mesh/peer.ts STEP_MS
 lib/mesh/presence-code.ts TIME_MOST_MS
@@ -856,6 +862,9 @@ lib/mesh/read-watching.ts PROMISE_WAIT_MS
 lib/mesh/read-watching.ts QUIET_MS
 lib/mesh/read-watching.ts WITHIN_MS
 lib/mesh/receptor.ts VOUCH_AGAIN_MS
+lib/mesh/remains.ts ENDED_LATELY_MS
+lib/mesh/remains.ts REMAINS_GOOD_MS
+lib/mesh/remains.ts UNTAKEN_AFTER_MS
 lib/mesh/retention.ts ENDED_MS
 lib/mesh/retention.ts KEEP_MS
 lib/mesh/retention.ts RECENT_MS
@@ -868,6 +877,7 @@ lib/mesh/sensed.ts READ_PATIENCE_MS
 lib/mesh/sensed.ts WAIT_GRACE_MS
 lib/mesh/sprout.ts BESIDE_PATIENCE_MS
 lib/mesh/sprout.ts SPROUT_PATIENCE_MS
+lib/mesh/started-by.ts WITHIN_MS
 lib/mesh/started-own.ts STARTED_AGAIN_MS
 lib/mesh/started-own.ts STARTED_GOING_MS
 lib/mesh/started-own.ts STARTED_WITHIN_MS
@@ -933,6 +943,8 @@ lib/ui/gate/gate-dock.ts GATE_TYPING_IDLE_MS
 lib/ui/gate/gate-dock.ts SETTLE_TICK_MS
 lib/ui/panel.ts AT_IT_MS
 lib/ui/panel.ts READING_MS
+scripts/behind-green.ts LIST_MS
+scripts/behind-green.ts STOOD_MS
 scripts/host-memory.ts FAILURE_SAID_MS
 scripts/host-memory.ts SNAPSHOT_WAIT_MS
 scripts/host-memory.ts SNAPSHOT_WRITE_MS
