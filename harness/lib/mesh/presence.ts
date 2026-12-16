@@ -96,7 +96,7 @@ import { watchSessions } from "./node-watch.ts";
 import { oneLine } from "./one-line.ts";
 import { type CarrySaid, carrySaid, stepsSaid } from "./presence-carry.ts";
 import { type Code, codeSaid } from "./presence-code.ts";
-import { type Footer, footerSaid } from "./presence-footer.ts";
+import { footerSaid, type SaysFooter } from "./presence-footer.ts";
 import { looksSaid, type SaidLook } from "./presence-looks.ts";
 import { missionKey } from "./presence-mission.ts";
 import { type Spoke, saidOfPerson } from "./presence-person.ts";
@@ -106,6 +106,7 @@ import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
+import { type SaysStuck, stuckSaid } from "./presence-stuck.ts";
 import { terminalSaid } from "./presence-terminal.ts";
 import { type SaidToDo, toDosSaid } from "./presence-to-dos.ts";
 import { waitsSaid } from "./presence-waits.ts";
@@ -147,7 +148,12 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn {
+export interface Presence
+	extends Roles,
+		Spoke,
+		CarriesOn,
+		SaysFooter,
+		SaysStuck {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -386,14 +392,6 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * (presence-strip.ts). Missing while it says no line.
 	 */
 	readonly strip?: Strip;
-	/**
-	 * Its footer: the parts of its one line along the bottom, each
-	 * with the rank it gives way by, and whether its pi draws the line
-	 * itself, for a window that frames the session to draw the one
-	 * line (presence-footer.ts). Missing from a session whose pi says
-	 * none, one from before this among them, and from one that ended.
-	 */
-	readonly footer?: Footer;
 	/**
 	 * What the person said in it of themselves: that they left, or are
 	 * back, and since when (presence-person.ts). A dated state, kept
@@ -1377,6 +1375,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),
 		...saidOfPerson(one),
+		...stuckSaid(one.stuck),
 		...rolledFromSaid(one.rolled_from, one.session),
 		...looksSaid(one.looks),
 		...toDosSaid(one.toDos),

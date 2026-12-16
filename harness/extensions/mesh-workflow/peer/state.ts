@@ -114,6 +114,7 @@ import { carryJobs, carryNoteBy, carryTells } from "./carry-tells.ts";
 import { handLinesSaid } from "./hand-lines.ts";
 import type { Left, MeshPaths, MeshState } from "./mesh.ts";
 import { orderedHolds } from "./ordered-holds.ts";
+import { createStuckSaying } from "./stuck.ts";
 import { createWaits } from "./waits.ts";
 
 /** The state one peer starts with, on the mesh at these paths. */
@@ -682,6 +683,7 @@ export function createState(
 		handOver,
 		ordering,
 		moving,
+		stuck: createStuckSaying(pi, () => m),
 		own: undefined,
 		live: undefined,
 		untellAwaited: undefined,

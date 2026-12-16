@@ -55,6 +55,7 @@ export function hearAfresh(
 	// A peer reads afresh: what another session took is not this one's,
 	// and what this one handed over before a reload its entries say.
 	m.seen.clear();
+	m.stuck.started();
 	m.left.clear();
 	for (const id of handedIn(branch)) m.seen.add(id);
 	// Watching before looking, so what lands between the two is heard
@@ -77,7 +78,12 @@ export function hearAfresh(
 		}
 	}
 	clearInterval(m.lookClock);
-	m.lookClock = setInterval(f.lookOnTheClock, m.lookAgainMs);
+	// Each look weighs what holds the session too: a question out, a job
+	// past its limit and a silent step are told by time alone.
+	m.lookClock = setInterval(() => {
+		f.lookOnTheClock();
+		m.stuck.weigh();
+	}, m.lookAgainMs);
 	m.lookClock.unref?.();
 	// Where the mesh's own tells and notices go on a quest with no
 	// mark, found now and kept, since they are said without waiting. A

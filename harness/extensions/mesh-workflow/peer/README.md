@@ -38,6 +38,9 @@ another in a circle.
   inbox's first look.
 - `runs.ts`: the session through its runs, and letting go as it
   shuts down.
+- `stuck.ts`: the session's own stuck word, weighed from its runs,
+  its guards' refusals, its questions, its jobs and the calls held
+  for its person, and said in its presence.
 - `bus.ts`: what other extensions say over pi's bus that the peer
   keeps, and what will wake it.
 - `sensing.ts`: the session's sense watcher, announced on pi's bus

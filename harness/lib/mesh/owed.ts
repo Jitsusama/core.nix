@@ -18,7 +18,9 @@
  * - The asker awaits an answer from each address it put the question
  *   to by name. Unanswered by one of them {@link ASK_AGAIN_MS} after
  *   it was sent, it is told once that the question is stuck, and with
- *   whom.
+ *   whom. The question stays in the account after that, until it is
+ *   answered, withdrawn or {@link OWED_FOR_MS} old, so what the asker
+ *   says of itself (own-stuck.ts) reads it for as long as it holds.
  *
  * A question its asker withdraws (a message with `supersedes` set to
  * it) leaves both accounts: on 24 November two withdrawn questions were
@@ -199,6 +201,11 @@ export interface Awaiting {
 	answered(re: string, from: () => readonly string[]): void;
 	/** Questions stuck now, each said once, with who has not answered. */
 	stuck(now?: number): readonly Stuck[];
+	/**
+	 * Every question out past its time now, oldest first, said or not
+	 * and as often as asked, with when each was sent.
+	 */
+	silent(now?: number): readonly (Stuck & { readonly sent: number })[];
 }
 
 /** A question this peer asked, and the addresses that have not answered. */
@@ -287,8 +294,17 @@ export function createOwing(): Owing {
 export function createAwaiting(): Awaiting {
 	const awaited = new Map<
 		string,
-		{ message: Message; waitingOn: Set<string>; sent: number }
+		{ message: Message; waitingOn: Set<string>; sent: number; said?: true }
 	>();
+	/** The questions out past their time at `now`, less those too old to owe. */
+	const out = (now: number) => {
+		for (const [id, one] of awaited) {
+			if (now - one.sent >= OWED_FOR_MS) awaited.delete(id);
+		}
+		return [...awaited.values()].filter(
+			(one) => now - one.sent >= ASK_AGAIN_MS,
+		);
+	};
 	return {
 		asked(message, self, now = Date.now()) {
 			if (message.supersedes !== undefined) awaited.delete(message.supersedes);
@@ -312,12 +328,21 @@ export function createAwaiting(): Awaiting {
 		},
 		stuck(now = Date.now()) {
 			const stuck: Stuck[] = [];
-			for (const [id, one] of awaited) {
-				if (now - one.sent < ASK_AGAIN_MS) continue;
+			for (const one of out(now)) {
+				if (one.said) continue;
 				stuck.push({ message: one.message, waitingOn: [...one.waitingOn] });
-				awaited.delete(id);
+				one.said = true;
 			}
 			return stuck;
+		},
+		silent(now = Date.now()) {
+			return out(now)
+				.sort((one, other) => one.sent - other.sent)
+				.map(({ message, waitingOn, sent }) => ({
+					message,
+					waitingOn: [...waitingOn],
+					sent,
+				}));
 		},
 	};
 }
