@@ -23,6 +23,13 @@
 			"why": "How long each read of a checkout may take while a merge looks for the gate its repository names: git reading its own objects, at most one small file fetched where a clone keeps none, and the look for a program of a wanted status's name. A read past it ends, and the merge says the gate file couldn't be read in that time."
 		},
 		{
+			"name": "COPY_LEFT_MS",
+			"where": "lib/core/web/cookies/extract.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "How old a copy of Chrome's cookie file in pi's sealed folder must be before the next query removes it as one a killed pi left. A query lasts well under a second, so an hour never takes a copy another pi is still reading, and bounds how long every site's cookies lie in a second file."
+		},
+		{
 			"name": "BOOT_TOKEN_TIMEOUT_MS",
 			"where": "lib/internal/boot-token.ts",
 			"number": 3,
@@ -112,6 +119,13 @@
 			"number": 7600,
 			"unit": "bytes",
 			"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
+		},
+		{
+			"name": "SHORTEST_STRETCH_MS",
+			"where": "lib/mesh/own-flow.ts",
+			"number": 1,
+			"unit": "h",
+			"why": "The shortest quiet a session's flow is read at, and the stretch a cell is held to once its web gives a sign of its end (the hypha it works on or one above it sealed, or its asker ended): long enough that a cell between two runs of its own work is never told, short enough that a cell whose need is gone doesn't wait out its mission's day."
 		}
 	]
 }

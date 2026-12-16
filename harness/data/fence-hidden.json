@@ -6,6 +6,14 @@
 		".local/state/nix-offload/granted/",
 		".config/agentic-harness/google/credentials.json",
 		".config/agentic-harness/slack/credentials.json",
+		".config/agentic-harness/chrome-cookie-key",
+		".config/google-chrome/",
+		".config/google-chrome-beta/",
+		".config/google-chrome-unstable/",
+		".config/chromium/",
+		".config/BraveSoftware/",
+		".mozilla/firefox/",
+		".config/mozilla/firefox/",
 		".pi/agent/vault.json",
 		".local/share/tuple/0/.auth_token",
 		".config/gcloud/application_default_credentials.json",
@@ -25,6 +33,7 @@
 		".local/state/gnome-keyring/login.cred",
 		".local/state/eero/session.cred",
 		".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw/",
+		".local/state/pi/agentic-harness.pi/web-sealed/",
 		"agents/credentials/",
 		".zsh_history",
 		".zsh_sessions/",
@@ -40,7 +49,8 @@
 		".sqlite_history",
 		".irb_history",
 		".local/state/portal/history/",
-		".local/state/portal/searches/"
+		".local/state/portal/searches/",
+		".local/state/local-sites-word/"
 	],
 	"sshKept": [
 		"^(config|known_hosts(\\.old)?|google_compute_known_hosts(\\.old)?|.*\\.pub)$"

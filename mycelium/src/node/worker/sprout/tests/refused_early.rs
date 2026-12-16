@@ -36,7 +36,7 @@ pub(super) fn ends_said(opening: &str, first: SystemTime) -> String {
 // start was asked, so no line after says one refused before its
 // asker's hold is read, and whoever keeps the machine would read
 // nothing of a session asking sprouts that are each refused. Each of
-// the six kinds refused so early says one line, which names the
+// the seven kinds refused so early says one line, which names the
 // socket and then the refusal's own words where those hold only
 // counts and the realm, and a clause in their place where they say a
 // typed word back.
@@ -61,6 +61,10 @@ async fn a_sprout_refused_before_its_askers_hold_is_read_says_one_line_and_no_ty
             "words too long",
             whole,
         ),
+        // The node here proves who asks by its hold, so an asker said
+        // is refused in a fixed line, whatever its shape, and none of
+        // its word is said back.
+        (on_tern(json!({"asker": typed})), "an asker said", whole),
         (
             on_tern(json!({"from": typed})),
             "no cell",

@@ -69,6 +69,20 @@ a module of `tests.rs` that shares its helpers:
   of its room's it would take the place of. An ask refused at
   either bound leaves its room's last of that source standing, and
   that lapses five minutes from when it was asked.
+- `feedings.rs`: the day's feedings kept across a start. A node that
+  starts again within a UTC day says what the node before it counted
+  that day, with what it counts itself, each leaving its hour as it
+  would have; one that starts past midnight counts from none, and so
+  does one whose file is none a node keeps or is a link, saying why
+  and nothing the file holds. Of a file a node could have written,
+  only a count of the day behind that a receptor could reach is
+  taken. The file is written as a feeding counts and once a minute
+  at the most, for the node's account alone, never through a link,
+  with no cell's address in it: a minute of its last hour and an
+  hour before. A find at a node keeps the feeding it counts, and a
+  node started there says it. Not held here: a node that stops
+  inside a minute of its last write, which loses what it counted
+  since.
 - `fences.rs`: a room's ask that says the fence each unit's cell
   runs in there, on the helpers of `machines.rs`. Each unit is judged
   at the fence said for it, and one with none said at the
