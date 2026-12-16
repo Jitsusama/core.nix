@@ -2240,12 +2240,19 @@ still read where it lies 63 deep in an answer.
 from files a session with root there can write: a reader shows it as
 what the machine says, and never takes it as proof of what it runs.
 
-Its `starts_under` is the commit of core the harness the next
-session on it starts under was built from, and since when: `commit`,
+Its `starts_under` is the commit of core the build of the harness
+that one link names was built from, and since when: `commit`,
 its forty letters whole, and `since`, the second its harness's
 profile was pointed at that build, in whole seconds since 1970
-began. It says what the next session on that machine starts under,
-never what a session that runs there runs: a reader judging a
+began. It is the word of that link, and of nothing that starts a
+session: the next session on that machine starts under that build
+where whatever starts it starts it on what the link names. A
+launcher that asks more of a build than standing where the link
+leads, and passes one it finds lacking over for another, starts its
+sessions under that other, and this word names the link's build
+still: a reader takes it as what the machine's link names, never as
+proof of what a session there will start under. It says nothing of
+what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
 reads them then of one link: the link its node was told its
 sessions' harness stands at (`--harness-link`, or
@@ -2289,7 +2296,9 @@ look no answer within a second, or the look ends with none, the
 node says that and starts all the same, the look left to end by
 itself. A link whose target can't be reached for any other reason
 is said at the start as one that stands, and why it isn't read is
-the measure's to say. A reader takes its absence as not known. It
+the measure's to say. A reader takes its absence as not known, and
+never as a machine that starts no session: one with no such link
+may start them all the same, under a build its launcher keeps. It
 is the machine's own word of itself, as `built_from` is.
 Where its node was told a link, it is the word of whoever may write
 that link, any link on the way from it to the build's file, the
@@ -10954,6 +10963,23 @@ and as an agent's from any other, a person working on it or not,
 and an offer is screened for `runs` only for an agent's start, so the
 person's start may yet be refused on a machine made and paid for it
 where another machine than its maker relays it.
+An agent's run that placement sends to another machine carries its
+command, and what it is fed, off the machine its session runs on,
+so it is put first to the one judge of what leaves a machine (The
+Daemon Interface, `EntriesAs`), by the road `run`: asked of the
+session the node proved asks it, on a machine nothing made, for a
+machine that is none of the person's own, as a carry is (Carrying
+a Quest). A session shown to be the realm's work has its run sent
+on; any other, and an agent no session is proved of, is refused
+before anything is said to a link, as `MACHINE sends TO no run of
+this session: its node finds it on no quest its realm shares, so
+its words stay: run it on MACHINE instead`, one line for every
+reason, 219 characters at machines' names of 34, the reason kept
+as a line of the day's file in the folder `leaves`. The person's
+own run, one another machine asked, one that names an act and any
+run on a machine made to work are asked nothing; so the judge is
+asked of no run a worker machine's session asks through the machine
+that made it, nor of what an act's asker says with it.
 An agent's run naming no machine that every machine refuses, this one for its
 launcher, is told this one's reason and then every other's; one a
 link carried here is told this machine by name, not as here. Each

@@ -146,9 +146,12 @@ impl BuiltFrom {
     /// stands and is not read as a commit, or its way ends outside
     /// the build ([`stands_at`]), the log then told why as it is of
     /// the system's files: a file that stands is the build's word,
-    /// and its name is never read past it. It says what the next
-    /// session there starts under, and nothing of a session that
-    /// runs there.
+    /// and its name is never read past it. It says the build the
+    /// link names: the next session there starts under it only
+    /// where whatever starts that session starts it on what the
+    /// link names, and a launcher that passes that build over for
+    /// another is asked nothing here. It says nothing of a session
+    /// that runs there.
     ///
     /// All of it is read within the wait `sources` say for a read
     /// that may not answer, a second on a machine

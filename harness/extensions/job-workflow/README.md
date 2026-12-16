@@ -110,6 +110,19 @@ when nothing else is under way:
   `agent_start` pi is still running `before_agent_start` handlers, and
   a second prompt then leaves a run Escape cannot stop. The outbox
   marks that window itself, for at most 30 seconds.
+- **Not ahead of a start again.** On a worker machine a session
+  with another harness laid starts again between runs
+  ([reload-workflow](../reload-workflow/)), and a result said the
+  moment its command ended made the session busy before it could:
+  on 16 December sessions that always had a command out ran
+  harnesses many lays old. So the outbox asks last, on the bus,
+  whether a start again takes the moment (`startsAhead`,
+  `lib/internal/session/restart-carries.ts`). While the session's
+  follower answers yes the result stays queued and unsent; its quit
+  writes it in the log as a carry's results are, and the next start
+  says it, once. A follower that stays after all lets it go at the
+  next tick, and nobody answering reads as no. A result steered into
+  a run is not asked for.
 
 It does not use a custom message with `triggerTurn`, because pi 0.87.1
 started that run without `before_agent_start`, so it went out on the

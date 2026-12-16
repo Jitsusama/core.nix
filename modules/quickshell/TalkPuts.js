@@ -2,7 +2,7 @@
 // TalkStarts.js's placeSaid: the word standing right after the thing they
 // start, and a listed zone further on. Read wherever one stood in his words,
 // a file's path or a link in the task stopped a start that had a place, and a
-// repository's name after any "in" moved one ("in the world", a council,
+// repository's name after any "in" moved one ("in the wharf", a council,
 // 2026-12-10). So these read a place only where his words put it, and what
 // that word names is placeSaid's to say. tests/talk-starts.qml holds them to
 // its cases through placeSaid, in Qt's own engine.
@@ -13,14 +13,14 @@
 const ZONE_SAID = /^\/\/[A-Za-z0-9_.-]+(?:\/[A-Za-z0-9_.-]+)+$/u;
 
 // The words that put a place right after the thing a line starts, as "start
-// a cell for the //areas/reef zone", and the two that put one further on, in
-// its task: "mend the merge in //areas/reef".
+// a cell for the //atoll/reef zone", and the two that put one further on, in
+// its task: "mend the merge in //atoll/reef".
 const PUTS = ["in", "at", "on", "for", "inside", "under"];
 const PUTS_LATER = ["in", "inside"];
 
 // What may stand between the word that puts a place and the place itself:
-// whose it is and what he calls it, as "in the zone //areas/reef" and "in my
-// repo world". Put one word later, a place named none, and the start began
+// whose it is and what he calls it, as "in the zone //atoll/reef" and "in my
+// repo wharf". Put one word later, a place named none, and the start began
 // where the session worked (a council, 2026-12-10).
 const LEADS = ["the", "my", "our", "this", "that", "a", "zone", "repo", "repository",
     "folder", "directory", "checkout", "place"];
@@ -149,7 +149,7 @@ function setsOff(word) {
 // Where the place his words put right after the thing at `thing` of `typed`
 // ends: at the first word from the thing on that he typed a colon after,
 // `typed.length` where he typed none. What follows a colon is the task, so
-// "start a cell in core.nix: //areas/reef/main.rs won't build" puts the
+// "start a cell in core.nix: //atoll/reef/main.rs won't build" puts the
 // repository and never the file (a council, 2026-12-10).
 function endsAt(typed, thing) {
     for (let at = Math.max(thing, 0); at < typed.length; at += 1) {
@@ -180,8 +180,8 @@ function repoIn(word, repos) {
 // typed and rounded) leads on to past what he calls it, short of `most`,
 // "" for none: the word there isn't one, or he ended the name at `at`
 // (ENDED) or set the path aside (ASIDE). Read on past any mark but a
-// colon, "in core.nix, //areas/reef/main.rs won't build" put the file and
-// "in core.nix (//areas/reef is red)" the zone (a council, 2026-12-10).
+// colon, "in core.nix, //atoll/reef/main.rs won't build" put the file and
+// "in core.nix (//atoll/reef is red)" the zone (a council, 2026-12-10).
 function ledTo(line, at, most) {
     const next = pastLeads(line.words, at + 1, most);
     const on = next < most ? String(line.words[next]) : "";
@@ -211,11 +211,11 @@ function passedOver(words, at, repos) {
 // The word of a `line` put as the place at `at`, short of `most`, by what
 // is `listed` (`{ repos, known }`, the repositories' names in small letters
 // and the zones'): the word there, "" for none; the //path a listed
-// repository there leads to (ledTo), as "in the world zone //areas/reef",
+// repository there leads to (ledTo), as "in the wharf zone //atoll/reef",
 // whatever that path is, so one mistyped is said; where the word there is
 // no place, the repository passed over as what he calls one (passedOver);
 // and else the listed zone that word leads to, as "in the same zone
-// //areas/reef" and after a repository mistyped. Any other path after a
+// //atoll/reef" and after a repository mistyped. Any other path after a
 // word that's no repository is the task's. With no listed zone read there,
 // those lines started unsaid where the session works (a council,
 // 2026-12-10).
@@ -271,7 +271,7 @@ function beforeLeads(words, at, from) {
 // them or not (LEADS), "" for none. A colon he typed on any word between
 // the two sets the path off from the word, so it's the task's. Weighed by
 // the line's first colon alone, "start a cell: the logs are in:
-// //areas/reef" put the zone across its second (a council, 2026-12-10).
+// //atoll/reef" put the zone across its second (a council, 2026-12-10).
 function putLater(line, from, known) {
     const words = line.words;
     for (let at = from; at < words.length; at += 1) {

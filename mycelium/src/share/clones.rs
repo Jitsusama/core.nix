@@ -242,6 +242,12 @@ impl Cloning {
         }
     }
 
+    /// Whether no clone is being made.
+    #[must_use]
+    pub fn idle(&self) -> bool {
+        self.making.is_empty()
+    }
+
     /// The folders being cloned into, for a test to see what was begun.
     #[cfg(test)]
     pub fn making(&self) -> Vec<PathBuf> {
