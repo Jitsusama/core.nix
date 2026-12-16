@@ -59,8 +59,56 @@ export type TickedOwner = Owner & { readonly startTicks?: number };
  * A recorded process and the pid namespace its pid was counted in,
  * where the record keeps one: a fence and a cloud room's seat each
  * count their own, so the pid alone names nobody to a reader outside.
+ * Where a reader in the machine's own namespace saw it gone, the
+ * record says so too, as `ended` ({@link SeenEnded}).
  */
-export type SpacedOwner = TickedOwner & { readonly pidSpace?: string };
+export type SpacedOwner = TickedOwner & {
+	readonly pidSpace?: string;
+	readonly ended?: SeenEnded;
+};
+
+/**
+ * A recorded process's end as the reader that saw it wrote it on the
+ * record: a sweep in the machine's own pid namespace, which sees
+ * every process (lib/core/work/rows-ended.ts). A fence's pi can't see
+ * whether a process counted in another fence is gone, and read such a
+ * row «unknown» for good. The word is taken wherever a recorded
+ * process is read by its ticks, though only a tree's owner rows are
+ * written so, and only they are read again by that sweep: whoever can
+ * write a record could as well write it a boot long over, which ends
+ * its process to every reader already.
+ */
+export interface SeenEnded {
+	/** When it was read gone, in milliseconds since the epoch. */
+	readonly at: number;
+	/** The pid namespace it was read from: the machine's own. */
+	readonly from: string;
+}
+
+/** Whether `said` is an end as the machine's own namespace writes one. */
+export function isSeenEnded(said: unknown): said is SeenEnded {
+	return (
+		isRecord(said) &&
+		typeof said.at === "number" &&
+		Number.isFinite(said.at) &&
+		said.from === MACHINES_OWN
+	);
+}
+
+/**
+ * Whether a reader takes a record's word that its process ended. Only
+ * one in a pid namespace of its own, and only of a process it can't
+ * tell of itself: a record is a file a fenced command can write, so
+ * its word never ends a process a reader sees. The machine's own
+ * namespace sees every process and reads the process; where there is
+ * no pid namespace, as on a Mac, the reader's table decides.
+ */
+function takesItsWord(owner: SpacedOwner, facts: TickFacts): boolean {
+	const asking = facts.pidSpace?.();
+	return (
+		asking !== undefined && asking !== MACHINES_OWN && isSeenEnded(owner.ended)
+	);
+}
 
 /**
  * Whether a value read from disk is an owner that can be believed.
@@ -295,7 +343,9 @@ const FOUND_STALE_MS = 2000;
  * never ends it; by core's account otherwise. A process this reader's
  * own table calls gone is then looked for among those counted in
  * another pid namespace ({@link standingElsewhere}), since a fence's
- * pi and a cloud room's seat each count their own.
+ * pi and a cloud room's seat each count their own. One a reader in a
+ * namespace of its own can't tell of has ended where its record says
+ * the machine's own namespace saw it gone ({@link SeenEnded}).
  */
 export async function tickedStanding(
 	owner: SpacedOwner,
@@ -324,8 +374,10 @@ async function standingOf(
 	// in a host that still runs is gone whatever a namespace holds.
 	const process = processOf(recorded);
 	const here = await standingInTable(process, facts);
-	const standing =
+	const seen =
 		here === "gone" ? await standingElsewhere(process, facts, keeps) : here;
+	const standing =
+		seen === "unknown" && takesItsWord(recorded, facts) ? "gone" : seen;
 	return standing === "running" && recorded.session !== undefined
 		? (facts.sessionStanding?.(recorded) ?? hostedStanding(recorded))
 		: standing;

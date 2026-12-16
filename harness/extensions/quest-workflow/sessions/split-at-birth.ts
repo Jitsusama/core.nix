@@ -1,5 +1,6 @@
 /**
- * The cell a quest made now split from, as the session's node says.
+ * The cell a quest made now split from, as the session's node says,
+ * when its start was counted, and the telling it came after.
  *
  * A session a cell starts on a person's machine is handed a seed, and
  * the quest made from it records the cell the seed names
@@ -18,19 +19,111 @@
  * with a quest loaded, is that quest's work and splits from no cell
  * by this.
  *
- * It grants nothing, as a seed's does not: the map draws it, a count
- * reads it, and who asked for the quest is said apart (../verbs/seal-asked.ts).
+ * Joel, that day: «cells should be auto-splitting.» A session is told
+ * when its work has outgrown one cell (lib/mesh/outgrown.ts), and the
+ * count of cells started on that telling, with nobody's word, could be
+ * read nowhere but the machine that told it. A hypha's folder is what
+ * its machine's node already shares home and home keeps. So the hypha
+ * says two things more, and home counts its own hyphae: `split-at`,
+ * when the node counted the start, and `split-told`, when the cell it
+ * split from was last told the signs, as that cell's presence says on
+ * this machine. The second is written only where the node's answer
+ * names nobody's word but the cell's, and the telling was no later
+ * than the start and no more than a day before it, the day the signs
+ * are counted over: an older telling is of a day that has passed.
+ *
+ * What each is worth. `split-from` and `split-at` are the node's
+ * word, of its own book. `split-told` is the word of the harness of
+ * the cell it split from, about itself, read from a presence any
+ * process on that machine can write. So it grants nothing, as a
+ * seed's does not: the map draws the split, a count reads the three,
+ * and who asked for the quest is said apart (../verbs/seal-asked.ts).
+ * It is the LAST telling that presence held as the quest was made, so
+ * a cell told again between the start and the quest's making leaves
+ * none, and so does one whose presence this machine doesn't hold.
  */
 
+import { join } from "node:path";
 import { hosted } from "../../../lib/core/session/host.ts";
+import { stateDir } from "../../../lib/internal/paths.ts";
 import { SPLIT_FROM } from "../../../lib/internal/quest/fields/split-from.ts";
-import { cellStartedOwn } from "../../../lib/mesh/started-own.ts";
+import { createPresences, type Presence } from "../../../lib/mesh/presence.ts";
+import {
+	type CellStarted,
+	cellStartedOwn,
+} from "../../../lib/mesh/started-own.ts";
 import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
+
+/** The front matter key a hypha says when its node counted its start under. */
+const SPLIT_AT = "split-at";
+
+/**
+ * The front matter key a hypha says under when the cell it split from
+ * was last told that its work had outgrown one cell.
+ */
+const SPLIT_TOLD = "split-told";
+
+/**
+ * How long before a start a telling may be and still be the one the
+ * start came after: the day the signs are counted over.
+ */
+const TOLD_WITHIN_MS = 24 * 60 * 60_000;
+
+/** Every presence this machine holds, read off the thread. */
+function presencesHere(): Promise<Presence[]> {
+	return createPresences(join(stateDir("mesh-workflow"), "presence")).listed();
+}
+
+/**
+ * When `cell` was last told the signs before a start counted at `at`,
+ * as the `presences` that sign with its address say: the newest
+ * telling no later than the start and within {@link TOLD_WITHIN_MS}
+ * of it, as its presence keeps the time. Nothing where none says one.
+ */
+export function toldBefore(
+	presences: readonly Pick<Presence, "addresses" | "outgrown">[],
+	cell: string,
+	at: number,
+): string | undefined {
+	const tellings = presences
+		.filter((one) => one.addresses.includes(cell))
+		.flatMap((one) => (one.outgrown ? [one.outgrown.toldAt] : []))
+		.map((toldAt) => ({ toldAt, told: Date.parse(toldAt) }))
+		.filter(({ told }) => told <= at && at - told <= TOLD_WITHIN_MS)
+		.sort((a, b) => b.told - a.told);
+	return tellings[0]?.toldAt;
+}
+
+/**
+ * What the start `started` says in a hypha's front matter, with the
+ * `presences` its machine holds read only where a telling could be
+ * written: a start the node gave no time, or beside which a person's
+ * word stands, says no telling and reads none.
+ */
+async function splitSaid(
+	started: CellStarted,
+	presences: () => Promise<readonly Presence[]>,
+): Promise<Readonly<Record<string, string>>> {
+	const split = { [SPLIT_FROM]: started.cell };
+	if (started.at === undefined) return split;
+	const counted = { ...split, [SPLIT_AT]: new Date(started.at).toISOString() };
+	if (!started.unasked) return counted;
+	let told: string | undefined;
+	try {
+		told = toldBefore(await presences(), started.cell, started.at);
+	} catch {
+		// A presence folder that can't be read says no telling: the
+		// hypha is made all the same, with what its node said.
+	}
+	return told === undefined ? counted : { ...counted, [SPLIT_TOLD]: told };
+}
 
 /**
  * What a quest made now, in a session whose loaded quest is `loaded`,
  * says of the cell it split from: the cell this pi's node counted its
- * start toward, where no quest is loaded. Nothing where one is, where
+ * start toward, where no quest is loaded, when it counted it, and the
+ * telling that start came after, where there was one. Nothing where a
+ * quest is loaded, where
  * the machine names no worker socket, in a conversation a host runs,
  * whose node speaks of the host's start alone, and where the node
  * names no cell or gives no answer: the quest is made all the same.
@@ -38,10 +131,11 @@ import { workerSocket } from "../../../lib/mesh/worker-socket.ts";
 export async function splitAtBirth(
 	loaded: string | null | undefined,
 	env: NodeJS.ProcessEnv = process.env,
+	presences: () => Promise<readonly Presence[]> = presencesHere,
 ): Promise<Readonly<Record<string, string>>> {
 	if (loaded || hosted()) return {};
 	const socket = workerSocket(env);
 	if (socket === undefined) return {};
-	const cell = await cellStartedOwn(socket);
-	return cell === undefined ? {} : { [SPLIT_FROM]: cell };
+	const started = await cellStartedOwn(socket);
+	return started === undefined ? {} : splitSaid(started, presences);
 }

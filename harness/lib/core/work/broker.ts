@@ -93,12 +93,11 @@ export interface HeldTree {
 	 * What whoever put the tree in place without cutting it says of how
 	 * it came, kept for that writer: nothing here reads what it says,
 	 * though a listing reads that it is there, to tell a session's own
-	 * carried tree from an earlier session's. Its
-	 * writer changes it under the record's lock
-	 * (`rememberHeldByUs`'s `how.arrived`), and every other write of the
-	 * record keeps what the disk says of it then, never a caller's copy
-	 * read before the lock, which would write an older word back over a
-	 * newer. Absent from every record nothing wrote one on.
+	 * carried tree from an earlier session's. Its writer changes it under
+	 * the record's lock (`rememberHeldByUs`'s `how.arrived`), and every
+	 * other write of the record keeps what the disk says of it then, never
+	 * a caller's copy read before the lock, which would write an older word
+	 * back over a newer. Absent from every record nothing wrote one on.
 	 */
 	arrived?: unknown;
 }
@@ -118,9 +117,8 @@ export interface TreeCallOptions {
 /** Something that can cut a tree and take it back. */
 export interface TreeProvider extends TreeProviderInfo {
 	/**
-	 * Cut a tree for this request. The broker has already decided
-	 * that no held tree answers it, so a provider does not need to
-	 * dedupe.
+	 * Cut a tree for this request. The broker has already decided that
+	 * no held tree answers it, so a provider does not need to dedupe.
 	 */
 	ensure(
 		request: TreeRequest,
@@ -157,6 +155,8 @@ export interface TreeProvider extends TreeProviderInfo {
 		held: HeldTree,
 		options?: TreeEndedOptions,
 	): Promise<string | undefined>;
+	/** Whether `why`, a keep of its own, only waits a turn (`keep-waits.ts`). */
+	waitsItsTurn?(why: string): boolean;
 }
 
 /**

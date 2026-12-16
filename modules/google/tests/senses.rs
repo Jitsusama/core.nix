@@ -311,6 +311,53 @@ fn whether_a_meeting_is_near_is_said_alone_under_its_own_word() {
     );
 }
 
+// The cell told whether a meeting is near is on another machine, where
+// it can't see that this reader has stopped: a round that can't read
+// tells it so, where every other round says nothing and fails.
+#[test]
+fn a_round_that_cant_read_says_whether_one_is_near_is_unknown() {
+    let unknown = [json!({"unit": "calendar/work-near", "fields": {"near": "unknown"}})];
+    let near = &["calendar/work-near"][..];
+    let at = now();
+
+    let absent = Folder::new();
+    let output = read(&absent, near);
+    assert!(output.status.success(), "no daemon: {}", erred(&output));
+    assert_eq!(lines(&output), unknown, "with no daemon to ask");
+
+    let unheard = Folder::new();
+    let records = [account("ready", Some("someone@work.example"))];
+    let _asked = daemon(&unheard.socket(), answer(&records, None));
+    let output = read(&unheard, near);
+    assert!(output.status.success(), "unheard: {}", erred(&output));
+    assert_eq!(lines(&output), unknown, "before Google is heard");
+
+    let stale = Folder::new();
+    let records = [
+        record("meeting", "abc123", at - HOUR, at + HOUR),
+        account("unreachable", Some("someone@work.example")),
+    ];
+    let _asked = daemon(&stale.socket(), answer(&records, Some(at - HOUR)));
+    let output = read(&stale, near);
+    assert!(output.status.success(), "stale: {}", erred(&output));
+    assert_eq!(lines(&output), unknown, "with Google unheard for an hour");
+    assert!(
+        !stale.state().join("calendar.json").exists()
+            || std::fs::read(stale.state().join("calendar.json"))
+                .is_ok_and(|kept| !String::from_utf8_lossy(&kept).contains("abc123")),
+        "a mark was kept of a meeting no round said"
+    );
+
+    let both = Folder::new();
+    let output = read(&both, &["calendar/work-near", "calendar/work/events"]);
+    assert_eq!(output.status.code(), Some(69), "{}", erred(&output));
+    assert_eq!(
+        wrote(&output),
+        "",
+        "asked the calendar too, nothing is said"
+    );
+}
+
 #[test]
 fn each_wanted_unit_of_the_mail_is_said_and_no_word_of_a_piece() {
     let folder = Folder::new();

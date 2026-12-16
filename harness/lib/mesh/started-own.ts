@@ -258,9 +258,57 @@ export function cellStartedIn(answer: unknown): string | undefined {
 	return typeof cell === "string" && isCellAddress(cell) ? cell : undefined;
 }
 
+/** A start a cell asked, as its node's answer says it. */
+export interface CellStarted {
+	/** The cell the node's book counted the start toward. */
+	readonly cell: string;
+	/**
+	 * When the node counted it, in milliseconds, or nothing where it
+	 * says no time a date holds.
+	 */
+	readonly at?: number;
+	/**
+	 * Whether the answer names nobody's word but the cell's: no ask
+	 * it says the person made, no word of the asking session that
+	 * the person is behind it, and no line it says they typed.
+	 */
+	readonly unasked: boolean;
+}
+
+/** The latest and earliest time a date holds, in milliseconds. */
+const MOST_TIME = 8.64e15;
+
+/**
+ * The start a cell asked, in what a node answered `StartedOwn`: the
+ * cell it was counted toward ({@link cellStartedIn}), when, and
+ * whether a person's word stands anywhere beside it. Nothing where
+ * it names no cell.
+ *
+ * Whether a person's word stands is read wider than whose ask a
+ * start was ({@link personAskedIn}): anything that names the person
+ * there, in whatever shape, is their word here, since this is read to
+ * count the starts a cell made with nobody's word, and a start in
+ * doubt is not one.
+ */
+export function cellStartedWholeIn(answer: unknown): CellStarted | undefined {
+	const cell = cellStartedIn(answer);
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (cell === undefined || !isRecord(started)) return undefined;
+	const { at, asked } = started;
+	const counted =
+		typeof at === "number" && Number.isFinite(at) && at > 0 && at <= MOST_TIME;
+	const persons =
+		(isRecord(asked) && asked.by === "person") ||
+		(started.behind !== undefined && started.behind !== false) ||
+		started.typed !== undefined;
+	return { cell, ...(counted ? { at } : {}), unasked: !persons };
+}
+
 /**
  * Ask the node at `socket` which cell the start of the hold this
- * process runs in was counted toward ({@link cellStartedIn}). A start
+ * process runs in was counted toward, and what else it says of that
+ * start ({@link cellStartedWholeIn}). A start
  * still going is asked of again as {@link personAskedStart} asks, and
  * one with no person is read like any other: a lane nobody attends
  * came from a cell all the same. No one answer is waited on past the
@@ -272,9 +320,75 @@ export async function cellStartedOwn(
 	withinMs: number = STARTED_GOING_MS,
 	againMs: number = STARTED_AGAIN_MS,
 	goingMs: number = STARTED_GOING_MS,
+): Promise<CellStarted | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	return typeof kept === "string" ? undefined : cellStartedWholeIn(kept.said);
+}
+
+/**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, and answer it only where the node names no person
+ * behind that start: no ask of theirs, and no word of the asking
+ * session that they were behind it. Nothing where the node gives no
+ * answer, the start is still going when its time is up, or it names no
+ * cell: such a start may be the person's, so nothing that they would
+ * notice is done on it.
+ */
+export async function cellAloneStarted(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
 ): Promise<string | undefined> {
 	const kept = await keptStart(socket, withinMs, againMs, goingMs);
-	return typeof kept === "string" ? undefined : cellStartedIn(kept.said);
+	if (typeof kept === "string") return undefined;
+	const cell = cellStartedIn(kept.said);
+	if (cell === undefined || unattendedIn(kept.said)) return cell;
+	return personAskedIn(kept.said) || saidBehindIn(kept.said) ? undefined : cell;
+}
+
+/**
+ * Whether what a node answered `StartedOwn` may say the person asked
+ * the start: it says an ask (`asked`) that isn't a cell's, whole or
+ * not. Wider than {@link personAskedIn}, which takes an ask only
+ * whole, since it is read to do less for the person where a cell
+ * asked: there an ask that can't be read is theirs.
+ */
+function mayBePersonsIn(answer: unknown): boolean {
+	const done = isRecord(answer) ? answer.Ok : undefined;
+	const started = isRecord(done) ? done.StartedOwn : undefined;
+	if (!isRecord(started) || started.asked === undefined) return false;
+	const by = isRecord(started.asked) ? started.asked.by : undefined;
+	const cell = isRecord(by) ? by.cell : undefined;
+	return !(typeof cell === "string" && isCellAddress(cell));
+}
+
+/**
+ * Ask the node at `socket` which cell asked the start of the hold this
+ * process runs in, for who asked for the work its session does: the
+ * cell the node's book counted the start toward ({@link cellStartedIn}),
+ * also where that cell said the person was behind it, which says whose
+ * voice a post may carry and not who asked for the work. Nothing where
+ * the node may say the person asked the start, whatever it says of the
+ * start having no person; where it names no cell or gives no answer;
+ * or where the start is still going when its time is up. No one answer
+ * is waited on past the time a start still going is given, since a
+ * hypha's making waits on this.
+ *
+ * What it is worth: the node's count of a start, by a claim that
+ * proves nothing. A hypha that names the cell closes on its session's
+ * word, so the person's ask is read wide ({@link mayBePersonsIn}) and
+ * a cell is named only where nothing says they asked.
+ */
+export async function cellAskedStart(
+	socket: string,
+	withinMs: number = STARTED_GOING_MS,
+	againMs: number = STARTED_AGAIN_MS,
+	goingMs: number = STARTED_GOING_MS,
+): Promise<string | undefined> {
+	const kept = await keptStart(socket, withinMs, againMs, goingMs);
+	if (typeof kept === "string" || mayBePersonsIn(kept.said)) return undefined;
+	return cellStartedIn(kept.said);
 }
 
 /**

@@ -135,7 +135,7 @@ export async function runningInHosts(
 
 /**
  * Whether `session`'s park marker is from this boot. Parking's own
- * reader counts every marker where the boot can't be told, as on a Mac;
+ * reader counts every marker where the boot can't be told;
  * here that spares nothing, since a marker from an earlier boot would
  * spare a session that started again since.
  */

@@ -626,4 +626,88 @@ describe("the keeper's pass", () => {
 
 		expect(keeping.underWay(), "after the pass").toBe(null);
 	});
+
+	it("does what else it is given once the table is settled, on the same store", async () => {
+		const { store } = ledger(40);
+		const order: string[] = [];
+		const held = {
+			...store,
+			unreadTop: async () => {
+				order.push("settled");
+				return 40;
+			},
+		};
+		const keeping = settlingAfter(
+			() => dir,
+			async () => held,
+			async () => OUTCOME,
+			never,
+			() => NOON,
+			async (given, stop) => {
+				order.push(given === held ? "after" : "another store");
+				expect(stop.aborted, "told to stop").toBe(false);
+			},
+		);
+
+		const outcome = await keeping.pass(never);
+
+		expect(outcome).toBe(OUTCOME);
+		expect(order).toEqual(["settled", "after"]);
+	});
+
+	it("does none of it where the pass lost its lease or its load is ending", async () => {
+		const { store } = ledger(40);
+		let ran = 0;
+		const after = async (): Promise<void> => {
+			ran += 1;
+		};
+		const lost = new AbortController();
+		const ending = new AbortController();
+
+		await settlingAfter(
+			() => dir,
+			async () => store,
+			async () => {
+				lost.abort();
+				return OUTCOME;
+			},
+			never,
+			() => NOON,
+			after,
+		).pass(lost.signal);
+		await settlingAfter(
+			() => dir,
+			async () => store,
+			async () => {
+				ending.abort();
+				return OUTCOME;
+			},
+			ending.signal,
+			() => NOON,
+			after,
+		).pass(never);
+
+		expect(ran).toBe(0);
+	});
+
+	it("tells what else it does to stop when the lease is lost meanwhile", async () => {
+		const { store } = ledger(40);
+		const lost = new AbortController();
+		let stopped = false;
+		const keeping = settlingAfter(
+			() => dir,
+			async () => store,
+			async () => OUTCOME,
+			never,
+			() => NOON,
+			async (_given, stop) => {
+				lost.abort();
+				stopped = stop.aborted;
+			},
+		);
+
+		await keeping.pass(lost.signal);
+
+		expect(stopped, "told to stop").toBe(true);
+	});
 });

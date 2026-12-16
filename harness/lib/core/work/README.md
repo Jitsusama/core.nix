@@ -38,6 +38,14 @@ holder. Whoever makes the memory says which session is its
 conversation's own, as `own` beside `sessions`, and may hear of
 each row so set aside, as `aside`.
 
+A holder in a fence is seen only from the machine's own pid
+namespace, so `endRowsSeenGone` (`rows-ended.ts`), run there alone,
+writes on each row whose process it sees gone that it ended, and
+the row stays. A reader in a fence takes that word only of a
+process it can't see (`standingOf` in
+`lib/internal/process-ticks.ts`). `tree-record-file.ts` names the
+file a tree's record is kept in, for both.
+
 ## The Work Section
 
 The package config's `work` section keys three things by a checkout's

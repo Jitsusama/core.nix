@@ -39,8 +39,11 @@
 # tree being the package's in what git made and the id the one git
 # gives main's copy of the rules: a line of its own shape, which no
 # reader of a gate's pass takes for one. It ends 96, weighing
-# nothing, where the two both moved a path of the package, where git
-# makes no one tree of them or one holding a path of the package as
+# nothing, where the two both moved a path of the package that main's
+# scripts/both-moved-by-rules.txt doesn't give to the rules alone (a
+# README.md, a list under tests/package: the result names each one
+# passed so, `by-rules PATH`), where git makes no one tree of them or
+# one holding any other path of the package as
 # neither left it, where main holds the package as the head left it
 # (the head's own run speaks for that), and where main holds no such
 # rules. It doesn't weigh the tests a change on one side reaches
@@ -599,20 +602,55 @@ if [[ -n $MERGED ]]; then
     bare diff --name-only -z --no-renames "$1" "$2" -- "${PACKAGE:-.}" > "$3.unsorted" 2>> ../out/clone.log &&
       LC_ALL=C sort -z "$3.unsorted" > "$3" 2>> ../out/clone.log
   }
-  # The paths lists `$1` and `$2` share, into `$3`: `shared` counts them
-  # and `such` is the first, on one line whatever its name holds.
-  alike() {
-    LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log || return
-    mapfile -d '' -t paths < "$3" || return
+  # The paths of list `$1`: `shared` counts them and `such` is the
+  # first, on one line whatever its name holds.
+  counted() {
+    mapfile -d '' -t paths < "$1" || return
     shared=${#paths[@]}
     such=$(plain <<< "${paths[0]-}") || return
     such=${such//[$'\n\t']/ }
+  }
+  # The paths lists `$1` and `$2` share, into `$3`, and those of `$1`
+  # that `$2` doesn't hold, each counted.
+  alike() { LC_ALL=C comm -z -12 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
+  apart() { LC_ALL=C comm -z -23 "$1" "$2" > "$3" 2>> ../out/clone.log && counted "$3"; }
+  # What main moved that main's own list gives to the rules alone,
+  # into `$1`: scripts/both-moved-by-rules.txt, each line a path
+  # under the package as git reads a glob pathspec. A line that could
+  # name a path outside it (one opening with `/`, `:`, `!` or `^`, or
+  # holding `..` as a part) leaves the whole list unread, as
+  # judged-by-main.txt is written. The list is main's copy, never the
+  # head's, and a main that keeps none gives the rules nothing.
+  by_list() {
+    local text line named=()
+    : > "$1" || return
+    text=$(git cat-file blob "$laying:scripts/both-moved-by-rules.txt" 2>> ../out/clone.log) || return 0
+    while IFS= read -r line; do
+      line=${line#"${line%%[![:space:]]*}"}
+      line=${line%"${line##*[![:space:]]}"}
+      [[ -n $line && $line != \#* ]] || continue
+      if [[ $line == [/:!^]* || /$line/ == */../* ]]; then
+        say "unlisted: main's scripts/both-moved-by-rules.txt holds the line ${line:0:160}, no path under the package since it opens with /, :, ! or ^ or holds .. as a part, so the list gives the rules nothing"
+        return 0
+      fi
+      named+=(":(top,glob)${PACKAGE:+$PACKAGE/}$line")
+    done <<< "$text"
+    [[ ${#named[@]} -gt 0 ]] || return 0
+    bare diff --name-only -z --no-renames "$parted" "$main" -- "${named[@]}" > "$1.unsorted" 2>> ../out/clone.log &&
+      LC_ALL=C sort -z "$1.unsorted" > "$1" 2>> ../out/clone.log
   }
   unread() {
     say "stopped: what origin's main $main and the head each moved of the package couldn't be read, out/clone.log may say why, so nothing was weighed"
     ended 96
   }
   { differ "$parted" "$main" "$T/main" && differ "$parted" HEAD "$T/head" && alike "$T/main" "$T/head" "$T/both"; } || unread
+  # A path both moved that main's list names is the rules' to speak
+  # for, where git joins the two: a README.md and a list under
+  # tests/package are read by the package's rules alone, which run
+  # whole over the join. Any other path both moved ends the run.
+  { by_list "$T/listed" && alike "$T/both" "$T/listed" "$T/by-rules"; } || unread
+  by_rules=("${paths[@]}")
+  apart "$T/both" "$T/by-rules" "$T/unspoken" || unread
   [[ $shared == 0 ]] || {
     say "stopped: origin's main $main and the head both moved $shared path(s) of the package since the head left main at $parted, such as ${such:0:160}, and the rules alone don't speak for a file two changes made: $again"
     ended 96
@@ -629,7 +667,9 @@ if [[ -n $MERGED ]]; then
     ended 96
   }
   made=${made%%$'\n'*}
-  { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/neither"; } || unread
+  # A path the rules speak for is as neither left it wherever git
+  # joined what the two wrote, so those are passed over here.
+  { differ "$main" "$made" "$T/of-main" && differ "$weighed" "$made" "$T/of-head" && alike "$T/of-main" "$T/of-head" "$T/of-neither" && apart "$T/of-neither" "$T/by-rules" "$T/neither"; } || unread
   [[ $shared == 0 ]] || {
     say "stopped: what git makes of origin's main $main and the head holds $shared path(s) of the package as neither left them, such as ${such:0:160}, as where one moved a file over the package's edge and the other wrote to it: $again"
     ended 96
@@ -650,6 +690,16 @@ if [[ -n $MERGED ]]; then
   }
   standing="what git made of main and $standing"
   say "merged: what git makes of origin's main $main and the head, which left main at $parted, is the tree $made"
+  # Which paths passed by the list, so the repository's gate can say it.
+  if [[ ${#by_rules[@]} -gt 0 ]]; then
+    say "merged: origin's main $main and the head both moved ${#by_rules[@]} path(s) that main's scripts/both-moved-by-rules.txt gives to the rules alone, each on a line below"
+    for path in "${by_rules[@]:0:40}"; do
+      path=$(plain <<< "$path")
+      path=${path//[$'\n\t']/ }
+      say "by-rules ${path:0:300}"
+    done
+    [[ ${#by_rules[@]} -le 40 ]] || say "by-rules and $((${#by_rules[@]} - 40)) more"
+  fi
 fi
 
 # None of the head's own scripts run here, and main's gate isn't laid

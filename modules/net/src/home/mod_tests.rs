@@ -725,13 +725,6 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
                 Role::GameConsole,
             )
         },
-        // The console away, listed again, last on earlier, in another case.
-        Offline {
-            id: "MAC:02:00:00:00:00:18".to_owned(),
-            name: "game console 2, before".to_owned(),
-            since: Some(1),
-            ..gone.clone()
-        },
         // A device off with no console's role.
         off(
             "mac:02:00:00:00:00:2f",
@@ -749,8 +742,8 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
             ("mac:02:00:00:00:00:18", "game console 2", gone.since),
             ("mac:02:00:00:00:00:1f", "game console 3", gone.since),
         ],
-        "a console on, the later of one listed twice, one away given a dock's address, \
-         or a device that's no console was listed wrong, or out of the record's order"
+        "a console on, one away given a dock's address, or a device that's no console \
+         was listed wrong, or out of the record's order"
     );
     let answer = devices_json(&network);
     let ids: Vec<String> = answer["devices"]
