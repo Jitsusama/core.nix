@@ -13,26 +13,17 @@
  * point of trunk that build holds.
  */
 
-import { mkdtempSync, rmSync } from "node:fs";
-import { createServer, type Server } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import { ownChangesBeside } from "../../../../lib/mesh/looks/own-changes.ts";
-import {
-	keepOfCommit,
-	trunkHeldDir,
-} from "../../../../lib/mesh/looks/trunk-held.ts";
-import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
 import { aHomeEachCase } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
+import { aRootAndNodeEachCase } from "../support/kestrel-node.ts";
 import { theirSession } from "../support/their-session.ts";
 
 const NOON = Date.parse("2026-12-08T12:00:00Z");
 const MINUTE = 60_000;
-const COMMIT = "d3049eb44b15c83bcf8d2f46f63d9f7ec8d368a3";
 const PULL = "https://github.com/acme/widgets/pull/51";
 
 /** Why a session asks for their word. */
@@ -40,49 +31,14 @@ const WHY = "its machine takes an update tonight";
 
 aHomeEachCase("quest-undelivered-");
 
-let root: string;
-let sockets: string;
-let node: Server | undefined;
-
-beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "quest-undelivered-quests-"));
-	sockets = mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), "und-"));
-	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
-	// No node of the machine's own is asked: each case names the one it has.
-	vi.stubEnv("XDG_RUNTIME_DIR", join(sockets, "none"));
-});
-
-afterEach(async () => {
-	await new Promise<void>((closed) =>
-		node ? node.close(() => closed()) : closed(),
-	);
-	node = undefined;
-	rmSync(root, { recursive: true, force: true });
-	rmSync(sockets, { recursive: true, force: true });
-	vi.restoreAllMocks();
-});
+const place = aRootAndNodeEachCase("quest-undelivered-quests-", "und-");
 
 /**
  * A node that says the machine kestrel is built from a commit whose
  * build holds the widgets' trunk as of `made`, reached as a worker
  * machine reaches its node.
  */
-async function kestrelHolds(made: number): Promise<void> {
-	const answer = JSON.stringify({
-		Ok: {
-			Machines: [{ name: "kestrel", built_from: { commit: COMMIT, since: 1 } }],
-		},
-	});
-	const server = createServer((client) => {
-		client.on("error", () => client.destroy());
-		client.on("data", () => client.end(`${answer}\n`));
-	});
-	node = server;
-	const path = join(sockets, "node.sock");
-	await new Promise<void>((listening) => server.listen(path, listening));
-	vi.stubEnv("MYCELIUM_WORKER_SOCKET", path);
-	keepOfCommit(trunkHeldDir(), COMMIT, "github.com/acme/widgets", made, NOON);
-}
+const kestrelHolds = (made: number) => place.kestrelHolds(made, NOON);
 
 /**
  * A quest the person asked for, made and loaded in a session whose
@@ -90,7 +46,7 @@ async function kestrelHolds(made: number): Promise<void> {
  * main at `mergedAt`.
  */
 const quest = async (mergedAt: number, shown = true) => {
-	const { state, act, row } = theirSession(root, ["make it so"], shown);
+	const { state, act, row } = theirSession(place.root(), ["make it so"], shown);
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
 	keepStanding(ownChangesBeside(stateDir("looks")), id, PULL, {
