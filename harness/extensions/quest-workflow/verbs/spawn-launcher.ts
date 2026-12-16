@@ -43,13 +43,13 @@ export interface LauncherSpawn {
 	readonly sandboxed?: boolean;
 	/** The session asking for it, which its window goes beside. */
 	readonly fromSessionId?: string;
-	/** The orchestrator, workspace and title its window is placed by (window-place.ts). */
+	/** The title its window is placed by (window-place.ts). */
 	readonly place?: HandedPlace;
 }
 
 /**
  * `pi --session <id>`, alone or with the model to run it on: what a
- * restart asks for, since orchestrators restart a session under a new
+ * restart asks for, since a session restarts another under a new
  * holder as `pi --session <id> --model <model>`. Anything more is the
  * caller's own and opens as it says; a log's path in place of an id is
  * turned away by `launcherTakes`.
@@ -113,8 +113,8 @@ export function launcherSession(
 	if (process.env.PI_LAUNCHER === "off") return undefined;
 	const resumed = resumedBy(spawn.command);
 	const [starting, model] = STARTING.exec(spawn.command.trim()) ?? [];
-	// Its quest, its orchestrator and title, and the session asking say
-	// where its window goes.
+	// Its hypha, its title and the session asking are what the launcher
+	// places its window by.
 	const placed = {
 		cwd: spawn.cwd,
 		quest: spawn.questId,

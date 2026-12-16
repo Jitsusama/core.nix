@@ -34,8 +34,11 @@
  * records, and stands in for any other entry for that session.
  * A session whose conversation another one carries on, coming back or
  * running, isn't offered, so a reopen never opens two on one
- * conversation (carriedOnElsewhere). Each entry on a quest names the
- * workspace its window opens on, by name (KP0L6A, 13 November).
+ * conversation (carriedOnElsewhere). No entry names a workspace for its
+ * window: until 16 December each on a hypha named one for a marked
+ * hypha above it, else for its own, so with no mark standing every
+ * session came back on a workspace of its own. The launcher puts each
+ * back by the place it kept.
  *
  * Worked out without probing any process, since it is written as each
  * pi starts, and starting a session never shells out: a record from
@@ -138,20 +141,10 @@ export interface RestoreEntry {
 	 * before the boot is fenced after it.
 	 */
 	readonly env?: CarriedEnvironment;
-	/**
-	 * The niri workspace its window opens on, by name: the address of the
-	 * topmost orchestrator over its quest, else its quest's own
-	 * (windowWorkspaceOf in orchestration.ts), so a reopen after a boot
-	 * never puts it where the person is (KP0L6A, 13 November). Absent
-	 * with no quest.
-	 */
-	readonly workspace?: string;
 }
 
-/** How a restore file's sessions are placed and which are left out. */
+/** What a restore file's sessions say of their viewers and which are left out. */
 export interface RestorePlacing {
-	/** The workspace a quest's sessions open on, as an address. */
-	readonly workspaceOf?: (questId: string) => string | undefined;
 	/** The session a session's log carried on from, for `carriedOnElsewhere`. */
 	readonly parentOf?: (sessionId: string) => string | undefined;
 	/** The log pi saved a session in, for a hosted entry's `view`. */
@@ -274,12 +267,6 @@ export function restoreFileOf(
 		!(hostKeeps(record) && placing.viewerClosed?.(record.sessionId));
 	const joins = elsewhere(found.boot);
 	const boot = found.boot ?? joins?.boot;
-	const placed = (entry: RestoreEntry): RestoreEntry => {
-		const workspace =
-			entry.workspace ??
-			(entry.quest ? placing.workspaceOf?.(entry.quest) : undefined);
-		return workspace ? { ...entry, workspace } : entry;
-	};
 	return {
 		v: RESTORE_FILE_VERSION,
 		...(boot !== undefined ? { boot } : {}),
@@ -312,7 +299,7 @@ export function restoreFileOf(
 				...carried.filter((entry) => !ranHere.has(entry.id)),
 			].filter(unreleased),
 			...released,
-		].map(placed),
+		],
 	};
 }
 

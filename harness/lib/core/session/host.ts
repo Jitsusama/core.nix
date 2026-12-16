@@ -22,7 +22,6 @@ export interface SessionEnvironment {
 /** Hints consumed once when a conversation starts, not on reload. */
 export interface LaunchHints {
 	questId?: string;
-	orchestrate?: boolean;
 	/** Hosted words are literal; plain pi uses firstWordsToken to read its file. */
 	firstWords?: string;
 	firstWordsToken?: string;

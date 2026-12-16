@@ -30,12 +30,16 @@ const SPROUT_SEED = "QUEST_WORKFLOW_SPROUT";
  * it starts; a host hands its own hints, a seed among them if it has one.
  * The words a variable holds were set by a start and never typed, so
  * they are a start's own, under its header.
+ *
+ * QUEST_WORKFLOW_ORCHESTRATE is taken out of the environment and read by
+ * nothing: the launcher's Orchestrate entry sets it until that entry is
+ * taken out, and no child should inherit it meanwhile. Until 16 December
+ * it marked the hypha the session loaded.
  */
 export function launchHints(ref?: SessionRef): LaunchHints {
 	const host = hosted();
 	if (host) return host.hints(requireSession(ref));
 	const questId = process.env.QUEST_WORKFLOW_AUTOLOAD_ID;
-	const orchestrate = process.env.QUEST_WORKFLOW_ORCHESTRATE === "1";
 	const firstWordsToken = process.env.QUEST_WORKFLOW_FIRST_WORDS;
 	const firstWords = startsOwn(
 		process.env.QUEST_WORKFLOW_FIRST_TEXT || undefined,
@@ -48,7 +52,6 @@ export function launchHints(ref?: SessionRef): LaunchHints {
 	delete process.env.QUEST_WORKFLOW_FIRST_TEXT;
 	return {
 		questId,
-		orchestrate,
 		firstWordsToken,
 		...(firstWords ? { firstWords } : {}),
 		...(sprout ? { sprout } : {}),

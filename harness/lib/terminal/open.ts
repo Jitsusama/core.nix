@@ -79,8 +79,8 @@ import type {
 export interface OpenRequest extends Omit<TerminalRequest, "layout"> {
 	readonly layout?: TerminalLayout;
 	/**
-	 * Where its window goes under niri: beside its orchestrator's window,
-	 * in its order. The asker's own window is tried after these.
+	 * Where its window goes under niri: beside the windows it names, in
+	 * title order. The asker's own window is tried after these.
 	 */
 	readonly window?: WindowPlace;
 }

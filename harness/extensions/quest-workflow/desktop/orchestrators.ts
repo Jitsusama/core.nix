@@ -1,93 +1,42 @@
 /**
- * The list of orchestrators, kept on disk for the desktop.
+ * The list of orchestrators the desktop once read, emptied.
  *
- * The launcher's Agents place shows every orchestrator, live or not,
- * so it can offer to open one that has no session. It reads them from
- * `orchestrators.json` in quest-workflow's state folder rather than
- * walking every quest README itself. The file is looked at again after
- * every quest action (a mark, a conclusion, a retitle, a reparent) and
- * at each session start, so a mark made by hand still reaches it, and
- * it is written only when the list changed. The quest index's pass
- * (`keepDesktopListsCurrent`) writes it, from the same walk.
+ * Until 16 December every open hypha marked `orchestrator: true` was
+ * listed in `orchestrators.json` in quest-workflow's state folder, for
+ * the launcher's Agents place to show and offer to open. Nothing lists
+ * one now. A file an earlier install wrote still stands on a machine
+ * that had one, though, and what it lists is drawn for good unless it
+ * is emptied: on 16 December a laptop's still named two hyphae hours
+ * after every mark a live session named was cleared.
+ *
+ * So the quest index's pass (`keepDesktopListsCurrent`) empties it
+ * where it stands and says more than an empty list, and writes it
+ * never after. The file keeps its place, since the agents daemon and
+ * the launcher watch its path and the daemon finds the harness's
+ * folder by it; a machine that never had one gets none.
+ *
+ * This goes once nothing reads the file (the agents daemon's
+ * `--orchestrators` and the launcher's Orchestrators.qml) and every
+ * machine's laid harness has held it for a pass.
  */
 
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stateDir } from "../../../lib/internal/paths.ts";
-import type { QuestIndex } from "../../../lib/internal/quest/discovery/discovery.ts";
-import { orchestrates } from "../../../lib/internal/quest/fields/orchestration.ts";
-import { questAddress } from "../../../lib/mesh/address.ts";
 import { writeWhenChanged } from "./file.ts";
 
-/** One orchestrator, as the desktop lists it. */
-export interface OrchestratorEntry {
-	/** The orchestrating quest's id. */
-	readonly quest: string;
-	/** The mesh address its session signs with. */
-	readonly address: string;
-	/** The quest's short name, when it has one. */
-	readonly short?: string;
-	/** The quest's title. */
-	readonly title: string;
-	/** The quest above it, when there is one. */
-	readonly parent?: string;
-}
-
-/** Where the list is kept. */
+/** Where the list was kept. */
 export function orchestratorsPath(): string {
 	return join(stateDir("quest-workflow"), "orchestrators.json");
 }
 
 /**
- * Every quest that orchestrates and is still open, in tree order:
- * parents before children, siblings by rank. A concluded or retired
- * quest keeps its mark but orchestrates nothing, so it is left out.
+ * Empty the list at `path` where a file stands there and says anything
+ * but an empty list, by a rename so a reader never sees half a file.
+ * Answers whether it wrote.
  */
-export function orchestratorsIn(index: QuestIndex): OrchestratorEntry[] {
-	const found: OrchestratorEntry[] = [];
-	const seen = new Set<string>();
-	const visit = (parent: string) => {
-		const ids = [...(index.children.get(parent) ?? [])].sort(byRank(index));
-		for (const id of ids) {
-			if (seen.has(id)) continue;
-			seen.add(id);
-			const entry = index.quests.get(id);
-			if (!entry) continue;
-			const fm = entry.doc.frontMatter;
-			if (orchestrates(fm) && isOpen(fm.status)) {
-				found.push({
-					quest: id,
-					address: questAddress(id),
-					...(fm.short ? { short: fm.short } : {}),
-					title: entry.doc.title ?? id,
-					...(fm.parent ? { parent: fm.parent } : {}),
-				});
-			}
-			visit(id);
-		}
-	};
-	visit("");
-	return found;
-}
-
-/**
- * Write the list when it differs from what is there, by a rename so a
- * reader never sees half a file. Answers whether it wrote.
- */
-export function writeOrchestrators(
-	list: readonly OrchestratorEntry[],
+export function emptyOrchestrators(
 	path: string = orchestratorsPath(),
 ): boolean {
-	return writeWhenChanged(path, { orchestrators: list });
-}
-
-/** Whether a quest is still open: neither concluded nor retired. */
-export function isOpen(status: string): boolean {
-	return status !== "concluded" && status !== "retired";
-}
-
-/** Siblings in their order: by rank, then by id. */
-export function byRank(index: QuestIndex): (a: string, b: string) => number {
-	const rank = (id: string) =>
-		index.quests.get(id)?.doc.frontMatter.rank ?? Number.MAX_SAFE_INTEGER;
-	return (a, b) => rank(a) - rank(b) || a.localeCompare(b);
+	return existsSync(path) && writeWhenChanged(path, { orchestrators: [] });
 }

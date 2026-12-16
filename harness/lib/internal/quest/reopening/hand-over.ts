@@ -27,12 +27,14 @@
  * of the launcher focuses one (P9R1KI [e7379980], agreed with Y2YBTS
  * [bb4761d5]).
  *
- * Each says too the orchestrator its presence will name and the title
- * its window will read, so the launcher opens a session on its
- * orchestrator's workspace at its place by title from the first, rather
- * than beside whoever asked and moved after: on 8 November a session
- * spawned for 91DWO8 by WCJQSG opened on WCJQSG's workspace (Y2YBTS
- * [75db8bd0]).
+ * Each says too the title its window will read, for its place by title
+ * among the windows it opens beside. It names no session above it and
+ * no workspace: until 16 December it said the address of a marked
+ * hypha's session and a workspace named for one, else for its own
+ * hypha, which with no mark standing made a workspace for every
+ * session. Where a window goes is the launcher's one rule, by what it
+ * is handed here and the place it kept (B3QV1X [00dd1f0a], Y2YBTS
+ * [3f9db039]).
  *
  * A session handed over while the screen is locked is started behind
  * the lock and placed once it is gone (core.nix #1632), so the hand-over
@@ -69,21 +71,9 @@ export interface HandedSession {
 	/** The session that asked for it, which the window goes beside. */
 	readonly from?: string;
 	/**
-	 * The address of the orchestrator its presence will say, as
-	 * `91DWO8`, whose workspace its window opens on. Absent for a
-	 * session nothing orchestrates.
-	 */
-	readonly orchestratedBy?: string;
-	/**
-	 * The niri workspace its window opens on, by name: the address of the
-	 * topmost orchestrator over its quest, else its quest's own (see
-	 * windowWorkspaceOf in orchestration.ts). Never an id or a position,
-	 * which a boot changes (KP0L6A, 13 November). Absent with no quest.
-	 */
-	readonly workspace?: string;
-	/**
 	 * Its title as its window will read, without pi's "π - " before it or
-	 * " - <folder>" after it, for its place among its orchestrator's.
+	 * " - <folder>" after it, for its place by title among the windows
+	 * it opens beside.
 	 */
 	readonly title?: string;
 	/**
@@ -184,14 +174,8 @@ export async function handOver(
 	return answer === "untaken" ? undefined : answer.taken;
 }
 
-/**
- * What a session's window is placed by: the orchestrator its presence
- * says, the workspace it opens on and its title (window-place.ts).
- */
-export type HandedPlace = Pick<
-	HandedSession,
-	"orchestratedBy" | "workspace" | "title"
->;
+/** What a session's window is placed by: its title (window-place.ts). */
+export type HandedPlace = Pick<HandedSession, "title">;
 
 /** Hand sessions to the launcher, answering what it came to. */
 export async function askLauncher(
@@ -201,26 +185,12 @@ export async function askLauncher(
 	if (sessions.length === 0) return "untaken";
 	const argument = JSON.stringify({
 		sessions: sessions.map(
-			({
-				id,
-				cwd,
-				fresh,
-				quest,
-				from,
-				orchestratedBy,
-				workspace,
-				title,
-				replaces,
-				model,
-				env,
-			}) => ({
+			({ id, cwd, fresh, quest, from, title, replaces, model, env }) => ({
 				id,
 				cwd,
 				...(fresh ? { fresh: true } : {}),
 				...(quest ? { quest } : {}),
 				...(from ? { from } : {}),
-				...(orchestratedBy ? { orchestratedBy } : {}),
-				...(workspace ? { workspace } : {}),
 				...(title ? { title } : {}),
 				...(replaces ? { replaces } : {}),
 				...(model ? { model } : {}),

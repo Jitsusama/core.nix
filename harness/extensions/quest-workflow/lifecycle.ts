@@ -570,8 +570,8 @@ export function resolveStartup(
 			: undefined;
 		if (had?.questId === startsOn) refocus(state, had);
 		else autoFocusPlan(state);
-		// A start asked to orchestrate (`hints.orchestrate`) marks nothing:
-		// until 16 December it marked the quest it loaded, and the sessions
+		// The launcher's Orchestrate entry starts it as any other: until 16
+		// December its start marked the quest it loaded, and the sessions
 		// below then answered to this one (verbs/orchestrate.ts).
 		return { source: "explicit", questId: state.questId };
 	}
