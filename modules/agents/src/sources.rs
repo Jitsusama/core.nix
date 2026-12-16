@@ -1954,6 +1954,53 @@ pub(crate) mod tests {
         let _ = fs::remove_dir_all(&folder);
     }
 
+    /// His answer kept for a session that comes back asking it no more
+    /// goes as words only once that session stands quiet: not while it
+    /// wants an action, which no record is made of and which may be a
+    /// gate, nor while it is parked, and as one talk a minute after it
+    /// runs wanting nothing (wants/kept.rs).
+    #[test]
+    fn words_go_to_a_session_back_only_once_it_runs_wanting_nothing() {
+        let folder = std::env::temp_dir().join(format!("agents-kept-words-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let heard = |inputs: &mut Inputs, said: Heard, ms: i64| heard_at(inputs, &paths, said, ms);
+        let mut inputs = Inputs::default();
+        let asking = Heard::Sessions(json!({"records": [skiff_asking()]}));
+        let _ = heard(&mut inputs, asking, NOON);
+        let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+        let _ = heard(&mut inputs, gone, NOON + 1_000);
+        let answer = json!({"want": "question@2026-12-15T12:00:00.000Z", "value": "ebb"});
+        let kept = Heard::KeptAnswer("SKIFF".to_owned(), answer, NOON + 2_000);
+        let _ = heard(&mut inputs, kept, NOON + 2_000);
+
+        let back = |standing: &str, presence: &Value| {
+            let record = json!({"key": "session:a", "standing": standing, "presence": presence});
+            Heard::Sessions(json!({"records": [record]}))
+        };
+        let acting = json!({"addresses": ["SKIFF"], "wants": {"kind": "action"}});
+        let quiet = json!({"addresses": ["SKIFF"]});
+        let mut at = NOON + 3_000;
+        for (standing, presence, talks) in [
+            ("running", &acting, 0),
+            ("parked", &quiet, 0),
+            ("running", &quiet, 1),
+        ] {
+            let _ = heard(&mut inputs, back(standing, presence), at);
+            at += 61_000;
+            let _ = heard(&mut inputs, back(standing, presence), at);
+            let give = inputs.kept_wants.to_give(at);
+            let said = give.iter().filter(|give| give.ask["ask"] == "talk").count();
+            assert_eq!(
+                (give.len(), said),
+                (talks, talks),
+                "a minute after its session stood {standing}, saying {presence}"
+            );
+            at += 1_000;
+        }
+        let _ = fs::remove_dir_all(&folder);
+    }
+
     /// The shell's word that he read a session's answer is said in the
     /// talk's own file, where the session asks him at length as where
     /// it asks in a line: its Talk, Go To and Switch say that word as
