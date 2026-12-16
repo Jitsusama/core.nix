@@ -188,8 +188,8 @@ describe("a session's own reading, at a landing", () => {
 		);
 		expect(reading?.split("\n")).toEqual([
 			HEADER,
-			"This quest's record names the person as its asker. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 1.",
-			"Landings this quest's record holds: 0.",
+			"This hypha's record names the person as its asker. This hypha's unchecked plan items, live hyphae under it, open changes and what it has waiting on the person: 1.",
+			"Landings this hypha's record holds: 0.",
 			"Mission: not stated.",
 			"Questions put here in two hours and unanswered: 0.",
 			"Waits it names: 0.",
@@ -357,8 +357,8 @@ describe("a session's own reading, at a landing", () => {
 		const { reading } = await session.call({ landed: "The fix merged" });
 
 		expect(reading?.split("\n").slice(1, 3)).toEqual([
-			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
-			"Landings counted with no quest: 0.",
+			"This session is on no hypha, so no record names an asker. Open things counted with no hypha: 0.",
+			"Landings counted with no hypha: 0.",
 		]);
 	});
 });

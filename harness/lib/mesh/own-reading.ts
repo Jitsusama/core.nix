@@ -119,7 +119,7 @@ function landedOf(reading: OwnReading) {
 /** Who the record names as its asker, as the first sentence says it. */
 function askerSaid(asker: Asker): string {
 	if (asker.by === "no-quest") {
-		return "This session is on no quest, so no record names an asker.";
+		return "This session is on no hypha, so no record names an asker.";
 	}
 	const names = {
 		person: "names the person as its asker",
@@ -131,7 +131,7 @@ function askerSaid(asker: Asker): string {
 				? `names the cell ${asker.address} as its asker`
 				: "names a cell as its asker",
 	}[asker.by];
-	return `This quest's record ${names}.`;
+	return `This hypha's record ${names}.`;
 }
 
 /**
@@ -143,8 +143,8 @@ function askerSaid(asker: Asker): string {
 function openSaid(reading: OwnReading): string {
 	const counted =
 		reading.asker.by === "no-quest"
-			? "Open things counted with no quest"
-			: "This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person";
+			? "Open things counted with no hypha"
+			: "This hypha's unchecked plan items, live hyphae under it, open changes and what it has waiting on the person";
 	return `${counted}: ${whole(reading.open)}.`;
 }
 
@@ -154,8 +154,8 @@ function landingsSaid(reading: OwnReading): string {
 	const since = reading.mission ? " since the mission was stated" : "";
 	const held =
 		reading.asker.by === "no-quest"
-			? "Landings counted with no quest"
-			: `Landings this quest's record holds${since}`;
+			? "Landings counted with no hypha"
+			: `Landings this hypha's record holds${since}`;
 	const kinds = [
 		reached > 0 && `reached: ${reached}`,
 		mergedOnly > 0 && `merged and not reached: ${mergedOnly}`,

@@ -147,14 +147,14 @@ function whyHere(
 	}
 	if (options.includes("--there")) return undefined;
 	if (!where.quest) {
-		return "this session is on no quest, and only a quest's handover carries a run's files";
+		return "this session is on no hypha, and only a hypha's handover carries a run's files";
 	}
 	if (reroutesElsewhere(command)) {
 		return "the command names PI_QUEST or PATH, or changes HOME or what `elsewhere` names, so where it goes can't be told";
 	}
 	const drops = dropsQuest(command);
 	if (drops !== undefined) {
-		return `the command runs something under \`${drops}\`, which may not hand the run its quest, so where it goes can't be told`;
+		return `the command runs something under \`${drops}\`, which may not hand the run its hypha, so where it goes can't be told`;
 	}
 	const far = where.placedFar(kind);
 	if (far === true) return undefined;

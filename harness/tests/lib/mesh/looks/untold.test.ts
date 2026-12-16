@@ -302,7 +302,7 @@ describe("what the reading session is told of an untold landing", () => {
 		}
 
 		expect(untoldTelling(verdict.landing)).toBe(
-			`widgets#7, Count the Widgets Twice, which this quest put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
+			`widgets#7, Count the Widgets Twice, which this hypha put up, is merged, and nobody said it landed, so its person was told nothing of it. It is now on their list as a merge that told them nothing. In the reply that ends your next run, tell them what it changes for them, and that you revert it at their word. What undoes it: git revert -m 1 ${COMMIT}. Ask them nothing over it.`,
 		);
 	});
 

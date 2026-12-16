@@ -157,8 +157,8 @@ export function laidSaid(laid: ScratchLaid, from: string): string | undefined {
 	const more = laid.more === undefined ? "" : `, and ${laid.more} more`;
 	const stayed = `${named.join("; ")}${more}`;
 	return laid.laid
-		? `its quest's scratch was laid but for these, which stay as they stand here: ${stayed}`
-		: `its quest's scratch wasn't laid whole: ${stayed}; what wasn't laid is on ${from} while that machine stands`;
+		? `its hypha's scratch was laid but for these, which stay as they stand here: ${stayed}`
+		: `its hypha's scratch wasn't laid whole: ${stayed}; what wasn't laid is on ${from} while that machine stands`;
 }
 
 /** How the archive is opened: no link followed, no pipe waited on. */

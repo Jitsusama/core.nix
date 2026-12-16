@@ -106,8 +106,8 @@ describe("a session's own reading, as it is said", () => {
 		expect(ownReadingSaid(SAMPLE)).toBe(
 			[
 				HEADER,
-				"This quest's record names the person as its asker. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 2.",
-				"Landings this quest's record holds since the mission was stated: 3; reached: 1; not known as reached: 2.",
+				"This hypha's record names the person as its asker. This hypha's unchecked plan items, live hyphae under it, open changes and what it has waiting on the person: 2.",
+				"Landings this hypha's record holds since the mission was stated: 3; reached: 1; not known as reached: 2.",
 				"Mission: stated 13 Dec by its cell; what ends it is a condition.",
 				"Questions put here in two hours and unanswered: 1, from XL4N3E.",
 				"Waits it names: 0.",
@@ -115,12 +115,12 @@ describe("a session's own reading, as it is said", () => {
 		);
 	});
 
-	it("says each line even where it counts nothing, and claims no plan or record for a session on no quest", () => {
+	it("says each line even where it counts nothing, and claims no plan or record for a session on no hypha", () => {
 		expect(ownReadingSaid(BARE)).toBe(
 			[
 				HEADER,
-				"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
-				"Landings counted with no quest: 0.",
+				"This session is on no hypha, so no record names an asker. Open things counted with no hypha: 0.",
+				"Landings counted with no hypha: 0.",
 				"Mission: not stated.",
 				"Questions put here in two hours and unanswered: 0.",
 				"Waits it names: 0.",
@@ -144,7 +144,7 @@ describe("a session's own reading, as it is said", () => {
 		const [, first] = ownReadingSaid({ ...SAMPLE, asker }).split("\n");
 
 		expect(first).toBe(
-			`This quest's record ${words}. This quest's unchecked plan items, live quests under it, open changes and what it has waiting on the person: 2.`,
+			`This hypha's record ${words}. This hypha's unchecked plan items, live hyphae under it, open changes and what it has waiting on the person: 2.`,
 		);
 	});
 
@@ -153,7 +153,7 @@ describe("a session's own reading, as it is said", () => {
 			ownReadingSaid({ ...SAMPLE, landed }).split("\n")[2];
 
 		const held =
-			"Landings this quest's record holds since the mission was stated:";
+			"Landings this hypha's record holds since the mission was stated:";
 
 		expect(said({ reached: 0, mergedOnly: 0, unknown: 5 })).toBe(
 			`${held} 5; not known as reached: 5.`,
@@ -168,7 +168,7 @@ describe("a session's own reading, as it is said", () => {
 		const { mission: _none, ...unstated } = SAMPLE;
 
 		expect(ownReadingSaid(unstated).split("\n").slice(2, 4)).toEqual([
-			"Landings this quest's record holds: 3; reached: 1; not known as reached: 2.",
+			"Landings this hypha's record holds: 3; reached: 1; not known as reached: 2.",
 			"Mission: not stated.",
 		]);
 	});
@@ -263,8 +263,8 @@ describe("a session's own reading, as it is said", () => {
 		});
 
 		expect(said.split("\n").slice(1)).toEqual([
-			"This session is on no quest, so no record names an asker. Open things counted with no quest: 0.",
-			"Landings counted with no quest: 1; reached: 1.",
+			"This session is on no hypha, so no record names an asker. Open things counted with no hypha: 0.",
+			"Landings counted with no hypha: 1; reached: 1.",
 			"Mission: not stated.",
 			"Questions put here in two hours and unanswered: 0.",
 			"Waits it names: 0.",

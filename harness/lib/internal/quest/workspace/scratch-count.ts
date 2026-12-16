@@ -300,7 +300,7 @@ async function newestOf(
  * left out and why. A root that gave nothing says that and no count.
  */
 export function questScratchLine(count: QuestScratch): string {
-	const head = `hyphae' scratch folders under ${count.root}`;
+	const head = `hyphae's scratch folders under ${count.root}`;
 	if (count.rootUnread === "absent") {
 		return `${head}: no such folder, so none stands there`;
 	}

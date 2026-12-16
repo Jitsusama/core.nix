@@ -295,7 +295,7 @@ export function routeByRule(
 	if (above.length > 0) {
 		return {
 			to: above,
-			why: "it named nowhere and no other peer is on this peer's own quest, so it goes to the nearest quest above it that another peer hears",
+			why: "it named nowhere and no other peer is on this peer's own hypha, so it goes to the nearest hypha above it that another peer hears",
 		};
 	}
 	const own = narrowestOwn(sender.scopes);

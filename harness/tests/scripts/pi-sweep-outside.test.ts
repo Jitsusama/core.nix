@@ -1936,7 +1936,7 @@ it("fails before sweeping when a quest's README won't parse", async () => {
 	// A host with a provider this sweeper doesn't load sweeps on, and
 	// misses the same quest's claims.
 	expect(told.mock.calls.join(""), "what it told the journal").toContain(
-		"no session sweeps in its place while it starts here, so mend that; a host that sweeps beside it misses the same quests' claims",
+		"no session sweeps in its place while it starts here, so mend that; a host that sweeps beside it misses the same hyphae's claims",
 	);
 });
 

@@ -189,7 +189,7 @@ describe("an elsewhere run on the person's machine", () => {
 
 		const verdict = await guard("tern", answers)(RUN, HERE);
 
-		expect(verdict?.reason).toContain("this session is on no quest");
+		expect(verdict?.reason).toContain("this session is on no hypha");
 		expect(asked).toEqual([]);
 	});
 
@@ -225,7 +225,7 @@ describe("an elsewhere run on the person's machine", () => {
 
 		expect(asked).toEqual([]);
 		expect(WARNED).toEqual([
-			"warning: No World build and no elsewhere run is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `quest config` names the file.",
+			"warning: No World build and no elsewhere run is refused on this machine, and none of its runs is timed: this machine's package config couldn't be read, so nothing says whether it is the person's own or which projects are timed. `hypha config` names the file.",
 		]);
 	});
 

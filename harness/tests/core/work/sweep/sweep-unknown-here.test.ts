@@ -40,7 +40,7 @@ afterEach(disposeAll);
 const QUEST = "QEST-20260101-ABCDEF";
 
 /** What keeps a claimed tree on a branch no remote holds. */
-const CLAIMED_BRANCH = "its quest claims it, and no remote holds its branch";
+const CLAIMED_BRANCH = "its hypha claims it, and no remote holds its branch";
 
 /** Why no node's word spends a claim every node says nothing of. */
 const NO_NODE = "no node says a record of it free";
@@ -170,7 +170,7 @@ describe("a claimed tree whose every session no node says anything of", () => {
 		expect(asked, "asked once, of its one session").toEqual([["finished"]]);
 	});
 
-	it("is counted as staying where its quests keep it from idle rules and let another go", async () => {
+	it("is counted as staying where its hyphae keep it from idle rules and let another go", async () => {
 		const { tree, sweep } = await claimedAndUnknown();
 
 		const outcome = await sweep({
@@ -209,7 +209,7 @@ describe("a claimed tree whose every session no node says anything of", () => {
 	it("is counted as staying for the look's own reason where a session may have left in a carry", async () => {
 		const { sweep } = await claimedAndUnknown();
 		const weighed: [string, readonly string[]][] = [];
-		const never = "a quest that lists it holds no handover here that reads";
+		const never = "a hypha that lists it holds no handover here that reads";
 
 		const outcome = await sweep({
 			leftUnseen: (session, quests) => {
@@ -219,7 +219,7 @@ describe("a claimed tree whose every session no node says anything of", () => {
 		});
 
 		expect(outcome.node?.unknownHere).toEqual({ [never]: 1 });
-		expect(weighed, "weighed against the quests that list it").toEqual([
+		expect(weighed, "weighed against the hyphae that list it").toEqual([
 			["finished", [QUEST]],
 		]);
 	});

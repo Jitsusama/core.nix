@@ -383,7 +383,7 @@ describe("the fence a quest's spawns declare", () => {
 				"the mark that keeps it from the lift goes with it",
 			).toBe("1");
 			expect(result.message, "it says who declared it").toContain(
-				"It runs fence, as its quest declares.",
+				"It runs fence, as its hypha declares.",
 			);
 			expect(result.details, "the details carry it").toMatchObject({
 				fence: { kind: "fence", from: "quest" },

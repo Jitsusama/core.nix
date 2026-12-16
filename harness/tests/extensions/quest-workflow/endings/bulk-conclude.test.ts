@@ -110,7 +110,7 @@ async function batch(size: number) {
 	for (let n = 0; n < size; n++) {
 		const created = await handle(state, fakePi(), fakeCtx(root), {
 			action: "create",
-			title: `Batch Quest ${n}`,
+			title: `Batch Hypha ${n}`,
 		});
 		if (!created.ok) throw new Error(created.guidance);
 		ids.push(String(created.details?.id));
@@ -138,9 +138,9 @@ async function batch(size: number) {
 	return { state, ids, put, status, sweep };
 }
 
-describe("sweeping quests by id", () => {
+describe("sweeping hyphae by id", () => {
 	for (const action of ["conclude", "retire"] as const) {
-		it(`removes each quest's whole scratch folder on ${action}`, async () => {
+		it(`removes each hypha's whole scratch folder on ${action}`, async () => {
 			const { state, ids, workspace, sweep } = await twoQuests();
 			const result = await sweep(action);
 			expect(result).toMatchObject({ ok: true });
@@ -162,7 +162,7 @@ describe("sweeping quests by id", () => {
 		});
 	}
 
-	it("names under each swept quest the changes it proposed that still stand open", async () => {
+	it("names under each swept hypha the changes it proposed that still stand open", async () => {
 		const { state, ids, sweep } = await twoQuests();
 		const [first, second] = ids;
 		if (first === undefined || second === undefined) throw new Error("two");
@@ -171,7 +171,7 @@ describe("sweeping quests by id", () => {
 
 		const result = await sweep("conclude");
 
-		const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the quest: ${left}.`;
+		const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the hypha: ${left}.`;
 		if (!result.ok) throw new Error(result.guidance);
 		expect(result.message).toContain(`- ${first}: ${said}`);
 		expect(result.message).not.toContain(`- ${second}: 1 change`);
@@ -290,7 +290,7 @@ describe("sweeping quests by id", () => {
 		expect([0, 1].map(status)).toEqual(["retired", "retired"]);
 	});
 
-	it("undoes only the quests the batch concluded", async () => {
+	it("undoes only the hyphae the batch concluded", async () => {
 		const { status, put, sweep } = await batch(3);
 		put(1, "lab/results.csv");
 		await sweep("conclude");
@@ -299,7 +299,7 @@ describe("sweeping quests by id", () => {
 		expect([0, 1, 2].map(status)).toEqual(["active", "active", "active"]);
 	});
 
-	it("holds a single quest named by id to the same audit", async () => {
+	it("holds a single hypha named by id to the same audit", async () => {
 		const { state, ids, status, put } = await batch(2);
 		put(0, "lab/results.csv");
 		const result = await handle(state, fakePi(), fakeCtx(root), {
@@ -310,7 +310,7 @@ describe("sweeping quests by id", () => {
 		expect(status(0)).toBe("active");
 	});
 
-	it("names the other machine where a quest's sessions ran, whose scratch it can't remove", async () => {
+	it("names the other machine where a hypha's sessions ran, whose scratch it can't remove", async () => {
 		const { state, ids, sweep } = await twoQuests();
 		const far = ids[0] ?? "";
 		ranElsewhere(join(state.questsRoot, far));
@@ -348,9 +348,9 @@ describe("sweeping quests by id", () => {
 		);
 	});
 
-	it("names the other machine when the loaded quest concludes", async () => {
+	it("names the other machine when the hypha this session extends concludes", async () => {
 		const { state } = await twoQuests();
-		if (!state.questDir) throw new Error("no quest was loaded");
+		if (!state.questDir) throw new Error("no hypha was loaded");
 		ranElsewhere(state.questDir);
 
 		const result = await handle(state, fakePi(), fakeCtx(root), {
@@ -365,7 +365,7 @@ describe("sweeping quests by id", () => {
 		);
 	});
 
-	it("reaps the scratch each quest recorded before workspaces", async () => {
+	it("reaps the scratch each hypha recorded before workspaces", async () => {
 		const { state, ids, sweep } = await twoQuests();
 		const scratch = ids.map((id) =>
 			ensureQuestScratchDir(join(state.questsRoot, id), id, null),

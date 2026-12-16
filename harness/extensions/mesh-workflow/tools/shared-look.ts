@@ -38,7 +38,7 @@ import { raisedBy } from "../look-want.ts";
 
 /** Who to ask where asking again answers the same, after its article. */
 const NEED =
-	' send to need about the quest share (mesh_send to: need, about: "quest share") finds who holds it.';
+	' send to need about the hypha share (mesh_send to: need, about: "hypha share") finds who holds it.';
 
 /** How a look's share is asked, each left out for the real thing. */
 export interface SharingLook {
@@ -67,19 +67,19 @@ export async function sharedSaid(
 	const asked = await askShare(how.asking ?? shareAsker(signal), quest);
 	const again = ` \`mycelium share ${quest}\` asks again; where it answers the same, a${NEED}`;
 	const unknown =
-		" Whether that quest is shared with the person's machine is not known: ";
+		" Whether that hypha is shared with the person's machine is not known: ";
 	switch (asked.kind) {
 		case "shared":
 			// A look's file is kept beside its quest's README, never as it.
 			// The node's own words come last, after what the session is to do.
 			if (asked.how === "above")
-				return ` Asked now, this machine's node says that quest is shared only as a quest above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: quest share) that ${quest} is shared on this machine only as a quest above another. The node's words: ${quotedShare(asked.said)}.`;
+				return ` Asked now, this machine's node says that hypha is shared only as a hypha above another, its README alone, so this file will not open on the person's machine, and asking again changes nothing. Send as a finding to need (mesh_send to: need, about: hypha share) that ${quest} is shared on this machine only as a hypha above another. The node's words: ${quotedShare(asked.said)}.`;
 			// A word says when a share was made, never with whom: the
 			// sentence still says that, and a word not known here is
 			// trusted for nothing.
 			return asked.how !== "other" && takenHome(asked.said)
-				? ` Asked now, this room's node says that quest is shared with the machine that made the room: ${quotedShare(asked.said)}.`
-				: ` Asked now, this room's node answered ${quotedShare(asked.said)}, which does not say the machine that made the room holds that quest.${again}`;
+				? ` Asked now, this room's node says that hypha is shared with the machine that made the room: ${quotedShare(asked.said)}.`
+				: ` Asked now, this room's node answered ${quotedShare(asked.said)}, which does not say the machine that made the room holds that hypha.${again}`;
 		case "not-yet":
 			return `${unknown}this room's mycelium is from before a session could ask its node. A${NEED}`;
 		case "silent":

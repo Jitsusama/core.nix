@@ -130,7 +130,7 @@ export const GUARDS = {
 		name: "elsewhere-here",
 		class: "form",
 		description:
-			"Refuses an elsewhere run that would run on the person's own machine (told --here, on no quest, or placed here), naming a cloud machine",
+			"Refuses an elsewhere run that would run on the person's own machine (told --here, on no hypha, or placed here), naming a cloud machine",
 		// The machine is the person's, and a word that it checks nothing
 		// didn't hold on 5 December, so a repeat never goes ahead; the
 		// person can turn it off.
@@ -322,7 +322,7 @@ export const GUARDS = {
 	questRecord: declare({
 		name: "quest-record",
 		class: "form",
-		description: "Keeps quest folders to their record's shape",
+		description: "Keeps hypha folders to their record's shape",
 		defaultMode: "block",
 		groups: ["quest"],
 	}),
@@ -330,7 +330,7 @@ export const GUARDS = {
 		name: "quest-owned-fields",
 		class: "form",
 		description:
-			"Sends hand edits of a quest's stage, status, id or kind to the verb that owns them",
+			"Sends hand edits of a hypha's stage, status, id or kind to the verb that owns them",
 		defaultMode: "block",
 		groups: ["quest"],
 	}),
@@ -338,7 +338,7 @@ export const GUARDS = {
 		name: "quest-document-read",
 		class: "form",
 		description:
-			"Sends a shell search or whole read of a quest document to quest show",
+			"Sends a shell search or whole read of a hypha document to hypha show",
 		// A repeat goes ahead: a session that needs the raw file, to check
 		// what the quest tool wrote, says so by asking again.
 		defaultMode: "redirect",
@@ -347,7 +347,7 @@ export const GUARDS = {
 	questTemp: declare({
 		name: "quest-temp",
 		class: "form",
-		description: "Sends system temp writes to the quest's workspace",
+		description: "Sends system temp writes to the hypha's workspace",
 		defaultMode: "redirect",
 		groups: ["quest"],
 	}),
@@ -363,7 +363,7 @@ export const GUARDS = {
 		name: "quest-untracked-tree",
 		class: "form",
 		description:
-			"Adopts a git tree a quest in build writes into; block refuses instead",
+			"Adopts a git tree a fruiting hypha writes into; block refuses instead",
 		defaultMode: "redirect",
 		groups: ["quest"],
 	}),

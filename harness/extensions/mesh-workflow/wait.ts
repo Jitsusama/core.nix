@@ -415,7 +415,7 @@ export function waitOnPerson(
 	const quest = waiting.quest();
 	if (!quest) {
 		return refused(
-			"Nothing was kept: what waits on the person is kept under a quest, and this session has none loaded. Tell the person in your reply instead.",
+			"Nothing was kept: what waits on the person is kept under a hypha, and this session extends none. Tell the person in your reply instead.",
 		);
 	}
 	const id = params.id.trim();
@@ -617,7 +617,7 @@ function saidOf(knowing: Knowing): string {
 
 function remaining(items: readonly WaitingItem[]): string {
 	return items.length === 0
-		? "Nothing else waits on him from this quest."
+		? "Nothing else waits on him from this hypha."
 		: `Still waiting: ${items.map((one) => one.id).join(", ")}.`;
 }
 

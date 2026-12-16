@@ -51,7 +51,7 @@ export function selfEndTarget(
 	if (!one) {
 		return {
 			refused:
-				"this session's presence doesn't read here, so whether it runs in a pi host is not known and there is nothing to close; its window or its holder ends it, or it ends itself once its quest is concluded or retired",
+				"this session's presence doesn't read here, so whether it runs in a pi host is not known and there is nothing to close; its window or its holder ends it, or it ends itself once its hypha is autolysed or regressed",
 		};
 	}
 	if (!one.owner) {
@@ -94,7 +94,7 @@ export function endTarget(
 	if (orchestrates === undefined) {
 		return {
 			refused:
-				"only an orchestrator ends a session, and this session plays no orchestrator's role. A session ends itself once its quest is concluded or retired",
+				"only an orchestrator ends a session, and this session plays no orchestrator's role. A session ends itself once its hypha is autolysed or regressed",
 		};
 	}
 	const one = present.find((each) => each.addresses.includes(address));
@@ -106,7 +106,7 @@ export function endTarget(
 	if (one.session === self) {
 		return {
 			refused:
-				"that is this session; conclude its quest and it ends itself once nothing is left in it",
+				"that is this session; autolyse its hypha and it ends itself once nothing is left in it",
 		};
 	}
 	if (one.orchestratedBy !== orchestrates) {

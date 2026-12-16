@@ -51,7 +51,7 @@ describe("an elsewhere run on the person's machine", () => {
 
 	it("is refused from a session on no quest, which nothing carries", () => {
 		expect(elsewhereHereRefusal(RUN, placed(true, null))).toContain(
-			"this session is on no quest",
+			"this session is on no hypha",
 		);
 	});
 
@@ -93,7 +93,7 @@ describe("an elsewhere run on the person's machine", () => {
 			[`sudo -E ${RUN}`, "sudo"],
 		] as const) {
 			expect(elsewhereHereRefusal(command, FAR), command).toContain(
-				`runs something under \`${under}\`, which may not hand the run its quest`,
+				`runs something under \`${under}\`, which may not hand the run its hypha`,
 			);
 		}
 	});

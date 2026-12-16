@@ -93,7 +93,7 @@ export async function end(
 	// A parked session has no process to end, only a holder to wake it.
 	if (wokenToEnd(at, asked.session)) {
 		return answer(
-			`${address} was parked, so nothing was signalled; it was woken instead. It ends itself within about four minutes and the turn its necromass line takes if its quest has ended; otherwise it carries on, and nothing is kept to end it later, so call mesh_end again once it runs.`,
+			`${address} was parked, so nothing was signalled; it was woken instead. It ends itself within about four minutes and the turn its necromass line takes if its hypha has ended; otherwise it carries on, and nothing is kept to end it later, so call mesh_end again once it runs.`,
 		);
 	}
 	const by = `mesh_end from ${at.peer.signature}`;
@@ -218,7 +218,7 @@ async function endSelf(
 /** mesh_end's words and what it takes, as tools.ts registers them. */
 export const END_TOOL = {
 	description:
-		"End a session by its address. On its own address, any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose quest is concluded or retired ends itself without this. On another's address, only the session playing an orchestrator's role may, for sessions whose quests it orchestrates on this machine: its pi is asked to quit, a turn running there ends with it, and it is first asked for its necromass line, waited on about two minutes at most.",
+		"End a session by its address. On its own address, any session ends itself with its work unfinished, as when its flow reading says nothing flows to it: nothing is signalled and it closes once the turn ends, but first the person has their say from one row where the work was theirs and is undelivered, and what it holds goes as one question to the cells live on its mission, or to the network as a need where there are none; it ends once one answers, so call it again then. A session whose hypha is concluded or retired ends itself without this. On another's address, only the session playing an orchestrator's role may, for sessions whose hyphae it orchestrates on this machine: its pi is asked to quit, a turn running there ends with it, and it is first asked for its necromass line, waited on about two minutes at most.",
 	parameters: Type.Object({
 		peer: Type.String({
 			description:

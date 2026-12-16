@@ -285,7 +285,7 @@ describe("a whole session carried from a folder that keeps a fact under no quest
 						message: {
 							customType: CARRY_NOTE,
 							content: expect.stringContaining(
-								`- 1 fact remembered in ${fixture.root} while no quest was loaded\n`,
+								`- 1 fact remembered in ${fixture.root} while the session extended no hypha\n`,
 							),
 							display: true,
 						},
