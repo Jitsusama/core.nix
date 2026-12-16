@@ -182,7 +182,8 @@ fn is_none<T: Default + PartialEq>(count: &T) -> bool {
 pub struct Row {
     /// The quest's id, as its record says it.
     pub quest: String,
-    /// Its title as its hypha says it, or null.
+    /// Its title as its hypha says it, at most [`Row::TITLE`]
+    /// characters of it on one line, or null.
     pub title: Option<String>,
     /// The document, by the name the quest's hypha names it or its
     /// attachments' list does.
@@ -195,4 +196,6 @@ pub struct Row {
 impl Row {
     /// The most characters a passage holds.
     pub const PASSAGE: usize = 360;
+    /// The most characters a title holds.
+    pub const TITLE: usize = 200;
 }
