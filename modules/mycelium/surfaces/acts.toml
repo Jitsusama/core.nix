@@ -139,10 +139,12 @@ by = "XL4N3E"
 due = "2026-12-18 13:00"
 why = "a session's steer is a cell's: his word from a pi window waits on a typed line the node can take as his; `/cell ADDRESS go` takes him there"
 
-[act.map.owed]
-by = "1HE06W"
-due = "2026-12-20 13:00"
-why = "it hands an answer to the launcher's talk"
+# A cell that asks is offered each choice it names, by its place's digit,
+# pressed twice; the launcher's daemon sends the pick. His own words are
+# answered in the launcher: no page says a line of his yet.
+[act.map.has]
+file = "modules/mycelium/site/acts.ts"
+holds = 'answer: "Answer"'
 
 [act.launcher.has]
 file = "modules/quickshell/launcher/TalkAnswers.js"
@@ -392,3 +394,4 @@ park = "park"
 wake = "park"
 stop = "stop"
 close = "close"
+answer = "answer"

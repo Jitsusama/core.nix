@@ -8,6 +8,11 @@
  * context questions put to a hub. A line holds who asked, the need's
  * words, and each record found with the cells on its quest then; never
  * a passage, so nothing a cell wrote is copied into the mesh's folder.
+ * Where the asker's node was asked which other machines' records say
+ * the words (chemosense.ts), the line holds how long it took and how
+ * many machines it asked, and a record another machine keeps names
+ * that machine: so a day's lines say how many recalls named a record
+ * kept elsewhere than where they were asked.
  * The files go with the week the mesh keeps its needs (retention.ts).
  */
 
@@ -21,6 +26,27 @@ export interface RecallFound {
 	readonly hypha: string;
 	/** The live cells on it, by address; none where its cells have ended. */
 	readonly cells: readonly string[];
+	/**
+	 * The machine that keeps it, as the asker's node named it, where it
+	 * is another than the asker's; left out of a record read where it
+	 * was asked.
+	 */
+	readonly machine?: string;
+}
+
+/** What became of asking the asker's node for other machines' records. */
+export interface RecallNode {
+	/** How long it took to answer, or to be given up on, in milliseconds. */
+	readonly ms: number;
+	/** The machines other than its own that it asked. */
+	readonly asked: number;
+	/** Those of them that said nothing. */
+	readonly silent: number;
+	/**
+	 * Why it named no machine, where it named none: it is from before
+	 * the ask, it refused, or what it said couldn't be read.
+	 */
+	readonly none?: "older" | "refused" | "unanswered";
 }
 
 /** A recall as it is kept. */
@@ -33,6 +59,8 @@ export interface RecallKept {
 	readonly found: readonly RecallFound[];
 	/** How many quests' records were read for it. */
 	readonly read: number;
+	/** What its node came to; left out where no node was asked. */
+	readonly node?: RecallNode;
 	/**
 	 * What asked: the tool itself, or a need, which is answered from
 	 * the records where the network had no live cell for it, and beside

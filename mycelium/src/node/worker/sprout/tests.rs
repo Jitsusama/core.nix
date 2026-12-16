@@ -549,6 +549,7 @@ mod placed;
 mod refused;
 mod refused_early;
 mod regrows;
+mod regrows_refused;
 mod relayed_asker;
 mod shown;
 mod sprouted_own;

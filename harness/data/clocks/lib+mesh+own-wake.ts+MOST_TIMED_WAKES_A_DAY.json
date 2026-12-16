@@ -1,0 +1,7 @@
+{
+	"name": "MOST_TIMED_WAKES_A_DAY",
+	"where": "lib/mesh/own-wake.ts",
+	"number": 24,
+	"unit": "wakes a day",
+	"why": "The most parked sessions a machine wakes at the time each named in one UTC day. Each is a process started and most often a turn on a whole context no cache holds, so a machine with hundreds parked spends the first day on one an hour and not on all of them."
+}

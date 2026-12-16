@@ -1527,7 +1527,6 @@ mod tests {
     // machine could say of another. A host is kept by its own word.
     #[test]
     fn a_kept_machine_is_weighed_and_said_and_a_guests_word_keeps_no_host() {
-        // Kept with work on it, its work and its room still count.
         let mut free = pack(&packing_without("skiff"));
         let mut kept = pack(&keeping(packing_without("skiff"), &["tern", "osprey"]));
         assert_eq!(
@@ -1541,7 +1540,8 @@ mod tests {
             "and says nothing of it with none kept"
         );
         kept.as_object_mut().expect("a pack").remove("kept");
-        free["emptiest_first"] = json!(["skiff"]);
+        let all = std::mem::replace(&mut free["emptiest_first"], json!(["skiff"]));
+        assert_eq!(all, json!(["skiff", "osprey", "tern"]), "all three may go");
         assert_eq!(kept, free, "weighed as any other, and may not go");
 
         let mut unsaid = keeping(packing_without("skiff"), &["tern"]);

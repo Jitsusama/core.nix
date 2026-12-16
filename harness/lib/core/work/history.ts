@@ -169,13 +169,24 @@ interface WorktreeAsk {
 }
 
 /**
- * Every status read here goes without git's fsmonitor daemon. Where it
+ * Every status read here, and each read of a tree's index the sweep's
+ * rules and a reclaim ask, goes without git's fsmonitor daemon. Where it
  * is configured on, as dev configures it, a status starts one daemon a
  * tree, which never exits: on 10 November 265 of them held 778 MiB and
  * 60,846 inotify watches, 201 started by one reclaim across World's
  * trees (2AF2DH [c9039904]). Status reads the same without it.
  */
-const NO_FSMONITOR = ["-c", "core.fsmonitor=false"];
+export const NO_FSMONITOR = ["-c", "core.fsmonitor=false"] as const;
+
+/**
+ * A tree's git as the sweep's rules ask it: the file monitor off at
+ * every call, since any read of an index that bears the monitor's mark
+ * asks it, and no optional lock taken, so a read writes nothing.
+ */
+export function quietGit(exec: Exec, path: string) {
+	return (...args: string[]) =>
+		exec("git", ["-C", path, ...NO_FSMONITOR, "--no-optional-locks", ...args]);
+}
 
 /** Porcelain v1 status codes, mapped to what they mean. */
 const KIND: Record<string, ChangedPath["kind"]> = {
