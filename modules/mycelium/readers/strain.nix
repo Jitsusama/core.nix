@@ -84,8 +84,8 @@ in
         Unit.Description = "Reads which of the ${realm} realm's cells on this machine are overloaded";
         Service = {
           Type = "oneshot";
-          ExecStart =
-            lib.escapeShellArgs [
+          ExecStart = lib.escapeShellArgs (
+            [
               (lib.getExe reader)
               "--messages"
               messages
@@ -97,7 +97,8 @@ in
             ++ lib.optionals (strain.door != null) [
               "--door"
               strain.door
-            ];
+            ]
+          );
           # What stands and the record of what was sensed, for the
           # account alone.
           StateDirectory = "strain-reader/${realm}";
