@@ -374,6 +374,11 @@ let
               # machine set to show them still draws (`notices.reach`), so
               # their shells are set so unless a check says otherwise.
               notices.reach = lib.mkDefault "urgent";
+              # And they press Super+N for the list of notices, which a
+              # machine set to it still opens (`notices.opens`); the
+              # letter it opens otherwise is held offscreen and in the
+              # desktop's VM (tests/now-moment.qml, tests/letters.qml).
+              notices.opens = lib.mkDefault "list";
               # A caret that holds still, as the desktop test's does, so a
               # launcher left still draws nothing.
               caret.fade = 0;
@@ -762,6 +767,7 @@ let
         "Timekeeping.qml"
         "Words.qml"
         "launcher/Explainer.qml"
+        "launcher/LetterPile.qml"
         "launcher/NoticeAsks.qml"
         "launcher/Now.qml"
         "launcher/PastNotices.qml"
