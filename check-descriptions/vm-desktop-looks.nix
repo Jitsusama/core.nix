@@ -4,7 +4,9 @@
   behind one row, and what's found by its meaning sits below what typing found; a budget's
   Cells, pressed in AI Spend's Budgets, opens the cells that draw on it under Agents' Cells,
   one with windows and one whose acts lie all on its row alike, and a cell listed there leads
-  to its page; an unplugged
+  to its page; in Code, Switch Branch lists a checkout's branches, and one another tree has
+  out, gone into by Tab, offers Its Cell, which opens the page of the one session at work in
+  that tree; an unplugged
   ErgoDox is shown nowhere until it's back; the Home Network and Nearby list what's around; and
   WARP, from the real warp over a stand-in warp-cli, stands in Network connected, degraded and
   not answering, each shot for a person to judge

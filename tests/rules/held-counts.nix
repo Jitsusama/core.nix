@@ -454,6 +454,11 @@
 # for either end would not show, as none showed that a branch's door in
 # Code stands behind rows the launcher never lists: VM tests' lines rose
 # by 52, and what is held by as many, to 49752.
+# A branch's Its Cell in Code is pressed once Switch Branch lists its
+# branches: the rows are git's and the programs daemon's, served only
+# while the shell asks them ahead, which the Qt case, making a branch's
+# row by hand, never showed: VM tests' lines rose by 38, and what is
+# held by as many, to 49790.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -474,7 +479,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49752;
+    vm-test-lines = 49790;
   };
   setOn = {
     duplicated-lines = "2026-12-15";

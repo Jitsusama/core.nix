@@ -5,7 +5,8 @@ other areas' screen is too small to hold the card and its drawer at: 1.5, as the
 as the laptop does. A session sits a step in under its orchestrator; a meter stands over dictation
 rather than on it; AI spend's budgets stand behind one row; and what's found by its meaning sits
 below what typing found, each shot for a person to judge. A budget's Cells is pressed, opening
-the cells that draw on it in Agents. An ErgoDox unplugged goes from the
+the cells that draw on it in Agents, and a branch's Its Cell in Code, opening the cell at work
+in its tree. An ErgoDox unplugged goes from the
 keyboard's layout and the launcher, and comes back plugged in. The Home Network lays out the eero
 daemon's record, and Bluetooth's Nearby hears a device of BlueZ's emulator while it's open, and only
 then. The launcher's rows, vi modes, plates and file picker are looks areas of their own
@@ -1782,6 +1783,49 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
         desktop.close_launcher()
         unorchestrated(desktop)
         desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
+
+
+def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
+    desktop: Desktop,
+) -> None:
+    """In Code, step into a branch pi's own folder has out, and press Its Cell.
+
+    The branch's tree is git's to name and the session's folder the node's, which only a real
+    checkout and a real session's record bring together under the shell, as only a real
+    programs daemon showed Switch Branch listing no branch. Return on a repository opens its
+    page and on a branch switches to it, so Tab goes into each.
+    """
+    git = "GIT_CONFIG_GLOBAL=/dev/null git -C ~/src/alpha"
+    desktop.pi_session()
+    desktop.as_account(
+        "GIT_CONFIG_GLOBAL=/dev/null git init -q -b main ~/src/alpha"
+        f" && {git} remote add origin git@github.com:someone/alpha.git"
+        f" && {git} -c user.name=Test -c user.email=test@example.org"
+        " commit -q --allow-empty -m one"
+        f" && {git} worktree add -q -b held ~/my-tree"
+    )
+    try:
+        # The launcher lists a repository made since only from the opening after the one that
+        # had the disk read again, so Code is opened and shut once first.
+        desktop.as_account("qs ipc call launcher collection code")
+        desktop.launcher_ready()
+        desktop.close_launcher()
+        desktop.as_account("qs ipc call launcher collection code")
+        desktop.launcher_ready()
+        for row, key in (("alpha", "tab"), ("Switch Branch", "ret"), ("held", "tab")):
+            desktop.launcher_until(partial(lists, row))
+            desktop.down_to(row)
+            desktop.step_in(key)
+        desktop.launcher_until(partial(lists, "Its Cell"))
+        desktop.shoot("launcher-code-branch-its-cell")
+        desktop.down_to("Its Cell")
+        desktop.machine.send_key("ret")
+        # Its page is named as the node names the session, so it's known by where it stands.
+        *under, _ = desktop.launcher_until(partial(lists, "Standing"))["held"]
+        assert under == ["agents", "Cells"], under
+    finally:
+        desktop.close_launcher()
+        desktop.as_account("rm -rf ~/src/alpha ~/my-tree")
 
 
 # What's typed for the meaning daemon's stand-in to find by its meaning, the words in the keys
