@@ -1285,11 +1285,11 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
 
     A session's ask leads, the cursor on what it is, where Return goes to its session and sends
     no answer; ]b and [b step, to the meeting begun and back, and leave a letter lying; an
-    answer he moves to goes by one Return, and as its session stops asking, that letter is
-    counted no more and the meeting's opens in its place, its first Return held; Super+N on a
-    letter opens the one after, the battery about to go, which the machine's own being last
-    is; and past the last it opens For You, where it closes. The chord is the real one and the
-    machine says nothing of what it opens, so this is the default Joel lives with.
+    answer he moves to goes by one Return, and once it's in its session's inbox, the session
+    asking still, that letter is counted no more and the meeting's opens in its place, its
+    first Return held; Super+N on a letter opens the one after, the battery about to go, as
+    the machine's own being last is; and past the last it opens For You, where it closes. The
+    chord is the real one and the machine says nothing of what it opens: Joel's default.
     """
     first = "\u00b7 1 of 3"
     machine = desktop.machine
@@ -1337,8 +1337,8 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     # The machine tells the session its battery is low, so only what's Joel's is looked for.
     sent = desktop.as_account(f"cat {INBOX}/*.json 2> /dev/null || true")
     assert '"from":"joel"' not in sent, sent
-    # An answer he moves to goes by one Return; its session asking no more, its letter is
-    # counted no more and the meeting's opens by itself.
+    # An answer he moves to goes by one Return; once the node has put it, its letter is
+    # counted no more and the meeting's opens by itself, though its session asks still.
     machine.send_key("meta_l-n")
     desktop.launcher_ready()
     letter_opened(desktop, session, first)
@@ -1354,8 +1354,8 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     # however late one would have landed.
     sent = desktop.as_account(f"cat {INBOX}/*.json")
     assert sent.count('"from":"joel"') == 1, sent
-    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     letter_opened(desktop, "Design Review", "\u00b7 1 of 2", "letter-meeting-next")
+    desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     # It opened under him by no key of his, so a Return meant for the ask joins no call.
     return_held_once(desktop, "Design Review")
     # Super+N on a letter opens the one after: the battery's, the last, with nothing to
@@ -1491,8 +1491,8 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     first row under its question is Go With Its Choice, saying that choice after its name
     and so not over its options too, over Deal With It, In Your Own Words and Put It Off. One
     Return on it, once he's moved there, sends the session his yes with the choice as it
-    wrote it, as his own words and nothing else of his; and as its session stops asking, its
-    letter is gone. Asked anew with 600 letters of options, that row is on the glass still.
+    wrote it, as his own words and nothing else of his; and once that's in its inbox its
+    letter is gone, the session asking still. With 600 letters of options, it's on the glass.
     """
     machine, session = desktop.machine, "A quest of its own & whole"
     worded = {"choices": [], "allowOther": True}
@@ -1516,10 +1516,10 @@ def its_choice_is_gone_with(desktop: Desktop) -> None:
     )
     sent = desktop.as_account(f"cat {INBOX}/*.json")
     assert sent.count('"from":"joel"') == 1, sent
+    desktop.launcher_until(lambda now: now["held"][-1:] != [session])
     if desktop.values["shots"]:
         shot_at_joels_scales(desktop, "letter-goes-with-sent")
     desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
-    desktop.launcher_until(lambda now: now["held"][-1:] != [session])
     desktop.close_launcher()
     long = asked_anew(desktop, {"parts": LISTED, "ask": worded}, "letter-goes-with-many")
     assert long["inView"]["bottom"] >= 1, (long["inView"], long["letterLaid"])

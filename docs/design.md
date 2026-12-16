@@ -3077,6 +3077,14 @@ launcher's own.
   meant for what left never goes into the next one's session or joins
   its call (Joel, 2026-11-04, of a list that changed under his Return:
   "it is quite dangerous"); any other key first, and Return acts.
+- **An answered letter goes at once.** A session's ask leaves the pile
+  the moment the node says his answer is in that session's inbox,
+  whichever row or place gave it, and the next letter opens; it doesn't
+  wait for the session to stop asking, which a parked or slow one does
+  late (E6N55C, 2026-12-16: "at the node's word that his answer is in
+  the session's inbox, not at his Return; a failed send leaves the card
+  with why on the foot"). It's back where its session says it took
+  nothing of the answer, asks something else or asks again.
 - **One press ends it and the next opens.** Answered, done or put off,
   a letter leaves and the next opens in its place; with none left For You
   opens and the foot says nothing more needs him. Super+N on a letter

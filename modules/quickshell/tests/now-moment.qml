@@ -187,6 +187,9 @@ ShellRoot {
         readonly property var rows: ({})
         property var wants: ({})
         property var answered: []
+        // His answers kept for each session, as Agents' answeredTo has them, which only a
+        // case sets: answerKept here keeps none.
+        property var answeredTo: ({})
         property bool puts: true
         // Whether an answer not put went unheard: sent, with nothing said of it.
         property bool unheard: false
@@ -6490,6 +6493,7 @@ ShellRoot {
         ownToDoLeads(forYou);
         answersInPlace(forYou);
         nextLetterOpens(toDo);
+        answeredLetterGoes();
         letterHeadFits();
         everyAskHasAWayOut(forYou, toDo);
         heldKindRowsListAnew(lookAt);
@@ -7964,6 +7968,73 @@ ShellRoot {
         theLauncher.said = [];
         theLauncher.ledOn = [];
         theLauncher.unchosenTold = 0;
+        agents.wants = {};
+        agents.asked = {};
+        Shortcuts.actions = [];
+    }
+
+    // A session's ask leaves the pile once the node has put his answer to it, its session
+    // asking it still, and the next letter opens (E6N55C, 2026-12-16: "at the node's word
+    // that his answer is in the session's inbox, not at his Return"); it's back where its
+    // session took nothing of that answer or asks something else.
+    function answeredLetterGoes() {
+        const pile = now.letters;
+        const stood = [theLauncher.open, theLauncher.held, Sessions.wanting];
+        const wants = (address, title, since, said) => ({ address: address, title: title,
+            presence: { session: `s-${address}`, addresses: [address],
+                wants: { kind: "question", since: since, said: said } } });
+        const yes = id => ({ answers: { want: id, own: true,
+            choices: [{ value: "yes", label: "Yes", description: "", recommended: true }] } });
+        Sessions.wanting = [wants("WANTG", "Receipts Filed by Trip", "2026-11-12T07:10:00Z",
+            "Which trip?"), wants("WANTH", "Session H", "2026-11-12T07:00:00Z", "Push it?")];
+        agents.wants = { WANTG: yes("question@1"), WANTH: yes("question@2") };
+        agents.asked = { WANTG: "Which trip?", WANTH: "Push it?" };
+        Shortcuts.actions = [{ opens: "next", chord: [{ text: "Super" }, { text: "N" }] }];
+        theLauncher.open = false;
+        theLauncher.ledOn = [];
+        theLauncher.unchosenTold = 0;
+        pile.open();
+        const place = pile.place;
+        theLauncher.open = true;
+        theLauncher.held = [{ row: place }];
+        const his = fields => ({ WANTH: [Object.assign({ want: "question@2",
+            at: "2026-11-12T07:20:00.000Z", words: "Yes" }, fields)] });
+        const standing = () => [pile.things().length, place.name, place.ask,
+            theLauncher.unchosenTold];
+        const opened = standing();
+        agents.answeredTo = his({ stage: "sent" });
+        pile.followed();
+        const sent = standing();
+        agents.answeredTo = his({ stage: "failed", why: "its node is out of reach" });
+        pile.followed();
+        const failed = standing();
+        agents.answeredTo = his({ stage: "answered" });
+        pile.followed();
+        same("an ask he has answered stays his letter while the answer is only sent or failed "
+            + "to go, and leaves the pile once the node has put it, though its session asks "
+            + "still: the next letter opens, counted without it, and the Return pressed "
+            + "next is held",
+            [opened, sent, failed, standing()],
+            [[2, "Session H", "\u00b7 1 of 2", 0], [2, "Session H", "\u00b7 1 of 2", 0],
+                [2, "Session H", "\u00b7 1 of 2", 0],
+                [1, "Receipts Filed by Trip", "\u00b7 1 of 1", 1]]);
+        agents.answeredTo = his({ stage: "answered", untaken: true });
+        pile.followed();
+        const untaken = standing();
+        pile.next();
+        const back = [place.name, place.ask];
+        agents.answeredTo = his({ stage: "answered", says: "what it asked before" });
+        same("it's back, at the pile's end, where its session said it took nothing of his "
+            + "answer, the letter he's on left as it is; and an answer to what the session "
+            + "asked before under the same name answers nothing it asks now",
+            [untaken, back, pile.things().length],
+            [[2, "Receipts Filed by Trip", "\u00b7 1 of 1", 1],
+                ["Session H", "\u00b7 2 of 2"], 2]);
+        [theLauncher.open, theLauncher.held, Sessions.wanting] = stood;
+        theLauncher.said = [];
+        theLauncher.ledOn = [];
+        theLauncher.unchosenTold = 0;
+        agents.answeredTo = {};
         agents.wants = {};
         agents.asked = {};
         Shortcuts.actions = [];
