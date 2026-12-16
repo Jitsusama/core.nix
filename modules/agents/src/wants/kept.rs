@@ -63,6 +63,10 @@ use crate::clock;
 /// started again still holds each one standing.
 pub const FILE: &str = "wants-kept.json";
 
+/// The key an entry of the file bears where its ask was held through
+/// a park of its session, and no entry else.
+const PARKED: &str = "heldThroughPark";
+
 /// How long an ask whose session was unheard still stands once that
 /// session is heard again without it: a session started again says its
 /// presence before it raises again what it was asking, and the shell
@@ -179,8 +183,9 @@ struct Stood {
 /// one; held now, a presence naming it as held for its session's wake
 /// as last weighed, that session `parked` or on its way back; or held
 /// before, so it rang before its park and rings no more for being
-/// said again. Not written to the file, so one said again after the
-/// daemon started anew rings once.
+/// said again. The file says of an ask only that it was held
+/// (`PARKED`), so a daemon started anew reads it as held before and
+/// rings no second time for it either.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Park {
     #[default]
@@ -442,14 +447,18 @@ impl Kept {
                 // an answer still owed, which a daemon started again
                 // reads as lost, and of one lost before.
                 let owed = one.answer.as_ref().filter(|_| one.owed());
-                json!({
+                let mut entry = json!({
                     "address": one.address,
                     "record": one.record,
                     "unheard": one.unheard,
                     "backAt": one.back_at,
                     "answeredAt": owed.and_then(|answer| answer["at"].as_i64()),
                     "lostAt": one.lost_at,
-                })
+                });
+                if one.park != Park::Never {
+                    entry[PARKED] = json!(true);
+                }
+                entry
             })
             .collect();
         let writing = path.with_extension("json.new");
@@ -1154,7 +1163,11 @@ fn entry(said: &Value) -> Option<(Stood, bool)> {
         lost_at: held.or_else(|| said["lostAt"].as_i64()),
         out: Out::No,
         words: 0,
-        park: Park::Never,
+        park: if said[PARKED] == true {
+            Park::Past
+        } else {
+            Park::Never
+        },
         woke_at: None,
     };
     Some((stood, held.is_some()))

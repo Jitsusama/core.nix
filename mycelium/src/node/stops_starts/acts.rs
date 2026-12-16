@@ -46,7 +46,7 @@ use tokio::time::Instant;
 
 use super::super::{Shared, rests, still_asked};
 use super::armed::{ARMED, May, Outside};
-use super::{Line, keep_as};
+use super::{Line, keep_as, starts};
 use crate::balance::Act;
 use crate::facts::{self, Readiness};
 use crate::link;
@@ -197,7 +197,7 @@ struct Kept<'a> {
 /// is in reach and measured itself within [`SAID_WITHIN`], never
 /// where its time can't be read or is ahead by more than
 /// [`AHEAD_MOST`].
-fn said_now(one: &facts::Machine, now: Timestamp) -> bool {
+pub(super) fn said_now(one: &facts::Machine, now: Timestamp) -> bool {
     let Ok(at) = one.measured_at.parse::<Timestamp>() else {
         return false;
     };
@@ -329,6 +329,9 @@ impl<S: Store> Shared<S> {
     ) {
         let ended = (self.stop_left_nothing(&machine, outside.as_ref(), &folder)).await;
         acting.end(&machine, Instant::now());
+        if ended == Ended::Stopped {
+            starts::stopped_now(&folder, &machine).await;
+        }
         said!("{}", ended.said(&machine));
         let at = Timestamp::now().to_string();
         let kept = tokio::task::spawn_blocking(move || {

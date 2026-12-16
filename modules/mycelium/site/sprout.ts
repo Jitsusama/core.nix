@@ -1,11 +1,12 @@
 // New work Joel starts from the map, said as the link the desktop hands the
 // launcher (modules/quickshell/mycelium-link): `mycelium:sprout` opens Start
 // New Work with his words filled in, from the cell it is started from
-// where one is open. A page reads and never acts, so the map can't ask the
-// node to sprout; the launcher's own Return, pressed by him, is what starts
-// anything, as it is when he types there himself. What follows shapes only
-// the links this page writes: any page can write one, so mycelium-link and
-// the launcher hold their own bounds on what a link may carry.
+// where one is open. The node's feed names no act that starts work, so the
+// map can't ask it to sprout; the launcher's own Return, pressed by him, is
+// what starts anything, as it is when he types there himself. What follows
+// shapes only the links this page writes: any page can write one, so
+// mycelium-link and the launcher hold their own bounds on what a link may
+// carry.
 
 // A cell's address, as mycelium-link lets one through: 1 to 12 capitals
 // and digits.

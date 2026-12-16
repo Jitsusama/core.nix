@@ -30,6 +30,10 @@ pub(super) const FOLDER: &str = "leaves";
 /// The answer kept of a session whose words may leave.
 pub(super) const MAY_LEAVE: &str = "may-leave";
 
+/// The answer kept of a session the judge refused that was carried
+/// all the same on the person's own word, each time it was.
+pub(super) const PERSONS_WORD: &str = "persons-word";
+
 /// The most bytes a day's file is let grow to before nothing more is
 /// kept of that day: some eight thousand lines, where a machine's
 /// sessions are tens.
