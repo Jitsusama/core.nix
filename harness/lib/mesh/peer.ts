@@ -29,7 +29,6 @@
  * pass that state around. Pure readers it uses stand outside it, above.
  */
 
-import { sameProcess } from "../core/process/process.ts";
 import type { LeavingFrom } from "../internal/carry/room-takes.ts";
 import type { TickedOwner } from "../internal/process-ticks.ts";
 import type { Mission } from "../internal/quest/fields/mission.ts";
@@ -92,6 +91,7 @@ import { personToSay, spokeKept, spokeNow } from "./presence-person.ts";
 import { liveRoles, type Roles } from "./presence-roles.ts";
 import { rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, roomsRefusedOf } from "./presence-rooms.ts";
+import { sameRun } from "./presence-run.ts";
 import { type ScreenFocus, screenToSay } from "./presence-screen.ts";
 import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
@@ -623,16 +623,8 @@ export function localPeer(at: Surroundings): Peer {
 	// its process and so its window as they were. A park ends the process
 	// or the screen, and what wakes is shown wherever it is opened next.
 	// A process killed leaves its presence as it stood, and a later one
-	// given its pid is told apart by when it started.
-	let screen =
-		before?.screen !== undefined &&
-		before.state !== "parked" &&
-		before.owner !== undefined &&
-		at.owner !== undefined &&
-		before.owner.pid === at.owner.pid &&
-		sameProcess(before.owner.startedAt, at.owner.startedAt)
-			? before.screen
-			: undefined;
+	// given its pid is told apart by when it started (presence-run.ts).
+	let screen = sameRun(before, at.owner) ? before?.screen : undefined;
 	// Words a person wrote stay in its log, whichever process holds it,
 	// and a log rolled over into a fresh one is the same conversation,
 	// which holds none: so that and when they wrote is read from the
