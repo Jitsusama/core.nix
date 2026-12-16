@@ -16,8 +16,15 @@
  * in to its host wrote, since every session opens its changes under
  * that account and a change another wrote is not the quest's. And one
  * nobody else reviewed or commented on, since a draft somebody spoke
- * on is no longer the quest's alone. Where a host can't say any of
- * these, the draft stays.
+ * on is no longer the quest's alone. That nothing else takes a draft
+ * up is read, never taken as so: one that another live quest's record
+ * keeps as open, or that an open change is stacked on, stays. Where a
+ * host can't say any of these, the draft stays.
+ *
+ * What a retire would close is counted first ({@link ownDraftsRead}),
+ * since a retire held for the person's word says the count where
+ * they answer it. So where any change the quest proposed can't be
+ * read, no count stands and none is closed.
  *
  * Nothing here fails a retire. A close its host refuses is said with
  * why, and the next is tried. Each draft closed is named, with what
@@ -27,6 +34,7 @@
  * being retired holds none it can count on.
  */
 
+import { writeFileSync } from "node:fs";
 import {
 	type Change,
 	type ChangeRef,
@@ -34,6 +42,7 @@ import {
 	resolveReference,
 } from "../../core/review/index.ts";
 import { count } from "../../ui/count.ts";
+import { proposedKey, questsKept, saidElsewhereBeside } from "./own-changes.ts";
 import {
 	keepStands,
 	type OwnChange,
@@ -58,6 +67,11 @@ export interface DraftRead {
 	 * where its host can't list them.
 	 */
 	readonly voices: readonly string[] | undefined;
+	/**
+	 * Each open change whose base is its head, by its link, or none
+	 * where its host can't list them.
+	 */
+	readonly stackedOn: readonly string[] | undefined;
 	readonly base?: string;
 	readonly head?: string;
 	readonly title?: string;
@@ -82,6 +96,8 @@ export interface DraftKept {
 export interface DraftsEnded {
 	/** The drafts closed. */
 	readonly closed: readonly string[];
+	/** That no retire had closed a draft from this machine before. */
+	readonly first?: true;
 	/** Those read as open and left so, each with why. */
 	readonly left: readonly DraftKept[];
 	/** Those that couldn't be read or closed, each with why. */
@@ -113,7 +129,42 @@ function whyKept(read: DraftRead): string | undefined {
 	}
 	const other = read.voices.find((voice) => !sameAccount(voice, signedIn));
 	if (other !== undefined) return `${other} reviewed it or commented on it`;
+	if (read.stackedOn === undefined) {
+		return "its host can't say whether an open change is stacked on it";
+	}
+	const [above] = read.stackedOn;
+	if (above !== undefined) return `${above} is stacked on it`;
 	return undefined;
+}
+
+/** Whether a change may still be open: read as open, or never read. */
+function mayBeOpen(change: OwnChange): boolean {
+	return change.stands === undefined || change.stands.state === "open";
+}
+
+/**
+ * The live quest other than `quest` whose record in `dir` keeps each
+ * change as one that may be open, by the change's key. A quest is
+ * live as `live` says, and one whose record can't be read throws,
+ * since a change it may hold can't be said to be nobody's.
+ */
+function heldByOthers(
+	dir: string,
+	quest: string,
+	live: (quest: string) => boolean,
+): Map<string, string> {
+	const others = new Set([
+		...questsKept(dir),
+		...questsKept(saidElsewhereBeside(dir)),
+	]);
+	const held = new Map<string, string>();
+	for (const other of others) {
+		if (other === quest || !live(other)) continue;
+		for (const change of ownChanges(dir, other).filter(mayBeOpen)) {
+			held.set(proposedKey(change.url), other);
+		}
+	}
+	return held;
 }
 
 /** Keep how `change` stands as read at `now`, where it can be written. */
@@ -125,32 +176,59 @@ function kept(change: OwnChange, read: DraftRead, now: number): void {
 	}
 }
 
+/** A draft a retire may close, as its host read it. */
+interface Closable {
+	readonly change: OwnChange;
+	readonly read: DraftRead;
+}
+
+/** What was read of the changes a retiring quest proposed that may be open. */
+export interface OwnDraftsRead {
+	/** The drafts that are the quest's alone to end. */
+	readonly closable: readonly Closable[];
+	/** Those read as open that stay so, each with why. */
+	readonly left: readonly DraftKept[];
+	/** Those that couldn't be read, each with why. */
+	readonly failed: readonly DraftKept[];
+}
+
+/** Who is asked of a retiring quest's drafts, and when. */
+export interface DraftsAsked {
+	/** How the hosts are read and told to close. */
+	readonly host: DraftHost;
+	/** Whether a quest, by its id, is live: neither concluded nor retired. */
+	readonly live: (quest: string) => boolean;
+	/** When the ask began, in milliseconds. */
+	readonly now: number;
+}
+
 /**
- * Close each draft kept as proposed under `quest` in `dir` that is the
- * quest's alone to end, as the header says, and keep that it is closed.
- * Only a change kept as open or never read is asked of; one its host
- * reads as merged or closed is kept as that and left. It never throws:
- * a record that can't be read closes nothing and says so.
+ * Read on its host each change kept as proposed under `quest` in
+ * `dir` that may be open, and say which are drafts the quest alone
+ * may end, as the header says. One its host reads as merged or
+ * closed is kept as that and named nowhere. Nothing is closed, and it
+ * never throws: a record that can't be read is said as not read.
  */
-export async function endOwnDrafts(
+export async function ownDraftsRead(
 	dir: string,
 	quest: string,
-	host: DraftHost,
-	now: number,
-): Promise<DraftsEnded> {
+	{ host, live, now }: DraftsAsked,
+): Promise<OwnDraftsRead> {
 	let may: OwnChange[];
+	let others: Map<string, string>;
 	try {
 		may = ownChanges(dir, quest)
-			.filter((one) => one.stands === undefined || one.stands.state === "open")
+			.filter(mayBeOpen)
 			.sort((a, b) => a.url.localeCompare(b.url, "en", { numeric: true }));
+		others = may.length === 0 ? new Map() : heldByOthers(dir, quest, live);
 	} catch {
 		return {
-			closed: [],
+			closable: [],
 			left: [],
 			failed: [{ url: "what it proposed", why: "its record can't be read" }],
 		};
 	}
-	const closed: string[] = [];
+	const closable: Closable[] = [];
 	const left: DraftKept[] = [];
 	const failed: DraftKept[] = [];
 	for (const change of may) {
@@ -164,20 +242,96 @@ export async function endOwnDrafts(
 				kept(change, read, now);
 				continue;
 			}
-			const why = whyKept(read);
-			if (why !== undefined) {
-				left.push({ url: change.url, why });
-				continue;
-			}
-			await host.close(change.url, DRAFT_CLOSED_WHY);
-			kept(change, { ...read, state: "closed" }, now);
+			const other = others.get(proposedKey(change.url));
+			const why =
+				whyKept(read) ??
+				(other === undefined
+					? undefined
+					: `${other}, which is live, keeps it as its own too`);
+			if (why === undefined) closable.push({ change, read });
+			else left.push({ url: change.url, why });
+		} catch (error) {
+			failed.push({ url: change.url, why: whyFailed(error) });
+		}
+	}
+	return { closable, left, failed };
+}
+
+/**
+ * How many drafts a retire would close, as `read` has them: nothing
+ * where a change the quest proposed couldn't be read, since then no
+ * count stands and a retire closes none.
+ */
+export function draftsToClose(read: OwnDraftsRead): number | undefined {
+	return read.failed.length > 0 ? undefined : read.closable.length;
+}
+
+/**
+ * Whether a close made now is the first a retire made from the machine
+ * that keeps `dir`, kept in a file beside it so it is said once: the
+ * person's steward asked to be told of the first close on a real
+ * host, with how the host reads it, before a second is made
+ * (16 December).
+ */
+function firstClose(dir: string): boolean {
+	try {
+		writeFileSync(`${dir}-first-draft-closed`, "", { flag: "wx" });
+		return true;
+	} catch {
+		// Kept already, or unwritable: said before, or by nobody.
+		return false;
+	}
+}
+
+/** Why a draft that could close stays where another change wasn't read. */
+const NO_COUNT =
+	"not all it proposed could be read, so how many would close is not known";
+
+/**
+ * Close each draft kept as proposed under `quest` in `dir` that is the
+ * quest's alone to end ({@link ownDraftsRead}), and keep that it is
+ * closed. Where any change it proposed couldn't be read, none is
+ * closed. It never throws: a close its host refuses is said, and the
+ * next is tried.
+ */
+export async function endOwnDrafts(
+	dir: string,
+	quest: string,
+	asked: DraftsAsked,
+): Promise<DraftsEnded> {
+	const read = await ownDraftsRead(dir, quest, asked);
+	if (draftsToClose(read) === undefined) {
+		return {
+			closed: [],
+			left: [
+				...read.left,
+				...read.closable.map((one) => ({ url: one.change.url, why: NO_COUNT })),
+			],
+			failed: read.failed,
+		};
+	}
+	const closed: string[] = [];
+	const failed: DraftKept[] = [];
+	for (const { change, read: draft } of read.closable) {
+		try {
+			await asked.host.close(change.url, DRAFT_CLOSED_WHY);
+			kept(change, { ...draft, state: "closed" }, asked.now);
 			closed.push(change.url);
 		} catch (error) {
 			failed.push({ url: change.url, why: whyFailed(error) });
 		}
 	}
-	return { closed, left, failed };
+	return {
+		closed,
+		left: read.left,
+		failed,
+		...(closed.length > 0 && firstClose(dir) ? { first: true as const } : {}),
+	};
 }
+
+/** What the session that made a machine's first close is told to do. */
+const FIRST_CLOSE_SAID =
+	"It is the first draft a retire closed from this machine: before another quest is retired, send the person's steward (mesh_send, to person) its link and how its host reads it now.";
 
 /** What ends a change a retire left, said once after those it names. */
 const CLOSE_THE_REST =
@@ -199,6 +353,7 @@ export function draftsEndedSaid(ended: DraftsEnded): string | undefined {
 		said.push(
 			`Closed ${count(ended.closed.length, "draft")} it proposed, since nothing takes an abandoned quest's draft up: ${ended.closed.join(", ")}. review_offer reopen with its link opens one again.`,
 		);
+		if (ended.first) said.push(FIRST_CLOSE_SAID);
 	}
 	if (ended.left.length > 0) {
 		said.push(
@@ -249,10 +404,15 @@ async function readDraft(url: string): Promise<DraftRead | undefined> {
 	const found = resolveReference(url);
 	if (!found.resolved || !found.provider.changes) return undefined;
 	const { provider, change } = found;
-	const [read, signedIn, voices] = await Promise.all([
-		found.provider.changes.fetch(change),
+	const changes = found.provider.changes;
+	const read = await changes.fetch(change);
+	const [signedIn, voices, above] = await Promise.all([
 		provider.conversation?.viewer?.(change.repo),
 		voicesOn(provider, change),
+		// With no head named, every open change would read as stacked on it.
+		read.head === ""
+			? undefined
+			: changes.list?.(change.repo, { state: "open", base: read.head }),
 	]);
 	return {
 		state: read.state,
@@ -260,6 +420,7 @@ async function readDraft(url: string): Promise<DraftRead | undefined> {
 		author: read.author.id,
 		signedIn: signedIn?.id,
 		voices,
+		stackedOn: above?.map((one) => one.url ?? one.ref.label),
 		base: read.base,
 		head: read.head,
 		title: read.title,

@@ -156,7 +156,9 @@ export async function sweepQuests(
 			woken.push(`${id}: ${woke}`);
 		}
 		const stillOpen =
-			action === "retire" ? await ownDraftsEnded(id) : openChangesLeft(id);
+			action === "retire"
+				? await ownDraftsEnded(id, state.questsRoot)
+				: openChangesLeft(id);
 		if (stillOpen) {
 			appendHarnessLog(entry.dir, stillOpen);
 			open.push(`${id}: ${stillOpen}`);

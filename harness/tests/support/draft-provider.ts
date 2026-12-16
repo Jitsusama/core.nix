@@ -24,6 +24,8 @@ export interface DraftsRead {
 	readonly messages?: readonly string[];
 	/** What each change reads as, in place of an open draft of the writer's. */
 	readonly over?: Partial<Change>;
+	/** The open changes whose base is each draft's head, by their links. */
+	readonly stacked?: readonly string[];
 	/** That no read of a change is ever answered. */
 	readonly silent?: true;
 }
@@ -76,6 +78,20 @@ export function registerDraftProvider(read: DraftsRead): DraftClosed[] {
 									...read.over,
 								}),
 					diff: async () => "",
+					list: async (repo, filter) =>
+						filter.base !== "topic" || filter.state !== "open"
+							? []
+							: (read.stacked ?? []).map((url) => ({
+									ref: { provider: "drafts", repo, id: url, label: url },
+									title: "A change above it",
+									body: "",
+									state: "open" as const,
+									draft: false,
+									author: { id: read.writer },
+									base: "topic",
+									head: "above",
+									url,
+								})),
 				},
 				conversation: {
 					...signedInAs(read.writer),

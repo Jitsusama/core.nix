@@ -865,11 +865,18 @@ while it waits its turn leaves without running.
   wrote and nobody else reviewed or commented on, and names each
   one closed, with what opens it again, in its answer and its
   Journey (`lib/mesh/looks/own-drafts.ts`). A change out of
-  draft, one another account wrote or spoke on, and one whose
-  host can't say which it is stay open and are named with why. A
-  close its host refuses is said, and the retire goes on. A
-  conclude closes nothing, and the branch of a draft so closed
-  stays.
+  draft, one another account wrote or spoke on, one another live
+  quest's record keeps as open, one an open change is stacked on,
+  and one whose host can't say which it is stay open and are
+  named with why. Where any change the quest proposed can't be
+  read, none is closed, since the row that holds a retire for
+  the person's word says how many drafts close with it and no
+  count then stands. A close its host refuses is said, and the
+  retire goes on. The first close a retire makes from a machine
+  tells its session to send the person's steward the change's
+  link and how its host reads it before another quest is
+  retired. A conclude closes nothing, and the branch of a draft
+  so closed stays.
 - Sharing the machine by quest: the agent's commands and
   subagents carry `PI_QUEST`, the loaded quest's id, and on
   Linux every session keeps `$XDG_RUNTIME_DIR/jobs/quests.json`,

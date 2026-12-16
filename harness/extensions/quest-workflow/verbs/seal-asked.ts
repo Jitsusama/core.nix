@@ -145,6 +145,7 @@ import {
 	cellSeededAtBirth,
 } from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
+import { ownDraftsToClose } from "./seal.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
 /** How long one ask of the changes' host may take as a quest concludes. */
@@ -420,6 +421,32 @@ export async function changesAskedAtSeal(
 }
 
 /**
+ * How many drafts the loaded quest proposed a retire of it would
+ * close (lib/mesh/looks/own-drafts.ts), read on their hosts as
+ * `params` asks to retire it, so the row that holds the retire for
+ * the person's word says it and their yes is a yes to that too.
+ * Nothing for any other call, or where no count can be read.
+ */
+export async function draftsAtRetire(
+	state: QuestState,
+	action: "conclude" | "retire",
+	params: QuestToolParams,
+): Promise<number | undefined> {
+	const quest = state.questId;
+	if (
+		action !== "retire" ||
+		!quest ||
+		!(params.id ?? "").split(",").some((id) => id.trim() === quest) ||
+		params.scope === "document" ||
+		params.dryRun === true ||
+		state.questStatus === "retired"
+	) {
+		return undefined;
+	}
+	return ownDraftsToClose(quest, state.questsRoot);
+}
+
+/**
  * What the loaded quest merged that is not on a machine the person
  * works at, asked as `params` asks to conclude it: of this machine's
  * node, what each machine is built from, and of the changes' host,
@@ -509,6 +536,7 @@ export function sealHeld(
 	undelivered?: Undelivered,
 	askedAt?: number,
 	startTheirs = false,
+	closing?: number,
 ): QuestResult | undefined {
 	const quest = state.questId;
 	const reason = params.reason?.trim() ?? "";
@@ -599,7 +627,7 @@ export function sealHeld(
 			key,
 			action === "conclude"
 				? `concluding ${named}, with ${with_("you")}${asks ? `; its session says: ${reason}` : ""}`
-				: `retiring ${named}: ${reason}`,
+				: `retiring ${named}${closing ? `, and closing ${count(closing, "draft")} of yours that nobody else touched` : ""}: ${reason}`,
 			Date.now(),
 			asks
 				? {

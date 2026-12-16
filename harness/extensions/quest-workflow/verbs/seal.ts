@@ -32,9 +32,12 @@ import {
 } from "../../../lib/internal/quest/workspace/trees.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
 import {
+	type DraftsAsked,
 	draftHost,
 	draftsEndedSaid,
+	draftsToClose,
 	endOwnDrafts,
+	ownDraftsRead,
 } from "../../../lib/mesh/looks/own-drafts.ts";
 import { openLeftSaid } from "../../../lib/mesh/looks/own-open.ts";
 import { clearWaiting, waitingFolder } from "../../../lib/mesh/waiting.ts";
@@ -302,6 +305,23 @@ export function openChangesLeft(quest: string): string | undefined {
 const DRAFT_PATIENCE_MS = 15_000;
 
 /**
+ * Who is asked of a retiring quest's drafts now: their hosts, and the
+ * quests under `questsRoot` for which of them are live. A quest with
+ * no record here counts as live, since nothing says it ended.
+ */
+function draftsAsked(questsRoot: string): DraftsAsked {
+	const { quests } = discoverQuests(questsRoot).index;
+	return {
+		host: draftHost(DRAFT_PATIENCE_MS),
+		live: (id) => {
+			const status = quests.get(id)?.doc.frontMatter.status;
+			return status === undefined || !isSealedStatus(status);
+		},
+		now: Date.now(),
+	};
+}
+
+/**
  * Close the drafts a quest being retired proposed that are its alone
  * to end (lib/mesh/looks/own-drafts.ts), and say what became of each
  * change of its that may be open: closed, left open and why, or not
@@ -310,13 +330,31 @@ const DRAFT_PATIENCE_MS = 15_000;
  */
 export async function ownDraftsEnded(
 	quest: string,
+	questsRoot: string,
 ): Promise<string | undefined> {
 	return draftsEndedSaid(
 		await endOwnDrafts(
 			ownChangesBeside(stateDir("looks")),
 			quest,
-			draftHost(DRAFT_PATIENCE_MS),
-			Date.now(),
+			draftsAsked(questsRoot),
+		),
+	);
+}
+
+/**
+ * How many drafts a retire of `quest` would close, read on their
+ * hosts and closing none: nothing where a change it proposed can't be
+ * read, and then a retire closes none.
+ */
+export async function ownDraftsToClose(
+	quest: string,
+	questsRoot: string,
+): Promise<number | undefined> {
+	return draftsToClose(
+		await ownDraftsRead(
+			ownChangesBeside(stateDir("looks")),
+			quest,
+			draftsAsked(questsRoot),
 		),
 	);
 }
@@ -513,7 +551,7 @@ export async function sealLoadedQuest(
 	const open = !questId
 		? undefined
 		: action === "retire"
-			? await ownDraftsEnded(questId)
+			? await ownDraftsEnded(questId, state.questsRoot)
 			: openChangesLeft(questId);
 	if (open) {
 		appendJourneyEntry(state, open);
