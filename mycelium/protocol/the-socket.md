@@ -2204,7 +2204,12 @@ machine that says nothing, or says any word but true, is read as
 no, as a node built before the word is, and one out of reach says
 what it said last, which may be another build's. A machine's record
 put back as ready over a new link says none until its node says the
-machine again.
+machine again. A yes is as old as that machine's last word of
+itself, up to a minute, and vouches for its node's process alone:
+the end of a link that stood before its node took a newer build is
+a process of the older one, and reads an id as that build does
+until the link is made again. A no may be a measure its node gave
+no answer to in time, and is worth asking again a minute on.
 Its `updated` is how its last
 update to main ended, as its updater keeps it in
 `/run/update-to-main/last.json` (`/var/run/update-to-main.last.json` on
