@@ -368,6 +368,28 @@ mod tests {
     }
 
     #[test]
+    fn a_hook_laid_in_the_repository_is_not_run_as_its_branch_moves() {
+        use std::os::unix::fs::PermissionsExt;
+        let scene = Scene::new();
+        let repository = repository(&scene);
+        let ran = scene.root().join("ran");
+        let hook = write(
+            &scene.repo.join("hooks/reference-transaction"),
+            format!("#!/bin/sh\ntouch '{}'\n", ran.display()),
+        );
+        std::fs::set_permissions(&hook, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let kept = repository.store_bytes(b"kept\n").unwrap();
+
+        commit_blobs(&repository, &[&kept]);
+
+        assert!(
+            repository.head().unwrap().is_some(),
+            "the branch didn't move, so nothing asked git for the hook"
+        );
+        assert!(!ran.exists(), "git ran the hook laid in its repository");
+    }
+
+    #[test]
     fn test_folding_the_packs_keeps_nothing_no_commit_reaches() {
         let scene = Scene::new();
         let repository = repository(&scene);

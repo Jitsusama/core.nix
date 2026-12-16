@@ -31,6 +31,7 @@ import {
 	serializeQuestFrontMatter,
 } from "../../../../lib/internal/quest/documents/frontmatter.ts";
 import { unfencedFolder } from "../../../../lib/internal/sandbox/unfenced-folder.ts";
+import { socketName } from "../../../../lib/internal/socket-name.ts";
 import {
 	clearTerminalDrivers,
 	registerTerminalDriver,
@@ -729,7 +730,10 @@ describe("the fence a whole spawn tells the realm's node", () => {
 		});
 		const listening = server;
 		await new Promise<void>((done) =>
-			listening.listen(join(tmpRoot, "mycelium", "work.sock"), done),
+			listening.listen(
+				socketName(join(tmpRoot, "mycelium", "work.sock")),
+				done,
+			),
 		);
 		return asked;
 	}

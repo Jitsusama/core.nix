@@ -270,6 +270,26 @@ export function milestoneProgress(body: string): {
 	return { total, done };
 }
 
+/** A `- [ ]` or `- [x]` line: its mark, then its words. */
+const CHECKBOX_LINE = /^\s*-\s+\[([ xX])\]\s*(.*?)\s*$/gm;
+
+/**
+ * The words of every checkbox in the body, those unchecked apart
+ * from those ticked: what tells an item ticked from one whose line
+ * was rewritten or taken out, which a count of boxes can't.
+ */
+export function checkboxItems(body: string): {
+	open: string[];
+	ticked: string[];
+} {
+	const open: string[] = [];
+	const ticked: string[] = [];
+	for (const m of body.matchAll(CHECKBOX_LINE)) {
+		(m[1] === " " ? open : ticked).push(m[2] ?? "");
+	}
+	return { open, ticked };
+}
+
 /**
  * Count every `- [ ]` / `- [x]` checkbox in the body,
  * regardless of which section holds it. Returns a count
@@ -287,11 +307,10 @@ export function checkboxProgress(body: string): {
 	done: number;
 	currentItem?: string;
 } {
-	const rx = /^\s*-\s+\[([ xX])\]\s*(.*?)\s*$/gm;
 	let total = 0;
 	let done = 0;
 	let currentItem: string | undefined;
-	for (let m = rx.exec(body); m !== null; m = rx.exec(body)) {
+	for (const m of body.matchAll(CHECKBOX_LINE)) {
 		total++;
 		const isDone = m[1]?.toLowerCase() === "x";
 		if (isDone) {

@@ -149,10 +149,15 @@ describe("diskSink", () => {
 		expect(path.dirname(sink.dir)).toBe(root);
 	});
 
-	it("writes artifacts with owner-only permissions", () => {
+	it("writes artifacts their group may read, in a folder only their owner opens", () => {
 		const sink = diskSink(root);
 		const filePath = sink.writeText("dom.html", "<html></html>");
-		expect(fs.statSync(filePath).mode & 0o777).toBe(0o600);
+		const shot = sink.writeBinary("shot.png", "AAAA");
+		// What the run's mask leaves of a mode: a copy laid in a shared
+		// folder keeps these bits, so the group there reads it.
+		const made = 0o640 & ~process.umask();
+		expect(fs.statSync(filePath).mode & 0o777).toBe(made);
+		expect(fs.statSync(shot).mode & 0o777).toBe(made);
 		expect(fs.statSync(sink.dir).mode & 0o777).toBe(0o700);
 		expect(fs.readFileSync(filePath, "utf-8")).toBe("<html></html>");
 	});

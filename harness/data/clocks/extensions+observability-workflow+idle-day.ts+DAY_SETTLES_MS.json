@@ -1,0 +1,7 @@
+{
+	"name": "DAY_SETTLES_MS",
+	"where": "extensions/observability-workflow/idle-day.ts",
+	"number": 10,
+	"unit": "min",
+	"why": "How long after a UTC day closes before a worker machine counts it. A run that spans midnight writes its last call of the day as that call ends, and a day's sums are taken home once and never asked for again, so the day is left to settle first."
+}

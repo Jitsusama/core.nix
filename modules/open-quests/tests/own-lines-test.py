@@ -54,7 +54,7 @@ NEVER = "QEST-20261204-NEVER0"
 SESSION = "01a24dd0-5ad8-7104-985d-703a41045d1f"
 AT_HOME = "0b35ee1f-6ae9-8215-a96e-814b52156e20"
 ON_NONE = "1c46ff20-7bfa-9326-ba7f-925c63267f31"
-TO_NONE = "it was said to a session with no quest"
+TO_NONE = "it was said to a session with no hypha"
 
 
 @dataclass(frozen=True)
@@ -79,7 +79,7 @@ class Said:
         folder = self.root / "quests" / name
         folder.mkdir(parents=True)
         head = f"---\nid: {name}\nkind: quest\nstatus: {status}\n{more}---\n"
-        (folder / "README.md").write_text(f"{head}# A Quest\n\n- [ ] 1. Its one line\n")
+        (folder / "README.md").write_text(f"{head}# A Hypha\n\n- [ ] 1. Its one line\n")
 
     def day(self, day: str, *lines: Json | str, machine: str = "laptop") -> Path:
         """Keep a day of what was said: each line as the harness writes it, or as given."""
@@ -211,21 +211,21 @@ def only_what_was_said_to_an_open_quest_listed_with_its_lines_goes_out(said: Sai
         DAY,
         line("unspoken at home", quest=PRIVATE, at=f"{DAY}T03:04:05.678Z", session=AT_HOME),
         line("unspoken once over", quest=OVER),
-        line("unspoken to a quest never kept", quest=NEVER),
+        line("unspoken to a hypha never kept", quest=NEVER),
         line("spoken"),
     )
     assert said.run().returncode == 0
     assert [(one["quest"], one["text"]) for one in said.lines()] == [(WORKED, "spoken")]
     assert said.told()["kept"] == {
-        "its quest keeps its documents home": 1,
-        "its quest has ended or is not listed": 2,
+        "its hypha keeps its documents home": 1,
+        "its hypha has ended or is not listed": 2,
     }
     written = said.written()
     assert written.count(b"unspoken") == 0, "the words of a line that goes unsaid were written"
     # Nor when it was said, to which session, or to which quest that isn't listed.
-    assert written.count(b"03:04:05") == 0, "the time of a line said to a quest kept home went out"
+    assert written.count(b"03:04:05") == 0, "the time of a line said to a hypha kept home went out"
     assert written.count(AT_HOME.encode()) == 0, "the session a line kept home was said to went out"
-    assert written.count(NEVER.encode()) == 0, "the id of a quest that isn't listed went out"
+    assert written.count(NEVER.encode()) == 0, "the id of a hypha that isn't listed went out"
 
 
 def what_was_said_to_no_quest_goes_out_with_no_word_of_it(said: Said) -> None:
@@ -250,7 +250,7 @@ def what_was_said_to_no_quest_goes_out_with_no_word_of_it(said: Said) -> None:
     assert (last["quest"], last["withheld"], last.get("text")) == (None, TO_NONE, None)
     told = said.told()
     assert (told["said"], told["withheld"], told["kept"]) == (1 + 2, 2, {})
-    assert said.written().count(b"unspoken") == 0, "the words of a line said to no quest went out"
+    assert said.written().count(b"unspoken") == 0, "the words of a line said to no hypha went out"
     # It has no words to weigh, so a pass gone on too long to weigh one still sends it.
     late = said.run("--lines", str(said.record), "--weighs-for", "0")
     assert (late.returncode, said.lines()) == (0, [first, last]), late.stderr
