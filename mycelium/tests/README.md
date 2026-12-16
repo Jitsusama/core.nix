@@ -188,11 +188,15 @@ reader.
   account, and removing it unread anywhere else, its log saying why
   and never the key
 - `helped.rs`: `mycelium --help` setting the command's commands under
-  headings that name what each set holds, a line to each and none
-  past eighty columns at a terminal with the width, within sixty
-  through a pipe and within a narrower terminal, and closing on the
-  next help to run; the same by each way it is asked; a command's own
-  help laid as it was, and bare `mycelium` saying what it said
+  headings that name what each set holds, none under a heading that
+  names nothing, a line to each and none past eighty columns at a
+  terminal with the width, within sixty through a pipe and within a
+  narrower terminal; every help opening with the line to type and
+  what it is for, its example ahead of its options, what it says at
+  length under them with no word gone, and closing on the next help
+  to run; the options every command takes listed at the root alone;
+  the same by each way it is asked, a group named alone getting the
+  same; and bare `mycelium` saying what it said
 - `refused.rs`: the refusal a command ends on, said through a pipe
   as its one line and at a terminal as what was refused under the
   failed mark with the rest of the sentence under it, wrapped within
@@ -853,6 +857,9 @@ reader.
   of the lines kept: its minutes read, how the swarm stood, the
   slowest count and answer, a count served that wasn't the last
   kept, and the numbers never read
+- `vita_asked/`: `mycelium vita` as its own process, asked of a node
+  at a socket with its state under a temporary home, that `vita.rs`
+  and `vita_kept.rs` share
 - `vita_node/`: a stand-in answering as a node does, each kind with
   the records a test gives it, that `vita.rs` and `vita_kept.rs`
   share
