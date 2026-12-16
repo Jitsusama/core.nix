@@ -139,8 +139,12 @@ describe("what of a quest's landings is undelivered", () => {
 			undeliveredOf(kept(), [holding("kestrel", NOON), unanswered("osprey")]),
 			undeliveredOf(kept(), [unanswered("osprey")]),
 		]).toEqual([
-			{ notOn: [{ url: pull(1), machines: ["osprey"] }], unread: 0 },
-			{ notOn: [], unread: 1 },
+			{
+				notOn: [{ url: pull(1), machines: ["osprey"], nowhere: false }],
+				unread: 0,
+				landed: 1,
+			},
+			{ notOn: [], unread: 1, landed: 1 },
 		]);
 	});
 
