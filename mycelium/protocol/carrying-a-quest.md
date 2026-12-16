@@ -1565,7 +1565,9 @@ machine, runs no step: it asks this machine's node the daemon's
 the machine that made two machines for agents does to have a session
 carried between them. Typed so from the person's own login it is the
 person's carry, the reason unsaid; from an agent's, anywhere but between
-two machines made for agents, it is refused as an agent's carry.
+two machines made for agents, it is refused as an agent's carry,
+but for the one unit a machine declares its sessions leave by
+(below).
 Anywhere else, run from the
 orchestrator's own session, it takes the steps above with the steer
 `ordered-carry` in place of `carry`. The node answers each such steer
@@ -1614,6 +1616,26 @@ that step's line is the last, and a line before their push said
 which wasn't told; but where the node carries others on and theirs
 failed before any start, the last line is at `answer` and says they
 weren't carried on.
+
+A machine may declare one unit its sessions leave by (`leaves_by`,
+The Socket). A program in that unit, typing the carry with `--why`
+where the quest's one session stands on that machine and `to` is a
+machine made for agents, has that machine's own node carry it: the
+node tells the session an ordered carry under its own name,
+`node@<machine>`, the reason opening `asked by <unit> on <machine>:`,
+keeps it with `askedBy`, and carries it on, answering step `handed`
+as a worker machine's node does where a program on its maker asks.
+The session is judged as one an orchestrator orders carried is, and
+its quest holds a turn of the pair of machines as a carry between
+two machines made for agents does. It stays, told nothing, where
+its presence says the person wrote in it inside a day (`spoken_at`),
+or says when in words that read as no time up to now; where it runs
+strictly fenced; and where its presence says no fence the node
+reads. One that says no time the person wrote in it is carried, and
+the node's log says so. Any other unit's carry of it, any on a
+machine that declares none, and any that would land a session on
+the machine it is typed on, is refused as an agent's carry.
+
 The quests' records are read only for an ordered carry, which is
 refused when they can't be. With no session of the quest here, or only
 parked ones passed over, it is refused too: only a session's steer

@@ -1448,7 +1448,14 @@ and every other is `refused` as it was. One in an agents' unit is asked
 for only where the machine the quest's sessions run on and `to` are
 both named in `agent-rooms` and neither is this machine; anything
 else is `refused` in the words an agent's carry always was, and the
-log says which of those failed. The reason is held as a worker machine
+log says which of those failed. One thing else is carried: where the
+asker's unit is the one this machine declares as `leaves_by` (The
+Socket), the quest's sessions run on this machine and `to` is named
+in `agent-rooms`, this node tells the quest's one session and
+carries it on itself (Carrying a Quest), asking no other machine's
+node, and answers `carried` as a worker machine's node answers it,
+the quest holding its turn of the pair this machine and `to` are.
+The reason is held as a worker machine
 holds it (The Socket, `"CarryAsked"`), with the unit's name and this
 machine's, before anything is asked. A quest is carried between a pair
 of worker machines one session at a time, and the pair carries four

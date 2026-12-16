@@ -3010,6 +3010,14 @@ character a log line writes as an escape (a control character, a
 line or paragraph separator, a format character), it declares none
 and spoils nothing else; a build from before the word reads none and
 says none.
+Where given, `leaves_by` names the one unit whose asking carries a
+session off this machine to a machine made for agents (Carrying a
+Quest), as `"session-mover.service"`: the unit's own name, the last
+part of its path below the person's service manager. Said in any
+other shape, as a path, empty, longer than 128 bytes, or holding a
+space or a character a log line writes as an escape, it names none
+and spoils nothing else; a build from before the word reads none and
+says none.
 Where true, `arrives_fenced` says the launcher a worker machine declares
 for its fence makes a carry's arrival a session where a worker machine
 beside asks it, as an agent's start in that fence, so whoever sets what
