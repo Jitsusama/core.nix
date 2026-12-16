@@ -54,9 +54,10 @@ What `../facts.rs` keeps apart from itself for its length:
   word.
 - `sources.rs`: where a machine's facts are read from, beyond the
   machine itself: the files and folders its measure reads, how
-  long it waits for a disk that may not answer, a second on a
-  machine and half a minute for one a test measures from nowhere,
-  and which queue's record speaks for its room.
+  long it waits for a read that may not answer, its work disk's
+  or its harness link's, a second on a machine and half a minute
+  for one a test measures from nowhere, and which queue's record
+  speaks for its room.
 - `sys_class.rs`: what Linux says of a machine's power supplies
   and of its accelerators' drivers under /sys/class, each read once
   in half a minute by the clock that goes on through sleep, and

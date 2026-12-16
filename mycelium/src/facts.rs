@@ -1172,7 +1172,7 @@ pub fn measure(name: &str, sources: &Sources) -> Machine {
         booted: Booted::read(&sources.procs),
         unlike: None,
         built_from: BuiltFrom::read(&sources.system),
-        starts_under: BuiltFrom::starts_under(&sources.system),
+        starts_under: BuiltFrom::starts_under(&sources.system, sources.reads_within),
         // Only a measure for a realm says it, of that realm's node.
         node: None,
         misread: Vec::new(),

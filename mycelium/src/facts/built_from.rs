@@ -57,9 +57,6 @@ pub struct SystemFiles {
     /// profile a take of the harness moves, or the link its node was
     /// told of ([`super::Sources::taking`]).
     pub harness: PathBuf,
-    /// How long a measure waits for its reading of that link, which
-    /// is made on a thread of its own ([`BuiltFrom::starts_under`]).
-    pub harness_within: Duration,
 }
 
 impl SystemFiles {
@@ -72,21 +69,17 @@ impl SystemFiles {
             since: "/var/lib/mycelium-system/since".into(),
             harness: (crate::take::harness::Places::here().profiles)
                 .join(crate::take::harness::NAME),
-            harness_within: at_start::WITHIN,
         }
     }
 
     /// Files that stand nowhere, so a machine measured from them
-    /// says nothing of what it was built from. A reading of the
-    /// harness's link is waited for half a minute, so a case that
-    /// lays a link there is read on a busy machine too.
+    /// says nothing of what it was built from.
     #[cfg(test)]
     pub(crate) fn nowhere() -> Self {
         Self {
             commit: "/nowhere/system.json".into(),
             since: "/nowhere/since".into(),
             harness: "/nowhere/node-harness".into(),
-            harness_within: Duration::from_secs(30),
         }
     }
 }
@@ -157,8 +150,10 @@ impl BuiltFrom {
     /// session there starts under, and nothing of a session that
     /// runs there.
     ///
-    /// All of it is read within the wait `files` names, a second
-    /// on a machine, or none is said ([`Reads::within`]): the link
+    /// All of it is read `within` the wait its measure's sources
+    /// say for a read that may not answer, a second on a machine
+    /// ([`super::Sources::reads_within`]), or none is said
+    /// ([`Reads::within`]): the link
     /// and its build are read on a thread of its own, so a place
     /// that doesn't answer holds a measure that long once, and no
     /// measure after it while that reading is out. A reading done
@@ -169,8 +164,8 @@ impl BuiltFrom {
     /// measure tells the log nothing of it. Measures made at once
     /// each wait for a reading of their own, side by side, and
     /// none is begun while one known to be late is out.
-    pub(super) fn starts_under(files: &SystemFiles) -> Option<Self> {
-        Self::starts_under_by(&files.harness, files.harness_within, Looked::at)
+    pub(super) fn starts_under(files: &SystemFiles, within: Duration) -> Option<Self> {
+        Self::starts_under_by(&files.harness, within, Looked::at)
     }
 
     /// [`Self::starts_under`] of `link`, read by `look` where that
