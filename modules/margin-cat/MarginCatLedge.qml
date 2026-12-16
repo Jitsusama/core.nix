@@ -236,7 +236,7 @@ Item {
         if (wants === wantedFor)
             return;
         if (showing !== null && !(carded || wanted.gone)) {
-            showing = Posts.cut(showing, at());
+            showing = Posts.cut(showing, played());
             wantedFor = "";
             return;
         }
@@ -253,7 +253,7 @@ Item {
     }
 
     // How far into its showing the puppy is, in ms.
-    function at(): real {
+    function played(): real {
         return since + (clock.running ? clock.elapsedTime * 1000 : 0);
     }
 
@@ -280,7 +280,7 @@ Item {
         if (now.on === was.on)
             return;
         if (now.on) {
-            since = at();
+            since = played();
             clock.stop();
             return;
         }
@@ -332,7 +332,7 @@ Item {
             // or late shows the drawing it falls in: read on the frame's
             // edge, which is each drawing's edge too, a hold of four
             // frames would show as three on one pass and five the next.
-            const now = Posts.frame(ledge.showing, ledge.at() + Trots.TICK / 2);
+            const now = Posts.frame(ledge.showing, ledge.played() + Trots.TICK / 2);
             ledge.stood(now);
             if (now.done) {
                 clock.stop();
