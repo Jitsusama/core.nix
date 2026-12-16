@@ -74,7 +74,7 @@ import {
 import { mission } from "./verbs/mission.ts";
 import { necromass } from "./verbs/necromass.ts";
 import { needAdd, needRemove } from "./verbs/needs.ts";
-import { orchestrate } from "./verbs/orchestrate.ts";
+import { orchestrate, unorchestrate } from "./verbs/orchestrate.ts";
 import {
 	ancestors,
 	expand,
@@ -546,9 +546,9 @@ async function dispatch(
 		case "lines":
 			return lines(state, params);
 		case "orchestrate":
-			return orchestrate(state, params, true);
+			return orchestrate();
 		case "unorchestrate":
-			return orchestrate(state, params, false);
+			return unorchestrate(state, params);
 		case "think":
 		case "draft":
 		case "build":
