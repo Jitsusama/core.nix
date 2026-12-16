@@ -24,3 +24,7 @@ module of it:
   its end told too, and both are counted anew from that line; and
   each folder's lines are held apart from another's. The time each
   read is asked at is made by its case, so none waits.
+- `under_a_second.rs`: how a line says the wait a read was held to.
+  It is said whole, in the largest unit that says all of it, so a
+  read held to a millisecond is said as not read within one and
+  never as not read within nought seconds.
