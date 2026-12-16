@@ -452,10 +452,7 @@ fn shown_alone(thing: &Value) -> bool {
     let seen_alone = answers["choices"]
         .as_array()
         .is_some_and(|choices| choices.len() == 1 && choices[0]["value"] == joels::SEEN);
-    thing["wants"] == "approval"
-        && seen_alone
-        && answers["own"] != true
-        && thing["rings"] != true
+    thing["wants"] == "approval" && seen_alone && answers["own"] != true && thing["rings"] != true
 }
 
 /// How long Not Now puts a want off: an hour, after which it needs Joel
