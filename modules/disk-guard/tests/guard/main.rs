@@ -16,6 +16,7 @@ mod band;
 mod beats_told;
 mod budgets;
 mod caches;
+mod carried;
 #[cfg(target_os = "linux")]
 mod cli;
 #[cfg(target_os = "linux")]

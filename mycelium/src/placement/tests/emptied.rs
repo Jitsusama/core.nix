@@ -53,8 +53,7 @@ fn work_asked_on_a_cloud_worker_being_emptied_goes_to_another_cloud_machine() {
     assert_eq!(
         asked_on_first(&realm, &[]).as_deref(),
         Some("heron"),
-        "work asked on tern while it is emptied stays pinned there, or goes to the person's \
-         own machine"
+        "work asked on tern while it is emptied goes to heron, the other cloud machine"
     );
 }
 
@@ -66,7 +65,7 @@ fn work_asked_on_a_cloud_worker_being_emptied_never_goes_to_the_persons_own() {
     assert_eq!(
         asked_on_first(&[tern, skiff()], &[]),
         None,
-        "with no other cloud machine the work is placed, on the person's own or on tern"
+        "with no other cloud machine the work goes nowhere, never to the person's own"
     );
 }
 
@@ -80,7 +79,7 @@ fn work_that_tolerates_the_emptying_stays_on_the_worker_it_was_asked_on() {
     assert_eq!(
         asked_on_first(&realm, &[CORDONED]).as_deref(),
         Some("tern"),
-        "work that tolerates the emptying leaves the worker it was asked on"
+        "work that tolerates the emptying stays on tern, where it was asked"
     );
 }
 
@@ -93,7 +92,7 @@ fn work_asked_on_a_worker_that_would_rather_not_stays_there() {
     assert_eq!(
         asked_on_first(&realm, &[]).as_deref(),
         Some("tern"),
-        "work asked on a worker that only would rather not leaves it"
+        "work asked on a worker that only would rather not stays there"
     );
 }
 
@@ -113,7 +112,7 @@ fn work_asked_on_a_lent_worker_being_emptied_is_sent_to_no_cloud_machine() {
     assert_eq!(
         asked_on_first(&realm, &[]),
         None,
-        "work asked on a worker that costs nothing is sent on while it is emptied"
+        "work asked on a worker that costs nothing goes nowhere while it is emptied"
     );
 }
 
@@ -126,7 +125,7 @@ fn work_asked_on_a_worker_refusing_by_another_key_is_sent_nowhere_else() {
     assert_eq!(
         asked_on_first(&realm, &[]),
         None,
-        "work asked on a worker that refuses by a rule of its own is sent to another"
+        "work asked on a worker that refuses by a rule of its own goes to no other"
     );
 }
 
@@ -143,7 +142,7 @@ fn work_needing_a_cloud_machine_is_held_to_no_worker_it_was_asked_on() {
     assert_eq!(
         placed(&place(&work, &realm)),
         Some("heron"),
-        "work needing a cloud machine is held to the worker it was asked on"
+        "work needing a cloud machine goes to the one with more free, held to no worker"
     );
 }
 
@@ -159,6 +158,6 @@ fn work_needing_another_worker_by_name_goes_to_the_one_it_names() {
     assert_eq!(
         placed(&place(&work, &realm)),
         Some("heron"),
-        "work needing another worker by name is held to the one it was asked on too"
+        "work needing another worker by name goes to the one it names"
     );
 }

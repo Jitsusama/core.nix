@@ -4,8 +4,8 @@
 //! a machine whose kit is unheard.
 
 use super::{
-    KEEPS_ONE, Kits, Load, Loads, Machine, Need, PACKS_AT_ONCE, Weights, Work, carrying, decide_at,
-    first, heard_in_turn, machine, made_carrying, needing, now,
+    KEEPS_ONE, Kits, Limit, Load, Loads, Machine, Need, PACKS_AT_ONCE, Weights, Work, carrying,
+    decide_at, first, heard_in_turn, machine, made_carrying, needing, now, over,
 };
 
 /// The kit heard first, and the one heard two days on.
@@ -224,5 +224,27 @@ fn a_machine_none_to_fill_with_no_space_is_weighed_as_a_kit_unheard() {
         ["osprey"],
         "the older kit's machine with space, before the person's own with a fifth of its \
          processors spare and the more headroom"
+    );
+}
+
+// Space is asked of the first tier alone: a machine past a limit of
+// its queue's has none, whatever stands idle there, so of two such
+// neither kit goes first and the work goes where the most headroom
+// is.
+#[test]
+fn no_kit_decides_between_machines_past_a_limit_though_each_has_spare() {
+    let realm = [
+        over(busy(carrying("osprey", 60, OLDER), 0.3), &[Limit::Cpu]),
+        over(busy(carrying("tern", 20, NEWER), 0.7), &[Limit::Cpu]),
+    ];
+    assert_eq!(
+        drawn(
+            &needing(vec![Need::Cloud]),
+            &realm,
+            &Loads::new(),
+            &Weights::STARTING
+        ),
+        ["osprey"],
+        "osprey, where the most headroom is, since neither machine past a limit has space"
     );
 }

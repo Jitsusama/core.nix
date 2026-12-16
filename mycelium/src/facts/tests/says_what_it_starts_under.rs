@@ -12,8 +12,25 @@ use serde_json::{Value, json};
 use super::super::{Sources, SystemFiles, measure};
 use super::says_what_it_was_built_from::{heard_from_text, held_first, said_with};
 
-/// A commit, whole.
+/// A commit, whole, and another.
 const COMMIT: &str = "89abcdef0123456789abcdef0123456789abcdef";
+const OTHER: &str = "fedcba9876543210fedcba9876543210fedcba98";
+
+/// The file a build names its commit in, from the build's folder.
+const FILE: &str = "share/agentic-harness/commit";
+
+/// What the log is told follows of a build's file that is not read.
+const SO: &str = "so this machine says nothing of the commit its harness was built from";
+
+/// The folder `folder`, laid with each folder above it.
+fn laid(folder: &Path) {
+    std::fs::create_dir_all(folder).expect("folders laid");
+}
+
+/// A link at `at` that leads to `to`.
+fn linked(to: &Path, at: &Path) {
+    std::os::unix::fs::symlink(to, at).expect("a link laid");
+}
 
 /// The profile under `home`: a link to the build a machine's
 /// sessions start under.
@@ -58,7 +75,13 @@ fn pointed_at(home: &Path, name: &str, commit: Option<&str>) -> PathBuf {
 /// path is seen too. It is measured on a thread of its own, which
 /// has told its log nothing yet, as a process just begun.
 fn measured(home: &Path) -> (Value, Vec<String>) {
-    let sources = a_machine_whose_profile_is(&profile(home));
+    measured_at(home, &profile(home))
+}
+
+/// [`measured`], of a machine whose profile is `link`, a path under
+/// `home`.
+fn measured_at(home: &Path, link: &Path) -> (Value, Vec<String>) {
+    let sources = a_machine_whose_profile_is(link);
     let under = home.display().to_string();
     std::thread::scope(|scope| {
         let measuring = scope.spawn(|| {
@@ -188,7 +211,15 @@ fn a_build_is_read_by_its_file_and_by_the_commit_it_is_named_by_where_it_writes_
         Value::Null,
         "a file that names no commit whole is no fact, whatever the build is named"
     );
-    assert_eq!(told.len(), 1, "and the log is told of the file: {told:?}");
+    let file = profile(home.path()).join(FILE);
+    assert_eq!(
+        told,
+        [format!(
+            "{} names no commit of forty of 0-9 and a-f alone, {SO}",
+            file.display()
+        )],
+        "and the log is told of the file"
+    );
 }
 
 // Only a folder that stands, reached through a link, and named by
@@ -196,6 +227,10 @@ fn a_build_is_read_by_its_file_and_by_the_commit_it_is_named_by_where_it_writes_
 // gone, one named in capitals, a short name, a name with more after
 // the forty, and a folder that is no link each say nothing and tell
 // the log nothing, where the same build named by a commit says it.
+// A folder in the link's place says nothing though it is named by a
+// commit and holds the file of one. The name read is the link's own
+// target's: a link that leads through another to such a build says
+// nothing, and one whose own target is so named says that name.
 #[test]
 fn a_build_named_by_no_commit_whole_or_gone_or_reached_by_no_link_says_nothing() {
     let named = |name: &str| {
@@ -223,18 +258,136 @@ fn a_build_named_by_no_commit_whole_or_gone_or_reached_by_no_link_says_nothing()
     assert_eq!(measured(gone.path()), nothing, "a build that is gone");
     let unlinked = tempfile::tempdir().expect("a folder");
     let folder = unlinked.path().join(COMMIT);
-    std::fs::create_dir_all(&folder).expect("a folder named by a commit");
-    let sources = a_machine_whose_profile_is(&folder);
-    let says = serde_json::to_value(measure("tern", &sources)).expect("a machine's record");
+    laid(&folder.join("share/agentic-harness"));
+    std::fs::write(folder.join(FILE), OTHER).expect("the file that names a commit");
     assert_eq!(
-        says["starts_under"],
-        Value::Null,
-        "a folder that is no link is named by nothing"
+        measured_at(unlinked.path(), &folder),
+        nothing,
+        "a folder that is no link, though named by a commit and holding the file of one"
+    );
+    let chained = tempfile::tempdir().expect("a folder");
+    pointed_at(chained.path(), COMMIT, None);
+    let first = chained.path().join("first");
+    linked(&profile(chained.path()), &first);
+    assert_eq!(
+        measured_at(chained.path(), &first),
+        nothing,
+        "a link that leads through another to a build named by a commit"
+    );
+    let hop = tempfile::tempdir().expect("a folder");
+    laid(&hop.path().join("build"));
+    linked(&hop.path().join("build"), &hop.path().join(COMMIT));
+    linked(&hop.path().join(COMMIT), &profile(hop.path()));
+    assert_eq!(
+        measured(hop.path()).0["commit"],
+        COMMIT,
+        "a link whose own target is named by a commit says that name"
     );
 }
 
-// A build whose file names no commit whole is no fact, and the log is
-// told why, the file named: a short commit, one in capitals, one with
+/// What lays a build's file in the build, the first folder, by a way
+/// that may lead to the second, which stands outside it.
+type Lays = fn(&Path, &Path);
+
+// A build's file is the build's word only where the way to it stays
+// in the build: a link among its folders that leads to another of
+// the build is followed, and one that leads out of the build, to a
+// file or to a folder with none, or leads nowhere, says nothing,
+// the name not read past it, and the log is told which, a file that
+// is itself a link to nothing in the words of any such file. A link
+// to a plain file says nothing, and the log is told its file isn't
+// read.
+#[test]
+fn a_builds_file_is_read_by_a_way_that_stays_in_the_build_and_any_other_is_told() {
+    const OUT: &str = "is reached by a link that leads out of its build";
+    const NOWHERE: &str = "is reached by a link that leads nowhere";
+    let rows: [(&str, Lays, Option<&str>); 6] = [
+        (
+            "a share that is a link to a folder of the build",
+            |build, _| {
+                laid(&build.join("inner/agentic-harness"));
+                std::fs::write(build.join("inner/agentic-harness/commit"), OTHER)
+                    .expect("the file that names a commit");
+                linked(&build.join("inner"), &build.join("share"));
+            },
+            None,
+        ),
+        (
+            "a file that is a link out of the build",
+            |build, outside| {
+                laid(&build.join("share/agentic-harness"));
+                linked(&outside.join("agentic-harness/commit"), &build.join(FILE));
+            },
+            Some(OUT),
+        ),
+        (
+            "a share that is a link out of the build",
+            |build, outside| linked(outside, &build.join("share")),
+            Some(OUT),
+        ),
+        (
+            "a share that is a link to nothing",
+            |build, outside| linked(&outside.join("none"), &build.join("share")),
+            Some(NOWHERE),
+        ),
+        (
+            "a file that is a link to nothing",
+            |build, outside| {
+                laid(&build.join("share/agentic-harness"));
+                linked(&outside.join("none"), &build.join(FILE));
+            },
+            Some("is a link that leads to no file"),
+        ),
+        (
+            "a folder of the file that is a link out of the build to one with no file",
+            |build, outside| {
+                laid(&build.join("share"));
+                laid(&outside.join("empty"));
+                linked(&outside.join("empty"), &build.join("share/agentic-harness"));
+            },
+            Some(OUT),
+        ),
+    ];
+    for (what, lay, why) in rows {
+        let home = tempfile::tempdir().expect("a folder");
+        let (build, outside) = (home.path().join(COMMIT), home.path().join("outside"));
+        laid(&build);
+        laid(&outside.join("agentic-harness"));
+        std::fs::write(outside.join("agentic-harness/commit"), OTHER)
+            .expect("a file outside the build");
+        lay(&build, &outside);
+        linked(&build, &profile(home.path()));
+        let (says, told) = measured(home.path());
+        let file = profile(home.path()).join(FILE);
+        if let Some(why) = why {
+            assert_eq!(says, Value::Null, "{what} says nothing");
+            assert_eq!(told, [format!("{} {why}, {SO}", file.display())], "{what}");
+        } else {
+            assert_eq!(says["commit"], OTHER, "{what} is read: {told:?}");
+            assert_eq!(told, Vec::<String>::new(), "{what} tells the log nothing");
+        }
+    }
+    let home = tempfile::tempdir().expect("a folder");
+    let plain = home.path().join(COMMIT);
+    std::fs::write(&plain, OTHER).expect("a plain file named by a commit");
+    linked(&plain, &profile(home.path()));
+    let (says, told) = measured(home.path());
+    assert_eq!(says, Value::Null, "a link to a plain file says nothing");
+    let file = profile(home.path()).join(FILE);
+    assert_eq!(
+        told,
+        [format!(
+            "{} can't be read: Not a directory (os error 20), {SO}",
+            file.display()
+        )],
+        "and the log is told its file isn't read"
+    );
+}
+
+// A build whose file names no commit whole is no fact, though the
+// build itself is named by a commit, which is never read past a file
+// that stands; and the log is told why, the file named: a short
+// commit, one in capitals, one with
 // a word after it, one with a second line's end, one with a space
 // before it, a file that holds nothing, and a file past the bytes
 // read of one.
@@ -255,7 +408,7 @@ fn a_builds_file_that_names_no_commit_whole_is_no_fact_and_the_log_is_told_why()
         (long.as_str(), "holds more than 4096 bytes"),
     ] {
         let home = tempfile::tempdir().expect("a folder");
-        let build = pointed_at(home.path(), "build", Some(laid));
+        let build = pointed_at(home.path(), COMMIT, Some(laid));
         let file = profile(home.path()).join("share/agentic-harness/commit");
         assert!(
             build.join("share/agentic-harness/commit").exists(),

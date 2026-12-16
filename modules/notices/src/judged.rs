@@ -154,15 +154,21 @@ impl Judge {
         self.judge_as(notice, quiet, to);
     }
 
-    /// Judges again one batched that its sender's daemon said wasn't a
-    /// post, as a reply in a thread Joel follows, which its sender may
-    /// not be able to tell from a mention ([`Addressed::replied`]).
-    pub fn replied(&self, notice: &mut Notice, quiet: bool) {
-        let to = self
-            .addressed
-            .get(&notice.app.to_lowercase())
-            .map(Addressed::replied);
-        self.judge_as(notice, quiet, to);
+    /// How one asked of stands to Joel now its sender's daemon said
+    /// whether it was a post, `post`, or couldn't say, where that isn't
+    /// how it was judged as it came ([`Addressed::told`]); none where it
+    /// is, so nothing of it moves.
+    pub fn told(&self, notice: &Notice, post: Option<bool>) -> Option<To> {
+        let addressed = self.addressed.get(&notice.app.to_lowercase())?;
+        let was = addressed.to(&notice.summary, &notice.body);
+        let now = addressed.told(&notice.summary, &notice.body, post);
+        (now != was).then_some(now)
+    }
+
+    /// Judges again one asked of, as it stands `to` Joel by its sender's
+    /// daemon's answer.
+    pub fn again(&self, notice: &mut Notice, quiet: bool, to: To) {
+        self.judge_as(notice, quiet, Some(to));
     }
 
     /// Keeps one judged before, as those open when the daemon starts were,
@@ -183,7 +189,7 @@ impl Judge {
     }
 
     /// What to ask its sender's daemon of a notice just judged, where it's
-    /// batched from a channel only the channel's history can tell of.
+    /// a channel's that only the channel's history can tell of.
     pub fn asks(&self, notice: &Notice) -> Option<Asked> {
         let addressed = self.addressed.get(&notice.app.to_lowercase())?;
         addressed.asks(&notice.summary, &notice.body)
@@ -429,12 +435,30 @@ mod tests {
         let mut busy = said("[work] in #busy", "Grace: on it");
         let judge = addressing();
         judge.judge(&mut busy, false);
-        judge.replied(&mut busy, false);
+        assert_eq!(judge.told(&busy, Some(true)), None, "a post moved");
+        for unsaid in [Some(false), None] {
+            assert_eq!(judge.told(&busy, unsaid), Some(To::Followed));
+        }
+        judge.again(&mut busy, false, To::Followed);
         let judged = stands(&busy);
         assert_eq!(judged, ("card", false, true, false, true), "no reply's");
         let mut quiet = said("[work] in #busy", "Grace: on it");
-        judge.replied(&mut quiet, true);
+        judge.again(&mut quiet, true, To::Followed);
         assert_eq!(stands(&quiet), ("card", true, true, false, false));
+    }
+
+    #[test]
+    fn one_from_a_quiet_channel_its_daemon_said_was_a_post_is_to_him_and_chimes() {
+        let mut post = said("[work] in #quiet", "Grace: the deploy is out");
+        let judge = addressing();
+        judge.judge(&mut post, false);
+        assert_eq!(stands(&post), ("card", false, true, false, true));
+        for unsaid in [Some(false), None] {
+            assert_eq!(judge.told(&post, unsaid), None, "a reply moved");
+        }
+        assert_eq!(judge.told(&post, Some(true)), Some(To::Him), "a post");
+        judge.again(&mut post, false, To::Him);
+        assert_eq!(stands(&post), ("card", false, true, true, false));
     }
 
     #[test]
@@ -445,7 +469,8 @@ mod tests {
         let mut busy = said("[work] in #busy", "Grace: @ada on it?");
         nameless.judge(&mut busy, false);
         assert_eq!(stands(&busy), ("count", true, true, false, false));
-        nameless.replied(&mut busy, false);
+        assert_eq!(nameless.told(&busy, Some(false)), Some(To::Him));
+        nameless.again(&mut busy, false, To::Him);
         assert_eq!(stands(&busy), ("card", false, true, true, false));
     }
 

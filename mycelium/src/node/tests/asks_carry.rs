@@ -2,9 +2,10 @@
 //! machine, the one that made both rooms, asks of its node with a
 //! reason, over the daemon's interface: asked of the room the seat
 //! runs on in one frame that names the unit that asks and never says
-//! the person's mark; only between rooms made for agents; one seat
-//! at a time for a pair of rooms.
-//! A pair's turn goes where the session carried says it refused its
+//! the person's mark; only between machines made for agents; one
+//! carry of a quest at a time, and four quests' between a pair of
+//! machines.
+//! A quest's turn goes where the session carried says it refused its
 //! carry, and the log says each ask a turn refuses.
 
 use super::*;
@@ -194,14 +195,15 @@ async fn a_programs_carry_with_no_reason_that_holds_is_asked_of_no_worker_machin
     );
 }
 
-// Nothing here asks a carry again by itself, and a pair of rooms
-// carries one seat at a time: a second ask while the first is out is
-// refused in words that say which quest holds the turn, and a
-// refusal by the room lets the turn go at once.
+// Nothing here asks a carry again by itself, and a quest is carried
+// between a pair of machines one session at a time: a second ask of
+// it while the first is out is refused in words that say which quest
+// holds the turn, and a refusal by the machine asked lets the turn go
+// at once.
 #[tokio::test]
-async fn a_pair_of_machines_carries_one_session_at_a_time_and_a_refusal_lets_the_turn_go() {
+async fn a_quest_is_carried_one_session_at_a_time_and_a_refusal_lets_its_turn_go() {
     let dir = tempfile::tempdir().expect("a temporary folder");
-    let (_socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
     tern.client.ask(carry(2, "wren", WHY)).await;
     let link::Frame::Carry { ask, .. } = tern.asked().await else {
         panic!("skiff asks tern to carry it");
@@ -211,17 +213,25 @@ async fn a_pair_of_machines_carries_one_session_at_a_time_and_a_refusal_lets_the
     assert!(
         second["id"] == json!(3)
             && message(&second).contains(&format!("{QUEST} holds the turn of tern and wren")),
-        "a second ask of the pair is refused while the first is out: {second}"
+        "a second ask of the quest is refused while the first is out: {second}"
+    );
+    let (_, _, beside) = BESIDE[0];
+    tern_says(&mut tern, &socket, BESIDE[0], &Value::Null).await;
+    tern.client.ask(carry_of(4, beside)).await;
+    let frame = tern.asked().await;
+    assert!(
+        matches!(&frame, link::Frame::Carry { quest, .. } if quest == beside),
+        "another quest's carry is asked beside it: {frame:?}"
     );
     let first = tern.answers(ask, Err("tern said no".to_owned())).await;
     assert!(
         first["id"] == json!(2) && message(&first).contains("tern said no"),
         "the room's refusal is the program's answer: {first}"
     );
-    tern.client.ask(carry(4, "wren", WHY)).await;
+    tern.client.ask(carry(5, "wren", WHY)).await;
     let frame = tern.asked().await;
     assert!(
-        matches!(frame, link::Frame::Carry { .. }),
+        matches!(&frame, link::Frame::Carry { quest, .. } if quest == QUEST),
         "and the turn went with it, so the next is asked: {frame:?}"
     );
 }
@@ -483,6 +493,101 @@ async fn a_refusal_by_a_session_of_another_quest_lets_no_turn_go() {
     assert!(
         held.contains(" holds the turn of "),
         "another quest's session says nothing of this carry: {held}"
+    );
+}
+
+/// Four sessions more on tern, a quest each, as [`tern_says`] names
+/// one.
+const BESIDE: [(&str, &str, &str); 4] = [
+    ("s-beacon", "BEACON", "QEST-20261115-BEACON"),
+    ("s-cutter", "CUTTER", "QEST-20261115-CUTTER"),
+    ("s-dinghy", "DINGHY", "QEST-20261115-DINGHY"),
+    ("s-eddies", "EDDIES", "QEST-20261115-EDDIES"),
+];
+
+/// The ask `id` of a carry of `quest` to wren for [`WHY`].
+fn carry_of(id: u64, quest: &str) -> Value {
+    json!({"id": id, "ask": "carry", "quest": quest, "to": "wren", "why": WHY})
+}
+
+/// Has the program ask, as its ask `id`, the carry of `quest` to
+/// wren, which skiff asks of tern, and tern answer that its node
+/// carries it on: a turn of tern and wren is that quest's from then.
+async fn carried_on(tern: &mut PlayedTern, id: u64, quest: &str) {
+    tern.client.ask(carry_of(id, quest)).await;
+    let frame = tern.asked().await;
+    let link::Frame::Carry {
+        ask, quest: asked, ..
+    } = &frame
+    else {
+        panic!("skiff asks tern to carry {quest}: {frame:?}");
+    };
+    assert_eq!(asked, quest, "the carry asked of tern is that quest's");
+    let answered = tern.answers(*ask, Ok(handed())).await;
+    assert!(
+        answered["id"] == json!(id) && answered.get("carried").is_some(),
+        "the carry of {quest} is handed to tern's node: {answered}"
+    );
+}
+
+// A turn is one quest's carry's, and a pair of machines holds four at
+// once, so a machine of resting sessions is emptied four carries at
+// a time and no carry waits on another quest's to be seen where it
+// went. A quest whose carry is out is refused its own second; a
+// fifth quest is refused in words that name the oldest of the four,
+// and is asked once any of them lets its turn go.
+#[tokio::test]
+async fn a_pair_of_machines_carries_four_quests_sessions_at_once_and_refuses_a_fifth() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let (socket, mut tern) = skiff_asked_by_a_unit(dir.path(), "tern\nwren\n").await;
+    for one in BESIDE {
+        tern_says(&mut tern, &socket, one, &Value::Null).await;
+    }
+    handed_to_wren(&mut tern, 2).await;
+    for (id, (_, _, quest)) in (3..).zip(&BESIDE[..3]) {
+        carried_on(&mut tern, id, quest).await;
+    }
+    let fifth = BESIDE[3].2;
+    tern.client.ask(carry_of(6, fifth)).await;
+    let answered = tern.client.next().await;
+    let refused = message(&answered);
+    let (holds, rest) = refused.split_once(" since ").unwrap_or_default();
+    let (since, bound) = rest.split_once(", ").unwrap_or_default();
+    assert_eq!(
+        holds,
+        format!("{QUEST} holds the turn of tern and wren"),
+        "a fifth quest is refused, naming the oldest of the four: {answered}"
+    );
+    assert!(
+        since.parse::<jiff::Timestamp>().is_ok(),
+        "it says since when as a time: {refused}"
+    );
+    assert_eq!(
+        bound, "the oldest of 4, a pair's most: ask again once one carry ends or its hour has gone",
+        "it ends on how many a pair holds and when to ask again"
+    );
+    let names = "tern".len() + "wren".len();
+    assert!(
+        refused.len() - names + 2 * 34 <= 240,
+        "it is short enough to be read whole: {} characters",
+        refused.len()
+    );
+    let own = refused_with(&mut tern, 7).await;
+    assert!(
+        own.starts_with(&format!("{QUEST} holds the turn of tern and wren since "))
+            && own.ends_with("an hour at most: ask again once its carry ends or the hour has gone"),
+        "a quest whose carry is out is refused as its own turn's: {own}"
+    );
+    let lets_go = its_carry("wren", "2026-12-15T21:02:44.310Z", "refused");
+    tern_says(&mut tern, &socket, BESIDE[1], &lets_go).await;
+    carried_on(&mut tern, 8, fifth).await;
+    tern.client.ask(carry_of(9, BESIDE[1].2)).await;
+    let again = tern.client.next().await;
+    let full = message(&again);
+    assert!(
+        full.starts_with(&format!("{QUEST} holds the turn of tern and wren since "))
+            && full.ends_with(bound),
+        "one turn let go and taken, the other three stand and the pair is at its most: {again}"
     );
 }
 

@@ -6,15 +6,15 @@
 use super::*;
 
 /// The quest of the desk for the rest.
-const REST: &str = "QEST-20261118-SKIFFS";
+pub(super) const REST: &str = "QEST-20261118-SKIFFS";
 
 /// The ground of a feeding to the desk for the rest.
-const UNARRANGED: &str = "unarranged, fed to the desk for the rest";
+pub(super) const UNARRANGED: &str = "unarranged, fed to the desk for the rest";
 
 /// A table saying GitHub, naming the desk for `osprey-dev`'s changes
 /// and the desk for the rest, which keeps to `within` where it says
 /// any repository.
-fn rest_beside_desk(within: Option<&str>) -> String {
+pub(super) fn rest_beside_desk(within: Option<&str>) -> String {
     let within = within.map_or_else(String::new, |repo| format!(r#", "in": ["{repo}"]"#));
     format!(
         r#"{{"say": ["github"], "desks": [
@@ -26,7 +26,7 @@ fn rest_beside_desk(within: Option<&str>) -> String {
 /// The node with the desk's quest and the rest's, each with one live
 /// cell, `DESK01` and `REST01`, and [`OSPREY`] with its live cell
 /// `OSPREY1` claiming `jsama/tern#12`.
-fn desks_and_claimant() -> Machine {
+pub(super) fn desks_and_claimant() -> Machine {
     machine(
         &[
             (DESK, "work", &[], &["s-desk"]),

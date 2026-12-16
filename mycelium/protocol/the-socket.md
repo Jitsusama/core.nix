@@ -2028,21 +2028,30 @@ began. It says what the next session on that machine starts under,
 never what a session that runs there runs: a reader judging a
 running session asks that session. Whatever measures the machine
 reads them then of one link: the link its node was told its
-sessions' harness stands at (`--harness-link`), and that link
-alone; or, told of none, the profile `node-harness` its takes of
-the harness move. The commit is read from
+sessions' harness stands at (`--harness-link`, or
+`MYCELIUM_HARNESS_LINK` in its unit), and that link alone; or, told
+of none or of one not named whole from the root, the profile
+`node-harness` its takes of the harness move. Where the node is
+silent and the end of its link to another machine measures the
+machine itself, that end was told of no harness link and reads the
+profile. The commit is read from
 `share/agentic-harness/commit` in the build that link names where
 that file stands, forty of 0-9 and a-f and no more than a line's
-end after them, and otherwise from the last part of that build's
-own name where it is such a forty; the second is the link's own
-time, never its build's. `since` is absent where the link's time
-can't be read. `starts_under` itself is absent where no such link
-stands, where its build is gone, and where its build names no
-commit by its file or by its name; where the file names no
-commit whole, which the node's log is told as it is of the system's
-files; from a node built before the word; and where a node hears a
-word that names no commit whole. A reader takes its absence as not
-known. It is the machine's own word of itself, as `built_from` is.
+end after them, and otherwise from the last part of the link's own
+target, its first hop, where it is such a forty; the second is the
+link's own time, never its build's. The file is read through every
+hop of the link, and within the build only by a way that stays in
+it. `since` is absent where the link's time can't be read.
+`starts_under` itself is absent where no such link stands, where
+its build is gone, and where its build names no commit by its file
+or by its name; where the file names no commit whole, or a part of
+the way to it is a link that leads out of the build or nowhere,
+which the node's log is told as it is of the system's files; from a
+node built before the word; and where a node hears a word that
+names no commit whole. A reader takes its absence as not known. It
+is the machine's own word of itself, as `built_from` is. Where its
+node was told a link, it is the word of whoever may write that link
+or the build it leads to.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
@@ -2959,7 +2968,13 @@ log two dozen at most. Each process counts for itself, so a command
 run anew says a fault once a run. A node that orders a carry to this
 machine
 copies the line to the session it tells (A Carry an Orchestrator
-Orders).
+Orders). The program that empties a machine reads the line too: where
+it is a JSON object whose `wants` is `true`, the machine's harness
+lays again, where a carried session lands, what that session has
+standing to the person; a line that is no such object, one whose
+`wants` is any other value among them, is a machine that lays none
+again, and a session with something standing to the person is not
+moved onto it.
 Where true, `takes_carries` says a worker takes carried sessions, as
 one made to take load off the person's machines does: a carry to a
 worker that doesn't say so is refused (Carrying a Quest), and one of
@@ -6290,6 +6305,19 @@ its start names a folder of its own, by an id the asking node makes,
 and no zone, so a node from before this word cuts no tree for it
 either, and its first words end as those of a sprout with no
 repository do.
+A worker's session that sprouts with no repository, naming no
+machine, on a cloud machine being emptied, one that says `cordoned`
+as `never`, is asked so of a cloud machine beside its own instead:
+one a sprout there may name, the one placement would choose now,
+looked for once, and its node's log says the machine it went to and
+that its own is being emptied. One that names a folder of its
+asker's tree, which is on that machine alone, or that machine by
+name, is refused in a line that names no flag past the mark and ends
+on what its asker can do; so is one from a hold that may sprout
+nothing looser than strict, which no machine beside begins, and one
+no such machine takes now. A sprout that tolerates `cordoned` begins
+where it was asked, as does one on a worker that costs nothing, both
+judged as placement judges any start.
 
 Each minute a node tells the cells that started and own a lane that
 sat idle. A session counts as such a lane where it is held, idle,

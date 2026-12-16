@@ -143,7 +143,7 @@ function backend(outcome: {
 /** Attach 438, then merge it, and report what is left attached. */
 async function attachThenMerge(
 	outcome: Parameters<typeof backend>[0],
-	asked: { person?: string } = {},
+	asked: { person?: string; noticeKind?: string } = {},
 ) {
 	registerReviewProvider(backend(outcome));
 	const stub = activate();
@@ -355,6 +355,61 @@ describe("what merging says it landed", () => {
 		expect(landed).toEqual([
 			expect.objectContaining({
 				person: "Panels now cover what they're drawn over.",
+			}),
+		]);
+	});
+
+	// Joel, 15 December, of the page whose rule is that a session says
+	// which of his kinds of notice each of its things is: "let's build
+	// it and iterate as we go along". The landing carries what the
+	// merge said, under `noticeKind`.
+	it("carries the kind of notice the merge said its landing is", async () => {
+		const { landed } = await attachThenMerge(
+			{ kind: "merged" },
+			{ person: "A new bar to try when you like.", noticeKind: "interest" },
+		);
+
+		expect(landed).toEqual([
+			expect.objectContaining({ noticeKind: "interest" }),
+		]);
+	});
+
+	it("says no kind for a merge that said none", async () => {
+		const { landed } = await attachThenMerge({ kind: "merged" });
+
+		expect(landed).toHaveLength(1);
+		expect(landed[0]).not.toHaveProperty("noticeKind");
+	});
+
+	// The page's one unknown is whether sessions call too much of
+	// their own news important, so the kind costs one sentence of what
+	// changes for him, and without it nothing merges.
+	it("refuses a landing said as important with no line for the person, and merges nothing", async () => {
+		const { merged, landed, listed } = await attachThenMerge(
+			{ kind: "merged" },
+			{ noticeKind: "important" },
+		);
+
+		expect(merged).toContain(
+			"A landing said as important says what changes for the person.",
+		);
+		expect(landed).toEqual([]);
+		expect(listed).toContain("quay/world#438");
+	});
+
+	it("lets a landing said as important through with its line", async () => {
+		const { landed } = await attachThenMerge(
+			{ kind: "merged" },
+			{
+				person: "Replies that only end on a question no longer ring.",
+				noticeKind: "important",
+			},
+		);
+
+		expect(landed).toEqual([
+			expect.objectContaining({
+				person: "Replies that only end on a question no longer ring.",
+				noticeKind: "important",
 			}),
 		]);
 	});

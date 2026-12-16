@@ -43,7 +43,8 @@ pub fn asked_on(work: &Work, here: &Machine, machines: &[Machine], guarded: &Gua
 /// Whether the machine that says `said` of itself is being emptied, as
 /// `work` meets it: it says [`CORDONED`] as a taint it never takes work
 /// past, and the work doesn't say it tolerates that.
-fn emptied_for(said: &Declared, work: &Work) -> bool {
+#[must_use]
+pub fn emptied_for(said: &Declared, work: &Work) -> bool {
     let never = |key: &str| {
         (said.taints.iter()).any(|taint| taint.key == key && taint.effect == Effect::Never)
     };

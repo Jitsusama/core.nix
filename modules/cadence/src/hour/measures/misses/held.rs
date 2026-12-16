@@ -485,6 +485,36 @@ mod tests {
         );
     }
 
+    // A watch that stopped leaves its last collection standing. Where
+    // that one held no rent the hour made no measure of the machines'
+    // list, and a miss whose merged check names the key, open the hour
+    // before, went unheld and was told fixed for good. The measure is
+    // made there, unjudged, and the miss is held, uncounted (round
+    // 000572).
+    #[test]
+    fn a_stopped_watch_whose_last_file_held_no_rent_holds_a_miss_on_the_machines_list() {
+        let text = miss("core #12241 machines-list-stale: a list over an hour old is a line");
+        let merged = BTreeSet::from([change("core", 12241)]);
+        let rentless = Some(r#"{"findings": []}"#);
+        let listed = crate::hour::measures::listed::listed(rentless, None, 0, "WCJQSG");
+        let mut hour = vec![misses(&text, &repos(), &merged, &BTreeSet::new())];
+        hour.extend(listed);
+        held(&text, &mut hour, Some(last(&was_open())));
+        assert_eq!(
+            (hour[0].behind.clone(), hour[0].now),
+            (
+                vec![
+                    "the cat waits · XY9H5C, though its check machines-list-stale can't judge \
+                     it yet"
+                        .to_owned()
+                ],
+                0.0
+            ),
+            "a miss whose check names the machines' list went unheld under a stopped watch \
+             whose last file held no rent, or was counted"
+        );
+    }
+
     #[test]
     fn only_a_key_with_a_hyphen_named_whole_holds_a_miss_and_an_open_one_once() {
         let words = miss(

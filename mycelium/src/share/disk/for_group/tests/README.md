@@ -14,3 +14,8 @@ that it reaches what that file keeps to itself:
   and one that is a link gives nothing to the files it leads to.
   Each needs a folder that passes its group on, and says that it
   judged nothing where a system refuses that bit.
+- `unlinked.rs`: the link rule by itself: the mode a folder of a
+  quest stands at by what leads to it, which named folders of a
+  scratch are links, and what the log is told of one, once. No case
+  needs a folder that passes its group on, so each judges where a
+  system refuses that bit.

@@ -73,6 +73,61 @@ fn a_pressed_answer_and_a_pressed_act_each_name_their_surface_to_the_node() {
     }
 }
 
+/// His answer to what a session asks while nothing hears that session
+/// is kept: told the loop, answered `kept`, and never steered, which
+/// with no node here says the machine runs none. One naming another
+/// want than the ask kept is refused in the ask's own words, and the
+/// loop is told of no answer.
+#[test]
+fn an_answer_to_an_unheard_session_is_kept_and_never_steered() {
+    let want = json!({"kind": wants::KIND, "address": "ABCDEF", "unheard": true,
+        "answers": {"want": "which"}});
+    let wanted = Wants::default();
+    let _ = wanted.hold([&want].into_iter(), 0);
+    let (told, heard) = mpsc::channel();
+    let own = own(
+        told,
+        None,
+        Routes::default(),
+        (Landings::default(), wanted),
+        PathBuf::from("feedback"),
+    );
+    let answer = json!({"ask": "answer", "address": "abcdef", "want": "which", "value": "this"});
+    assert_eq!(
+        own(&answer, Some("launcher")),
+        Some(json!({"kept": "ABCDEF"})),
+        "an answer to an unheard session wasn't answered as kept"
+    );
+    let kept: Vec<(String, Value)> = heard
+        .try_iter()
+        .filter_map(|said| match said {
+            Heard::KeptAnswer(address, answer, _) => Some((address, answer)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        kept,
+        vec![(
+            "ABCDEF".to_owned(),
+            json!({"want": "which", "value": "this"})
+        )],
+        "the loop wasn't told his answer to keep, once, by its want and value"
+    );
+    let other = json!({"ask": "answer", "address": "ABCDEF", "want": "whither", "value": "this"});
+    assert_eq!(
+        own(&other, Some("launcher")),
+        Some(json!({"error": {"code": "not-an-ask",
+            "message": "ABCDEF asks something else now"}})),
+        "an answer to another want than the one kept wasn't refused as the ask says"
+    );
+    assert!(
+        !heard
+            .try_iter()
+            .any(|said| matches!(said, Heard::KeptAnswer(..))),
+        "an answer refused was told the loop to keep"
+    );
+}
+
 /// The daemon's socket stood up in a folder of its own, its answers
 /// wired as `serve` wires them (`answered_by`), beside a socket for a
 /// stand-in node.

@@ -657,8 +657,9 @@ holding a space, as one broken across two lines does, is counted too.
 - Joel, 15 Dec 00:05, of rented machines left idle and costing: "I have been shouting about
   this for weeks."
 - Over costs him: hours in which what the rented machines cost is said nowhere, and nobody
-  is asked why. The measure is left unmade only where spend-watch's collection reads and
-  says it rents nothing.
+  is asked why. The measure is left unmade only where a pass of spend-watch's, under a
+  watch that beats, says it rents nothing; a stopped watch's last file and a hold's word
+  leave it unjudged.
 
 ## Spent Landing Nothing
 
