@@ -40,7 +40,8 @@ moves the sessions of one quest together and
 `../tests/empties-a-machine-refused.sh` to what it says of a carry that
 failed at a step, each on
 `../tests/empties-a-machine-kit.sh` with a stand-in `mycelium`,
-`../tests/a-node-an-emptying-asks.sh`, and
+`../tests/a-node-an-emptying-asks.sh`, and all run in turn by
+`../tests/empties-a-machine-cases.sh`, and
 `../callers.nix` holds each call it makes to what the locked program takes.
 No machine's configuration takes the command: whoever runs it builds
 `package.nix` or runs `a-machine.sh` from this folder, taken whole.
