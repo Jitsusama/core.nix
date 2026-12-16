@@ -9,6 +9,7 @@ import {
 	existsSync,
 	mkdirSync,
 	readFileSync,
+	symlinkSync,
 	writeFileSync,
 } from "node:fs";
 import { hostname } from "node:os";
@@ -106,6 +107,20 @@ describe("the quest's record of a tree an arrival laid here", () => {
 		expect(listArrived(dir, { path, branch: "topic" })).toBe("listed");
 
 		expect(listed(dir).at(-1)).toMatchObject({ path: named, host: hostname() });
+	});
+
+	it("knows a tree named through a link by where it really stands", () => {
+		const stands = laidAt("trees", "w-app");
+		const named = join(laidAt("home"), "world");
+		symlinkSync(join(stands, ".."), named);
+		const dir = questListing([
+			{ path: stands, providerId: "p", host: "kestrel" },
+		]);
+
+		const laid = { path: join(named, "w-app"), branch: "topic" };
+		expect(listArrived(dir, laid)).toBe("listed");
+
+		expect(listed(dir).at(-1)).toMatchObject({ path: stands });
 	});
 
 	it("takes the last the quest lists where it names the tree on several machines", () => {
