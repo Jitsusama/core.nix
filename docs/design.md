@@ -3084,7 +3084,24 @@ launcher's own.
   late (E6N55C, 2026-12-16: "at the node's word that his answer is in
   the session's inbox, not at his Return; a failed send leaves the card
   with why on the foot"). It's back where its session says it took
-  nothing of the answer, asks something else or asks again. Where the
+  nothing of the answer, asks something else or asks again. An ask he
+  has written to, in its card, a Talk or its session's own window, is
+  out of the pile the same way while its session says so, which it does
+  until its reply settles the ask; one it then asks again as it was is
+  in the pile again, never kept out by the answer it took (E6N55C, the
+  same day: "never silently kept out"). That its session took his
+  answer and that the ask is written to reach the launcher by two
+  roads, so an ask stays out for twenty seconds after the first is
+  heard: a letter never comes back between the two to leave again.
+  The card that returns so says it, on one line last under what led to
+  it and before its question: "You answered The First Trip, 17:58 ·
+  it asks again.", the time as the launcher says a moment, with its
+  day where that wasn't today, an answer by its label and his own words in quotes,
+  cut at a whole word; where what led to it is cut, that line never is
+  (E6N55C, the same day: "A card that comes back after he answered it,
+  saying nothing of that, will read to him as a card that ignored
+  him"). With no answer kept, as after the shell started again, it says
+  nothing of one. Where the
   last letter left so, For You opens and the foot keeps what he did,
   "answered …"; it says nothing more needs him only once For You
   lists that ask no more, never over a row that says one does.
