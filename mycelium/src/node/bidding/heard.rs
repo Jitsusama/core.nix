@@ -8,14 +8,28 @@
 //! the one that hands it a secret's value is. Never from another
 //! client of its socket, which could bid a post in the person's name
 //! on any change.
+//!
+//! What it is handed is another machine's to write: the name it is
+//! handed in is a machine's or it is refused unsaid, and a refusal
+//! shows no more of why than a line holds.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::super::Shared;
 use super::{NONE_KEPT, PERSON};
 use crate::record::bidding::Bidding;
+use crate::record::letters::shown;
 use crate::store::Store;
+use crate::store::folders::safe;
 use crate::wire::{Bidden, Reply, Response};
+
+/// The most letters of the name a bidding is handed in: a machine's
+/// name is a file's wherever the mesh keeps one by it.
+const FROM_MOST: usize = 255;
+
+/// The most letters a refusal shows of why what was told reads as no
+/// bidding, which holds words of what was told.
+const WHY_SHOWN: usize = 200;
 
 impl<S: Store> Shared<S> {
     /// Takes the bidding `heard` says a link heard, and answers the
@@ -25,10 +39,17 @@ impl<S: Store> Shared<S> {
     /// that may hand it one ([`Self::hands_biddings`]), which the log
     /// says once a run; where what was told reads as no bidding or
     /// names another person than this node's; and where the node's
-    /// biddings don't keep it, saying why.
+    /// biddings don't keep it, saying why. Refused first, the name
+    /// never said back, where `from` is no machine's name.
     pub(in crate::node) async fn bidden_asked(&self, heard: Bidden) -> Reply {
         static SAID: AtomicBool = AtomicBool::new(false);
         let Bidden { from, bidding } = heard;
+        if from.len() > FROM_MOST || safe(&from).is_err() {
+            return Err(format!(
+                "{NONE_KEPT}: `from` names no machine: a machine's name is 1 to {FROM_MOST} \
+                 letters, digits, `-`, `_` and `@`"
+            ));
+        }
         if !self.hands_biddings(&from).await {
             if !SAID.swap(true, Ordering::Relaxed) {
                 said!(
@@ -43,7 +64,8 @@ impl<S: Store> Shared<S> {
             ));
         }
         let bid: Bidding = serde_json::from_value(bidding).map_err(|error| {
-            format!("{NONE_KEPT}: what {from:?} told reads as no bidding ({error})")
+            let why = shown(&error.to_string(), WHY_SHOWN);
+            format!("{NONE_KEPT}: what {from:?} told reads as no bidding ({why})")
         })?;
         if bid.person != PERSON {
             return Err(format!(

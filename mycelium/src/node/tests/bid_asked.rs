@@ -238,6 +238,26 @@ async fn a_bid_a_bidding_cant_hold_is_refused_naming_its_field() {
     );
 }
 
+// How it was bid is read beside the change wherever a bidding is, so
+// it is held to the same spelling.
+#[tokio::test]
+async fn a_bid_whose_by_a_reader_couldnt_spell_again_is_refused_naming_it() {
+    let (skiff, _, _dir) = proving(By::Person);
+    for (by, wrong) in [
+        ("press\n", "holds a letter that doesn't show"),
+        (" press", "begins or ends with a blank"),
+    ] {
+        let mut odd = bid(TIDE, "post", "launcher");
+        by.clone_into(&mut odd.by);
+        let why = refused(&skiff, asked(&skiff, odd).await);
+        assert_eq!(
+            why,
+            format!("no bidding is kept: `by` {wrong}"),
+            "of a by said {by:?}"
+        );
+    }
+}
+
 // A disk that takes no write while the person declines: answered as kept, the
 // decline would be lost with the node and the post stand again.
 #[tokio::test]
@@ -326,7 +346,7 @@ const NO_END: &str = "no bidding is kept: a bidding a link heard is handed this 
 // Any client could else bid a post in the person's name on any change
 // by saying a link heard it.
 #[tokio::test]
-async fn a_bidding_a_link_heard_is_taken_from_the_nodes_own_process_alone() {
+async fn a_bidding_a_link_heard_is_taken_from_a_links_end_alone() {
     let (mut skiff, _, _dir) = proving(By::Person);
     let post = told(Mode::Post, jiff::Timestamp::now());
     let said = serde_json::to_value(&post).expect("a bidding writes");
@@ -420,6 +440,78 @@ fn a_bidding_a_link_heard_that_this_node_cant_keep_is_refused_saying_why() {
         assert_eq!(
             why,
             format!("no bidding is kept: {wanted}"),
+            "the refusal is said whole, to its last word"
+        );
+    }
+}
+
+/// What a node answers a bidding handed it in a name that is no
+/// machine's.
+const NO_MACHINE: &str = "no bidding is kept: `from` names no machine: a machine's name is 1 to \
+                          255 letters, digits, `-`, `_` and `@`";
+
+// The name is said back in a refusal and in the log, at any length
+// and with any letter, until it is held to a machine's.
+#[tokio::test]
+async fn a_bidding_handed_in_a_name_that_is_no_machines_is_refused_and_the_name_not_said() {
+    let (mut skiff, _, _dir) = hearing();
+    let post = told(Mode::Post, jiff::Timestamp::now());
+    let said = serde_json::to_value(&post).expect("a bidding writes");
+    let long = "o".repeat(256);
+    for from in ["", long.as_str(), "../osprey", "osprey\u{202e}"] {
+        let answer = at_socket(&skiff, bidden(from, said.clone())).await;
+        assert_eq!(refused(&skiff, answer), NO_MACHINE, "handed as {from:?}");
+    }
+    let own = skiff.client.replace(1);
+    let answer = at_socket(&skiff, bidden(&long, said.clone())).await;
+    assert_eq!(
+        refused(&skiff, answer),
+        NO_MACHINE,
+        "the name is judged before who hands it, so the log never holds it"
+    );
+    skiff.client = own;
+    let answer = at_socket(&skiff, bidden(&long[..255], said)).await;
+    assert_eq!(kept(answer), post, "a name of 255 letters is a machine's");
+}
+
+// A bid here has its change spelled and its surface proved. One a
+// link brought is the other machine's to write, so it is held to the
+// same, and the refusal shows no more of why than a line holds.
+#[tokio::test]
+async fn a_bidding_a_link_heard_is_spelled_as_one_bid_here_and_why_not_shown_past_200_letters() {
+    let (skiff, _, _dir) = hearing();
+    let post = serde_json::to_value(told(Mode::Post, jiff::Timestamp::now()));
+    let post = post.expect("a bidding writes");
+    let mut cases = vec![];
+    for (key, word, wrong) in [
+        (
+            "change",
+            format!("{TIDE}\n"),
+            "holds a letter that doesn't show",
+        ),
+        (
+            "by",
+            "press\u{200b}".to_owned(),
+            "holds a letter that doesn't show",
+        ),
+        (
+            "surface",
+            " launcher".to_owned(),
+            "begins or ends with a blank",
+        ),
+    ] {
+        let mut said = post.clone();
+        said[key] = json!(word);
+        cases.push((said, format!("`{key}` {wrong}")));
+    }
+    let mut more = post;
+    more[format!("until\u{2028}{}", "l".repeat(400))] = json!(1);
+    cases.push((more, format!("unknown field `until {}", "l".repeat(179))));
+    for (said, wanted) in cases {
+        let why = refused(&skiff, handed(&skiff, said).await);
+        assert_eq!(
+            why,
+            format!("no bidding is kept: what \"osprey\" told reads as no bidding ({wanted})"),
             "the refusal is said whole, to its last word"
         );
     }
