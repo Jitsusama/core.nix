@@ -105,10 +105,19 @@ describe.skipIf(!sandboxes)(
 	},
 );
 
-/** Binds the unix socket it is given, as a command serving in a node's place would. */
+/**
+ * Binds the unix socket it is given, as a command serving in a node's
+ * place would, and says why where it can't. From the socket's own
+ * folder and by its name alone: a socket's path holds 104 bytes on a
+ * Mac, and a session's temporary folder there runs past that, which
+ * would refuse the bind whatever the fence said.
+ */
 const BIND =
-	'require("node:net").createServer().listen(process.argv[1])' +
-	'.on("listening", () => process.exit(0)).on("error", () => process.exit(1))';
+	'const { basename, dirname } = require("node:path");' +
+	"process.chdir(dirname(process.argv[1]));" +
+	'require("node:net").createServer().listen(basename(process.argv[1]))' +
+	'.on("listening", () => process.exit(0))' +
+	'.on("error", (error) => { console.error(error.code); process.exit(1); });';
 
 // The fault of 16 December, a bind beside a node's socket, and the
 // ways round a rule on a folder's name, each tried under the fence.
@@ -155,15 +164,28 @@ describe.skipIf(!sandboxes)(
 
 		it("binds no socket beside a node's, though it binds one in its own folder", () => {
 			const bind = (socket: string) =>
-				running([process.execPath, "-e", BIND, socket]).status;
+				running([process.execPath, "-e", BIND, socket]);
 
-			expect(bind(join(home, "work", "own.sock")), "the fence ran").toBe(0);
-			expect(bind(join(cached, "another.sock")), "a new name").not.toBe(0);
-			expect(
-				bind(join(account, "C", "MYCELIUM", "another.sock")),
-				"a new name, the folder in another case",
-			).not.toBe(0);
-			expect(bind(join(temporary, "another.sock")), "the other").not.toBe(0);
+			const own = bind(join(home, "work", "own.sock"));
+			expect(own.stderr, "the fence ran").toBe("");
+			expect(own.status, "the fence ran").toBe(0);
+			const tried: [string, string][] = [
+				["a new name", join(cached, "another.sock")],
+				[
+					"a new name, the folder in another case",
+					join(account, "C", "MYCELIUM", "another.sock"),
+				],
+				["a new name in the other folder", join(temporary, "another.sock")],
+			];
+			for (const [what, socket] of tried) {
+				const refused = bind(socket);
+				expect(refused.status, what).toBe(1);
+				// Refused by the profile, not for a path too long or a name taken.
+				expect(refused.stderr.trim(), what).toBe("EPERM");
+			}
+			expect(readdirSync(cached), "the folder holds what it held").toEqual([
+				"home.sock",
+			]);
 		});
 
 		it("writes, removes, renames and links nothing there, nor moves a folder above", () => {
