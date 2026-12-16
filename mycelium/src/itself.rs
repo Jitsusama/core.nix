@@ -222,6 +222,8 @@ struct Io {
 /// taken the ending of with it: each count none where the file or its
 /// line isn't read, as on a Mac, which has no such folder.
 fn io(procs: &Path) -> Io {
+    // A file not read holds no line, so each count is none and is
+    // left out of what the machine says, never said as nought.
     let said = std::fs::read_to_string(procs.join("self").join("io")).unwrap_or_default();
     let count = |name: &str| {
         let line = said.lines().find_map(|line| line.strip_prefix(name))?;
@@ -239,6 +241,8 @@ fn io(procs: &Path) -> Io {
 /// folder is `procs` says in its `self/status`, in kibibytes; none
 /// where it isn't read.
 fn memory(procs: &Path) -> Option<u64> {
+    // A file not read is memory not read: none, and left out of what
+    // the machine says, never said as nought.
     let said = std::fs::read_to_string(procs.join("self").join("status")).ok()?;
     let resident = said.lines().find_map(|line| line.strip_prefix("VmRSS:"))?;
     let kibibytes = resident
