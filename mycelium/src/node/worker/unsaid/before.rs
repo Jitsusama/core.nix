@@ -89,9 +89,9 @@ pub(super) struct Before {
 }
 
 impl Before {
-    /// The count of each still waited on.
-    pub(super) fn counts(&self) -> impl Iterator<Item = Counted> + '_ {
-        self.left.iter().map(|one| one.counted)
+    /// The count of each still waited on, by its hold's wake.
+    pub(super) fn counts(&self) -> impl Iterator<Item = (String, Counted)> + '_ {
+        (self.left.iter()).map(|one| (one.wake.clone(), one.counted))
     }
 }
 

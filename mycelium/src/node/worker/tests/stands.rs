@@ -49,6 +49,7 @@ mod stopped;
 mod told_why;
 mod unheld;
 mod unsaid;
+mod works;
 
 /// Waits until the node has taken the hang-up of the connection that
 /// held `session`: a watch of it is refused once no connection of
