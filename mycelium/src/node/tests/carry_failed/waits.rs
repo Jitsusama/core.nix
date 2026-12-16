@@ -24,3 +24,14 @@ pub(in crate::node::tests) async fn word_seen(
     .await
     .expect("the word is left");
 }
+
+/// Judges `skiff`'s sessions again by the case's own hand, once the
+/// judgement its node's wait began apart has ended ([`judged_out`]).
+/// That one runs on a thread of its own while the case goes on: where
+/// it read the store before the case told it a presence and set the
+/// sessions after the case's own judgement did, they stand short of
+/// that presence, and the wait starts the session it should leave.
+pub(in crate::node::tests) fn judged_after_the_waits_own(skiff: &Shared<Memory>) {
+    judged_out(skiff);
+    skiff.read_sessions();
+}
