@@ -330,7 +330,7 @@ onLinux {
         NODE_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.kinds;
         NODE_ACTS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.node.acts;
         TO_DO_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.to-do.kinds;
-        AGENTS_KINDS = builtins.toJSON (inRealm.jitsusama.local-sites.feeds.agents.kinds or { });
+        AGENTS_KINDS = builtins.toJSON inRealm.jitsusama.local-sites.feeds.agents.kinds;
         FLEET = "${fleet}";
         # What stands the page up, map_live.py, is beside the test, which
         # imports it by name and takes its fixtures from it as a plugin,

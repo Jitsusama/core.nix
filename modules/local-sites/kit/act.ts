@@ -24,10 +24,11 @@ interface Offered {
   readonly prove: string | null;
 }
 
-/** An act a page asks: its name, and the address of the session it is for. */
+/** An act a page asks: its name, the address of the session it is for, and a talk's words. */
 interface Asked {
   readonly act: string;
   readonly address: string;
+  readonly text?: string;
 }
 
 /** What became of an act: done, on which machine, or not, and why in the refuser's words. */
@@ -138,7 +139,7 @@ function act(
 ): void {
   const asks = [
     { id: HELLO, ask: "hello" },
-    { id: ACT, ask: "act", act: asked.act, address: asked.address },
+    { id: ACT, ask: "act", ...asked },
   ];
   once(feed, { asks, id: ACT }, (answer) => then(outcomeOf(answer)), reaching);
 }

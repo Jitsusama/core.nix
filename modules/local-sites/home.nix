@@ -533,7 +533,8 @@ in
       # on the acting name in a browser proven as his may ask it, and the
       # server keeps a line of each asked. A command in a fence reads
       # neither the word nor that browser's own copy of it, which the
-      # harness hides from one; no words can be said to a session yet.
+      # harness hides from one. A talk is his words, typed on the map's
+      # own line, which the server bounds and says as from him.
       node = {
         socket = "mycelium/${realm}.sock";
         acts = [
@@ -543,6 +544,7 @@ in
           "wake"
           "stop"
           "close"
+          "talk"
         ];
         kinds = {
           forage.fields = [
@@ -609,6 +611,19 @@ in
       to-do = {
         socket = "daemons/to-do.sock";
         kinds.look.fields = [ "look" ];
+      };
+      # His talks with each session of this machine, as the agents daemon
+      # keeps them (modules/agents/src/inboxes.rs): the map draws, on the
+      # cell he said it to, the newest thing he said and how it stands or
+      # what the session said back (modules/mycelium/site/talks.ts), each
+      # as text. Only a session's address and its talks are named, so no
+      # other record of the daemon's reaches a page; it names no act.
+      agents = {
+        socket = "daemons/agents.sock";
+        kinds.talks.fields = [
+          "address"
+          "talks"
+        ];
       };
     }
     // lib.optionalAttrs (roots != null) {

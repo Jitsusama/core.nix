@@ -14,13 +14,14 @@ import { type Act, actsOf } from "./acts.ts";
 import type { Document } from "./forage.ts";
 import { contextWords } from "./health.ts";
 import type { Look } from "./looks.ts";
+import type { Talk } from "./talks.ts";
 import { brief, cut, repoName } from "./names.ts";
 import { type Drawn, type Mark, type Pair, talkOf, type Web } from "./web.ts";
 import { age, dayClock } from "./when.ts";
 import { type Cell, NUMBER, plural, STANDING_WORD, turnedWords } from "./words.ts";
 
 /** What a row is of, which its mark draws. */
-type RowKind = "look" | "document" | "more" | "cell";
+type RowKind = "talk" | "look" | "document" | "more" | "cell";
 
 /** A row inside an opened cell: what it names, what it says of it, and where it leads. */
 interface Row {
@@ -370,6 +371,16 @@ function keptRows(documents: readonly Document[]): Row[] {
 }
 
 /**
+ * A row for the newest thing he said to the cell: his words, and how they
+ * stand or what the session said back. It leads nowhere.
+ */
+function talkRows(talk: Talk | undefined): Row[] {
+  return talk === undefined
+    ? []
+    : [{ kind: "talk", what: talk.words, says: talk.stands, quoted: true, href: null }];
+}
+
+/**
  * A row for each look the cell pointed him at that still waits: its title and
  * what it says happened, a session's words. It leads nowhere: his launcher
  * opens a look, never this page.
@@ -545,7 +556,11 @@ function openedOf(web: Web, id: string): Opened | undefined {
     since: tone === "" ? "" : sinceOf(cell, web.at),
     when: age(cell.usage?.last_turn ?? cell.since, web.at),
     purpose: forage?.purpose ?? "",
-    rows: [...lookRows(web.looks.get(id) ?? []), ...keptRows(forage?.documents ?? [])],
+    rows: [
+      ...talkRows(web.talks.get(id)),
+      ...lookRows(web.looks.get(id) ?? []),
+      ...keptRows(forage?.documents ?? []),
+    ],
     asides: [...talkAsides(web, id), ...placeAside(cell)],
     facts: factsOf(cell),
     ways: waysOf(cell),

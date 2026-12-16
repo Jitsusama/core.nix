@@ -1,6 +1,6 @@
 // What Joel can do to a session from the cell the map opens: the acts the
-// sites' server takes for one (modules/local-sites/src/act.rs), talk
-// aside, each with its word and its key, and which of them a cell is
+// sites' server takes for one (modules/local-sites/src/act.rs), each
+// with its word and its key, and which of them a cell is
 // offered by how it stands, among those the server lets this page ask.
 // Reckoned from the cell and that list alone, so it can be tried alone;
 // acting.ts asks the server which and the node for one, and rows.ts
@@ -8,7 +8,7 @@
 
 import type { Cell } from "./words.ts";
 
-/** What the sites' server takes for a session (modules/local-sites/src/act.rs), talk aside. */
+/** What the sites' server takes for a session (modules/local-sites/src/act.rs). */
 type ActName = keyof typeof ACT_WORDS;
 
 /**
@@ -32,6 +32,7 @@ interface Act {
  * reads these names too.
  */
 const ACT_WORDS = {
+  talk: "Talk",
   pause: "Pause",
   resume: "Resume",
   park: "Park",
@@ -42,6 +43,7 @@ const ACT_WORDS = {
 
 /** The key that asks each act: a paused cell's p resumes it, a parked one's z wakes it. */
 const ACT_KEYS: Readonly<Record<ActName, string>> = {
+  talk: "t",
   pause: "p",
   resume: "p",
   park: "z",
@@ -70,15 +72,17 @@ function allow(acts: Iterable<string>): void {
  * One out of reach is offered nothing, since no steer reaches it; one
  * parked can be woken or closed, and has no turn to pause or stop; any
  * other can be paused, or resumed where it is paused, parked, stopped
- * and closed.
+ * and closed. Each can be talked to first but one that asks him, which
+ * reads no talk while it asks: what it asks is answered, not talked over.
  */
 function actsOf(cell: Cell): Act[] {
   if (cell.out !== undefined) {
     return [];
   }
   const hold: ActName = cell.paused === true ? "resume" : "pause";
-  const names: readonly ActName[] =
+  const steers: readonly ActName[] =
     cell.standing === "dormant" ? ["wake", "close"] : [hold, "park", "stop", "close"];
+  const names: readonly ActName[] = cell.standing === "asks" ? steers : ["talk", ...steers];
   return names
     .filter((act) => may.has(act))
     .map((act) => ({
