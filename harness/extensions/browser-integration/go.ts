@@ -34,7 +34,7 @@ import {
 	CookieSetupNeeded,
 } from "../../lib/core/web/session.ts";
 import { renderDialogs } from "../../lib/core/web/telemetry/index.ts";
-import { lending } from "../../lib/internal/web/tokens.ts";
+import { browserLending } from "../../lib/internal/web/tokens.ts";
 import type { GoParams } from "./go-tool.ts";
 import { DEFAULT_SESSION, type SessionRegistry } from "./registry.ts";
 import { answer, refusal } from "./result.ts";
@@ -434,9 +434,9 @@ export async function runGo(
 			return answer(name, kind, `Opened browser '${name}'.`);
 		}
 		// The token of where the browser is sent, where the machine's
-		// config names one for it, asked for at each going; what went
-		// unsent is said under whatever the going answers with.
-		const lent = lending();
+		// config lends one to a browser there, asked for at each going;
+		// what became of it is said under whatever the going answers with.
+		const lent = browserLending();
 		const { status, failure } = await session.navigate(params.url, (url) =>
 			lent.tokenFor(url, signal),
 		);

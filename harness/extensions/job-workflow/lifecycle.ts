@@ -26,6 +26,7 @@ import type {
 } from "@earendil-works/pi-coding-agent";
 import { createReloadHold } from "../../lib/internal/reload/hold.ts";
 import { firstPromptPending } from "../../lib/internal/session/first-prompt.ts";
+import { startsAhead } from "../../lib/internal/session/restart-carries.ts";
 import {
 	announceJobHost,
 	JOBS_FINISHED,
@@ -222,6 +223,18 @@ function freshSession(
 				return runtime.ctx.isIdle() && !holdForReload();
 			} catch {
 				// A stale context after a reload: not a moment to send.
+				return false;
+			}
+		},
+		// A start again on a harness laid takes the moment of a result
+		// that would start a turn, where its follower answers that it
+		// does; this session's quit then writes the result in its log.
+		yields: () => {
+			try {
+				const id = sessionIdOf(runtime.ctx);
+				return id !== undefined && startsAhead(runtime.pi.events, id);
+			} catch {
+				// A stale runtime has nobody to ask, and its send says so.
 				return false;
 			}
 		},

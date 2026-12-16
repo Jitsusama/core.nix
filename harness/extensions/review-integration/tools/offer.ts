@@ -42,7 +42,9 @@ import type { Act } from "../../../lib/core/review/posting/asked-acts.ts";
 import { PR_SHAPE } from "../../../lib/core/sections/sanctioned.ts";
 import { usesDepth } from "../../../lib/core/sections/shape.ts";
 import { sessionCwd, sessionKeyOf } from "../../../lib/core/session/index.ts";
+import { askedSandbox } from "../../../lib/internal/fence/fence-stage.ts";
 import { GUARDS } from "../../../lib/internal/guardian/guards.ts";
+import { SANDBOX_NAMES } from "../../../lib/internal/sandbox/sandbox.ts";
 import { sayClosed } from "../../../lib/internal/session/landings.ts";
 import { everyTouchedPath } from "../changed-paths.ts";
 import { REVIEW_COMMANDS, reviewExec } from "../commands.ts";
@@ -582,7 +584,8 @@ export async function runOffer(
 			}
 			case "retarget-stack":
 				return retargetStack(ctx, bound, change, authoring);
-			case "merge":
+			case "merge": {
+				const sandbox = askedSandbox(process.env, SANDBOX_NAMES).name;
 				return merge(
 					ctx,
 					bound,
@@ -594,9 +597,11 @@ export async function runOffer(
 						...(await reviewSection()),
 						cwd: checkoutOf(ctx, change, params),
 						run: gateRunner(),
+						...(sandbox === undefined ? {} : { sandbox }),
 					},
 					awaitingAsk(pi),
 				);
+			}
 			case "reviewers": {
 				const waits = await heldForCouncil(
 					bound,

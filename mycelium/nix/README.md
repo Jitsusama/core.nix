@@ -20,6 +20,9 @@ How the repository is built and checked, read by `flake.nix`:
   count lower, and, of `tests/old-words.txt`, the words the crate is
   letting go by the file, which a case of `tests/sources` counts, the
   sum where it is above FOLDER's, with each line that rose or arrived,
+  and, of `tests/leaves-unjudged.txt`, the kinds of frame that bear a
+  session's words past no judge of what leaves a machine, each kind
+  FOLDER's list lacks,
   and, with no list, the comment lines of the Rust under `src`,
   `tests` and `benches` that name a day, counted in both trees: the
   sum where it is above FOLDER's, with each such line FOLDER's tree
