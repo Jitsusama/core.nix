@@ -255,14 +255,25 @@ fn same(kept: &Value, made: &Value) -> bool {
 /// sums meet, one reading making both. An entry laid in the file
 /// states its sum and its words apart, so it can carry a real line's
 /// sum over other words; an answer he gave to those is none to what
-/// the session says (the security desk, 2026-12-16).
+/// the session says (the security desk, 2026-12-16). A line that
+/// lists no choice shows alike whether its session says it takes his
+/// words or not (`chosen`): unheard it is served taking them either
+/// way, so words he gave it then are to the ask its session says.
 fn shows_alike(kept: &Value, made: &Value) -> bool {
     ["wants", "said", "whole", "asked", "withheld"]
         .iter()
         .all(|part| kept[*part] == made[*part])
-        && ["choices", "own"]
-            .iter()
-            .all(|part| kept["answers"][*part] == made["answers"][*part])
+        && chosen(kept) == chosen(made)
+}
+
+/// The choices a record lists and whether his own words are taken
+/// beside them, none where it lists no choice: a line that offers
+/// none, and one whose session says it takes his words alone
+/// (`own_words.rs`), which is the same line to what is kept here.
+fn chosen(record: &Value) -> Option<(&Value, &Value)> {
+    let answers = &record["answers"];
+    let listed = answers["choices"].as_array()?;
+    (!listed.is_empty()).then_some((&answers["choices"], &answers["own"]))
 }
 
 impl Stood {
@@ -925,10 +936,15 @@ impl Kept {
 /// (wants.rs's `want_id`). For a question or a line that says it is
 /// blocked, the two the harness says a reply's last line as; none for
 /// a gate, for one that offers answers, and for one of no time that
-/// can be read, which no want is named by.
+/// can be read, which no want is named by. A line whose session,
+/// heard, says it takes his words lists no choice either and is
+/// served the same (`chosen`), so his words to it unheard go as the
+/// talk they are and never as an answer beside that (Y2YBTS,
+/// 2026-12-16: "yours is for a heard session only and must not serve
+/// a second answer beside it").
 fn own_words(record: &Value) -> Option<Value> {
     let kind = record["wants"].as_str()?;
-    if !["question", "blocked"].contains(&kind) || !record["answers"].is_null() {
+    if !["question", "blocked"].contains(&kind) || chosen(record).is_some() {
         return None;
     }
     let since = record["since"]
@@ -2279,6 +2295,57 @@ mod tests {
             let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
             assert_eq!(gone[0]["answers"], Value::Null, "{why}");
         }
+    }
+
+    /// A line whose session says it takes his words is answered from
+    /// here while that session is heard (`own_words.rs`). Unheard, it is
+    /// this road's as any line that lists no choice: served taking his
+    /// words, which go as the talk they are once its session says it
+    /// again. And words he gave a line kept before its session said so
+    /// are handed on when it does, the ask showing him nothing else.
+    #[test]
+    fn a_line_whose_session_takes_his_words_is_kept_as_any_line_is() {
+        let taking = |kind: &str| {
+            let mut line = line_of(kind);
+            line["answers"] = json!({"want": format!("{kind}@{AT}"), "choices": [], "own": true});
+            line
+        };
+        let alone = json!({"ask": "talk", "address": "SKIFF", "text": "the blue key",
+            "at": crate::clock::text_of(NOON + 2)});
+        for kind in ["question", "blocked"] {
+            let mut kept = Kept::default();
+            let _ = served(&mut kept, &[taking(kind)], Heard::Unheard, NOON);
+            let gone = served(&mut kept, &[], Heard::Unheard, NOON + 1);
+            assert_eq!(
+                gone[0]["answers"],
+                taking(kind)["answers"],
+                "unheard, a {kind} that takes his words wasn't served taking them"
+            );
+            let words = json!({"want": format!("{kind}@{AT}"), "other": "the blue key"});
+            assert!(kept.answered("SKIFF", &words, NOON + 2), "{kind}: not kept");
+            let back = served(&mut kept, &[taking(kind)], Heard::Without, NOON + 1_000);
+            assert!(back.is_empty(), "a {kind} he answered was shown: {back:?}");
+            assert_eq!(
+                kept.to_give(NOON + 1_000)
+                    .iter()
+                    .map(|give| &give.ask)
+                    .collect::<Vec<_>>(),
+                vec![&alone],
+                "his words to a {kind} that takes them weren't handed as the talk they are"
+            );
+        }
+        let mut before = worded_unheard("question");
+        let back = served(
+            &mut before,
+            &[taking("question")],
+            Heard::Without,
+            NOON + 1_000,
+        );
+        assert_eq!(
+            (back.len(), before.to_give(NOON + 1_000).len()),
+            (0, 1),
+            "words to a line kept before its session took them weren't handed on: {back:?}"
+        );
     }
 
     /// His words to a line its session says again go as the talk they
