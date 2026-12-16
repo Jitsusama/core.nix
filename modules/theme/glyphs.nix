@@ -1861,13 +1861,17 @@ in
   };
   # The puppy's mailbag (Joel, 2026-12-15 19:39Z: "i also think he should have like a
   # mailbag and follow after the kitty when I move windows"): a canvas pack set down on
-  # the ledge facing as he does, its flap dipping to a cream clasp and two letters stood
-  # in its open mouth at its near end. It's bigger than a letter both ways (Joel,
-  # 2026-12-16 06:19Z: "the mailbag is smaller than the letters"; 19:24Z: "the bag on
-  # his back doesn't look great"): 22 pixels across at columns 5 to 26 of its square and
-  # 16 tall with its letters, its body 10 of them, so a letter's 18 by 11 stood behind it
-  # is hidden, and its lip is its near edge at column 5. It's canvas (the shades `c` and
-  # `k`) and not his coat's colour. The icon font's glyph for it is the bag.
+  # the ledge facing as he does, its flap dipping to a cream clasp, and sunk in its mouth
+  # the tops of two letters, one behind the other, each a letter's own 18 across with the
+  # start of its flap's lines, in a letter's own shades (`~`, `;`, `:`), so they're
+  # plainly the letters that lie on the ledge and none smaller (Joel, 2026-12-16 16:33Z:
+  # "he holds a letter smaller than the ones that are put down which looks like shit").
+  # It's bigger than a letter both ways (06:19Z: "the mailbag is smaller than the
+  # letters"; 19:24Z: "the bag on his back doesn't look great"): 22 pixels across at
+  # columns 5 to 26 of its square and 16 tall with its letters, its body 11 of them, so a
+  # letter's 18 by 11 stood behind it is hidden, and its lip is its near edge at column
+  # 5. It's canvas (the shades `%` and `&`) and not his coat's colour. The icon font's
+  # glyph for it is the bag.
   mailbag = {
     glyph = nerd "f0e10";
     console = "b";
@@ -1942,7 +1946,7 @@ in
   # Taking his pack up and setting it down, between the pack laid on the ledge and the
   # stride he stands in with it on (puppyPostingB). He stands over where it lies, his
   # column 10 on its near edge, all of him before it: in A his head is low and the pack
-  # lies as it's laid, its letters behind his neck; in B his head comes up and the pack,
+  # lies as it's laid, its letters' tops behind his neck; in B his head comes up and the pack,
   # shut, is 3 rows short of where he wears it, his legs before it. Setting it down is
   # B, then A.
   puppyShoulderingA = {
