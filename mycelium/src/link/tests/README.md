@@ -331,4 +331,6 @@ module:
   asker's does it and whom its asker tells, the quest a session's
   entries can be asked of until then, the person's road said first
   where a run says it is theirs, and the words this machine's node
-  reads, which gain none.
+  reads, which gain none. And an ask answered no because its asker
+  is a worker, counted in this machine's own folder by what was
+  asked, its answer as it was.

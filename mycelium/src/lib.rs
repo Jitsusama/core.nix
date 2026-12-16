@@ -52,6 +52,9 @@
 //! - [`mesh`]: the harness mesh's files read as records
 //! - [`state`]: what one node holds in memory
 //! - [`unanswered`]: the questions waiting and holds standing on the mesh
+//! - [`unlike`]: what a session on a worker machine is refused that one
+//!   on a machine made for the person is given, counted where it is
+//!   refused
 //! - [`words`]: the person's own words to sessions, and what became of
 //!   each
 //! - [`node`]: the node itself
@@ -170,6 +173,7 @@ pub mod swarm;
 pub mod take;
 pub mod timings;
 pub mod unanswered;
+pub mod unlike;
 pub mod update;
 pub mod viewed;
 pub(crate) mod wake;
