@@ -1013,7 +1013,11 @@ while it waits its turn leaves without running.
   It is named by its hypha's address, or by its session's own
   where it has no hypha: that one ends with its session, and
   reads as an asker that ended once the session's presence names
-  its end (`lib/mesh/own-flow.ts`).
+  its end (`lib/mesh/own-flow.ts`). A machine the person sits at
+  has no node to ask, so there the hypha names the cell its
+  sprout's seed says the session came from, as `split-from`
+  takes it: the word of whoever started pi, which no node
+  vouches for.
   A quest is theirs where it says `person`, or says
   nothing and no quest above it names an address. Where a
   session concludes its own quest of theirs with items of its

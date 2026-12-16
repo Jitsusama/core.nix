@@ -9,12 +9,16 @@
  * that hypha named nobody: on 16 December five cells on worker
  * machines each held a conclude for the person's word, on hyphae
  * they never asked for.
+ *
+ * A machine the person sits at has no node to ask, so there the hypha
+ * a sprout's start makes names the cell its seed says it came from.
  */
 
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { pendingWords } from "../../../../extensions/quest-workflow/lifecycle.ts";
 import { cellAskedAtBirth } from "../../../../extensions/quest-workflow/sessions/cell-asked-at-birth.ts";
 import { installHost } from "../../../../lib/core/session/index.ts";
 import { questAddress } from "../../../../lib/mesh/address.ts";
@@ -70,9 +74,19 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	seededWith(undefined);
 	rmSync(root, { recursive: true, force: true });
 	vi.unstubAllEnvs();
 });
+
+/** Hand this start the sprout's seed `seed`, as its launch hints hold one. */
+function seededWith(seed: object | undefined) {
+	const words = pendingWords({} as Parameters<typeof pendingWords>[0]);
+	words.hints =
+		seed === undefined
+			? {}
+			: { sprout: JSON.stringify({ v: 1, words: "tea", id: "S1", ...seed }) };
+}
 
 /** Name the stand-in node as this session's own. */
 const onAWorker = () =>
@@ -247,5 +261,55 @@ describe("a hypha made where the person may have asked for it", () => {
 		} finally {
 			leave();
 		}
+	});
+});
+
+describe("the hypha a sprout's start makes on a machine with no node to ask", () => {
+	/** A hypha made by a start whose log holds `lines`, on such a machine. */
+	const made = async (lines: readonly string[] = []) => {
+		const { state, act, row } = theirSession(root, lines, true);
+		const said = succeeded(await act({ action: "create", title: "Calm" }));
+		return { state, act, row, readme: (said.details as { path: string }).path };
+	};
+
+	it("names the cell its seed says it came from, and retires on the session's word", async () => {
+		seededWith({ from: "tern02" });
+
+		const { state, act, row, readme } = await made();
+
+		expect(askerIn(readme)).toBe("TERN02");
+		const retired = await act({
+			action: "retire",
+			id: state.questId ?? "",
+			reason: "no longer wanted",
+		});
+		expect(retired.ok, "it was held for the person's word").toBe(true);
+		expect(row(), "a row was raised for a cell's hypha").toBeUndefined();
+	});
+
+	it("names the person where a line of theirs stands in the session, whatever its seed says", async () => {
+		seededWith({ from: "TERN02" });
+
+		expect(askerIn((await made(["make it so"])).readme)).toBe("person");
+	});
+
+	it.each([
+		["names no cell, as a sprout the person started", {}],
+		["names what is no session's address", { from: "ABC" }],
+		["names the person as a cell", { from: "person" }],
+		["can't be read", { v: 9, from: "TERN02" }],
+	])("names no asker where its seed %s", async (_why, seed) => {
+		seededWith(seed);
+
+		expect(askerIn((await made()).readme)).toBeUndefined();
+	});
+
+	// A worker machine's node alone says who asked: no seed makes a
+	// start the person asked a cell's.
+	it("names no asker on a worker machine whose node says the person asked, whatever its seed says", async () => {
+		seededWith({ from: "TERN02" });
+		await node(() => [cellAsked("CELL42", { asked: PERSONS })]);
+
+		expect(askerIn(await session().makes("Calm"))).toBeUndefined();
 	});
 });

@@ -127,7 +127,10 @@ import { openOnQuest, questsListed } from "../../../lib/mesh/open-on-quest.ts";
 import { waitingFolder } from "../../../lib/mesh/waiting.ts";
 import { count } from "../../../lib/ui/count.ts";
 import { logOf } from "../lifecycle.ts";
-import { cellAskedAtBirth } from "../sessions/cell-asked-at-birth.ts";
+import {
+	cellAskedAtBirth,
+	cellSeededAtBirth,
+} from "../sessions/cell-asked-at-birth.ts";
 import type { QuestState } from "../state.ts";
 import { type QuestResult, type QuestToolParams, refuse } from "./shared.ts";
 
@@ -169,8 +172,9 @@ const SAID_TOGETHER = new Intl.ListFormat("en", { type: "conjunction" });
  * work; else the cell its node says asked the session's start, since
  * a hypha such a session makes with none loaded is that start's work
  * (../sessions/cell-asked-at-birth.ts), and never where the node may
- * say the person asked it. Nothing where none of them says, which is
- * read as the person's: unsure is theirs.
+ * say the person asked it; else, on a machine with no node to ask,
+ * the cell its sprout's seed says it came from. Nothing where none
+ * of them says, which is read as the person's: unsure is theirs.
  */
 export async function askerAtBirth(
 	session: ExtensionContext,
@@ -178,7 +182,7 @@ export async function askerAtBirth(
 ): Promise<Readonly<Record<string, string>>> {
 	if (personSpokeIn(logOf(session))) return { [ASKER]: FROM_PERSON };
 	if (loaded) return { [ASKER]: questAddress(loaded) };
-	const cell = await cellAskedAtBirth();
+	const cell = (await cellAskedAtBirth()) ?? cellSeededAtBirth(session);
 	return cell === undefined ? {} : { [ASKER]: cell };
 }
 
