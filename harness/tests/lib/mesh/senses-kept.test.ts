@@ -120,9 +120,18 @@ describe("the senses a log keeps", () => {
 
 		expect(sensesCarriedIn(entries, "home", GONE)).toEqual(unnamed);
 		expect(sensesCarriedIn(entries, "home", STOOD)).toEqual(unnamed);
-		expect(takesSensesUp({ ...unnamed, from: "unnamed" })).toBe(false);
-		expect(takesSensesUp({ ...unnamed, from: "gone" })).toBe(true);
-		expect(takesSensesUp({ ...unnamed, from: "carried" })).toBe(true);
+		expect(
+			takesSensesUp({ ...unnamed, from: "unnamed" }),
+			"an entry naming no session is not taken up",
+		).toBe(false);
+		expect(
+			takesSensesUp({ ...unnamed, from: "gone" }),
+			"an entry of a presence gone is taken up",
+		).toBe(true);
+		expect(
+			takesSensesUp({ ...unnamed, from: "carried" }),
+			"an entry carried from another machine is taken up",
+		).toBe(true);
 	});
 
 	// An older presence on the machine it lands on must not bring back a
