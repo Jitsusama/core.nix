@@ -12,13 +12,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { doneFileOf } from "../../../../lib/internal/carry/handover.ts";
 import type { ScratchLaid } from "../../../../lib/internal/carry/scratch-laid.ts";
-import {
-	arrivals,
-	fakeClock,
-	QUEST,
-	SESSION,
-	scratchOf,
-} from "./support/arriving.ts";
+import { arrivals, QUEST, SESSION, scratchOf } from "./support/arriving.ts";
 import { folder, removeAll } from "./support/machines.ts";
 import { archiveOf, type RawEntry, wrote } from "./support/scratch-archive.ts";
 
@@ -58,13 +52,10 @@ async function toldOf(
 	const said = { ...done, scratch: { ...done.scratch, ...scratch(landing) } };
 	writeFileSync(file, JSON.stringify(said));
 	const told: ScratchLaid[] = [];
-	const { whole } = await arriveAt(
-		folder(made, "arriving"),
-		from,
-		fakeClock(),
-		[],
-		{ scratchLaid: (laid) => told.push(laid) },
-	);
+	const home = folder(made, "arriving");
+	const { whole } = await arriveAt(home, from, undefined, [], {
+		scratchLaid: (laid) => told.push(laid),
+	});
 	return { whole, told, landing };
 }
 
