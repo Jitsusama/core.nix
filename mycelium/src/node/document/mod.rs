@@ -39,7 +39,9 @@
 //! Every term a document is sent on is judged here; the shapes of a
 //! token are in [`shapes`], the README's mark in [`front`], how a name
 //! is opened in [`folders`], who is answered in [`asks`], and a quest's
-//! attachments, listed and read by name, in [`attached`].
+//! attachments, listed and read by name, in [`attached`]. Whether a
+//! session's own words may leave this machine goes by its quest's
+//! mark too, and the realm its README names, in [`leaves`].
 
 use std::collections::VecDeque;
 use std::fs;
@@ -61,6 +63,7 @@ mod attached;
 pub(super) mod cells;
 mod folders;
 mod front;
+mod leaves;
 mod marked;
 mod open;
 mod pieces;

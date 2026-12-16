@@ -3532,13 +3532,19 @@ The lines are:
     where it said `starts_of` as it connected. The answer is waited
     on as a steer's is, thirty seconds, and never asked again by the
     link: whatever asked sees how it ended, and asks again.
-33. `{"Entries": {"ask", "asked", "asker"}}`: say the entries of a
-    session's log on the other end's machine, as an `"Entries"`
+33. `{"Entries": {"ask", "asked", "asker", "looser"}}`: say the
+    entries of a session's log on the other end's machine, as an
+    `"Entries"`
     request says them: `asked` is its `session`, `after` and
     `follow`, and a page's `last`, `before` and `lean`. `asker` is
     the id of the session that asks them, said only where the
     asking end's node handed it one, and left out where the person
-    asks or a node for itself. The other end
+    asks or a node for itself. `looser`, said `true` or left out,
+    is that node's word that it judged the session that asks to
+    run looser than strictly fenced: unfenced or in the agent
+    fence, by its own judging of the process at its sockets and
+    no word of the session's. It is said only with an `asker`.
+    The other end
     answers `{"Entered": {"ask", "entered"}}` a line for each
     `Entered` its node's reader says, how they ended last. It hands
     the ask to its own node's socket as `EntriesFor` (The Socket,
@@ -3550,7 +3556,15 @@ The lines are:
     hands on as `EntriesAs` (The Socket, below), which says the
     same three and the `asker`, and never as `EntriesFor`: read
     without its asker, a session's ask would be answered as the
-    person's own. Five kinds of ask are answered a
+    person's own. It hands `looser` on in the `EntriesAs` as it
+    came and judges nothing by it: its node weighs the word, and
+    reads a session said so a session it keeps on a quest of its
+    realm whose documents it sends, where the link's key proved
+    the asking machine (The Socket). Of an ask that
+    names no `asker` it hands on nothing of the word. An end from
+    before the word passes over the key, and its node reads the
+    session only what it started, as it did, so the word is sent
+    to any end that says `entries_as`. Five kinds of ask are answered a
     `Failed` in the answering end's own words with its node asked
     nothing, by the first of these that holds: an end weighed as a
     worker whose ask names no `asker`, `HERE says no session's

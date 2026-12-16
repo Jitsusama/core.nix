@@ -10,6 +10,7 @@ import type {
 	ExtensionContext,
 	ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
+import { isHyphaTool } from "../../../lib/core/quest/said.ts";
 import { hosted } from "../../../lib/core/session/host.ts";
 import { messageOf } from "../../../lib/internal/carry/message.ts";
 import { keepDoingSaid } from "../../../lib/internal/quest/sessions/doing.ts";
@@ -138,7 +139,7 @@ export function watchToolCalls(
 		);
 		// A quest action can change what a quest's work is weighted by, and
 		// which quests orchestrate, and what the desktop lists.
-		if (event.toolName === "quest") {
+		if (isHyphaTool(event.toolName)) {
 			keepQuestWeights(state.questsRoot);
 			const action = (event.input as { action?: unknown }).action;
 			await budgets.keep(ctx, { again: action === "budget" });

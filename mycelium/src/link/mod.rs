@@ -62,7 +62,7 @@ pub mod carried;
 mod declared_heard;
 pub mod dial;
 pub mod discovery;
-mod entries;
+pub(crate) mod entries;
 mod fared;
 mod filed;
 mod frames;
@@ -4217,7 +4217,7 @@ impl<S: Store> End<S> {
             Frame::Unrun { ask } => drop(self.runs.here.remove(&ask)),
             Frame::Feed { ask, feed } => self.fed_here(ask, feed),
             Frame::FeedTaken { ask } => self.runs.feed_taken(ask),
-            Frame::Entries { ask, asked, asker } => self.entries_here(ask, asked, asker),
+            asks @ Frame::Entries { .. } => self.entries_here(asks),
             Frame::Unentries { ask } => self.runs.entering.let_go(ask),
             Frame::Lend { ask, lend } => self.lend_here(ask, lend),
             Frame::Hypha {
