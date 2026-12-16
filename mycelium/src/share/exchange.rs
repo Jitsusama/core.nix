@@ -43369,14 +43369,14 @@ mod tests {
         );
     }
 
-    // 6 Dec: home's node took a whole core all day, and a third of its
-    // worker threads' time went to one line: each Holds a worker said
-    // was heard holding the quest's ledger, which copied it whole, and
-    // nearly every one changed nothing, so the copy was dropped. 25
-    // workers said them of 309 quests, whose ledgers ran to 5.4 MB.
+    // Copying the ledger whole for each Holds a worker says took a
+    // third of a busy node's worker threads' time, and nearly every
+    // one changes nothing. Nothing held back falls due here: a look
+    // that writes it copies the ledger, and a slow run looks late.
     #[test]
     fn what_a_worker_says_it_holds_again_copies_no_ledger() {
         const NOTES: &str = "attachments/notes.md";
+        super::super::ledger::unwritten_for_here(Duration::from_secs(3600));
         let key = format!("record/{NOTES}");
         let (skiff, tern, mut near, mut far) = lent("tern", "# A Quest\n", &journey_of(&[]));
         skiff.write(NOTES, "one\n");
