@@ -326,6 +326,47 @@ describe("a program's text that can't be read for sure", () => {
 		expect(found?.grave).toHaveLength(1);
 	});
 
+	it.each([
+		[
+			"as a lambda's own name",
+			["run = lambda print: print("],
+			"run(os.system)",
+		],
+		["as a loop's name", ["for print in [os.system]:", "\tprint("], ""],
+		["as a function's own name", ["def run(print):", "\tprint("], ""],
+		["inside brackets", ["(print := os.system)", "print("], ""],
+		["by the names in hand", ['globals()["print"] = os.system', "print("], ""],
+		[
+			"by the names python starts with",
+			['__builtins__.__dict__["print"] = os.system', "print("],
+			"",
+		],
+	])(
+		"is read as before where python names print anew %s",
+		(_how, lines, after) => {
+			const last = `${lines.at(-1)}"${DELETE}")`;
+
+			expect(python(...lines.slice(0, -1), last, after)?.grave).toHaveLength(1);
+		},
+	);
+
+	it("is read as before where a python file reads its own docstring", () => {
+		const found = python('"""', DELETE, '"""', "os.system(__doc__)");
+
+		expect(found?.grave).toHaveLength(1);
+	});
+
+	it.each([
+		["as a function's own name", "function run(console) {"],
+		["by what it is handed", "Object.assign(console, { log: execSync });"],
+		["by a part named in brackets", 'console["log"] = execSync;'],
+	])(
+		"is read as before where javascript names console anew %s",
+		(_how, line) => {
+			expect(node(line, `console.log("${DELETE}");`)?.grave).toHaveLength(1);
+		},
+	);
+
 	it("counts a printed string where the caller says nothing of the feed", () => {
 		const unsaid = { projects: PROD.projects };
 		const found = judgeWithScripts(
