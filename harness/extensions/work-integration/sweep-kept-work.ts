@@ -165,6 +165,9 @@ function tookLine(took: TookKept, days: number): string {
 	return `took the ${took.kind} ${took.name}${at}${held}: it was kept for a session that ended, ${took.days} days ago, which is past the ${days} days such work is kept, and no hypha it was kept for has a living session here`;
 }
 
+/** What a run that spent its minutes on kept work stood down at. */
+const SPENT = `the ${SWEEP_NUMBERS.keptWorkMinutes} minutes a run gives kept work`;
+
 /** A thing a first run found, as its line names it. */
 function listedOne(one: TookKept): string {
 	const at = one.commit === undefined ? "" : `, at ${one.commit}`;
@@ -205,7 +208,10 @@ function standsLine(said: KeptWorkSaid, lists: Lists | undefined): string {
 	if (said.left !== undefined) {
 		parts.push(`${said.left} wait for a run after this one`);
 	}
-	if (said.stoodDownFor !== undefined) {
+	if (said.stoodDownFor === SPENT) {
+		// An end and not a rest, so it says who takes what is left.
+		parts.push(`stood down at ${SPENT}`, "a run after this one takes the rest");
+	} else if (said.stoodDownFor !== undefined) {
 		parts.push(`stood down for ${said.stoodDownFor}`);
 	}
 	return parts.join("; ");
@@ -224,10 +230,9 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 	const lines: string[] = [];
 	const now = run.now ?? Date.now();
 	const began = performance.now();
-	const minutes = SWEEP_NUMBERS.keptWorkMinutes;
 	const late = () =>
-		performance.now() - began > minutes * 60_000
-			? `the ${minutes} minutes a run gives kept work`
+		performance.now() - began > SWEEP_NUMBERS.keptWorkMinutes * 60_000
+			? SPENT
 			: undefined;
 	try {
 		const fromLog = await notesFromLog(notes, join(state, "sweep.log"));
