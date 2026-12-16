@@ -600,6 +600,8 @@ mod tests {
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
 
     mod emptiest_first;
+    mod half;
+    mod runs;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
@@ -688,23 +690,24 @@ mod tests {
         let machines = [
             machine("osprey", 12, 0.125, 100, 3),
             machine("skiff", 0, 0.0, 40, 1),
-            // Half its cores busy, past the thirty its runs said.
-            machine("tern", 30, 0.5, 120, 5),
+            // A quarter of its cores busy, past the twelve runs said.
+            machine("tern", 12, 0.25, 120, 5),
+            machine("wren", 0, 0.0, 40, 4),
         ];
         assert_eq!(
             pack(&machines),
             json!({
-                "machines": 3, "weighed": ["osprey", "skiff", "tern"], "roomy": 3,
-                "overhead_cores": 96, "overhead_by": "largest",
-                "cores": 288, "cores_taken": 60.0,
-                "memory": 1152 * GIB, "memory_used": 260 * GIB,
+                "machines": 4, "weighed": ["osprey", "skiff", "tern", "wren"], "roomy": 4,
+                "overhead_cores": 192, "overhead_by": "two_largest",
+                "cores": 384, "cores_taken": 36.0,
+                "memory": 1536 * GIB, "memory_used": 300 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
                 },
-                "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
+                "emptiest_first": ["skiff", "osprey", "wren", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
             }),
-            "sixty cores taken and ninety-six kept free fit in the two that would be left"
+            "thirty-six taken fit in half of the one left once two of three are set aside"
         );
         let line = serde_json::to_value(read(&machines, &[], now())).expect("a reading");
         let kept: Reading = serde_json::from_value(line.clone()).expect("a line kept with it");
@@ -759,14 +762,15 @@ mod tests {
 
     #[test]
     fn they_stay_as_they_are_between_the_two() {
-        let two = [
+        let three = [
             machine("osprey", 12, 0.0, 40, 1),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 1),
         ];
         assert_eq!(
-            verdict(&two),
+            verdict(&three),
             json!("as_is"),
-            "the twelve taken and the ninety-six kept don't fit in the one left"
+            "twelve taken fit in half of the one not set aside, and in none of two"
         );
         // Idle cores, and memory in use that two of them couldn't hold
         // within what a machine with room uses.
@@ -810,7 +814,7 @@ mod tests {
             json!({
                 "machines": 5, "roomy": 4,
                 "weighed": ["kestrel", "osprey", "skiff", "tern", "wren"],
-                "overhead_cores": 96, "overhead_by": "largest",
+                "overhead_cores": 192, "overhead_by": "two_largest",
                 "unsaid": [
                     {"machine": "skiff", "lacks": ["busy_share"]},
                     {"machine": "tern", "lacks": ["runs_in_hand"]},
@@ -854,15 +858,15 @@ mod tests {
         let wanting = wanting_more("osprey");
         let staying = [
             machine("osprey", 30, 0.3125, 40, 1),
-            machine("skiff", 30, 0.3125, 40, 1),
+            machine("skiff", 0, 0.0, 40, 1),
+            machine("wren", 0, 0.0, 40, 1),
         ];
         assert_eq!(
             (verdict(&wanting), verdict(&staying)),
             (json!("one_more"), json!("as_is")),
-            "what each pair says alone"
+            "what each says alone"
         );
-        for pair in [wanting.to_vec(), staying.to_vec()] {
-            let mut machines = pair;
+        for mut machines in [wanting.to_vec(), staying.to_vec()] {
             machines.push(silent(machine("tern", 0, 0.0, 40, 0)));
             let said = pack(&machines);
             assert_eq!(
@@ -893,30 +897,42 @@ mod tests {
         );
     }
 
-    // The rest keep free the cores of the largest machine, and a
-    // silent one may be it: two that say and would fit on one beside
-    // a silent one their own size don't beside one twice it.
+    // The rest keep free the cores of the two largest machines, and
+    // a silent one may be among them: four that say and would fit on
+    // three beside a silent one their own size don't beside one
+    // twice it.
     #[test]
     fn a_silent_machine_larger_than_the_rest_has_its_cores_kept_free_among_them() {
-        let said = pack(&[
-            machine("osprey", 0, 0.0, 40, 3),
-            machine("skiff", 0, 0.0, 40, 1),
-            sized(silent(machine("kestrel", 0, 0.0, 40, 0)), 192, 40),
-        ]);
+        let beside = |cores| {
+            pack(&[
+                machine("osprey", 0, 0.0, 40, 3),
+                machine("skiff", 0, 0.0, 40, 1),
+                machine("tern", 24, 0.0, 40, 5),
+                machine("wren", 0, 0.0, 40, 4),
+                sized(silent(machine("kestrel", 0, 0.0, 40, 0)), cores, 40),
+            ])
+        };
+        let (like, twice) = (beside(96), beside(192));
         assert_eq!(
-            (&said["overhead_cores"], &said["verdict"], &said["cores"]),
-            (&json!(192), &Value::Null, &Value::Null),
-            "{said}"
+            (&like["overhead_cores"], &like["verdict"]),
+            (&json!(192), &json!("one_fewer")),
+            "{like}"
+        );
+        assert_eq!(
+            (&twice["overhead_cores"], &twice["verdict"], &twice["cores"]),
+            (&json!(288), &Value::Null, &Value::Null),
+            "{twice}"
         );
     }
 
-    /// Three machines, osprey and skiff idle and skiff holding the
-    /// fewest sessions, tern with runs in hand: all three fit on two,
-    /// and so do the first two on one.
-    fn idle_pair_and_tern() -> [Machine; 3] {
+    /// Four machines, osprey, skiff and wren idle and skiff holding
+    /// the fewest sessions, tern with runs in hand: all four fit on
+    /// three, and so do the idle three on two.
+    fn idle_three_and_tern() -> [Machine; 4] {
         [
             machine("osprey", 0, 0.0, 40, 3),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("wren", 0, 0.0, 40, 4),
             machine("tern", 30, 0.3125, 120, 5),
         ]
     }
@@ -926,16 +942,16 @@ mod tests {
     // from before that machine spoke count for none of the same.
     #[test]
     fn readings_from_before_a_silent_machine_spoke_count_for_none_of_the_same() {
-        let whole = idle_pair_and_tern();
-        let [osprey, skiff, tern] = idle_pair_and_tern();
-        let part = [osprey, skiff, silent(tern)];
+        let whole = idle_three_and_tern();
+        let [osprey, skiff, wren, tern] = idle_three_and_tern();
+        let part = [osprey, skiff, wren, silent(tern)];
         assert_eq!(pack(&whole)["emptiest"]["machine"], "skiff");
         let mut followed = Followed::seasoned();
         followed.held_after(HELD_FROM / 2, &part);
         assert_eq!(
             followed.held_after(HELD_FROM / 2, &whole),
             unheld(HELD_FROM / 2),
-            "eight readings name skiff, and only those of all three count as the same"
+            "eight readings name skiff, and only those of all four count as the same"
         );
     }
 
@@ -951,24 +967,25 @@ mod tests {
         let machines = [
             machine("osprey", 0, 0.0, 40, 3),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 5),
             silent(machine("kestrel", 0, 0.0, 40, 0)),
         ];
         assert_eq!(
             pack(&machines),
             json!({
-                "machines": 3, "roomy": 3,
-                "weighed": ["kestrel", "osprey", "skiff"],
-                "overhead_cores": 96, "overhead_by": "largest",
+                "machines": 4, "roomy": 4,
+                "weighed": ["kestrel", "osprey", "skiff", "tern"],
+                "overhead_cores": 192, "overhead_by": "two_largest",
                 "unsaid": [{"machine": "kestrel", "lacks": ["runs_in_hand"]}],
-                "cores": 192, "cores_taken": 0.0,
-                "memory": 2 * 384 * GIB, "memory_used": 80 * GIB,
+                "cores": 288, "cores_taken": 0.0,
+                "memory": 3 * 384 * GIB, "memory_used": 120 * GIB,
                 "emptiest": {
                     "machine": "skiff", "sessions": 1, "cores": 96, "cores_taken": 0.0,
                 },
-                "emptiest_first": ["skiff", "osprey"], "fewer": 1,
+                "emptiest_first": ["skiff", "osprey", "tern"], "fewer": 1,
                 "verdict": "one_fewer",
             }),
-            "the sums and the one to go are of the two that say; kestrel, which holds \
+            "the sums and the one to go are of the three that say; kestrel, which holds \
              the fewest, is named as silent and never as the one to go"
         );
     }
@@ -977,8 +994,8 @@ mod tests {
     // so one said of those that say is held as any other is.
     #[test]
     fn a_watch_holds_one_fewer_said_of_those_that_say() {
-        let [osprey, skiff, tern] = idle_pair_and_tern();
-        let part = [osprey, skiff, silent(tern)];
+        let [osprey, skiff, wren, tern] = idle_three_and_tern();
+        let part = [osprey, skiff, wren, silent(tern)];
         let mut followed = Followed::seasoned();
         assert_eq!(
             followed.held_after(HELD_FROM, &part),
@@ -987,19 +1004,20 @@ mod tests {
         );
     }
 
-    /// The idle pair beside tern silent: a part that fits on one
+    /// The idle three beside tern silent: a part that fits on one
     /// fewer, skiff the one to go.
-    fn idle_pair_beside_silent_tern() -> [Machine; 3] {
-        let [osprey, skiff, tern] = idle_pair_and_tern();
-        [osprey, skiff, silent(tern)]
+    fn idle_three_beside_silent_tern() -> [Machine; 4] {
+        let [osprey, skiff, wren, tern] = idle_three_and_tern();
+        [osprey, skiff, wren, silent(tern)]
     }
 
-    /// The pair that wants one more beside tern silent: a part short
-    /// of the overhead among themselves, of which no verdict is said.
-    fn short_pair_beside_silent_tern() -> [Machine; 3] {
+    /// The pair that wants one more, with idle wren, beside tern
+    /// silent: a part short of the overhead among themselves, of
+    /// which no verdict is said.
+    fn short_three_beside_silent_tern() -> [Machine; 4] {
         let [osprey, skiff] = wanting_more("skiff");
-        let [.., tern] = idle_pair_and_tern();
-        [osprey, skiff, silent(tern)]
+        let [.., wren, tern] = idle_three_and_tern();
+        [osprey, skiff, wren, silent(tern)]
     }
 
     // Our council 000155, 7 December 2026: a part short of the
@@ -1011,8 +1029,8 @@ mod tests {
     // watch spares one fewer on that as on one more.
     #[test]
     fn a_part_short_of_the_overhead_spares_one_fewer_as_a_said_one_more_does() {
-        let short = short_pair_beside_silent_tern();
-        let idle = idle_pair_beside_silent_tern();
+        let short = short_three_beside_silent_tern();
+        let idle = idle_three_beside_silent_tern();
         let mut followed = Followed::seasoned();
         followed.held_after(WINDOW - HELD_FROM, &short);
         assert_eq!(
@@ -1038,7 +1056,7 @@ mod tests {
     // fit on one fewer says nothing of it.
     #[test]
     fn only_a_part_without_the_overhead_among_themselves_is_said_short() {
-        let short = pack(&short_pair_beside_silent_tern());
+        let short = pack(&short_three_beside_silent_tern());
         assert_eq!(short["short"], json!(true), "a short part: {short}");
         let whole = pack(&wanting_more("skiff"));
         assert_eq!(
@@ -1047,8 +1065,9 @@ mod tests {
             "{whole}"
         );
         let between = pack(&[
-            machine("osprey", 40, 0.25, 100, 3),
-            machine("skiff", 40, 0.25, 100, 1),
+            machine("osprey", 20, 0.125, 100, 3),
+            machine("skiff", 20, 0.125, 100, 1),
+            machine("wren", 0, 0.0, 40, 4),
             silent(machine("tern", 0, 0.0, 40, 5)),
         ]);
         assert_eq!(
@@ -1057,10 +1076,10 @@ mod tests {
                 &between["short"],
                 &between["overhead_cores"]
             ),
-            (&Value::Null, &Value::Null, &json!(96)),
-            "112 cores are free of 96 wanted, and the two don't fit on one: {between}"
+            (&Value::Null, &Value::Null, &json!(192)),
+            "forty taken fit in half of the one not set aside, and in none of two: {between}"
         );
-        let fits = pack(&idle_pair_beside_silent_tern());
+        let fits = pack(&idle_three_beside_silent_tern());
         assert_eq!(
             (&fits["verdict"], &fits["short"]),
             (&json!("one_fewer"), &Value::Null),
@@ -1076,20 +1095,20 @@ mod tests {
     // and the same of them saying.
     #[test]
     fn a_silent_machine_made_or_let_go_has_one_fewer_earn_its_readings_again() {
-        let part = idle_pair_beside_silent_tern();
-        let [osprey, skiff, _] = idle_pair_and_tern();
-        let pair = [osprey, skiff];
-        assert_eq!(pack(&pair)["emptiest"]["machine"], "skiff");
+        let part = idle_three_beside_silent_tern();
+        let [osprey, skiff, wren, _] = idle_three_and_tern();
+        let alone = [osprey, skiff, wren];
+        assert_eq!(pack(&alone)["emptiest"]["machine"], "skiff");
         assert_eq!(pack(&part)["emptiest"]["machine"], "skiff");
         let mut followed = Followed::seasoned();
         followed.held_after(HELD_FROM / 2, &part);
         assert_eq!(
-            followed.held_after(HELD_FROM / 2, &pair),
+            followed.held_after(HELD_FROM / 2, &alone),
             unheld(HELD_FROM / 2),
-            "tern let go: only the readings of the two alone count as the same"
+            "tern let go: only the readings of the three alone count as the same"
         );
         let mut followed = Followed::seasoned();
-        followed.held_after(HELD_FROM / 2, &pair);
+        followed.held_after(HELD_FROM / 2, &alone);
         assert_eq!(
             followed.held_after(HELD_FROM / 2, &part),
             unheld(HELD_FROM / 2),
@@ -1106,8 +1125,8 @@ mod tests {
     #[test]
     fn nothing_is_said_of_a_part_beside_a_machine_unheard_this_minute() {
         let beside = |tern: Machine| {
-            let [osprey, skiff, _] = idle_pair_and_tern();
-            pack(&[osprey, skiff, tern])
+            let [osprey, skiff, wren, _] = idle_three_and_tern();
+            pack(&[osprey, skiff, wren, tern])
         };
         let lacks = |said: &Value, what: &str| {
             let lacks = said["unsaid"][0]["lacks"].as_array().expect("its lacks");
@@ -1119,7 +1138,7 @@ mod tests {
         assert!(lacks(&said, "fresh_facts"), "{said}");
         assert_eq!(
             (&said["verdict"], &said["cores"], &said["overhead_cores"]),
-            (&Value::Null, &Value::Null, &json!(96)),
+            (&Value::Null, &Value::Null, &json!(192)),
             "facts nine minutes old: {said}"
         );
         let mut roomless = machine("tern", 0, 0.0, 40, 5);
@@ -1128,7 +1147,7 @@ mod tests {
         assert!(lacks(&said, "room"), "{said}");
         assert_eq!(
             (&said["verdict"], &said["cores"], &said["overhead_cores"]),
-            (&Value::Null, &Value::Null, &json!(96)),
+            (&Value::Null, &Value::Null, &json!(192)),
             "no room said: {said}"
         );
     }
@@ -1201,80 +1220,6 @@ mod tests {
     // The council's round on the first reading: what follows pins what
     // it found untried or wrong.
     #[test]
-    fn the_verdict_turns_exactly_where_the_overhead_is_met() {
-        let two = |taken| {
-            [
-                machine("osprey", taken, 0.0, 40, 2),
-                machine("skiff", 1, 0.0, 40, 1),
-            ]
-        };
-        assert_eq!(
-            (verdict(&two(95)), verdict(&two(96))),
-            (json!("as_is"), json!("one_more")),
-            "ninety-six free of two machines is the overhead kept, and one fewer is not"
-        );
-        let three = |taken| {
-            [
-                machine("osprey", taken, 0.0, 40, 2),
-                machine("skiff", 0, 0.0, 40, 1),
-                machine("tern", 1, 0.0, 40, 2),
-            ]
-        };
-        assert_eq!(
-            (verdict(&three(95)), verdict(&three(96))),
-            (json!("one_fewer"), json!("as_is")),
-            "ninety-six taken and ninety-six kept fill the two left, and one more doesn't fit"
-        );
-        // The emptiest by sessions has the work: it still counts.
-        let its_own = [
-            machine("osprey", 1, 0.0, 40, 2),
-            machine("skiff", 96, 0.0, 40, 1),
-            machine("tern", 0, 0.0, 40, 2),
-        ];
-        assert_eq!(
-            (
-                verdict(&its_own),
-                pack(&its_own)["emptiest"]["machine"].clone()
-            ),
-            (json!("as_is"), json!("skiff")),
-            "the work of the one that would go moves to the rest, so it is counted"
-        );
-        assert_eq!(
-            verdict(&[machine("osprey", 0, 0.02, 40, 1)]),
-            json!("one_more"),
-            "one machine alone wants another once a whole core of it is busy, run or none"
-        );
-    }
-
-    #[test]
-    fn machines_of_unlike_size_keep_the_largest_of_those_left() {
-        let small = |name, taken| sized(machine(name, taken, 0.0, 0, 1), 8, 2);
-        let large = machine("osprey", 0, 0.0, 0, 0);
-        let fits = [large.clone(), small("skiff", 4), small("tern", 4)];
-        assert_eq!(
-            pack(&fits),
-            json!({
-                "machines": 3, "weighed": ["osprey", "skiff", "tern"], "roomy": 3,
-                "overhead_cores": 96, "overhead_by": "largest",
-                "cores": 112, "cores_taken": 8.0,
-                "memory": 400 * GIB, "memory_used": 4 * GIB,
-                "emptiest": {
-                    "machine": "osprey", "sessions": 0, "cores": 96, "cores_taken": 0.0,
-                },
-                "emptiest_first": ["osprey", "skiff", "tern"], "fewer": 1,
-                "verdict": "one_fewer",
-            }),
-            "the largest gone, eight taken and the eight the rest would keep fit in sixteen"
-        );
-        let tight = [large, small("skiff", 5), small("tern", 4)];
-        assert_eq!(
-            verdict(&tight),
-            json!("as_is"),
-            "nine taken and eight kept don't fit in sixteen"
-        );
-    }
-
-    #[test]
     fn no_machine_with_room_wants_one_more_whatever_fits() {
         let none = [
             pressed(machine("osprey", 0, 0.0, 40, 2)),
@@ -1296,9 +1241,9 @@ mod tests {
     #[test]
     fn the_only_machine_with_room_is_not_the_one_to_go() {
         let machines = [
-            pressed(machine("osprey", 20, 0.0, 40, 3)),
+            pressed(machine("osprey", 0, 0.0, 40, 3)),
             machine("skiff", 0, 0.0, 40, 0),
-            pressed(machine("tern", 20, 0.0, 40, 3)),
+            pressed(machine("tern", 0, 0.0, 40, 3)),
         ];
         assert_eq!(
             (
@@ -1307,7 +1252,7 @@ mod tests {
                 pack(&machines)["emptiest"]["machine"].clone()
             ),
             (json!("as_is"), json!(1), json!("skiff")),
-            "forty taken and ninety-six kept fit in the two left, and neither has room"
+            "nothing is taken, so the two left would carry it, and neither has space"
         );
         let mut roomier = machines.clone();
         roomier[0].room.as_mut().expect("a room").pressure.cpu = 0.0;
@@ -1345,7 +1290,7 @@ mod tests {
         ]);
         assert_eq!(
             (under["cores_taken"].clone(), under["verdict"].clone()),
-            (json!(180.0), json!("as_is")),
+            (json!(180.0), json!("one_more")),
             "fewer than none busy takes nothing back from what the others have taken"
         );
     }
@@ -1406,7 +1351,7 @@ mod tests {
         );
         assert_eq!(
             (&held["cores"], &held["cores_taken"]),
-            (&json!(192), &json!(60.0))
+            (&json!(192), &json!(0.0))
         );
         assert_eq!(held["emptiest"]["machine"], "osprey");
         assert_eq!(held["verdict"], "as_is");
@@ -1438,21 +1383,11 @@ mod tests {
         assert!(weighed.get("refusing").is_none(), "{weighed}");
     }
 
-    // Our council on what a room lacks (2026-12-07): a room that says
-    // a session there would lack a thing takes runs still. The pack
-    // weighs where the sessions of a machine to go would land, and
-    // none lands there, so it is named apart as any that refuses: its
-    // free cores are no room for them.
-    #[test]
-    fn a_worker_machine_that_lacks_a_thing_is_named_apart_though_runs_still_go_there() {
-        let [osprey, mut skiff, tern] = packing_without("skiff");
-        skiff.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
-        let held = pack(&[osprey, skiff, tern]);
-        assert_eq!(held["refusing"], json!(["skiff"]));
-        assert_eq!(
-            (&held["machines"], &held["weighed"], &held["verdict"]),
-            (&json!(2), &json!(["osprey", "tern"]), &json!("as_is")),
-        );
+    /// `machine` saying a session there would lack a thing, so one
+    /// that takes runs and no session.
+    fn lacking(mut machine: Machine) -> Machine {
+        machine.room.as_mut().expect("a room").lacks = Some(vec!["delta".to_owned()]);
+        machine
     }
 
     // Council 000126: with every machine that costs money refusing no
@@ -1604,9 +1539,10 @@ mod tests {
         // not without osprey, the largest.
         let uneven = || {
             [
-                sized(machine("osprey", 12, 0.0, 100, 3), 384, 100),
+                sized(machine("osprey", 0, 0.0, 100, 3), 384, 100),
                 sized(machine("skiff", 0, 0.0, 10, 1), 48, 10),
                 machine("tern", 30, 0.5, 120, 5),
+                machine("wren", 0, 0.0, 40, 4),
             ]
         };
         assert_eq!(
@@ -1624,14 +1560,15 @@ mod tests {
             (json!("tern"), json!("one_fewer")),
             "one machine alone unkept is the one named, though it holds the most"
         );
-        let two = [
+        let three = [
             machine("osprey", 0, 0.0, 100, 3),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 5),
         ];
         assert_eq!(
-            named(&keeping(two, &["skiff"])),
+            named(&keeping(three, &["skiff", "tern"])),
             (json!("osprey"), json!("one_fewer")),
-            "of two with one kept the other may go, the kept one carrying on alone"
+            "of three with two kept the other may go, the kept two carrying on"
         );
     }
 
@@ -1933,7 +1870,7 @@ mod tests {
             pack(&machines),
             json!({
                 "machines": 1, "weighed": ["osprey"], "roomy": 1,
-                "overhead_cores": 96, "overhead_by": "largest",
+                "overhead_cores": 96, "overhead_by": "two_largest",
                 "cores": 96, "cores_taken": 0.0,
                 "memory": 384 * GIB, "memory_used": 40 * GIB,
                 "emptiest": null,
@@ -2013,14 +1950,14 @@ mod tests {
         );
     }
 
-    /// Three machines whose work fits on two, `first` holding the
-    /// fewest sessions, so the one to go.
+    /// Three machines with no core taken, so two would stay spare,
+    /// `first` holding the fewest sessions, so the one to go.
     fn packing_without(first: &str) -> [Machine; 3] {
         let holds = |name: &str| if name == first { 1 } else { 3 };
         [
-            machine("osprey", 12, 0.125, 100, holds("osprey")),
+            machine("osprey", 0, 0.0, 100, holds("osprey")),
             machine("skiff", 0, 0.0, 40, holds("skiff")),
-            machine("tern", 30, 0.5, 120, 5),
+            machine("tern", 0, 0.0, 120, 5),
         ]
     }
 
@@ -2099,6 +2036,7 @@ mod tests {
         let as_is = [
             machine("osprey", 12, 0.0, 40, 1),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 1),
         ];
         let mut followed = Followed::seasoned();
         for seen in 1..HELD_FROM {
@@ -2184,7 +2122,7 @@ mod tests {
         let fewer = packing_without("skiff");
         let said = "pack: this minute the 3 machines that cost money and take work \
                     fit on one fewer, skiff going first with its 1 session; \
-                    60 of their 288 cores are taken, with 96 kept free, \
+                    0 of their 288 cores are taken, with 192 kept free, \
                     and 23% of their memory is in use";
         let mut followed = Followed::seasoned();
         assert_eq!(
@@ -2242,7 +2180,7 @@ mod tests {
         let fewer = packing_without("skiff");
         let said = "pack: this minute the 3 machines that cost money and take work \
                     fit on one fewer, skiff going first with its 1 session; \
-                    60 of their 288 cores are taken, with 96 kept free, \
+                    0 of their 288 cores are taken, with 192 kept free, \
                     and 23% of their memory is in use";
         let mut followed = Followed::seasoned();
         followed.minute += 30;
@@ -2303,6 +2241,7 @@ mod tests {
         let as_is = [
             machine("osprey", 12, 0.0, 40, 1),
             machine("skiff", 0, 0.0, 40, 1),
+            machine("tern", 0, 0.0, 40, 1),
         ];
         let mut young = Followed::default();
         for _ in 1..HELD_FROM {
@@ -2311,8 +2250,8 @@ mod tests {
         assert_eq!(
             drawn(&young.reading(&as_is)),
             format!(
-                "pack: this minute the 2 machines that cost money and take work \
-                 stay as they are; 12 of their 192 cores are taken, with 96 kept free, \
+                "pack: this minute the 3 machines that cost money and take work \
+                 stay as they are; 12 of their 288 cores are taken, with 192 kept free, \
                  and 10% of their memory is in use; held: {}",
                 counts(HELD_FROM)
             ),
