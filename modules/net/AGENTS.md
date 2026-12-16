@@ -457,9 +457,13 @@ net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
-network with `away` true, `last_on` when its source last saw it, its
-maker and model as its figures and a null `network`, since the network
-holds no entry for one away. `home devices NAME` of one away is refused
+network with `away` true, `last_on` when its source last saw it (an RFC
+3339 time, or null when it never said), its maker and model as its
+figures and a null `network`, since the network holds no entry for one
+away. `home::away` leaves out one a device on the network holds by its
+id, or by the hardware address its id names, in any case, as the home
+page does, and the later of one listed twice; another address the row
+was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
