@@ -12,6 +12,7 @@ import { recordOutsideWrites } from "../../../../extensions/quest-workflow/outsi
 import { createQuestState } from "../../../../extensions/quest-workflow/state.ts";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { defaultWorkspaceRoot } from "../../../../extensions/quest-workflow/workspace.ts";
+import { clearReviewProviders } from "../../../../lib/core/review/index.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import {
 	keepProposed,
@@ -21,6 +22,7 @@ import {
 	clearRefTypes,
 	registerBuiltinRefTypes,
 } from "../../../../lib/refs/index.ts";
+import { registerDraftProvider } from "../../../support/draft-provider.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
 import { createEnvGuard, fakeCtx, journeyOf, succeeded } from "../_helpers.ts";
 
@@ -78,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
 	rmSync(tmpRoot, { recursive: true, force: true });
 	clearRefTypes();
+	clearReviewProviders();
 	envGuard.leave();
 });
 
@@ -265,25 +268,74 @@ describe("conclude / retire scope", () => {
 		expect(journeyOf(dirname(a.path))).toContain(said);
 	});
 
-	for (const action of ["conclude", "retire"] as const) {
-		it(`names on ${action} the changes the quest proposed that still stand open`, async () => {
-			const state = buildState();
-			const a = await loadedQuest(state, `Left Open On ${action}`);
-			const left = `https://github.com/acme/widgets/pull/${action === "conclude" ? 41 : 42}`;
-			keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
+	it("names on conclude the changes the quest proposed that still stand open", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Left Open On conclude");
+		const left = "https://github.com/acme/widgets/pull/41";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
 
-			const result = await act(state, {
-				action,
-				id: a.id,
-				...(action === "retire" ? { reason: "superseded" } : {}),
-			});
+		const result = await act(state, { action: "conclude", id: a.id });
 
-			const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the quest: ${left}.`;
-			if (!result.ok) throw new Error(result.guidance);
-			expect(result.message).toContain(said);
-			expect(journeyOf(dirname(a.path))).toContain(said);
+		const said = `1 change it proposed stood open when last read or was never read, and nothing closes it with the quest: ${left}.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+	});
+
+	it("says on retire a change the quest proposed that no host here reads, and retires it", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Left Open On retire");
+		const left = "https://github.com/acme/widgets/pull/42";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [left]);
+
+		const result = await act(state, {
+			action: "retire",
+			id: a.id,
+			reason: "superseded",
 		});
-	}
+
+		const said = `Couldn't close 1: ${left} (no host here reads it). Close what is abandoned with review_offer close, which ends its branch too.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+		expect(state.questStatus).toBe("retired");
+	});
+
+	it("closes on retire a draft the quest proposed, and names it with what opens it again", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Draft Closed On retire");
+		const draft = "https://github.com/acme/widgets/pull/43";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [draft]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		const result = await act(state, {
+			action: "retire",
+			id: a.id,
+			reason: "superseded",
+		});
+
+		const said = `Closed 1 draft it proposed, since nothing takes an abandoned quest's draft up: ${draft}. review_offer reopen with its link opens one again.`;
+		if (!result.ok) throw new Error(result.guidance);
+		expect(closed.map((one) => one.url)).toEqual([draft]);
+		expect(result.message).toContain(said);
+		expect(journeyOf(dirname(a.path))).toContain(said);
+	});
+
+	it("closes no draft on conclude, and names it as left open", async () => {
+		const state = buildState();
+		const a = await loadedQuest(state, "Draft Left On conclude");
+		const draft = "https://github.com/acme/widgets/pull/44";
+		keepProposed(ownChangesBeside(stateDir("looks")), a.id, [draft]);
+		const closed = registerDraftProvider({ writer: "wren" });
+
+		const result = await act(state, { action: "conclude", id: a.id });
+
+		if (!result.ok) throw new Error(result.guidance);
+		expect(closed).toEqual([]);
+		expect(result.message).toContain(
+			`nothing closes it with the quest: ${draft}.`,
+		);
+	});
 
 	it("says nothing of open changes on concluding a quest that proposed none", async () => {
 		const state = buildState();
