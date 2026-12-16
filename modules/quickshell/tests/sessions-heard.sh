@@ -209,7 +209,7 @@ heard "no bell rung for an ask a start of its session's harness says again, said
 # the bell, which is asked beside the names.
 heard "no bell rung for two asks of another session he put off, each once" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
-heard "a bell not rung, the nineteen above and no other" 19 "sessions: rang no want bell for "
+heard "a bell not rung, the twenty-one above and no other" 21 "sessions: rang no want bell for "
 # What the shell asks the daemon by itself says which it is: an ask he
 # put off, asked again as the daemon's hour for it ends, or one under
 # another name that is shown to be that ask raised anew. Said alike,
@@ -258,9 +258,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the thirty-two bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 33 "sessions: as it rang "
-heard "no window having the keys as it rang" 30 "sessions: as it rang no window had the keys"
+# Under the thirty-three bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 34 "sessions: as it rang "
+heard "no window having the keys as it rang" 31 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \
