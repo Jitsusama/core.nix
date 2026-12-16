@@ -198,9 +198,10 @@ function isToolContext(ctx: object): ctx is ExtensionToolContext {
  * Such a command passes no `tool_call` guard, since no call of the
  * model's carries it: the fence and the ssh guard hold, as they are
  * laid by the bash that runs it, and what else refuses a command by
- * its words never sees it. So the timer's shape
- * (lib/internal/priority/only-timer.ts) is the only gate on what is
- * run this way, and widening that shape widens what runs unguarded.
+ * its words never sees it. So the shapes of a timed wait
+ * (lib/internal/priority/timed-wait.ts, only-timer.ts beside it) are
+ * the only gate on what is run this way, and widening one widens
+ * what runs unguarded.
  */
 function forNoCall(ctx: ExtensionContext): ExtensionToolContext {
 	const context = Object.defineProperties(

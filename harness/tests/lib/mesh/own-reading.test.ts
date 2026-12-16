@@ -1,7 +1,7 @@
 /**
  * A session's own reading as words and as its record's line: fixed
  * sentences under the harness's header that only counts, a date, kinds
- * and well-shaped addresses fill, held to 600 letters, and one line of
+ * and well-shaped addresses fill, held to 700 letters, and one line of
  * counts and kinds kept a file a day.
  */
 
@@ -98,7 +98,9 @@ const EVERY: readonly OwnReading[] = [
 			"UVWX1234",
 		],
 		waits: 99_999,
+		spent: { here: 99_999.99, said: 99_999.99 },
 	},
+	{ ...SAMPLE, spent: { here: 10.34, said: 2 } },
 ];
 
 describe("a session's own reading, as it is said", () => {
@@ -164,6 +166,44 @@ describe("a session's own reading, as it is said", () => {
 		expect(said({ reached: 0, mergedOnly: 0, unknown: 0 })).toBe(`${held} 0.`);
 	});
 
+	it("says under its landings what the quest spent in seven days, and how much of it other machines said", () => {
+		const said = (spent: OwnReading["spent"]) =>
+			ownReadingSaid({ ...SAMPLE, spent }).split("\n");
+
+		expect(said({ here: 10.34, said: 2 }).slice(2, 5)).toEqual([
+			"Landings this quest's record holds since the mission was stated: 3; reached: 1; not known as reached: 2.",
+			"Spent on this quest in seven days: $12.34 (of it $2.00 said from other machines).",
+			"Mission: stated 13 Dec by its cell; what ends it is a condition.",
+		]);
+		expect(said({ here: 0, said: 0 })[3]).toBe(
+			"Spent on this quest in seven days: $0.00 (of it $0.00 said from other machines).",
+		);
+		expect(said({ here: 1234.5, said: 0.004 })[3]).toBe(
+			"Spent on this quest in seven days: $1234.50 (of it $0.00 said from other machines).",
+		);
+	});
+
+	it("says no spend where the ledger said none, where an amount is no amount, and for a session on no quest", () => {
+		const spendIn = (reading: OwnReading) =>
+			ownReadingSaid(reading)
+				.split("\n")
+				.filter((line) => line.startsWith("Spent"));
+
+		expect(spendIn(SAMPLE), "none said").toEqual([]);
+		for (const spent of [
+			{ here: Number.NaN, said: 1 },
+			{ here: 1, said: Number.POSITIVE_INFINITY },
+			{ here: -1, said: 0 },
+			{ here: 1, said: -0.5 },
+		]) {
+			expect(spendIn({ ...SAMPLE, spent }), JSON.stringify(spent)).toEqual([]);
+		}
+		expect(
+			spendIn({ ...BARE, spent: { here: 3, said: 0 } }),
+			"no quest to have spent",
+		).toEqual([]);
+	});
+
 	it("counts landings from no time where no mission is stated", () => {
 		const { mission: _none, ...unstated } = SAMPLE;
 
@@ -217,11 +257,19 @@ describe("a session's own reading, as it is said", () => {
 		}
 	});
 
-	it("holds to 600 letters whatever it counts", () => {
-		expect(MOST_LETTERS).toBe(600);
+	it("holds to 700 letters whatever it counts", () => {
+		expect(MOST_LETTERS).toBe(700);
 		for (const reading of EVERY) {
 			expect(ownReadingSaid(reading).length).toBeLessThanOrEqual(MOST_LETTERS);
 		}
+	});
+
+	it("past its bound never cuts what the quest spent", () => {
+		const spent = { ...SAMPLE, spent: { here: 10.34, said: 2 } };
+
+		expect(ownReadingSaid(spent, 0).split("\n")[3]).toBe(
+			"Spent on this quest in seven days: $12.34 (of it $2.00 said from other machines).",
+		);
 	});
 
 	it("past its bound is cut from the bottom: the waits, then the askers' addresses, never the asker or the landings", () => {
@@ -294,7 +342,24 @@ describe("a reading's line in the record", () => {
 			merged_only: 2,
 			mission: "stated",
 			unanswered: 1,
+			spent_7d: null,
 		});
+	});
+
+	it("keeps what the quest spent in seven days as dollars to the cent, and nothing where none is known", () => {
+		const spent = (reading: OwnReading) => readingLine(reading, said).spent_7d;
+
+		expect(spent({ ...SAMPLE, spent: { here: 10.341, said: 2 } })).toBe(12.34);
+		expect(spent({ ...SAMPLE, spent: { here: 0, said: 0 } })).toBe(0);
+		expect(spent(SAMPLE), "none said").toBeNull();
+		expect(
+			spent({ ...SAMPLE, spent: { here: Number.NaN, said: 0 } }),
+			"no amount",
+		).toBeNull();
+		expect(
+			spent({ ...BARE, spent: { here: 3, said: 0 } }),
+			"no quest",
+		).toBeNull();
 	});
 
 	it.each([
@@ -366,6 +431,20 @@ describe("a reading's line in the record", () => {
 		expect(readingLineFrom({ ...line, words: "end it" })).toEqual(line);
 	});
 
+	it("reads back what was spent where the line kept an amount, and none from a line that kept none or something else", () => {
+		const line = readingLine(SAMPLE, said);
+		const { spent_7d: _none, ...older } = line;
+
+		expect(readingLineFrom({ ...line, spent_7d: 12.34 })?.spent_7d).toBe(12.34);
+		expect(readingLineFrom(older), "a line of before").toEqual(line);
+		for (const kept of ["12.34", -1, Number.NaN, {}]) {
+			expect(
+				readingLineFrom({ ...line, spent_7d: kept }),
+				JSON.stringify(kept),
+			).toEqual(line);
+		}
+	});
+
 	it("says a mission not stated as unstated, at an idle look as idle", () => {
 		const line = readingLine(BARE, { ...said, when: "idle" });
 
@@ -400,6 +479,13 @@ describe("a reading's line in the record", () => {
 		expect(
 			countsMoved(before, readingLine({ ...SAMPLE, waits: 4 }, later)),
 			"a wait, which the record has no key for",
+		).toBe(false);
+		expect(
+			countsMoved(
+				before,
+				readingLine({ ...SAMPLE, spent: { here: 9, said: 0 } }, later),
+			),
+			"what it spent, which moves with every turn",
 		).toBe(false);
 	});
 });

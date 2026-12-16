@@ -1137,7 +1137,10 @@ areas sharing one would hide one from a reader:
   by the sprout's id. Where its start went, then what its seed left
   out, then that a session of it is present, each line beginning
   with the first; a start refused, said as begun nowhere with the
-  refusal's words; a sprout no session of which was present in
+  refusal's words, and one that needs the cloud where no machine
+  takes it and none is made answered by one code, `no_machine`,
+  whichever way no provider had one, its words and that line kept;
+  a sprout no session of which was present in
   time, said with the words its asker was answered; and one that
   says a taint it tolerates, said with each key in quotes, a line's
   end in one escaped, before its start is asked, so the line stands
@@ -1154,7 +1157,7 @@ areas sharing one would hide one from a reader:
   or names a folder that isn't here, a home folder or a forge
   unknown here, so no word it named is said; and an agent's whose
   folders can't be read in the refusal's own words. The clause of
-  each of the ten codes is held word for word. And a sprout judged
+  each of the eleven codes is held word for word. And a sprout judged
   while what its machine declares isn't known, its file having
   given no answer: an agent's refused in words that name the
   machine, the person's begun where he asked and said by its id

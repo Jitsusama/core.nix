@@ -19,7 +19,8 @@ struct Fake {
     remotes: Vec<Option<Remote>>,
     opened: Vec<(Vec<PathBuf>, Plugins)>,
     slept: Vec<u64>,
-    /// The run's lock file, when the waits should say whether it's held.
+    /// The run's lock file, when the waits, and a chain's opening, should
+    /// say whether it's held.
     lock: Option<PathBuf>,
     held_while_waiting: Vec<bool>,
     /// How long each wait really takes, for a test something else moves
@@ -49,12 +50,20 @@ impl Backend for Fake {
         plugins: &Plugins,
     ) -> Result<Repository> {
         self.opened.push((identities.to_vec(), plugins.clone()));
+        self.look_at_the_lock();
         Err(Error::Refused("stop".to_owned()))
     }
 
     fn sleep(&mut self, wait: Duration) {
         self.slept.push(wait.as_secs());
         std::thread::sleep(self.naps);
+        self.look_at_the_lock();
+    }
+}
+
+impl Fake {
+    /// Keep whether the run's lock is held now, where a test named it.
+    fn look_at_the_lock(&mut self) {
         if let Some(lock) = &self.lock {
             let other = File::open(lock).unwrap();
             self.held_while_waiting
@@ -107,7 +116,12 @@ fn ran(words: Vec<String>, fake: &mut Fake) -> u8 {
 /// for, and the identity that exists.
 fn restored_with(options: &[&str]) -> (u8, Fake, PathBuf) {
     let scratch = Scratch::new().unwrap();
-    let root = scratch.path();
+    restored_in(scratch.path(), options)
+}
+
+/// The same in a folder the test keeps, whose lock the stand-in looks at
+/// as it opens the chain.
+fn restored_in(root: &Path, options: &[&str]) -> (u8, Fake, PathBuf) {
     let identity = write(&root.join("tpm.txt"), "AGE-PLUGIN-TPM-1X\n");
     let settings = settings_in(
         root,
@@ -118,7 +132,10 @@ fn restored_with(options: &[&str]) -> (u8, Fake, PathBuf) {
     );
     let mut line = words("restore", settings, &["--from", "laptop"]);
     line.extend(options.iter().map(|option| (*option).to_owned()));
-    let mut fake = Fake::default();
+    let mut fake = Fake {
+        lock: Some(root.join("b.git.lock")),
+        ..Fake::default()
+    };
     let code = ran(line, &mut fake);
     (code, fake, identity)
 }
@@ -182,7 +199,7 @@ fn test_an_option_given_again_takes_the_last_and_a_quest_given_again_adds_one() 
     );
 
     assert_eq!(
-        line(&backing_up),
+        line(&backing_up, Some(PathBuf::from("named.json"))),
         Ok(Line {
             config: PathBuf::from("last.json"),
             command: Command::BackUp {
@@ -193,7 +210,7 @@ fn test_an_option_given_again_takes_the_last_and_a_quest_given_again_adds_one() 
         })
     );
     assert_eq!(
-        line(&restoring).map(|line| line.command),
+        line(&restoring, None).map(|line| line.command),
         Ok(Command::Restore {
             source: "desk".to_owned(),
             quests: vec!["A".to_owned(), "B".to_owned()],
@@ -448,6 +465,55 @@ fn test_opens_with_the_identities_this_machine_holds() {
     // The stand-in refuses every chain, which a restore ends as refused.
     assert_eq!(code, Exit::Refused.code());
     assert_eq!(fake.opened, [(vec![identity], Plugins::none())]);
+    // It holds the lock a backup takes while it opens the chain, so it
+    // lands in no store a backup is reading.
+    assert_eq!(fake.held_while_waiting, [true]);
+}
+
+#[test]
+fn test_a_restore_finding_a_backup_running_waits_for_it_and_then_opens_the_chain() {
+    let scratch = Scratch::new().unwrap();
+    let held = File::create(scratch.join("b.git.lock")).unwrap();
+    held.lock().unwrap();
+    let asked = std::time::Instant::now();
+    let running = std::thread::spawn(move || {
+        std::thread::sleep(Duration::from_millis(300));
+        drop(held);
+    });
+
+    let (code, fake, _) = restored_in(scratch.path(), &[]);
+    let took = asked.elapsed();
+
+    running.join().unwrap();
+    assert_eq!(code, Exit::Refused.code());
+    assert_eq!(fake.held_while_waiting, [true]);
+    assert!(
+        took >= Duration::from_millis(300),
+        "it opened the chain {took:?} in, beside the backup that held the lock"
+    );
+}
+
+#[test]
+fn test_a_line_that_names_no_settings_takes_those_the_environment_names() {
+    let typed =
+        |after: &[&str]| -> Vec<String> { after.iter().map(|word| (*word).to_owned()).collect() };
+    let named = || Some(PathBuf::from("named.json"));
+
+    // The wrapper's, where the line names none; the line's own, where it
+    // names one; and a value left off the line's end is said as that.
+    assert_eq!(
+        line(&typed(&["back-up"]), named()).map(|line| line.config),
+        Ok(PathBuf::from("named.json"))
+    );
+    assert_eq!(
+        line(&typed(&["back-up", "--config", "own.json"]), named()).map(|line| line.config),
+        Ok(PathBuf::from("own.json"))
+    );
+    let short = line(&typed(&["restore", "--from"]), named()).unwrap_err();
+    assert!(
+        format!("{short:?}").contains("--from needs a value"),
+        "{short:?}"
+    );
 }
 
 #[test]

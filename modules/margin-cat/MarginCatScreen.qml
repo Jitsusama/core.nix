@@ -875,8 +875,13 @@ PanelWindow {
     }
     // Home with the workspace it left: it stands where it stood, and what
     // its halted play left there goes as a play cut short does.
+    // The ledge is told she's back (`doing.back`) before it's told the slide is over, since
+    // she reads as moving yet in that turn and her puppy would pack to follow her; it holds
+    // until her next move sets off.
+    property bool rodeBack: false
     function rodeHome(): void {
         rodeOff = 0;
+        rodeBack = true;
         ridesOff = false;
         playCut();
     }
@@ -1165,6 +1170,7 @@ PanelWindow {
             ? Stacked.ranBefore(moving, mover.elapsedTime * 1000, slideAt()) : null;
         if (rodeBefore === null)
             spaceLeft = left;
+        rodeBack = false;
         ridesOff = true;
         halt();
         // A close is owned only by the walks it set going.
@@ -2246,7 +2252,8 @@ PanelWindow {
             held: window.holding,
             landed: window.landedOn !== null,
             riding: window.carry !== null,
-            sliding: window.sliding
+            sliding: window.sliding,
+            back: window.rodeBack
         })
         carded: window.stilled
         visited: window.puppyAt !== null

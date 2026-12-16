@@ -89,6 +89,7 @@ import {
 	registerKeeper,
 	stampedPass,
 } from "./keeper.ts";
+import { answerQuestSpent } from "./quest-spent.ts";
 import {
 	formatBill,
 	formatElsewhere,
@@ -372,9 +373,35 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 	// whatever it says. Opened after the store, which makes the views.
 	const openReader = async (): Promise<LedgerReader> => {
 		await open();
-		reader ??= await openLedgerReader(ledgerPath);
-		return reader;
+		return readOnly();
 	};
+
+	// The one opening of that connection, shared, so two asks at once
+	// open one and none is left unclosed. It opens no store: the ledger
+	// is read as its last pass left it, or not at all where no pass of
+	// this shape has made it.
+	let readerOpening: Promise<LedgerReader> | null = null;
+	const readOnly = (): Promise<LedgerReader> => {
+		if (ending.signal.aborted) return Promise.reject(new Error(LEDGER_CLOSED));
+		readerOpening ??= openLedgerReader(
+			join(stateDir("observability"), "ledger.db"),
+		).then(
+			(opened) => {
+				reader = opened;
+				return opened;
+			},
+			(error: unknown) => {
+				readerOpening = null;
+				throw error;
+			},
+		);
+		return readerOpening;
+	};
+
+	// What a session's own reading asks at a landing (quest-spent.ts):
+	// answered from the read-only connection alone, so a landing opens
+	// no store and indexes nothing.
+	answerQuestSpent(pi.events, readOnly);
 
 	pi.on("message_end", async (event) => {
 		observeTurn(assistantCost(event.message));
@@ -454,6 +481,8 @@ export default function spendWorkflow(pi: ExtensionAPI) {
 		await settled(opening);
 		await settled(indexing);
 		await settled(keeping.underWay());
+		await settled(readerOpening);
+		readerOpening = null;
 		const closingReader = reader;
 		reader = null;
 		if (closingReader) {
