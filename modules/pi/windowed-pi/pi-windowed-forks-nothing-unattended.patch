@@ -1,0 +1,152 @@
+A pi begun by a session's id in another folder than the one the session was
+made in finds its record among another folder's and asks its terminal «Fork
+this session into current directory? [y/N]», reading the answer whoever is
+there. Where a launcher begins pi with nobody watching, as a hold's start made
+again is begun, nobody answers: on 16 December such a pi, begun again in its
+hold's folder by an older launcher, sat at that question for 32 minutes, deaf
+to its mesh, until a hand ended it, and a yes would have forked the session
+under a new id in its place.
+
+So where its launcher says nobody watches its terminal as it starts
+(PI_STARTS_UNATTENDED=1), pi asks neither of two things as it opens a session
+named to it. One found among another folder's records opens as the same
+session, under the same id, in the folder its record says it was made in,
+which pi works in as it does for a session named by its record's path, and one
+line on stderr says so. Where that folder doesn't stand as a folder pi can
+enter, pi ends with 65, the code a room's launcher ends the same case with,
+and one line that names the folder and ends on a way; so it does in place of
+what pi does for a session whose folder is gone, which at a terminal is a
+choice asked and off one a refusal of its own. It ends so before it loads an
+extension. It forks nothing in either case. A fork asked for by name (--fork)
+is one the start's own words ask, and is made as before.
+
+The word is of the one start: pi takes it out of its environment once read, so
+nothing pi starts inherits it. Without the word pi asks as it always did, and
+nothing else pi does at a start is changed: its picker (--resume) still waits
+for a key, and a short id still opens the first record whose id begins so.
+
+What a launcher that says the word still owes, since pi can't:
+
+- Its own guard. No pi begun before this patch reads the word, a holder keeps
+  the pi of the day it began, and a pi that doesn't read it asks as before.
+- A reader of the line or the code. pi says them to the terminal the word says
+  nobody watches, and to nothing else.
+- Its own refusals. pi takes the folder a record names as the one to work in;
+  a launcher that began elsewhere because it refuses that folder ends without
+  starting pi.
+
+Apply only to the pi a windowed session runs; a host opens its conversations
+through its own runtime and never by this road.
+
+--- a/packages/coding-agent/src/main.ts
++++ b/packages/coding-agent/src/main.ts
+@@ -5,6 +5,7 @@
+  * createAgentSession() options. The SDK does the heavy lifting.
+  */
+ 
++import { accessSync, constants, statSync } from "node:fs";
+ import { createInterface } from "node:readline";
+ import { type ImageContent, modelsAreEqual } from "@earendil-works/pi-ai";
+ import { setCapabilityOverrides } from "@earendil-works/pi-tui";
+@@ -343,6 +344,82 @@ async function promptConfirm(message: string): Promise<boolean> {
+ 	});
+ }
+ 
++/**
++ * Set to `1` by a launcher that begins pi where no person watches its terminal as it starts. Such a pi
++ * asks its terminal neither whether to fork a session found among another folder's records nor where to go
++ * on with one whose folder is gone, since nobody would answer, and forks none unasked. The word is of this
++ * start alone, so {@link main} takes it out of the environment once read: what this pi starts may have a
++ * person at it.
++ */
++const STARTS_UNATTENDED_ENV = "PI_STARTS_UNATTENDED";
++
++/**
++ * How an unattended start ends when its session's folder can't be begun in: the code a room's launcher
++ * ends the same case with, which a holder reads as an end and never as a park or a quit to begin again from.
++ */
++const UNATTENDED_EXIT = 65;
++
++function startsUnattended(): boolean {
++	return process.env[STARTS_UNATTENDED_ENV] === "1";
++}
++
++/** Why `folder` can't be begun in, as an error's code, or nothing where it stands as a folder that can be entered. */
++function folderMisses(folder: string): string | undefined {
++	try {
++		if (!statSync(folder).isDirectory()) return "ENOTDIR";
++		accessSync(folder, constants.X_OK);
++		return undefined;
++	} catch (error: unknown) {
++		const code = error instanceof Error && "code" in error ? error.code : undefined;
++		return typeof code === "string" ? code : "unread";
++	}
++}
++
++/** A folder's name as one line says it: a record may name any, and a control character would break the line. */
++function onOneLine(folder: string): string {
++	return Array.from(folder, (letter) => (letter < " " || letter === "\u007f" ? "?" : letter)).join("");
++}
++
++/** A session's id as a line names it: its first eight characters, which a holder tells its sessions apart by. */
++function shortId(sessionManager: SessionManager): string {
++	return sessionManager.getSessionId().slice(0, 8);
++}
++
++/**
++ * Ends an unattended start, with one line and {@link UNATTENDED_EXIT}, whose session was made in a folder
++ * that doesn't stand as one it can enter: attended, pi asks its terminal whether to go on where it was
++ * started or to fork, and nobody is there to say. Nothing where a person may be asked, the session keeps
++ * no record, or its folder stands.
++ */
++function endUnattendedWithoutItsFolder(sessionManager: SessionManager): void {
++	if (!startsUnattended() || !sessionManager.getSessionFile()) return;
++	const folder = sessionManager.getCwd();
++	const misses = folderMisses(folder);
++	if (misses === undefined) return;
++	// A folder that is gone is restored; one that stands and can't be entered, as behind a lock, is mended.
++	const way = misses === "ENOENT" || misses === "ENOTDIR" ? "Restore it" : "Mend it";
++	console.error(
++		`pi: can't enter ${onOneLine(folder)} (${misses}), where session ${shortId(sessionManager)} was made, and nobody is here to ask (${STARTS_UNATTENDED_ENV}=1): nothing forked. ${way}, then start again.`,
++	);
++	process.exit(UNATTENDED_EXIT);
++}
++
++/**
++ * Opens, for an unattended start, the session found among another folder's records as the same session
++ * in the folder it was made in, saying so in one line, or ends the start where that folder doesn't stand.
++ */
++function openWhereMade(path: string, startedIn: string, sessionDir: string | undefined): SessionManager {
++	const sessionManager = openSessionOrExit(path, sessionDir);
++	endUnattendedWithoutItsFolder(sessionManager);
++	const madeIn = sessionManager.getCwd();
++	if (madeIn !== startedIn) {
++		console.error(
++			`pi: session ${shortId(sessionManager)} was made in ${onOneLine(madeIn)}, not ${onOneLine(startedIn)}, and nobody is here to ask (${STARTS_UNATTENDED_ENV}=1): it begins there as the same session, forking nothing.`,
++		);
++	}
++	return sessionManager;
++}
++
+ function validateForkFlags(parsed: Args): void {
+ 	if (!parsed.fork) return;
+ 
+@@ -444,6 +521,8 @@ export async function createSessionManager(
+ 				return openSessionOrExit(resolved.path, sessionDir);
+ 
+ 			case "global": {
++				// A question here waits for good where nobody watches, and a yes would fork unasked.
++				if (startsUnattended()) return openWhereMade(resolved.path, cwd, sessionDir);
+ 				console.log(chalk.yellow(`Session found in different project: ${resolved.cwd}`));
+ 				const shouldFork = await promptConfirm("Fork this session into current directory?");
+ 				if (!shouldFork) {
+@@ -742,6 +821,9 @@ export async function main(args: string[], options?: MainOptions) {
+ 		(envSessionDir ? expandTildePath(envSessionDir) : undefined) ??
+ 		startupSettingsManager.getSessionDir();
+ 	let sessionManager = await createSessionManager(parsed, cwd, sessionDir, startupSettingsManager);
++	// Before the question below, which an unattended start has nobody to answer.
++	endUnattendedWithoutItsFolder(sessionManager);
++	delete process.env[STARTS_UNATTENDED_ENV];
+ 	const missingSessionCwdIssue = getMissingSessionCwdIssue(sessionManager, cwd);
+ 	if (missingSessionCwdIssue) {
+ 		if (appMode === "interactive") {
