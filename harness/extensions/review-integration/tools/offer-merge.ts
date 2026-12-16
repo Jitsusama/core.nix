@@ -49,6 +49,7 @@ import {
 import { noteQueued } from "../queued.ts";
 import { GLYPH } from "../render.ts";
 import { cautioned, confirmWrite } from "./offer-gates.ts";
+import { handOver } from "./offer-handed.ts";
 import type { OfferParams } from "./offer-request.ts";
 import {
 	type Answer,
@@ -553,6 +554,9 @@ export async function merge(
 	// nothing merges unless the person can be told what changed for
 	// them, and so nothing reaches their important without it either.
 	if (personUnsaid(params)) return refuse(MERGE_NEEDS_PERSON);
+	// Another merges it: the line is left for them, and no gate of a
+	// merge is run for a merge this doesn't make.
+	if (params.handed) return handOver(ctx, bound, change, authoring, params);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;

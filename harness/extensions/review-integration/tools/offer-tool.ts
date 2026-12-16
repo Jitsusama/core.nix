@@ -140,6 +140,12 @@ const OFFER_PARAMETERS = Type.Object({
 				"For merge: what undoes it, in one line, only where a revert of the merge is not the whole of it, as a migration to run back or a setting to put back. Left out, the merge works out the revert itself and keeps it with the landing.",
 		}),
 	),
+	handed: Type.Optional(
+		Type.Boolean({
+			description:
+				"For merge: true where another merges the change, as a merge queue's keeper does once its gate passes. Nothing is merged: person, noticeKind and undo are written under its description for whoever merges it and kept here, so the person is told with your line when it lands.",
+		}),
+	),
 	reviewers: Type.Optional(
 		Type.Array(Type.String(), {
 			description: "For reviewers: who to ask.",

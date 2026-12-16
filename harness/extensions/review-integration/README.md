@@ -992,6 +992,25 @@ reads or the host's own page, is heard by the read of what the
 quest proposed, and said landed as one that told the person
 nothing (the mesh workflow's `peer/own-landed.ts`).
 
+A change another merges, as a keeper's loop does the second a
+head's gate passes, never reaches its writer's merge, so its line
+would never be given. Its writer calls `review_offer merge` with
+`handed` (`tools/offer-handed.ts`): nothing merges and no merge
+gate runs, and it is refused without `person` as a merge is. The
+line, its kind and any words for the undoing are written as a
+quoted block under the description's TL;DR, in place of one an
+earlier handing left, and noted for the session as a queued
+change's are. A loop copies the block's lines into the merge commit
+and ends its message on `Merged-By-Loop: KEEPER for WRITER`
+(`lib/internal/session/handed-landing.ts`), so whichever machine
+finds the change merged says the landing with the writer's line
+(`lib/mesh/looks/untold.ts`). The line is taken from a merge commit
+only in a repository whose owner is the account signed in to its
+host, where only the person's sessions and their keeper's loop
+merge; elsewhere, and where the loop found no line, the landing is
+said untold with `byLoop`, counted apart from a session that merged
+and said nothing.
+
 Where the merge fails as its host is asked for it, a fault and not
 a refusal, the session is not left with a finished change and no
 way to land it, nor the person with a guard to type off. By then

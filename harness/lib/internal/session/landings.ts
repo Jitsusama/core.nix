@@ -77,6 +77,13 @@ export interface Landing {
 	 */
 	readonly byFault?: true;
 	/**
+	 * That an untold landing was merged by a keeper's loop, which found
+	 * no line of its writer's to copy (handed-landing.ts): the merge was
+	 * taken out of the writer's hands, so it is counted apart from a
+	 * session that had a merge in its hands and said nothing.
+	 */
+	readonly byLoop?: true;
+	/**
 	 * Where a person opens it, when it has a web page: the launcher
 	 * opens a change by it, since `ref` drops the change's owner.
 	 */
@@ -220,6 +227,7 @@ export function isLanding(data: unknown): data is Landing {
 		undo,
 		untold,
 		byFault,
+		byLoop,
 		url,
 		commit,
 		onto,
@@ -240,6 +248,7 @@ export function isLanding(data: unknown): data is Landing {
 		(undo === undefined || typeof undo === "string") &&
 		(untold === undefined || untold === true) &&
 		(byFault === undefined || byFault === true) &&
+		(byLoop === undefined || byLoop === true) &&
 		(url === undefined || typeof url === "string") &&
 		(commit === undefined ||
 			(typeof commit === "string" && COMMIT.test(commit))) &&
@@ -261,6 +270,7 @@ export interface LandingSaid {
 	undo?: string | undefined;
 	untold?: true;
 	byFault?: true;
+	byLoop?: true;
 	url?: string;
 	commit?: string;
 	onto?: string;
@@ -295,6 +305,7 @@ export function landingFrom(
 		...(undo ? { undo } : {}),
 		...(landed.untold ? { untold: true } : {}),
 		...(landed.untold && landed.byFault ? { byFault: true } : {}),
+		...(landed.untold && landed.byLoop ? { byLoop: true } : {}),
 		...(url ? { url } : {}),
 		...(commit ? { commit } : {}),
 		...(onto ? { onto } : {}),
