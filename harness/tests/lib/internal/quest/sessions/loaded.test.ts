@@ -167,6 +167,46 @@ describe("the sessions nobody closed", () => {
 		).toEqual(["/work/died", "/work/open", "/work/parked"]);
 	});
 
+	it("leave out a parked one's folder once its park is older than the time given for parks, or its quest is sealed", async () => {
+		// A parked record's folder kept its tree with no clock: on 16
+		// December a Mac held 44 trees for sessions parked up to a month.
+		const parkedAt = Date.parse("2026-10-27T02:51:46.913Z");
+		const at = (one: Record<string, unknown>, cwd: string) => ({ ...one, cwd });
+		const on = (one: Record<string, unknown>, quest: string) => ({
+			...one,
+			quest,
+		});
+		const dir = await registry({
+			open: at(on(record("open"), "SEALED"), "/work/open"),
+			parked: at(closed("parked", "parked"), "/work/parked"),
+			sealed: at(on(closed("sealed", "parked"), "SEALED"), "/work/sealed"),
+			live: at(on(closed("live", "parked"), "LIVE"), "/work/live"),
+			// A date nothing can count from is never past the time given.
+			undated: at(
+				{ ...closed("undated", "parked"), closedAt: "not a date" },
+				"/work/undated",
+			),
+		});
+		const passed: string[] = [];
+		const parks = (since: number) => ({
+			since,
+			sealed: (quest: string) => quest === "SEALED",
+			passed: (id: string, why: string) => passed.push(`${id} ${why}`),
+		});
+
+		expect(
+			(await foldersOfSessionsNobodyClosed(dir, 0, parks(parkedAt))).sort(),
+			"parked inside the time given",
+		).toEqual(["/work/live", "/work/open", "/work/parked", "/work/undated"]);
+		expect(passed, "what was left out, and why").toEqual(["sealed sealed"]);
+		passed.length = 0;
+		expect(
+			(await foldersOfSessionsNobodyClosed(dir, 0, parks(parkedAt + 1))).sort(),
+			"parked before the time given",
+		).toEqual(["/work/open", "/work/undated"]);
+		expect(passed.sort()).toEqual(["live aged", "parked aged", "sealed aged"]);
+	});
+
 	// One resumed by its log's file and gone on with in another folder
 	// is recorded in its log's folder, which Restore starts it in, and
 	// the tree it works in is at the other.

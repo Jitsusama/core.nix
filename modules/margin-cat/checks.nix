@@ -54,6 +54,7 @@ onLinux {
           ./MarginCatTiles.js
           ./MarginCatTrots.js
           ./MarginCatWays.js
+          ./MarginCatYarn.js
           ./tests/Cases.js
           ./tests/Ledge.js
           ./tests/Seated.js

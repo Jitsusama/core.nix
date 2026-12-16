@@ -10,7 +10,7 @@
 //! the person's node, and that node holds every session of the realm.
 
 use std::fs;
-use std::io;
+use std::io::{self, Read, Seek, SeekFrom};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,11 +21,20 @@ use std::time::{Duration, Instant};
 use serde_json::json;
 
 use crate::bounds::Measure;
+use crate::crossed::{self, Crossed};
 use crate::home::{self, Home, MACHINE, NOT_INHERITED, Node, SAMPLED_EVERY, TICKS_A_SECOND, mb};
 
 /// How long the person's node is waited on to hold every cell of the
 /// realm, each told to it over its worker's link.
 const HELD_WITHIN: Duration = Duration::from_secs(1800);
+
+/// How much of a node's log is kept, from its end, where what went
+/// last is said.
+const LOG_KEPT: u64 = 4 * 1024 * 1024;
+
+/// How many workers' logs are kept beside the person's: those whose
+/// links went first.
+const WORKERS_KEPT: usize = 3;
 
 /// The person's node, and a worker's node for each machine of cells.
 pub struct Spread {
@@ -98,6 +107,17 @@ impl Spread {
         self.person.pid()
     }
 
+    /// How many workers' machines the realm is spread over.
+    pub fn machines(&self) -> usize {
+        self.workers.len()
+    }
+
+    /// What every node says it has sent over its links, read now.
+    pub fn crossed(&self, mycelium: &Path) -> Crossed {
+        let workers: Vec<&Home> = self.workers.iter().map(|(home, _)| home).collect();
+        crossed::read(&self.home, &workers, mycelium)
+    }
+
     /// Each worker's socket for its sessions.
     pub fn sockets(&self) -> Vec<PathBuf> {
         self.workers
@@ -140,6 +160,38 @@ impl Spread {
         )))
     }
 
+    /// How many of the realm's `cells` a worker's machine holds a
+    /// presence of, its own sessions' and those its link told it of
+    /// other machines', the fewest of the first [`WORKERS_KEPT`]
+    /// workers read. A link tells a worker no more than
+    /// `stubs::MOST_FROM` of one machine's sessions and
+    /// `stubs::TOLD_MOST` in all, and a session a machine holds
+    /// nothing of is one its harness refuses to write to
+    /// (`src/link/stubs.rs`), so past those a cell reaches only part
+    /// of the realm. It has no bound: the code names none.
+    pub fn told(&self, cells: usize) -> Measure {
+        let read: Vec<usize> = (self.workers.iter().take(WORKERS_KEPT))
+            .filter_map(|(home, _)| {
+                // A worker whose folder can't be listed is left out
+                // of the fewest, and the note says how many were read.
+                let presences = fs::read_dir(home.mesh().join("presence")).ok()?;
+                Some(presences.filter_map(Result::ok).count())
+            })
+            .collect();
+        let fewest = read.iter().min().copied().unwrap_or(0);
+        Measure::said(
+            "workers",
+            "cells of the realm a worker holds a presence of, fewest read",
+            home::to_f64(fewest),
+            "",
+        )
+        .noted(format!(
+            "of {cells}; {} workers read: a link tells a worker 64 of one machine's \
+             sessions and 4096 in all, and a harness writes to none it holds nothing of",
+            read.len()
+        ))
+    }
+
     /// How many links the person's node says ended, and what its log
     /// said just before the first: a link that ends takes its
     /// machine's cells out of reach until another is dialled.
@@ -155,24 +207,63 @@ impl Spread {
             .noted(why.trim_start_matches(", ").to_owned())
     }
 
-    /// The count of links the person's node's log says ended, and the
-    /// line before the first, as a note.
+    /// The count of links the person's node's log says ended or
+    /// failed, and what it says of the first, as a note: a link that
+    /// failed says why itself, and one that ended is said why, where
+    /// it is at all, on the line before.
     fn links_ended(&self) -> (usize, String) {
         // A node that wrote no log said no link ended.
         let log = fs::read_to_string(self.home.log()).unwrap_or_default();
-        let ended = |line: &str| line.starts_with("the link over ") && line.ends_with(" ended");
         let lines: Vec<&str> = log.lines().collect();
-        let count = lines.iter().filter(|line| ended(line)).count();
-        let before = lines
+        let count = lines.iter().filter(|line| link_gone(line)).count();
+        let said = lines
             .iter()
-            .position(|line| ended(line))
-            .and_then(|first| first.checked_sub(1))
-            .and_then(|index| lines.get(index));
-        let why = before.map_or_else(String::new, |line| {
+            .position(|line| link_gone(line))
+            .and_then(|first| {
+                let line = lines.get(first)?;
+                if line.contains(" failed: ") {
+                    return Some(*line);
+                }
+                lines.get(first.checked_sub(1)?).copied()
+            });
+        let why = said.map_or_else(String::new, |line| {
             let said: String = line.chars().take(240).collect();
-            format!(", the first after its log said: {said}")
+            format!(", of the first its log said: {said}")
         });
         (count, why)
+    }
+
+    /// Whether the person's node's log says any link ended or failed.
+    pub fn any_ended(&self) -> bool {
+        self.links_ended().0 > 0
+    }
+
+    /// Keeps in `folder` the end of the person's node's log, and of
+    /// the log of each of the first few workers whose links it says
+    /// ended or failed: a run on a machine nobody reads afterwards
+    /// has its homes gone with it, and its table says only the one
+    /// line before the first link went.
+    pub fn logs_kept(&self, folder: &Path) -> io::Result<()> {
+        fs::create_dir_all(folder)?;
+        end_copied(&self.home.log(), &folder.join("person.log"))?;
+        // A node that wrote no log named no worker whose link went.
+        let log = fs::read_to_string(self.home.log()).unwrap_or_default();
+        let mut went: Vec<usize> = Vec::new();
+        for worker in log
+            .lines()
+            .filter(|line| link_gone(line))
+            .filter_map(worker_in)
+        {
+            if !went.contains(&worker) {
+                went.push(worker);
+            }
+        }
+        for worker in went.into_iter().take(WORKERS_KEPT) {
+            if let Some((home, _)) = self.workers.get(worker) {
+                end_copied(&home.log(), &folder.join(format!("tern-{worker:04}.log")))?;
+            }
+        }
+        Ok(())
     }
 
     /// Reads every worker's node, and every link's process beside the
@@ -199,6 +290,29 @@ impl Spread {
         }
         Ok(stopped)
     }
+}
+
+/// Whether `line` of a node's log says a link ended or failed.
+fn link_gone(line: &str) -> bool {
+    line.starts_with("the link over ") && (line.ends_with(" ended") || line.contains(" failed: "))
+}
+
+/// Which worker `line` names, by the number its machine is named
+/// with ([`Spread::started`]).
+fn worker_in(line: &str) -> Option<usize> {
+    let at = line.find("tern-")? + "tern-".len();
+    line.get(at..at + 4)?.parse().ok()
+}
+
+/// Writes to `to` the end of the log `from`, no more than
+/// [`LOG_KEPT`] of it.
+fn end_copied(from: &Path, to: &Path) -> io::Result<()> {
+    let mut log = fs::File::open(from)?;
+    let length = log.metadata()?.len();
+    log.seek(SeekFrom::Start(length.saturating_sub(LOG_KEPT)))?;
+    let mut end = Vec::new();
+    log.read_to_end(&mut end)?;
+    fs::write(to, end)
 }
 
 /// Declares the machine of the node in `home` a worker: one paid for,
