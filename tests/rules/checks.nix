@@ -484,6 +484,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
