@@ -36,8 +36,8 @@ pub(in crate::link) use told::{Woke, wakes_of};
 pub(in crate::link) const WAITING_MOST: usize = 64;
 
 /// How many bytes a bidding told holds at the most, written as JSON,
-/// where this end gives it to its node: one a node keeps holds under
-/// half of them, and a longer one is let go. So what waits on the
+/// where this end gives it to its node: one a node keeps holds 2,300
+/// of them at the most, and a longer one is let go. So what waits on the
 /// node is [`WAITING_MOST`] times this at the most.
 pub(in crate::link) const LONGEST: usize = 4096;
 

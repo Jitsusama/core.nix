@@ -97,7 +97,7 @@ impl<S: Store> Shared<S> {
         let now = jiff::Timestamp::now();
         let bid = bidding(&asked, &surface, now)?;
         let kept = self.biddings.bid_here(bid, now);
-        kept.map(Response::Bidding)
+        kept.map(|kept| Response::Bidding(Box::new(kept)))
             .map_err(|why| format!("{NONE_KEPT}: {why}"))
     }
 
@@ -147,10 +147,11 @@ impl<S: Store> Shared<S> {
 
 /// The bidding `asked` makes at `surface`, proved, and `now`, read as
 /// the type reads any, so nothing past a bound is kept and no word a
-/// reader couldn't spell again; or the refusal, naming the field and
-/// what is wrong with it.
+/// reader couldn't spell again, and the showing it names, where it
+/// names one, is kept only in a showing's shape; or the refusal,
+/// naming the field and what is wrong with it.
 fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, String> {
-    let said = serde_json::json!({
+    let mut said = serde_json::json!({
         "change": asked.change,
         "person": PERSON,
         "mode": asked.mode,
@@ -158,5 +159,8 @@ fn bidding(asked: &Bid, surface: &str, now: jiff::Timestamp) -> Result<Bidding, 
         "surface": surface,
         "at": now,
     });
+    if let Some(showing) = &asked.showing {
+        said["showing"] = showing.as_str().into();
+    }
     serde_json::from_value(said).map_err(|error| format!("{NONE_KEPT}: {error}"))
 }

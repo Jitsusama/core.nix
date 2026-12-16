@@ -26,6 +26,7 @@ fn bid(change: &str, mode: Mode, at: Timestamp) -> Bidding {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        showing: None,
     }
 }
 

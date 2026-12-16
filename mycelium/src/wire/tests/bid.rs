@@ -29,6 +29,7 @@ fn a_bid_is_read_as_its_surface_asks_it_and_written_back_the_same() {
         mode: Mode::Post,
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
+        showing: None,
     };
     assert_eq!(read, Request::Bid(bid), "the ask read as another");
     let written = serde_json::to_value(&read).expect("the ask writes");
@@ -115,9 +116,10 @@ fn the_bidding_kept_is_answered_as_the_bid_with_its_person_and_its_instant() {
         "at": "2026-12-14T15:00:00Z",
     }});
     let read: Response = serde_json::from_value(said.clone()).expect("the answer reads");
-    let Response::Bidding(Bidding { person, at, .. }) = &read else {
+    let Response::Bidding(kept) = &read else {
         panic!("the answer read as another: {read:?}");
     };
+    let Bidding { person, at, .. } = &**kept;
     assert_eq!(person, "person");
     assert_eq!(at.to_string(), "2026-12-14T15:00:00Z");
     let written = serde_json::to_value(&read).expect("the answer writes");

@@ -54,7 +54,7 @@ fn held(skiff: &Shared<Memory>, change: &str) -> Option<Bidding> {
 /// The bidding `answer` says was kept.
 fn kept(answer: Reply) -> Bidding {
     match answer {
-        Ok(Response::Bidding(kept)) => kept,
+        Ok(Response::Bidding(kept)) => *kept,
         other => panic!("wanted the bidding as kept: {other:?}"),
     }
 }
@@ -353,6 +353,7 @@ fn told(mode: Mode, at: jiff::Timestamp) -> Bidding {
         by: "press".to_owned(),
         surface: "launcher".to_owned(),
         at,
+        showing: None,
     }
 }
 

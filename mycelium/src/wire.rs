@@ -2228,7 +2228,7 @@ pub enum Response {
     },
     /// The bidding the node keeps of a [`Request::Bid`], its person and
     /// its instant with it.
-    Bidding(crate::record::bidding::Bidding),
+    Bidding(Box<crate::record::bidding::Bidding>),
     /// The arrangement the node keeps of a [`Request::Arrange`], its
     /// person and its instant with it; boxed, as the widest answer.
     Arrangement(Box<crate::record::arrangement::Arrangement>),
