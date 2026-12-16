@@ -40,7 +40,7 @@ export const NO_PERSON = "no person here: decide from what you have or end";
 
 /** What a refused `what` says: that nobody is reached, and what to do. */
 export function noPersonSaid(what: string): string {
-	return `Not ${what}: ${NO_PERSON}. This session's node says it was started with no person, so nothing it asks, shows, keeps waiting or rings reaches one. What it can't decide alone, tell your orchestrator, as a finding.`;
+	return `Not ${what}: ${NO_PERSON}. This session's node says it was started with no person, so nothing it asks, shows, keeps waiting or rings reaches one. What it can't decide alone, send as a finding to the cell that asked for this work, or with none to need (mesh_send to: need, about: what it is about).`;
 }
 
 /**
@@ -50,7 +50,7 @@ export function noPersonSaid(what: string): string {
  * round, and who to tell.
  */
 export function noPersonGate(title: string): string {
-	return `Not done: ${title} waits on a person's yes, and there is no person here: this session's node says it was started with no person. It is refused and kept for no return, and no other way of doing it is this session's to take. Tell your orchestrator, as a finding, what was left undone, then carry on with what needs no yes, or end.`;
+	return `Not done: ${title} waits on a person's yes, and there is no person here: this session's node says it was started with no person. It is refused and kept for no return, and no other way of doing it is this session's to take. Send what was left undone as a finding to the cell that asked for this work, or with none to need (mesh_send to: need, about: what it is about), then carry on with what needs no yes, or end.`;
 }
 
 /**

@@ -8,14 +8,15 @@
  * cell on its way a turn. A need nothing within reach works on is not
  * sent at all, and passed to nobody in its place: it is kept as lost, so
  * the measure counts it, and the sender is told to name the peers it is
- * for or, not knowing who, to ask whoever is above it who owns it, by a
- * question rather than by handing the need up. The refusal names that
- * cell only where one is above: `orchestrator` under a mark, the head
- * of its quest by address, or a hub from use by address, the one it
- * keeps while the node is quiet included; with nothing above, or none
- * found, mesh_groups, which names what each peer works on. It never
- * says the need went to no orchestrator, since asking who owns it is
- * still the next step.
+ * for or, not knowing who, to find the owner in mesh_groups, which
+ * names what each peer works on, and ask it by address. Until 16
+ * December the refusal named a cell above the asker to ask instead,
+ * wherever one was: `orchestrator` under a mark, the head of its quest,
+ * or a hub from use. That sent every need nobody held to the same few
+ * cells, and the person found the hub and its spokes still standing.
+ * So it names none, wherever the asker sits, and looks for none: the
+ * find for a hub asked the node for a second listing on every lost
+ * need.
  *
  * A need finds who works on something and grants nothing, since a cell
  * is found by what it says it works on, its title, repository and
@@ -37,7 +38,6 @@ import {
 	wordsOf,
 } from "../../../lib/mesh/need-route.ts";
 import { stoppedBy } from "../../../lib/mesh/stop.ts";
-import { findAbove, orKept } from "./above.ts";
 import { type Answer, answer, type Local, peers } from "./local.ts";
 import type { SendDetails, SendParams } from "./send.ts";
 
@@ -55,95 +55,12 @@ export const NEED_GRANTS_NOTHING =
 
 /**
  * What a lost need's refusal says to do when the asker can't name who it
- * is for, which is why it asked a need, and a mark names its
- * orchestrator: the cell above it knows who owns what, and is asked by
- * a question, never handed the need.
- */
-export const ASK_WHO_OWNS_IT =
-	"Not knowing who, ask the cell above this peer who owns it: a question to orchestrator.";
-
-/**
- * What a lost need's refusal says to do, not knowing who, when the find
- * settled that nothing is above the asker for `orchestrator` to reach.
+ * is for, which is why it asked a need: the census names what each peer
+ * works on, so the owner is found there and asked itself. The same
+ * wherever the asker sits, and never a cell above it.
  */
 export const FIND_WHO_OWNS_IT =
-	"Not knowing who, nothing above this peer can be asked, so find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
-
-/**
- * What a lost need's refusal says to do, not knowing who, when no find
- * could settle whether anything is above the asker and it keeps no hub:
- * a quiet node says nothing of what is above, so the refusal says only
- * that none could be found.
- */
-export const FIND_WHILE_QUIET =
-	"Not knowing who, nothing above this peer could be found while the node is quiet, so find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
-
-/**
- * What a lost need's refusal says to do, not knowing who, when the node
- * answered but the mesh doesn't list this peer yet, as while its first
- * publish waits: nothing above can be found for a peer not listed, and
- * the node isn't why.
- */
-export const FIND_WHILE_UNLISTED =
-	"Not knowing who, nothing above this peer could be found while the mesh doesn't list it yet, so find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
-
-/**
- * What a lost need's refusal says to do, not knowing who, when the node
- * answered the need but the find for what is above couldn't settle for
- * another reason, or failed, and this peer keeps no hub: the node was
- * heard, so it isn't blamed, and the refusal says only that none could
- * be found. A find reads the census, the presences and the node's ties,
- * so a failure names none of them as why.
- */
-export const FIND_NONE_FOUND =
-	"Not knowing who, nothing above this peer could be found just now, so find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
-
-/**
- * Whom a lost need's refusal says to ask who owns it, by where this peer
- * sits, so it never points at a route known to reach nobody and never
- * says nothing is above while `orchestrator` would still reach a hub:
- * the mark's orchestrator, the head of its quest, a hub from use, or the
- * hub this peer keeps when the node can't say (`orKept`, as a send reads
- * it), and otherwise mesh_groups. A fresh hub is looked for only when
- * the node answered the need, since finding one asks the same node;
- * otherwise the kept hub alone is read, judged against `gone`, the
- * sessions the need's own census found no longer on the mesh. The fresh
- * find reads the census and the node's ties again, as a send's does,
- * so a lost refusal under no mark costs a second listing of each.
- */
-async function whomToAsk(
-	at: Local,
-	nodeAnswered: boolean,
-	gone: readonly string[],
-): Promise<string> {
-	if (at.peer.orchestratedBy !== undefined) return ASK_WHO_OWNS_IT;
-	const head = at.peer.questHeads;
-	if (head !== undefined && at.peer.orchestrates === undefined) {
-		return `Not knowing who, ask ${head}, the head of this peer's quest, who owns it: a question to ${head}.`;
-	}
-	if (at.peer.orchestrates !== undefined) return FIND_WHO_OWNS_IT;
-	const hub = (address: string) =>
-		`Not knowing who, ask ${address}, the cell above this peer, who owns it: a question to ${address}.`;
-	if (!nodeAnswered) {
-		const kept = at.keptHub?.(gone);
-		return kept === undefined ? FIND_WHILE_QUIET : hub(kept);
-	}
-	try {
-		const fresh = await findAbove(at);
-		// As a send does, a settled find tells the kept hub the node is back,
-		// so a keeping backed off from a node that was down asks again.
-		if (fresh.settled) at.nodeAnswered?.();
-		const found = orKept(fresh, at.keptHub);
-		if ("address" in found.above) return hub(found.above.address);
-		if (found.settled) return FIND_WHO_OWNS_IT;
-		return found.unasked === true ? FIND_WHILE_UNLISTED : FIND_NONE_FOUND;
-	} catch {
-		// No hub could be found, so nothing above can be named to ask; a
-		// throw from any of what the find reads says nothing settled, so the
-		// refusal says none was found, not why, nor that the node was quiet.
-		return FIND_NONE_FOUND;
-	}
-}
+	"Not knowing who, find the owner in mesh_groups, which names what each peer works on and its own quest, and ask it by address.";
 
 /** What `to` says once a need in it is read, or why it may not be sent. */
 export type NeedRead =
@@ -190,7 +107,6 @@ export async function needRead(
 		),
 	);
 	const live = new Set(standing.present.flatMap((one) => one.addresses));
-	const gone = standing.gone.map((one) => one.session);
 	const found = await at.need(
 		{ need: needId(asker, now), asker, words, at: now, fromText, selves },
 		(address) => live.has(address),
@@ -198,7 +114,7 @@ export async function needRead(
 	);
 	if (found === undefined) {
 		return refused(
-			`no node answered to say which cell works on it, and a need is passed to nobody in its place. Name the peers it is for by address. ${await whomToAsk(at, false, gone)}`,
+			`no node answered to say which cell works on it, and a need is passed to nobody in its place. Name the peers it is for by address. ${FIND_WHO_OWNS_IT}`,
 		);
 	}
 	const about = saidAs(found.words, written).join(" ");
@@ -206,7 +122,7 @@ export async function needRead(
 		const retry = fromText
 			? "no word of its text is one any cell works on, so it is counted as lost and passed to nobody in its place. Say what it is about in about, or name the peers it is for by address."
 			: "no word of its about is one any cell works on, so it is counted as lost and passed to nobody in its place. Say it in other words of the work, or name the peers it is for by address.";
-		return refused(`${retry} ${await whomToAsk(at, true, gone)}`);
+		return refused(`${retry} ${FIND_WHO_OWNS_IT}`);
 	}
 	const ended = endedText(found);
 	// On 24 November a need about "dates delivery" went by delivery alone,
@@ -242,7 +158,7 @@ export async function needRead(
 		);
 	if (found.fit === null && found.fellShort !== undefined) {
 		return refused(
-			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${await whomToAsk(at, true, gone)}`,
+			`${ownerText(found, found.fellShort, about)}${unasked("owned")} It is counted as lost and passed to nobody in its place. Name ${found.fellShort} or another peer it is for by address if it will do. ${FIND_WHO_OWNS_IT}`,
 		);
 	}
 	if (found.fit === null) {
@@ -252,7 +168,7 @@ export async function needRead(
 				? "Name another peer it is for by address."
 				: "Name the peers it is for by address.";
 		return refused(
-			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${await whomToAsk(at, true, gone)}`,
+			`no live cell within three ties that hears this peer works on ${about}.${unasked("lost")}${ended}${stoppedText(found)} It is counted as lost and passed to nobody in its place.${found.door === "worker" ? LOOKED_AT_A_DOOR : ""} ${instead} ${FIND_WHO_OWNS_IT}`,
 		);
 	}
 	if (found.fit === asker) {

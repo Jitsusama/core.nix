@@ -120,11 +120,14 @@ const TOLD_FROM_A_ROOM =
  * `need`, and work shared with a peer is settled between the two. Said
  * nowhere, models took the one address the note did name, the
  * orchestrator's, as where every question went, and work fell into a
- * hub and its spokes. Where an orchestrator or hub is above, it is
- * asked only who owns a question neither route found an owner for,
- * since a need nothing within reach works on is refused, and a
- * question left unsent shows nowhere; with nobody above, the person is
- * asked in the reply. The owner is the peer whose quest holds the work,
+ * hub and its spokes. From 23 November a session with an orchestrator
+ * or a hub above it was still told to ask that cell who owns a
+ * question neither route found an owner for, and on 16 December the
+ * person found the hub and spoke still there: one steward heard six
+ * such questions in eleven hours. So no session is told to ask a cell
+ * above it. One with a steward or anything above finds the owner in
+ * mesh_groups and asks it by address; one with neither asks the person
+ * in the reply. The owner is the peer whose quest holds the work,
  * since a yes from whoever a model happened to address would let any
  * cell that says it owns something grant it; mesh_groups names each
  * peer's own quest on its line, apart from groups it merely joined, so
@@ -135,17 +138,16 @@ const TOLD_FROM_A_ROOM =
  * carries questions up but passes on no yes.
  *
  * `above` is who `orchestrator` reaches: the mark's orchestrator, or
- * the hub from use of a quest with no mark (tools/above.ts). The hub is
- * named by what it is rather than its address, since the one kept can
- * be minutes old and the send finds it afresh: an address here could
- * name a cell the send no longer reaches. A send the node leaves
- * unfinished still reaches the hub this session keeps (tools/send.ts).
+ * the hub from use of a quest with no mark (tools/above.ts). The note
+ * names neither as someone to ask: it reads `above` only for whether
+ * a `Needs you:` line lists the session, and for the mark that still
+ * passes on the person's yes.
  * `person` is the person's path when a steward sets it. Below a live
  * steward, whoever orders the work, the steward passes on the person's
  * yes as the mark's orchestrator does, since it too is set in a
  * quest's own field rather than grown by talk. Who owns a work
- * question is asked of whoever is above, or found in mesh_groups,
- * never of the steward. On the steward's own quest the path ends in
+ * question is found in mesh_groups, never asked of the steward or of
+ * a cell above. On the steward's own quest the path ends in
  * the reply, so neither its orchestrator nor another steward passes
  * on a yes.
  *
@@ -178,18 +180,10 @@ export function advisory(
 			: onARoom
 				? TOLD_FROM_A_ROOM
 				: TOLD_HERE;
-	const asked =
-		above === undefined
-			? undefined
-			: above.by === "use"
-				? "your hub from use (mesh_send to: orchestrator)"
-				: above.address;
 	const work =
-		asked !== undefined
-			? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask ${asked} who owns it.`
-			: steward
-				? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, find the owner in mesh_groups and ask it by address.`
-				: `Ask the person in your reply about work that is theirs. A question about other work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask the person in your reply who owns it.`;
+		above !== undefined || steward || self
+			? `A question about work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, find the owner in mesh_groups and ask it by address.`
+			: `Ask the person in your reply about work that is theirs. A question about other work goes to its owner by address, or to ${NEED_CALL}; only when neither finds an owner, ask the person in your reply who owns it.`;
 	const passer = steward
 		? person.steward
 		: !self && above?.by === "mark"
@@ -255,7 +249,7 @@ export const ASKS: Readonly<Record<Intent, string>> = {
 	// question does, an fyi or finding to an idle one doesn't (PUR3W9
 	// [670de779] saw the claim under an answer that started one).
 	fyi: "An fyi: context only. No reply and no action.",
-	pivot: `A pivot: your orchestrator changes what you are doing. Put down what it names and take up what it says. Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you. Only when you can't take it up, ask your orchestrator with mesh_send (to: orchestrator, intent: question, re set to its id), saying why and what you need. Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to ${NEED_CALL}.`,
+	pivot: `A pivot: your orchestrator changes what you are doing. Put down what it names and take up what it says. Send no answer: on its machine your orchestrator sees that you have it, and on another it reads you as unknown, which asks nothing of you. Only when you can't take it up, ask its sender by address with mesh_send (intent: question, re set to its id), saying why and what you need. Anything waiting on the person you tell them yourself, as your standing note on mesh messages says. Anything stuck goes to the owner of what it waits on, by address, or to ${NEED_CALL}.`,
 };
 
 /**
