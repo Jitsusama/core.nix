@@ -1248,17 +1248,18 @@ other side where that has room, and the puppy never comes or goes by that
 line. On a top too short for the puppy, the letter somebody waits on stays
 on the pile, where he sees it. It lies where she sits, and
 the puppy takes it after her when she leaves for another window (below).
-Where the ground itself goes from under her, as niri slides the workspace
-or scrolls her window off, in fullscreen, the overview or a shared screen,
-all of it is gone at once with her, and the puppy keeps count of what it
-had laid, to lay it out again at her next seat.
+As niri slides her workspace off, by a key or under his fingers, the row is
+held as it lay and rides off with it, gone once the slide is done. Where
+her window is scrolled off, in fullscreen, the overview or a shared screen,
+all of it is gone at once with her; the puppy keeps count of what it had
+laid, to lay it out again at her next seat.
 On an empty workspace she sits on the screen's floor, and it all lies
 beside her there, the puppy coming from the screen's own edge, since what
 needs him needs him with nothing open.
 The margin says both as soon as they're true, whether he's typing or not,
 which is the margin's design (docs/design.md) and held by the margin's
 own cases (modules/quickshell/tests/marks.qml); the ledge waits on her
-seat, as the cases below hold, never on his typing.
+seat, never on his typing.
 `the-margins-things-stand-level` reads the ledge and its scripts, and
 those alone, for a name that hears his keys: what `MarginCatScreen.qml`
 hands the ledge (her seat, what she's doing, the visit) is not read,
@@ -1310,6 +1311,8 @@ the letters lie for among them (docs/design.md, The Next Letter).
 - Held by `margin-cat-letters.qml`: "with no edge to stand on it's gone with her"
 - Held by `margin-cat-rounds.qml`: "the ground itself gone from under it, all of it is gone
   at once; he keeps count"
+- Held by `margin-cat-letters.qml`: "the ground sliding under it, the row is held as it lay"
+- Held by `margin-cat-letters.qml`: "a move's slide done, it's gone at once"
 - Held by `margin-cat-letters.qml`: "on the screen's floor, with no window open, it lies
   beside her there"
 - Held by `margin-cat-letters.qml`: "her report says the letters his to see, where they lie,
@@ -1318,8 +1321,7 @@ the letters lie for among them (docs/design.md, The Next Letter).
   Quickshell: that what the margin says reaches `settle()` as one want, that the pile is
   drawn above the windows' edge only and no further than her top goes, that under the
   launcher's card it stands at once with no frame drawn, that her way is read from where
-  she's been, and that the pile is laid while keys come. The Qt cases hold only what the
-  scripts choose.
+  she's been, and that the pile is laid while keys come.
 - Owed since 2026-12-14: on nested niri, letters and the puppy read from her report beside
   a seated cat, packed as she walks to another window and laid beside her new seat, and
   gone with her in fullscreen and the overview.
@@ -1486,7 +1488,8 @@ it, and her yarn lying where it comes to lie fades.
   (`Mail.DRAWN`); it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
-  seen to jump (`MarginCatLedge.qml`'s `settle()`), which needs Quickshell.
+  seen to jump (`settle()`), and that a slide's end clears the row in its own turn
+  (`slides()`), which needs Quickshell.
 - Owed since 2026-12-15: a letter that comes behind the lock is brought in there with
   the whole round, drawn for nobody; it should be laid at once, as under the launcher's
   card.

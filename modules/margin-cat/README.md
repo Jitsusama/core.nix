@@ -222,8 +222,16 @@ went at once. They ride off now with the workspace she left, drawn as
 far off as niri's slide has carried it (`MarginCatStacked.js`'s
 `leftBy()`; the screen's `rodeOff`), and are dropped once the slide has
 them out of sight. The ledge is told the ground under it slides
-(`doing.sliding`, true through a held swipe too) and is to hold its row
-as it lay for that long.
+(`doing.sliding`, true through a held swipe too) and holds its row as it
+lay for that long (`MarginCatLetters.js`'s `rides()`; the ledge's
+`slides()`): it settles nothing, the puppy's clock is stopped on the
+drawing it was on, and its idles wait. In the turn the slide ends the
+row is settled again, not a turn later, when it would be drawn once
+where it lay with nothing sliding it. Where she moved to another
+workspace as it slid she's read as moving yet (`slid()`), so the row is
+gone and the puppy's following begins from her next seat, even where
+that seat is where her last was; a swipe let go back where it began is
+no move, and the puppy goes on from the drawing it was held on.
 
 Known wrong, and owed: a second change of workspace before the first
 slide is done drops what was riding off where it is; under the
