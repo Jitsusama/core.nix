@@ -419,6 +419,22 @@ in
       ]
     )
   )
+  # The record of open work, asking each realm's node which cells are
+  # there. The fields it reads of each line are held by no check: where
+  # the nodes list sessions and name no quest on any, it writes nothing.
+  (holds ../open-quests/open-work-record.py
+    [ "[node, \"--realm\", realm, \"cells\", \"--all\", \"--output\", \"json\"]" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--all"
+        "--output"
+        "json"
+      ]
+    )
+  )
   # The gatherer of made machines' necromass: the machines and the
   # sessions the node lists, and a run of `sh` on a machine it made, in
   # a folder every machine has, saying what it tolerates where that

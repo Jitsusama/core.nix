@@ -41,9 +41,11 @@
 # open quest that leaves lines open with no live cell on it, what quests
 # that ended lately left that nobody has spoken for, and each quest
 # still marked open that leaves nothing and has nobody on it. On an
-# account whose machine runs a node, a third timer writes it here each
-# hour, twenty past, from the list and what each realm's node says of
-# its cells (open-work-record.py says how), as `open-work.txt` in the
+# account whose machine runs a node, the list's pass starts a second
+# unit once it has written, which writes the record here from the list
+# and what each realm's node says of its cells (open-work-record.py
+# says how), and a timer starts it again at forty past, since who is
+# live moves within the hour. It is `open-work.txt` in the
 # same folder, with its figures beside it as `open-work-counts.json`:
 # a reading of the machine's own state, which no session has to keep.
 # What whoever answers for a quest said of it, which no file of the
@@ -52,8 +54,10 @@
 # program in one for an agent's; the program itself reads every file
 # through no link, under a bound and against the index, and writes the
 # two files it lays and nothing else. A pass that can't read the list
-# whole or ask a node writes nothing, so the record that stands says
-# what it said and its page says how old it is. On an account whose
+# whole or ask a node, or that finds the list over two hours old,
+# writes nothing, so the record that stands says what it said and its
+# page says how old it is: a list that stops takes its record with it.
+# On an account whose
 # machine runs no node, the record is another machine's to keep, and
 # comes back into the same folder under the same name.
 #
@@ -180,9 +184,6 @@ let
     services.open-work-record = {
       Unit = {
         Description = "Writes the record of open work, with what no live cell holds";
-        # A pass reads the list, so one started beside the list's waits
-        # for it; the timers are ten minutes apart all the same.
-        After = [ "open-quests.service" ];
       };
       Service = {
         Type = "exec";
@@ -211,7 +212,7 @@ let
         # hundred cells.
         MemoryHigh = "128M";
         # A pass takes a second, and a node is given thirty to answer; one
-        # still running after two minutes is stuck, and the next hour
+        # still running after two minutes is stuck, and the next pass
         # starts over.
         RuntimeMaxSec = "2min";
         # It is given no fence of its own, no NoNewPrivileges and no
@@ -220,14 +221,21 @@ let
         # machine has a hand in, it reads as open-work-record.py says.
       };
     };
+    # A list that was written is read at once, so a list caught up on at
+    # a wake is followed by its record, and one that failed starts none.
+    # The list's unit is started once it runs, not once it's done, so an
+    # ordering on it would wait for nothing: its success is what starts
+    # this.
+    services.open-quests.Unit.OnSuccess = [ "open-work-record.service" ];
     timers.open-work-record = {
-      Unit.Description = "Writes the record of open work each hour";
+      Unit.Description = "Writes the record of open work again between lists";
       Timer = {
-        # Twenty past: after the list at ten past, and before the page's
-        # pass at twenty-two past.
-        OnCalendar = "*:20";
-        # An hour slept through is written once the machine wakes.
-        Persistent = true;
+        # Forty past: half an hour after the list at ten past, and before
+        # the page's pass at fifty-two past. Who is live moves within the
+        # hour, and a pass a node refused is made again. An hour slept
+        # through is not caught up on: the list's own pass at the wake
+        # starts one that reads the list of that hour.
+        OnCalendar = "*:40";
       };
       Install.WantedBy = [ "timers.target" ];
     };
@@ -289,7 +297,8 @@ let
         # "not found". Within a second, not anywhere in systemd's minute.
         OnActiveSec = 0;
         AccuracySec = "1s";
-        # The record is written each half hour and comes within minutes.
+        # The record is written each hour or oftener and comes within
+        # minutes.
         OnCalendar = "*:07/15";
         Persistent = true;
       };
@@ -352,9 +361,10 @@ in
 
       The record of open work, that list read against which cells are
       live, is `open-work.txt` in this folder. An account whose machine
-      runs a node (`jitsusama.mycelium.realm`) writes it here each hour
-      from the list and what each of its realms' nodes says of its
-      cells, with its figures beside it as `open-work-counts.json`,
+      runs a node (`jitsusama.mycelium.realm`) writes it here after
+      each list, and again at forty past the hour, from the list and
+      what each of its realms' nodes says of its cells, with its
+      figures beside it as `open-work-counts.json`,
       reading `open-work-words.json` there for what was said of a quest
       by whoever answers for it, where one is kept. On an account whose
       machine runs none, the record is kept on the other machine and

@@ -1,13 +1,14 @@
 """Run open-work-record over a list as open-quests lays one and a stand-in node, for checks.nix.
 
 Each case lays a list in a folder, says what the node of each realm answers, runs the program
-as its timer does, and reads the record it writes and the figures beside it.
+as its unit does, and reads the record it writes and the figures beside it.
 
 usage: open-work-record-test.py OPEN-WORK-RECORD
 """
 
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import os
@@ -27,10 +28,17 @@ ENDS = "End of the record.\n"
 # The record's first two lines, as the page that shows it reads them (../open-work-page.py).
 COUNTS = re.compile(r"OPEN WORK WITH NO LIVE OWNER: ([0-9]{1,9}) items? in ([0-9]{1,9}) quests?")
 AMONG = re.compile(r"DRIVING OR ACTIVE AMONG THEM: ([0-9]{1,9}) items? in ([0-9]{1,9}) quests?")
+# Where `open-work` ends the opening it shows: an empty line, then a line at the margin that
+# opens with a figure and a full stop (../open-work/src/record.rs, `opens_a_part`).
+OPENS_A_PART = re.compile(r"\n\n[0-9]+\. ")
 WIDTH = 100
 UNWRITTEN = "open-work-record: no record is written: "
 # How a pass ends that was asked in words it doesn't take.
 MISUSED = 2
+STAMP = "%Y-%m-%dT%H:%MZ"
+NOW = dt.datetime.now(dt.UTC)
+# When the lists here say they were written: ten minutes back, as a pass finds one.
+LISTED = (NOW - dt.timedelta(minutes=10)).strftime(STAMP)
 # A node as the cases stand one in: it answers a realm with the lines of that realm's file,
 # fails as a node that is down does where a file says it is, and keeps how it was asked.
 NODE = """#!{python}
@@ -75,6 +83,24 @@ def session(name: str, on: str, standing: str = "quiet", machine: str = "desk") 
     }
 
 
+def told(to: str, text: str) -> Json:
+    """Give a line the person said to a session on the quest of a short name."""
+    return {
+        "at": "2026-01-05T10:00:00.000Z",
+        "session": "0000",
+        "address": "SESS01",
+        "machine": "desk",
+        "quest": f"QEST-20260101-{to}",
+        "how": "typed",
+        "text": text,
+    }
+
+
+def ago(minutes: int) -> str:
+    """Give the time so many minutes back, as a node says when a cell went out of reach."""
+    return (NOW - dt.timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+
+
 @dataclass(frozen=True)
 class Kept:
     """A folder a list is laid in, the node standing in beside it, and the program."""
@@ -102,7 +128,7 @@ class Kept:
         """Give the file of what was said of quests."""
         return self.folder / "open-work-words.json"
 
-    def part(self, name: str, lines: list[Json]) -> Json:
+    def part(self, name: str, lines: list[Json], counts: str = "quests") -> Json:
         """Lay one part of a list, and give how its index names it."""
         holds = json.dumps(lines).encode()
         (self.folder / name).write_bytes(holds)
@@ -110,21 +136,43 @@ class Kept:
             "name": name,
             "bytes": len(holds),
             "sha256": hashlib.sha256(holds).hexdigest(),
-            "quests": len(lines),
+            counts: len(lines),
         }
 
-    def lists(self, quests: list[Json], left: list[Json] | None = None) -> Json:
-        """Lay a list of open quests, and of those that ended lately, with its index."""
+    def lists(
+        self,
+        quests: list[Json],
+        left: list[Json] | None = None,
+        lines: list[Json] | None = None,
+        **more: object,
+    ) -> Json:
+        """Lay a list of open quests, of those that ended lately and of lines said."""
         self.folder.mkdir(exist_ok=True)
+        said: Json = {"there": False}
+        if lines is not None:
+            named = self.part("open-quests-lines-a-00.json", lines, "lines")
+            said = {"there": True, "parts": [named]}
         index = {
             "version": 2,
-            "at": "2026-01-06T09:10Z",
+            "at": LISTED,
             "quests": len(quests),
+            "unread": 0,
+            "unread_documents": 0,
             "parts": [self.part("open-quests-a-00.json", quests)],
-            "left": {"parts": [self.part("open-quests-left-a-00.json", left or [])]},
+            "left": {
+                "more": 0,
+                "unread_documents": 0,
+                "parts": [self.part("open-quests-left-a-00.json", left or [])],
+            },
+            "lines": said,
+            **more,
         }
-        (self.folder / "open-quests.json").write_text(json.dumps(index))
+        self.indexed(index)
         return index
+
+    def indexed(self, index: Json) -> None:
+        """Lay a list's index as given."""
+        (self.folder / "open-quests.json").write_text(json.dumps(index))
 
     def node_says(self, cells: list[Json], realm: str = "home") -> None:
         """Have a realm's node answer with these cells, a line each."""
@@ -140,7 +188,7 @@ class Kept:
         self.words.write_text(json.dumps({"quests": kept}))
 
     def run(self, *realms: str) -> subprocess.CompletedProcess[str]:
-        """Run a pass, as the timer does, asking the node of each realm named."""
+        """Run a pass, as its unit does, asking the node of each realm named."""
         asks = [word for realm in realms or ("home",) for word in ("--realm", realm)]
         places = ["--list", str(self.folder), "--into", str(self.record)]
         beside = ["--words", str(self.words), "--counts", str(self.figures)]
@@ -163,8 +211,9 @@ class Kept:
     def refused(self, why: str, *realms: str) -> None:
         """Run a pass that writes nothing and fails saying why."""
         before = self.record.read_bytes() if self.record.exists() else None
+        self.figures.unlink(missing_ok=True)
         ran = self.run(*realms)
-        assert ran.returncode == 1
+        assert ran.returncode == 1, ran.stdout
         assert ran.stdout == ""
         assert ran.stderr.startswith(UNWRITTEN + why), ran.stderr
         after = self.record.read_bytes() if self.record.exists() else None
@@ -191,16 +240,27 @@ def a_quest_no_cell_is_on_is_listed_with_what_it_leaves_open(kept: Kept) -> None
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     record = kept.written()
     assert counted(record) == ((3, 2), (2, 1))
-    assert "\nDRIVING OR ACTIVE: 2 items in 1 quest\n" in record
+    assert "\n\n1. DRIVING OR ACTIVE: 2 items in 1 quest\n" in record
     assert (
         "\n  The Quest AAAAAA  [AAAAAA]\n"
         "    2 open, active, last touched Mon 5 Jan, no cell is on it\n"
         "    - Line 0 of AAAAAA.\n"
         "    - Line 1 of AAAAAA.\n"
     ) in record
-    assert "\nON THE BENCH, SOMEDAY OR UNMARKED: 1 item in 1 quest\n" in record
-    said = "from its list of 2026-01-06T09:10Z and what its nodes said of 1 session."
+    assert "\n\n2. ON THE BENCH, SOMEDAY OR UNMARKED: 1 item in 1 quest\n" in record
+    said = f"from its list of {LISTED} and what its nodes said of 1 session."
     assert said in prose(record)
+
+
+def the_opening_ends_where_the_first_part_is_headed_by_its_figure(kept: Kept) -> None:
+    kept.lists([quest("AAAAAA", 1)], [quest("BBBBBB", 1, ended=True)])
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    record = kept.written()
+    opening = OPENS_A_PART.split(record)[0]
+    assert opening.count("\n") < record.count("\n"), "the record reads as all opening"
+    assert "Written " in opening
+    assert "[AAAAAA]" not in opening, "the opening `open-work` shows runs into the list"
+    assert [found.strip() for found in OPENS_A_PART.findall(record)] == ["1.", "2."]
 
 
 def a_cell_up_to_take_a_turn_holds_its_quest(kept: Kept) -> None:
@@ -210,23 +270,31 @@ def a_cell_up_to_take_a_turn_holds_its_quest(kept: Kept) -> None:
     kept.node_says([session(name, name, up) for name, up in zip(names, ups, strict=True)])
     record = kept.written()
     assert counted(record) == ((0, 0), (0, 0))
-    assert "5 items in 5 quests are held by a live cell and are not listed." in prose(record)
+    held = "5 items in 5 quests are held by a live cell on their quest and are not listed."
+    assert held in prose(record)
     assert "[AAAAAA]" not in record
 
 
-def a_cell_dormant_or_out_of_reach_holds_nothing_and_is_said(kept: Kept) -> None:
-    kept.lists([quest("AAAAAA", 1), quest("BBBBBB", 1)])
+def a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said(kept: Kept) -> None:
+    kept.lists([quest(name, 1) for name in ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE")])
+    far = session("BBBBBB", "BBBBBB", "unreachable", "cloud-7")
     kept.node_says(
         [
             session("AAAAAA", "AAAAAA", "dormant", "laptop"),
-            session("BBBBBB", "BBBBBB", "unreachable", "cloud-7"),
+            far | {"unreachable_since": ago(31)},
+            session("CCCCCC", "CCCCCC", "unreachable") | {"unreachable_since": ago(29)},
+            session("DDDDDD", "DDDDDD", "unreachable"),
+            session("EEEEEE", "EEEEEE", "unreachable") | {"unreachable_since": "at no time"},
             session("ELSEWH", "ZZZZZZ"),
         ]
     )
     record = kept.written()
-    assert counted(record) == ((2, 2), (2, 2))
+    assert counted(record) == ((4, 4), (4, 4))
     assert "last touched Mon 5 Jan, its cell AAAAAA is dormant on laptop\n" in record
     assert "last touched Mon 5 Jan, its cell BBBBBB is unreachable on cloud-7\n" in record
+    assert "[CCCCCC]" not in record, "a cell a minute out of reach holds its quest"
+    assert "[DDDDDD]" in record
+    assert "[EEEEEE]" in record
 
 
 def a_quest_one_live_cell_of_two_is_on_is_held(kept: Kept) -> None:
@@ -236,19 +304,29 @@ def a_quest_one_live_cell_of_two_is_on_is_held(kept: Kept) -> None:
 
 
 def a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives(kept: Kept) -> None:
-    kept.lists([quest("AAAAAA", 1), quest("BBBBBB", 1), quest("CCCCCC", 1)])
+    kept.lists([quest("AAAAAA", 1), quest("BBBBBB", 1), quest("CCCCCC", 1), quest("DDDDDD", 3)])
     kept.said(
         {
             "AAAAAA": {"as": "taken", "cell": "HOLDER", "said": "HOLDER said it carries it."},
             "BBBBBB": {"as": "taken", "cell": "ASLEEP", "said": "ASLEEP said it carries it."},
             "CCCCCC": {"as": "taken", "cell": "NOBODY"},
+            "DDDDDD": {"as": "taken", "cell": "holder"},
         }
     )
-    kept.node_says([session("HOLDER", "ZZZZZZ"), session("ASLEEP", "YYYYYY", "dormant")])
+    kept.node_says([session("Holder", "ZZZZZZ"), session("ASLEEP", "YYYYYY", "dormant")])
     record = kept.written()
     assert counted(record) == ((2, 2), (2, 2))
     assert "[AAAAAA]" not in record
     assert "    Said of it: ASLEEP said it carries it.\n" in record
+    by_word = (
+        "4 items in 2 quests are held by no cell on them, only by a live cell kept as carrying "
+        "them: AAAAAA, DDDDDD."
+    )
+    assert by_word in prose(record)
+    assert "0 items in 0 quests are held by a live cell on their quest" in prose(record)
+    figures = json.loads(kept.figures.read_text())
+    assert figures["held"] == {"items": 0, "quests": 0}
+    assert figures["held_by_word"] == {"items": 4, "quests": 2}
 
 
 def a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives(kept: Kept) -> None:
@@ -281,7 +359,7 @@ def a_quest_its_owner_put_down_is_listed_apart_and_not_counted(kept: Kept) -> No
     record = kept.written()
     assert counted(record) == ((1, 1), (1, 1))
     assert (
-        "\nPUT DOWN BY ITS OWNER: 4 items in 1 quest\n\n"
+        "\n\n2. PUT DOWN BY ITS OWNER: 4 items in 1 quest\n\n"
         "  The Quest AAAAAA  [AAAAAA]\n"
         "    4 open, active\n"
         "    Said of it: Its owner put it down until the spring.\n"
@@ -302,11 +380,12 @@ def a_quest_whose_documents_stay_home_is_counted_by_its_id_alone(kept: Kept) -> 
 
 
 def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) -> None:
+    names = ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF", "HHHHHH", "IIIIII")
     left = [
-        quest(name, 2, ended=True, status="concluded", moved="2026-01-04T08:00Z")
-        for name in ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE", "FFFFFF")
+        quest(name, 2, ended=True, status="concluded", moved="2026-01-04T08:00Z") for name in names
     ]
     left.append(quest("GGGGGG", 0, ended=True, status="concluded"))
+    left.append(quest("JJJJJJ", 12, ended=True, status="concluded"))
     kept.lists([], left)
     kept.said(
         {
@@ -315,12 +394,15 @@ def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) 
             "DDDDDD": {"as": "taken"},
             "EEEEEE": {"as": "rests"},
             "FFFFFF": {"as": "named", "said": "Put to two cells, neither has answered."},
+            "HHHHHH": {"as": "taken", "cell": "ASLEEP", "said": "ASLEEP took its lines."},
+            "IIIIII": {"as": "taken", "cell": "HOLDER"},
         }
     )
-    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    kept.node_says([session("HOLDER", "ZZZZZZ"), session("ASLEEP", "YYYYYY", "dormant")])
     record = kept.written()
     assert counted(record) == ((0, 0), (0, 0))
-    assert record.split("\n")[2] == "ENDED WITH LINES LEFT AND NO OWNER: 4 items in 2 quests"
+    assert record.split("\n")[2] == "ENDED WITH LINES LEFT AND NO OWNER: 18 items in 4 quests"
+    assert "\n\n1. ENDED WITH LINES LEFT AND NO OWNER: 18 items in 4 quests\n" in record
     assert (
         "\n  The Quest AAAAAA  [AAAAAA]\n"
         "    2 left, was active, ended Sun 4 Jan\n"
@@ -328,9 +410,42 @@ def an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them(kept: Kept) 
         "    - Line 1 of AAAAAA.\n"
     ) in record
     assert "    Said of it: Put to two cells, neither has answered.\n" in record
-    assert "\nEnded with lines left and settled: 8 items in 4 quests.\n" in record
-    assert "[BBBBBB]" not in record
-    assert "[GGGGGG]" not in record
+    assert "    Said of it: ASLEEP took its lines.\n" in record, "a taker that sleeps holds none"
+    assert "    - Line 9 of JJJJJJ.\n      and 2 more\n" in record
+    assert "Ended with lines left and settled: 10 items in 5 quests." in prose(record)
+    for settled in ("BBBBBB", "DDDDDD", "GGGGGG", "IIIIII"):
+        assert f"[{settled}]" not in record
+
+
+def what_the_person_said_to_a_quest_no_live_cell_holds_is_listed(kept: Kept) -> None:
+    quests = [quest("AAAAAA", 1), quest("BBBBBB", 1), quest("CCCCCC"), quest("DDDDDD", 1)]
+    said = [
+        told("BBBBBB", "Said to a quest a cell is on."),
+        told("AAAAAA", "Please \x1b[31mdo the thing."),
+        told("CCCCCC", "word " * 80),
+        told("DDDDDD", "Said to a quest a live cell is kept as carrying."),
+        {"at": 7, "quest": "no quest at all", "text": "Said to nothing listed."},
+    ]
+    kept.lists(quests, lines=said)
+    kept.said({"DDDDDD": {"as": "taken", "cell": "BBBBBB"}})
+    kept.node_says([session("BBBBBB", "BBBBBB")])
+    record = kept.written()
+    assert "\n\n2. SAID TO A QUEST NO LIVE CELL HOLDS NOW: 2 lines\n" in record
+    assert (
+        "\n  Mon 5 Jan 10:00 UTC, to SESS01, on The Quest AAAAAA  [AAAAAA]\n"
+        "    - Please [31mdo the thing.\n"
+    ) in record
+    assert "word word (and more)\n" in record
+    assert "Said to a quest a" not in record
+    asks = json.loads(kept.figures.read_text())["asks_no_live_owner"]
+    assert asks.pop("means")
+    assert asks == {"count": 2, "target": 0, "as_of": LISTED[:10]}
+    kept.lists(quests)
+    record = kept.written()
+    assert "SAID TO A QUEST" not in record
+    unread = "What the person said these last days is in no list here, so no line of it is read."
+    assert unread in prose(record)
+    assert "asks_no_live_owner" not in json.loads(kept.figures.read_text())
 
 
 def a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed(kept: Kept) -> None:
@@ -343,6 +458,9 @@ def a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed(kept: Kept) 
             quest("GRANDK", parent="QEST-20260101-KIDKID"),
             quest("DDDDDD"),
             quest("ASLEEP"),
+            # Two that name each other as parent: a pass that followed them would never end.
+            quest("LOOPAA", parent="QEST-20260101-LOOPBB"),
+            quest("LOOPBB", parent="QEST-20260101-LOOPAA"),
         ]
     )
     kept.node_says(
@@ -354,16 +472,16 @@ def a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed(kept: Kept) 
     )
     record = kept.written()
     assert record.split("\n")[3] == (
-        "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: 3 quests"
+        "STILL MARKED OPEN WITH NOBODY ON THEM AND NOTHING LEFT: 5 quests"
     )
-    assert (
-        "\n  The Quest AAAAAA  [AAAAAA]\n    queued, last touched Fri 2 Jan, no cell is on it\n"
-        in (record)
-    )
+    quiet = "\n  The Quest AAAAAA  [AAAAAA]\n    queued, last touched Fri 2 Jan, no cell is on it\n"
+    assert quiet in record
     assert "last touched Mon 5 Jan, its cell ASLEEP is dormant on laptop\n" in record
     assert "[DDDDDD]" in record
     for held in ("BBBBBB", "CCCCCC", "KIDKID", "GRANDK"):
         assert f"[{held}]" not in record, f"{held} has a live cell on it or under it"
+    kept.lists([quest("AAAAAA")])
+    assert kept.written().split("\n")[3].endswith("NOTHING LEFT: 1 quest")
 
 
 def quests_are_listed_by_their_mark_then_the_last_touched_first(kept: Kept) -> None:
@@ -371,6 +489,7 @@ def quests_are_listed_by_their_mark_then_the_last_touched_first(kept: Kept) -> N
         [
             quest("SOMEDY", 1, priority="someday"),
             quest("QUEUED", 1, priority="queued"),
+            quest("NOTIME", 1, priority="active", moved="caf\u00e9"),
             quest("OLDER1", 1, priority="active", moved="2026-01-01T00:00Z"),
             quest("NEWER1", 1, priority="active", moved="2026-01-03T00:00Z"),
             quest("DRIVEN", 1, priority="driving", moved="2025-12-01T00:00Z"),
@@ -380,22 +499,28 @@ def quests_are_listed_by_their_mark_then_the_last_touched_first(kept: Kept) -> N
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     record = kept.written()
     order = re.findall(r"\[([A-Z0-9]{6})\]", record)
-    assert order == ["DRIVEN", "NEWER1", "OLDER1", "QUEUED", "SOMEDY", "ODDONE"]
-    assert counted(record) == ((6, 6), (3, 3))
+    assert order == ["DRIVEN", "NEWER1", "OLDER1", "NOTIME", "QUEUED", "SOMEDY", "ODDONE"]
+    assert counted(record) == ((7, 7), (4, 4))
     assert "    1 open, unmarked, last touched Mon 5 Jan, no cell is on it\n" in record
+    assert "    1 open, active, no cell is on it\n" in record
 
 
 def a_quest_shows_three_lines_and_counts_the_rest(kept: Kept) -> None:
     long = quest("AAAAAA", 5)
     long["documents"][0]["items"][0]["text"] = "word " * 80
     long["documents"][0]["items"][1] = {"line": 2, "withheld": "it holds a secret's shape"}
-    kept.lists([long])
+    # What is in no shape a document or a line has is passed over, and ends no pass.
+    long["documents"] = ["no document", {"items": "no lines"}, {"items": [7]}, *long["documents"]]
+    kept.lists([long, quest("BBBBBB", 1, documents="no documents")])
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     record = kept.written()
     assert "    - Line 2 of AAAAAA.\n      and 2 more\n" in record
     assert "Line 3 of AAAAAA" not in record
     assert "word word (and more)\n" in record
     assert "    - (a line withheld: it holds a secret's shape)\n" in record
+    assert (
+        "    1 open, active, last touched Mon 5 Jan, no cell is on it\n      and 1 more\n" in record
+    )
     assert all(len(line) <= WIDTH for line in record.split("\n"))
 
 
@@ -404,11 +529,14 @@ def words_are_shown_without_what_steers_a_terminal_or_turns_a_line(kept: Kept) -
     steered["documents"][0]["items"][0]["text"] = "Line\twith\x07a bell\u2028and a break"
     kept.lists([steered])
     kept.said({"AAAAAA": {"as": "named", "said": "said\x1b]0;x\x07 so"}})
-    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    kept.node_says(
+        [session("ELSEWH", "ZZZZZZ"), session("AAAAAA", "AAAAAA", "dor\x1bmant", "a\u202emachine")]
+    )
     record = kept.written()
     assert "  A [31mred [0m title turned about  [AAAAAA]\n" in record
     assert "    - Line with a bell and a break\n" in record
     assert "    Said of it: said ]0;x so\n" in record
+    assert "its cell AAAAAA is dor mant on a machine\n" in record
     assert not re.search(r"[\x00-\x09\x0b-\x1f\x7f\u2028\u202e]", record)
 
 
@@ -423,17 +551,19 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
             quest("FFFFFF"),
         ],
         [quest("GGGGGG", 1, ended=True), quest("HHHHHH", 2, ended=True)],
+        [told("AAAAAA", "An ask.")],
     )
     kept.said({"EEEEEE": {"as": "rests"}, "HHHHHH": {"as": "closed"}})
     kept.node_says([session("DDDDDD", "DDDDDD"), session("ELSEWH", "ZZZZZZ")])
     ran = kept.run()
     assert ran.stdout == (
         "9 items in 3 quests with no live owner, 5 items in 1 quest held, "
-        "1 item in 1 quest left by quests that ended, 1 quests quiet, of 2 sessions\n"
+        "1 item in 1 quest left by quests that ended, 1 quest quiet, of 2 sessions\n"
     )
     figures = json.loads(kept.figures.read_text())
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", figures.pop("at"))
     assert figures.pop("open_work_no_live_owner").pop("means")
+    assert figures.pop("asks_no_live_owner").pop("means")
     assert json.loads(kept.figures.read_text())["open_work_no_live_owner"] | {"means": ""} == {
         "count": 9,
         "quests": 3,
@@ -444,8 +574,11 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
         "means": "",
     }
     assert figures == {
+        "list_at": LISTED,
+        "quests_unread": 0,
         "held": {"items": 5, "quests": 1},
-        "apart": {"put down": {"items": 6, "quests": 1}, "kept home": {"items": 0, "quests": 0}},
+        "held_by_word": {"items": 0, "quests": 0},
+        "apart": {"put_down": {"items": 6, "quests": 1}, "kept_home": {"items": 0, "quests": 0}},
         "ended_with_lines_left": {
             "no_owner": {"items": 1, "quests": 1},
             "settled": {"items": 2, "quests": 1},
@@ -455,72 +588,134 @@ def the_figures_are_written_beside_the_record_for_a_program(kept: Kept) -> None:
     }
 
 
+def what_the_list_left_unread_is_said_and_counted(kept: Kept) -> None:
+    index = kept.lists([quest("AAAAAA", 1)], unread=2, unread_documents=1)
+    index["left"] |= {"more": 3, "unread_documents": 4}
+    kept.indexed(index)
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    short = (
+        "The list left 2 quests unread, 5 documents cut short, 3 ended quests it had no room "
+        "for, so this record is short of them."
+    )
+    assert short in prose(kept.written())
+    assert json.loads(kept.figures.read_text())["quests_unread"] == index["unread"]
+    kept.lists([quest("AAAAAA", 1)])
+    assert "The list left" not in kept.written()
+
+
 def every_realm_named_is_asked_and_their_cells_taken_together(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 1), quest("BBBBBB", 1)])
     kept.node_says([session("AAAAAA", "AAAAAA")], "home")
-    kept.node_says([session("BBBBBB", "BBBBBB")], "away")
-    assert counted(kept.written("home", "away")) == ((0, 0), (0, 0))
+    kept.node_says([session("BBBBBB", "BBBBBB")], "2nd_away")
+    # A realm joined that no session is in yet is a node that answers with none.
+    kept.node_says([{"kind": "cell", "type": "machine", "name": "desk"}], "unused")
+    assert counted(kept.written("home", "2nd_away", "unused")) == ((0, 0), (0, 0))
     asked = (kept.root / "asked").read_text().split("\n")
-    assert asked[:2] == [
+    assert asked[:3] == [
         "--realm home cells --all --output json",
-        "--realm away cells --all --output json",
+        "--realm 2nd_away cells --all --output json",
+        "--realm unused cells --all --output json",
     ]
 
 
-def a_node_that_cant_be_asked_or_lists_no_session_writes_nothing(kept: Kept) -> None:
+def a_node_that_cant_be_asked_or_says_too_little_writes_nothing(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 1)])
     kept.node_says([session("AAAAAA", "AAAAAA")])
     before = kept.written()
-    kept.figures.unlink()
     kept.node_says([session("BBBBBB", "BBBBBB")], "away")
     (kept.root / "down-away").touch()
-    kept.refused(
-        "away's node couldn't say its cells: the node of away is not there", "home", "away"
-    )
+    down = "away's node couldn't say its cells: the node of away is not there"
+    kept.refused(down, "home", "away")
     (kept.root / "down-away").unlink()
-    kept.node_says([{"kind": "cell", "type": "machine", "name": "desk"}], "away")
-    kept.refused("away's node lists no session, so who is live can't be told", "home", "away")
+    machine = {"kind": "cell", "type": "machine", "name": "desk"}
+    kept.node_says([machine], "home")
+    kept.node_says([machine], "away")
+    kept.refused("no node lists a session, so who is live can't be told", "home", "away")
+    questless = session("AAAAAA", "AAAAAA") | {"quest": None}
+    # As a node that came to say a session's quest under another word would.
+    kept.node_says([questless, questless | {"on": "QEST-20260101-AAAAAA"}])
+    kept.node_says([questless | {"quest": "no quest's id"}], "away")
+    kept.refused("the nodes list 3 sessions and name no quest on any", "home", "away")
     (kept.root / "node").unlink()
     kept.refused("home's node couldn't be asked: ")
     assert kept.record.read_text() == before
 
 
-def what_a_node_says_in_no_shape_a_session_has_is_left_out(kept: Kept) -> None:
-    kept.lists([quest("AAAAAA", 1), quest("BBBBBB", 1)])
+def a_session_said_oddly_still_holds_its_quest_and_one_with_no_standing_is_counted(
+    kept: Kept,
+) -> None:
+    names = ("AAAAAA", "BBBBBB", "CCCCCC", "DDDDDD", "EEEEEE")
+    kept.lists([quest(name, 1) for name in names])
     kept.node_says([session("BBBBBB", "BBBBBB")])
+    nowhere = session("DDDDDD", "DDDDDD", "dormant")
+    del nowhere["machine"]
     odd = [
         "not json at all",
         json.dumps([1, 2]),
-        json.dumps(session("lower!", "AAAAAA")),
-        json.dumps(session("AAAAAA", "AAAAAA", machine="a machine")),
-        json.dumps({**session("AAAAAA", "AAAAAA"), "type": "machine"}),
-        json.dumps({**session("AAAAAA", "AAAAAA"), "standing": 7}),
+        "[" * 200_000,
+        json.dumps(session("an address in no shape one has!", "AAAAAA")),
+        json.dumps(session("abcdef", "CCCCCC", "dormant")),
+        json.dumps(nowhere),
+        json.dumps({**session("EEEEEE", "EEEEEE"), "type": "machine"}),
+        json.dumps({**session("EEEEEE", "EEEEEE"), "standing": 7}),
     ]
     with (kept.root / "cells-home").open("a") as said:
         said.write("\n".join(odd) + "\n")
     record = kept.written()
-    assert counted(record) == ((1, 1), (1, 1))
-    assert "what its nodes said of 1 session." in prose(record)
+    assert counted(record) == ((3, 3), (3, 3))
+    assert "[AAAAAA]" not in record, "a live session holds its quest whatever its address"
+    assert "last touched Mon 5 Jan, its cell ABCDEF is dormant on desk\n" in record
+    assert "last touched Mon 5 Jan, its cell DDDDDD is dormant\n" in record
+    assert "what its nodes said of 4 sessions." in prose(record)
+    assert "1 session a node listed in no shape this reads, and left out." in prose(record)
 
 
 def a_list_caught_half_laid_is_refused(kept: Kept) -> None:
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     kept.lists([quest("AAAAAA", 1)])
     part = kept.folder / "open-quests-a-00.json"
+    # The same length and another word: only the part's SHA-256 tells it from the one named.
+    part.write_text(part.read_text().replace("Line 0", "Line 1"))
+    kept.refused("open-quests-a-00.json is not the part the list's index names")
+    kept.lists([quest("AAAAAA", 1)])
     part.write_text(part.read_text() + " ")
     kept.refused("open-quests-a-00.json is not the part the list's index names")
     index = kept.lists([quest("AAAAAA", 1)])
     index["parts"][0]["quests"] = 2
-    (kept.folder / "open-quests.json").write_text(json.dumps(index))
+    kept.indexed(index)
     kept.refused("open-quests-a-00.json holds other than the quests the list's index counts")
     index = kept.lists([quest("AAAAAA", 1)])
     index["parts"][0]["name"] = "../elsewhere.json"
-    (kept.folder / "open-quests.json").write_text(json.dumps(index))
+    kept.indexed(index)
     kept.refused("the list's index names '../elsewhere.json', which is no part's name")
+    index = kept.lists([quest("AAAAAA", 1)], lines=[told("AAAAAA", "An ask.")])
+    index["lines"]["parts"][0]["lines"] = 2
+    kept.indexed(index)
+    kept.refused("open-quests-lines-a-00.json holds other than the lines the list's index counts")
     (kept.folder / "open-quests.json").write_text("{")
     kept.refused("open-quests.json holds no JSON: ")
     (kept.folder / "open-quests.json").unlink()
     kept.refused("open-quests.json can't be read: ")
+
+
+def a_list_in_another_shape_or_of_another_time_is_refused(kept: Kept) -> None:
+    kept.node_says([session("ELSEWH", "ZZZZZZ")])
+    index = kept.lists([quest("AAAAAA", 1)])
+    del index["left"]
+    kept.indexed(index)
+    kept.refused("open-quests.json names no list of the quests that ended")
+    kept.lists([quest("AAAAAA", 1)], version=3)
+    kept.refused("open-quests.json is no index of a list in the shape this reads")
+    kept.lists([quest("AAAAAA", 1)], at="\x1b[31m2026")
+    kept.refused("open-quests.json names no time its list was written")
+    old = (NOW - dt.timedelta(hours=2, minutes=5)).strftime(STAMP)
+    kept.lists([quest("AAAAAA", 1)], at=old)
+    kept.refused(f"the list is of {old}, over two hours old, and a record made now would read")
+    ahead = (NOW + dt.timedelta(minutes=15)).strftime(STAMP)
+    kept.lists([quest("AAAAAA", 1)], at=ahead)
+    kept.refused(f"the list is of {ahead}, ahead of this clock, and a record made now would")
+    kept.lists([quest("AAAAAA", 1)], at=(NOW - dt.timedelta(minutes=110)).strftime(STAMP))
+    assert counted(kept.written()) == ((1, 1), (1, 1))
 
 
 def a_part_that_is_a_link_or_no_plain_file_is_not_read(kept: Kept) -> None:
@@ -536,24 +731,28 @@ def a_part_that_is_a_link_or_no_plain_file_is_not_read(kept: Kept) -> None:
     kept.refused("open-quests-a-00.json is no plain file")
 
 
-def words_that_cant_be_read_are_said_and_the_record_written_without_them(kept: Kept) -> None:
+def words_that_are_there_and_cant_be_read_end_the_pass(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 1)])
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
     assert "said of quests" not in kept.written(), "words nobody kept yet are nothing to say"
+    kept.said({"AAAAAA": {"as": "rests"}})
+    assert counted(kept.written()) == ((0, 0), (0, 0))
+    # Read without its words, the quest its owner put down would be counted as nobody's.
     kept.words.write_text("{")
-    record = kept.written()
-    assert "What was said of quests couldn't be read, so none of it is here:" in prose(record)
-    assert counted(record) == ((1, 1), (1, 1))
+    kept.refused("open-work-words.json holds no JSON: ")
+    kept.words.write_text("[" * 200_000)
+    kept.refused("open-work-words.json holds no JSON: ")
     kept.words.write_text(json.dumps([1]))
-    assert "What was said of quests is in no shape this reads" in prose(kept.written())
-    kept.said({"AAAAAA": {"as": "rests"}, "BBBBBB": "mine", "CCCCCC": {"as": 4}})
+    kept.refused("open-work-words.json holds what was said of quests in no shape this reads")
+    kept.words.unlink()
     (kept.root / "elsewhere").write_text(json.dumps({"quests": {}}))
+    kept.words.symlink_to(kept.root / "elsewhere")
+    kept.refused("open-work-words.json can't be read: ")
+    kept.words.unlink()
+    kept.said({"AAAAAA": {"as": "rests"}, "BBBBBB": "mine", "CCCCCC": {"as": 4}})
     record = kept.written()
     assert "2 words said of quests left out, in no shape this reads." in prose(record)
     assert counted(record) == ((0, 0), (0, 0))
-    kept.words.unlink()
-    kept.words.symlink_to(kept.root / "elsewhere")
-    assert "What was said of quests couldn't be read" in prose(kept.written())
 
 
 def a_link_laid_where_the_record_goes_is_replaced_and_never_written_through(kept: Kept) -> None:
@@ -562,6 +761,9 @@ def a_link_laid_where_the_record_goes_is_replaced_and_never_written_through(kept
     elsewhere = kept.root / "elsewhere"
     elsewhere.write_text("as it was")
     kept.record.symlink_to(elsewhere)
+    # What a pass that was stopped left half written, which the next clears.
+    (kept.folder / ".open-work.txt.new").symlink_to(elsewhere)
+    (kept.folder / ".open-work-counts.json.new").write_text("half")
     kept.written()
     assert not kept.record.is_symlink()
     assert elsewhere.read_text() == "as it was"
@@ -577,8 +779,10 @@ def a_link_laid_where_the_record_goes_is_replaced_and_never_written_through(kept
 def a_realm_named_in_no_shape_a_realm_has_is_refused_unasked(kept: Kept) -> None:
     kept.lists([quest("AAAAAA", 1)])
     kept.node_says([session("ELSEWH", "ZZZZZZ")])
-    ran = kept.run("home", "--socket=/elsewhere")
+    # A name the program's own reading of its words takes, so the refusal is the realm's.
+    ran = kept.run("home", "home/../x")
     assert ran.returncode == MISUSED
+    assert ran.stderr == "open-work-record: 'home/../x' is no realm's name\n"
     assert not kept.record.exists()
     assert not (kept.root / "asked").exists()
 
@@ -587,25 +791,29 @@ def main() -> None:
     """Run every case against the program named, each over a folder of its own."""
     cases = [
         a_quest_no_cell_is_on_is_listed_with_what_it_leaves_open,
+        the_opening_ends_where_the_first_part_is_headed_by_its_figure,
         a_cell_up_to_take_a_turn_holds_its_quest,
-        a_cell_dormant_or_out_of_reach_holds_nothing_and_is_said,
+        a_cell_dormant_or_long_out_of_reach_holds_nothing_and_is_said,
         a_quest_one_live_cell_of_two_is_on_is_held,
         a_quest_a_live_cell_is_kept_as_carrying_is_held_while_that_cell_lives,
         a_quest_kept_as_carried_by_several_cells_is_held_while_every_one_lives,
         a_quest_its_owner_put_down_is_listed_apart_and_not_counted,
         a_quest_whose_documents_stay_home_is_counted_by_its_id_alone,
         an_ended_quest_s_lines_are_listed_until_someone_speaks_for_them,
+        what_the_person_said_to_a_quest_no_live_cell_holds_is_listed,
         a_quest_marked_open_with_nothing_left_and_nobody_near_is_listed,
         quests_are_listed_by_their_mark_then_the_last_touched_first,
         a_quest_shows_three_lines_and_counts_the_rest,
         words_are_shown_without_what_steers_a_terminal_or_turns_a_line,
         the_figures_are_written_beside_the_record_for_a_program,
+        what_the_list_left_unread_is_said_and_counted,
         every_realm_named_is_asked_and_their_cells_taken_together,
-        a_node_that_cant_be_asked_or_lists_no_session_writes_nothing,
-        what_a_node_says_in_no_shape_a_session_has_is_left_out,
+        a_node_that_cant_be_asked_or_says_too_little_writes_nothing,
+        a_session_said_oddly_still_holds_its_quest_and_one_with_no_standing_is_counted,
         a_list_caught_half_laid_is_refused,
+        a_list_in_another_shape_or_of_another_time_is_refused,
         a_part_that_is_a_link_or_no_plain_file_is_not_read,
-        words_that_cant_be_read_are_said_and_the_record_written_without_them,
+        words_that_are_there_and_cant_be_read_end_the_pass,
         a_link_laid_where_the_record_goes_is_replaced_and_never_written_through,
         a_realm_named_in_no_shape_a_realm_has_is_refused_unasked,
     ]

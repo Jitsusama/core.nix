@@ -4,15 +4,21 @@
   take a turn, under how it is marked and the last touched first, with three of its lines and
   a count of the rest, and says what cell is on it dormant or out of reach and where; holds a
   quest a live cell is on, or is kept as carrying while that cell lives, or several are kept
-  as carrying between them while every one lives; lists apart one its
-  owner put down, and counts by its id one whose documents stay home; lists what a quest that
-  ended left unticked until a word settles it, and shows a word that settles nothing; lists a
-  quest marked open that leaves nothing and has no live cell on it or on a quest under it;
-  opens with the two lines its page reads and ends as a whole record does, a hundred columns
-  wide, with no character that steers a terminal or turns a line; writes its figures beside it
-  for a program; asks every realm named; writes nothing and leaves the record as it stood where
-  a node can't be asked or lists no session, or the list's index or a part of it is torn,
-  miscounted, misnamed, a link or no plain file; says words that can't be read and is written
-  without them; replaces a link laid where it goes; and refuses a realm named in no shape one
-  has before any node is asked
+  as carrying between them while every one lives, and names each held by such a word alone;
+  holds for half an hour the quest of a cell that went out of reach; lists apart one its owner
+  put down, and counts by its id one whose documents stay home; lists what a quest that ended
+  left unticked, ten lines of it, until a word settles it or while the taker named sleeps, and
+  shows a word that settles nothing; lists what the person said to a session on a quest no
+  live cell holds; lists a quest marked open that leaves nothing and has no live cell on it or
+  on a quest under it; says what the list left unread, cut short or had no room for; opens
+  with the two lines its page reads, heads each part by its figure where its command ends the
+  opening, and ends as a whole record does, a hundred columns wide, with no character that
+  steers a terminal or turns a line; writes its figures beside it for a program; asks every
+  realm named, one that lists no session among them; holds a quest by a session said oddly
+  and counts one said with no standing; writes nothing and leaves the record as it stood where
+  a node can't be asked, the nodes list no session or name no quest on any, the list's index
+  or a part of it is torn, miscounted, misnamed, a link, no plain file, of another shape or
+  over two hours old, or the words kept of quests are there and can't be read; replaces a link
+  laid where it goes and clears what a stopped pass left; and refuses a realm named in no
+  shape one has before any node is asked
 ''
