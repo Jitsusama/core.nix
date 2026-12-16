@@ -12,7 +12,6 @@ import { folder, removeAll } from "./support/machines.ts";
 import {
 	archiveOf,
 	heldIn,
-	type Places,
 	placesIn,
 	wrote,
 } from "./support/scratch-archive.ts";
@@ -24,8 +23,7 @@ const KEPT = "a name the harness keeps";
 const made: string[] = [];
 afterEach(() => removeAll(made));
 
-const places = (): Places =>
-	placesIn(folder(made, "bulk"), "QEST-20261216-BULKED");
+const places = () => placesIn(folder(made, "bulk"), "QEST-20261216-BULKED");
 
 describe("the folder a carry's parts lie in, right in a scratch", () => {
 	it("is neither packed nor named by a carry", async () => {
