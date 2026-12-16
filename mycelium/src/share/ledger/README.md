@@ -8,6 +8,10 @@ What `../ledger.rs` keeps in files of their own:
   files taken away once the ledger is gone.
 - `lies.rs`: where a quest's files lie in the folder of this
   machine's ledgers.
+- `read.rs`: how a ledger's whole is read for a look, a read or
+  a hold: asked of by its path, answered from the copy this
+  process keeps as read where the file is the one it read, and
+  opened only where it isn't.
 - `since.rs`: what moved of a ledger since it was last written
   whole, kept as lines in a file beside it: what a keep writes,
   how a read takes the whole and its lines, and where the ledger

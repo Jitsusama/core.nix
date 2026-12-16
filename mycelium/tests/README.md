@@ -13,8 +13,11 @@ reader.
 - `acted.rs`: `mycelium act NAME --on MACHINE` asking its node once
   for the act by its name and its machine alone, writing what the act
   writes and ending as it ended; a refusal said in the node's words
-  and ending 255, never asked again; and a node from before named
-  acts said as that, with nothing run
+  and ending 255, never asked again; a node from before named
+  acts said as that, with nothing run; and, as a worker's process
+  with no node's socket, the act asked of the worker socket by its
+  machine and name alone, a refusal there said once and an older
+  node's as who to tell
 - `another_accounts_node.rs`: the command told a worker socket that
   another account holds, with no node's socket where its realm's
   goes, as a session is where the node on its machine runs as
@@ -379,6 +382,8 @@ reader.
   in no hold told so and what ends, parks or names one; and
   `holds self end` where one is named, as on a room, asking that
   socket once to end the hold its asker runs in and the node nothing
+- `one_line/`: what a command asked for JSON printed, read as the one
+  line it is, that `hyphae.rs` and `vita.rs` share
 - `onward.rs`: a take asked with `--onward` saying the word to its
   node, which answers a harness asked so that it goes onward to no
   machine
@@ -574,6 +579,9 @@ reader.
   said with one kept as the address after its number's `@`, and
   refusing a login, an author that is no address, an event and what
   is no owner and name, each ending 64
+- `socket_home/`: a temporary home with the path in it where a
+  stand-in node answers, that `hyphae.rs`, `stands.rs`, `vita.rs` and
+  `vita_kept.rs` share
 - `sources/`: what the crate's sources may not hold, read from the
   sources alone, running no command and calling no code of the crate:
   no line reaching stderr but through the log's writer, the link, the
@@ -818,6 +826,26 @@ reader.
   as somebody is at it: in a kitty window and in a terminal that
   names none, to a node that came up after it began, and as a
   hold's own program only while that hold counts a terminal
+- `vita.rs`: `mycelium vita` asking a stand-in node once, each kind
+  narrowed to the fields it reads, and saying the swarm's health as
+  one count: how its cells stand, a stuck one as stuck; the day's
+  ends by how; the questions, the talk, the receptors, what is for
+  the person and what landed, each with when it was read; a kind the
+  node doesn't hold, and what no record says, unread with why and
+  never none; well only where nothing that can be wrong is and all
+  of that was read; each web by itself, the worst first; and the
+  same drawn for a person, whether it is well on its first line and
+  only the webs holding what is wrong named under the rows
+- `vita_kept.rs`: `mycelium vita --follow` keeping each count a line
+  of its day and the latest whole, with how long it took to count
+  and what the node served before it; `--kept` saying the count the
+  node serves, and that it serves none; and `--day` counting a day
+  of the lines kept: its minutes read, how the swarm stood, the
+  slowest count and answer, a count served that wasn't the last
+  kept, and the numbers never read
+- `vita_node/`: a stand-in answering as a node does, each kind with
+  the records a test gives it, that `vita.rs` and `vita_kept.rs`
+  share
 - `windowed.rs`: `mycelium attach --on` run as a holder's own
   program, joining its session elsewhere only while a terminal is
   joined to its hold, waiting again as the last goes, ending its
@@ -860,14 +888,14 @@ reader.
   makes public. It is apart from `written.rs`, which is full, and runs
   where that file does: in the check a merge waits for
   (`mycelium-says-its-pages`), which names it beside it
-- `idle_written.rs`: six of the numbers the page of ending an idle
+- `idle_written.rs`: seven of the numbers the page of ending an idle
   cell says a node holds, laid there by hand, each read against the
-  constant the crate names it by (`idle_bounds`): how long a session
-  sits idle before its cells are told, how long from a store's
-  opening another account's lease no copy is kept of reads as work,
-  how long a message is kept, how often the messages are tidied, how
-  many a node holds in memory and how long a tie of talk lives. It is
-  apart from `written.rs`, which is full, and runs where that file
-  does (`mycelium-says-its-pages`)
+  constant the crate names it by (`idle_bounds`): how often a node
+  looks for idle sessions, how long one sits idle before its cells are
+  told, how long from a store's opening another account's lease no
+  copy is kept of reads as work, how long a message is kept, how often
+  the messages are tidied, how many a node holds in memory and how
+  long a tie of talk lives. It is apart from `written.rs`, which is
+  full, and runs where that file does (`mycelium-says-its-pages`)
 - `zone/`: the zone `piped.rs` and `unanswered.rs` draw their stamped
   times in, a POSIX rule needing no zone database
