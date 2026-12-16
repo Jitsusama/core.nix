@@ -229,12 +229,13 @@ fn forget() -> Help {
 fn press() -> Help {
     Help::new(
         "press",
-        "press a key on a TV's remote, which the TV asks to allow once",
+        "press a key on a TV's remote, which the TV asks to allow once, or a paired Apple TV's",
     )
     .argument(
         "<key>",
         "power, volume-up, volume-down, mute, home, source, back, ok, up, down, left, \
-         right, play or pause",
+         right, play or pause; on an Apple TV, sleep and wake in place of power, mute \
+         and source",
     )
     .example(
         "home devices Living press volume-up",
@@ -296,6 +297,10 @@ fn apps() -> Help {
     .example(
         "home devices Living apps open prime video",
         "an app of two words, named unquoted",
+    )
+    .example(
+        "home devices Lounge apps open YouTube",
+        "a paired Apple TV is asked to open it; net.launched/1 with --json",
     )
     .exit(
         Exit::Usage,

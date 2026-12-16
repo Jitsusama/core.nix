@@ -850,12 +850,12 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   the TXT (`advert`), so only pair waits for it, asking that instance's
   TXT by its name as written beside every instance at each round
   after, two rounds at least; verify, and every act after it, ends its
-  ask at the port (`listening`). An ask is four rounds of half a
-  second, or up to six where the SRV comes late, each read waiting
-  only what's left of its round. A datagram is taken as the
-  accessory's by its source address alone, so a forger on the link who
-  answers first can refuse a pair or miss a read, but never pairs, as
-  pair-setup and verify prove the accessory.
+  ask at the port (`listening`). An ask is four half-second rounds,
+  six where the SRV comes late, each read waiting only what's left of
+  its round. A datagram is the accessory's by its
+  source address alone, so a forger on the link can refuse a pair or
+  miss a read, but never pairs: pair-setup and verify prove the
+  accessory.
 - Pairing is HAP's pair-setup: SRP-6a over RFC 5054's 3072-bit group with
   SHA-512 proves the eight-digit code both ways (`srp.rs`), then each
   side hands the other its long-term Ed25519 key, signed, sealed under
@@ -874,6 +874,9 @@ They answer `net.paired/1` (`device`, `accessory`), `net.forgotten/1`
   accessory, by its hardware address. The code is never kept.
 - An Apple TV pairs the same way over Companion Link (`src/companion/`),
   its four-digit code shown once asked, kept under `net/apple-tv/`.
+  Paired, `press`, `apps` and `apps open` go over its sealed session
+  (`remote.rs`): no app is said running (null), and an open answers
+  `net.launched/1`, as asked, since it confirms nothing.
 - A thermostat is the `/accessories` answer's Thermostat service (`4A`),
   every type read in HAP's short form (`thermostat.rs`); an accessory
   with a temperature or occupancy sensor and no thermostat is a room

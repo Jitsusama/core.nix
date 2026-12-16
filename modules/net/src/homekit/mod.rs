@@ -112,7 +112,7 @@ pub(crate) fn address(device: &Device) -> Result<IpAddr, Failure> {
         })
 }
 
-fn mac(device: &Device) -> Result<&str, Failure> {
+pub(crate) fn mac(device: &Device) -> Result<&str, Failure> {
     device.macs.first().map(String::as_str).ok_or_else(|| {
         Failure::new(
             Exit::Unavailable,
@@ -148,7 +148,7 @@ fn because(error: &io::Error) -> String {
 /// `views::naming`'s word for a shared one, since an accessory's id is
 /// its hardware address (`mac:`), one to a device; only eero's nodes,
 /// which are never accessories, share an id.
-fn word_for(device: &Device) -> String {
+pub(crate) fn word_for(device: &Device) -> String {
     terminal_kit::failure::shell_word(&device.id).into_owned()
 }
 
@@ -310,7 +310,7 @@ pub(crate) fn missed(name: &str, missed: Missed) -> Failure {
     }
 }
 
-fn unopened(name: &str, why: &Unopened) -> Failure {
+pub(crate) fn unopened(name: &str, why: &Unopened) -> Failure {
     let because = match why {
         Unopened::Unseen(error) | Unopened::Unrun(error) => error.to_string(),
         Unopened::Unserved => {
@@ -340,7 +340,7 @@ fn unopened_for(device: &Device, why: &Unopened) -> Failure {
     }
 }
 
-fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
+pub(crate) fn said(context: &Context, answer: &Value, line: &str) -> Result<(), Failure> {
     let written = if context.format().is_json() {
         context.answer(answer)
     } else {
