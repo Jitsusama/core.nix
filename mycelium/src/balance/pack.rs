@@ -607,6 +607,8 @@ mod tests {
     use crate::record::Session;
     use crate::room::{Cores, InHand, Pressure, Room, Takes};
 
+    mod emptiest_first;
+
     const NOW: &str = "2026-11-15T23:39:00Z";
     const GIB: u64 = 1 << 30;
 
