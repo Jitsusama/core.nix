@@ -461,11 +461,11 @@ while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
 network with `away` true, `last_on` when its source last saw it (an RFC
 3339 time or null), its maker and model as its figures and a null
-`network`, since the network holds no entry for one away. eero's fold,
-so every reader, leaves out one a device on the network holds by its
-id, or by the hardware address its id names, in any case, as the home
-page does, and the later of one listed twice; a dock's address holds
-nothing. `home devices NAME` of one away is refused
+`network`, since the network holds no entry for one away. eero's fold
+leaves out one an eero device holds by its id, or by the hardware
+address its id names, in any case, and says one listed twice once, at
+its later time; Home and the home page leave out one any device holds;
+a dock's address holds nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
