@@ -9,7 +9,12 @@
 
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import {
+	askQuit,
+	KEY_QUITS,
+	takeBackQuit,
+} from "../../../lib/internal/session/quit-asker.ts";
 import { SESSION_WANTS } from "../../../lib/internal/session/wants.ts";
 import {
 	fixture,
@@ -73,7 +78,17 @@ function journey(): string {
 	}
 }
 
+/** What a carry names itself as when it asks a session's close. */
+const CARRY = "a carry to osprey from outside its window, steered by tern";
+
 describe("a session that asks its person something as it ends", () => {
+	// Each quit is the person's own /quit unless a case says otherwise.
+	beforeEach(() => askQuit(KEY_QUITS.command));
+	afterEach(() => {
+		takeBackQuit(KEY_QUITS.command);
+		takeBackQuit(CARRY);
+	});
+
 	it("says no want in the presence it leaves, once it quits for good", async () => {
 		recorded();
 		const { emit, fire } = await startSession();
@@ -100,9 +115,9 @@ describe("a session that asks its person something as it ends", () => {
 		await fire("session_shutdown", { reason: "quit" });
 
 		const kept = journey();
-		expect(kept).toContain("ended for good while it asked the person 2 things");
+		expect(kept).toContain("ended for good while it asked the person 1 thing");
 		expect(kept).toContain(`«${HELD.said}» (asked 2026-12-16T16:36Z)`);
-		expect(kept).toContain(`«${ASKED.said}» (asked 2026-12-16T17:24Z)`);
+		expect(kept, "a question is not taken back").not.toContain(ASKED.said);
 		expect(
 			kept.match(/ended for good while it asked/gu),
 			"one line, however many it asked",
@@ -137,6 +152,51 @@ describe("a session that asks its person something as it ends", () => {
 		const left = ownPresence();
 		expect(left?.ended, "it says it ended").toBeDefined();
 		expect(left?.wants?.said, "its ask stands as it did").toBe(HELD.said);
+		expect(journey()).not.toContain("ended for good");
+	});
+
+	it("takes back a held act alone, and leaves a question for who takes its work up", async () => {
+		onQuest();
+		recorded();
+		const { emit, fire } = await startSession();
+		emit(SESSION_WANTS, HELD);
+		emit(SESSION_WANTS, ASKED);
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		const left = ownPresence();
+		expect(left?.wants?.said, "its question stands").toBe(ASKED.said);
+		expect(
+			left?.wanting?.map((one) => one.kind),
+			"the held act is gone",
+		).toEqual(["question"]);
+		expect(journey()).toContain("asked the person 1 thing");
+		expect(journey()).not.toContain(ASKED.said);
+	});
+
+	it("keeps the ask where nobody named the quit, as a held pi's unasked one", async () => {
+		onQuest();
+		recorded();
+		const { emit, fire } = await startSession();
+		emit(SESSION_WANTS, HELD);
+		takeBackQuit(KEY_QUITS.command);
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		expect(ownPresence()?.wants?.said).toBe(HELD.said);
+		expect(journey()).not.toContain("ended for good");
+	});
+
+	it("keeps the ask where a carry asked the quit, since it asks on where it went", async () => {
+		onQuest();
+		recorded();
+		const { emit, fire } = await startSession();
+		emit(SESSION_WANTS, HELD);
+		askQuit(CARRY);
+
+		await fire("session_shutdown", { reason: "quit" });
+
+		expect(ownPresence()?.wants?.said).toBe(HELD.said);
 		expect(journey()).not.toContain("ended for good");
 	});
 
