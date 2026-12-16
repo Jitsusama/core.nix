@@ -350,6 +350,43 @@ describe("what the net does of a change a carry brought into the record", () => 
 		});
 	});
 
+	// A fenced command holds none of the person's credentials, so the
+	// change a done file names is one another account wrote: a title
+	// their own account wrote is no word a done file chose.
+	it("says one their own account wrote by its title on their list, and by its name alone to its session", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "acme",
+			authorSignedIn: true,
+		});
+
+		const verdict = judge(change, known(change), NOON + 10 * MINUTE);
+
+		expect(verdict).toMatchObject({
+			judged: "untold",
+			landing: { ref: "widgets#7", what: "Count the Widgets Twice" },
+		});
+		if (!("landing" in verdict) || verdict.landing === undefined) {
+			throw new Error("no landing was said");
+		}
+		const telling = untoldTelling(verdict.landing, true);
+		expect(telling).toContain("widgets#7, widgets#7 merged, which this quest");
+		expect(telling).not.toContain("Count the Widgets Twice");
+	});
+
+	it("says one another account wrote by its name alone, whoever its file says wrote it", () => {
+		const change = carried({
+			...MERGED,
+			mergedAt: CAME + MINUTE,
+			author: "others",
+		});
+
+		expect(judge(change, known(change), NOON + 10 * MINUTE)).toMatchObject({
+			landing: { what: "widgets#7 merged" },
+		});
+	});
+
 	// A read keeps a loop's line only of the account's own change in its
 	// own repository, so it is no word a done file chose.
 	it("says one a keeper's loop merged after it came with the line its writer left, by its name and never its title", () => {

@@ -296,3 +296,41 @@ describe("what the net does of a change a keeper's loop merged", () => {
 		});
 	});
 });
+
+// A carried change's row keeps its title only where the signed-in
+// account wrote the change (untold.ts): a fenced command holds none
+// of its credentials, so it can only name a change another wrote.
+describe("GitHub's word of who wrote a change", () => {
+	it("keeps who wrote the change, and that it is the account signed in", () => {
+		expect(read(WITH_LINE, { viewer: "Acme", owner: "others" })).toMatchObject({
+			author: "acme",
+			authorSignedIn: true,
+		});
+	});
+
+	it.each([
+		["another account wrote the change", { author: "others" }, "others"],
+		["its host doesn't say who is signed in", { viewer: "" }, "acme"],
+	])("keeps the writer alone where %s", (_where, whose, author) => {
+		const stands = read(WITH_LINE, whose);
+
+		expect(stands.author).toBe(author);
+		expect(stands).not.toHaveProperty("authorSignedIn");
+	});
+
+	it("keeps no writer where its host names none, whoever is signed in", () => {
+		const stands = read(WITH_LINE, { author: "" });
+
+		expect(stands).not.toHaveProperty("author");
+		expect(stands).not.toHaveProperty("authorSignedIn");
+	});
+
+	it("reads the writer back from the change's file as it was kept", () => {
+		const change = landed(read(loopMessage()));
+
+		expect(change.stands).toMatchObject({
+			author: "acme",
+			authorSignedIn: true,
+		});
+	});
+});
