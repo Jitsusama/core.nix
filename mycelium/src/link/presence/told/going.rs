@@ -127,8 +127,7 @@ impl<S: Store> End<S> {
             self.light.remove(&session);
             match node {
                 Some(node)
-                    if self.going.kept.contains(&session)
-                        && !living.contains(session.as_str()) =>
+                    if self.going.kept.contains(&session) && !living.contains(session.as_str()) =>
                 {
                     let read = (Instant::now(), node.answered);
                     self.going.waiting.entry(session).or_insert(read);
