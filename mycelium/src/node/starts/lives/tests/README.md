@@ -32,8 +32,8 @@ hold a session named says no end, nor does a start refused, landed
 or told of before; an end is said once and the first stands; the
 file says each on a line of its own, counted toward what the file
 grew by, and reads it back onto the newest start of its hold above
-it, a signal as a code and the first read standing, passing over
-one with no such start; a file written whole says it on its start;
+it, an end by a signal as one by a code and the first read
+standing, passing over one with no such start; a file written whole says it on its start;
 a hold started again says no end of the start before it; an end
 told before its start lands is said on that start's line as it is
 first written, one told while no start is landing is kept nowhere,
