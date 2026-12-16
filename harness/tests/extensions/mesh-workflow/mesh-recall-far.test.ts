@@ -16,6 +16,9 @@ import { fixture, startSession } from "./support/mesh.ts";
 const REPACK = "QEST-20261206-5HJZ8Z";
 const FAR = "QEST-20261122-1OGSE7";
 
+/** The fixture's session's own quest. */
+const OWN = "QEST-20261021-7M6JKG";
+
 let servers: Server[] = [];
 let clients: Socket[] = [];
 
@@ -212,6 +215,28 @@ describe("mesh_recall where this machine's node answers for another machine", ()
 		expect(told).not.toContain(FAR);
 		expect(told).not.toContain("is kept on");
 		expect(keptRecall().found).toEqual([{ hypha: REPACK, cells: [] }]);
+	});
+
+	it("names no record of the asker's own quest that another machine keeps", async () => {
+		const env = await sensing(
+			machines(
+				{ machine: "tern", said: said([]) },
+				{
+					machine: "kestrel",
+					said: said([farRow({ quest: OWN }), farRow()]),
+				},
+			),
+		);
+		const { tools } = await startSession(env);
+
+		const told = await recalling(tools, "night repack stopped");
+
+		expect(told).toContain("One record is named that holds night repack");
+		expect(told).toContain(`1. ${FAR} «Keep Every Cell Moving» is kept on`);
+		expect(told).not.toContain(OWN);
+		expect(keptRecall().found).toEqual([
+			{ hypha: FAR, cells: [], machine: "kestrel" },
+		]);
 	});
 
 	it("says a machine that was silent, in its node's words as a quote", async () => {

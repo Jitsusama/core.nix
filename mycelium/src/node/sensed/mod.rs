@@ -116,6 +116,10 @@ struct Kept {
     /// Whether a lane alone said its last move, which no word of the
     /// node's own has found since ([`found::Sayer::Lanes`]).
     lanes_alone: bool,
+    /// When a reading made on this machine last said it ([`here`]), in
+    /// milliseconds since the epoch: none where only the machine that
+    /// made this one has since the node began.
+    here: Option<i64>,
 }
 
 /// Lets go of each of `units` no receptor said within a [`SAID_WITHIN`]
@@ -588,6 +592,7 @@ impl<S: Store + Clone + Send + Sync + 'static> Shared<S> {
             .await
             .map_err(|error| format!("{}: {error}", crate::sense::TAKING_FAILED))??;
         self.tie_fed(&receptor, &found.fed, now);
+        self.keep_fed().await;
         if let Some(line) = unrested {
             said!("{line}");
         }
@@ -720,6 +725,7 @@ mod answer;
 mod aside;
 mod asked;
 mod found;
+mod here;
 mod kept_said;
 mod lanes;
 mod machines;

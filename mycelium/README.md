@@ -506,13 +506,58 @@ The harness mesh's messages and presence, carried between machines:
   (`stayed-needed.tsv` in its state folder) holds a path of that
   machine that may be needed and no later row ends, nor while
   that file doesn't read: such a machine is kept by `stayed`. An
-  emptying's end is a line of the day's file too, as `{"at":
+  emptying is a line of the day's file as its program is begun,
+  with `"began": true` where its end has `ended`, since the
+  program may run for hours; and its end is a line too, as `{"at":
   "2026-12-16T09:00:00Z", "machine": "skiff", "word": "armed",
   "empty": "osprey", "to": "tern", "ended": "emptied"}`: `ended`
   is `emptied`, `no_landing`, `{"not_ours": WHY}`, or
   `{"unemptied": {"code": N, "said": WORDS}}` with the code the
-  program ended at and its last words. One more machine its
-  watch would start is still only said. Known of it: the machine is judged by the record it
+  program ended at and its last words.
+  Where its watch would start one more machine, the node starts
+  one the arming file names that is stopped, first one it
+  stopped itself by a look: each machine an asking of its
+  stopped is kept, a name a line, in the file `stopped` of the
+  folder its looks are kept in, and the last stopped that the
+  arming file names still and that doesn't say itself now is
+  asked started, by the make its book holds standing, for whom
+  it was made, or, for one made beside the book, at the place
+  and for the asker the arming file says. Where none of those
+  may be asked it starts one another stopped: a machine the
+  arming file names whose record reads stopped on its
+  provider's word, as the node's own way in to it said since
+  the node began, for twenty minutes or more, the last stopped
+  first; one made beside the book only where the record the
+  node keeps of it says this node made it, as for a stop. One
+  that reads stopped and runs still, its link at rest or
+  holding the node off, is none to start. A start is one of its
+  askings: one at a time, and none of a machine inside twenty
+  minutes of its last, so a machine just stopped isn't started
+  nor one just started stopped; and after a start that ended
+  well none begins for ten minutes, in which the machine links
+  and is weighed. Its end is a line of the day's file, as
+  `{"at": "2026-12-16T09:00:00Z", "machine": "skiff", "word":
+  "armed", "start": "osprey", "ended": "started"}`: `ended` is
+  `started`, `{"not_ours": WHY}` or `{"refused": WORDS}`. A
+  machine it stopped that says itself now was started by another
+  and is kept as stopped no longer. It makes no machine: where
+  none the arming file names is stopped, a watch that would
+  start one is only said, and a new machine is made by whoever
+  asks one. Known of the start: its
+  watch names no machine to start, so the last stopped is
+  started whatever its size; a machine a person stopped by hand
+  and means to keep stopped is started all the same while the
+  arming file names it, twenty minutes on at the soonest, so
+  its line is taken out of that file first; a machine whose way
+  in says nothing of its provider reads out of reach, not
+  stopped, and is started only if the node stopped it itself;
+  a machine a person started and
+  stopped again since stays the node's to start until it is seen
+  up; a machine made beside the book is asked started and not
+  waited for, and what its maker lays on a machine once it
+  answers is the maker's to lay; and the file is the node's own
+  state, so who writes there chooses among the machines root
+  armed it for, and no others. Known of it: the machine is judged by the record it
   last said and by no ask it answers in the act, so work another
   machine lands on it in the minutes between is cut by a stop that
   keeps its disk, as is a session the node carries on off its own
@@ -621,18 +666,32 @@ The harness mesh's messages and presence, carried between machines:
   silent, off and failing; what is for you; what landed in the last
   day; and the same rows for each web of cells the node says is woven.
   It is not well while a cell is stuck or out of reach or a receptor
-  is failing, and well only once all three were read. A number no
+  is failing, and well only once all three were read. A cell that
+  went out of reach in the last three minutes, by the time its
+  record says it went, is counted as lately out of reach and isn't
+  wrong yet, since a node that begins again holds every other
+  machine's cells so until its links stand; one whose record says no
+  time is wrong at once. A number no
   record says is `not read` with why, and null in the one line `-o
   json` prints (`"schema": "mycelium.vita/1"`), never 0: a need put
   or taken and a cell overloaded are so today, and a node keeps the
   ends and landings of its own machine's sessions alone, so those
-  rows name the machine and how many others hold cells. Counting
+  rows name the machine and how many others hold cells. How the
+  realm's sessions ended is read from no node: the `necromass` row
+  counts, from the humus beside this machine's state (or the folder
+  `--humus` names), each session that ended in the last day once, by
+  the last line its machine's necromass left of it: a septum,
+  landed, autolysis, ended by tending, lost, dieback or not said,
+  on however many machines' lines this one holds. A machine that
+  keeps no humus says so. Counting
   afresh costs the node a list of every cell, so a surface never does
   it: `mycelium vita --follow`, which each machine runs as a service,
   counts each minute and keeps the latest whole where the home
   realm's node serves it as the kind `vita`, one small record at any
   number of cells, and each count a line of its day (UTC) beside it,
   with how long it took to count and what the node served before it.
+  Fourteen days' lines stay: an older day's file goes as the first
+  count of a new day is kept.
   A minute the node gave it no count, as one too busy to answer in
   four seconds, is kept as a count of no numbers that says why, so
   the latest never says an older minute as now.

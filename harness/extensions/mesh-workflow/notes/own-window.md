@@ -39,8 +39,8 @@ A question it owed from before the window was the person's is not
 asked again there, and its asker is told the window reads it with
 the person's next line.
 
-Its presence says `ownWindow`, and a sender of a question, hold or
-pivot is told at once, by address, that it starts no turn there and
+Its presence says `ownWindow`, and a sender of a question or hold
+is told at once, by address, that it starts no turn there and
 where to send it for an answer now: `to: person`, naming the steward
 that presence names unless that is the sender itself. A
 sender answering a question that window asked is told nothing,

@@ -9,7 +9,7 @@
 
 import { statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { isId, prefixOf } from "../creation/id.ts";
+import { isHyphaId, isId } from "../creation/id.ts";
 import {
 	type Entry,
 	hashRead,
@@ -185,9 +185,9 @@ function parsedByTheWalk(path: string): boolean {
 	const name = basename(path);
 	if (name === "README.md") {
 		const quest = basename(dirname(path));
-		return isId(quest) && prefixOf(quest) === "QEST";
+		return isHyphaId(quest);
 	}
 	if (!name.endsWith(".md")) return false;
 	const base = name.slice(0, -3);
-	return isId(base) && prefixOf(base) !== "QEST";
+	return isId(base) && !isHyphaId(base);
 }

@@ -58,7 +58,7 @@ The executable tripwire is
 The skill is the agent's specification, so a lagging skill is a
 defect in the same PR.
 
-- [ ] `quest-convention` and `quest-format` updated for any changed
+- [ ] `hypha-convention` and `hypha-format` updated for any changed
   behaviour.
 - [ ] The extension README updated.
 - [ ] `docs/convention-coverage.md` updated: any rework gap this PR

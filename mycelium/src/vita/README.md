@@ -10,5 +10,9 @@ records and does one thing more with it.
 - `drawn.rs`: the count as a person reads it in a terminal, a row for
   each thing counted and a line for each web that is not well.
 - `followed.rs`: what a follower adds to each count it keeps, how long
-  the count took and what the node served before it, and the count of
-  no numbers kept for a minute the node gave none.
+  the count took and what the node served before it, the count of no
+  numbers kept for a minute the node gave none, and how many days of
+  its lines stay.
+- `humus.rs`: how the realm's sessions ended in the last day, read
+  from the lines each machine's necromass leaves in the humus and
+  from no node, each session once by its last line.

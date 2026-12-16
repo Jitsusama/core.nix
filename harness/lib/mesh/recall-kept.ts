@@ -62,8 +62,9 @@ export interface RecallKept {
 	/** What its node came to; left out where no node was asked. */
 	readonly node?: RecallNode;
 	/**
-	 * What asked: the tool itself, or a need the network had no live
-	 * cell for, which is answered from the records in its place.
+	 * What asked: the tool itself, or a need, which is answered from
+	 * the records where the network had no live cell for it, and beside
+	 * the cell it went to where one word alone found that cell.
 	 */
 	readonly by: "recall" | "need";
 }

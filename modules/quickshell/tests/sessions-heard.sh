@@ -138,8 +138,11 @@ heard "a bell's line saying no kind for a want whose record says one" 0 \
 # offers no answers, and one raised over an old ask its record led
 # with, put off. And one new ask more, which is then put off and named
 # anew for nothing, and one that stands while three hundred come and go
-# and rings no second time.
-heard "the want bell rung for two calls held, a yes marked an answer, a look and eleven piled" 15 \
+# and rings no second time. And two about a start of its session's
+# harness: a new ask, which that start then says again for nothing, and
+# one worded the same that the same start raises after it. And one more
+# that rings before its session parks.
+heard "the want bell rung for two calls held, a yes marked an answer, a look and fourteen piled" 18 \
   "sessions: rang the want bell for LIVE01 (approval)"
 heard "the want bell held for an ask for his yes marked an answer, him marked away" 1 \
   "sessions: held the want bell for LIVE01 (approval), since his desktop marks him away"
@@ -189,6 +192,14 @@ heard "the last line said for an ask he put off says so, once" 1 \
   "since he put its ask off, the last line said for that ask"
 heard "no bell rung for an ask come up from beneath one gone by the bell, said each time" 3 \
   "sessions: rang no want bell for LIVE01 (approval), since an ask raised after it was heard first"
+# Twice for an ask its session's harness, started again, says under a
+# new count: one that stood before the shell began, which came back
+# read as raised over what was heard, and one that rang. And twice for
+# an ask kept through its session's park, as that session wakes: one
+# that rang before the park, and one a shell begun while the session
+# was parked heard only as kept.
+heard "no bell rung for an ask a start of its session's harness says again, said each time" 4 \
+  "sessions: rang no want bell for LIVE01 (approval), since its session, started again, said again an ask heard before"
 # One of LIVE01's that rang, put off after and named anew says no such
 # line, and one put off before it could ring says it once and not again
 # under its next name: the line is asked of by the raising. And one of
@@ -198,7 +209,7 @@ heard "no bell rung for an ask come up from beneath one gone by the bell, said e
 # the bell, which is asked beside the names.
 heard "no bell rung for two asks of another session he put off, each once" 2 \
   "sessions: rang no want bell for LIVE01 (approval), since he put its ask off"
-heard "a bell not rung, the seventeen above and no other" 17 "sessions: rang no want bell for "
+heard "a bell not rung, the twenty-one above and no other" 21 "sessions: rang no want bell for "
 # What the shell asks the daemon by itself says which it is: an ask he
 # put off, asked again as the daemon's hour for it ends, or one under
 # another name that is shown to be that ask raised anew. Said alike,
@@ -247,9 +258,9 @@ heard "the last of a file's lines saying it is the last" 1 \
 heard "a portal's file not believed, once for each kind of reason and no more" 16 \
   "sessions: the portal's file "
 heard "a cell a portal's line named that wasn't believed, never" 0 "LıVE01"
-# Under the thirty bells and the one answer that sounded, and under none held.
-heard "what had the keys, under each sound that sounded and no other" 31 "sessions: as it rang "
-heard "no window having the keys as it rang" 28 "sessions: as it rang no window had the keys"
+# Under the thirty-three bells and the one answer that sounded, and under none held.
+heard "what had the keys, under each sound that sounded and no other" 34 "sessions: as it rang "
+heard "no window having the keys as it rang" 31 "sessions: as it rang no window had the keys"
 rang="sessions: as it rang window 90 had the keys, its portal's file kitty-900 "
 heard "a portal showing another cell as it rang, the cell said" 1 "${rang}showing OUTRCH"
 heard "a portal's line not believed as it rang, and why" 1 \

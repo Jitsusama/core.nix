@@ -165,19 +165,37 @@ function leftSaid(left: Necromass | undefined): string[] {
 }
 
 /**
- * Who to ask of a holder: the other cells saying they are on its
- * quest, and whether the asker is. A presence says its own quest, so
- * the answer says the cells say so, not that they wrote the passage.
+ * Who to ask of a holder: the cells saying they are on its quest. A
+ * presence says its own quest, so the answer says the cells say so,
+ * not that they wrote the passage.
  */
-function whoSaid(cells: readonly Presence[], own: boolean): string {
-	const others =
-		cells.length > 0
-			? `${own ? "Also saying" : "Saying"} they are on it now: ${cells.map(cellSaid).join("; ")}. Ask by address for what the record lacks.`
-			: "";
-	if (own) return `This cell's own quest.${others === "" ? "" : ` ${others}`}`;
-	return others === ""
-		? "No live cell is on it: the record answers in its place."
-		: others;
+function whoSaid(cells: readonly Presence[]): string {
+	return cells.length > 0
+		? `Saying they are on it now: ${cells.map(cellSaid).join("; ")}. Ask by address for what the record lacks.`
+		: "No live cell is on it: the record answers in its place.";
+}
+
+/**
+ * The asker's own quest, where its record holds the need: one
+ * sentence after the records and never one of them. A cell's words
+ * for what it lacks are its own work's words, so its own record
+ * matched best in 30 of 78 recalls on 16 December and was read back to
+ * the cell that wrote it, in the first place. `alone` says no other
+ * record holds it. The other cells on the quest are still said: they
+ * may hold what its record lacks.
+ */
+function ownSaid(
+	holder: Holder,
+	cells: readonly Presence[],
+	alone: boolean,
+): string {
+	const record = `This cell's own hypha's record (${holder.hypha})`;
+	const says = alone
+		? `${record} says it, which this cell has already.`
+		: `${record} says it too and is not among those named.`;
+	return cells.length > 0
+		? `${says} Also saying they are on that hypha now: ${cells.map(cellSaid).join("; ")}. Ask by address for what its record lacks.`
+		: says;
 }
 
 /** One holder as the asker reads it. */
@@ -185,7 +203,6 @@ function holderSaid(
 	holder: Holder,
 	rank: number,
 	cells: readonly Presence[],
-	own: boolean,
 	left: Necromass | undefined,
 ): string {
 	const status =
@@ -193,7 +210,7 @@ function holderSaid(
 			? ""
 			: ` (${cutWhole(plainQuotes(oneLine(holder.status)), 24)})`;
 	return [
-		`${rank}. ${holder.hypha} ${quoted(holder.title, FIELD_CHARS)}${status} says ${holder.says.join(", ")}. ${whoSaid(cells, own)}`,
+		`${rank}. ${holder.hypha} ${quoted(holder.title, FIELD_CHARS)}${status} says ${holder.says.join(", ")}. ${whoSaid(cells)}`,
 		...holder.lines.map(
 			(line) =>
 				`   - ${placeSaid(line)}: ${quoted(line.text, FIELD_CHARS * 3)}`,
@@ -206,12 +223,20 @@ function holderSaid(
 interface RecallAnswer {
 	/** What is said to the asker; nothing where no record holds it. */
 	readonly said: string;
-	/** The records named, best first: as many as were asked for. */
+	/**
+	 * The records named, best first: as many as were asked for, and
+	 * never the asker's own quest's.
+	 */
 	readonly holders: readonly Holder[];
-	/** The records only another machine keeps, named after those. */
+	/**
+	 * The records only another machine keeps, named after those, and
+	 * never the asker's own quest's.
+	 */
 	readonly far: readonly FarRow[];
 	/** What asking this machine's node came to; nothing where none was. */
 	readonly node?: string;
+	/** What is said of the asker's own quest, where its record holds it. */
+	readonly own?: string;
 	/** The things of the need no record says. */
 	readonly unsaid: readonly string[];
 	/** How the read of the records went. */
@@ -271,12 +296,6 @@ async function recallOf(
 		farOf(at, words, most, asked.nodeWaitMs),
 	]);
 	const found = recalled(words, read.records, read.read);
-	const holders = found.holders.slice(0, most);
-	const far = farRows(
-		node,
-		new Set(holders.map((holder) => holder.hypha)),
-		most,
-	);
 	const cells = cellsByQuest(asked.present ?? (await peers(at)).present);
 	const mine = new Set(at.peer.addresses);
 	const onIt = (quest: string) =>
@@ -290,23 +309,38 @@ async function recallOf(
 		at.peer.quest === quest ||
 		mine.has(quest.slice(quest.lastIndexOf("-") + 1)) ||
 		(cells.get(quest) ?? []).length > onIt(quest).length;
+	const ownHolder = found.holders.find((holder) => isOwn(holder.hypha));
+	const holders = found.holders
+		.filter((holder) => !isOwn(holder.hypha))
+		.slice(0, most);
+	// A record another machine keeps is named only where none read
+	// here is the same quest's, the asker's own among them, so it takes
+	// a place and never repeats one.
+	const far = farRows(
+		node,
+		new Set(found.holders.map((holder) => holder.hypha)),
+		most,
+	).filter((one) => !isOwn(one.row.quest));
 	let lefts = 0;
 	const said = [
 		...holders.map((holder, index) => {
 			const others = onIt(holder.hypha);
-			const own = isOwn(holder.hypha);
-			const ended = others.length === 0 && !own && lefts++ < LEFT_OF_MOST;
+			const ended = others.length === 0 && lefts++ < LEFT_OF_MOST;
 			const left = ended ? necromassOf(holder.hypha)[0] : undefined;
-			return holderSaid(holder, index + 1, others, own, left);
+			return holderSaid(holder, index + 1, others, left);
 		}),
 		...far.map((one, index) =>
-			farRowSaid(
-				one,
-				holders.length + index + 1,
-				whoSaid(onIt(one.row.quest), isOwn(one.row.quest)),
-			),
+			farRowSaid(one, holders.length + index + 1, whoSaid(onIt(one.row.quest))),
 		),
 	].join("\n");
+	const own =
+		ownHolder === undefined
+			? undefined
+			: ownSaid(
+					ownHolder,
+					onIt(ownHolder.hypha),
+					holders.length + far.length === 0,
+				);
 	const cellsOn = (quest: string) =>
 		onIt(quest).flatMap((one) => one.addresses.slice(0, 1));
 	const asker = at.peer.addresses[0];
@@ -338,6 +372,7 @@ async function recallOf(
 		...(node === undefined ? {} : { node: node.said }),
 		unsaid: found.unsaid,
 		read,
+		...(own === undefined ? {} : { own }),
 	};
 }
 
@@ -399,13 +434,17 @@ export async function recall(at: Local, params: RecallParams): Promise<Answer> {
 		);
 	}
 	if (count === 0) {
+		const none =
+			found.own === undefined
+				? `No record holds ${words.join(" ")} in one passage: ${readSaid(found)}.${unsaid}${node}`
+				: `No other hypha's record holds ${words.join(" ")} in one passage: ${readSaid(found)}.${unsaid}${node} ${found.own}`;
 		return answer(
-			`No record holds ${words.join(" ")} in one passage: ${readSaid(found)}.${unsaid}${node} Say it in other words of the work, or ask the network who works on it: mesh_send to need, with about. ${found.node === undefined ? "A quest kept on another machine is not read here; quest" : "Quest"} show reads one by its id.`,
+			`${none} Say it in other words of the work, or ask the network who works on it: mesh_send to need, with about. ${found.node === undefined ? "A quest kept on another machine is not read here; quest" : "Quest"} show reads one by its id.`,
 			{ holders: [] },
 		);
 	}
 	return answer(
-		`${count === 1 ? "One record is named that holds" : `${count} records are named that hold`} ${words.join(" ")}, best first; ${readSaid(found)}.${unsaid}${node} ${RECORDS_NOT_ORDERS} quest show with a record's id reads it whole.\n\n${found.said}`,
+		`${count === 1 ? "One record is named that holds" : `${count} records are named that hold`} ${words.join(" ")}, best first; ${readSaid(found)}.${unsaid}${node} ${RECORDS_NOT_ORDERS} quest show with a record's id reads it whole.\n\n${found.said}${found.own === undefined ? "" : `\n\n${found.own}`}`,
 		{
 			holders: found.holders,
 			...(found.far.length > 0 ? { far: found.far } : {}),
@@ -415,10 +454,11 @@ export async function recall(at: Local, params: RecallParams): Promise<Answer> {
 
 /**
  * What the records hold of a need the network found no live cell for,
- * as a sentence and the records after it, or nothing where none holds
- * it or none can be read: said at the end of the need's refusal, so
- * its asker hears who held it and what they left rather than only that
- * it is lost. `present` is the cells the refusal has read already. It
+ * or found one for by a single word, as a sentence and the records
+ * after it, or nothing where none holds it or none can be read: said
+ * at the end of the need's refusal, so its asker hears who held it and
+ * what they left rather than only that it is lost, and at the end of
+ * the word of where a one-word need went. `present` is the cells the refusal has read already. It
  * names {@link NEED_HOLDERS} records and reads for {@link NEED_WAIT_MS}
  * at the most, and never fails the refusal it is said in.
  */

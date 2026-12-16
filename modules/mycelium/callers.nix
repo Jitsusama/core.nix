@@ -86,6 +86,30 @@ in
       "group"
     ]
   ))
+  # The hourly ask of the providers, and the finding it tells.
+  (holds ./tells/unlisted.sh [ ''balance "''${asks[@]}" -o json)'' ] "balance" (
+    realm
+    ++ [
+      "balance"
+      "--provider"
+      "/run/somewhere"
+      "-o"
+      "json"
+    ]
+  ))
+  (holds ./tells/unlisted.sh [ ''send --from "$from" --intent finding --text -'' ] "send" (
+    realm
+    ++ [
+      "send"
+      "--from"
+      "someone"
+      "--intent"
+      "finding"
+      "--text"
+      "-"
+      "group"
+    ]
+  ))
   (holds ./home.nix [ "\"balance\"\n    \"--follow\"" ] "balance" (
     realm
     ++ [
@@ -361,15 +385,40 @@ in
     ]
   ))
   # The portal's new work on a cloud machine, in a place where one is
-  # given, and its listing of the places work may start in, each after
-  # the socket and the realm it was given. The work's own words follow
-  # the place and a `--`, which help doesn't read.
+  # given, the same asked once more with no such need where the node
+  # said no cloud machine takes it, and its listing of the places work
+  # may start in, each after the socket and the realm it was given. The
+  # work's own words follow the place and a `--`, which help doesn't
+  # read.
+  (holds ../portal/src/sprout.rs
+    (
+      portalNames
+      ++ [
+        "let needs = (cloud == Cloud::Needed).then_some(NEEDS);"
+        "let asked = named.chain([\"sprout\", \"-o\", \"json\"]).chain(needs);"
+        "format!(\"--in={place}\")"
+        "let work = [\"--\".to_owned(), sprout.words.clone()];"
+        "asked.chain(place).chain(work).collect()"
+      ]
+    )
+    "sprout"
+    (
+      socket
+      ++ realm
+      ++ [
+        "sprout"
+        "-o"
+        "json"
+        "--in=somewhere"
+      ]
+    )
+  )
   (holds ../portal/src/sprout.rs
     (
       portalNames
       ++ [
         "const NEEDS: &str = \"--need=cloud\";"
-        "named.chain([\"sprout\", \"-o\", \"json\", NEEDS])"
+        "let asked = named.chain([\"sprout\", \"-o\", \"json\"]).chain(needs);"
         "format!(\"--in={place}\")"
         "let work = [\"--\".to_owned(), sprout.words.clone()];"
         "asked.chain(place).chain(work).collect()"
@@ -424,6 +473,42 @@ in
         "machine=somewhere"
         "--folder"
         "/tmp"
+      ]
+    )
+  )
+  # The record of open work, asking each realm's node which cells are
+  # there. The fields it reads of each line are held by no check: where
+  # the nodes list sessions and name no quest on any, it writes nothing.
+  (holds ../open-quests/record_list.py
+    [ "[node, \"--realm\", realm, \"cells\", \"--all\", \"--output\", \"json\"]" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--all"
+        "--output"
+        "json"
+      ]
+    )
+  )
+  # How it takes a cell to stand that holds its quest: the five words it
+  # reads as up to take a turn, held to the words the node takes as
+  # standings to list by. That is the flag's list, not the word a cell's
+  # line says, which the node keeps beside it by hand; and `unreachable`,
+  # `parked` and `unreachable_since`, which the record reads too, are no
+  # value of the flag, so nothing here holds them.
+  (holds ../open-quests/record_list.py
+    [ "UP = {\"moving\", \"quiet\", \"needs-you\", \"stuck\", \"paused\"}" ]
+    "cells"
+    (
+      realm
+      ++ [
+        "cells"
+        "--standing"
+        "moving,quiet,needs-you,stuck,paused"
+        "--output"
+        "json"
       ]
     )
   )

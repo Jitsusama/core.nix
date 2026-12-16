@@ -1,0 +1,7 @@
+{
+	"name": "SOON_SECOND_MS",
+	"where": "lib/internal/shell/spawner.ts",
+	"number": 3,
+	"unit": "s",
+	"why": "The second of the three sooner sayings of a spawner's first word to its node, counted as the first is, from when the first saying ended."
+}
