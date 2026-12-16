@@ -24,7 +24,7 @@ import { learnNoPerson } from "../../../../lib/internal/session/no-person.ts";
 import { PARK_ASK } from "../../../../lib/internal/session/park.ts";
 import { ROLLOVER_RECORD } from "../../../../lib/internal/session/rollover.ts";
 import { answerWant, wantId } from "../../../../lib/internal/session/wants.ts";
-import { session, told, WINDOW } from "../../support/asked-review.ts";
+import { link, session, told, WINDOW } from "../../support/asked-review.ts";
 import {
 	aHomeEachCase,
 	doorIn,
@@ -272,7 +272,7 @@ describe("an act on another's change, held for the person's word", () => {
 		const refused = await offer(65, "merge");
 
 		expect(refused).toContain(
-			'If it stops being wanted, or needs no word of theirs after all, take it back with the away tool (withdraw: "merge:https://github.com/harbour/world/pull/65", sent alone): that only stops asking them, and nothing is done or closed.',
+			`If it stops being wanted, or needs no word of theirs after all, take it back with the away tool (withdraw: "merge:${link(65).toLowerCase()}", sent alone): that only stops asking them, and nothing is done or closed.`,
 		);
 		const taken = takeBackWanted(
 			HEADLESS as unknown as ExtensionContext,
@@ -292,9 +292,7 @@ describe("an act on another's change, held for the person's word", () => {
 
 		const refused = await offer(66, "ready");
 
-		expect(doorIn(refused)).toBe(
-			"tend:https://github.com/harbour/world/pull/66",
-		);
+		expect(doorIn(refused)).toBe(`tend:${link(66).toLowerCase()}`);
 		expect(refused.split("withdraw:")).toHaveLength(2);
 	});
 
