@@ -112,6 +112,11 @@ Singleton {
     function awaited(cards) {
         return Said.anyAwaited(root.uncalled, now, cards);
     }
+    // Whether they wait on him in this one meeting, which its letter
+    // speaks for (Starting.qml).
+    function awaitedIn(meeting, cards) {
+        return meeting !== null && Said.awaited(meeting, now, cards);
+    }
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)
 

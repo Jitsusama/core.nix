@@ -2972,8 +2972,12 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   asks, a thing to do it left him, a meeting begun that he's in with
   others, and the machine's own urgent things (a battery about to go, a
   disk full, a timer rung, tokens running out). Anything else opens where
-  it came from, For You with the cursor on its row; with nothing waiting
-  Super+N opens For You on its first row.
+  it came from, For You with the cursor on its row, and Super+N there
+  goes on to the one after, so such a thing never ends the walk; with
+  nothing waiting Super+N opens For You on its first row. A meeting is a
+  letter only while the one its notice tells is the one people wait on
+  him in: where an invitation he hasn't answered starts first, no letter
+  names it or joins its call.
 - **What it says, each in its place.** The path names what triggered it,
   and the mode word's room where it is in the pile and the key that opens
   the one after, "1 of 4 · Super+N next". Its first row is what it is, its
@@ -3006,9 +3010,10 @@ You, so -, Escape, d, the drawer and the foot are the launcher's own.
   is the key that opened them; past the last it opens For You, the foot
   saying that was the last, and there it closes. ]b and [b step to the
   letter beside, and at either end the foot says so. The pile holds its
-  order while the launcher is open: a newcomer joins at the end, and a
-  letter that left is counted no more, so the one after an answered
-  "1 of 3" is "1 of 2".
+  order while the launcher is open: a newcomer joins at the end, where
+  the last letter's Super+N and ]b find it, and a letter that left is
+  counted no more, so the one after an answered "1 of 3" is "1 of 2".
+  Shut, the pile is let go, and the next opening counts from its first.
 
 On the desktop, windows sit in a grid: columns side by side, each holding
 windows stacked above and below. Super with the arrows moves focus through

@@ -50,8 +50,14 @@ Piece {
     context: !meeting ? "" : meeting.place ? `${Calendar.span(meeting)}, ${meeting.place}`
         : Calendar.span(meeting)
     // Its letter says when it began and who is in it, never its own name
-    // again as what it holds up (E6N55C, 2026-12-15).
-    letter: !meeting ? ({}) : ({ began: meeting.start, by: Calendar.withWhom(meeting) })
+    // again as what it holds up (E6N55C, 2026-12-15), and only while the
+    // meeting told here is the one people wait on him in. The puppy comes
+    // for any such meeting (waited), so where an invitation he hasn't
+    // answered starts first and is the one told, this says no letter: one
+    // would name that meeting, and its Return join its call, where nobody
+    // waits on him.
+    letter: !Calendar.awaitedIn(meeting, Options.notices.cards) ? ({})
+        : ({ began: meeting.start, by: Calendar.withWhom(meeting) })
     actions: !meeting ? [] : meeting.link ? [{
         glyph: Words.glyph("verb:calendar:join"),
         name: Words.name("verb:calendar:join"),

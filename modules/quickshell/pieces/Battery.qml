@@ -56,11 +56,12 @@ Piece {
     context: battery.changeRate >= 0.05
         ? `drawing ${battery.changeRate.toFixed(1)} W` : "plug in to keep going"
     // Its letter says what to do whatever it draws, and what happens
-    // otherwise: UPower hibernates the machine before the battery is
-    // empty (modules/power-profiles-daemon).
+    // otherwise: UPower stops the machine before the battery is empty
+    // (modules/power-profiles-daemon), by hibernating one that can, so it
+    // says only that it stops, which holds of one that can't too.
     letter: ({
             does: "plug in to keep going",
-            unless: "left unplugged, the machine hibernates before the battery is empty"
+            unless: "left unplugged, the machine stops before the battery is empty"
         })
     actions: PowerProfiles.profile === PowerProfile.PowerSaver ? [] : [{
         glyph: Words.glyph("verb:on:low:save"),

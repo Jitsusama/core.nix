@@ -31,14 +31,6 @@ const OPENED = ["session", "todo", "meeting", "machine"];
 const LINE_END = /\s+$/u;
 const GAPS = /\n{3,}/gu;
 
-// The six parts every opened letter says, in the order they're read: what
-// triggered it, what it is, what led to it, what it holds up, what ends it
-// and a way in (Joel, 2026-12-14: "it is also super important if I am
-// given a choice dialog that I have the context needed to handle it in
-// that dialog. ... i also don't have in my head the context the agent has
-// been working through. or whatever triggered the notice").
-const PARTS = ["triggered", "is", "led", "holds", "ends", "way"];
-
 // What a thing wants of him: his answer where somebody waits on his word
 // (`asks`), an act where only he can do it (`does`), and otherwise only to
 // be read.
@@ -47,12 +39,6 @@ function kindOf(thing) {
         return "answer";
     }
     return thing?.does === true ? "do" : "read";
-}
-
-// The menu of For You a kind is filed in, which its path names: what
-// needs him, or what is important.
-function filedIn(kind) {
-    return kind === "read" ? "important" : "needs";
 }
 
 // Whether a thing opens as a letter of its own, by where it comes from.
@@ -129,13 +115,16 @@ function nextOf(names, standing, from) {
 // The name of the letter beside `from`, the next still standing (`by` 1)
 // or the one before (-1), as ]b and [b step, or "" at either end: a step
 // leaves the letter lying and never wraps, so the pile has an end he can
-// find.
+// find. A newcomer counts as after all the pile held, as it does once
+// the pile is held anew, so one come while the last letter is open is
+// the one after it and never passed over.
 function besideOf(names, standing, step) {
-    const at = names.indexOf(String(step.from));
+    const all = names.concat(standing.filter(name => !names.includes(name)));
+    const at = all.indexOf(String(step.from));
     if (at < 0) {
         return "";
     }
-    const side = step.by < 0 ? names.slice(0, at).reverse() : names.slice(at + 1);
+    const side = step.by < 0 ? all.slice(0, at).reverse() : all.slice(at + 1);
     return side.find(name => standing.includes(name)) ?? "";
 }
 
@@ -256,20 +245,16 @@ function holdsSaid(letter, said, ago) {
     return parts.filter(part => part !== "").join(" \u00b7 ");
 }
 
-// Which of the six parts a letter leaves out, by name, in the order
-// they're read: one it says as nothing, or as no end at all. A session's
-// ask that doesn't say what led to it still opens, and says so (leftSaid),
-// until the tool it asks through refuses one (E6N55C, 2026-12-15).
-function leftOut(letter) {
-    const says = part => (Array.isArray(letter?.[part]) ? letter[part].length > 0
-        : String(letter?.[part] ?? "").trim() !== "");
-    return PARTS.filter(part => !says(part));
-}
-
 // What a letter says in place of what led to it, where its source left
 // that out: plainly, whose it was to say (Joel, 2026-12-11: "the iteeem
-// tells me nothing about what they are wanting to let me know").
+// tells me nothing about what they are wanting to let me know"). A
+// session's ask that doesn't say it still opens, and says so, until the
+// tool it asks through refuses one (E6N55C, 2026-12-15). Nothing where
+// nobody is named whose it was, or only the thing itself, as a thing to
+// do with no session is: it never left its own context out.
 function leftSaid(letter, said) {
-    return leftOut(letter).includes("led") ? filled(said.ledLeftOut,
-        { name: String(letter.triggered ?? "") }) : "";
+    const whose = String(letter?.triggered ?? "");
+    const told = String(letter?.led ?? "").trim() !== "";
+    return told || whose === "" || String(letter?.is ?? "").includes(whose) ? ""
+        : filled(said.ledLeftOut, { name: whose });
 }

@@ -163,11 +163,12 @@ Scope {
         }
 
         // Super+N: the notices in the launcher, on the one in front, or the next thing that
-        // needs him. Pressed again on a letter it opened, it opens the one after, so going
-        // through them is one key (E6N55C, 2026-12-15); pressed again on anything else it
-        // opened, the notices or For You, it closes.
+        // needs him. Pressed again on a thing of the pile's it opened, a letter or For You
+        // on the row of one that opens there, it opens the one after, so going through
+        // them is one key (E6N55C, 2026-12-15); pressed again on anything else it opened,
+        // the notices or For You past the last, it closes.
         function take(): void {
-            if (root.letters?.onLetter() === true)
+            if (root.letters?.goesOn() === true)
                 root.letters.next();
             else if (root.launcher?.open && (Notices.gathered || root.letters?.shown() === true))
                 root.launcher.toggled();

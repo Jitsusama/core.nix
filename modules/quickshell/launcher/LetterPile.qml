@@ -30,8 +30,8 @@ QtObject {
     // The pile's names as held since the launcher opened (Letters.held).
     property var held: []
     // The key of the row Super+N last led to, a letter's place or For You,
-    // while the launcher still holds it open: pressed again on a letter it
-    // opens the next, and on For You it closes.
+    // while the launcher still holds it open: pressed again on a thing of
+    // the pile's it opens the next, and on For You past the last it closes.
     property string through: ""
     // Super+N's chord as it's drawn, which a letter's place says opens the
     // next (Letters.countSaid), read from the action that opens this place
@@ -48,9 +48,15 @@ QtObject {
             began: Words.name("on:waiting:next:began")
         })
     readonly property bool up: now.launcher?.open === true
+    // Shut, the pile is let go whole, so one opened next, by Super+N or by
+    // the launcher's own row for it, is counted afresh from its first and
+    // never taken up where an earlier opening left it.
     onUpChanged: {
-        if (!up)
-            through = "";
+        if (up)
+            return;
+        through = "";
+        on = "";
+        held = [];
     }
     // The names still standing while a letter is opened, so one that
     // leaves, answered, done or put off, opens the next (followed). Bound
@@ -67,7 +73,11 @@ QtObject {
     // (Piece.qml's now and waited). A session's ask, or a look it blocks
     // on, waits on his word; a thing to do and a piece are his to do; a
     // notice only tells him. A person's piece that wants him now, as a
-    // call ringing, has a surface of its own and is none of the pile's.
+    // call ringing, has a surface of its own and is none of the pile's;
+    // nor is a piece people wait on that says no letter of its own, as
+    // the meeting's does while the meeting it tells isn't the one they
+    // wait in (modules/google/Starting.qml), so no letter names, times or
+    // joins another meeting than theirs.
     function things() {
         const from = item => item.kind === "agent" ? "session"
             : item.toDo !== undefined ? "todo" : item.kind;
@@ -83,10 +93,11 @@ QtObject {
         const wanting = Facts.all.filter(fact => fact.entry.mark !== null
             && fact.entry.mark !== "forYou" && fact.piece?.present && fact.piece.active
             && fact.piece.wants);
-        const pieces = wanting.filter(fact => fact.piece.waited === true
+        const begun = piece => piece.waited === true && piece.letter?.began !== undefined;
+        const pieces = wanting.filter(fact => begun(fact.piece)
             || fact.piece.now === true && fact.piece.hue === "machine").map(fact => ({
                 is: `piece:${fact.entry.mark}`,
-                from: fact.piece.waited === true ? "meeting" : "machine",
+                from: begun(fact.piece) ? "meeting" : "machine",
                 does: true,
                 since: fact.piece.letter?.began ?? null,
                 fact
@@ -189,17 +200,15 @@ QtObject {
     // when where it says them. Its Return is the way in (Letters.wayOf),
     // as Super+N then Return went to a notice's sender before, and never
     // an answer (E6N55C, 2026-12-15); with no way in it's held still and
-    // says why,
-    // as a session out of reach is: that what he can do is below, or,
-    // for one with no act at all, as a battery already saving power,
-    // that there's nothing to press.
+    // says why, as a session out of reach is: that what he can do is
+    // below, or, for one with no act at all, as a battery already saving
+    // power, that there's nothing to press.
     function first(thing, stood, acts) {
         const says = saysOf(thing);
         const way = Letters.wayOf(thing.from, acts);
         const ago = at => Ago.ago(at, Date.now());
         const holds = Letters.holdsSaid(says, said, ago);
         const since = Letters.when(says.since);
-        const whole = Object.assign({}, says, { ends: acts, way: way === null ? "" : way.name });
         const kind = said[Letters.kindOf(thing)] ?? "";
         return now.thing(Object.assign({
             key: `on:waiting:next:is:${thing.is}`,
@@ -213,7 +222,7 @@ QtObject {
                 eyebrow: Letters.fromSaid(says, kind, said),
                 eyebrowNames: true,
                 title: says.is,
-                body: says.led || Letters.leftSaid(whole, said),
+                body: says.led || Letters.leftSaid(says, said),
                 facts: Letters.factsSaid(says, pile.factNames, since === null ? ""
                     : Letters.sinceSaid(since, now.forYouSaid(Date.now()).clock, ago))
             })
@@ -246,6 +255,7 @@ QtObject {
             standing: () => Letters.countSaid(Letters.placed(pile.held, pile.on), pile.said,
                 pile.after(pile.standing) === "" ? "" : pile.chord),
             beside: by => pile.step(by),
+            stepped: () => pile.adopted(),
             verbs: () => pile.rows(),
             targets: () => pile.rows(),
             run: () => pile.now.launcher?.enter(pile.place)
@@ -266,9 +276,26 @@ QtObject {
         return up && through !== "" && steps[steps.length - 1]?.row?.key === through;
     }
 
-    // Whether that's a letter, which Super+N again goes on from.
-    function onLetter() {
-        return shown() && through === place.key;
+    // Whether that's a thing of the pile's, which Super+N again goes on
+    // from: a letter, or For You on the row of one that opens where it came
+    // from, so such a thing never ends the walk before the letters after
+    // it. Not For You past the last, or with nothing standing, where
+    // Super+N closes.
+    function goesOn() {
+        return shown() && on !== "";
+    }
+
+    // Stepped into with no letter opened, as from the launcher's own row
+    // for Super+N, which goes into the place by its name: the letter it
+    // holds then is taken as opened, counted and followed as one Super+N
+    // opened is.
+    function adopted() {
+        const thing = on === "" ? current() : null;
+        if (thing === null)
+            return;
+        held = Letters.held([], things().map(each => each.is));
+        on = thing.is;
+        through = place.key;
     }
 
     // The letter standing after the one opened, among `names` still
@@ -277,12 +304,12 @@ QtObject {
         return Letters.besideOf(held, names, { from: on, by: 1 });
     }
 
-    // Super+N while a letter is open: the next one, the one left lying as
-    // ]b leaves it, so going through them is the one press he opened them
-    // by (E6N55C, 2026-12-15, from Joel's "i love the ability for me to
-    // actually go through that backlog going one at a time", 2026-12-14);
-    // past the last For You opens, the foot saying so, and there Super+N
-    // closes.
+    // Super+N while a thing of the pile's is open: the next one, the one
+    // left lying as ]b leaves it, so going through them is the one press
+    // he opened them by (E6N55C, 2026-12-15, from Joel's "i love the
+    // ability for me to actually go through that backlog going one at a
+    // time", 2026-12-14); past the last For You opens, the foot saying so,
+    // and there Super+N closes.
     function next() {
         if (after(things().map(thing => thing.is)) !== "") {
             step(1);
@@ -298,15 +325,12 @@ QtObject {
     // letter opened where it still stands, else the next, the cursor on
     // the row saying what it is; For You on the row of a thing that opens
     // where it came from; and For You on its first row with none
-    // standing. From shut, the pile is counted afresh from its first.
+    // standing. From shut it's counted afresh from its first, the pile
+    // let go as the launcher shut.
     function open() {
         const launcher = now.launcher;
         if (!launcher)
             return;
-        if (!up) {
-            on = "";
-            held = [];
-        }
         const all = things();
         const names = all.map(thing => thing.is);
         // Found among the pile as it was held, the one that left still in

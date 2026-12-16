@@ -462,9 +462,12 @@
 # chord with the option unset opens a session's ask, a meeting begun and
 # a battery about to go, each by itself, shows only with niri's bind, a
 # node holding a session, the calendar and a battery together: the one
-# case of it rose VM tests' lines by 126, and what is held by as many, to
-# 49902. Which letter opens, what it says and what each key does are
-# held under it, in Qt's engine and the offscreen shell.
+# case of it rose VM tests' lines by 138, and what is held by as many, to
+# 49914. Twelve of them say how far into the meeting's five minutes each
+# wait is and count what of Joel's reached the session, so a slow builder
+# and a late answer each read as what they are. Which letter opens, what
+# it says and what each key does are held under it, in Qt's engine and
+# the offscreen shell.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -485,7 +488,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49902;
+    vm-test-lines = 49914;
   };
   setOn = {
     duplicated-lines = "2026-12-15";

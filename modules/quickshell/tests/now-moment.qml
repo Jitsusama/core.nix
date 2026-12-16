@@ -7364,7 +7364,7 @@ ShellRoot {
         const wanting = (mark, fields) => ({ entry: { mark: mark }, piece: Object.assign({
             present: true, active: true, wants: true, group: "on", value: "", context: "",
             message: "", summary: "", hint: "", hue: "machine", actions: [] }, fields) });
-        const unplugged = "left unplugged, the machine hibernates before the battery is empty";
+        const unplugged = "left unplugged, the machine stops before the battery is empty";
         Facts.all = [wanting("battery", { now: true, title: "Battery", hint: "5% left",
             context: "drawing 9.1 W",
             letter: { does: "plug in to keep going", unless: unplugged },
@@ -7375,6 +7375,7 @@ ShellRoot {
                 actions: [{ name: "Join", run: () => ran = "joined" },
                     { name: "Open in Calendar", run: () => ran = "opened" }] }),
             wanting("call", { now: true, hue: "person", title: "Ana Lima" }),
+            wanting("invited", { waited: true, hue: "person", title: "Standup" }),
             wanting("low", { title: "Disks" })];
         // A piece's acts as a letter lists them are the very rows its own row holds.
         const said = rows => rows.map(row => [row.key, row.name, row.hue, row.stays, row.into]);
@@ -7389,7 +7390,8 @@ ShellRoot {
         const froms = () => pile.things().map(thing => `${thing.kind} ${thing.from}`);
         same("the pile holds what sessions ask, oldest first, then what only he can do, what "
             + "people wait on leading the machine's own: a to-do, a meeting begun, a battery "
-            + "about to go, never a person's call nor a piece that only wants him", froms(),
+            + "about to go, never a person's call, a piece people wait on that says no "
+            + "letter of its own, nor one that only wants him", froms(),
             ["answer session", "answer session", "do todo", "do meeting", "do machine"]);
         theLauncher.open = false;
         theLauncher.ledOn = [];
@@ -7447,15 +7449,26 @@ ShellRoot {
         // Super+N again, on a letter it opened, goes on to the one after.
         pile.next();
         same("Super+N again on a letter opens the one after, the one left lying",
-            [pile.onLetter(), place.name, place.standing(), theLauncher.ledOn.length],
+            [pile.goesOn(), place.name, place.standing(), theLauncher.ledOn.length],
             [true, "Sign In", "3 of 5 \u00b7 Super+N next", 3]);
-        place.beside(-1);
-        place.beside(-1);
+        // Shut, the pile is let go; stepped into by the launcher's own row for Super+N,
+        // which opens the place by its name, its first letter is taken as opened.
+        theLauncher.open = false;
+        const letGo = [pile.on, pile.held.length, pile.through];
+        theLauncher.open = true;
+        place.stepped();
+        same("shut, the pile is let go, and stepped into by its name it's counted afresh "
+            + "from its first, which Super+N goes on from",
+            [letGo, place.name, place.standing(), pile.goesOn(), theLauncher.ledOn.length],
+            [["", 0, ""], "Session H", "1 of 5 \u00b7 Super+N next", true, 3]);
         theLauncher.said = [];
         place.beside(-1);
-        same("[b steps back, and at the pile's first says so on the foot, opening nothing",
+        same("[b at the pile's first says so on the foot, opening nothing",
             [place.name, theLauncher.ledOn.length, theLauncher.said],
-            ["Session H", 5, [["nothing waits before this", ""]]]);
+            ["Session H", 3, [["nothing waits before this", ""]]]);
+        pile.followed();
+        same("what stands changing leaves a letter that still stands where it is",
+            [place.name, theLauncher.ledOn.length], ["Session H", 3]);
         // Its ask answered, the letter leaves what stands and is counted no more, and the
         // next opens by itself; a newcomer joins at the pile's end.
         Sessions.wanting = [Sessions.wanting[0], wants("WANTI", "Session I",
@@ -7464,7 +7477,7 @@ ShellRoot {
         same("a letter done with is counted no more and the next opens, a newcomer at the "
             + "pile's end though older",
             [place.name, place.standing(), theLauncher.ledOn.length],
-            ["Receipts Filed by Trip", "1 of 5 \u00b7 Super+N next", 6]);
+            ["Receipts Filed by Trip", "1 of 5 \u00b7 Super+N next", 4]);
         place.beside(1);
         const signIn = place.verbs();
         same("a thing to do with nowhere to go says what it is, held still, over its acts",
@@ -7500,29 +7513,62 @@ ShellRoot {
             place.verbs().map(row => [row.name, row.note, row.still, row.stillWhy]),
             [["5% left", "", true, "nothing to press for this"]]);
         Facts.all = saving;
-        // Past the last, Super+N opens For You and says so, and there it closes.
+        // The last letter says no key for a next, and ]b there says so.
         pile.next();
-        const last = [place.name, place.standing()];
+        theLauncher.said = [];
+        place.beside(1);
+        same("the last letter says no key for a next, and ]b there says so on the foot",
+            [place.name, place.standing(), theLauncher.said],
+            ["Session I", "5 of 5", [["nothing waits after this", ""]]]);
+        // A thing come while the last is open is the one after it. One that opens where
+        // it came from, as a look its session waits on him for does, opens in For You on
+        // its row, and Super+N goes on from there to a letter come after it, so it never
+        // ends the walk.
+        now.lookTexts = { "n.json": JSON.stringify({ v: 1, id: "n", kind: "page",
+            at: root.lookedAt, target: "https://example.com", title: "Read N",
+            why: "Because.", state: "waiting", session: "s-WANTI",
+            choices: [{ value: "Keep" }] }) };
+        const came = [place.standing(), pile.things().filter(thing => thing.from === "look")
+            .map(thing => thing.kind)];
+        pile.next();
+        theLauncher.held = [{ row: now.waiting }];
+        const inForYou = [theLauncher.ledOn.slice(-1), pile.goesOn()];
+        Sessions.wanting = Sessions.wanting.concat([wants("WANTJ", "Session J",
+            "2026-11-12T05:00:00Z", "Then?")]);
+        pile.next();
+        theLauncher.held = [{ row: place }];
+        same("one come while the last is open is the next; a thing that's no letter opens "
+            + "in For You, and Super+N goes on from it to the letter after",
+            [came, inForYou, theLauncher.ledOn.slice(-1), place.name, place.standing()],
+            [["5 of 5 \u00b7 Super+N next", ["answer"]], [[["forYou", true]], true],
+                [["next", true]], "Session J", "7 of 7"]);
+        // Past the last, Super+N opens For You and says so, and there it closes.
         theLauncher.said = [];
         pile.next();
         theLauncher.held = [{ row: now.waiting }];
-        same("the last letter says no key for a next, and Super+N past it opens For You, "
-            + "the foot saying so, where Super+N again closes",
-            [last, theLauncher.ledOn.slice(-2), theLauncher.said, pile.onLetter(),
-                pile.shown()],
-            [["Session I", "5 of 5"], [["next", true], ["forYou", true]],
-                [["that was the last of them", ""]], false, true]);
+        same("Super+N past the last opens For You, the foot saying so, where Super+N "
+            + "again closes",
+            [theLauncher.ledOn.slice(-1), theLauncher.said, pile.goesOn(), pile.shown()],
+            [[["forYou", true]], [["that was the last of them", ""]], false, true]);
         pile.open();
-        theLauncher.held = [{ row: place }];
-        // With none left, For You opens and the foot says so.
+        // With none left, For You opens and the foot says so; but never from under him
+        // where he has stepped out of the letter.
         Sessions.wanting = [];
         WaitingOnYou.now = [];
         Facts.all = [];
+        now.lookTexts = {};
         theLauncher.said = [];
+        const before = theLauncher.ledOn.length;
         pile.followed();
-        same("the last one done with, For You opens and the foot says nothing more needs him",
-            [theLauncher.ledOn.slice(-1), theLauncher.said, pile.shown()],
-            [[["forYou", true]], [["nothing more needs you", ""]], false]);
+        const elsewhere = theLauncher.ledOn.length - before;
+        theLauncher.held = [{ row: place }];
+        pile.followed();
+        theLauncher.held = [{ row: now.waiting }];
+        same("a letter leaving while he's elsewhere opens nothing; the last one done with, "
+            + "For You opens and the foot says nothing more needs him, where Super+N closes",
+            [elsewhere, theLauncher.ledOn.slice(-1), theLauncher.said, pile.goesOn(),
+                pile.shown()],
+            [0, [["forYou", true]], [["nothing more needs you", ""]], false, true]);
         [theLauncher.open, theLauncher.held, Facts.all, WaitingOnYou.now,
             Sessions.wanting] = stood;
         theLauncher.said = [];

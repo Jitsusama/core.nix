@@ -56,9 +56,6 @@ QtObject {
         ];
         for (const [what, thing, kind] of cases)
             check(failures, what, Letters.kindOf(thing), kind);
-        check(failures, "an answer and an act are filed in what needs him, a read in what's "
-            + "important", ["answer", "do", "read"].map(Letters.filedIn),
-            ["needs", "needs", "important"]);
         check(failures, "what a session asks, a thing to do, a meeting and the machine's own "
             + "open as letters; Slack, mail and a look open where they came from",
             ["session", "todo", "meeting", "machine", "slack", "mail", "look", "", undefined]
@@ -147,6 +144,10 @@ QtObject {
             [Letters.besideOf(held, held, { from: "d", by: 1 }),
                 Letters.besideOf(held, held, { from: "a", by: -1 }),
                 Letters.besideOf(held, held, { from: "z", by: 1 })], ["", "", ""]);
+        check(failures, "a newcomer come while the last is open is the one after it, and the "
+            + "last is before it",
+            [Letters.besideOf(held, held.concat(["e"]), { from: "d", by: 1 }),
+                Letters.besideOf(held, held.concat(["e"]), { from: "e", by: -1 })], ["e", "d"]);
     }
 
     function parts(failures) {
@@ -205,17 +206,17 @@ QtObject {
                 Letters.fromSaid({ is: "8% left" }, "yours to do", said)],
             ["yours to do \u00b7 from Battery", "yours to do", "yours to do"]);
 
-        const letter = { triggered: "Receipts Filed by Trip", is: line, led: "Eleven name two.",
-            holds: "Receipts Filed by Trip", ends: [{ name: "The First Trip" }], way: "Go To" };
-        check(failures, "a letter saying all six leaves nothing out",
-            [Letters.leftOut(letter), Letters.leftSaid(letter, said)], [[], ""]);
-        const bare = Object.assign({}, letter, { led: "  ", ends: [] });
-        check(failures, "one saying a part as nothing, or no end at all, leaves those out, "
-            + "named in the order they're read", Letters.leftOut(bare), ["led", "ends"]);
-        check(failures, "and nothing at all leaves out all six", Letters.leftOut(null),
-            ["triggered", "is", "led", "holds", "ends", "way"]);
+        const letter = { triggered: "Receipts Filed by Trip", is: line, led: "Eleven name two." };
+        check(failures, "a letter saying what led to it says nothing was left out",
+            Letters.leftSaid(letter, said), "");
+        const bare = Object.assign({}, letter, { led: "  " });
         check(failures, "an ask that doesn't say what led to it says plainly who left it out",
             Letters.leftSaid(bare, said), "Receipts Filed by Trip didn't say what led to this");
+        check(failures, "but never of the thing itself, nor of nobody, as a thing to do with "
+            + "no session is",
+            [Letters.leftSaid({ triggered: "Sign In", is: "Sign In" }, said),
+                Letters.leftSaid({ is: "Sign In" }, said), Letters.leftSaid(null, said)],
+            ["", "", ""]);
     }
 
     function ways(failures) {

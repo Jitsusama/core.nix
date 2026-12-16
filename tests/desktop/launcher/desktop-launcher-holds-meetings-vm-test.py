@@ -1113,8 +1113,8 @@ def test_meet_copies_a_new_meetings_link_last_without_opening_meet(desktop: Desk
     machine.fail(f"grep -qF new-abcd-efg {opened}")
 
 
-# What the session asks in the letter's case: its line, and the whole ask its line is cut from,
-# neither with an apostrophe, which the shell that writes its presence would end its quotes on.
+# What the session asks in the letter's case: its line, and the whole ask its line is cut
+# from, in paragraphs, as a session writes what led to its question.
 ASKED = "Where does a receipt go that names two trips?"
 LED = (
     "Eleven of the March receipts name two trips, and the totals are filed by trip.\n\n"
@@ -1126,16 +1126,25 @@ TRIPS = [
 ]
 
 
-def letter_opened(desktop: Desktop, name: str, says: str, shot: str) -> Json:
+# Where the letter's case keeps the guest's clock as its meeting began. The meeting is a letter
+# for five minutes from then (Calendar.js's AFTER), which no wait here stretches with a
+# builder's load, so each wait for a letter says how far into them it is: a pile found
+# without the meeting on a slow builder is read from the clock, not from the pile.
+BEGAN = "/run/design-review-began"
+
+
+def letter_opened(desktop: Desktop, name: str, says: str, shot: str = "") -> Json:
     """Wait for Super+N's letter of this name, where it is in the pile, on what it is; shoot it."""
 
     def opened(shown: Json) -> bool:
         on = str((shown["selected"] or {}).get("is", "")).startswith("on:waiting:next:is:")
         return shown["held"][-1:] == [name] and shown["placeSays"] == says and on
 
+    since = desktop.machine.succeed(f"echo $(( $(date +%s) - $(cat {BEGAN}) ))").strip()
+    desktop.machine.log(f"{name} {says!r} is waited for {since} s after the meeting began")
     shown = desktop.launcher_until(opened)
     assert shown["mode"] == "normal", shown
-    if desktop.values["shots"]:
+    if shot and desktop.values["shots"]:
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(opened))
     return shown
 
@@ -1151,6 +1160,17 @@ def answer_reached(desktop: Desktop, says: Json) -> None:
     if desktop.values["shots"]:
         shot = "letter-session-asks-on-an-answer"
         shot_at_joels_scales(desktop, shot, lambda _since: desktop.launcher_until(reached))
+
+
+def past_the_last(desktop: Desktop) -> None:
+    """Press Super+N past the last letter: For You opens, and pressed again there it closes."""
+    machine = desktop.machine
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
+    if desktop.values["shots"]:
+        shot_at_joels_scales(desktop, "letter-past-the-last")
+    machine.send_key("meta_l-n")
+    desktop.launcher_until(lambda shown: not shown["open"])
 
 
 @pytest.fixture
@@ -1169,13 +1189,16 @@ def three_need_joel(desktop: Desktop) -> Iterator[str]:
     ask = {"choices": TRIPS, "recommended": "first"}
     wants = {"kind": "question", "since": since, "said": ASKED, "asked": LED, "ask": ask}
     try:
-        # A minute and a half on, the meeting says in place that it starts.
+        # A minute and a half on, the meeting says in place that it starts. The other two
+        # are staged while it's waited for, so the case has the meeting's whole five
+        # minutes as a letter.
         desktop.as_account("systemctl --user set-environment GOOGLE_STAND_IN_SOON=90000")
         with desktop.told("rewords Design Review", timeout=dt.timedelta(minutes=3)):
             desktop.as_account("systemctl --user restart google.service")
-        desktop.power("off")
-        machine.succeed(f"echo 8 > {capacity}")
-        desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": wants})
+            desktop.power("off")
+            machine.succeed(f"echo 8 > {capacity}")
+            desktop.presence_says({"addresses": ["TESTQA"], "busy": False, "wants": wants})
+        machine.succeed(f"date +%s > {BEGAN}")
         yield "A quest of its own & whole"
     finally:
         machine.succeed(f"echo {was} > {capacity}")
@@ -1229,7 +1252,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     assert shown["rows"][1:] == ["Join the Meeting", "Open in Calendar"], shown
     assert shown["selected"]["note"].startswith("began "), shown
     machine.send_chars("[b")
-    letter_opened(desktop, session, first, "letter-session-asks-again")
+    letter_opened(desktop, session, first)
     # Return on what it is goes to its session, and nothing is sent.
     machine.send_key("ret")
     machine.wait_until_succeeds(
@@ -1244,7 +1267,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     # counted no more and the meeting's opens by itself.
     machine.send_key("meta_l-n")
     desktop.launcher_ready()
-    letter_opened(desktop, session, first, "letter-session-asks-reopened")
+    letter_opened(desktop, session, first)
     machine.send_chars("j")
     answer_reached(desktop, {"name": "The First Trip", "note": "it counts in that trip alone"})
     machine.send_key("ret")
@@ -1252,6 +1275,10 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
         desktop.in_session(f'cat {INBOX}/*.json | grep -q \'"value":"first"\''),
         timeout=dt.timedelta(seconds=10),
     )
+    # It's the one thing of Joel's sent: the Return that went to the session sent none,
+    # however late one would have landed.
+    sent = desktop.as_account(f"cat {INBOX}/*.json")
+    assert sent.count('"from":"joel"') == 1, sent
     desktop.presence_says({"addresses": ["TESTQA"], "busy": True})
     letter_opened(desktop, "Design Review", "1 of 2 \u00b7 Super+N next", "letter-meeting-next")
     # Super+N on a letter opens the one after: the battery's, the last, with nothing to
@@ -1261,11 +1288,7 @@ def test_super_n_opens_what_needs_joel_next_a_letter_at_a_time(
     shown = letter_opened(desktop, "Battery", "2 of 2", "letter-machine")
     assert len(shown["rows"]) == 1, shown
     assert shown["selected"]["note"] == "plug in to keep going", shown
-    # Past the last it opens For You, and there it closes.
-    machine.send_key("meta_l-n")
-    desktop.launcher_until(lambda shown: shown["held"] == ["now", "For You"])
-    machine.send_key("meta_l-n")
-    desktop.launcher_until(lambda shown: not shown["open"])
+    past_the_last(desktop)
 
 
 # A binding that throws or assigns the wrong type only warns, and
