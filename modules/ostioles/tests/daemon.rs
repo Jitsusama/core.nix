@@ -12,8 +12,9 @@
 //! journal's once; a folder that can't be watched is said so, and for
 //! each reason it can't be; its first answer waits on a window slow to
 //! answer; started as systemd starts it, it answers on the socket
-//! handed to it; and, started carrying a session's name, it says so to
-//! the journal as it starts.
+//! handed to it; it tells the journal once that it is ready, before
+//! its first answer; and, started carrying a session's name, it says
+//! so to the journal as it starts.
 //!
 //! And a show of a cell asked of it: with no window open it's refused;
 //! it goes to the window touched last, which then says the cell; a
