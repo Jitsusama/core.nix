@@ -114,6 +114,13 @@
 			"why": "The most bytes of what a need's cell is told: under the 8,192 a worker's node takes as a sprout's words, so a long need is cut here, not refused there."
 		},
 		{
+			"name": "NEEDS_SERVED_FOR_MS",
+			"where": "lib/mesh/needs-served.ts",
+			"number": 3,
+			"unit": "d",
+			"why": "How long a need stays in the file a node serves as the kind need: the UTC day being counted and the one before it, whole, at any hour of the day, so a count of yesterday's needs read today finds each of them."
+		},
+		{
 			"name": "SHORTEST_STRETCH_MS",
 			"where": "lib/mesh/own-flow.ts",
 			"number": 1,
