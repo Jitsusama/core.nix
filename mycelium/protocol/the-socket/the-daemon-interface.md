@@ -1674,8 +1674,9 @@ that session asked the start here, and it is refused in the same
 lines. One the record shows on another machine is asked of that
 machine saying which session asks, and that it runs looser than
 strictly fenced where this node judged it so (A Link). That
-machine's node judges it: said looser over a link its key proved,
-it is read a session that node keeps on a quest of its realm
+machine's node judges it: said looser over a link that proved
+its machine, by a key or by that node's own dial (A Link, frame
+33), it is read a session that node keeps on a quest of its realm
 whose documents it sends, and else what the book there says it
 started (`EntriesAs`, below). What that node
 refuses with is said after
