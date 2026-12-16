@@ -1,6 +1,6 @@
 //! The zones a zone he misnamed most likely meant. A zone goes to the
 //! node by its whole name, and one reached for by a path it doesn't
-//! have (`//areas/reef` for `//system/reef`) names nothing: no place
+//! have (`//atoll/reef` for `//strait/reef`) names nothing: no place
 //! is it, begins with it or holds it, so the list under the prompt
 //! was empty, and the node refused it a while later in words that
 //! knew the one zone ending as his did and didn't say it. He typed
@@ -15,8 +15,8 @@
 //!
 //! Where none ends or begins as his does, one whose whole last step
 //! his own holds is listed, the one under his step before it first:
-//! `//system/scm/modtidepool` listed nothing though
-//! `//system/scm/tidepool` stood beside it, as a name of that shape
+//! `//strait/scm/modtidepool` listed nothing though
+//! `//strait/scm/tidepool` stood beside it, as a name of that shape
 //! did when he typed it on 14 December 2026. A step
 //! of three letters or fewer is held by too much to be meant, and
 //! one held is a guess beside one that ends as his does, so it is
@@ -131,12 +131,12 @@ mod tests {
 
     const ZONES: [&str; 9] = [
         "~/src/kelp",
-        "//system/reef",
-        "//areas/core/kelp",
-        "//areas/tide/kelp",
-        "//system/core/kelp",
-        "//system/kelpie",
-        "//areas/Kelp",
+        "//strait/reef",
+        "//atoll/core/kelp",
+        "//atoll/tide/kelp",
+        "//strait/core/kelp",
+        "//strait/kelpie",
+        "//atoll/Kelp",
         "//shore/kelp",
         "//deep/kelp",
     ];
@@ -148,45 +148,45 @@ mod tests {
     #[test]
     fn a_zone_misnamed_lists_the_zones_that_end_as_it_ends_the_likeliest_first() {
         // The one zone with his last step, whatever led him to it.
-        assert_eq!(like("//areas/reef"), ["//system/reef"]);
-        assert_eq!(like("//REEF"), ["//system/reef"]);
+        assert_eq!(like("//atoll/reef"), ["//strait/reef"]);
+        assert_eq!(like("//REEF"), ["//strait/reef"]);
         // His last two steps before his last alone, each in the
         // list's own order, and no checkout among them.
         let ended = [
-            "//areas/core/kelp",
-            "//system/core/kelp",
-            "//areas/tide/kelp",
-            "//areas/Kelp",
+            "//atoll/core/kelp",
+            "//strait/core/kelp",
+            "//atoll/tide/kelp",
+            "//atoll/Kelp",
             "//shore/kelp",
         ];
         assert_eq!(like("//shoal/core/kelp"), ended);
         // While he is still typing the step, those that begin with
         // it, after any that are it.
-        assert_eq!(like("//shoal/ree"), ["//system/reef"]);
+        assert_eq!(like("//shoal/ree"), ["//strait/reef"]);
         let begun = like("//x/kelp");
         assert_eq!(begun.len(), 5, "more than five listed: {begun:?}");
         assert!(
-            !begun.contains(&"//system/kelpie"),
+            !begun.contains(&"//strait/kelpie"),
             "one begun before one whole"
         );
-        assert_eq!(like("//x/kelpi"), ["//system/kelpie"]);
+        assert_eq!(like("//x/kelpi"), ["//strait/kelpie"]);
     }
 
     #[test]
     fn a_zone_misnamed_is_taken_for_the_one_zone_that_shares_two_last_steps_or_more() {
         let zones = [
             "~/src/core/kelp",
-            "//system/reef",
-            "//areas/core/kelp",
-            "//system/shoal/core/kelp",
-            "//areas/tide/pool",
+            "//strait/reef",
+            "//atoll/core/kelp",
+            "//strait/shoal/core/kelp",
+            "//atoll/tide/pool",
             "//deep/tide/pool",
         ];
         let taken = |typed: &str| meant(zones.into_iter(), typed);
         // One zone alone ends in his last two steps, whatever case
         // he typed them in.
-        assert_eq!(taken("//shore/system/reef"), Some(zones[1]));
-        assert_eq!(taken("//Shore/System/Reef"), Some(zones[1]));
+        assert_eq!(taken("//shore/strait/reef"), Some(zones[1]));
+        assert_eq!(taken("//Shore/Strait/Reef"), Some(zones[1]));
         // One that shares three of his steps before one with two,
         // and no checkout is counted among them.
         assert_eq!(taken("//x/shoal/core/kelp"), Some(zones[3]));
@@ -195,7 +195,7 @@ mod tests {
         assert_eq!(taken("//x/core/kelp"), None);
         assert_eq!(taken("//shore/tide/pool"), None);
         // His last step alone is a guess, and a `/` ends none.
-        assert_eq!(taken("//areas/reef"), None);
+        assert_eq!(taken("//atoll/reef"), None);
         assert_eq!(taken("//reef"), None);
         assert_eq!(taken("//x/shoal/core/kelp/"), None);
         // What is no zone is never taken for one.
@@ -207,28 +207,28 @@ mod tests {
     #[test]
     fn a_zone_whose_last_step_holds_a_zone_s_whole_lists_it_where_none_ends_as_it_does() {
         let zones = [
-            "//system/scm/tidepool",
-            "//areas/tools/tidepool",
-            "//system/scm/tidepool-machines/desk",
-            "//system/scm/git",
-            "//system/reef",
+            "//strait/scm/tidepool",
+            "//atoll/tools/tidepool",
+            "//strait/scm/tidepool-machines/desk",
+            "//strait/scm/git",
+            "//strait/reef",
         ];
         let like = |typed: &str| alike(zones.into_iter(), typed);
         // A step with letters before a zone's own, or after it: the
         // one under his own step before first.
-        let held = ["//system/scm/tidepool", "//areas/tools/tidepool"];
-        assert_eq!(like("//system/scm/modtidepool"), held, "letters before");
-        let other = ["//areas/tools/tidepool", "//system/scm/tidepool"];
-        assert_eq!(like("//areas/tools/TidePools"), other, "letters after");
+        let held = ["//strait/scm/tidepool", "//atoll/tools/tidepool"];
+        assert_eq!(like("//strait/scm/modtidepool"), held, "letters before");
+        let other = ["//atoll/tools/tidepool", "//strait/scm/tidepool"];
+        assert_eq!(like("//atoll/tools/TidePools"), other, "letters after");
         // One that holds no zone's step whole lists none, and where
         // one begins as his does, none held is listed with it.
         assert_eq!(like("//x/idepool"), [""; 0], "one that holds none whole");
         let begun = alike(ZONES.into_iter(), "//x/kelpi");
-        assert_eq!(begun, ["//system/kelpie"], "one begun, and kelp held");
+        assert_eq!(begun, ["//strait/kelpie"], "one begun, and kelp held");
         // A step of four letters is held, and one of three is held
         // by too much to mean it.
-        assert_eq!(like("//x/coldreef"), ["//system/reef"], "reef, held");
-        assert_eq!(like("//system/scm/legit"), [""; 0], "git, held in legit");
+        assert_eq!(like("//x/coldreef"), ["//strait/reef"], "reef, held");
+        assert_eq!(like("//strait/scm/legit"), [""; 0], "git, held in legit");
     }
 
     #[test]
@@ -239,9 +239,9 @@ mod tests {
         assert_eq!(like("kelp"), [""; 0]);
         // A step not yet begun, and one no zone ends with or holds
         // only inside it.
-        assert_eq!(like("//areas/"), [""; 0]);
+        assert_eq!(like("//atoll/"), [""; 0]);
         assert_eq!(like("//"), [""; 0]);
-        assert_eq!(like("//areas/pool"), [""; 0]);
-        assert_eq!(like("//areas/elp"), [""; 0]);
+        assert_eq!(like("//atoll/pool"), [""; 0]);
+        assert_eq!(like("//atoll/elp"), [""; 0]);
     }
 }

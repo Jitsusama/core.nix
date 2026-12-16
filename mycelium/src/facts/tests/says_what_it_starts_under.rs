@@ -407,10 +407,12 @@ fn unread(what: &str, lay: fn(&Path), why: &str) {
     );
 }
 
-/// A build under a home that is reached by a link, its profile a
-/// link through another, each named from where it stands, says its
-/// file's commit and tells its log nothing.
-fn a_build_under_a_linked_home_is_read() {
+// A build under a home that is reached by a link, its profile a
+// link through another, each named from where it stands, says its
+// file's commit and tells its log nothing: the link is followed to
+// the build's real place, never by its first hop alone.
+#[test]
+fn a_build_under_a_home_reached_by_a_link_is_read() {
     let home = tempfile::tempdir().expect("a folder");
     let real = home.path().join("real");
     laid(&real.join(COMMIT).join("share/agentic-harness"));
@@ -440,9 +442,7 @@ fn a_build_under_a_linked_home_is_read() {
 // folder outside is named as the build is and more, so a build is
 // never told from it by its name's first letters. A link to a plain
 // file and a link that leads to itself say nothing, and the log is
-// told the file isn't read. A build under a home that is reached
-// by a link, itself reached by a link through another whose targets
-// are named from where they stand, is read as any.
+// told the file isn't read.
 #[test]
 fn a_builds_file_is_read_by_a_way_that_stays_in_the_build_and_any_other_is_told() {
     for (what, lay, why) in ways() {
@@ -491,7 +491,6 @@ fn a_builds_file_is_read_by_a_way_that_stays_in_the_build_and_any_other_is_told(
         },
         &std::io::Error::from(rustix::io::Errno::LOOP).to_string(),
     );
-    a_build_under_a_linked_home_is_read();
 }
 
 // A build whose file names no commit whole is no fact, though the

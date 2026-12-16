@@ -25,7 +25,7 @@ import {
 } from "../../core/exec/index.ts";
 import { shownLines } from "../../mesh/shown-line.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
-import { isId, prefixOf } from "./creation/id.ts";
+import { isHyphaId } from "./creation/id.ts";
 
 /** How long one ask of the node has. */
 export const SHARE_ASK_MS = 10_000;
@@ -157,8 +157,7 @@ export async function askShare(
 	let code: number;
 	let stdout: string;
 	let stderr: string;
-	if (!isId(quest) || prefixOf(quest) !== "QEST")
-		return { kind: "refused", why: NO_ID };
+	if (!isHyphaId(quest)) return { kind: "refused", why: NO_ID };
 	try {
 		({ code, stdout, stderr } = await asking("mycelium", ["share", quest]));
 	} catch (error) {

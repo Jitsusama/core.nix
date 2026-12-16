@@ -205,6 +205,20 @@ export function standingStops(folder: string, named = false): Standing {
 }
 
 /**
+ * Whether a stop of the person's stands at `place` that holds what a
+ * session would do by itself, or the stops there can't be read: what
+ * can't be read is taken as standing.
+ */
+export function aStopStands(place: StopsPlace): boolean {
+	const now = standingStops(place.folder, place.named);
+	return (
+		now.unread !== undefined ||
+		now.unreadable.length > 0 ||
+		now.stops.some((stop) => !stop.shadow)
+	);
+}
+
+/**
  * The folders no agent changes: the records under the state folder,
  * and the stops' own where pi was told one, which is no part of them.
  */
