@@ -133,6 +133,53 @@ impl Linked {
     }
 }
 
+/// Kestrel holding `0e50` with no terminal joined, once its step
+/// moved alone a pace after it last went and skiff was seen to keep
+/// the step it had: the move is held back.
+async fn a_step_held_back() -> Linked {
+    let linked = kestrel_holding(saying("reads", None), Some(0)).await;
+    linked
+        .kestrel
+        .start_here("0e50", saying("writes", None), true);
+    let kept = linked.kept_by("zulu-1").await;
+    assert_eq!(
+        kept["step"], "reads",
+        "the step skiff keeps of 0e50 a pace after it last went and under a minute, \
+         no terminal joined to its hold: {kept}"
+    );
+    linked
+}
+
+// A session nobody is joined to has no viewer drawing its step, and
+// every machine that links its own pays to hear each one: so a step
+// that moves alone waits for the minute and goes then.
+#[tokio::test(start_paused = true)]
+async fn a_step_alone_of_a_session_nobody_is_joined_to_waits_out_the_minute() {
+    let linked = a_step_held_back().await;
+    tokio::time::advance(paced::REFRESH).await;
+    let kept = linked.kept_by("zulu-2").await;
+    assert_eq!(
+        kept["step"], "writes",
+        "the step skiff keeps of 0e50 a minute after it last went: {kept}"
+    );
+}
+
+// A terminal that joins is a viewer come to draw it, so the count
+// moving takes the step held back with it at once: he never opens
+// a session onto a step a minute old.
+#[tokio::test(start_paused = true)]
+async fn a_terminal_joining_takes_the_step_held_back_at_once() {
+    let linked = a_step_held_back().await;
+    linked.counts(1);
+    let kept = linked.kept_by("zulu-2").await;
+    assert_eq!(
+        (&kept["joinedAs"]["joined"], &kept["step"]),
+        (&json!(1), &json!("writes")),
+        "the count and the step skiff keeps of 0e50 once a terminal joined, inside \
+         the minute its step was held back for: {kept}"
+    );
+}
+
 // Who shows a session is read from its holder's count, and only a
 // count of none says nobody does. A session a terminal is joined to
 // is shown, and its step goes on the pace as it did.
