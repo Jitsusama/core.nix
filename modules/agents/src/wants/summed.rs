@@ -41,6 +41,26 @@ use std::borrow::Cow;
 /// ask against it, and can work a short value between parts that are
 /// known out of it, as with the name an ask is known by (`known`).
 pub(super) fn summed(wants: &Value) -> String {
+    summed_by(wants, false)
+}
+
+/// The sum `wants` had while a look's kind of notice was summed with
+/// the rest, where it is a look that says one; none for every other
+/// ask, whose sum never moved. It is served beside the sum (`sumWas`),
+/// since what was kept of such a look before the kind left the sum,
+/// his putting off here and in the shell and an answer of his still
+/// owed it, is kept under this one: held to the sum alone, each such
+/// look stood again once, put off or opened, at the update that
+/// changed how it sums. Whoever keeps a sum takes an ask as the one
+/// kept where either meets it.
+pub(super) fn summed_was(wants: &Value) -> Option<String> {
+    let _ = wants["ask"]["look"].get("noticeKind")?;
+    Some(summed_by(wants, true)).filter(|sum| !sum.is_empty())
+}
+
+/// The sum of `wants`, a look's kind of notice summed with the rest
+/// where `kind_too`, as it was, and left out otherwise (`shown`).
+fn summed_by(wants: &Value, kind_too: bool) -> String {
     if says_nothing(wants) {
         return String::new();
     }
@@ -58,7 +78,7 @@ pub(super) fn summed(wants: &Value) -> String {
             ask.iter()
                 .filter(|(part, _)| !unsummed(part))
                 .map(|(part, said)| match part.as_str() {
-                    "look" => (part, shown(said)),
+                    "look" if !kind_too => (part, shown(said)),
                     _ => (part, Cow::Borrowed(said)),
                 })
                 .collect::<Vec<_>>()

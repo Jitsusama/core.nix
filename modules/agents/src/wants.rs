@@ -855,9 +855,24 @@ impl PutOff {
             .collect()
     }
 
-    /// Whether what `one` wants of Joel now is put off at `now_ms`.
+    /// Whether what `one` wants of Joel now is put off at `now_ms`, by
+    /// the sum it has or by the one it had (`summed::summed_was`).
     pub fn holds_for(&self, one: Session, now_ms: u128) -> bool {
         self.holds_for_by(one, summed::summed, now_ms)
+            || one
+                .presence()
+                .and_then(|presence| presence.get("wants"))
+                .is_some_and(|wants| {
+                    let was = summed::summed_was(wants);
+                    self.holds_as_it_was(&known(one.address(), wants), was.as_deref(), now_ms)
+                })
+    }
+
+    /// Whether the want `known` is put off at `now_ms` under `was`,
+    /// the sum it had while a look's kind of notice was summed with
+    /// the rest: never an ask that had no other sum than it has.
+    fn holds_as_it_was(&self, known: &str, was: Option<&str>, now_ms: u128) -> bool {
+        was.is_some_and(|was| self.holds(known, was, now_ms))
     }
 
     /// As `holds_for`, the ask's sum made by `sum`, and only where
@@ -973,7 +988,9 @@ fn written_to(wants: &Value) -> Option<&str> {
 /// it says apart, what led to it among them (`parts`, there only
 /// where it says one); whether it rings; who it is; and a sum of all it says (`summed::summed`), by
 /// which the shell tells an ask raised anew that is the one he put off
-/// from one that isn't.
+/// from one that isn't; and, for a look that says a kind of notice,
+/// the sum it had while that was summed (`sumWas`,
+/// `summed::summed_was`), which what was kept of it then is under.
 fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Value {
     let Weighed {
         line: said,
@@ -983,7 +1000,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     } = weighed(wants);
     let known = known(address, wants);
     let sum = summed::summed(wants);
-    let held_off = put_off.holds(&known, &sum, now_ms);
+    let was = summed::summed_was(wants);
+    let held_off = put_off.holds(&known, &sum, now_ms)
+        || put_off.holds_as_it_was(&known, was.as_deref(), now_ms);
     let mut record = json!({
         "wants": wants["kind"].as_str().unwrap_or(""),
         "said": said,
@@ -1001,6 +1020,9 @@ fn asks(address: &str, wants: &Value, (put_off, now_ms): (&PutOff, u128)) -> Val
     }
     if let Some(came) = written_to(wants) {
         record["writtenTo"] = json!(came);
+    }
+    if let Some(was) = was {
+        record["sumWas"] = json!(was);
     }
     if let Some(parts) = parts::parts(wants) {
         record["parts"] = parts;
