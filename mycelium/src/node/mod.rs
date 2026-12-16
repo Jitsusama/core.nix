@@ -198,6 +198,7 @@ use seen_on::sightings_of;
 mod sensed;
 mod sensing;
 mod session_made;
+mod session_read;
 mod signals;
 mod spares;
 mod sprouted;
@@ -217,6 +218,7 @@ mod stops;
 mod stops_starts;
 mod stuck;
 mod team;
+mod teams_made;
 pub(crate) mod tie;
 mod woven;
 pub use tie::{
@@ -6904,6 +6906,10 @@ struct Shared<S> {
     /// The networks' and the cells' records as last made, both of one
     /// making, kept until anything it was made of moves.
     made_once: Arc<MadeKept>,
+    /// What the networks read of each session the last model read.
+    leans: Arc<session_read::Leans>,
+    /// The quests served, as the teams were last named by them.
+    quests: Arc<teams_made::Quests>,
     /// What the kinds a watch is sent share until the node tells of
     /// a change.
     telling: Arc<Tellings>,
@@ -10211,6 +10217,8 @@ impl<S: Store> Shared<S> {
             sessions_made: Arc::default(),
             messages_made: Arc::default(),
             made_once: Arc::default(),
+            leans: Arc::default(),
+            quests: Arc::default(),
             telling: Arc::default(),
             arrivals: Arc::default(),
             laying: Arc::default(),
@@ -12709,24 +12717,6 @@ impl<S: Store> Shared<S> {
         ))
     }
 
-    /// The swarm's teams as the daemon interface holds them, titled and
-    /// named by the quests it serves, where it serves them.
-    fn team_records(&self) -> BTreeMap<String, serde_json::Value> {
-        self.teams_of(&self.parks_here()).0
-    }
-
-    /// The teams' records as `telling` shares them: made of what the
-    /// node holds now where no kind asked for them since it began,
-    /// and the ones made then for every kind after.
-    fn teams_told(&self, telling: &Telling) -> Arc<BTreeMap<String, serde_json::Value>> {
-        let made = || {
-            let (teams, timeless) = self.teams_of(&telling.parked);
-            telling.unread(timeless);
-            Arc::new(teams)
-        };
-        Arc::clone(telling.teams.get_or_init(made))
-    }
-
     /// What the kinds built now share ([`Telling`]): the last, while
     /// the node has told of no change to it since it began and the
     /// sessions parked here are the ones they were, and else one
@@ -12774,43 +12764,6 @@ impl<S: Store> Shared<S> {
         });
         *last = Some(Arc::clone(&telling));
         telling
-    }
-
-    /// The teams' records, the sessions in `parked` parked on this
-    /// machine, and whether a time read for them couldn't be read,
-    /// and so was said as now.
-    fn teams_of(&self, parked: &HashSet<String>) -> (BTreeMap<String, serde_json::Value>, bool) {
-        #[cfg(test)]
-        TEAMS_MADE.set(TEAMS_MADE.get() + 1);
-        #[cfg(test)]
-        QUESTS_READ.set(QUESTS_READ.get() + 1);
-        let quests: BTreeMap<String, serde_json::Value> = self
-            .served
-            .records("quest")
-            .unwrap_or_default()
-            .into_values()
-            .filter_map(|quest| {
-                let address = quest.get("address")?.as_str()?.to_owned();
-                Some((address, quest))
-            })
-            .collect();
-        let sessions = self.lock().state.shared_sessions();
-        let each = sessions.iter().map(AsRef::as_ref);
-        let timeless = std::cell::Cell::new(false);
-        let heard = |time: &str| {
-            millis_read(time).unwrap_or_else(|| {
-                timeless.set(true);
-                millis_at(time)
-            })
-        };
-        let teams = team::teams(each, &quests, parked, &self.machine, heard)
-            .into_iter()
-            .map(|(id, heard, fields)| {
-                let record = daemon::record(team::KIND, &id, heard, fields);
-                (daemon::key(team::KIND, &id), record)
-            })
-            .collect();
-        (teams, timeless.get())
     }
 
     /// Every builder this machine sends Nix builds to, as the daemon
@@ -13092,7 +13045,9 @@ impl<S: Store> Shared<S> {
     /// `weave` wove: the ones last made, while all they were made of
     /// stands ([`MadeOf`]), and else made anew, both kinds of the one
     /// making, so a session's move that tells the watchers of both
-    /// makes the model once. What it is made of is read first, so
+    /// makes the model once, of each session as the last model read
+    /// it where it says the same to the networks
+    /// ([`session_read::Leans`]). What it is made of is read first, so
     /// nothing is asked of the node while it is made. The networks
     /// formed are told what holds each at every ask, as each making
     /// told them, so one fades on time though nothing is made. What
@@ -13142,7 +13097,8 @@ impl<S: Store> Shared<S> {
         };
         #[cfg(test)]
         MODELS_MADE.set(MODELS_MADE.get() + 1);
-        let mut made = network::made(&holding, &standing);
+        let read = (self.leans).of(&of.from.sessions, &of.from.standing, &self.machine);
+        let mut made = network::made_of(&holding, read.iter().map(Arc::as_ref));
         // The cells first, each let go as its record is made, so none
         // is held beside the networks' records.
         let asked =
