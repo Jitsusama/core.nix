@@ -31,4 +31,5 @@ module of it:
 - `under_a_second.rs`: how a line says the wait a read was held to.
   It is said whole, in the largest unit that says all of it, so a
   read held to a millisecond is said as not read within one and
-  never as not read within nought seconds.
+  never as not read within nought seconds, in the line told as it
+  is late and in the one told as it is found ended.
