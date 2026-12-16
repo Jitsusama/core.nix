@@ -11,7 +11,7 @@ use std::fs::File;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use rustix::fs::{Mode, OFlags};
 
@@ -96,20 +96,6 @@ fn size_read(home: &Path, record: &Path, begun: &Arc<AtomicUsize>) -> Option<u64
     WorkDisk::read_within(home, Some(record), at_once(begun), ANSWERS).map(|disk| disk.size)
 }
 
-/// [`size_read`], asked again for as long as [`ANSWERS`] until a
-/// read says a size, this thread yielding between: a read that was
-/// out ends on a thread of its own, a moment after its disk answers.
-fn size_once_read(home: &Path, record: &Path, begun: &Arc<AtomicUsize>) -> Option<u64> {
-    let until = Instant::now() + ANSWERS;
-    std::iter::repeat_with(|| {
-        std::thread::yield_now();
-        size_read(home, record, begun)
-    })
-    .take_while(|_| Instant::now() < until)
-    .flatten()
-    .next()
-}
-
 // A work disk whose read isn't done within a second says nothing
 // for that measure, the key absent, and the log is told why.
 #[test]
@@ -178,9 +164,9 @@ fn a_work_disk_is_read_anew_once_the_read_that_was_out_ends() {
         None,
         "the measure whose read isn't done in time"
     );
-    drop(free);
+    free.ended();
     assert_eq!(
-        size_once_read(apart, &record, &begun),
+        size_read(apart, &record, &begun),
         size,
         "the disk is said again once that read has ended"
     );
