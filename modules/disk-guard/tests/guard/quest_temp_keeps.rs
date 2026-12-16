@@ -5,11 +5,14 @@
 use crate::discover::{dir, file};
 use crate::quest_live::{live_quest, session, surveyed_at};
 use crate::quest_temp::aged_all;
-use crate::survey::{DAY, config, now, offers, real, written_ago};
+use crate::survey::{DAY, config, find, now, offers, real, written_ago};
+use crate::survey_spares::offers_calm;
 use disk_guard::band::Band;
 use disk_guard::config::{Config, Source};
 use disk_guard::plan::{Candidate, Class, group};
+use disk_guard::sizes::Sizes;
 use disk_guard::units::Span;
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 const HOUR: f64 = 3_600.0;
@@ -41,8 +44,8 @@ fn taking(keeps: f64, idle: f64) -> Vec<Band> {
 
 // A week suits a machine with room to spare. One held to more free
 // room says a shorter term, and a disk no worse than filling then
-// waits that long; a fuller one still waits its day or its six hours,
-// and never longer than the source says.
+// waits that long; a nearly full one still waits its day, or no longer
+// than the source says, and a critically full one its six hours.
 #[test]
 fn a_quest_s_tmp_entry_goes_once_unwritten_as_long_as_its_source_says() {
     let fuller = [Band::NearlyFull, Band::CriticallyFull];
@@ -57,9 +60,10 @@ fn a_quest_s_tmp_entry_goes_once_unwritten_as_long_as_its_source_says() {
         "two days said: a nearly full disk still waits a day and a critical one six hours"
     );
     assert_eq!(
-        (taking(3.0, 4.0), taking(3.0, 2.0)),
-        (BANDS.to_vec(), vec![]),
-        "three hours said: no band waits longer than the source says, and none takes sooner"
+        (taking(12.0, 13.0), taking(12.0, 11.0), taking(12.0, 5.0)),
+        (BANDS.to_vec(), vec![Band::CriticallyFull], vec![]),
+        "twelve hours said: a nearly full disk waits no longer than the source says, and \
+         none takes one under six hours"
     );
 }
 
@@ -80,17 +84,15 @@ fn idle_quest(home: &Path, more: &str) -> (Config, PathBuf) {
     (config, dir(&workspaces.join("QEST-20200101-ABCDEF/tmp")))
 }
 
-// What no band would take is never sized, and the soonest any takes an
-// entry is the sooner of six hours and what its source says: so one
-// three hours unwritten is offered where the source keeps two, with
-// that term for the plan to go by, and not where it says nothing.
+// The plan goes by the term an entry was offered with, so each is
+// offered with its source's: a week where it says nothing.
 #[test]
-fn a_shorter_term_offers_what_six_hours_would_have_kept() {
+fn an_entry_is_offered_with_the_term_its_source_says() {
     let home = tempfile::tempdir().unwrap();
     let home = real(home.path());
     let offered = |more: &str| {
         let (config, tmp) = idle_quest(&home, more);
-        for (name, hours) in [("left", 3.0), ("young", 1.0)] {
+        for (name, hours) in [("left", 7.0), ("young", 5.0)] {
             let lab = dir(&tmp.join(name));
             file(&lab.join("run.log"), "x");
             aged_all(&lab, hours * HOUR);
@@ -102,11 +104,49 @@ fn a_shorter_term_offers_what_six_hours_would_have_kept() {
         };
         found.iter().map(said).collect::<Vec<_>>()
     };
-    let two_hours = Class::QuestTemp { keeps: 2.0 * HOUR };
+    let keeping = |hours: f64| {
+        let keeps = hours * HOUR;
+        vec![("left".to_owned(), Class::QuestTemp { keeps })]
+    };
     assert_eq!(
-        (offered(""), offered(r#", "temp_keeps": "2h""#)),
-        (vec![], vec![("left".to_owned(), two_hours)]),
-        "what a source saying nothing, and one keeping two hours, offer of three hours unwritten"
+        (offered(""), offered(r#", "temp_keeps": "12h""#)),
+        (keeping(168.0), keeping(12.0)),
+        "what a source saying nothing, and one keeping twelve hours, offer of seven hours \
+         unwritten and of five"
+    );
+}
+
+// On a disk no pass reaches past filling for, what a survey offered
+// is offered as found, undated, for as long as such a disk waits for
+// its kind: its source's term, so a shorter one has it dated again
+// sooner. Its times are set back by hand, which only a reading shows.
+#[test]
+fn a_calm_disk_s_survey_dates_an_entry_again_once_its_source_s_term_is_gone() {
+    let home = tempfile::tempdir().unwrap();
+    let home = real(home.path());
+    let again = |more: &str| {
+        let (config, tmp) = idle_quest(&home, more);
+        let lab = dir(&tmp.join("lab"));
+        file(&lab.join("run.log"), "x");
+        aged_all(&lab, 7.0 * HOUR);
+        let device = disk_guard::pool::pool(&tmp).unwrap();
+        let calm = BTreeSet::from([device]);
+        let began = now();
+        let (_, kept) = offers_calm(&config, began, Sizes::default(), &calm);
+        aged_all(&lab, 8.0 * DAY);
+        // Thirteen hours from the write the first survey found.
+        let (found, _) = offers_calm(&config, began + 6.0 * HOUR, kept, &calm);
+        let offer = find(&found, &lab);
+        (
+            offer.candidate.idle >= 7.0 * DAY,
+            offer.action.surveyed_write().is_some(),
+        )
+    };
+    assert_eq!(
+        (again(""), again(r#", "temp_keeps": "12h""#)),
+        ((false, true), (true, false)),
+        "thirteen hours from its write, whether an entry was dated again and whether it \
+         was offered as found: a week unsaid, then twelve hours said"
     );
 }
 
@@ -133,23 +173,39 @@ fn a_live_quest_keeps_its_tmp_as_long_as_its_source_says() {
         paths.collect::<Vec<_>>()
     };
     assert_eq!(offered(&config), [] as [PathBuf; 0], "two days unsaid");
-    match config.sources.get_mut("workspaces") {
+    let mut say = |name: &str, term: &str| match config.sources.get_mut("workspaces") {
         Some(Source::Workspaces {
-            live_temp_keeps, ..
-        }) => *live_temp_keeps = Span::parse("12h").unwrap(),
+            temp_keeps,
+            live_temp_keeps,
+            ..
+        }) => {
+            let said = if name == "temp_keeps" {
+                temp_keeps
+            } else {
+                live_temp_keeps
+            };
+            *said = Span::parse(term).unwrap();
+            offered(&config)
+        }
         other => panic!("no workspaces source: {other:?}"),
-    }
+    };
     assert_eq!(
-        offered(&config),
+        say("temp_keeps", "6h"),
+        [] as [PathBuf; 0],
+        "six hours said of a quest at work, two days unsaid of a live one: what lay \
+         fourteen hours unwritten in a live quest's went"
+    );
+    assert_eq!(
+        say("live_temp_keeps", "12h"),
         [left],
         "twelve hours said: what lay fourteen unwritten goes, what was written since stays"
     );
 }
 
-// A term of minutes would take a file between the step that wrote it
-// and the step that reads it.
+// No disk takes an entry sooner than six hours unwritten, and a pass
+// can reach one hours after the survey that dated it.
 #[test]
-fn a_term_under_an_hour_is_refused() {
+fn a_term_under_six_hours_is_refused() {
     let parsed = |more: &str| {
         Config::parse(&format!(
             r#"{{ "version": 1, "scope": "user", "sources": {{ "workspaces":
@@ -172,13 +228,42 @@ fn a_term_under_an_hour_is_refused() {
         (168.0, 48.0),
         "a week, and two days for a live session, where a source says neither"
     );
-    let said = r#", "temp_keeps": "1h", "live_temp_keeps": "36h""#;
-    assert_eq!(terms(&parsed(said).unwrap()), (1.0, 36.0), "as said");
+    let said = r#", "temp_keeps": "6h", "live_temp_keeps": "36h""#;
+    assert_eq!(terms(&parsed(said).unwrap()), (6.0, 36.0), "as said");
     for name in ["temp_keeps", "live_temp_keeps"] {
-        let refused = parsed(&format!(r#", "{name}": "59m""#)).unwrap_err();
+        let refused = parsed(&format!(r#", "{name}": "359m""#)).unwrap_err();
         assert!(
-            refused.contains(&format!("its {name} is under an hour")),
-            "59 minutes of {name}: {refused}"
+            refused.contains(&format!("its {name} is under six hours")),
+            "a minute under six hours of {name}: {refused}"
         );
     }
+}
+
+// A survey kept before an entry said its term names the class alone,
+// which reads no more: the whole survey is as none kept, so a plan
+// surveys for itself rather than go by an entry with no term.
+#[test]
+fn a_survey_kept_before_an_entry_said_its_term_reads_as_none_kept() {
+    let state = tempfile::tempdir().unwrap();
+    let kept = |class: serde_json::Value| {
+        let survey = serde_json::json!({
+            "version": 1, "at": 5.0,
+            "offered": [{ "device": 1, "candidate": {
+                "path": "/w/q/tmp/left", "class": class, "idle": 1e6,
+                "size": 1, "occupied": false, "spent": false, "checkout": null } }]
+        });
+        let file = disk_guard::surveyed::path(state.path());
+        std::fs::write(file, survey.to_string()).unwrap();
+        let read = disk_guard::surveyed::load(None, state.path());
+        read.map(|read| read.offered[0].candidate.class)
+    };
+    let week = 168.0 * HOUR;
+    assert_eq!(
+        (
+            kept(serde_json::json!("QuestTemp")),
+            kept(serde_json::json!({ "QuestTemp": { "keeps": week } }))
+        ),
+        (None, Some(Class::QuestTemp { keeps: week })),
+        "what is read of a survey kept before the term, and of one kept with it"
+    );
 }

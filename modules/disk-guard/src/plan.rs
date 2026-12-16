@@ -429,17 +429,13 @@ fn unheld(candidate: &Candidate) -> (Group, Windows) {
         // says how long with nothing written is the sign it won't, on a
         // disk merely filling too, a week unless it says: on one laptop
         // that sat filling for days, its quests' tmp/ folders held
-        // 124 GiB, a quarter unwritten for a week. A fuller disk waits
-        // a day or six hours, or as long as the source says where that
-        // is sooner.
+        // 124 GiB, a quarter unwritten for a week. A nearly full disk
+        // waits a day, or as long as the source says where that is
+        // sooner, and a critically full one six hours, which no source
+        // says less than.
         Class::QuestTemp { keeps } => (
             Group::Idle,
-            [
-                Some(keeps),
-                Some(keeps),
-                Some(keeps.min(DAY)),
-                Some(keeps.min(6.0 * HOUR)),
-            ],
+            [Some(keeps), Some(keeps), Some(keeps.min(DAY)), hours(6.0)],
         ),
         // Beside tmp/, a lab or a run is likelier to be read again, so a
         // disk nearly full waits two days for one rather than one. On one

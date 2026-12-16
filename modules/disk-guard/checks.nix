@@ -481,21 +481,29 @@
   # were gone, and the guard refused the config it was given.
   disk-guard-takes-one-term-of-a-quests-source =
     let
-      said = account (bareNixos [
-        self.nixosModules.workstation
-        {
-          home-manager.users.someone.jitsusama.disk-guard.settings.sources.workspaces.temp_keeps = "2d";
-        }
-      ]);
+      saying =
+        workspaces:
+        account (bareNixos [
+          self.nixosModules.workstation
+          {
+            home-manager.users.someone.jitsusama.disk-guard.settings.sources = {
+              inherit workspaces;
+            };
+          }
+        ]);
       source = home: home.jitsusama.disk-guard.settings.sources.workspaces;
       plain = source (account workstation);
     in
     holds "disk-guard-takes-one-term-of-a-quests-source"
-      "A machine that says how long a quest keeps its tmp/ loses the rest of its workspaces source, or the term it said."
+      "A machine that says how long a quest keeps its tmp/ loses the rest of its workspaces source, or the term it said; or one that forces the source to null still has it."
       (
         !(plain ? temp_keeps)
         && plain.kind == "workspaces"
-        && source said == plain // { temp_keeps = "2d"; }
+        &&
+          source (saying {
+            temp_keeps = "2d";
+          }) == plain // { temp_keeps = "2d"; }
+        && source (saying (lib.mkForce null)) == null
       );
 
   # The marks the guard reads as a carry's are the going mark mycelium's

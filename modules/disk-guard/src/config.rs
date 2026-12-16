@@ -270,12 +270,13 @@ pub enum Source {
     /// and none keeps longer than a healthy disk does.
     /// `temp_keeps` is how long an entry of a quest at work's `tmp/` is
     /// kept with nothing written to it, awake, on a disk no worse than
-    /// filling, a week unless said: a fuller disk waits a day or six
-    /// hours for one, or this where it is shorter. Where a live session
-    /// works on the quest, an entry goes by the same clocks and never
-    /// sooner than `live_temp_keeps`, two days unless said. Neither may
-    /// be under an hour, which one step of a quest's work can take
-    /// between two writes.
+    /// filling, a week unless said: a nearly full disk waits a day for
+    /// one, or this where it is shorter, and a critically full one six
+    /// hours. Where a live session works on the quest, an entry goes
+    /// by the same clocks and never sooner than `live_temp_keeps`, two
+    /// days unless said. Neither may be under those six hours: no disk
+    /// takes one sooner, and a pass can reach an entry hours after the
+    /// survey that dated it.
     Workspaces {
         path: PathBuf,
         quests: PathBuf,
@@ -560,11 +561,11 @@ impl Source {
                 ];
                 if let Some((name, _)) = terms
                     .iter()
-                    .find(|(_, term)| term.0 < Duration::from_hours(1))
+                    .find(|(_, term)| term.0 < Duration::from_hours(6))
                 {
                     return Err(format!(
-                        "its {name} is under an hour, which one step of a quest's work can \
-                         take between two writes"
+                        "its {name} is under six hours, which a critically full disk waits \
+                         for what a quest left in its tmp/"
                     ));
                 }
             }

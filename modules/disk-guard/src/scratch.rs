@@ -163,8 +163,10 @@ pub fn idle(entry: &Entry, awake: &Awake, now: f64) -> f64 {
     awake.since(entry.written.min(now), now)
 }
 
-/// How long a critically full disk waits for an entry of a quest at
-/// work's `tmp/` that nothing writes to, in awake seconds.
+/// How long a quest at work's `tmp/` entry must go unwritten, in awake
+/// seconds, before it's offered: the plan's shortest window for one, so
+/// a younger one, which no band would take, is never sized. No source
+/// keeps one a shorter while.
 pub const QUEST_UNWRITTEN: f64 = 6.0 * 3_600.0;
 
 /// How long a quest at work keeps what lies unwritten in its `tmp/`, in
@@ -182,23 +184,18 @@ pub struct TempKeeps {
 impl TempKeeps {
     /// How long an entry must go unwritten before it's offered: what a
     /// quest a live session works on keeps one, and for any other the
-    /// plan's shortest window, so a younger one, which no band would
-    /// take, is never sized.
+    /// plan's shortest window.
     pub fn unwritten(self, live: bool) -> f64 {
-        if live {
-            self.live
-        } else {
-            QUEST_UNWRITTEN.min(self.left)
-        }
+        if live { self.live } else { QUEST_UNWRITTEN }
     }
 }
 
 /// The candidate an entry of a quest at work's `tmp/` makes, once it's
-/// gone as long awake with nothing written as the fullest disk waits
-/// for one its source keeps `keeps`; none before. `size` is asked only
-/// then, as sizing is a walk of all of it. A link into the store is a
-/// root of a build, and goes by its own windows; `link` is whether its
-/// listing says it's one, so no other is read.
+/// gone `QUEST_UNWRITTEN` awake with nothing written; none before. Its
+/// source keeps one `keeps` on a disk no worse than filling. `size` is
+/// asked only then, as sizing is a walk of all of it. A link into the
+/// store is a root of a build, and goes by its own windows; `link` is
+/// whether its listing says it's one, so no other is read.
 pub fn quest_candidate(
     (entry, link, keeps): (&Entry, bool, f64),
     size: impl FnOnce() -> u64,
@@ -206,7 +203,7 @@ pub fn quest_candidate(
     now: f64,
 ) -> Option<Candidate> {
     let idle = idle(entry, awake, now);
-    (idle >= QUEST_UNWRITTEN.min(keeps)).then(|| {
+    (idle >= QUEST_UNWRITTEN).then(|| {
         let class = if link
             && std::fs::read_link(&entry.path).is_ok_and(|target| target.starts_with("/nix/store"))
         {
