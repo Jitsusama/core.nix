@@ -20,7 +20,9 @@
  * ran on, and each reason one failed or was refused, and last how
  * many cells a cell started that day, by the hyphae the machine
  * keeps, and how many of them on the telling that a session's work
- * had outgrown one cell (splits-on-sign.ts). A
+ * had outgrown one cell (splits-on-sign.ts), and after it how many of
+ * that day's recalls here named a record another machine keeps, with
+ * how long this machine's node took over each (recalls-elsewhere.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
  *
@@ -82,6 +84,7 @@ import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
+import { recallsSection } from "./recalls-elsewhere.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsSection } from "./runs-by-pair.ts";
 import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
@@ -242,6 +245,8 @@ export async function measure(opts: {
 					runsSection(opts.now).trimEnd(),
 					"",
 					splitsSection(lastWholeDay(opts.now)).trimEnd(),
+					"",
+					recallsSection(lastWholeDay(opts.now)).trimEnd(),
 					"",
 				]
 			: []),
