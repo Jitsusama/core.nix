@@ -105,6 +105,47 @@ fn a_follower_keeps_each_count_a_line_of_its_day_and_the_latest_whole() {
     );
 }
 
+// A line a minute is megabytes a day, and nothing else takes a day's
+// file away, so the follower keeps a fortnight of them and no more.
+// The fortnight is counted back from the day the follower's own count
+// says, so midnight passing as the case runs moves nothing it reads.
+#[test]
+fn a_follower_keeps_a_fortnight_of_days_and_takes_the_older_away() {
+    let (home, socket) = home();
+    let _asked = stand_in(&socket, realm(None));
+    let folder = kept_in(home.path());
+    std::fs::create_dir_all(&folder).expect("the folder the counts are kept in");
+    let today = jiff::Timestamp::now()
+        .to_zoned(jiff::tz::TimeZone::UTC)
+        .date();
+    let laid: Vec<jiff::civil::Date> = (1..=20)
+        .map(|ago| today.saturating_sub(jiff::Span::new().days(ago)))
+        .collect();
+    let file = |day: &jiff::civil::Date| folder.join(format!("{day}.jsonl"));
+    let others = ["notes.jsonl", "2026-01-01.json", "20260101.jsonl"].map(|name| folder.join(name));
+    for file in laid.iter().map(file).chain(others.iter().cloned()) {
+        std::fs::write(file, "{}\n").expect("a file laid before the follower runs");
+    }
+
+    let (now, _) = followed(home.path(), &socket);
+
+    let counted: jiff::civil::Date = now["at"].as_str().expect("when it was read")[..10]
+        .parse()
+        .expect("a day");
+    let oldest = counted.saturating_sub(jiff::Span::new().days(13));
+    for day in &laid {
+        assert_eq!(
+            file(day).exists(),
+            *day >= oldest,
+            "counting on {counted}, {day} stays only if it is one of the fourteen days \
+             that end on that one"
+        );
+    }
+    for other in &others {
+        assert!(other.exists(), "a file that is no day's stays: {other:?}");
+    }
+}
+
 #[test]
 fn a_follower_says_what_the_node_served_before_it_kept_the_next() {
     let (home, socket) = home();
