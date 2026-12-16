@@ -2,8 +2,9 @@
  * pi-ask's one tool: the launcher's own catalogue of places and actions,
  * reached as the launcher's tests reach it, through `qs ipc call launcher`
  * ($ASK_LAUNCHER is that qs). Listing reads what is there, each entry with
- * its id (opaque: its steps are joined by "›"), the place it sits in, its
- * words and what its row says now; running one does it at once
+ * the place it sits in, its words, what its row says now and its id (opaque:
+ * its steps are joined by "›", and it may hold colons and spaces, so it is
+ * said last and whole in quotes); running one does it at once
  * when it is harmless, and when it is disruptive the launcher only shows it
  * as a row ready for Return, so nothing disruptive happens from an answer.
  * Either way it lands in the launcher's own history.
@@ -82,7 +83,14 @@ function answerOf(printed: string): unknown {
   }
 }
 
-/** One line for each entry, its id first, as the model needs to run it. */
+/**
+ * One line for each entry, closing on its id in quotes, as the model needs it
+ * to run one. An id opening the line before a colon couldn't be told from the
+ * words after it ("…›session:Log Out: Machine › Power › Log Out"), and a
+ * small model ran ids that aren't there. A disruptive entry's mark says
+ * nothing is offered until it is run: said as "offered for Return", a listing
+ * alone had an answer tell him to press Return on a row never shown.
+ */
 export function listing(printed: string, match?: string): string {
   const parsed = answerOf(printed);
   const entries = Array.isArray(parsed) ? parsed.filter(isEntry) : [];
@@ -102,8 +110,10 @@ export function listing(printed: string, match?: string): string {
       const takes = entry.args?.length
         ? ` (takes ${entry.args.map((arg) => arg.words ?? arg.name).join(", ")})`
         : "";
-      const care = entry.disruptive ? " [disruptive: offered for Return, not done]" : "";
-      return `${entry.id}: ${where}${entry.words}${now}${takes}${care}`;
+      const care = entry.disruptive
+        ? " [disruptive: run it to offer it as a row for Return; nothing is offered until you do]"
+        : "";
+      return `${where}${entry.words}${now}${takes}${care}; its id is ${JSON.stringify(entry.id)}`;
     })
     .join("\n");
 }
@@ -167,7 +177,11 @@ export default function (pi: ExtensionAPI) {
       match: Type.Optional(
         Type.String({ description: "For list: only entries whose words, place or id hold this." }),
       ),
-      id: Type.Optional(Type.String({ description: "For run: the entry's id, as list gives it." })),
+      id: Type.Optional(
+        Type.String({
+          description: "For run: the entry's id, whole, as list gives it between quotes.",
+        }),
+      ),
       arg: Type.Optional(
         Type.String({ description: "For run: the words or number an entry that takes one needs." }),
       ),

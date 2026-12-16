@@ -1,7 +1,9 @@
 // pi-ask's launcher tool (modules/pi/ask-launcher.ts, the first argument),
 // over a stand-in qs answering as the launcher's catalogue does. Listing
-// gives each entry's id, place, words and what its row says now, marks a
-// disruptive one, and keeps to a match; running one, with runWith for one
+// gives each entry's place, words and what its row says now, then its id
+// whole in quotes, so an id holding colons, spaces and "›" can't be cut
+// short; marks a disruptive one as not offered until it's run; and keeps to
+// a match; running one, with runWith for one
 // that takes words, passes on what the launcher did, that a
 // disruptive one was only offered for Return, or why it couldn't; and a
 // launcher that doesn't answer is said so. pi's own library, which the tool
@@ -41,6 +43,13 @@ const catalogue = [
     kind: "action",
     in: "Machine › Power",
     words: "Reboot",
+    disruptive: true,
+  },
+  {
+    id: "category:computer›category:energy›session:Log Out",
+    kind: "action",
+    in: "Machine › Power",
+    words: "Log Out",
     disruptive: true,
   },
   {
@@ -98,12 +107,23 @@ assert.match(tool.description, /never that it happened/u);
 const said = async (params) => (await tool.execute("call", params, undefined)).content[0].text;
 
 const everything = await said({ action: "list" });
-assert.match(everything, /^app:kitty: Programs › Kitty$/mu);
+assert.match(everything, /^Programs › Kitty; its id is "app:kitty"$/mu);
+// A listing alone offers nothing, and the mark says so: read as "already
+// offered", it had an answer tell him to press Return on a row never shown.
 assert.match(
   everything,
-  /^category:computer›category:energy›session:Reboot: Machine › Power › Reboot \[disruptive: offered for Return, not done\]$/mu,
+  /^Machine › Power › Reboot \[disruptive: run it to offer it as a row for Return; nothing is offered until you do\]; its id is "category:computer›category:energy›session:Reboot"$/mu,
 );
-assert.match(everything, /Machine › Screen › Brightness \(now 60%\) \(takes a percentage\)$/mu);
+// An id with a space and a colon in it ends where its quotes do.
+assert.match(
+  everything,
+  /^Machine › Power › Log Out \[[^\]]+\]; its id is "category:computer›category:energy›session:Log Out"$/mu,
+);
+assert.match(
+  everything,
+  /^Machine › Screen › Brightness \(now 60%\) \(takes a percentage\); its id is "category:computer›setting:brightness"$/mu,
+);
+assert.doesNotMatch(everything, /offered for Return, not done/u);
 
 const power = await said({ action: "list", match: "power" });
 assert.match(power, /Reboot/u);
