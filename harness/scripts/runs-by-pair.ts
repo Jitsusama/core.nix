@@ -56,6 +56,7 @@ import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, fstatSync, openSync, readSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import type { Counted, LeftOut } from "./counts-shared.ts";
 import {
 	machinesListed,
 	type RefusedThere,
@@ -523,6 +524,20 @@ export function runsSection(
 		},
 		day,
 	);
+}
+
+/** The day's section and its count, read once. */
+export function runsOfDay(
+	now: number,
+	read?: (since: number) => Iterable<string> | undefined,
+	log?: (since: number, until: number) => string | undefined,
+	listed?: () => string | undefined,
+	_realm?: () => string | undefined,
+): { readonly section: string; readonly counted: Counted | LeftOut } {
+	return {
+		section: runsSection(now, read, log, listed),
+		counted: { name: "runs-by-pair", day: "", rows: [] },
+	};
 }
 
 if (import.meta.main) {
