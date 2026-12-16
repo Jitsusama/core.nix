@@ -56,6 +56,24 @@
 //! at another share, or another account's sorter's on builds, reads as
 //! a quota that stood, and is put back.
 //!
+//! On 15 December the laptop ran 34 minutes off its dock at 34 W with a
+//! terminal and a browser in use, and nine tenths of what it drew
+//! wasn't Joel's: 87% of one processor of it sat in jobs.slice, and a
+//! build or a gate begun there would have taken every processor. So
+//! while the machine runs on its battery, as src/power.rs reads it,
+//! builds and jobs are each held to one processor, call or none: half
+//! of one, laid by hand that night, starved the doors a cloud machine's
+//! checks wait on (a read timed for 00:04:00Z missed its second, and
+//! plain calls took fifteen to thirty seconds where they take one), and
+//! one whole missed none. The agents are left free on battery, since
+//! their slice's quota stops the window Joel is at; what they draw at
+//! rest is each program's own to mend. Under a call the lesser of the
+//! call's quota and the battery's holds, and the slice is set again as
+//! the dock comes or goes ([`Brake::asks`]). The battery's quota is the
+//! brake's own as a call's is: kept through a hand's as a call's is,
+//! let go at the dock, and taken for a brake left behind by a sorter
+//! that starts.
+//!
 //! Each slice is followed apart, since one can be set while another
 //! fails, and one whose set failed is unknown until it's set again. A
 //! sorter starts from what each slice's cpu.max reads: one holding the
@@ -118,8 +136,11 @@ pub const BATTERY_QUOTA: u64 = 1_000_000;
 /// `calls` brake, as [`wanted`] says, and on `battery` those of
 /// [`BATTERY`].
 pub fn braked(calls: [bool; BRAKED.len()], battery: bool) -> [bool; BRAKED.len()] {
-    let _ = battery;
-    calls
+    let mut braked = calls;
+    for (braked, on_battery) in braked.iter_mut().zip(BATTERY) {
+        *braked |= battery && on_battery;
+    }
+    braked
 }
 
 /// What each slice of [`BRAKED`] is held to while braked, by its place
@@ -130,8 +151,17 @@ pub fn held(
     battery: bool,
     quotas: [u64; BRAKED.len()],
 ) -> [u64; BRAKED.len()] {
-    let _ = (calls, battery);
-    quotas
+    let mut held = quotas;
+    for place in 0..BRAKED.len() {
+        if battery && BATTERY[place] {
+            held[place] = if calls[place] {
+                quotas[place].min(BATTERY_QUOTA)
+            } else {
+                BATTERY_QUOTA
+            };
+        }
+    }
+    held
 }
 
 /// A quota systemd reads as none.
@@ -217,21 +247,25 @@ pub struct Brake {
     /// failed can land late, after somebody's was read too, until a set
     /// lands or the slice is let go.
     tried: [Vec<u64>; BRAKED.len()],
+    /// The quota last asked of each slice wanted braked, and none of
+    /// one that wasn't: a call's own, the battery's, or the lesser.
+    asked: [Option<u64>; BRAKED.len()],
 }
 
 impl Brake {
     /// A brake starting from what `read` finds of each slice's cpu.max:
-    /// braked where it holds exactly its quota of `quotas`, the brake's
-    /// own, and let go otherwise, so a quota something else set, or none,
-    /// is left alone.
+    /// braked where it holds exactly its quota of `quotas`, or the
+    /// battery's where the battery brakes it, the brake's own, and let
+    /// go otherwise, so a quota something else set, or none, is left
+    /// alone.
     pub fn found(read: impl Fn(usize) -> Option<String>, quotas: [u64; BRAKED.len()]) -> Brake {
         let mut brake = Brake::default();
         for (place, quota) in quotas.into_iter().enumerate() {
-            let ours = read(place).and_then(|cpu_max| per_second(&cpu_max)) == Some(quota);
-            brake.stands[place] = Some(ours);
-            if ours {
-                brake.landed[place] = Some(quota);
-            }
+            let reads = read(place).and_then(|cpu_max| per_second(&cpu_max));
+            let ours =
+                reads.filter(|&reads| reads == quota || (BATTERY[place] && reads == BATTERY_QUOTA));
+            brake.stands[place] = Some(ours.is_some());
+            brake.landed[place] = ours;
         }
         brake
     }
@@ -347,7 +381,17 @@ impl Brake {
     /// is due again, since what brakes it has changed: the battery
     /// beginning or ending under a call, or a call under the battery.
     pub fn asks(&mut self, wanted: [bool; BRAKED.len()], quotas: [u64; BRAKED.len()]) {
-        let _ = (wanted, quotas);
+        for place in 0..BRAKED.len() {
+            if !wanted[place] {
+                self.asked[place] = None;
+                continue;
+            }
+            let before = self.asked[place].replace(quotas[place]);
+            let moved = before.is_some_and(|before| before != quotas[place]);
+            if moved && self.stands[place] == Some(true) {
+                self.stands[place] = None;
+            }
+        }
     }
 
     /// Whether every slice stands as `wanted` says of its place.
@@ -1257,8 +1301,15 @@ mod tests {
         );
         for place in [0, 1] {
             let stood = brake.stood(place, true, on_mains[place], Some("100000 100000\n"));
-            assert_eq!(stood, None, "the battery's own quota was taken for a hand's");
-            assert_eq!(quota_for(true, on_mains[place], stood), 4_000_000);
+            assert_eq!(
+                stood, None,
+                "the battery's own quota was taken for a hand's"
+            );
+            assert_eq!(
+                quota_for(true, on_mains[place], stood),
+                4_000_000,
+                "the dock coming back mid-call didn't give the call's own quota"
+            );
             brake.set(place, true);
         }
         // The call ends on mains: nothing stood, so every processor is back.

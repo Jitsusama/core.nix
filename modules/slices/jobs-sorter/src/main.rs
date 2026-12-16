@@ -64,7 +64,9 @@
 //! the processors, or the share `--brake` gives one, as `src/brake.rs`
 //! says why and how; through a call on another of the person's machines,
 //! which `--calls-elsewhere`' mycelium hears, build.slice and jobs.slice
-//! are, as `src/elsewhere.rs` says.
+//! are, as `src/elsewhere.rs` says. While the machine runs on its
+//! battery build.slice and jobs.slice are each held to one processor, as
+//! `src/power.rs` says.
 //!
 //! With `--ceiling` and `--spare`, a slice's memory ceiling rises from the
 //! share it declares while the spared slices don't wait on memory, and comes
@@ -129,6 +131,7 @@ mod leftovers;
 mod low;
 mod oom;
 mod own;
+mod power;
 mod probe;
 mod quests;
 mod quick;
@@ -3486,8 +3489,9 @@ mod settings_tests {
     fn the_test_calls_brake_is_said_as_its_own() {
         // What is said names the slices from what was set, never from the
         // calls again, so the line can't name a slice left free.
-        let said =
-            |here, testing, there| braked_for(brake::wanted(here, testing, there), here, there);
+        let said = |here, testing, there| {
+            braked_for(brake::wanted(here, testing, there), here, there, false)
+        };
         assert_eq!(
             said(false, true, false),
             "Braked builds, jobs and agents, the hourly test call on"
@@ -3512,9 +3516,38 @@ mod settings_tests {
             "Let go of builds, jobs and agents, no call on"
         );
         assert_eq!(
-            braked_for([true, false, false], true, false),
+            braked_for([true, false, false], true, false, false),
             "Braked jobs, a call on",
             "a slice not set was said braked"
+        );
+    }
+
+    #[test]
+    fn the_batterys_brake_is_said_as_its_own() {
+        let said = |here, testing, there| {
+            let calls = brake::wanted(here, testing, there);
+            braked_for(brake::braked(calls, true), here, there, true)
+        };
+        assert_eq!(
+            said(false, false, false),
+            "Braked builds and jobs, the machine on its battery",
+            "the battery's brake was said as a call's, or to hold the agents"
+        );
+        assert_eq!(
+            said(true, false, false),
+            "Braked builds, jobs and agents, a call on and the machine on its battery",
+            "a call on battery was said as one alone"
+        );
+        assert_eq!(
+            said(false, false, true),
+            "Braked builds and jobs, a call on another machine and the machine on its battery",
+            "a call elsewhere on battery was said as one alone"
+        );
+        assert_eq!(
+            said(false, true, false),
+            "Braked builds, jobs and agents, the hourly test call on and the machine on its \
+             battery",
+            "the test call on battery was said as the battery alone"
         );
     }
 
@@ -4015,6 +4048,9 @@ fn run(settings: &Settings) -> Result<(), String> {
             ask_quick(settings, &root, &manager, &windows, &mut quick);
         }
         watch_door(&mut doorway, &root, settings.door.as_deref(), now);
+        if pass.is_multiple_of(power::EVERY) {
+            doorway.battery = power::on_battery(Path::new(power::SUPPLIES));
+        }
         brake_for_calls(&mut doorway, &root);
         follow_room(&mut doorway, &root, settings);
         pass = pass.wrapping_add(1);
@@ -4033,6 +4069,7 @@ fn doorway_from(settings: &Settings, root: &Path) -> Doorway {
         .map(|(sockets, mycelium)| elsewhere::Elsewhere::follow(sockets, mycelium));
     let processors = thread::available_parallelism().map_or(1, usize::from);
     doorway.shares = settings.brake;
+    doorway.battery = power::on_battery(Path::new(power::SUPPLIES));
     doorway.brake = brake::Brake::found(
         |place| braked_cpu_max(place, root),
         brake::quotas(processors, settings.brake),
@@ -4053,6 +4090,9 @@ struct Doorway {
     /// The share of the processors a call holds each of them to, as a
     /// percentage.
     shares: [u64; brake::BRAKED.len()],
+    /// Whether the machine ran on its battery when last read
+    /// (src/power.rs), which brakes builds and jobs as well.
+    battery: bool,
     /// Where jobs' memory ceiling stands (src/ceiling.rs).
     ceiling: ceiling::Ceiling,
     /// Whether memory's pressure couldn't be read when last looked at, so
@@ -4090,6 +4130,7 @@ impl Doorway {
             elsewhere: None,
             brake: brake::Brake::default(),
             shares: brake::SHARES,
+            battery: false,
             ceiling: ceiling::Ceiling::default(),
             unstalled: false,
             unspared: false,
@@ -4104,22 +4145,27 @@ impl Doorway {
 /// builds and jobs alone while one is on another of the person's machines
 /// (src/elsewhere.rs), and once it ends gives each back the quota another
 /// laid on it before the call or through it, or none, as src/brake.rs
-/// says. A slice that couldn't be set is
+/// says. While the machine runs on its battery (src/power.rs) builds and
+/// jobs are held to one processor each, call or none, and a call's own
+/// quota where that's less. A slice that couldn't be set is
 /// tried again once it has waited, and one found let go mid-call is set
 /// again; `account` is the account's manager's cgroup.
 fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
     let now = std::time::Instant::now();
     let (here, there) = calling(doorway, now);
     let testing = doorway.calls.as_ref().is_some_and(calls::Calls::testing);
-    let wanted = brake::wanted(here, testing, there);
+    let calls = brake::wanted(here, testing, there);
+    let battery = doorway.battery;
+    let wanted = brake::braked(calls, battery);
     let processors = std::thread::available_parallelism().map_or(1, usize::from);
-    let quotas = brake::quotas(processors, doorway.shares);
+    let quotas = brake::held(calls, battery, brake::quotas(processors, doorway.shares));
+    doorway.brake.asks(wanted, quotas);
     let read = |place| braked_cpu_max(place, account);
     let lost = doorway.brake.check(read, wanted, quotas, now);
     let due = doorway.brake.due(wanted, now);
     for place in lost.iter().filter(|place| !due.contains(place)) {
         eprintln!(
-            "Found {} let go again mid-call, so it's braked again once {} s have passed.",
+            "Found {} let go again while braked, so it's braked again once {} s have passed.",
             brake::BRAKED[*place].1,
             brake::AGAIN.as_secs()
         );
@@ -4143,11 +4189,11 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
             Ok(output) if output.status.success() => {
                 doorway.brake.set(place, calling);
                 if lost.contains(&place) {
-                    eprintln!("Found {slice} let go mid-call, and braked it again.");
+                    eprintln!("Found {slice} let go while braked, and braked it again.");
                 }
                 if let (false, Some(stood)) = (calling, stood) {
                     eprintln!(
-                        "Put {slice} back to the quota another laid on it, before the call \
+                        "Put {slice} back to the quota another laid on it, before the brake \
                          or through it: {stood} microseconds of processor time a second."
                     );
                 }
@@ -4159,7 +4205,7 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
                     .brake
                     .failed(place, calling, std::time::Instant::now());
                 eprintln!(
-                    "Couldn't set {slice}'s quota for a call: {}",
+                    "Couldn't set {slice}'s quota for the brake: {}",
                     String::from_utf8_lossy(&output.stderr).trim()
                 );
             }
@@ -4167,12 +4213,12 @@ fn brake_for_calls(doorway: &mut Doorway, account: &Path) {
                 doorway
                     .brake
                     .failed(place, calling, std::time::Instant::now());
-                eprintln!("Couldn't run busctl to set {slice}'s quota for a call: {error}");
+                eprintln!("Couldn't run busctl to set {slice}'s quota for the brake: {error}");
             }
         }
     }
     if doorway.brake.stands(wanted) {
-        eprintln!("{}.", braked_for(wanted, here, there));
+        eprintln!("{}.", braked_for(wanted, here, there, battery));
     }
 }
 
@@ -4198,18 +4244,34 @@ fn listed(wanted: [bool; brake::BRAKED.len()]) -> String {
 /// it holds, read from `wanted`, what was set, so the line names no
 /// slice left free, and why, a call `here`, one `there` on another
 /// machine, or neither, which is the hourly test call, so its brake is
-/// never read as one of Joel's calls.
-fn braked_for(wanted: [bool; brake::BRAKED.len()], here: bool, there: bool) -> String {
+/// never read as one of Joel's calls; and the machine on its `battery`,
+/// beside a call or alone, which it is where neither call is on and the
+/// agents, which the test call brakes and the battery never does, are
+/// left free.
+fn braked_for(
+    wanted: [bool; brake::BRAKED.len()],
+    here: bool,
+    there: bool,
+    battery: bool,
+) -> String {
     if !wanted.contains(&true) {
         let all = listed([true; brake::BRAKED.len()]);
         return format!("Let go of {all}, no call on");
     }
-    let why = if here {
-        "a call on"
+    let agents = wanted[NAMED[2].0];
+    let call = if here {
+        Some("a call on")
     } else if there {
-        "a call on another machine"
+        Some("a call on another machine")
+    } else if agents || !battery {
+        Some("the hourly test call on")
     } else {
-        "the hourly test call on"
+        None
+    };
+    let why = match (call, battery) {
+        (Some(call), true) => format!("{call} and the machine on its battery"),
+        (Some(call), false) => call.to_owned(),
+        (None, _) => "the machine on its battery".to_owned(),
     };
     format!("Braked {}, {why}", listed(wanted))
 }
