@@ -428,6 +428,11 @@ export interface StagedCarry {
 	 * its record isn't written yet, or can't be read.
 	 */
 	readonly owner: string | undefined;
+	/**
+	 * Whether it may still be running ({@link running}); one whose
+	 * record doesn't read may have just begun, and counts as running.
+	 */
+	readonly runs: boolean;
 }
 
 /**
@@ -440,10 +445,15 @@ export function stagedIn(workspaces: string): StagedCarry[] {
 	return namesIn(root, true).flatMap((quest) =>
 		namesIn(join(root, quest), true)
 			.filter((name) => name.startsWith(STAGING))
-			.map((name) => ({
-				quest,
-				owner: readRecord(join(root, quest, name))?.owner,
-			})),
+			.map((name) => {
+				const folder = join(root, quest, name);
+				const record = readRecord(folder);
+				return {
+					quest,
+					owner: record?.owner,
+					runs: record === undefined || running(record, folder),
+				};
+			}),
 	);
 }
 

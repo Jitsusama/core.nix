@@ -269,7 +269,7 @@ if (positionals[0] === "takes") {
 	process.stdout.write(`${takesSaid()}\n`);
 	process.exit(0);
 }
-if (positionals[0] === "left") process.exit(leftAsked(positionals, values));
+if (positionals[0] === "left") await leftAsked(positionals, values);
 
 if (positionals[0] === "begins") {
 	const { session, to, from, by, why } = values;
