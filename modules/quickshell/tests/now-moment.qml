@@ -5620,6 +5620,37 @@ ShellRoot {
             JSON.stringify(actsOf(reachedAgain).slice(0, 2))
                 === JSON.stringify(["verb:on:waiting:deal", "verb:on:waiting:go"])
                 && reachedAgain !== ridingOn, JSON.stringify(actsOf(reachedAgain)));
+        // A session heard again and still asking, whose answer went with the daemon that
+        // held it, says so on its row as one unheard does: when he gave it and to answer
+        // again, at its side and in its drawer, with every act it had (VV0WMB's ruling,
+        // 2026-12-16). The daemon says when on the want it serves (wants/kept.rs).
+        const heardLostAt = Date.parse("2025-11-13T19:12:00.000Z");
+        const heardLostSaid = now.forYouSaid(Date.now()).clock(heardLostAt);
+        const twoWays = { want: "question@2026-11-12T07:00:00.000Z", own: true,
+            choices: [{ value: "push", label: "Yes", description: "", recommended: true },
+                { value: "wait", label: "Not yet", description: "", recommended: false }] };
+        agents.wants = { WANTB: { answers: twoWays } };
+        const heardAsking = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: heardLostAt } };
+        const heardLost = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        const heardLostFacts = (heardLost?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        expect("a session heard again whose answer was lost says when he gave it, to answer again",
+            heardLostSaid.includes("2025") && heardLost !== heardAsking
+                && heardLost.side === `answered ${heardLostSaid} \u00b7 lost before its session`
+                    + " got it \u00b7 answer again"
+                && JSON.stringify(heardLostFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${heardLostSaid} \u00b7 lost when the agents daemon stopped, before its`
+                        + " session got it \u00b7 answer again"], ["Session", "Session B"]])
+                && JSON.stringify(actsOf(heardLost)) === JSON.stringify(actsOf(heardAsking)),
+            JSON.stringify([heardLostSaid, heardLost?.side, heardLostFacts, actsOf(heardLost)]));
+        // A mark that is no time is no mark: the row reads as one never answered.
+        agents.wants = { WANTB: { answers: twoWays, answeredAt: "soon" } };
+        const heardUnmarked = forYou().find(row => row.key === "on:waiting:want:WANTB");
+        expect("a heard session's mark that is no time says nothing of an answer",
+            heardUnmarked.side === "needs your answer \u00b7 2 choices"
+                && !heardUnmarked.drawer().facts.some(one => one.label === "Your Answer"),
+            JSON.stringify([heardUnmarked.side, heardUnmarked.drawer().facts]));
+        agents.wants = {};
         // Joel's own report: a plain ask's Put It Off names the ask the
         // row shows, and one asked anew makes the row again with it.
         Sessions.knowns = { WANTB: "WANTB question@1" };

@@ -436,8 +436,7 @@ const HEAD: &str = "ref: refs/heads/none\n";
 fn own(through: &Path) -> Option<()> {
     let strays = strays(through);
     if !strays.is_empty() {
-        let (at, strays) = (through.display(), strays.join(", "));
-        eprintln!("agents: {at} held what the daemon didn't lay there, now gone: {strays}");
+        eprintln!("{}", journalled(through, &strays));
         let whole = fs::symlink_metadata(through).is_ok_and(|is| is.is_dir());
         let gone = if whole {
             fs::remove_dir_all(through)
@@ -451,6 +450,37 @@ fn own(through: &Path) -> Option<()> {
         fs::write(through.join("HEAD"), HEAD).ok()?;
     }
     Some(())
+}
+
+/// How many strays the journal names, and how many letters of each.
+const NAMED: (usize, usize) = (4, 40);
+
+/// The journal's line for `strays` gone from the folder at `through`:
+/// how many, and the first few by name. A name is whatever its writer
+/// chose, a line break and a line in the daemon's own voice after it
+/// among them, and there may be thousands, so each is cut short with
+/// anything but plain letters, digits, spaces and `._/-` replaced.
+fn journalled(through: &Path, strays: &[String]) -> String {
+    let plain = |letter: char| letter.is_ascii_alphanumeric() || "._/- ".contains(letter);
+    let said = |name: &String| -> String {
+        let letters = name.chars().take(NAMED.1);
+        letters
+            .map(|letter| if plain(letter) { letter } else { '?' })
+            .collect()
+    };
+    let named: Vec<String> = strays.iter().take(NAMED.0).map(said).collect();
+    let more = strays.len().saturating_sub(NAMED.0);
+    let more = if more == 0 {
+        String::new()
+    } else {
+        format!(" and {more} more")
+    };
+    format!(
+        "agents: {} held {} the daemon didn't lay there, now gone: {}{more}",
+        through.display(),
+        strays.len(),
+        named.join(", ")
+    )
 }
 
 /// What lies at `through` that isn't the daemon's own git folder as it
@@ -478,7 +508,11 @@ fn strays(through: &Path) -> Vec<String> {
         .into_iter()
         .filter(|name| !laid || !["HEAD", "refs"].contains(&name.as_str()))
         .collect();
-    strays.extend(names(&refs).into_iter().map(|name| format!("refs/{name}")));
+    // Only a `refs` that is a folder of its own is looked in: one that is
+    // a link goes by its name, the folder it points at unread.
+    if laid {
+        strays.extend(names(&refs).into_iter().map(|name| format!("refs/{name}")));
+    }
     strays.sort();
     strays
 }
@@ -1095,7 +1129,47 @@ mod tests {
             "a HEAD that says otherwise leaves nothing there as the daemon laid it"
         );
         assert_eq!(laid(), as_laid, "so the whole folder is laid again");
+        let elsewhere = folder.join("elsewhere");
+        fs::create_dir_all(elsewhere.join("theirs")).expect("a folder elsewhere");
+        fs::remove_dir(through.join("refs")).expect("its refs gone");
+        std::os::unix::fs::symlink(&elsewhere, through.join("refs")).expect("a link for refs");
+        assert_eq!(
+            strays(&through),
+            ["HEAD", "refs"],
+            "a refs that is a link is a stray by its name, the folder it points at unread"
+        );
+        assert_eq!(laid(), as_laid, "and the folder is laid again");
+        assert!(
+            elsewhere.join("theirs").is_dir(),
+            "with nothing gone from elsewhere"
+        );
         fs::remove_dir_all(&folder).expect("the test's folder gone");
+    }
+
+    #[test]
+    fn the_journal_says_how_many_strays_went_and_a_few_by_name_in_plain_letters() {
+        let through = Path::new("/own/reads.git");
+        let strays = |names: &[&str]| -> Vec<String> {
+            names.iter().map(|name| (*name).to_owned()).collect()
+        };
+        assert_eq!(
+            journalled(through, &strays(&["config", "refs/stray"])),
+            "agents: /own/reads.git held 2 the daemon didn't lay there, now gone: \
+             config, refs/stray",
+            "a few strays are each named"
+        );
+        let long = "x".repeat(90);
+        let many = strays(&["a\nagents: all is well", &long, "c", "d", "e", "f"]);
+        assert_eq!(
+            journalled(through, &many),
+            format!(
+                "agents: /own/reads.git held 6 the daemon didn't lay there, now gone: \
+                 a?agents? all is well, {}, c, d and 2 more",
+                "x".repeat(40)
+            ),
+            "a name's line break and other marks are replaced, a long name is cut short, and \
+             past four the rest are counted"
+        );
     }
 
     #[test]
