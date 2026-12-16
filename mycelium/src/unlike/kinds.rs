@@ -40,8 +40,8 @@ pub enum Kind {
     /// a machine made for the person answers there.
     Steer,
     /// A run of a command on a machine named that is no worker machine
-    /// beside this one: the machine that made it, one its node keeps
-    /// no record of, one a person works at, or itself. A session on a
+    /// beside this one: one only kept as having made it, one its node
+    /// keeps no record of, one a person works at, or itself. A session on a
     /// machine made for the person runs a command on any machine of
     /// its realm.
     RunThere,

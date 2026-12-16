@@ -12,6 +12,15 @@
 //! the top of the tree its rule judged, which nothing here is told, so
 //! it is taken for the folder its list lies in, or the nearest above
 //! it, that holds the path, and named from the top of what was read.
+//!
+//! An entry is read as text, where its rule evaluates it, so one
+//! written any other way than `{ "name" = held; }` can't be read here:
+//! it is counted all the same, as one module or one line named for its
+//! own file and said unread, so no figure falls by an entry being
+//! respelt. A waiting file is named once for each of its lines, so the
+//! hour lays a file whose count rises to its folder's owner; a module
+//! that only grows is one name both days, and its rise is the
+//! measure's owner's to ask of.
 
 use std::collections::BTreeMap;
 
@@ -44,7 +53,14 @@ pub fn modules(files: &[File]) -> Option<Modules> {
     let entries = entries(files, MODULES_WAITING)?;
     let mut waiting = Vec::new();
     let mut weighed: Vec<(usize, String)> = Vec::new();
-    for (module, points) in placed(files, &entries) {
+    for said in placed(files, &entries) {
+        let (module, points) = match said {
+            Ok(read) => read,
+            Err(file) => {
+                waiting.push(format!("{file}: unread"));
+                continue;
+            }
+        };
         let said: Vec<&str> = points.split('"').skip(1).step_by(2).collect();
         waiting.push(format!("{module}/: {}", said.join(", ")));
         let under = format!("{module}/");
@@ -67,33 +83,44 @@ pub fn modules(files: &[File]) -> Option<Modules> {
     })
 }
 
-/// Each file that reads inside core by a path, with how many of its
-/// lines do, and the lines in all, or none where the repository keeps
-/// no list of them. An entry whose count can't be read counts as one
-/// line, since the rule lets none wait with fewer.
+/// Each file that reads inside core by a path, named once for each of
+/// its lines that do, and the lines in all, or none where the
+/// repository keeps no list of them. An entry whose count isn't a
+/// plain number counts as one line, since the rule lets none wait with
+/// fewer, and is said unread.
 pub fn paths(files: &[File]) -> Option<(Vec<String>, usize)> {
     let entries = entries(files, PATHS_WAITING)?;
-    let mut counted: Vec<(String, usize)> = placed(files, &entries)
+    let mut counted: Vec<(String, Option<usize>)> = placed(files, &entries)
         .into_iter()
-        .map(|(file, count)| {
-            let digits: String = count.chars().filter(char::is_ascii_digit).collect();
-            (file, digits.parse().unwrap_or(1))
+        .map(|said| match said {
+            Ok((file, count)) => {
+                let count = count.trim();
+                let plain = !count.is_empty() && count.bytes().all(|byte| byte.is_ascii_digit());
+                (file, plain.then(|| count.parse().ok()).flatten())
+            }
+            Err(file) => (file.to_owned(), None),
         })
         .collect();
     counted.sort_unstable();
-    let total = counted.iter().map(|(_, lines)| lines).sum();
+    let total = counted.iter().map(|(_, lines)| lines.unwrap_or(1)).sum();
     let named = counted
         .into_iter()
-        .map(|(file, lines)| format!("{file}: {lines}"))
+        .flat_map(|(file, lines)| match lines {
+            Some(lines) => (1..=lines)
+                .map(|line| format!("{file}: {line} of {lines}"))
+                .collect(),
+            None => vec![format!("{file}: unread")],
+        })
         .collect();
     Some((named, total))
 }
 
 /// The entries of the waiting list `folder` names, each as the folder
-/// its list lies in, with a slash after it unless it's the top, and the
-/// entry's text; none where no file lies in such a folder. Only the
-/// folder's own .nix files are entries, as waiting.nix reads it.
-fn entries<'a>(files: &'a [File], folder: &str) -> Option<Vec<(&'a str, &'a str)>> {
+/// its list lies in, with a slash after it unless it's the top, the
+/// entry's own file and its text; none where no file lies in such a
+/// folder. Only the folder's own .nix files are entries, as
+/// waiting.nix reads it.
+fn entries<'a>(files: &'a [File], folder: &str) -> Option<Vec<(&'a str, &'a str, &'a str)>> {
     let mut kept = false;
     let mut entries = Vec::new();
     for file in files {
@@ -106,37 +133,46 @@ fn entries<'a>(files: &'a [File], folder: &str) -> Option<Vec<(&'a str, &'a str)
         if last == folder {
             kept = true;
             if extension(name) == "nix" {
-                entries.push((top, file.text.as_str()));
+                entries.push((top, file.path.as_str(), file.text.as_str()));
             }
         }
     }
     kept.then_some(entries)
 }
 
+/// What an entry says: the path it names and what it holds for it, or
+/// the entry's own file where its text can't be read.
+type Said<'a> = Result<(String, String), &'a str>;
+
 /// Each entry read, as the path it names, said from the top of what was
-/// read, and what it holds for it. A path nothing above its list holds,
-/// as a module that's gone, is said from where another entry of its
-/// list was found, or from the top where none was.
-fn placed(files: &[File], entries: &[(&str, &str)]) -> Vec<(String, String)> {
-    let read: Vec<(&str, String, String)> = entries
+/// read, and what it holds for it, or the entry's own file where its
+/// text can't be read. A path nothing above its list holds, as a module
+/// that's gone, is said from where another entry of its list was found,
+/// or from the top where none was.
+fn placed<'a>(files: &[File], entries: &[(&'a str, &'a str, &'a str)]) -> Vec<Said<'a>> {
+    let read: Vec<(&str, Said)> = entries
         .iter()
-        .filter_map(|(top, text)| entry(text).map(|(name, held)| (*top, name, held)))
+        .map(|(top, file, text)| (*top, entry(text).ok_or(*file)))
         .collect();
     let found: Vec<Option<&str>> = read
         .iter()
-        .map(|(top, name, _)| said_from(files, top, name))
+        .map(|(top, said)| {
+            let (name, _) = said.as_ref().ok()?;
+            said_from(files, top, name)
+        })
         .collect();
     read.iter()
         .zip(&found)
-        .map(|((top, name, held), from)| {
+        .map(|((top, said), from)| {
+            let (name, held) = said.as_ref().map_err(|file| *file)?;
             let beside = || {
                 let others = read.iter().zip(&found);
                 others
-                    .filter(|((other, _, _), _)| other == top)
+                    .filter(|((other, _), _)| other == top)
                     .find_map(|(_, from)| *from)
             };
             let from = from.or_else(beside).unwrap_or("");
-            (format!("{from}{name}"), held.clone())
+            Ok((format!("{from}{name}"), held.clone()))
         })
         .collect()
 }
@@ -200,9 +236,12 @@ mod tests {
     use super::*;
     use crate::measure::file;
 
-    /// A zone two folders down, its lists in a folder of their own.
+    /// A zone two folders down, its lists in a folder of their own, and a
+    /// module of one of its modules' names at the top, which no list of
+    /// the zone's judges.
     fn zone(lists: &[(&str, &str)]) -> Vec<File> {
         let mut files = vec![
+            file("modules/prompt/home.nix", "{ }\n{ }\n{ }\n{ }\n"),
             file("home/zone/modules/prompt/home.nix", "# A prompt.\n{ }\n"),
             file("home/zone/modules/prompt/README.md", "A prompt.\n"),
             file("home/zone/modules/backup/src/main.rs", "fn main() {\n}\n\n"),
@@ -236,13 +275,30 @@ mod tests {
             ),
             ("every-module-says-whose-it-is-waiting/old/kept.nix", says),
             ("other-waiting/modules+kept.nix", says),
+            // Its rule evaluates this to a module that waits; read as
+            // text it names none, and is counted all the same.
+            (
+                "every-module-says-whose-it-is-waiting/modules+kept.nix",
+                "builtins.fromJSON ''{\"modules/kept\":[\"says\"]}''\n",
+            ),
         ]);
+        let unread = "home/zone/waiting/every-module-says-whose-it-is-waiting/modules+kept.nix";
+        let counted = figures(&files);
+        assert_eq!(
+            (
+                counted["modules-for-core"].1,
+                counted["module-lines-for-core"].1
+            ),
+            (3, 6),
+            "the modules that wait and the lines in them were given each other's names"
+        );
         assert_eq!(
             modules(&files),
             Some(Modules {
                 waiting: vec![
                     "home/zone/modules/backup/: holds, says".to_owned(),
                     "home/zone/modules/prompt/: says".to_owned(),
+                    format!("{unread}: unread"),
                 ],
                 lines: vec![
                     "home/zone/modules/backup/: 3 lines".to_owned(),
@@ -300,17 +356,27 @@ mod tests {
             ),
             (
                 "core-is-read-by-its-outputs-waiting/modules+prompt+home.nix.nix",
-                "# Its lint reads core's shell.\n{ \"modules/prompt/home.nix\" = 10; }\n",
+                "# Its lint reads core's shell.\n{ \"modules/prompt/home.nix\" = 2; }\n",
+            ),
+            // Its rule evaluates this to 3; read as text it is no plain
+            // number, and counts as the one line no entry waits below.
+            (
+                "core-is-read-by-its-outputs-waiting/modules+kept+home.nix.nix",
+                "{ \"modules/kept/home.nix\" = 1 + 2; }\n",
             ),
         ]);
         assert_eq!(
             paths(&files),
             Some((
                 vec![
-                    "home/zone/modules/prompt/home.nix: 10".to_owned(),
-                    "home/zone/zone.nix: 3".to_owned()
+                    "home/zone/modules/kept/home.nix: unread".to_owned(),
+                    "home/zone/modules/prompt/home.nix: 1 of 2".to_owned(),
+                    "home/zone/modules/prompt/home.nix: 2 of 2".to_owned(),
+                    "home/zone/zone.nix: 1 of 3".to_owned(),
+                    "home/zone/zone.nix: 2 of 3".to_owned(),
+                    "home/zone/zone.nix: 3 of 3".to_owned(),
                 ],
-                13
+                6
             )),
             "a file's lines reading inside core were missed or miscounted"
         );

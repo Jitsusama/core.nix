@@ -65,7 +65,7 @@ found it so, and no such key where it didn't: `why`, a word a reader
 draws by name; `since`, in milliseconds since the epoch; `by`, whose
 word it is, `node` here; and `of`, what it is stuck on, in one line
 of 120 characters at most, where the node knows more than the word.
-A node says two words. `gone` is a session of its own machine whose
+A node says three words. `gone` is a session of its own machine whose
 process went while its presence said neither that it ended nor that
 it parked, once the record of every end tells it as ended
 (`ended:<session>`), which is ten minutes after: `since` is when
@@ -75,7 +75,25 @@ said of one whose hold was ended as asked, and none once it runs
 again. `carry-stuck` is a session whose carry this node ordered and
 judges stuck: `since` is the moment the carry counted so, `of` is
 how it stands, as the carry's own record says it, and it stands
-over `gone`. The key is in `told`, and `hello` names it among a
+over `gone`. `not-presenting` waits on no minute's look: it is a
+session of the node's own machine whose connection to the node
+closed while the hold it ran in runs a program in which no session
+presents, said 45 seconds after that program was seen running so,
+by a look the node times for that judgement, and taken back the
+moment a process in that hold presents or the hold parks or ends. A
+parked hold counts nothing, nor does one whose holder waits for its
+turn. `since` is when the count began, `of` names the hold and how
+long it had run so, and this word alone says `weight`, what hangs
+on the session as the node read it then, so a reader weighs it and
+guesses nothing: `started`, how many living sessions the node's book
+of starts says it started; `orchestrates`, how many living sessions
+name it as their orchestrator; `quest`, its quest's priority, such
+as `driving`, where the node's index of quests holds that quest;
+and `first`, two addresses at the most, of the sessions
+`orchestrates` counts and then of those `started` counts.
+The judgement says and ends nothing: the session's presence stands
+as it did. What a look finds of the session stands over it. The key
+is in `told`, and `hello` names it among a
 session's `live` fields. A record of a session another machine runs
 says `stuck` as that machine's node said it, whole, words this node
 doesn't know among them, where the store keeps that word beside the
