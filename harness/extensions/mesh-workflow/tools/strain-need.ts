@@ -37,6 +37,7 @@ import {
 	overloadedKey,
 	overloadSaid,
 	putToEach,
+	STOPPED,
 	type Stood,
 	type StrainLine,
 	standsIn,
@@ -71,9 +72,6 @@ const MOST_TRIES = 3;
 
 /** A day, in milliseconds. */
 const DAY_MS = 24 * 60 * 60_000;
-
-/** Why no need is put while the person has stopped the mesh. */
-const STOPPED = "a stop of the person's stands";
 
 /** How far ahead of this machine's clock a message's stamp may be and count. */
 const AHEAD_MS = 5 * 60_000;
@@ -217,7 +215,7 @@ async function judge(
 		return { stands: false, read: false, owed: false };
 	}
 	const { weight, each } = await heardInTheHour(at, now);
-	const { heard, median, by, cells } = weight;
+	const { heard, spread, median, by, cells } = weight;
 	const line: Keep = (moved, more) =>
 		keepStrain(where.dir, now, {
 			at: strainTime(now),
@@ -228,16 +226,16 @@ async function judge(
 	const owed = !kept.needed && (kept.tried ?? 0) < MOST_TRIES;
 	const strain = { cell, heard, median, each };
 	if (kept.since !== undefined && kept.said !== undefined) {
-		if (easedFrom(heard)) {
+		if (easedFrom(spread)) {
 			const seconds = Math.max(0, Math.round((now - kept.since) / 1000));
-			await line("eased", { heard, stood: seconds, why: "fell" });
+			await line("eased", { heard, spread, stood: seconds, why: "fell" });
 			return { stands: false, read: true, owed: false };
 		}
 		// Said again on each later UTC day it still stands, so every day's
 		// file names what stood in it and the line never ages out of reach.
 		if (kept.said < now - (now % DAY_MS)) {
 			const since = strainTime(kept.since);
-			await line("stands", { heard, median, by, cells, since });
+			await line("stands", { heard, spread, median, by, cells, since });
 		}
 		// A need on a later day, or after a try that put none, is owed
 		// only while both bars are met again: between easing and the bar
@@ -251,7 +249,7 @@ async function judge(
 	if (!standsOverloaded(weight)) {
 		return { stands: false, read: true, owed: false };
 	}
-	await line("stands", { heard, median, by, cells });
+	await line("stands", { heard, spread, median, by, cells });
 	if (!owed) return { stands: true, read: true, owed };
 	const put = await putNeed(at, where, strain, now, kept, line);
 	return { stands: true, read: true, owed: !put };
