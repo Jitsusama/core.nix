@@ -334,6 +334,11 @@ reader.
   what the weaving adds, and within 30 MB with none woven, in time
   that grows with the cells, the memory counted by
   an allocator of its own, which only a program of its own may hold
+- `node_itself.rs`: a node counting what it itself takes of its
+  machine from its start, keeping the counts beside its socket and
+  saying with its machine since when it runs, how long it has
+  counted, the memory it holds and the bar it is held to, with no
+  rate while it has counted under a minute
 - `library-readers.txt`: how many times each file hands a word
   another program said to `serde_json`'s own reader of a value, a
   path, a count and the keeper who owes its going a line, each held
