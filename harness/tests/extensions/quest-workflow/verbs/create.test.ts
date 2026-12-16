@@ -157,7 +157,7 @@ describe("create validation", () => {
 		});
 		expect(result).toMatchObject({ ok: false });
 		if (result.ok) throw new Error("unreachable");
-		expect(result.guidance).toMatch(/parent/i);
+		expect(result.guidance).toMatch(/^⊘ Leading hypha "QEST-20260101-NOEXST"/);
 	});
 
 	it("accepts a valid priority and an existing parent", async () => {

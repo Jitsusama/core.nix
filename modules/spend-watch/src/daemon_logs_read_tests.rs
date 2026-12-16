@@ -2,7 +2,7 @@
 //! read that couldn't go everywhere says how far short it fell.
 
 use super::rent_tests::{Quiet, config_at, file_written};
-use super::{Steps, Told, pass, read_kept, read_stamped, said_again};
+use super::{Steps, Told, catch_up_kept, pass, read_kept, read_stamped, said_again};
 use crate::history::History;
 use crate::ingest::Walks;
 use crate::interface::Hub;
@@ -295,6 +295,124 @@ fn an_agents_log_that_cant_be_looked_at_and_a_run_that_cant_be_followed_are_pass
         (Some(2), Some(NOW)),
         "a run whose link couldn't be followed was dropped uncounted"
     );
+    // A link whose own text leads out of the runs is left where it can
+    // be followed, so one that can't be hides no log either: counted,
+    // one dead link of a run long over kept every read after it short
+    // of whole. One whose text names a place among the runs may.
+    looped(&dir.path().join("elsewhere"));
+    let link = |to: &std::path::Path, name: &str| {
+        std::os::unix::fs::symlink(to, dir.path().join("runs").join(name)).expect("a link");
+    };
+    link(&dir.path().join("elsewhere"), "out");
+    assert_eq!(
+        read(NOW + 90.0),
+        (Some(2), Some(NOW)),
+        "a link that can't be followed was counted though its own text leads out of the runs"
+    );
+    let root = dir.path().canonicalize().expect("the folder's own name");
+    link(&root.join("runs/r2"), "in");
+    assert_eq!(
+        read(NOW + 120.0),
+        (Some(3), Some(NOW)),
+        "a link that can't be followed, its text naming a place among the runs, was dropped"
+    );
+}
+
+// A read is short by what its walk missed wherever that was, and only
+// the run whose own walk missed a folder is kept from settling: a
+// project's folder that can't be listed, or another run's, holds no
+// run beside it to be walked at every pass. Nor is a name that doesn't
+// fit the pattern's part asked its kind, so a link beside the runs
+// that can't be followed is nothing of theirs.
+#[test]
+fn only_the_run_whose_own_walk_missed_a_folder_is_kept_from_settling() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let mut config = runs_at(dir.path());
+    let pattern = format!("{}/runs/r*/logs/*.jsonl", dir.path().display());
+    config.agents = serde_json::from_value(json!([{"pattern": pattern, "kind": "council"}]))
+        .expect("the agents' pattern reads");
+    looped(&dir.path().join("sessions/barred"));
+    let (missed, whole) = (dir.path().join("runs/r1"), dir.path().join("runs/r2"));
+    std::fs::create_dir_all(&missed).expect("a run's folder is made");
+    looped(&dir.path().join("runs/other"));
+    looped(&missed.join("logs"));
+    std::fs::create_dir_all(whole.join("logs")).expect("a run's logs are made");
+    long_quiet(&missed);
+    long_quiet(&whole);
+    let mut reads = Reads::of(&config);
+    assert_eq!(
+        reads.at(NOW),
+        (Some(2), None),
+        "a read didn't count the project's folder and the run's it couldn't list, and those \
+         alone: a link beside the runs whose name doesn't fit the pattern is none of theirs"
+    );
+    assert_eq!(
+        reads.walks.settled_tops(),
+        [whole],
+        "a quiet run whose own walk missed nothing didn't settle, or the one that did miss \
+         settled with it"
+    );
+}
+
+/// What a catch-up under `walks` hands back for the journal.
+fn said_by(history: &History, config: &crate::config::Config, walks: &mut Walks) -> Vec<String> {
+    let caught = catch_up_kept(history, config, walks).expect("the catch-up ends");
+    caught.said
+}
+
+// A log that never reads is tried at every pass, as a folder that never
+// lists is walked: said by the read itself it wrote a line each pass,
+// its name as it stood. It is said once while it stands so, its line's
+// ends written out, and again after the six-hourly sweep, so one that
+// stands for weeks is in a journal still kept. Of one walk no more
+// than twenty are said, the rest counted: a run's folder of dead links
+// would bury the journal. And what a failed read says itself isn't
+// said ahead of it.
+#[test]
+fn a_log_that_cant_be_read_is_said_once_and_again_after_a_sweep_and_many_are_counted() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = runs_at(dir.path());
+    let logs = dir.path().join("runs/r1/logs");
+    std::fs::create_dir_all(&logs).expect("a run's logs are made");
+    looped(&logs.join("a\nb.jsonl"));
+    let (history, mut walks) = (History::memory(), Walks::default());
+    let first = said_by(&history, &config, &mut walks);
+    assert!(
+        matches!(first.as_slice(), [line] if line.starts_with("reading ")
+            && line.contains("a\\nb.jsonl") && !line.contains('\n')),
+        "a log that couldn't be read wasn't said once, or its name broke the line: {first:?}"
+    );
+    assert_eq!(
+        said_by(&history, &config, &mut walks),
+        Vec::<String>::new(),
+        "a log still unread was said again at the next read"
+    );
+    walks.sweep_due();
+    assert_eq!(
+        said_by(&history, &config, &mut walks),
+        first,
+        "a log that stood unread through a sweep wasn't said again after it"
+    );
+    for number in 0..22 {
+        looped(&logs.join(format!("c{number:02}.jsonl")));
+    }
+    let many = said_by(&history, &config, &mut walks);
+    assert_eq!(
+        (many.len(), many.last().map(String::as_str)),
+        (21, Some("and 2 more that couldn't be listed or read")),
+        "twenty-two logs newly unread weren't said as twenty and two more: {many:?}"
+    );
+    std::fs::remove_dir_all(dir.path().join("sessions")).expect("the sessions are removed");
+    looped(&dir.path().join("sessions"));
+    looped(&dir.path().join("runs/r2"));
+    let caught = catch_up_kept(&history, &config, &mut walks).expect("the catch-up ends");
+    let ahead: Vec<&str> = caught.ahead().map(String::as_str).collect();
+    assert!(
+        caught.said.len() == 2 && matches!(ahead.as_slice(), [line] if line.contains("runs/r2")),
+        "a read that failed said its own failure ahead of itself, or not what else it \
+         couldn't list: {ahead:?} of {:?}",
+        caught.said
+    );
 }
 
 // This machine's own sessions that can't be listed leave the read no
@@ -346,11 +464,9 @@ fn a_folder_that_cant_be_listed_is_said_once_while_it_stands_so() {
     let config = runs_at(dir.path());
     let run = dir.path().join("runs/r1");
     std::fs::create_dir_all(&run).expect("a run's folder is made");
-    let mut walks = Walks::default();
-    let mut said = || {
-        crate::ingest::found_kept(&config, &mut walks);
-        walks.unsaid()
-    };
+    // Through the catch-up, as a pass and an import hear of it.
+    let (history, mut walks) = (History::memory(), Walks::default());
+    let mut said = || said_by(&history, &config, &mut walks);
     assert_eq!(
         said(),
         Vec::<String>::new(),

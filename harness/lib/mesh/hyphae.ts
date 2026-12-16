@@ -18,7 +18,7 @@
  * what it is.
  */
 
-import { isId, prefixOf } from "../internal/quest/creation/id.ts";
+import { isHyphaId } from "../internal/quest/creation/id.ts";
 import { isRecord } from "../internal/record.ts";
 import { hearAt } from "./node.ts";
 import { cutWhole, oneLine } from "./one-line.ts";
@@ -86,7 +86,7 @@ export type Hypha =
 
 /** Whether `id` is shaped as a quest's id, which is all a node is asked. */
 export function isQuestId(id: string): boolean {
-	return isId(id) && prefixOf(id) === "QEST";
+	return isHyphaId(id);
 }
 
 /** A document's name as a record may give it: a plain path downward. */

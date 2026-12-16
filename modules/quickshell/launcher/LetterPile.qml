@@ -42,6 +42,8 @@ QtObject {
         .find(action => action.opens === "next") ?? { chord: [] }).chord)
     // The words a letter is said in.
     readonly property var said: Words.of("on:waiting:next").said ?? {}
+    // The sentences it says of its own in a letter's head.
+    readonly property var tells: Words.of("on:waiting:next").tells ?? {}
     readonly property bool up: now.launcher?.open === true
     // Shut, the pile is let go whole, so one opened next, by Super+N or by
     // the launcher's own row for it, is counted afresh from its first and
@@ -66,8 +68,8 @@ QtObject {
     // it, and the pieces that want him this minute: the machine's own, as
     // a battery about to go, and a meeting begun that he's in with others
     // (Piece.qml's now and waited). A session's ask, or a look it blocks
-    // on, waits on his word; a thing to do and a piece are his to do; a
-    // notice only tells him. A person's piece that wants him now, as a
+    // on or raised to be answered, waits on his word; a thing to do and a
+    // piece are his to do; a notice only tells him. A person's piece that wants him now, as a
     // call ringing, has a surface of its own and is none of the pile's;
     // nor is a piece people wait on that says no letter of its own, as
     // the meeting's does while the meeting it tells isn't the one they
@@ -80,7 +82,8 @@ QtObject {
             is: item.is,
             from: from(item),
             asks: item.kind === "agent"
-                || item.kind === "look" && Number(item.thing?.blocks ?? 0) > 0,
+                || item.kind === "look" && (item.thing?.asks === true
+                    || Number(item.thing?.blocks ?? 0) > 0),
             does: item.kind === "do",
             since: item.thing?.since ?? null,
             item
@@ -142,7 +145,7 @@ QtObject {
             return { title: session.title, line: String(beside.one.said || session.title),
                 want: beside.one };
         const agents = now.source("agents");
-        return { title: session.title,
+        return { title: session.title, first: true,
             line: String(agents?.askedOf?.(session.address) || session.title),
             want: agents?.wantOf(session.address) ?? null };
     }
@@ -153,7 +156,17 @@ QtObject {
     // holds up where its want carries them apart (`parts`, as LNDDM0 and
     // this agreed them, 2026-12-16), and else what led to it only as its
     // whole question does past its own line (Letters.ledBy), holding up
-    // its session. A piece says
+    // its session. A thing to do that blocks any holds up its session, or
+    // what it says it does where others wait on that session, as one
+    // standing not presenting says how many (NotPresenting.js's toDo).
+    // The options its parts list, and the one it would
+    // choose, are said under what led to it only where it serves no
+    // answers, which are its rows (Letters.labelled); and the one it would
+    // choose not there either where a row of its agrees to it, so it's
+    // said once (E6N55C, 2026-12-16: "the choice is said once, on the
+    // row"). That row is its session's first ask's alone, heard (Now.qml's
+    // wantRow), so one kept unheard or asked beside says it above still.
+    // A piece says
     // what its letter holds past its notice (Piece.qml's letter): what
     // he's to do and what happens otherwise, or when it began and who is
     // in it, and nothing where it has neither.
@@ -161,20 +174,25 @@ QtObject {
         if (thing.from === "session") {
             const asked = wantOf(thing);
             const parts = asked.want?.parts ?? {};
+            const served = (asked.want?.answers?.choices ?? []).length > 0;
+            const led = parts.ledTo || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want));
+            const agreed = asked.first === true && Letters.goesWith(asked.want,
+                Words.of("on:waiting:goWith").tells?.yes) !== null;
+            const listed = agreed ? Object.assign({}, parts, { recommended: "" }) : parts;
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led: String(parts.ledTo
-                    || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want))),
+                led, labelled: Letters.labelled(served ? null : listed, tells),
                 since: thing.since };
         }
         if (thing.from === "todo") {
             const each = thing.item.toDo;
-            const session = WaitingOnYou.session(each);
+            // Its cell, as For You stands it under one: the session behind it.
+            const session = thing.item.cell();
             const steps = (Array.isArray(each.steps) ? each.steps : [])
                 .map((step, at) => `${at + 1}. ${step}`);
             return { triggered: WaitingOnYou.questOf(each) || session?.title || each.title,
                 is: each.title, holds: Number(thing.item.thing.blocks ?? 0) > 0
-                    ? session?.title ?? "" : "",
+                    ? String(each.holds || session?.title || "") : "",
                 led: [String(each.why ?? "")].concat(steps).filter(part => part !== "")
                     .join("\n"), since: thing.since };
         }
@@ -198,8 +216,9 @@ QtObject {
 
     // What the letter the place holds says of itself above its rows
     // (Letters.headSaid), or null with none or with nothing to say. With
-    // it goes `cuts`, which the head calls with whether it had to cut
-    // what led to it.
+    // it go `cuts`, which the head calls with whether it had to cut
+    // what led to it, and `lays`, by which the launcher lays the card
+    // for it (Letters.laid).
     function head() {
         const thing = current();
         if (thing === null)
@@ -209,34 +228,49 @@ QtObject {
         const ago = at => Ago.ago(at, Date.now());
         const head = Letters.headSaid(says, said, since === null ? ""
             : Letters.sinceSaid(since, now.forYouSaid(Date.now()).clock, ago));
-        return Letters.headSays(head) ? Object.assign(head, { cuts: was => pile.cut = was })
-            : null;
+        return Letters.headSays(head) ? Object.assign(head, { cuts: was => pile.cut = was,
+            lays: Letters.laid }) : null;
     }
 
     // A letter's rows: what it is, first, where the cursor lands, and then
     // the rows the thing has where it stands, an answer saying what
-    // follows it: after its name where that's a phrase, and else in a
-    // drawer of its own, whole, so he reads where each answer leads as he
-    // moves down them (Letters.followsSaid). A piece's are its acts,
-    // however few. Its way in and the door to its cell aren't listed
-    // (Letters.listed).
+    // follows it after its name on every row at once, cursor or not, so
+    // he compares them from the question (E6N55C, 2026-12-16: "to decide
+    // he must compare"; `noteStands`). One too long for its row is cut
+    // there at a whole word, and is whole at the row's side once he's on
+    // it: its drawer is that note, which the launcher shows only where
+    // the row cut it (Launcher.qml's drawerOf). The row that agrees to the
+    // choice of an ask serving no answers is one of them, what follows it
+    // being that choice (Now.qml's goWith). An ask's other acts, to
+    // deal with it or put it off, may stand `below` the fold where its
+    // card, as tall as its screen lets it be, can't hold them with what
+    // led to it, its question and its answers (E6N55C, 2026-12-16: "«Deal
+    // With It» and «Put It Off» are the rows that go below the fold,
+    // never the context, the question or an answer"). A piece's are its
+    // acts, however few, and all stay. Its way in and the door to its
+    // cell aren't listed (Letters.listed).
     function rows() {
         const thing = current();
         const stood = thing === null ? null : own(thing);
         if (stood === null)
             return [];
-        const follows = thing.from === "session"
-            ? wantOf(thing).want?.answers?.choices ?? [] : [];
+        // Each choice as its row says it, so one that bids is followed by the launcher's
+        // words and never by what its session wrote under a label like it (Now's bidWorded).
+        const follows = (thing.from === "session"
+            ? wantOf(thing).want?.answers?.choices ?? [] : []).map(one => now.bidWorded(one));
         const inside = thing.fact ? now.acts(thing.fact)
             : typeof stood.verbs === "function" ? stood.verbs() : [];
         const acts = inside.filter(row => row !== null).map(row => {
-            const answer = follows.find(one => one.label === row.copies);
-            if (!answer?.description)
-                return row;
-            const leads = Letters.followsSaid(answer.description);
-            return Object.assign({}, row, { note: leads.note }, leads.aside === "" ? {} : {
+            const answer = follows.find(one => one.label === row.copies && one.side === row.side)
+                ?? follows.find(one => one.label === row.copies && one.side === undefined);
+            const leads = Letters.oneLine(answer?.description ?? row.goesWith);
+            if (thing.from === "session" && answer === undefined && leads === "")
+                return Object.assign({}, row, { below: true });
+            return leads === "" ? row : Object.assign({}, row, {
+                note: leads,
+                noteStands: true,
                 thing: true,
-                drawer: () => ({ title: row.name, body: leads.aside, prose: true })
+                drawer: () => ({ title: row.name, body: leads, prose: true })
             });
         });
         return [first(thing, stood, acts)].concat(Letters.listed(thing.from, acts));
@@ -266,7 +300,7 @@ QtObject {
             unnumbered: true,
             thing: true,
             drawer: () => pile.cut
-                ? { title: says.is, body: String(says.led ?? "").trim(), prose: true } : null,
+                ? { title: says.is, body: Letters.ledWhole(says), prose: true } : null,
             name: says.is,
             glyph: stood.glyph,
             hue: stood.hue,

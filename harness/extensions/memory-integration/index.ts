@@ -30,9 +30,15 @@ import type {
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "@sinclair/typebox";
+import {
+	endsWhat,
+	isHyphaTool,
+	keptAction,
+} from "../../lib/core/quest/said.ts";
 import { citeListing } from "../../lib/core/result/listing.ts";
 import { openSessionStore } from "../../lib/core/result/location.ts";
 import type { ResultStore } from "../../lib/core/result/store.ts";
+import { opensAsHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
 	type Fact,
 	type MemoryStore,
@@ -116,9 +122,13 @@ export default function memoryIntegration(pi: ExtensionAPI) {
 
 	// Archive a quest's facts when it concludes or retires.
 	pi.on("tool_result", async (event, ctx) => {
-		if (event.isError || event.toolName !== "quest") return;
-		const action = event.input.action;
+		if (event.isError || !isHyphaTool(event.toolName)) return;
+		// A hypha's ending, in the word it was said by or the one kept; a
+		// document's ends no hypha.
+		const said = String(event.input.action);
+		const action = keptAction(said);
 		if (action !== "conclude" && action !== "retire") return;
+		if (endsWhat(said) === "document") return;
 		if (!store) return;
 		for (const id of concludedQuestIds(event.input, ctx)) {
 			await store.concludeScope({ kind: "quest", id }, "archive");
@@ -436,7 +446,7 @@ function concludedQuestIds(
 		return id
 			.split(",")
 			.map((part) => part.trim())
-			.filter((part) => part.startsWith("QEST-"));
+			.filter(opensAsHyphaId);
 	}
 	const scope = resolveScope(ctx);
 	return scope.kind === "quest" ? [scope.id] : [];

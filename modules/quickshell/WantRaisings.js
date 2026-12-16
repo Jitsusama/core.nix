@@ -14,11 +14,10 @@
 // counts each raising on across its session's every want, from the
 // clock at each start (`answers.raised`, its internal/session/wants.ts),
 // so a later raising always counts higher. An ask said anew in place
-// keeps its count, and wants made anew after a park say again only what
-// offers no answers, which says no count (its internal/session's
-// wants.ts and kept-wants.ts, read at 659a251e), so no ask that
-// stands is counted a second time. The places cases hold each answer
-// here.
+// keeps its count. One kept through a start of its session's harness
+// is said again under the stamp it had and a count from that start's
+// clock, the same ask counted a second time: wantAgain holds that
+// one. The places cases hold each answer here.
 .pragma library
 
 // How many names or wants of asks no record asks now are kept, the
@@ -27,6 +26,18 @@
 // the shell's life (wantsKept). Names, not asks: an ask that
 // counts a raising is told by two, so about half as many asks.
 const KEPT = 256;
+
+// How far past another count one numbered at a later start is, at the
+// least: a start numbers from its clock in milliseconds, and a session
+// raises far fewer asks than milliseconds go by (the harness's wants.ts
+// leans on the same), so two counts of one start are a few apart and
+// two starts' the time between them.
+const START_APART = 1000;
+
+// How many sums of one want's asks are kept with the count each went
+// by the bell at, the newest of them: a want that stands for days, as
+// a look's does, sees ask after ask raised over it.
+const SUMS_KEPT = 8;
 
 // How many names of one ask he put off its line is said for, beside
 // the name he put it off under: as many as the daemon is asked of for
@@ -103,6 +114,36 @@ function wantWent(heard, address, thing) {
     return Number.isFinite(raised) && heard?.[wantOf(address, thing)]?.belled === raised;
 }
 
+// Whether a thing asked is one that went by the bell before, said
+// again at a later start of its session: under its want an ask of the
+// same sum went by (wantBelled), at a count this one's is past by what
+// only another start puts between two. The harness keeps what a
+// session asks through a start and says it again under the stamp it
+// had, numbered from that start's clock, so it came back under a new
+// name and a higher count, read as raised over what was heard, and an
+// approval two hours old reached the sound a second time as its cloud
+// machine took a new harness (K205V7's read at home, 2026-12-16). The
+// sum is the daemon's, of all the ask says but its count (its
+// wants/summed.rs). An ask worded as one that went by, raised again
+// by the same start while its want stood, counts a few past it and
+// rings as ever; one a later start raises so, new, rings for nothing.
+function wantAgain(heard, address, thing) {
+    const raised = thing?.answers?.raised;
+    const went = heard?.[wantOf(address, thing)]?.rang?.[String(thing?.sum ?? "")];
+    return Number.isFinite(raised) && Number.isFinite(went) && raised - went >= START_APART;
+}
+
+// The counts kept by sum of what went by the bell of one want, once an
+// ask of `sum` has at `raised`: the newest SUMS_KEPT, this one last.
+function sumsRang(rang, sum, raised) {
+    const next = {};
+    for (const each of Object.keys(rang ?? {}).filter(one => one !== sum).slice(1 - SUMS_KEPT)) {
+        next[each] = rang[each];
+    }
+    next[sum] = raised;
+    return next;
+}
+
 // Whether a thing asked was raised over one heard here: the first
 // raising heard of its want counts lower (wantHeard), so this one came
 // after the shell first heard that want, whenever the want itself
@@ -142,15 +183,24 @@ function wantHeard(heard, address, thing) {
 // The raisings kept of each want once this thing has gone by the bell,
 // rung or not: the highest raising of its want that did (`belled`),
 // which from beneath is asked of (wantBeneath), kept beside what was
-// heard of it.
+// heard of it, and the count each sum of its asks went by at (`rang`,
+// which wantAgain is asked of), where the daemon serves a sum.
 function wantBelled(heard, address, thing) {
     const raised = thing?.answers?.raised;
     const want = wantOf(address, thing);
     const was = wantHeard(heard, address, thing);
-    if (want === "" || !Number.isFinite(raised) || was[want]?.belled >= raised) {
+    if (want === "" || !Number.isFinite(raised)) {
         return was;
     }
-    return Object.assign({}, was, { [want]: Object.assign({}, was[want], { belled: raised }) });
+    const sum = String(thing?.sum ?? "");
+    const kept = was[want]?.rang;
+    const rang = sum === "" || kept?.[sum] >= raised ? kept : sumsRang(kept, sum, raised);
+    if (was[want]?.belled >= raised && rang === kept) {
+        return was;
+    }
+    const belled = Math.max(raised, was[want]?.belled ?? raised);
+    return Object.assign({}, was,
+        { [want]: Object.assign({}, was[want], { belled }, rang === undefined ? {} : { rang }) });
 }
 
 // What a raising is told by beside the daemon's name for its ask: its
@@ -161,7 +211,7 @@ function wantBelled(heard, address, thing) {
 // council, 2026-12-12). A raising is one ask whatever it is named, and
 // whatever it says: one worded anew at the raising it had rings for
 // nothing, by design. The harness says an ask anew in place under the
-// count it had and counts no standing ask twice (the file's head), and
+// count it had, and one it counts again at a start is wantAgain's, and
 // the daemon holds an answer to the want and the count, never to the
 // words (its wants.rs's answer_of), so the bell is no looser than
 // the answer.
@@ -179,6 +229,20 @@ function wantTold(address, thing) {
 function wantKeptBy(address, thing) {
     const raising = wantTold(address, thing);
     return raising === "" ? String(thing?.known ?? "") : raising;
+}
+
+// What the ask the bell last rang for is kept by (`rung`, wantKeptBy)
+// once `thing` goes by the bell: its new raising where it is that ask
+// said again at a later start (wantAgain) and `rung` named the
+// raising it went by at, and `rung` as it was otherwise. So the notice
+// of an ask that rang stands on through its session's start, as it
+// does through a new name of the daemon's. Asked of the raisings kept
+// before this one is (wantBelled), which holds the count it had.
+function wantCarried(heard, address, thing, rung) {
+    const want = wantOf(address, thing);
+    const went = heard?.[want]?.rang?.[String(thing?.sum ?? "")];
+    return wantAgain(heard, address, thing) && rung === `${want} raised:${went}`
+        ? wantKeptBy(address, thing) : rung;
 }
 
 // Every name a thing a session asks is kept under here: the daemon's

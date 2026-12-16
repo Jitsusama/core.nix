@@ -408,7 +408,8 @@ more, and the gate names and keeps each case that passed only then
 builder's run ask each case once. A run that is stopped removes its
 checkout and
 scratch, and one killed outright has them swept by a later run, three
-hours on. That is all it holds against a session: on a room today a
+hours on, with the list of changed paths and the copy it judged.
+That is all it holds against a session: on a room today a
 session runs as the account the gate runs as, with no fence between
 them, so one can write the gate's store and reach into a run under way,
 and the head's own code runs there as that account. A check run on a
@@ -418,7 +419,21 @@ session can write. The same holds for a run a machine that is no room asks
 for, since the node runs it on a room as that account. Both scripts
 still take a pass nix-offload's keeper kept where a machine runs one,
 which the gate no longer reaches from such a machine and a later
-change removes. The runs take minutes, so a
+change removes.
+
+What a run said is taken away by a later run too, and by no timer. A
+refusal names its file, so it is kept while a branch of the origin it
+was run for still names the commit and main doesn't hold it, seven
+days at the longest (`GATE_SAID_KEPT_DAYS`), and never taken in its
+first three hours. A file opens with the origin its run was for, and
+only that origin's branches say its commit has moved: one that names
+another origin, or none, lies out its seven days unless main holds its
+commit. So `here/` holds the last three hours' runs and the heads
+still standing unmerged. The gate's store beside it holds origin's
+history once, as any clone does, and grows only as the repository
+does.
+
+The runs take minutes, so a
 `review.merge.gates` entry names its time, on a room and on a machine
 that asks one alike:
 
@@ -532,6 +547,45 @@ main it would merge into, since the run reads main once, and reads
 it from a folder apart from the pass's: the run empties its `out/`
 as it starts. The rules excuse nothing main already fails and run
 no failing test again, so a red there may be main's own.
+
+A kept run told `MAIN_SHA`, a main's whole id, runs the whole gate
+at what git makes of that main and the head, the join, so a head
+main has moved past goes back to its writer only where git can't
+join the two. The main is one of origin's main's first parents that
+doesn't hold the head; the run ends 96 at any other. It ends 96 too
+where the head holds a main past the one named, and where origin's
+main has moved a path its gate judges by since the main named, by
+main's own `scripts/judged-by-main.txt`, so whoever lays the run
+picks no older judge than main's. For a join alone, a head no branch
+holds any more is asked of origin by its id, and the result says it
+came so. Git joins the two in the run's clone, made from no
+template, with no `GIT_` variable of whoever started the run, no
+config of the account's, no attributes and no replaced object, by
+the words the script's opening gives, so a git that merges as this
+one does makes the same tree of them; the result names the git, and
+one under 2.42 ends the run 96. Where the two
+conflict the run ends 94, which no other end is, with no gate run
+and nothing installed, and `out/conflict.txt` names the first 200
+paths that conflict, a line each, then `more N` for the rest.
+Otherwise the run makes a commit of that tree on the main and the
+head, in its clone alone, pushed nowhere and on no branch of the
+writer's, and the main's own gate judges that commit against the
+main, as it judges any head: Biome, the counts, the check, and
+`test:host` where it is owed. Who made the commit and when are
+fixed and nothing signs it, so it has the same id wherever it is
+made of the same three. The pass the gate leaves in `out/` is that
+commit's, `head COMMIT base MAIN tip none`, and where the run ends 0
+beside a pass that ends `rc=0` it leaves `out/join.txt`, three
+lines: `main MAIN`, `head HEAD`, `tree TREE`, each id whole. From
+those a repository's gate makes the tree and the commit again and
+reads the pass as that commit's; whether it lets the head merge on
+it is that gate's to say. No other end leaves a `join.txt`,
+whatever the head's own code wrote under that name, a refusal to
+start among them. A join that doesn't install ends 95 as any run
+does, and says that what was installed is git's join, since a
+lockfile joined of two sides is its writer's to mend. A join is asked
+only of a package in a folder, since only there is a pass left for
+its word to lie beside.
 
 One ref on origin, `refs/judged/main`, is to name the newest
 main a gate or a net judged whole, and one script moves it

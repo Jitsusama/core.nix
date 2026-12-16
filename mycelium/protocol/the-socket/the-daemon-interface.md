@@ -78,7 +78,9 @@ how it stands, as the carry's own record says it, and it stands
 over `gone`. `not-presenting` waits on no minute's look: it is a
 session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
-presents, said 45 seconds after that program was seen running so,
+presents, or one the node before this one left in such a hold that
+has not come back to this one, said 45 seconds after the node that
+says it first saw that program running so,
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its
@@ -1067,23 +1069,33 @@ what became of it, where it could only ask again of every hold. A
 record says `held`, the hold's id; `machine`, the machine it
 landed on; `at`, when the start was asked, in milliseconds since
 the epoch, which the record's `heard` says too; `reopens`, the
-session it reopens, where the start said one; and `ended`, how the
-hold ended, once the book keeps that: `after_ms` and `exit` or
+session it reopens, where the start said one; `first_session`, the
+first session the book kept as naming the hold, once it keeps one:
+`session`, its id, `address`, the address its presence goes by, and
+`at`, when the book was told of the naming, in milliseconds since
+the epoch, which is not when the session began; and `ended`, how
+the hold ended, once the book keeps that: `after_ms` and `exit` or
 `signal`, as the start's `ended` says them
-([The Socket](../the-socket.md#the-socket)). It says no folder,
+([The Socket](../the-socket.md#the-socket)). The address is the
+presence's own word and proves nothing. It says no folder,
 program or title a start names, nor the name it was asked under,
-which is its asker's own word. Its live field is `ended`, which a
-record gains once and never loses. A record with no `ended` says
+which is its asker's own word. Its live fields are `ended` and
+`first_session`, each of which a record gains once and never
+loses. A record with no `first_session` says only that the book
+kept none: a session may have named the hold all the same, as one
+does that names a hold whose start kept a session before, or one
+the node holds no address of. A record with no `ended` says
 only that the book keeps none: the hold may stand, a session may
 have named it, whose own end then tells of it, or its end may be
 one the book is told nothing of, as that paragraph says of a start
 relayed to another machine's node. The kind is told as the book
-keeps a start that began a hold, as it keeps how a hold ended, and
-as it lets the newest start of a hold go. It lists what the book
+keeps a start that began a hold, as it keeps the first session
+that named a hold, as it keeps how a hold ended, and as it lets the
+newest start of a hold go. It lists what the book
 holds: the newest 2,048 starts and, beside them, the newest start
 of each hold that lives, 40,960 at the most. A reader that began a
-hold watches its key, `when` its `ended` moves, and is sent
-nothing of the rest.
+hold watches its key, `when` its `first_session` or its `ended`
+moves, and is sent nothing of the rest.
 
 How one session stands is asked by its id: `{"Stands": [session]}`,
 256 ids at most, answered `{"Stands": {session: stands}}`, each id
@@ -1672,8 +1684,14 @@ is judged as an `EntriesAs` is judged, written below, with this
 node's own sockets for the machine that asks: the book must say
 that session asked the start here, and it is refused in the same
 lines. One the record shows on another machine is asked of that
-machine saying which session asks (A Link), whose node judges it
-so, and what that node refuses with is said after
+machine saying which session asks, and that it runs looser than
+strictly fenced where this node judged it so (A Link). That
+machine's node judges it: said looser over a link that proved
+its machine, by a key or by that node's own dial (A Link, frame
+33), it is read a session that node keeps on a quest of its realm
+whose documents it sends, and else what the book there says it
+started (`EntriesAs`, below). What that node
+refuses with is said after
 `that session runs on MACHINE: `. A session's asks take none of
 the person's turns. Each session has two reads answered at once
 and four follows, whichever machine's reader answers them, and
@@ -2039,9 +2057,12 @@ frame it hands on that names no asker (frame 33).
 
 The end of a link asks its machine's node a session's entries for a
 session on the machine at the link's other end as `{"EntriesAs":
-{"from", "asker", "asked", "proven", "made"}}`: `EntriesFor`'s words
-and `asker`, the id of the session that asks, 1 to 64 lowercase
-letters, digits and `-`. It is an ask of its own and no key of
+{"from", "asker", "asked", "proven", "made", "looser"}}`:
+`EntriesFor`'s words, `asker`, the id of the session that asks, 1
+to 64 lowercase letters, digits and `-`, and `looser`, said `true`
+or left out, the word of `from`'s node that it judged that session
+to run looser than strictly fenced. It is an ask of its own and
+no key of
 `EntriesFor`, which a node answers as the person's: left out, said
 twice or in any other shape, `asker` makes the line no request, and
 a node from before the ask answers the error it has for a line it
@@ -2049,8 +2070,69 @@ can't read, so where the word is lost nothing is answered as the
 person. The request proves nothing of who asks: a node judges
 `asker` only with the machine the link proved, `from` and `proven`,
 and never by itself. The node holds `asked` to an ask's shape,
-refused in that shape's words, and then judges by two things of its
-own, neither of them a presence's word of which hold a session
+refused in that shape's words. An ask said `looser` is then
+judged as a session of this machine that runs looser than
+strictly fenced is (`Entries`, above): the person's sessions of a
+realm are one network's on whichever of his machines they run, so
+it is read the entries of a session this node keeps, whoever
+started it and whichever machine made which, by this machine's
+reader, and an id the node keeps no session of is refused as
+`session ASKER reads none of session SESSION's entries: MACHINE's
+node keeps no session of that id; ask its quest for them`. What a
+session wrote leaves its machine so only where the session is
+shown to be the realm's work: the node's record lists it on a
+quest, that quest's README names this node's own realm as its
+realm, and the quest is one whose documents this node sends by
+name (`documents: home`, One Document of a Quest). The realm is
+read to the letter: what follows `realm:` on the one line that
+begins so, in a front matter that opens on the README's first
+line and closes, and a README that says it on no line, on more
+than one, quoted or with a note after it names none. A node keeps
+sessions that are no work of its realm, since a session presents
+to its machine's first realm unless it is told another, and a
+store holds quests that name no realm, few of them marked to keep
+their documents home. So a session on no quest, one the record
+doesn't list, one on a quest that names no realm or another's,
+one on a quest that keeps its documents home and one whose
+quest's README can't be read are each refused, read as staying,
+as `session ASKER reads none of session SESSION's entries:
+MACHINE's node finds it on no quest of its realm that sends its
+documents; ask its quest for them`, one line for each so that an
+asker learns nothing of which, 239 characters where both ids are
+the 36 a harness makes and the machine's name is 34, and such a
+session is read on its own machine alone. Which it was is kept
+on this machine and never sent: each answer of that judge is one
+JSON line of its day's file, `<date>.jsonl` by the day at UTC, in
+the folder `leaves` beside `carries.jsonl`, saying `at`, the
+`road` (`entries` for this one), the `session` by its id and the
+`answer`, `may-leave` or why its words stayed: `no-quest`,
+`no-store`, `not-shown` or `kept-home`. A line is kept, and said
+in the node's log, once a day for each road, session and answer
+by what this run of the node has said, so the sessions kept back
+are counted by their ids, not by the lines; a day's file takes no
+more past 1 MiB, which the log says once, and a day's is let go
+after fourteen. The
+word is another node's, so it is weighed only where the ask says
+`proven` and the process that says so is a link's end, judged as
+the process that says `made` of an `EntriesFor` is and held to the
+one that connected: any other, a session that opens this socket
+and writes a link's words among them, is refused `a session of
+another machine is read what this machine's sessions wrote only
+as a link whose key proved that machine says it asks: ask through
+your own machine's node`, before
+anything the node keeps is read, the log saying once `entries:
+refused an asker that said a session of "FROM" runs looser than
+strictly fenced:` and that line. `made` is not asked of it, and
+the judge proves a process may speak as a link's end, not which
+machine its link reaches: on a machine no person works on, any
+process that may speak so is read this, whatever machine it
+names as `from`. The
+log says once `entries: a session of "FROM" that its node says
+runs looser than strictly fenced is answered what this machine's
+sessions wrote`. A node from before the word passes over the key
+and judges the ask as one not said so. An ask not said `looser`,
+as a strictly fenced session's is, the node judges by two things
+of its own, neither of them a presence's word of which hold a session
 names, since the session that asks is on another machine and this
 judging is all that stands between it and the entries. The first is
 the hold the session asked for began in, by the node's record of

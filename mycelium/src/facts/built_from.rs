@@ -7,8 +7,7 @@
 //! was told of, or its harness's profile where it was told none.
 //! That link and its build are read on a thread of their own and
 //! waited for a second, so a place that doesn't answer holds a
-//! measure that long and no longer, but for its turn at the list
-//! of such readings where measures are made at once.
+//! measure that long and no longer.
 
 use std::io;
 use std::path::{Path, PathBuf};
@@ -125,7 +124,8 @@ impl BuiltFrom {
 
     /// What the system whose files are `files` says it was built
     /// from. None where no file names a commit, which is no fault: a
-    /// Mac lays none, nor does a system built from no commit. None
+    /// system whose configuration takes no module that lays one has
+    /// none, nor does a system built from no commit. None
     /// too where the file is not read as a commit, and the commit
     /// alone where the other file is not read as that commit's
     /// moment; the log is then told why, each such line once an hour.
@@ -163,10 +163,12 @@ impl BuiltFrom {
     /// that doesn't answer holds a measure that long once, and no
     /// measure after it while that reading is out. A reading done
     /// late is let go and the link read anew, so a place that
-    /// answers past the wait each time says nothing while it does.
-    /// A reading no thread can be begun for says nothing, and the
-    /// log is not told. Measures made at once in one process wait
-    /// in turn for the list, each up to that wait.
+    /// answers past the wait each time says nothing while it does,
+    /// and holds each measure that begins a reading that wait. A
+    /// reading no thread can be begun for says nothing, and the
+    /// measure tells the log nothing of it. Measures made at once
+    /// each wait for a reading of their own, side by side, and
+    /// none is begun while one known to be late is out.
     pub(super) fn starts_under(files: &SystemFiles) -> Option<Self> {
         Self::starts_under_by(&files.harness, files.harness_within, Looked::at)
     }
@@ -229,14 +231,24 @@ impl Looked {
     /// What stands at `link`, or none where no link does, a folder
     /// in its place being none.
     pub(super) fn at(link: &Path) -> Option<Self> {
+        Self::at_by(link, stands_at)
+    }
+
+    /// [`Self::at`], the build's file found by `stands` where that
+    /// is another than the system's own look ([`stands_at`]). The
+    /// place a look found is the place read, whatever the link, or
+    /// a link among its build's folders, is pointed at meanwhile.
+    pub(super) fn at_by(
+        link: &Path,
+        stands: impl FnOnce(&Path) -> Result<Option<PathBuf>, Unread>,
+    ) -> Option<Self> {
         if !is_link(link) {
             return None;
         }
         // The real place is read, never the path told: read by
         // that, a way moved between the look and the read would be
-        // followed anew, and on a way that stands still no case
-        // could tell the two apart.
-        let held = stands_at(link)
+        // followed anew.
+        let held = stands(link)
             .and_then(|real| real.map_or(Ok(None), |real| text(&real).map_err(Unread::from)));
         let named = matches!(held, Ok(None)).then(|| named_by(link)).flatten();
         Some(Self {
@@ -305,7 +317,7 @@ fn is_link(path: &Path) -> bool {
 /// where the way leads chooses which. So what another may lay at
 /// the end of a link is never said as this machine's word, and a
 /// build half laid is not read by its name.
-fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
+pub(super) fn stands_at(link: &Path) -> Result<Option<PathBuf>, Unread> {
     let unread = |error: io::Error| Unread::from(format!("can't be read: {error}"));
     let build = match link.canonicalize() {
         Ok(build) => build,
@@ -368,7 +380,7 @@ fn told<R>(
 /// be a line of its own. The place a line says is where the way
 /// ended when that line was first said: a way moved to another end
 /// within the hour is told again only once the hour turns.
-struct Unread {
+pub(super) struct Unread {
     why: String,
     ends: Option<PathBuf>,
 }

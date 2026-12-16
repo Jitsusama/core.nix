@@ -4,7 +4,7 @@
 //! machine didn't declare. A stand-in answers as the daemon on a socket
 //! made here.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, ErrorKind, Write};
 use std::os::unix::net::UnixListener;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
@@ -133,7 +133,13 @@ fn started(
     let mut child = command.spawn().expect("google-senses starts");
     let mut input = child.stdin.take().expect("its input");
     for unit in wanted {
-        writeln!(input, "{}", json!({"unit": unit, "fields": {}})).expect("a unit is wanted");
+        // A run google-senses refuses ends before its input is read, and
+        // under load that end can come first. The pipe being closed then
+        // is not the rig failing, since a case judges the run's end.
+        match writeln!(input, "{}", json!({"unit": unit, "fields": {}})) {
+            Err(error) if error.kind() == ErrorKind::BrokenPipe => break,
+            wrote => wrote.expect("a unit is wanted"),
+        }
     }
     drop(input);
     child.wait_with_output().expect("google-senses ends")
@@ -268,6 +274,41 @@ fn each_wanted_unit_is_said_from_the_daemons_meetings_and_no_word_of_one() {
         .map(|entry| entry.expect("an entry").file_name())
         .collect();
     assert_eq!(kept, ["calendar.json"], "the marks alone are kept, whole");
+}
+
+#[test]
+fn whether_a_meeting_is_near_is_said_alone_under_its_own_word() {
+    let folder = Folder::new();
+    let at = now();
+    let records = vec![
+        record("meeting", "abc123", at + 5 * 60_000, at + HOUR),
+        record("held", "def456", at - 3 * HOUR, at - 2 * HOUR),
+        account("ready", Some("someone@work.example")),
+    ];
+    let _asked = daemon(&folder.socket(), answer(&records, Some(at - 5000)));
+    let output = read(&folder, &["calendar/work-near", "calendar/home-near"]);
+    assert!(
+        output.status.success(),
+        "it ended {:?}: {}",
+        output.status,
+        erred(&output)
+    );
+    let said = lines(&output);
+    assert_eq!(said.len(), 1, "the one unit of its word is said: {said:?}");
+    assert_eq!(said[0]["unit"], "calendar/work-near");
+    let fields = said[0]["fields"].as_object().expect("its fields");
+    let named: Vec<&str> = fields.keys().map(String::as_str).collect();
+    assert_eq!(
+        named,
+        ["near", "since"],
+        "no count, id or other time is said"
+    );
+    assert_eq!(fields["near"], "yes");
+    let written = wrote(&output);
+    assert!(
+        !written.contains("ABC123") && !written.contains("abc123"),
+        "a meeting's id was written: {written}"
+    );
 }
 
 #[test]

@@ -597,10 +597,15 @@ pub fn harness(history: &History, config: &Config) {
 ///
 /// # Errors
 ///
-/// Where the history can't take the read, and where this machine's own
-/// sessions are there and can't be listed, once every other log is read.
+/// Where this machine's own sessions are there and can't be listed,
+/// once every other log is read. A log the history can't take is one
+/// passed over and counted, never an error.
 pub fn catch_up(history: &History, config: &Config) -> Result<u64, String> {
-    catch_up_kept(history, config, &mut Walks::default())?.unread
+    let caught = catch_up_kept(history, config, &mut Walks::default())?;
+    for line in caught.ahead() {
+        eprintln!("{line}");
+    }
+    caught.unread
 }
 
 /// What a catch-up read: the logs its last walk found, and how many
@@ -612,6 +617,18 @@ pub fn catch_up(history: &History, config: &Config) -> Result<u64, String> {
 struct CaughtUp {
     logs: Vec<crate::ingest::Found>,
     unread: Result<u64, String>,
+    /// What its walks and reads have for the journal, as
+    /// [`Walks::unsaid`] gives it, for whoever asked to say.
+    said: Vec<String>,
+}
+
+impl CaughtUp {
+    /// The lines to say ahead of what the read answers: each but the
+    /// one a failed read says itself, which an import said twice.
+    fn ahead(&self) -> impl Iterator<Item = &String> {
+        let failed = self.unread.as_ref().err();
+        (self.said.iter()).filter(move |line| failed.is_none_or(|why| !line.ends_with(why)))
+    }
 }
 
 /// Reads what pi's logs added, as `catch_up`, going into no folder
@@ -621,25 +638,25 @@ struct CaughtUp {
 /// later still counts. Every log found is read whatever the walk
 /// couldn't list, this machine's own sessions too: the agents' and the
 /// brought machines' spend is most of a month's, and the caps and
-/// warnings are worked from it. A folder that can't be listed is said
-/// in the journal once while it stands so.
+/// warnings are worked from it. A folder that can't be listed, and a
+/// log that can't be read, is handed back to be said in the journal,
+/// once while it stands so.
 fn catch_up_kept(
     history: &History,
     config: &Config,
     walks: &mut Walks,
 ) -> Result<CaughtUp, String> {
-    let mut unread = 0;
+    let (mut unread, mut said) = (0, Vec::new());
+    let reading = crate::ingest::Reading::of(config);
     loop {
         let logs = crate::ingest::found_kept(config, walks);
-        for line in walks.unsaid() {
-            eprintln!("{line}");
-        }
-        let pass = crate::ingest::scan(history, &logs, crate::ingest::Reading::of(config))?;
+        let pass = crate::ingest::scan_kept(history, &logs, reading, walks)?;
+        said.extend(walks.unsaid());
         unread = unread.max(pass.unread + walks.unlisted());
         if !pass.behind {
             walks.settle(history, std::time::SystemTime::now());
             let unread = walks.own_unlisted().map_or(Ok(unread), Err);
-            return Ok(CaughtUp { logs, unread });
+            return Ok(CaughtUp { logs, unread, said });
         }
     }
 }
@@ -663,6 +680,9 @@ fn read_logs(
 ) -> Option<u64> {
     let said = |error: String| eprintln!("reading pi's logs: {error}");
     let caught = catch_up_kept(history, config, walks).map_err(said).ok()?;
+    for line in &caught.said {
+        eprintln!("{line}");
+    }
     if let Some(watches) = watches {
         let followed = crate::ingest::followed_directories(config, &caught.logs);
         for folder in watches.follow(followed) {

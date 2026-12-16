@@ -111,7 +111,7 @@ export interface Sources {
 
 const ATTACHED = /\n\s*Attached:\s*\n/u;
 const ROW = /^-\s*(window|tab|pi session|file):\s*(.*)$/u;
-const QUEST_FOLDER = /(?:^|-)(QEST-\d{8}-[A-Z0-9]{6})$/u;
+const QUEST_FOLDER = /(?:^|-)((?:QEST|HYPH)-\d{8}-[A-Z0-9]{6})$/u;
 const SEPARATOR = " · ";
 const PULL = /https?:\/\/([^/\s]+)\/([\w.-]+\/[\w.-]+)\/pulls?\/(\d+)/u;
 const TREE =

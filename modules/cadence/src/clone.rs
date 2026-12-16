@@ -13,7 +13,12 @@
 //! removed, which would take that hold off without a word. Such a hold
 //! keeps out only what comes after it began; this is what clears the
 //! rest. Where no fence holds the folder, a command writing there between
-//! this and git's run is still obeyed.
+//! this and git's run is still obeyed, in all but the three settings
+//! seen to run a program and shut at each run ([`closed`]). A fence
+//! holds no folder a link
+//! leads to, so a clone whose folder lies in a link is refused whole:
+//! one standing where cadence's state goes lets a fenced command take it
+//! away and lay a folder and a clone of its own (NILMP2 5e03c924).
 //!
 //! The sweep goes by the folder's path, so the folder is asked again once
 //! its lock is held: one moved aside while the lock was waited for, with
@@ -103,14 +108,18 @@ fn wait(out: &AtomicBool) -> Duration {
 ///
 /// A session can hold that lock too, as reading the folder is all it
 /// takes. So where another holds it past the wait, a clone that stands is
-/// read as it stands, unswept, with a line to the journal: failing would
-/// let any session stop the card.
+/// swept all the same, without the lock, with a line to the journal:
+/// read unswept, whatever a session planted there was obeyed for as long
+/// as it held the lock, and failing would let any session stop the card.
+/// A sweep beside another's is the same removals twice. Only the making
+/// needs the lock, so none is made without it.
 ///
 /// # Errors
 ///
-/// When `dir` isn't a folder of its own named as a bare clone, as
-/// sweeping any other would remove what isn't cadence's; when no clone
-/// stands and none can be made; and when the disk refuses.
+/// When `dir` isn't a folder of its own named as a bare clone, in a
+/// folder that is itself no link, as sweeping any other would remove
+/// what isn't cadence's; when no clone stands and none can be made; and
+/// when the disk refuses.
 pub fn kept(dir: &Path, origin: &str) -> io::Result<()> {
     within(dir, origin, wait(&WAITED_OUT), &WAITED_OUT)
 }
@@ -121,16 +130,45 @@ pub fn kept(dir: &Path, origin: &str) -> io::Result<()> {
 /// turns what it does; and reading each commit as itself: a replace ref
 /// or a commit graph left in the clone, which the sweep keeps as refs and
 /// objects, would else have a full commit name read as other content
-/// (F19). It never asks for a password, as [`unasked::git`] runs it.
+/// (F19). What a config written into the clone since its sweep would
+/// have it run is shut as [`closed`] shuts it.
 pub fn git(dir: &Path) -> Command {
-    let mut git = unasked::git();
+    let mut git = closed();
     git.arg("--git-dir")
         .arg(dir)
         .args(["-c", "core.commitGraph=false"])
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         .env("GIT_NO_REPLACE_OBJECTS", "1");
     git
+}
+
+/// Git for the clone, its making and its reads alike: with no account
+/// or system config, never asking for a password ([`unasked::git`]), and
+/// shut to the three settings a config in the clone was seen to run a
+/// program by, each of which a command writing there after the sweep
+/// could lay. A fetch moves a ref, and git runs a hook at each from the
+/// folder the config names, so it's told a folder that holds none. A
+/// log shows signatures where the config says so, by the program the
+/// config names, and core's commits are signed, so it's told to show
+/// none. And an address is rewritten by the config before git picks a
+/// way to reach it, one of which is a program to run, so git is told
+/// the ways it may take ([`transports`]). What else a config can turn
+/// stays turned: only a fence holding the folder ends that.
+fn closed() -> Command {
+    let mut git = unasked::git();
+    git.args(["-c", "core.hooksPath=/dev/null"])
+        .args(["-c", "log.showSignature=false"])
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_NOSYSTEM", "1")
+        .env("GIT_ALLOW_PROTOCOL", transports(cfg!(test)));
+    git
+}
+
+/// The ways git may reach an address, by whether it runs for the `cases`:
+/// core is reached by one, and the cases clone folders of their own.
+/// Named to git, no other way is taken whatever a config allows, so an
+/// address a config turns into a program to run is refused as one.
+fn transports(cases: bool) -> &'static str {
+    if cases { "https:file" } else { "https" }
 }
 
 /// [`kept`], waiting `wait` for the folder's lock, and saying in `out`
@@ -145,22 +183,27 @@ fn within(dir: &Path, origin: &str, wait: Duration, out: &AtomicBool) -> io::Res
             "is asked a clone of an address its config can't name",
         ));
     }
+    if through(dir) {
+        return Err(refused(
+            "lies in a folder that is a link, so nothing is made or swept in it",
+        ));
+    }
     fs::create_dir_all(dir)?;
     if !is(dir, true) {
         return Err(refused("is a link to a folder, so it isn't swept"));
     }
     // Held until this returns, by the open folder itself.
     let folder = File::open(dir)?;
-    if !held(&folder, wait) {
+    let locked = held(&folder, wait);
+    if !locked {
         out.store(true, Ordering::Relaxed);
-        if stands(dir) {
-            eprintln!(
-                "cadence: clone: {} is held by another, so it's read unswept",
-                dir.display()
-            );
-            return Ok(());
+        if !stands(dir) {
+            return Err(refused("is held by another, and no clone stands in it"));
         }
-        return Err(refused("is held by another, and no clone stands in it"));
+        eprintln!(
+            "cadence: clone: {} is held by another past the wait, so it's swept without its lock",
+            dir.display()
+        );
     }
     if !same(&folder, dir) {
         return Err(refused(
@@ -169,14 +212,27 @@ fn within(dir: &Path, origin: &str, wait: Duration, out: &AtomicBool) -> io::Res
     }
     swept(dir, origin)
         .map_err(|err| io::Error::other(format!("sweeping {}: {err}", dir.display())))?;
-    if !stands(dir) {
+    // Never without the lock: another may be making one in here.
+    if locked && !stands(dir) {
         made(dir, origin)?;
     }
     if stands(dir) {
         Ok(())
     } else {
-        Err(refused("holds no clone after one was made in it"))
+        Err(refused("holds no clone after it was swept and made"))
     }
+}
+
+/// Whether the folder `dir` lies in is there and no folder of its own: a
+/// link to one, which a fence holds nothing behind. It is asked before
+/// anything is made, so no folder is made through the link either. One
+/// not there yet is made with the clone's own folder, itself.
+fn through(dir: &Path) -> bool {
+    let Some(above) = dir.parent().filter(|above| !above.as_os_str().is_empty()) else {
+        return false;
+    };
+    // One that can't be asked isn't there to be a link.
+    fs::symlink_metadata(above).is_ok_and(|kind| !kind.is_dir())
 }
 
 /// Whether the lock on `folder` was taken within `wait`. A disk that
@@ -276,9 +332,17 @@ fn removed(at: &Path) -> io::Result<()> {
 
 /// Gives the folder `at` and each folder under it its owner's bits, by a
 /// list and through no link, so a removal a barred one stopped can go.
+/// Bits are set and a folder listed by its path, which follows a link,
+/// so each is asked again just before: one exchanged for a link since it
+/// was listed gets no bits and is listed through by none, where it once
+/// gave a folder of Joel's, and those under it, the owner's bits alone
+/// (HBZALA 97d04827).
 fn unbarred(at: &Path) {
     let mut left = vec![at.to_path_buf()];
     while let Some(folder) = left.pop() {
+        if !is(&folder, true) {
+            continue;
+        }
         // One that keeps its bits, or can't be listed, is what the
         // removal after this says, naming it.
         let _ = fs::set_permissions(&folder, fs::Permissions::from_mode(0o700));
@@ -405,14 +469,12 @@ fn swept(dir: &Path, origin: &str) -> io::Result<()> {
 /// config, is left behind and removed.
 fn made(dir: &Path, origin: &str) -> io::Result<()> {
     let making = dir.join(MAKING);
-    let out = unasked::git()
+    let out = closed()
         .current_dir(dir)
         .args(["-c", "http.lowSpeedLimit=1000"])
         .args(["-c", "http.lowSpeedTime=30"])
         .args(["clone", "--bare", "--quiet", "--no-tags"])
         .args(["--ref-format=files", origin, MAKING])
-        .env("GIT_CONFIG_GLOBAL", "/dev/null")
-        .env("GIT_CONFIG_NOSYSTEM", "1")
         // No repository a folder above holds is this one's to read.
         .env("GIT_CEILING_DIRECTORIES", dir.parent().unwrap_or(dir))
         .output()

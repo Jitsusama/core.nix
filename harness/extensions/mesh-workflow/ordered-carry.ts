@@ -75,7 +75,6 @@ import { messageOf } from "../../lib/internal/carry/message.ts";
 import { writeRefused } from "../../lib/internal/carry/ordered.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
 import { thisMachineOff } from "../../lib/internal/machine/machine.ts";
-import { wholeWait } from "../../lib/internal/priority/only-waits.ts";
 import { questLoadedIn } from "../../lib/internal/quest/sessions/loaded.ts";
 import { questWorkspacesRoot } from "../../lib/internal/quest/workspace/workspace-root.ts";
 import {
@@ -100,6 +99,12 @@ import {
 	unhandedWindow,
 } from "./carried-close.ts";
 import type { HandOver } from "./in-place.ts";
+import {
+	namedStopped,
+	type StoppingJob,
+	stoppedEnds,
+	waitsAmong,
+} from "./peer/carry-stops.ts";
 
 export type { OrderedCarry } from "../../lib/mesh/steer-who.ts";
 
@@ -172,41 +177,6 @@ function putEnd(ordered: OrderedCarry): Date | undefined {
 /** `words` with its first letter in capitals, to open a line. */
 function opening(words: string): string {
 	return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/**
- * The end of each wait a carry to `to` stops, as its session reads it
- * where it lands; one with no id has nowhere to be said under.
- */
-export function stoppedEnds(
-	waits: readonly StoppingJob[],
-	to: string,
-): readonly LeftEnd[] {
-	return waits.flatMap(({ id, label }) =>
-		id === undefined
-			? []
-			: [
-					{
-						jobId: id,
-						label,
-						text: `The carry to ${to} stopped \`${label}\`, a background command that only waited: it did not come with the session and ended with no result. Start it again here if this session still waits on what it watched; a file, a unit or a process of the machine it left is only there.`,
-					},
-				],
-	);
-}
-
-/** A background job running as a carried session closes. */
-export interface StoppingJob {
-	/** The job's id as the job list names it, where its end can be left. */
-	readonly id?: string;
-	/** As the job list names it, cut short where its command is long. */
-	readonly label: string;
-	/**
-	 * Judged a wait by its whole command as it was handed off; false for
-	 * one that runs no command, a fleet or a round, and left out where
-	 * only its label can tell.
-	 */
-	readonly waits?: boolean;
 }
 
 /** What an ordered carry needs from its session. */
@@ -602,13 +572,14 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 		} else return refuse(taken, ordered, `${lagged}; ${NOTHING_FOLLOWS}`);
 		// A fleet or a round is carried with it, not stopped, and one known
 		// only by a label cut short can't be told a wait, so neither is named.
-		const waits = (host.stopping?.() ?? []).filter(
-			(job) =>
-				job.waits === true || (job.waits === undefined && wholeWait(job.label)),
-		);
-		const stopping = waits.map((job) => job.label);
+		const running = host.stopping?.() ?? [];
+		const waits = waitsAmong(running);
 		let noted: readonly string[] = [];
 		try {
+			// With no wait to stop, a result not yet said is still left;
+			// first, since what it left decides which jobs the note names.
+			unleave = host.leave?.(stoppedEnds(waits, ordered.to));
+			const stopping = namedStopped(waits, running, unleave !== undefined);
 			if (stopping.length > 0) {
 				await host.note?.(
 					automatedText(
@@ -618,8 +589,6 @@ export function createOrderedCarrying(host: OrderedCarryHost): OrderedCarrying {
 				);
 				noted = stopping;
 			}
-			// With no wait to stop, a result not yet said is still left.
-			unleave = host.leave?.(stoppedEnds(waits, ordered.to));
 			// A refusal is of one order, so it is dated at that order; a
 			// done file says the session left, which is so for any carry
 			// its node began before it was written, so it is dated then,

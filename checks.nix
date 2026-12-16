@@ -650,7 +650,6 @@ gather {
     ./modules/disko/checks.nix
     ./modules/du/checks.nix
     ./modules/eero/checks.nix
-    ./modules/elsewhere/checks.nix
     ./modules/ergodox/checks.nix
     ./modules/file-link-keys/checks.nix
     ./modules/find/checks.nix
@@ -727,6 +726,7 @@ gather {
     ./modules/nix-daemon/checks.nix
     ./modules/nix-offload/checks.nix
     ./modules/nixpkgs/checks.nix
+    ./modules/node-keys/checks.nix
     ./modules/noise-cancelled/checks.nix
     ./modules/notices/checks.nix
     ./modules/omni/checks.nix
@@ -745,6 +745,7 @@ gather {
     ./modules/pi/fence-display/checks.nix
     ./modules/pi/fence-run/checks.nix
     ./modules/pi/github-door/checks.nix
+    ./modules/pi/harness-whole/checks.nix
     ./modules/pi/recall-reader/checks.nix
     ./modules/pi/void-line/checks.nix
     ./modules/pi-keys/checks.nix

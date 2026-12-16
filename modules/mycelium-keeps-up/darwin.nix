@@ -15,11 +15,14 @@
 {
   config,
   lib,
+  options,
   pkgs,
   ...
 }:
 let
   cfg = config.jitsusama.mycelium-keeps-up;
+  # update-to-main's settings, where the machine imports it beside this.
+  asks = config.jitsusama.update-to-main;
   inherit (lib) mkOption types;
   account = config.system.primaryUser;
   inherit (config.users.users.${account}) home;
@@ -149,11 +152,17 @@ in
         [ "/run/current-system/sw/bin/mycelium" "send" "--from" "keeps-up" "--intent" "finding" "--text" "-" "builders" ]
       '';
       description = ''
-        The command told of a check that failed here twice running, and
-        of an ask update-to-main ended badly twice, its words and then
-        the line on its standard input: the commit, the failed tests'
-        names or how the ask ended, and where the words are kept. Empty,
-        each is kept in the record alone.
+        The command told of a check that failed here twice running, of
+        an ask that failed twice or was given up, and of a pass given
+        up because the green was set back behind it, its words and then
+        the line on its standard input: the commit and what became of
+        it, which is the failed tests' names, how the ask ended or that
+        the green was set back behind it, and for the first two where
+        the words are kept. It is given a minute,
+        and what it answers is kept with the commit's words; it is
+        judged by how it ends alone, so name one that ends
+        unsuccessfully where nothing was sent, which `mycelium send`
+        by itself doesn't. Empty, each is kept in the record alone.
       '';
     };
   };
@@ -209,6 +218,24 @@ in
     {
       assertion = cfg.every > 60;
       message = "jitsusama.mycelium-keeps-up.every is the seconds between two looks, and an ask waits for nobody at the Mac for a minute less: say more than 60.";
+    }
+  ]
+  # What update-to-main must be told for an ask of this to move anything:
+  # left out, each green would be built for half an hour and its ask
+  # refused, at every look. A machine that doesn't import it at all has
+  # no update-to-main to ask, so it is refused too.
+  ++ lib.optional (!(options.jitsusama ? update-to-main)) {
+    assertion = false;
+    message = "jitsusama.mycelium-keeps-up asks update-to-main for the node: import darwinModules.update-to-main beside it.";
+  }
+  ++ lib.optionals (options.jitsusama ? update-to-main) [
+    {
+      assertion = asks.follows ? ${cfg.input} && asks.follows.${cfg.input}.asked;
+      message = "jitsusama.mycelium-keeps-up.input is ${cfg.input}, which jitsusama.update-to-main.follows has to name with asked = true: update-to-main refuses an ask for any other.";
+    }
+    {
+      assertion = lib.elem account asks.askers;
+      message = "jitsusama.mycelium-keeps-up asks as ${account}, who has to be among jitsusama.update-to-main.askers.";
     }
   ];
 }

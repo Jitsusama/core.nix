@@ -116,25 +116,12 @@ pub fn all(model: &HomeNetwork, clock: &Clock, within: Option<&str>) -> Page {
             groups.push(device.node.as_deref());
         }
     }
-    let mut first = true;
+    // A node's devices stand together, and every row names its node, so a
+    // line kept by `grep` still says whose it is (docs/commands.md, Two
+    // Readers).
     for id in groups {
-        let on = on_node(model, id);
-        if on.is_empty() {
-            continue;
-        }
-        // A line of air between nodes, and the node named on its first
-        // row only, so its devices read as one group.
-        if !first {
-            table.across(Vec::new());
-        }
-        first = false;
-        for (at, device) in on.into_iter().enumerate() {
-            let node = if at == 0 {
-                vec![strong(location(model, id))]
-            } else {
-                Vec::new()
-            };
-            row(&mut table, Some(node), device);
+        for device in on_node(model, id) {
+            row(&mut table, Some(vec![plain(location(model, id))]), device);
         }
     }
     // The devices on now and those that aren't lead with the same
@@ -217,8 +204,8 @@ pub fn table(with_node: bool) -> Table {
         Align::Left,
         Align::Left,
         Align::Right,
-        Align::Point,
-        Align::Point,
+        Align::Right,
+        Align::Right,
         Align::Point,
         Align::Right,
         Align::Right,
@@ -229,9 +216,24 @@ pub fn table(with_node: bool) -> Table {
         Align::Point,
         Align::Left,
     ]);
+    // Signal and SNR are in one unit on every row, so it sits in the
+    // head; a rate's unit is sized to its figure, so it stays beside it.
     headings.extend([
-        "device", "kind", "band", "ch", "signal", "SNR", "rx", "MCS", "NSS", "tx", "MCS", "NSS",
-        "down", "up", "address",
+        "device",
+        "kind",
+        "band",
+        "ch",
+        "signal dBm",
+        "SNR dB",
+        "rx",
+        "MCS",
+        "NSS",
+        "tx",
+        "MCS",
+        "NSS",
+        "down",
+        "up",
+        "address",
     ]);
     let mut table = Table::new(&aligns);
     table.header(&headings);
@@ -240,7 +242,7 @@ pub fn table(with_node: bool) -> Table {
     // each rate, its channel and address, the way out, and its traffic; its
     // node, name and signal stay.
     table.gives_way_by(&[
-        "kind", "NSS", "MCS", "ch", "address", "tx", "SNR", "up", "down", "rx", "band",
+        "kind", "NSS", "MCS", "ch", "address", "tx", "SNR dB", "up", "down", "rx", "band",
     ]);
     table.shortens(usize::from(with_node), NAMES);
     table
@@ -260,8 +262,8 @@ pub fn row(table: &mut Table, node: Option<Line>, device: &Device) {
         maybe(device.kind.as_deref(), |kind| vec![plain(words(kind))]),
         band,
         maybe(device.channel, |channel| vec![plain(channel.to_string())]),
-        maybe(device.signal_dbm, |dbm| figure(signed(dbm.into()), "dBm")),
-        maybe(device.snr_db, |db| figure(db.to_string(), "dB")),
+        maybe(device.signal_dbm, |dbm| vec![plain(signed(dbm.into()))]),
+        maybe(device.snr_db, |db| vec![plain(db.to_string())]),
         maybe(rx.and_then(|rate| rate.mbps), rate),
         number(rx.and_then(|rate| rate.mcs)),
         number(rx.and_then(|rate| rate.streams)),

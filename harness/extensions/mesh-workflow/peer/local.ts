@@ -7,6 +7,10 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import {
+	standingStops,
+	stopsPlace,
+} from "../../../lib/internal/pineapple/stops.ts";
+import {
 	askWakeForMessage,
 	isParked,
 } from "../../../lib/internal/session/park.ts";
@@ -16,7 +20,7 @@ import { crossAt } from "../../../lib/mesh/flow.ts";
 import { goneElsewhere } from "../../../lib/mesh/gone-elsewhere.ts";
 import { isCurrent, ownerOf } from "../../../lib/mesh/lease.ts";
 import { answeredByName } from "../../../lib/mesh/named-answer.ts";
-import { needAt } from "../../../lib/mesh/need-route.ts";
+import { keepNeedOnce, needAt } from "../../../lib/mesh/need-route.ts";
 import { nodeSocket, servedAt, tiesAmong } from "../../../lib/mesh/node.ts";
 import { wakeParked } from "../../../lib/mesh/parked.ts";
 import { questEnded } from "../../../lib/mesh/presence.ts";
@@ -31,11 +35,13 @@ import { confirmEnd } from "../end-hold.ts";
 import { queueJobs } from "../leases.ts";
 import { asksHeldTrue } from "../tools/asks-true.ts";
 import { loggedIn } from "../tools/logged.ts";
+import { needSentOn } from "../tools/need-sent-on.ts";
 import { startCellFor, startsAtAWorkersDoor } from "../tools/need-start.ts";
+import { strainHearer } from "../tools/strain-need.ts";
 import { type Local, registerTools } from "../tools.ts";
 import type { Hearing } from "./hearing.ts";
 import type { MeshState } from "./mesh.ts";
-import { openNeedDoor } from "./need-door.ts";
+import { openNeedRoad } from "./need-road.ts";
 import type { Waits } from "./waits.ts";
 
 /** How long a send waits before it reads the folder again for an address no presence names. */
@@ -94,6 +100,7 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 							keep: m.paths.mesh,
 							worker: workerSocket(m.env),
 						}),
+					needKept: (record) => keepNeedOnce(m.paths.mesh, record),
 					// Only a worker's node knows which cell asks and tells the cell
 					// it begins that a cell's words started it (tools/need-start.ts).
 					...(startsAtAWorkersDoor(m.env)
@@ -169,10 +176,42 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 					...(m.paths.quests ? { quests: m.paths.quests } : {}),
 					asks: join(m.paths.mesh, "asks"),
 					bearings: bearingsIn(m.paths.mesh),
+					recalls: m.paths.mesh,
 					asksRun,
 					...(m.waiting ? { waiting: m.waiting } : {}),
 				}
 			: undefined;
+	// The needs of this peer's already sent on, by their sending, so a
+	// cell's word heard twice sends one on once.
+	const sentOn = new Set<string>();
+	// The person's stop holds every start at the call that would make
+	// it, and a need sent on here goes by no call, so while a stop
+	// stands, or the stops can't be read, none is sent on: the cell's
+	// word is read as any other, and its need is the session's to send.
+	const stops = stopsPlace(m.env);
+	const stopStands = () => {
+		const now = standingStops(stops.folder, stops.named);
+		return (
+			now.unread !== undefined ||
+			now.unreadable.length > 0 ||
+			now.stops.some((stop) => !stop.shadow)
+		);
+	};
+	// This peer's own overload, counted as it hears and put as a need
+	// by the same road, under the same stop.
+	m.strained = strainHearer(local, { dir: m.paths.mesh, stopStands });
+	m.needOn = async (message) => {
+		const at = local();
+		if (!at || stopStands()) return undefined;
+		try {
+			return await needSentOn(at, message, sentOn);
+		} catch {
+			// A need that could not be sent on is left to its asker, which
+			// reads the cell's word as it would have without this.
+			return undefined;
+		}
+	};
+
 	// A pass that comes while the last still tells is passed over.
 	let passing = false;
 	m.asksTrue = async (ended) => {
@@ -207,5 +246,5 @@ export function registerLocal(m: MeshState, f: Waits & Hearing) {
 				: undefined;
 		},
 	);
-	openNeedDoor(m.pi, local);
+	openNeedRoad(m.pi, local);
 }

@@ -40,9 +40,11 @@
 
 mod bounds;
 mod cells;
+mod crossed;
 mod day;
 mod hearing;
 mod home;
+mod passing;
 mod spread;
 mod views;
 mod workers;
@@ -72,11 +74,12 @@ enum Past {
 /// What a cell on a person's machine asks its watch for.
 #[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
 enum Watches {
-    /// Every session with its messages, as each did before a watch
-    /// could ask for less.
+    /// Every session with its messages, as each asked before a watch
+    /// could ask for less: the measure a harness older than that
+    /// leaves a node with.
     Sessions,
-    /// Its messages alone, as a session by itself asks once its
-    /// harness says the word.
+    /// Its messages alone, as a session by itself asks
+    /// (`harness/lib/mesh/node-messages.ts`).
     Messages,
 }
 
@@ -109,13 +112,31 @@ struct Asked {
     /// no cell of its own. With none, every cell is on the person's.
     #[arg(long)]
     a_machine: Option<usize>,
+    /// With `--a-machine`, how many of the workers named next after it
+    /// each worker's node links itself, as machines made beside each
+    /// other do. With none a worker links the person's node alone,
+    /// and every word between two workers crosses that node.
+    #[arg(long, default_value_t = 0, requires = "a_machine")]
+    beside: usize,
+    /// With `--beside`, how each worker's node is given the workers
+    /// it dials: as lines of a file of SSH links, as a fleet's workers
+    /// are given each other, or as a provider's program, as a maker
+    /// is given its workers and no machine of a fleet another.
+    #[arg(long, value_enum, default_value_t = spread::By::Lines, requires = "a_machine")]
+    beside_by: spread::By,
+    /// With `--a-machine`, how many cells come each minute for each
+    /// thousand held, each on a worker and gone a minute later, as
+    /// sessions start and end. With none no cell comes or goes while
+    /// a realm is held.
+    #[arg(long, default_value_t = 0.0, requires = "a_machine")]
+    passing: f64,
     /// Have every cell on the person's machine keep a feed of sessions
     /// beside its watch, as a conversation a host holds does. With
     /// none each keeps its watch alone, as a session by itself does.
     #[arg(long)]
     hosted: bool,
     /// What each cell on the person's machine asks its watch for.
-    #[arg(long, value_enum, default_value_t = Watches::Sessions)]
+    #[arg(long, value_enum, default_value_t = Watches::Messages)]
     watches: Watches,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
@@ -209,7 +230,7 @@ fn measured(
             laying.elapsed().as_secs_f64(),
             "s",
         ));
-        let node = home::Node::started(&home, mycelium, home::MACHINE, &[], cells)?;
+        let node = home::Node::started(&home, mycelium, home::MACHINE, &home.serves()?, cells)?;
         measures.push(node.took_to_answer());
         let person = Person {
             home: &home,
@@ -220,23 +241,53 @@ fn measured(
         measures.push(node.stopped()?);
         return Ok(Step { cells, measures });
     };
-    let (spread, started) =
-        spread::Spread::started(asked.folder.as_deref(), mycelium, cells.div_ceil(each))?;
+    let (spread, started) = spread::Spread::started(
+        asked.folder.as_deref(),
+        mycelium,
+        cells.div_ceil(each),
+        (asked.beside, asked.beside_by),
+    )?;
     measures.extend(started);
+    let over = over_links(asked, mycelium, day, &spread, cells);
+    // A realm that could not be held, or lost a link, is gone with
+    // its homes once this returns: what its nodes said is kept first.
+    if let Some(out) = &asked.out
+        && (over.is_err() || spread.any_ended())
+    {
+        let folder = out.with_extension(format!("{cells}.logs"));
+        match spread.logs_kept(&folder) {
+            Ok(()) => println!("its nodes' logs are kept in {}", folder.display()),
+            Err(error) => println!("its nodes' logs are not kept, as {error}"),
+        }
+    }
+    measures.extend(over?);
+    measures.push(spread.stopped()?);
+    Ok(Step { cells, measures })
+}
+
+/// A spread realm's cells said to their workers, held by the person's
+/// node and then held under the day's traffic, its nodes left
+/// running.
+fn over_links(
+    asked: &Asked,
+    mycelium: &Path,
+    day: &Day,
+    spread: &spread::Spread,
+    cells: usize,
+) -> Result<Vec<Measure>, Box<dyn Error>> {
     let (mut realm, said) = cells::Realm::spread(spread.sockets(), cells)?;
-    measures.push(said);
-    measures.push(spread.held(cells)?);
+    let mut measures = vec![said, spread.held(cells)?];
     let person = Person {
         home: spread.home(),
         node: spread.person(),
-        others: Some(&spread),
+        others: Some(spread),
     };
     measures.extend(held(asked, mycelium, day, &person, &mut realm)?);
     measures.extend(realm.measures());
+    measures.push(spread.told(cells));
+    measures.push(spread.took_over());
     measures.push(spread.ended());
-    drop(realm);
-    measures.push(spread.stopped()?);
-    Ok(Step { cells, measures })
+    Ok(measures)
 }
 
 /// The person's node a realm is held under, and the nodes beside it
@@ -281,6 +332,11 @@ fn held(
     let others = person
         .others
         .map(|spread| spread.sampled_until(Arc::clone(&done)));
+    let passing = person
+        .others
+        .filter(|_| asked.passing > 0.0)
+        .map(|spread| passing::until(spread.sockets(), cells, asked.passing, Arc::clone(&done)));
+    let crossing = person.others.map(|spread| spread.crossed(mycelium));
     let hold = Duration::from_secs(asked.hold);
     let played = day::played(realm, day, hold, start, &hearing);
     // What was written last is given a while to be heard before the
@@ -291,6 +347,10 @@ fn held(
         (played, lost)
     });
     done.store(true, Ordering::Relaxed);
+    if let (Some(spread), Some(before)) = (person.others, &crossing) {
+        let after = spread.crossed(mycelium);
+        measures.extend(crossed::measures(before, &after, spread.machines()));
+    }
     let (played, lost) = ended?;
     measures.extend(played.measures(asked.hold));
     measures.extend(hearing.measures(&played, lost, !realm.hears_all()));
@@ -308,6 +368,9 @@ fn held(
                 .join()
                 .map_err(|_| "the workers' sampling panicked")?,
         );
+    }
+    if let Some(passing) = passing {
+        measures.extend(passing.join().map_err(|_| "the passing cells panicked")??);
     }
     measures.extend(viewing.join().map_err(|_| "the views panicked")?);
     drop(hearing);

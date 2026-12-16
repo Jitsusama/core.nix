@@ -29,6 +29,39 @@ let
       settings
     ]).config;
   agent = mac.launchd.user.agents.mycelium-keeps-up.serviceConfig;
+  # What the module refuses a Mac for, by what it is given: nothing more
+  # than the module, or update-to-main beside it told this.
+  refusals =
+    modules:
+    map (said: said.message) (
+      lib.filter (said: !said.assertion && lib.hasInfix "mycelium-keeps-up" said.message)
+        (bareDarwin (
+          [
+            self.darwinModules.mycelium-keeps-up
+            settings
+          ]
+          ++ modules
+        )).config.assertions
+    );
+  refusedWith =
+    updates:
+    refusals [
+      self.darwinModules.update-to-main
+      {
+        jitsusama.update-to-main = {
+          repository = "https://example.com/machines";
+          output = "darwinConfigurations.example.system";
+        }
+        // updates;
+      }
+    ];
+  followed = asked: {
+    node-core = {
+      repository = "https://example.com/core";
+      inherit asked;
+      signers.ssh = [ ''someone namespaces="git" ssh-ed25519 AAAAexample'' ];
+    };
+  };
   told =
     (bareDarwin [
       self.darwinModules.mycelium-keeps-up
@@ -63,20 +96,39 @@ in
   # system's that runs the script this folder tests and names no store
   # path to launchd, so a switch never reloads the agent under its build
   # or its ask, waited for until the system holds it, since launchd
-  # never tries a missing program again, given the remote, the ref, the flake, this Mac's own check of
-  # mycelium, the input, a state folder of the account's that a Mac's
-  # fence hides, a lock apart from it, the six hours'
-  # pace, the floors of disk and memory, four jobs of four cores, two
-  # minutes of nobody at the keys and a wait for them a minute short of
-  # the next look, in the order the script reads them; what it tells
-  # follows them, and nothing does where it tells nobody. The Mac's own
-  # tools stand ahead of the system's and of the one it lacks, and
-  # launchd runs the look behind what a person waits on.
+  # never tries a missing program again, given the remote, the ref, the
+  # flake, this Mac's own check of mycelium, the input, a state folder
+  # of the account's that a Mac's fence hides, a lock apart from it, the
+  # six hours' pace, the floors of disk and memory, four jobs of four
+  # cores, two minutes of nobody at the keys and a wait for them a
+  # minute short of the next look, in the order the script reads them;
+  # what it tells follows them, and nothing does where it tells nobody.
+  # The Mac's own tools stand ahead of the system's and of the one it
+  # lacks, and launchd runs the look behind what a person waits on. And
+  # a Mac whose asks would move nothing is refused as it evaluates: one
+  # with no update-to-main beside the module, one whose update-to-main
+  # doesn't follow the input when asked, and one whose primary user is
+  # no asker, each for that alone, and none that says all three.
   a-mac-keeps-its-mycelium-at-the-green =
     holds "a-mac-keeps-its-mycelium-at-the-green"
-      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, doesn't wait for its command as the switch that first brings it needs, isn't given the remote, ref, flake, its own check, the input, its account's state folder under mycelium's own, the lock apart from it, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds the system's df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
+      "A Mac importing mycelium-keeps-up doesn't look at the green each 900 s and as it loads with keeps-up.sh, names a store path a switch would reload it for, doesn't wait for its command as the switch that first brings it needs, is let evaluate with no update-to-main beside it, with one that doesn't follow the input when asked or with its primary user no asker, or is refused though it says all three, isn't given the remote, ref, flake, its own check, the input, its account's state folder under mycelium's own, the lock apart from it, the pace, the floors, the jobs, the cores, the idle floor and the wait in the script's order, gives a command to tell where none is named or none where one is, finds the system's df, pmset or sysctl ahead of macOS's own or no timeout, or isn't run in the background."
       (
         agent.Label == "org.jitsusama.mycelium-keeps-up"
+        && map (lib.hasInfix "import darwinModules.update-to-main beside it") (refusals [ ]) == [ true ]
+        &&
+          map (lib.hasInfix "follows has to name with asked = true") (refusedWith {
+            follows = followed false;
+            askers = [ "someone" ];
+          }) == [ true ]
+        &&
+          map (lib.hasInfix "has to be among jitsusama.update-to-main.askers") (refusedWith {
+            follows = followed true;
+          }) == [ true ]
+        &&
+          refusedWith {
+            follows = followed true;
+            askers = [ "someone" ];
+          } == [ ]
         && agent.RunAtLoad
         && agent.StartInterval == 900
         && agent.ProcessType == "Background"
@@ -126,12 +178,17 @@ in
       );
 
   # One look builds the check at a new green and asks for the input there
-  # once it passes; two reds running are kept, told once and left, and so
-  # is an ask that ends badly twice; the pace, the Mac's floors, a cargo,
-  # a held lock and someone at the keys are each a wait kept once; what
-  # it can't read builds and asks nothing; and, over git itself, a green
-  # the remote's main doesn't hold is neither built nor read
-  # (keeps-up-test.sh).
+  # once it passes, or at a later look whatever the green then is, and
+  # gives a pass up where the green is behind it; two reds running are
+  # kept, told once and left, and so is an ask that fails twice, while
+  # one refused is asked again, and given up once its refusals have
+  # counted a pace, the time between two for a sixth of it at the
+  # most, so the green after it is built; the pace, the Mac's floors,
+  # a cargo, a held lock, a person's hold and someone at the keys are
+  # each a wait kept once; what it can't read builds and asks
+  # nothing; and, over git itself, a green the remote's main doesn't
+  # hold is neither built nor read, nor one behind what it asked for
+  # built (keeps-up-test.sh).
   a-macs-mycelium-moves-only-to-a-green-that-passed-there =
     pkgs.runCommandLocal "a-macs-mycelium-moves-only-to-a-green-that-passed-there"
       {
@@ -141,7 +198,7 @@ in
         ];
       }
       ''
-        $BASH ${./keeps-up-test.sh} ${./keeps-up.sh}
+        $BASH ${./keeps-up-test.sh} ${./keeps-up.sh} ${../update-to-main/src/line.rs}
         touch $out
       '';
 }

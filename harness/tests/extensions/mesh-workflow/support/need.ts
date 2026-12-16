@@ -5,7 +5,13 @@
  * points at.
  */
 
-import { readdirSync, readFileSync } from "node:fs";
+import {
+	chmodSync,
+	mkdirSync,
+	readdirSync,
+	readFileSync,
+	writeFileSync,
+} from "node:fs";
 import { join } from "node:path";
 import { expect } from "vitest";
 import { FIND_WHO_OWNS_IT } from "../../../../extensions/mesh-workflow/tools/need.ts";
@@ -85,6 +91,37 @@ export function besideEndedOwner(
 	});
 }
 
+/**
+ * A session on a machine whose node's own socket is not its to open:
+ * it is given the door alone, which lists `cells` and `ties`.
+ */
+export async function atADoor(
+	cells: object[],
+	ties: object[],
+	over: NodeJS.ProcessEnv = {},
+) {
+	const env = await node(cells, ties);
+	const door = join(env.XDG_RUNTIME_DIR ?? "", "mycelium", "work.sock");
+	return startSession({ MYCELIUM_WORKER_SOCKET: door, ...over });
+}
+
+/**
+ * A stand-in for the node's program, alone on a PATH: it keeps the
+ * door it was run with and what it was asked, and answers that a lane
+ * began. Answers the PATH and where it kept what it was asked.
+ */
+export function standInNode(): { path: string; asked: string } {
+	const bin = join(fixture.root, "stand-in-bin");
+	const asked = join(bin, "asked");
+	mkdirSync(bin, { recursive: true });
+	writeFileSync(
+		join(bin, "mycelium"),
+		`#!/bin/sh\nprintf '%s\\n' "$MYCELIUM_WORKER_SOCKET" "$@" > '${asked}'\nprintf '%s' '{"Ok":{"Sprouted":{"held":"221afaaf","machine":"skiff"}}}'\n`,
+	);
+	chmodSync(join(bin, "mycelium"), 0o755);
+	return { path: bin, asked };
+}
+
 /** That nothing was written for any peer to read. */
 export function expectSentToNobody(): void {
 	const transport = folderTransport(join(fixture.paths.mesh, "messages"));
@@ -93,10 +130,10 @@ export function expectSentToNobody(): void {
 
 /**
  * That a refusal counts the need as lost, sent to nobody, and points
- * its asker above, never barring it.
+ * its asker at the owner, found in the census.
  */
 export function expectLostToNobody(said: string): void {
-	expect(said, "nothing above to ask").toContain(FIND_WHO_OWNS_IT);
+	expect(said, "the owner, found in the census").toContain(FIND_WHO_OWNS_IT);
 	expect(said).toContain("counted as lost and passed to nobody in its place");
 	expectNoBarAbove(said);
 	expectSentToNobody();
@@ -109,9 +146,8 @@ export function keptNeedFile(): string {
 }
 
 /**
- * A refusal is read at the moment a need fails, and the note's next step
- * is to ask whoever is above who owns it, so no refusal may say a need
- * never goes to an orchestrator. Naming whom to ask there is still free.
+ * A refusal is read at the moment a need fails, and says only what to
+ * do next, so no refusal says where a need never goes.
  */
 export function expectNoBarAbove(said: string): void {
 	expect(said).not.toMatch(

@@ -49,6 +49,12 @@ fn for_a_person() -> Option<(Pen, Room)> {
     Some((pen, Room::of_stdout(&environment)))
 }
 
+/// How many cells wide stdout is, where it is a terminal.
+pub(super) fn cells() -> Option<usize> {
+    let environment = Environment::here();
+    Room::of_stdout(&environment).cells()
+}
+
 pub(super) fn print_line(value: &impl serde::Serialize) -> io::Result<()> {
     write_line(&mut io::stdout().lock(), value)
 }

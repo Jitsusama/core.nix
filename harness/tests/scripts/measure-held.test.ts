@@ -158,11 +158,45 @@ describe("a measure beside a pass holding the ledger", () => {
 				out: join(home, "measure.md"),
 			});
 
-			expect(readFileSync(out, "utf8")).not.toContain("didn't index");
+			const report = readFileSync(out, "utf8");
+			expect(report).not.toContain("didn't index");
+			expect(report).toContain("\n## Waits on One Named Cell or Machine\n");
+			expect(report).not.toContain("Not counted this time");
 			expect(readStamp(stateDir("observability"))).toMatchObject({
 				ok: true,
 				by: "measure",
 			});
+		},
+		PAST_EVERY_RETRY_MS,
+	);
+
+	it(
+		"holds the nodes behind where it is given what asks the node, and not otherwise",
+		async () => {
+			const machines = JSON.stringify({
+				Ok: {
+					Machines: [{ name: "kestrel", state: "ready", revision: 1797400000 }],
+				},
+			});
+			const without = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "without.md"),
+			});
+			const out = await measure({
+				now: Date.now(),
+				span: "day",
+				out: join(home, "measure.md"),
+				nodes: async (program, args) =>
+					program === "mycelium" && args[0] === "machines"
+						? machines
+						: undefined,
+			});
+
+			expect(readFileSync(without, "utf8")).not.toContain("Nodes Behind");
+			expect(readFileSync(out, "utf8")).toMatch(
+				/\n## Nodes Behind Green\n\n.*behind: \*\*none\*\* of 1 that said/,
+			);
 		},
 		PAST_EVERY_RETRY_MS,
 	);

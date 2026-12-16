@@ -36,7 +36,7 @@ import {
 import { oneLine } from "../../lib/core/work/stranded.ts";
 import { checkoutNamedBy } from "../../lib/core/work/sweep-branches.ts";
 import { everyRealmsDir, whyRealmsUnlisted } from "../../lib/internal/paths.ts";
-import { isId, prefixOf } from "../../lib/internal/quest/creation/id.ts";
+import { isHyphaId } from "../../lib/internal/quest/creation/id.ts";
 import {
 	type DiscoveryResult,
 	discoverQuests,
@@ -122,7 +122,9 @@ export function answerTreeClaims(pi: ExtensionAPI, questsRoot: string): void {
 			claims.claimedBy,
 		);
 		if (!hosted() || claims.answering === undefined) {
-			if (anyLeftOut(walked, walks)) doubted(claims);
+			const leftOut = anyLeftOut(walked, walks);
+			if (leftOut) doubted(claims);
+			noteUnread(claims, leftOut, walked.length < stores.length);
 			return;
 		}
 		claims.answering.push(
@@ -131,7 +133,9 @@ export function answerTreeClaims(pi: ExtensionAPI, questsRoot: string): void {
 					claimFrom(walks, into, claims.idleMayTake, last, claims.claimedBy);
 					// The last walk holds the trees of a quest it read; one
 					// neither walk read may hold any.
-					if (anyLeftOut(stores, walks, last)) doubted(claims);
+					const leftOut = anyLeftOut(stores, walks, last);
+					if (leftOut) doubted(claims);
+					noteUnread(claims, leftOut, false);
 				},
 			),
 		);
@@ -180,6 +184,24 @@ export function liveQuestClaims(questsRoot: string): QuestTreeClaims {
 	// A quest the walk left out may hold any tree as its newest.
 	if (anyLeftOut(stores, walks)) doubted(claims);
 	return claims;
+}
+
+/**
+ * Says on `claims` why they may leave a tree out, where they may: a
+ * realm unlisted, a quest left out of the walk, or a store this session
+ * hasn't walked. The sweep outside the hosts refuses to run for as much
+ * ({@link whyQuestsUnread}); an asker inside one takes no tree that
+ * only a claim would have kept.
+ */
+function noteUnread(
+	claims: TreeClaims,
+	leftOut: boolean,
+	unwalked: boolean,
+): void {
+	let why = whyRealmsUnlisted("data");
+	if (leftOut) why ??= "a quest was left out of the reading of the quests";
+	if (unwalked) why ??= "a store of quests is unread by this session";
+	if (why !== undefined) claims.unread ??= why;
 }
 
 /**
@@ -292,7 +314,7 @@ function whyQuestLeftOut(
 		[...walk.index.quests.values()].map((quest) => quest.dir),
 	);
 	for (const name of names) {
-		if (!isId(name) || prefixOf(name) !== "QEST") continue;
+		if (!isHyphaId(name)) continue;
 		const dir = join(store, name);
 		if (walked.has(dir) || held?.has(dir) || beingMade(dir)) continue;
 		return `the quest at ${dir} can't be read for its claims: ${whyLeftOut(dir, walk)}`;

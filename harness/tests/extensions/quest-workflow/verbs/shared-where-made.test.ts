@@ -147,7 +147,7 @@ describe("sharing a quest from the room it was made on", () => {
 
 		expect(await shareWhereMade(NEW, [TOP], { asking, env: ROOM })).toEqual({
 			details: { shared: "above" },
-			said: `Shared from this machine only as a quest above another, its README alone, so its other files open only here, and asking again changes nothing: say to your orchestrator, as a finding, that ${NEW} is shared on this machine only as a quest above another. Its node says: "${words}"`,
+			said: `Shared from this machine only as a quest above another, its README alone, so its other files open only here, and asking again changes nothing: send as a finding to need (mesh_send to: need, about: quest share) that ${NEW} is shared on this machine only as a quest above another. Its node says: "${words}"`,
 		});
 	});
 
@@ -380,7 +380,7 @@ describe("a create on a room", () => {
 		expect(readFileSync(asked, "utf8")).toBe(
 			`share ${above.id}\nshare ${made}\n`,
 		);
-		expect(result.message).toMatch(/^Created subquest /);
+		expect(result.message).toMatch(/^Germinated ramus /);
 		expect(
 			result.message.endsWith(
 				`. Shared from this room as it was made, as its node says: "${made} is shared here"`,

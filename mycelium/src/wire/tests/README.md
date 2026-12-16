@@ -51,11 +51,11 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
 - `event.rs`: a watch's events as this build reads them, from
   their text and from a line held whole first. One of a kind this
   build doesn't know, whatever it holds, is read as a kind of its
-  own and written on as that.
-  Each kind it knows is read as it was and written back the same;
-  one it knows whose body it can't read, or said as its name
-  alone, is no event, as is a line that names no kind, two, or one
-  beside a kind it doesn't know.
+  own and written on as that. Each kind it knows is read as it was
+  and written back the same, the two that hold one session or one
+  message with all the record says; one it knows whose body it
+  can't read, or said as its name alone, is no event, as is a line
+  that names no kind, two, or one beside a kind it doesn't know.
 - `folders.rs`: what a node says of the folders it keeps, as the
   socket reads its answer and writes it back.
 - `made_said.rs`: a maker's word of a machine it made and the
@@ -64,6 +64,12 @@ What `../../wire.rs`'s cases keep apart from themselves for its length:
   a word of a place as a shell and the command read it: every
   place after two dashes, and one that opens with an equals sign
   between quotes.
+- `relayed_ended.rs`: how the holds of relayed starts ended, as the
+  socket reads each and writes it back: the ask for them with the
+  machine that relayed the starts or none, a word a later build adds
+  read past; the answer, which leaves out what it says none of; and
+  the telling of them, which is no ask without the machine they
+  ended on.
 - `senses.rs`: what a machine asks to be told of what its cells
   sense, and what a place that is no cell asks to sense of the node,
   as the socket writes each ask and reads it back.

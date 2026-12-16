@@ -467,6 +467,9 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         mycelium-tells-unneeded =
           script "mycelium-tells-unneeded" ../../modules/mycelium/tells/unneeded.sh
             { };
+        mycelium-typed-lines =
+          script "mycelium-typed-lines" ../../modules/mycelium/readers/typed-lines.sh
+            { };
         # Only its help is asked, which needs no libraries beside mypy.
         mypy = pkgs.callPackage ../../modules/treefmt/mypy.nix {
           python = pkgs.python3.withPackages (python: [ python.mypy ]);
@@ -489,6 +492,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         pi-host-down = script "pi-host-down" ../../modules/pi/host-down.sh { };
         pi-sweep-room = script "pi-sweep-room" ../../modules/pi/timers/sweep-room.sh { };
         pi-settings = script "pi-settings" ../../modules/pi/settings.sh { };
+        roots-its-kit = script "roots-its-kit" ../../modules/mycelium/kits/roots-its-kit.sh { };
         qt-javascript-lint = script "qt-javascript-lint" ../../modules/treefmt/qt-javascript-lint.sh { };
         quickshell-starts-warm =
           script "quickshell-starts-warm" ../../modules/quickshell/starts-warm.sh
@@ -570,7 +574,6 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         disk-account = pkgs.callPackage ../../modules/disk-account/package.nix { };
         disk-guard = pkgs.callPackage ../../modules/disk-guard/package.nix { };
         eero = pkgs.callPackage ../../modules/eero/package.nix { };
-        elsewhere = pkgs.callPackage ../../modules/elsewhere/package.nix { };
         file-preview = pkgs.callPackage ../../modules/open-with/file-preview.nix { };
         firmware-errors = pkgs.callPackage ../../modules/firmware-errors/package.nix { };
         firmware-notice = pkgs.callPackage ../../modules/firmware-notice/package.nix { };
@@ -611,6 +614,7 @@ import ./waiting-checks.nix { inherit pkgs self waitingLists; }
         network-revive = pkgs.callPackage ../../modules/network-revive/package.nix { };
         night-shift = pkgs.callPackage ../../modules/night-shift/package.nix { };
         nix-offload = pkgs.callPackage ../../modules/nix-offload/offload/package.nix { };
+        node-keys = pkgs.callPackage ../../modules/node-keys/package.nix { };
         noise-cancelled = dictation;
         notices = pkgs.callPackage ../../modules/notices/package.nix { };
         omni = pkgs.callPackage ../../modules/omni/package.nix { };

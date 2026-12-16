@@ -30,6 +30,7 @@ import type { ArrivalLine } from "./arrive.ts";
 import { KEPT_FIRST_AS } from "./older-logs.ts";
 import type { ScratchLaid } from "./scratch-laid.ts";
 import { handoverMade, unlinked } from "./stage.ts";
+import type { TreesLeft } from "./trees-left.ts";
 
 /** The folder of a quest's scratch the arrival records go in. */
 export const ARRIVALS = "arrivals";
@@ -59,6 +60,12 @@ export interface ArrivalRecord {
 	 * scratch.
 	 */
 	readonly scratch?: ScratchLaid;
+	/**
+	 * The trees its done file says its carry left where they stood, on
+	 * the machine it came from (trees-left.ts); absent where it named
+	 * none.
+	 */
+	readonly treesLeft?: TreesLeft;
 	/**
 	 * The quests above its own whose README it reads from a copy a
 	 * carry laid, since this machine's quests hold none, the farthest

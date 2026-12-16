@@ -45,6 +45,15 @@ pub(super) struct Going {
     taken: u64,
 }
 
+/// Why one more run isn't counted: as many go already for the machine
+/// that asked as one is run at once, or for all such machines.
+pub(super) enum Full {
+    /// How many go for the machine that asked.
+    Its(usize),
+    /// How many go for every machine counted here.
+    All(usize),
+}
+
 impl Going {
     /// Counts one more run going for `machine`, until it is said
     /// [`Self::ended`].
@@ -54,18 +63,33 @@ impl Going {
     /// When [`AT_ONCE`] go for it already, or [`AT_ONCE_FOR_ALL`] for
     /// all the rooms beside, saying which.
     pub(super) fn takes(&mut self, machine: &str) -> Result<(), String> {
+        self.counts(machine).map_err(|full| match full {
+            Full::Its(its) => format!(
+                "{its} runs for it go here already, the most one room beside is run at once"
+            ),
+            Full::All(all) => format!(
+                "{all} runs for rooms beside go here already, the most they are run at once"
+            ),
+        })
+    }
+
+    /// Counts one more run going for `machine`, as [`Self::takes`]
+    /// does, for an asker that says the refusal in its own words: a
+    /// worker this machine dialled is counted here with the rooms
+    /// beside, in the same four and eight.
+    ///
+    /// # Errors
+    ///
+    /// When as many go already, saying which count is full.
+    pub(super) fn counts(&mut self, machine: &str) -> Result<(), Full> {
         let going = &mut self.machines;
         let its = going.get(machine).copied().unwrap_or(0);
         if its >= AT_ONCE {
-            return Err(format!(
-                "{its} runs for it go here already, the most one room beside is run at once"
-            ));
+            return Err(Full::Its(its));
         }
         let all: usize = going.values().sum();
         if all >= AT_ONCE_FOR_ALL {
-            return Err(format!(
-                "{all} runs for rooms beside go here already, the most they are run at once"
-            ));
+            return Err(Full::All(all));
         }
         *going.entry(machine.to_owned()).or_default() += 1;
         Ok(())
