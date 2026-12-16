@@ -309,8 +309,10 @@ describe("the runs a machine's own socket refused", () => {
 	const machine = (name: string, unlike?: unknown) =>
 		unlike === undefined ? { name } : { name, unlike };
 	const refused = (count: number) => ({ "socket:run-there": { count } });
-	const listed = (...machines: unknown[]) => () =>
-		JSON.stringify({ Ok: { Machines: machines } });
+	const listed =
+		(...machines: unknown[]) =>
+		() =>
+			JSON.stringify({ Ok: { Machines: machines } });
 	const ok = began(1, "skiff", MADE);
 	const record = [ok.line, ended(ok.id, { Exited: 0 })];
 	const section = (there: () => string | undefined) =>
