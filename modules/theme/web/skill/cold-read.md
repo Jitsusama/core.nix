@@ -51,15 +51,19 @@ given, word for word, to a second fresh judge: 5 of 182 marks came
 back changed and 2 of 14 verdicts, one each way, every one on how
 much a reader's light doubt weighed ("guessing a little", "mostly
 sure"). So SURE takes one of three words, the judges are told how a
-doubt is weighed, and three of them mark each run. Told how to weigh
-it, two judges agreed on all fourteen verdicts and failed both runs
-that had turned, and still differed on 6 of the 182 marks, on other
-things: any one of those turns a run that is otherwise all same,
-which is why there are three. None of it is kinder. Read whole four
-times over by new readers under these words, a page he loved passed
-three; one that had passed before them passed two, failing where a
-sentence on a main part of its Matters took most readers a second
-read.
+doubt is weighed, and three of them mark each run and are counted.
+
+The judges' words set how strict a mark is, more than any draw does.
+A harder wording of the doubt rule, tried once, failed a page he
+loved in three whole reads of four. Under the words below and the
+count, that page passed three of four, its first screen handed back
+by all twelve of its readers; a page that had passed once before
+them passed two of four, failing where a sentence on a main part of
+its Matters took half its readers a second read; a build known to
+fail failed; and all fourteen kept runs fail, the two one judge had
+passed among them. That is two sites, one loved page and a count
+tried on kept answers, and no calibration. The words are fixed for
+that reason: nobody changes them for a page in hand.
 
 ## What It Reads
 
@@ -291,14 +295,17 @@ line of that name:
 - miss: the point is absent or wrong, or the reader wrote that the page
   doesn't say it, that it would take work, or that they were lost.
 What a reader writes under SURE is weighed by what the doubt is about.
-A reader guessing at a main part of the message's line, or lost on
-it, holds that part as a guess however lightly they put it: "mostly
-sure" and "guessing a little" are guessing. A doubt about what a
-main part refers to is a doubt about that part: a reader who can't
-tell which file an ask means can't do what it asks. A reader sure of
-every main part, whose only doubt reaches past the message's line
-(how strong the evidence is, how much it would cost them, a detail
-the line doesn't give), is sure: list the doubt as extra.
+A reader guessing at a main part of the message's line holds that
+part as a guess however lightly they put it: "mostly sure" and
+"guessing a little" are guessing. A reader lost on a main part has
+missed it, and one who writes guessing or lost and doesn't say what
+about is taken at that word for the whole line. A doubt about what a
+main part refers to, or one that would stop the reader doing what
+Asks asks, is a doubt about that part: a reader who can't tell which
+file an ask means can't do what it asks. A reader sure of every main
+part, whose only doubt reaches past the message's line (how strong
+the evidence is, a cost the line doesn't name, a detail the line
+doesn't give), is sure: name the doubt under ASIDE.
 A reader who hands the page's phrases back without showing what they
 mean has not understood: that is part or miss. A reader who took the
 point and doubts it, isn't persuaded or wants to know more has
@@ -331,18 +338,28 @@ WHOLE PAGE: says <same|part|miss>, matters <...>, asks <...>
 VERDICT: <PASS|FAIL>, then on a re-read where any line is stands
 WHY: a line for each mark that isn't same: the main part of the message
 that reader didn't come away with.
+ASIDE: each doubt a reader wrote under SURE that you held to reach
+past the message's line, and whose it was.
 EXTRA: what a reader took as the page's point that the message lacks.
 ```
 
 No one judge's VERDICT is the run's. Set the three answers side by
-side and count: a mark is same where at least two judges wrote same,
-and the message holds and the line leaks nothing where at least two
-say so. The run passes only where the message holds, the line leaks
-nothing and every mark is same by that count; where a reader's line
-is stands, that is a pass on a re-read. The count is arithmetic and
-the builder's to do; a mark the count leaves short of same isn't
-argued up. Where a judge ends without an answer in that shape, a new
-judge takes its place and the others' answers stand.
+side, a line a mark with the three judges' words in order and what
+they count to, as `FIRST SCREEN 2 asks: same, same, part -> same`,
+and keep those lines in the record. The message holds and the line
+leaks nothing only where all three judges say so: a break or a leak
+one judge names is there to be seen, and a judge who stopped at one
+has answered whole. A mark is same where at least two judges wrote
+same. A reader not read again has no marks to count. The run passes
+where the message holds, the line leaks nothing, every mark of each
+reader read is same by that count and at least two judges' own
+verdicts were PASS; on a re-read that is `PASS on a re-read`. Two of
+three steadies a mark both ways: one most judges would give passes
+more surely, and one most would refuse fails more surely. The count
+is arithmetic and the builder's to do, and a mark it leaves short of
+same isn't argued up. A judge is replaced only where its answer lacks
+a line the shape asks for, once, and the answer replaced is kept in
+the record with what it lacked.
 
 The four-page run of 15 December used these words as they then stood.
 Changed since: the judge then read the message from a file and wasn't
@@ -474,8 +491,10 @@ is kept (What Passes): after the passing run's lists were answered,
 and after the re-read where one was owed. The passing run's own stamp
 isn't one while a line of its lists waits, and a pass by one
 first-screen reader, from before this file asked three, is none. A
-verdict one judge gave, from before it asked three, stands as given,
-pass or fail.
+fail one judge gave, from before it asked three, stands. A pass one
+judge gave stands until the page is next changed or a re-read is
+owed: then that run's kept answers go to two more judges first, and
+the count of the three is the pass or its loss.
 Without that it isn't shown: not to him, not as a draft, not "to see if it's the
 right direction". Say it's unfinished, and what the readers took
 instead.
