@@ -34,6 +34,8 @@ const TYPED = {
 /** What was asked and answered where a session was started, and its id. */
 const STARTS: readonly (readonly [string, string, object, object])[] = [
 	["a session the host opened", "spawn", OPENED, { id: SESSION }],
+	// The word the tool says since it took the mycelium's.
+	["a session inoculated onto a hypha", "inoculate", OPENED, { id: SESSION }],
 	[
 		"a session the host is still opening",
 		"spawn",
@@ -78,6 +80,7 @@ const STARTS: readonly (readonly [string, string, object, object])[] = [
 /** What was asked and answered where nothing was started, and why. */
 const NO_START: readonly (readonly [string, unknown, unknown])[] = [
 	["another of the tool's actions", { action: "show" }, OPENED],
+	["a hypha germinated", { action: "germinate" }, OPENED],
 	["a dry run", { action: "spawn", dryRun: true }, OPENED],
 	["a refusal", { action: "spawn" }, { ...OPENED, ok: false }],
 	[

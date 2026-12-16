@@ -4,7 +4,8 @@
  * reader that knows nothing else of the spawn: a session that counts
  * the cells it started reads each answer as it passes.
  *
- * A spawn answers in many shapes, since a session is started by a
+ * A spawn, which the tool now says as inoculating a session onto a
+ * hypha, answers in many shapes, since a session is started by a
  * host, by another machine's node, by the desktop's launcher or in a
  * terminal, and the same action also reaches a session that already
  * runs, adopts one, opens one again on its own log, or only prints or
@@ -14,6 +15,7 @@
  * terminal is known only where its first words wait under a key.
  */
 
+import { keptAction } from "../../../core/quest/said.ts";
 import { isRecord } from "../../record.ts";
 
 /** How an answer says a session was reached where it already runs. */
@@ -57,8 +59,10 @@ export function spawnStarted(
 	details: unknown,
 ): { readonly id: string; readonly machine?: string } | undefined {
 	if (!isRecord(input) || !isRecord(details)) return undefined;
-	const action = input.action;
-	if (typeof action !== "string") return undefined;
+	if (typeof input.action !== "string") return undefined;
+	// Said as `inoculate` since the tool took the mycelium's words, and
+	// as `spawn` or `spawn-tab` before; the answer may hold either.
+	const action = keptAction(input.action);
 	if (action !== "spawn" && !action.startsWith("spawn-")) return undefined;
 	if (input.dryRun === true || details.ok !== true) return undefined;
 	// A dry run of a held start says no way it began, and a session

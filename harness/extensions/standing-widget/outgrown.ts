@@ -45,6 +45,7 @@ import type {
 	ExtensionAPI,
 	ExtensionContext,
 } from "@earendil-works/pi-coding-agent";
+import { isHyphaTool } from "../../lib/core/quest/said.ts";
 import { spawnStarted } from "../../lib/internal/quest/sessions/spawn-started.ts";
 import { isRecord } from "../../lib/internal/record.ts";
 import { sayOutgrownTold } from "../../lib/internal/session/outgrown-told.ts";
@@ -84,9 +85,6 @@ const STANDING_TOOL = "standing";
 
 /** The tool that starts a cell. */
 const SPROUT_TOOL = "mesh_sprout";
-
-/** The tool whose spawn starts a session on a hypha that is there. */
-const SPAWN_TOOL = "quest";
 
 /** What a roll's record keeps of this under. */
 const CARRY_NAME = "outgrown";
@@ -564,7 +562,9 @@ export function tellOutgrown(pi: ExtensionAPI, places: ReadingPlaces): void {
 			keepStart(ctx, startedIn(event.details), Date.now());
 			return undefined;
 		}
-		if (event.toolName === SPAWN_TOOL) {
+		// A session is inoculated onto a hypha by the hypha tool, under
+		// its name or the one it had.
+		if (isHyphaTool(event.toolName)) {
 			keepStart(ctx, spawnedIn(event.input, event.details), Date.now());
 			return undefined;
 		}

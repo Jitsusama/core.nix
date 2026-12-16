@@ -278,10 +278,13 @@ export function loaded(start: unknown[] = [], id = SESSION) {
 				details,
 				isError,
 			}),
-		/** A `quest` call asking `input` is answered with `details`. */
-		spawns: (input: object, details: unknown) =>
+		/**
+		 * A call of the hypha tool asking `input` is answered with
+		 * `details`, under the name `tool` it was called by.
+		 */
+		spawns: (input: object, details: unknown, tool = "hypha") =>
 			session.fire("tool_result", {
-				toolName: "quest",
+				toolName: tool,
 				input,
 				content: [{ type: "text", text: "Opened." }],
 				details,
