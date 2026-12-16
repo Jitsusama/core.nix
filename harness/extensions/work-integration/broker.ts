@@ -38,6 +38,7 @@ import {
 	type FetchRules,
 	fetchingBy,
 } from "../../lib/core/work/fetch-rules.ts";
+import { resolvedPath } from "../../lib/core/work/in-use.ts";
 import { createTreeMemory } from "../../lib/core/work/memory.ts";
 import {
 	type Objection,
@@ -69,6 +70,7 @@ import { UNATTENDED_LIMIT_MS } from "../../lib/internal/sandbox/unattended-exec.
 import { cutTreeDir, treeRecordDir } from "../../lib/internal/work-records.ts";
 import { createFleetLedger } from "../../lib/subagent/fleet.ts";
 import { logSweep } from "./sweep.ts";
+import { useSigns } from "./use-signs.ts";
 
 /** Where trees this package cuts are put. */
 export function treeDir(): string {
@@ -95,6 +97,10 @@ export function registerBuiltinTreeProviders(_pi: ExtensionAPI): void {
 			execFor: treeExec,
 			stateDir,
 			confined: roomConfinement(stateDir),
+			// A machine that can't say who stands where keeps the folders.
+			standsIn: async (folders) =>
+				((await useSigns().busyAmong?.(folders.map(resolvedPath)))?.size ?? 1) >
+				0,
 		}),
 	);
 }

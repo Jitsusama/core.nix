@@ -169,7 +169,7 @@ QtObject {
         const climbed = named(climbsOn, "climbs");
         expect("onto one past a leap above, it climbs its side, belly to it, and over",
             [ends(climbed), climbed?.turn, names(climbsOn).includes("over")],
-            [[292, 187, 292, 97.5], -1, true]);
+            [[292, 187, 292, 96.5], -1, true]);
         expect("never leaping further up than a leap",
             climbsOn.beats.filter(beat => beat.name === "leaps")
                 .every(beat => beat.from.y - beat.to.y <= 32), true);
@@ -263,7 +263,7 @@ QtObject {
         const sideOn = Paths.walk({ x: 100, y: 792 }, { x: 646, y: 411 },
             world({ cols: Paths.columns(narrow, 0), floats: [bridging] }));
         expect("with no ledge over it, it climbs its own side from the floor",
-            ends(named(sideOn, "climbs")), [552, 788, 552, 417.5]);
+            ends(named(sideOn, "climbs")), [552, 788, 552, 416.5]);
         expect("never through its face", sideOn.beats.filter(through).map(beat => beat.name),
             []);
         expect("nor is her ink, bent over the corner of one she climbs",

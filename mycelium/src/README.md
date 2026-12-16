@@ -52,6 +52,8 @@ reader finds the file before reading any.
 - `placements.rs`, `hindsight.rs`, `hindsight/`, `replay.rs`: the log
   of placements, and how well they chose.
 - `balance/`: how evenly the machines carry the work.
+- `kept.rs`: what a follower keeps of each reading, a line of its
+  day and the latest whole, as `balance` and `vita` both do.
 - `places.rs`: where work can begin on a machine, by name.
 - `sprout.rs`, `sprout/`: one act that starts a cell on a piece of work.
 - `run.rs`, `run/`: a command run on a machine for someone waiting
@@ -109,6 +111,9 @@ reader finds the file before reading any.
   session may hear and say to.
 - `unanswered.rs`: each question and hold still waiting.
 - `swarm/`, `health.rs`: the teams and the links, read in a terminal.
+- `vita.rs`, `vita/`: the swarm's health as one count of the node's
+  records, that count drawn for a person, each minute's kept for a
+  node to serve, and a day of those counted in turn.
 
 ## Sensing
 

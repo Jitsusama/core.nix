@@ -29,7 +29,7 @@ import type {
 	RepoProbe,
 	ReviewProvider,
 } from "./provider.ts";
-import { getReviewProvider } from "./register.ts";
+import { getReviewProvider, listReviewProviders } from "./register.ts";
 import type { ResolvedVia } from "./resolve.ts";
 import { resolveReference } from "./resolve.ts";
 import type { Stack } from "./stack.ts";
@@ -109,6 +109,17 @@ export interface ReviewEngine {
 	 * review reaches a mirror instead of the system of record.
 	 */
 	bound(change: ChangeRef): Promise<BoundTarget>;
+	/**
+	 * Bind the change a node's receptors name `unit`, by the first
+	 * provider that reads the name and names its change back the same;
+	 * nothing where none does.
+	 *
+	 * For a watch a move carried to another machine, which is written
+	 * down as that name alone. Nothing is asked of a host and no
+	 * checkout is read, so a name from a log binds only to what its own
+	 * shape says.
+	 */
+	ofUnit(unit: string): Promise<BoundTarget | undefined>;
 	/** Review refs in a checkout, hosted or not. */
 	fromLocal(repoRoot: string, spec: LocalSpec): Promise<BoundTarget>;
 	/**
@@ -405,6 +416,23 @@ export function createReviewEngine(deps: ReviewEngineDeps): ReviewEngine {
 				change.repo,
 				"config-repo",
 			);
+		},
+
+		async ofUnit(unit) {
+			for (const provider of listReviewProviders()) {
+				const change = provider.changes?.ofUnit?.(unit);
+				if (change === undefined) continue;
+				// Said back the same, or the name was read loosely: a watch
+				// would then ask for word of one change and read another.
+				if (provider.changes?.unit?.(change) !== unit) continue;
+				return bind(
+					{ kind: "change", change },
+					provider,
+					change.repo,
+					"config-repo",
+				);
+			}
+			return undefined;
 		},
 
 		async serving(cwd) {

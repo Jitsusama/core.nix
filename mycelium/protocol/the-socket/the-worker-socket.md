@@ -478,6 +478,29 @@ opening a connection is refused. A node from before this, which may
 tidy none of them, answers `{"Err": "not an ask of the worker
 socket: ..."}`, which this one never answers to `{"Tidies": {}}`,
 so on those words a harness sweeps them all.
+`{"Unlike": {"kind": <name>}}` says a refusal the session's own
+harness made because its machine is a worker's, on the connection
+that holds its presence, so the node counts it beside those it makes
+itself (a machine's `unlike`, in the socket's own page). It carries
+the kind's name and nothing else: a key beside it is no ask of the
+worker socket, so no word a session wrote rides a count, and what
+the count says the kind is about and who was last refused are the
+node's own words, the second the address the connection is present
+under. Only a kind this build lists as a harness's is taken,
+`harness:spawn`, `harness:git`, `harness:carry-git` and
+`harness:reload`; any other name is refused, naming those, since
+every other kind is counted where the node refuses it. Answered
+`{"Ok": {"Counted": {"kind": <name>}}}`. One hold has a kind
+counted twice a UTC day at the most, one under the bar a count
+rides with, so a harness that says one over and over raises no
+kind past its bar by itself: the next is dropped and answered
+`{"Ok": {"Uncounted": {"kind": <name>, "most": 2}}}`. A node that
+starts again counts each hold from nothing. One opening a
+connection is refused. A node from before this answers
+`{"Err": "not an ask of the worker socket: ..."}`, which this one
+never answers to `{"Unlike": {"kind": <name>}}` alone, so on those
+words a harness takes its refusal as not counted and says no more
+to that node.
 `{"AgainOwn": {"command": [<program>, <argument>...], "at_once"?:
 <bool>}}` names the command the hold its asker runs in, found as
 `EndOwn` finds it, starts with next, as its
@@ -2598,7 +2621,8 @@ lend. A lend on a connection holding a presence is refused.
 
 A connection may open with `{"Run": {"on", "command"}}`, a command run
 on a worker machine beside this one, on the machine that made this
-one, or through that machine on another it reaches. `mycelium run`
+one, or through that machine on another it reaches; or with an act
+named in the command's place, below. `mycelium run`
 asks it where no
 socket is named with `--socket`, the node's own isn't there,
 `MYCELIUM_WORKER_SOCKET` is told for the realm asked, and the run
@@ -2698,6 +2722,45 @@ none, the worker machine ran none, or the node hung up once it said the
 run began; of a node from before it took a run there, it says who to
 tell. Where the worker socket can't be reached, or hangs up with no
 answer, it fails as it does where no node's socket answers.
+
+The same ask may name an act in its command's place, `{"Run": {"on",
+"act"}}`: a fixed command the machine `on` declares under that name
+([The Socket](../the-socket.md#the-socket), `"Act"`). `mycelium act
+NAME --on MACHINE` asks it where no socket is named with `--socket`,
+the node's own isn't there and `MYCELIUM_WORKER_SOCKET` is told for
+the realm asked. It is asked by the same session, proved the same
+way, of the same machines by the same three roads, and refused in the
+same lines as a run; one that names a command too is refused as ``an
+act runs the words its machine declares and no others: this ask
+names a command too, so nothing is run; ask the act by its name
+alone, as `mycelium act NAME --on MACHINE` ``, and one whose name is
+none an act goes by as ``an act's name is one to 64 small letters,
+digits and dashes: ask one its machine declares, as `mycelium act
+NAME --on MACHINE` ``. What crosses is the act's name, its machine
+and the address this node proved of the session that asks, as a
+strictly fenced agent's where it is asked of or through the machine
+that made this one: no command, quest or folder, since no word of an
+asker's reaches what an act runs. So a worker's session asks an act
+on the declaring machine's word alone: nothing here or on the way
+weighs which acts it may ask, and the machine named runs what it
+declares or refuses in its own words, which name the acts it does
+declare. Asked of the machine that made this one, that machine runs
+it as it declares it. Asked through that machine, of one no link
+here reaches, that machine hands it on over its own link and counts
+it among the four and eight it takes for its workers ([A
+Link](../a-link.md#a-link)): this is the same counted road a run
+takes through the machine that made this one, taken only where this
+node can name the machine no other way, and no more. Asked of a
+worker machine beside this one, that machine's end refuses it today,
+since it lets a sibling's run by its quest and an act carries none.
+The record of runs keeps an act by its name, `"act"`, with
+`"asker"`, that session's address, in its command's place, and
+`"through"` where it went through the machine that made this one;
+the log line says `ADDRESS in HOLD asks the act NAME on MACHINE`,
+then as a run's. `mycelium act` asked so prints what the act writes
+and ends with its code, or 255, saying why; of a node from before it
+took an act there, which answers that it reads no such field, it
+says who to tell.
 
 A connection may open with `{"CarryOwn": {"quest", "to", "why"}}`, a
 carry a worker machine's session asks of itself ([A Session Carrying

@@ -93,6 +93,14 @@ in
       "--follow"
     ]
   ))
+  # The vita unit, which counts the realm's health each minute.
+  (holds ./home.nix [ "\"vita\"\n    \"--follow\"" ] "vita" (
+    realm
+    ++ [
+      "vita"
+      "--follow"
+    ]
+  ))
   # The program that empties a machine: the two lists it reads, in the
   # part that judges and the part that reads a carry back, the quest it
   # gives the landing machine and, in the part that asks, the carry.
