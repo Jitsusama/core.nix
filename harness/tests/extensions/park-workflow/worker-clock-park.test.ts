@@ -1,6 +1,6 @@
 /**
  * The idle clock parking a session on a worker machine, through its
- * node, where the machine's switch turns it on: half an hour idle, two
+ * node, unless the machine's switch says off: half an hour idle, two
  * minutes where the switch names it, and only where its node is a
  * build that wakes a parked session for a message, its wake would come
  * back as itself and no window is joined to it. On 16 December a
@@ -35,6 +35,8 @@ import { WINDOW_JOINED } from "../../../lib/mesh/own-joined.ts";
 import { quietFor, until } from "../../support/until.ts";
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
+/** Another session of the machine, which its switch may name. */
+const OTHER = "01a1af3c-26bc-7b80-990f-37848859ff68";
 /**
  * A worker machine whose launcher keeps a conversation across a start
  * and begins one made again where the conversation was made.
@@ -139,12 +141,28 @@ const clocked = (
 
 describe("a worker machine's session, idle", () => {
 	it.each([
-		{ switched: "says on", line: "on", afterMs: PARK_AFTER_MS },
-		{ switched: "names it", line: SESSION, afterMs: NAMED_PARK_AFTER_MS },
+		{ switched: "says on", line: "on\n", afterMs: PARK_AFTER_MS },
+		{ switched: "isn't written", line: undefined, afterMs: PARK_AFTER_MS },
+		{
+			switched: "names another alone",
+			line: `${OTHER}\n`,
+			afterMs: PARK_AFTER_MS,
+		},
+		{
+			switched: "names it",
+			line: `${SESSION}\n`,
+			afterMs: NAMED_PARK_AFTER_MS,
+		},
+		{
+			switched: "says off and names it",
+			line: `off\n${SESSION}\n`,
+			afterMs: NAMED_PARK_AFTER_MS,
+		},
 	])(
 		"is parked by the clock where its switch $switched, once idle that rule's wait",
 		async ({ line, afterMs }) => {
-			writeFileSync(parkSwitch(folder), `${line}\n`);
+			if (line === undefined) rmSync(parkSwitch(folder));
+			else writeFileSync(parkSwitch(folder), line);
 			const { clock, watched } = clocked();
 
 			clock.at += afterMs - 1;
@@ -172,12 +190,21 @@ describe("a worker machine's session, idle", () => {
 	});
 
 	it.each([
-		{ how: "no switch is written", env: WORKER, line: undefined },
 		{ how: "its switch says off alone", env: WORKER, line: "off\n" },
+		{
+			how: "its switch says off and names another",
+			env: WORKER,
+			line: `off\n${OTHER}\n`,
+		},
 		{
 			how: "PI_PARK says off",
 			env: { ...WORKER, PI_PARK: "off" },
 			line: "on\n",
+		},
+		{
+			how: "PI_PARK says off and no switch is written",
+			env: { ...WORKER, PI_PARK: "off" },
+			line: undefined,
 		},
 	])("is never parked by the clock where $how", ({ env, line }) => {
 		if (line === undefined) rmSync(parkSwitch(folder));
