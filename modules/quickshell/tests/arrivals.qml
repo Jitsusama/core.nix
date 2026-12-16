@@ -8,8 +8,9 @@
 // shell never said, taken back first and no other mark's, while the camera
 // isn't said again; and the meeting going takes back whichever of its
 // notices is up, by its mark. What the meeting says of how it stands,
-// that he's in it with others and that it has begun, rides on its notice
-// as hints, and the camera, which says nothing, carries none. Then the
+// that it has begun and that he's not in it with others, rides on its
+// notice as hints, a yes and a no, and the camera, which says nothing,
+// carries none; each notice's words come after `--`. Then the
 // tokens running out are said, and as their minutes count down their
 // card is said again in place, by the id the server gave it, with no
 // card taken back; what they say of how they stand changing says it
@@ -107,7 +108,7 @@ ShellRoot {
         property string hint: "Standup in 10 min"
         property string context: ""
         property var actions: []
-        property var says: ({ "x-meeting-others": true, "x-meeting-begun": false })
+        property var says: ({ "x-meeting-others": false, "x-meeting-begun": false })
     }
 
     QtObject {
@@ -200,7 +201,7 @@ ShellRoot {
                 };
                 root.waiting = "the meeting said again";
                 meeting.hint = "Standup now";
-                meeting.says = { "x-meeting-others": true, "x-meeting-begun": true };
+                meeting.says = { "x-meeting-others": false, "x-meeting-begun": true };
                 meeting.telling = "start";
             } else if (root.waiting === "the meeting said again" && lines.length === 2) {
                 expect("the meeting is said anew", lines[1].includes("--app-name=Calendar")
@@ -208,7 +209,7 @@ ShellRoot {
                     && lines[1].includes("x-arrival:meeting"), lines[1]);
                 expect("saying how it stands by now, a yes or a no to each hint",
                     lines[1].includes("--hint=boolean:x-meeting-begun:true "
-                        + "--hint=boolean:x-meeting-others:true"), lines[1]);
+                        + "--hint=boolean:x-meeting-others:false -- Standup now"), lines[1]);
                 expect("its earlier notice was taken back, read, and no other",
                     JSON.stringify(root.dismissed) === "[7]"
                     && JSON.stringify(Notices.marked) === "[7]",

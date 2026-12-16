@@ -202,7 +202,9 @@ Scope {
     // marked as its mark's when it's to be taken back; or, given what its
     // notice said last, says it again in place of that one, whose
     // notify-send then gives way to this one's, raised again once the
-    // server has it when it's `raising`.
+    // server has it when it's `raising`. Its words come after `--`, so
+    // a meeting named with a dash first is read as its name, never as
+    // an option of notify-send's, which could say a hint over its own.
     function say(fact, was, raising) {
         const piece = fact.piece;
         const mark = fact.entry.mark;
@@ -217,7 +219,7 @@ Scope {
                 .concat(piece.withdraws ? [`--hint=string:x-arrival:${mark}`] : [])
                 .concat(root.hinted(piece))
                 .concat(actions.map((action, index) => `--action=${index}=${root.offered(action)}`))
-                .concat([root.summary(piece)],
+                .concat(["--", root.summary(piece)],
                     root.message(piece) === "" ? [] : [root.message(piece)])
         });
         told[mark] = {
