@@ -35,6 +35,9 @@ export type MovedOut =
 	| { moved: string[] }
 	| { moved: string[]; stuck: string; why: string };
 
+/** How many files are moved before the thread is given up once. */
+const MOVES_A_TURN = 256;
+
 /** Whether a folder of its own, no link to one, stands at `path`. */
 export function isOwnFolder(path: string): boolean {
 	try {
@@ -90,13 +93,15 @@ function placeIn(out: string, path: string): string {
  * folder of the tree's own name in the kept-out folder, a copy of the
  * tree's `.git-was` made there first. It stops at the first that won't
  * go and says which and why; nothing that stood under `out` before is
- * replaced.
+ * replaced. The thread is given up every few hundred files: a tree
+ * whose checkout was slow moves out most of what it holds, and a
+ * host's own sweep runs on the thread its sessions share.
  */
-export function moveOut(
+export async function moveOut(
 	tree: string,
 	paths: readonly string[],
 	out: string,
-): MovedOut {
+): Promise<MovedOut> {
 	const moved: string[] = [];
 	let at = GIT_WAS;
 	try {
@@ -127,6 +132,9 @@ export function moveOut(
 			}
 			renameSync(from, to);
 			moved.push(path);
+			if (moved.length % MOVES_A_TURN === 0) {
+				await new Promise((next) => setImmediate(next));
+			}
 		}
 	} catch (error) {
 		return { moved, stuck: oneLine(at), why: messageOf(error) };

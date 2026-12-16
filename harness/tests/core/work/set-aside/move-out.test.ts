@@ -52,7 +52,7 @@ function there(path: string): "there" | "gone" {
 it("moves a file out under its own path, beside a copy of the tree's `.git-was`", async () => {
 	const { tree, out } = await setAside();
 
-	const went = moveOut(tree, ["notes/late.md"], out);
+	const went = await moveOut(tree, ["notes/late.md"], out);
 
 	expect(went).toEqual({ moved: ["notes/late.md"] });
 	expect(readFileSync(join(out, "notes/late.md"), "utf8")).toBe(
@@ -73,7 +73,7 @@ it("moves nothing through a link put on the way to a file after it was read", as
 	renameSync(join(tree, "notes"), join(tree, "notes-was"));
 	symlinkSync(elsewhere, join(tree, "notes"));
 
-	const went = moveOut(tree, ["notes/late.md"], out);
+	const went = await moveOut(tree, ["notes/late.md"], out);
 
 	expect(went).toEqual({
 		moved: [],
@@ -88,7 +88,7 @@ it("moves no file whose path climbs out of the tree", async () => {
 	const { at, tree, out } = await setAside();
 	writeFileSync(join(at.stranded, "beside.md"), "another tree's\n");
 
-	const went = moveOut(tree, ["../beside.md"], out);
+	const went = await moveOut(tree, ["../beside.md"], out);
 
 	expect(went).toMatchObject({ moved: [], stuck: "../beside.md" });
 	expect(there(join(at.stranded, "beside.md"))).toBe("there");
@@ -100,7 +100,7 @@ it("stops at the first file that won't go, saying which went before it", async (
 	mkdirSync(join(out, "notes"), { recursive: true });
 	writeFileSync(join(out, "notes/late.md"), "kept by an earlier run\n");
 
-	const went = moveOut(tree, ["first.md", "notes/late.md"], out);
+	const went = await moveOut(tree, ["first.md", "notes/late.md"], out);
 
 	expect(went).toEqual({
 		moved: ["first.md"],

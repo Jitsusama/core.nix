@@ -8,7 +8,8 @@
  * (`lib/core/work/set-aside/`); here they are given this machine's
  * folders and signs. Every run that had its turn counts, each folder
  * to a bound, and its own line says the count. One that paces its
- * removals and stood down for nothing then takes, last of all: after
+ * removals (the sweeper outside every host, and a host's own where
+ * none starts) and stood down for nothing then takes, last of all: after
  * its line is written, its holders are told and its keeps are filed,
  * pausing before each tree as it does between its other removals, and
  * saying what it took in a line of its own. A take reads and hashes a

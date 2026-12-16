@@ -522,10 +522,10 @@ Every sweep that has its turn counts the trees set aside, in its
 own line, under `setAside`: how many `folders`, their `files` and
 their `mb`, each tree counted to 20,000 entries and marked `more`
 past them, and the `days` one stands. A sweep that paces its
-removals, which is the one that runs outside every host, also
-takes one back once nothing has been written in it for those days
-and nothing works in it, by a read that runs no git
-(`lib/core/work/set-aside/`). It takes last of all, after its line
+removals, which is the one that runs outside every host and, where
+none starts, a host's own, also takes one back once nothing has
+been written in it for those days and nothing works in it, by a
+read that runs no git (`lib/core/work/set-aside/`). It takes last of all, after its line
 is written and its holders are told, and says what it took in a
 line of its own after that one, written only where a tree stands,
 so a long take holds no sweep's line back. A cut

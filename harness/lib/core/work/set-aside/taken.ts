@@ -283,7 +283,7 @@ async function takeOne(
 			? ""
 			: `; the ${these} that ${one ? "wasn't" : "weren't"} its checkout's ${one ? "is" : "are"} at ${out}`;
 	if (sorted.out.length > 0) {
-		const went = moveOut(path, sorted.out, out);
+		const went = await moveOut(path, sorted.out, out);
 		if ("stuck" in went) {
 			return {
 				kept: `${went.moved.length} of ${these} that aren't its checkout's went to ${out}, but ${went.stuck} couldn't (${went.why}), so the rest stays`,

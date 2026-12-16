@@ -175,7 +175,7 @@ it("counts the trees set aside in its line, and says which wait in a line after 
 	);
 });
 
-it("counts alone inside a host, however long a tree has stood", async () => {
+it("counts alone in a run that paces no removals, however long a tree has stood", async () => {
 	const stands = setAside("snapshot-a-0a1b2c3d");
 	pastTheDays();
 
