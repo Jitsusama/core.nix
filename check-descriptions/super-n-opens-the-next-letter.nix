@@ -1,7 +1,9 @@
 ''
   Super+N's pile opens what waits on Joel's answer first, the oldest leading, then what only he
   can do, then what is only to read, whatever it came from; holds still while the launcher is
-  open, a newcomer joining at its end; opens the next once a letter is done with and steps to
+  open, a newcomer joining at its end; opens the next once a letter is done with, an ask
+  being done with once the node has put his answer to it though its session asks still and
+  back where the session took nothing of that, and steps to
   the one beside without wrapping; opens as a letter only what a session asks, a thing to do, a
   meeting and the machine's own; takes Return on what a letter is to its way in, never to an
   answer or an act that changes things; and says over its rows what led to an ask, what it
@@ -13,7 +15,8 @@
   session would choose and then the options it lists, each on a line of its own, under what
   led to it where it serves no answers; agrees to that choice, where such an ask takes his
   own words, in words that say it as its session wrote it, ended once, and for no other
-  want, the choice then said on the row that agrees to it and not over the options too; and lays a letter's card as tall as it opened where that holds its words and rows,
+  want, the choice then said on the row that agrees to it and not over the options too; and
+  lays a letter's card as tall as it opened where that holds its words and rows,
   taller by what is missing up to its screen's room where it doesn't, then with an ask's
   other acts below the fold at whole rows, and only then with its words cut, never under
   three lines

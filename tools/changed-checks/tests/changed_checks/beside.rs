@@ -295,7 +295,7 @@ fn many(checks: usize, moved: &str) -> String {
 /// time a busy host is allowed for ten seconds' work, when it is killed:
 /// a run of two evaluations ends within a second, and one that hangs
 /// never ends.
-fn ended(mut started: Child) -> Option<Output> {
+pub(super) fn ended(mut started: Child) -> Option<Output> {
     let timed = test_pace::Timed::start();
     loop {
         let ended = started.try_wait().expect("the run says whether it ended");
