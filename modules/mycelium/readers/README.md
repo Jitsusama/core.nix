@@ -21,6 +21,12 @@ cell asks the source itself. The reader each runs is sense-reader, in
 |               | cells, one program a repository's word                     |
 | `refs-git.sh` | the program refs reads a repository by: one ls-remote a    |
 |               | round, waiting longer after each failure                   |
+| `typed.nix`   | the typed reader: that the person typed a line to a        |
+|               | session of this machine, for the home realm's cells, under |
+|               | the word the machine gives itself                          |
+| `typed-lines.sh` | the program typed reads the harness's record of the     |
+|               | person's lines by: on from where it last read, one line a  |
+|               | session a round, and never a word of one                   |
 
 The calendar's reader and the mail's are made of the same rounds beside
 what they read, in `../../google/senses.nix`, and Slack's is its own

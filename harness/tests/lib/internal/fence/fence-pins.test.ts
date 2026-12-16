@@ -12,19 +12,17 @@ import {
 	existsSync,
 	lstatSync,
 	mkdirSync,
-	mkdtempSync,
 	readFileSync,
-	realpathSync,
 	rmSync,
 	symlinkSync,
 	writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fenceArgs } from "../../../../lib/internal/fence/fence.ts";
 import { pinnedAbove } from "../../../../lib/internal/fence/fence-pins.ts";
 import { makeFoldersFirst } from "../../../../lib/internal/sandbox/sandbox.ts";
+import { linkedOver, madeHome, ranFenced } from "./support/fenced-home.ts";
 import { workingBwrap } from "./support/working-bwrap.ts";
 
 const bwrap = workingBwrap();
@@ -57,21 +55,15 @@ describe.skipIf(bwrap === undefined)(
 
 		/** Whether `script` succeeds as a fenced command in `home`. */
 		function fenced(script: string): boolean {
-			const args = fenceArgs({
-				home,
-				runtimeDir: undefined,
-				scratch: { root: scratches, own },
-			});
-			const ran = spawnSync(
-				bwrap ?? "bwrap",
-				["--unshare-user", ...args, "sh", "-c", script],
-				{ encoding: "utf8" },
+			return ranFenced(
+				bwrap,
+				{ home, runtimeDir: undefined, scratch: { root: scratches, own } },
+				script,
 			);
-			return ran.status === 0;
 		}
 
 		beforeAll(() => {
-			home = realpathSync(mkdtempSync(join(tmpdir(), "fence-pins-")));
+			home = madeHome("fence-pins-");
 			hosts = join(home, ".local/state/pi/agentic-harness.pi/hosts");
 			mkdirSync(hosts, { recursive: true });
 			writeFileSync(join(hosts, "1-2.json"), "{}");
@@ -147,7 +139,7 @@ describe.skipIf(bwrap === undefined)(
 			// daemon's followed, and the home's whole state bound read-only.
 			expect(fenced(`rm -r ${agents}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${agents}`),
+				fenced(linkedOver(agents, `${home}/.ssh`)),
 				"a link laid in its place",
 			).toBe(false);
 			expect(lstatSync(agents).isDirectory(), "still a folder").toBe(true);
@@ -172,7 +164,7 @@ describe.skipIf(bwrap === undefined)(
 			// The folder's own name, which nothing but this entry closes.
 			expect(fenced(`rm -r ${portal}`), "the folder removed").toBe(false);
 			expect(
-				fenced(`ln -sfn ${home}/.ssh ${portal}`),
+				fenced(linkedOver(portal, `${home}/.ssh`)),
 				"a link laid in the folder's place",
 			).toBe(false);
 			expect(lstatSync(portal).isDirectory(), "still a folder").toBe(true);
@@ -358,9 +350,7 @@ describe.skipIf(bwrap === undefined)(
 
 		// Its records lie past the link, so they name no fence (session-host).
 		it("leaves a home whose state is a link as writable as it was", () => {
-			const linked = realpathSync(
-				mkdtempSync(join(tmpdir(), "fence-pins-link-")),
-			);
+			const linked = madeHome("fence-pins-link-");
 			try {
 				const place = join(linked, "home");
 				const elsewhere = join(linked, "state");

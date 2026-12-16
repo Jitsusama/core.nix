@@ -369,6 +369,15 @@ fn owner() -> io::Result<Value> {
     }))
 }
 
+/// The presence of cell `n`, one past a realm of `count` that comes
+/// beside its cells: made as theirs are, in their quests and
+/// repositories, with a session and an address of its own.
+pub fn passing(n: usize, count: usize) -> io::Result<Value> {
+    let mut random = Random::seeded(0x6a09_e667_f3bc_c908 ^ u64::try_from(n).unwrap_or(u64::MAX));
+    let now = jiff::Timestamp::now();
+    Ok(cell(n, count, &owner()?, now, &mut random).presence)
+}
+
 /// Cell `n` of `count`, as it stands at `now`.
 fn cell(n: usize, count: usize, owner: &Value, now: jiff::Timestamp, random: &mut Random) -> Cell {
     // Each cell's low bits are its own, so each address is.

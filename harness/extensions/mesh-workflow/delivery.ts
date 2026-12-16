@@ -309,6 +309,12 @@ export interface Delivered {
 	/** Why each message got the attention it did, for the screen. */
 	readonly why?: readonly string[];
 	/**
+	 * The ids of the messages handed over in full though nothing shows
+	 * they bear on what this peer holds (attention.ts), for the measure
+	 * of what the mesh hands over that it need not (lib/mesh/load.ts).
+	 */
+	readonly beside?: readonly string[];
+	/**
 	 * The session this peer said it left its quest's address to, so a
 	 * reload does not say it again (see address.ts).
 	 */

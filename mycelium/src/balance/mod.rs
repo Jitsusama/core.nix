@@ -34,13 +34,13 @@
 //! reading yet.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
-use std::fs;
-use std::io::{self, Write};
+use std::io;
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
 use crate::facts::{Machine, Readiness, Stopped};
+use crate::kept::line as keep;
 use crate::placement;
 use crate::record::{Session, State};
 use crate::room::Limit;
@@ -613,51 +613,14 @@ impl Watch {
 /// node to serve as a kind of its own.
 pub const NOW_FILE: &str = "now.json";
 
-/// Keeps `reading` in `folder` as a line of the day's file, `<day>.jsonl`,
-/// which hindsight reads.
-///
-/// # Errors
-///
-/// When the day's file can't be written.
-fn keep(folder: &Path, reading: &Reading, day: jiff::civil::Date) -> io::Result<()> {
-    let mut line = serde_json::to_vec(reading).map_err(io::Error::other)?;
-    line.push(b'\n');
-    // Appended in one write, so two writers' lines can't interleave.
-    fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(folder.join(format!("{day}.jsonl")))?
-        .write_all(&line)
-}
-
-/// Keeps `reading` whole in `folder`'s [`NOW_FILE`], for a node to serve:
-/// written to a file of this process's own, made new so no link there is
-/// followed, synced, then renamed into place, so a reader never sees half
-/// a reading, even with two followers on one folder or a crash between.
-/// It stays once readings stop, so a reader judges how fresh it is by its
-/// `at`.
+/// Keeps `reading` whole in `folder`'s [`NOW_FILE`], for a node to serve,
+/// as [`crate::kept::latest`] keeps any follower's.
 ///
 /// # Errors
 ///
 /// When it can't be written; nothing is left beside it then.
 fn keep_latest(folder: &Path, reading: &Reading) -> io::Result<()> {
-    let whole = serde_json::to_vec(reading).map_err(io::Error::other)?;
-    let writing = folder.join(format!("{NOW_FILE}.{}.new", std::process::id()));
-    let written = fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&writing)
-        .and_then(|mut file| {
-            file.write_all(&whole)?;
-            file.sync_all()
-        })
-        .and_then(|()| fs::rename(&writing, folder.join(NOW_FILE)));
-    if written.is_err() {
-        // Best effort: what is left is only a staging file, and the error
-        // that made it is the one worth saying.
-        let _ = fs::remove_file(&writing);
-    }
-    written
+    crate::kept::latest(folder, NOW_FILE, reading)
 }
 
 /// Takes `reading` in for a follower: writes into it what `watch` holds
@@ -698,6 +661,7 @@ mod tests {
     use crate::facts::{self, Sources};
     use crate::room::{Pressure, Room, Takes};
     use serde_json::json;
+    use std::fs;
 
     const NOW: &str = "2026-11-15T23:39:00Z";
 
