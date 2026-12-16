@@ -205,7 +205,13 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. While
+its trot, flatter and sooner from its gallop, then its landing. Each of
+the three rises as far as its ink stays in sight and no further
+(`Follows.LEAPS.clear`), its bag never cut off by the screen's edge.
+Known wrong: on his laptop a top window's top is one of its squares
+under the screen's, so there its jump over a gap rises 4 pixels, not
+10, until the three are drawn lower in their square, as her leap's are;
+on his desk's screen it has the room and rises 10. While
 she walks it trails her at her walk's pace (`Trots.hers`): two of its
 pixels a frame on his laptop's screen and three on his desk's, where a
 pixel of its is two thirds of one, its trot's drawings turning by the

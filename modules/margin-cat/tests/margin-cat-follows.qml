@@ -243,6 +243,16 @@ QtObject {
             [way[first - 1].x - down.x, air.length, Math.max(...air.map(body)),
                 Math.min(...air.map(on => on.came)) >= way[first - 1].came],
             [64, 19, 10, true]);
+        // On his laptop a top window's top is one of his squares under the
+        // screen's: each drawing rises as far as its ink stays in sight.
+        const low = Follows.jumps({ slow: 1, now: { puppy: { x: 400 } }, screen: { top: 32 } },
+            Trots.way(400, 46, Object.assign(Rounds.gaited(false),
+                { starts: true, stops: true, slowdown: 1 })), [{ from: 292, to: 324 }], false)
+            .filter(on => on.y > 0);
+        expect("with no room over his square he rises his ink's four clear rows, never cut off",
+            [low.length, Math.max(...low.map(body)),
+                low.filter(on => /Tucked/.test(on.pose)).map(on => on.y)],
+            [19, 4, [7, 7, 7]]);
         // She has sat by the time he's packed, and he gallops over the gap.
         const fast = went(ran(packed(1, false), 0, 0));
         const flat = fast.filter(on => on.y > 0);
