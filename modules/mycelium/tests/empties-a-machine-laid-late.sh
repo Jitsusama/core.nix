@@ -7,8 +7,14 @@
 # the scratch is laid and when it was laid late; a row is ended once,
 # a dry run ends none and says which it would, a file that is full
 # takes no row more, and a whole scratch whose late laying left a
-# path that may be needed stays kept. What it keeps as a carry is
-# read back is held in empties-a-machine-keeps.sh.
+# path that may be needed stays kept. A row stands, and nothing is
+# said of it, on any other word: no time of a late laying or one
+# that reads as none, a scratch not laid, a laying older than the
+# row or yet to come, an arrival later than the row or not whole, no
+# file, a session the list doesn't hold or holds twice, another
+# session's archive, a file an arrival names, a quest that is no
+# plain name, and a row a later row ended. What it keeps as a carry
+# is read back is held in empties-a-machine-keeps.sh.
 #
 # Usage: tests/empties-a-machine-laid-late.sh EMPTIES [NODE [KIT]]
 #
@@ -164,5 +170,143 @@ ends 0 "$case"
 holds 4096 "$case"
 closes "ends no row: $kept holds 4096 rows, 4096 at the most: cut from it the rows that ended" \
 	"$case"
+
+# A row left as it was: the run ends 0, the file holds what it held,
+# and nothing is said of a row.
+stands() {
+	ends 0 "$1"
+	cmp -s "$kept" "$WORK/kept.before" || fail "$1: the file of what stayed was changed"
+	never_says "the row of" "$1"
+}
+
+# Runs with the file as it is, kept aside to hold it to.
+asked_again() {
+	cp "$kept" "$WORK/kept.before"
+	run --all
+}
+
+# The row of skiff's whole scratch stands, its arrival says SCRATCH
+# with a filter laid over the rest, and a run is asked.
+left() {
+	stood
+	row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
+	arrives "$1" "${2:-.}"
+	asked_again
+}
+
+# A scratch said laid with no word of when it was laid late is the
+# arrival's own first word, which the row was kept in spite of.
+case="a scratch said laid with no time of a late laying"
+left "$whole" 'del(.scratchLate)'
+stands "$case"
+
+# A late laying is a time in UTC, to the second or finer: any other
+# word of it is none.
+for word in '"soon"' 1765920000 true '"2026-12-16 21:00:00"' '"2026-13-45T25:61:61Z"'; do
+	case="a late laying said as $word"
+	left "$whole" ".scratchLate = $word"
+	stands "$case"
+done
+
+# A time of a late laying beside a scratch that isn't laid ends
+# nothing.
+case="a late laying of a scratch not laid"
+left '{"laid": false, "files": 0, "bytes": 0}'
+stands "$case"
+
+# A laying over a minute older than the row is one the row was kept
+# in spite of, as of a carry before the one the row is of.
+case="a laying older than the row"
+early=$(stamp '7200 seconds ago')
+left "$whole" ".scratchLate = \"$early\""
+stands "$case"
+
+# A laying over a minute yet to come is no laying.
+case="a laying yet to come"
+ahead=$(stamp '3600 seconds')
+left "$whole" ".scratchLate = \"$ahead\""
+stands "$case"
+
+# An arrival over a minute later than the row is a later carry's: it
+# says nothing of what the row's carry left on the machine.
+case="an arrival later than the row"
+after=$(stamp '1800 seconds ago')
+since=$(stamp '600 seconds ago')
+left "$whole" ".at = \"$after\" | .scratchLate = \"$since\""
+stands "$case"
+
+# An arrival that didn't come whole ends nothing, whatever it says
+# of a scratch.
+case="an arrival that isn't whole"
+left "$whole" '.whole = false'
+stands "$case"
+
+# No arrival's file is no word.
+case="no arrival's file"
+stood
+row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
+asked_again
+stands "$case"
+
+# A session the list doesn't hold has no machine to read its
+# arrival from.
+case="a session the list doesn't hold"
+stood
+listing
+row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
+arrives "$whole"
+asked_again
+stands "$case"
+
+# Two sessions of one address and quest are read as neither.
+case="two sessions of one address"
+stood
+one=$(session skiff osprey Q-ONE)
+two=$(session skiff osprey Q-ONE '{"id": "id-other"}')
+listing "$one" "$two"
+row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
+arrives "$whole"
+asked_again
+stands "$case"
+
+# An archive is ended only by the arrival of the session it is of.
+case="another session's archive"
+stood
+row kestrel id-other.scratch.tar "stayed: the archive wasn't there yet"
+arrives "$whole"
+asked_again
+stands "$case"
+
+# The row of a file an arrival named is never ended here: only who
+# lays that file elsewhere, or says it isn't needed, ends it.
+case="a row of a named file"
+stood
+row kestrel big.bin "stayed: it is past 64 MiB"
+arrives "$whole"
+asked_again
+stands "$case"
+
+# A quest that is no plain name is read as no folder: its arrival,
+# laid where such a name would lead, is never read.
+case="a quest that is no plain name"
+fresh
+one=$(session skiff osprey ..)
+listing "$one"
+mkdir -p "$WORK/state" "$WORK/arrivals" "$WORK/outbox.from-osprey"
+printf '%s\tkestrel\tskiff\t..\tall of it\tstayed: not laid\n' "$at" >"$kept"
+jq -nc --arg at "$arrived" --arg late "$late" --argjson scratch "$whole" \
+	'{$at, whole: true, scratchLate: $late, $scratch}' \
+	>"$WORK/outbox.from-osprey/id-skiff.arrival.json"
+asked_again
+stands "$case"
+
+# A row a later row ended is ended no second time.
+case="a row a later row ended"
+stood
+row kestrel "all of it" "stayed: its scratch wasn't laid on osprey"
+row kestrel "all of it" "not needed: said by its holder"
+arrives "$whole"
+asked_again
+stands "$case"
 
 echo "empties-a-machine-laid-late: every case held"
