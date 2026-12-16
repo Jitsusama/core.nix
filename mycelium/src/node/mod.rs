@@ -13378,14 +13378,6 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// Sends a message on the mesh; the store's change brings it back to
-    /// every watch, as any session's message comes. What the node says
-    /// under its own name goes by [`Self::say`] instead.
-    fn send(&self, draft: &Draft) -> Result<Message, String> {
-        let (id, body) = self.drafted(draft)?;
-        self.put(&id, &body)
-    }
-
     /// A draft the node may send, written as a message: its id, and its
     /// file's contents.
     fn drafted(&self, draft: &Draft) -> Result<(String, serde_json::Value), String> {
@@ -14862,7 +14854,7 @@ impl<S: Store> Shared<S> {
             Request::Returns(asked) => self.returns_told(&asked).map(Response::Returns),
             Request::Place(_) | Request::PlaceToStart(_) => Err("answered by `place_asked`".into()),
             Request::Messages { groups, limit } => Ok(self.messages_told(&groups, limit)),
-            Request::Send(draft) => self.send(&draft).map(|sent| Response::Sent(Box::new(sent))),
+            Request::Send(draft) => self.sent(&draft),
             Request::Flows => Ok(self.flows_told()),
             Request::Cross(_) => Err("a crossing is answered by `take`".to_owned()),
             Request::Watch(_) => Err("a watch is answered by `watch`".to_owned()),
