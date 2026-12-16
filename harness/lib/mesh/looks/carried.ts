@@ -18,14 +18,27 @@
  * arrival; that a change merged at all stays its host's to say.
  *
  * A mark is written once and never rewritten, and never beside a
- * change this machine kept already.
+ * change this machine kept already. It is written before the change
+ * it marks, since a change kept with no mark would be read as one
+ * this machine's own tool put up; so a mark may lie beside no change,
+ * where the arrival stopped between the two, and a change proposed
+ * here later at that address is then read as carried. For the same
+ * reason a mark that is there and doesn't read is one of a carry that
+ * never arrived: nothing of its change is said here.
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 import { isRecord } from "../../internal/record.ts";
 
 /** The version of a mark's shape. */
 const CARRIED_VERSION = 1;
+
+/**
+ * When a carry arrived whose mark is there and doesn't say: later
+ * than any merge, so nothing of its change is said here.
+ */
+export const NEVER_ARRIVED = Number.MAX_SAFE_INTEGER;
 
 /** What a mark says of the change it lies beside. */
 export interface Carried {
@@ -48,7 +61,8 @@ const isTime = (value: unknown): value is number =>
  * Mark the change `file` keeps as arrived by a carry at `at`, merged
  * at `merged` where that is a time no later than `at`: true where
  * this call wrote the mark, and false where one stands or it couldn't
- * be written, which leaves the change read as one proposed here.
+ * be written. Its record's folder is made where there is none, since
+ * the mark goes down before the change.
  */
 export function keepCarried(
 	file: string,
@@ -57,6 +71,7 @@ export function keepCarried(
 ): boolean {
 	const when = isTime(merged) && merged <= at ? { merged } : {};
 	try {
+		mkdirSync(dirname(file), { recursive: true });
 		writeFileSync(
 			carriedFile(file),
 			`${JSON.stringify({ v: CARRIED_VERSION, at, ...when })}\n`,
@@ -71,18 +86,28 @@ export function keepCarried(
 
 /**
  * The mark beside the change `file` keeps, or nothing where it has
- * none or its mark doesn't read: a merge time later than its arrival
- * is left out, as one never written would be.
+ * none. One that is there and doesn't read, torn or not a mark's own
+ * words or no file at all, arrived at {@link NEVER_ARRIVED}. A merge
+ * time later than its arrival is left out, as one never written
+ * would be.
  */
 export function carriedOf(file: string): Carried | undefined {
+	let bytes: string;
+	try {
+		bytes = readFileSync(carriedFile(file), "utf8");
+	} catch (error) {
+		// Only a mark that isn't there is none: the change was proposed here.
+		const missing = (error as NodeJS.ErrnoException).code === "ENOENT";
+		return missing ? undefined : { at: NEVER_ARRIVED };
+	}
 	let parsed: unknown;
 	try {
-		parsed = JSON.parse(readFileSync(carriedFile(file), "utf8"));
+		parsed = JSON.parse(bytes);
 	} catch {
-		// No mark, or a torn one: the change reads as one proposed here.
-		return undefined;
+		// Torn, as by a stop between its making and its writing.
+		return { at: NEVER_ARRIVED };
 	}
-	if (!isRecord(parsed) || !isTime(parsed.at)) return undefined;
+	if (!isRecord(parsed) || !isTime(parsed.at)) return { at: NEVER_ARRIVED };
 	const { at, merged } = parsed;
 	return isTime(merged) && merged <= at ? { at, merged } : { at };
 }

@@ -37,7 +37,8 @@
  *   session's never under a name that reads as a quest's;
  * - each change newly kept is marked as carried, with when it arrived
  *   (../../mesh/looks/carried.ts), never one this machine kept
- *   already. The net says nothing of a marked change unless its host
+ *   already, and marked before it is kept, so none is kept that
+ *   couldn't be marked. The net says nothing of a marked change unless its host
  *   says it merged after it arrived, and then by its name alone, never
  *   by the title its host gives: what merged before the move was the
  *   machine it left's to say, and no done file puts words on the
@@ -239,8 +240,8 @@ type Fared =
 	| { readonly unwritten: string };
 
 /**
- * Keeps `url` under `owner` in `dir`, beside what is kept there, and
- * marks it as carried at `now` where it wasn't kept before; answers
+ * Marks `url` as carried at `now` where `owner` in `dir` didn't keep
+ * it before, and then keeps it there beside what is kept; answers
  * how it fared. One kept here already counts as kept, and is left as
  * it is spelled here and unmarked.
  */
@@ -254,18 +255,25 @@ function keepOne(
 	const change = changeSaid(url);
 	const file = change && proposedFileOf(dir, owner, change);
 	if (!change || !file) return "unread";
+	// A change this machine kept already is one its own tool put up, or
+	// one an earlier arrival marked: neither is marked again. Any other
+	// is marked before it is kept, and not kept where it can't be: kept
+	// with no mark it would read as one this machine's own tool put up.
 	const here = changeKeptIn(file) !== undefined;
+	const marked =
+		here || keepCarried(file, now, merged) || carriedOf(file) !== undefined;
+	if (!marked) return { unwritten: UNMARKED };
 	try {
 		keepProposed(dir, owner, [change]);
 	} catch (error) {
 		// The others are still tried; this one is said with what stopped it.
 		return { unwritten: messageOf(error) };
 	}
-	// A change this machine kept already is one its own tool put up, or
-	// one an earlier arrival marked: neither is marked again.
-	if (!here && carriedOf(file) === undefined) keepCarried(file, now, merged);
 	return "kept";
 }
+
+/** Why a change whose mark couldn't be written isn't kept. */
+const UNMARKED = "the mark of its carry couldn't be written";
 
 /** What becomes of a change that isn't kept where its session lands. */
 const STAYS =
