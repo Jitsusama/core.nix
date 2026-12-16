@@ -140,6 +140,14 @@ export interface HereWants {
 	/** A run settled on `text` with them not away, in a session they can read. */
 	settled(ctx: ExtensionContext, text: string, now?: number): void;
 	/**
+	 * The line `text` asks them on, where no question of the session's
+	 * own stands: an ask said for the first time, which is sent back
+	 * once before it is said (settle-first.ts). Nothing while one
+	 * stands, whatever its line, since a run a peer woke says it again
+	 * in other words; an answer listed as unseen is no such question.
+	 */
+	asksAnew(text: string): string | undefined;
+	/**
 	 * A run their absence judges rests blocked, on `text`: what it is
 	 * blocked on is said for them, once while that line stands, as with
 	 * them here. `answers` is whether it answers a line of theirs, as
@@ -417,6 +425,12 @@ export function hereWants(
 			// A look that left in the run, which neither took its question
 			// back nor asked anew: the question asks by itself now.
 			unasked();
+		},
+		asksAnew(text) {
+			const standing = wanting.standing("question");
+			if (standing !== undefined && standing.answered !== true)
+				return undefined;
+			return askIn(text);
 		},
 		restedBlocked(text, answers) {
 			// The reply to their line rests blocked and asks no more: the

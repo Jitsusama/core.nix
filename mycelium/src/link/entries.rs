@@ -264,7 +264,7 @@ impl<S: Store> End<S> {
         match self.dialled {
             Dialled::Placed => true,
             Dialled::Program => self.carrying_back.booked,
-            Dialled::Unpinned | Dialled::Line | Dialled::Named => false,
+            Dialled::Unpinned | Dialled::Line | Dialled::Named | Dialled::Word => false,
         }
     }
 

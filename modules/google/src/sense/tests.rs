@@ -398,6 +398,145 @@ fn the_calendar_is_said_once_by_its_own_unit_however_it_is_named() {
     assert_eq!(named[0]["fields"]["events"], 0);
 }
 
+/// A minute, in milliseconds.
+const MINUTE: i64 = 60_000;
+
+/// A meeting from `start` to `end`, both minutes after noon.
+fn by_minutes(id: &str, start: i64, end: i64) -> Event {
+    Event {
+        start: NOON + start * MINUTE,
+        end: NOON + end * MINUTE,
+        ..meeting(id, 0, 0)
+    }
+}
+
+/// The one unit that says whether a meeting is near.
+const NEAR: &str = "calendar/work-near";
+
+/// What that unit's line says at noon of `events`, with `marks` kept.
+fn near_read(events: &[Event], marks: &mut Marks) -> Vec<Value> {
+    lines(events, &[NEAR.to_owned()], "work", NOON, NOON, marks)
+}
+
+/// The fields it says at noon of `events`.
+fn near_of(events: &[Event]) -> Value {
+    fields(&near_read(events, &mut Marks::default()))
+}
+
+/// `minutes` after noon, as a field says a time.
+fn said_at(minutes: i64) -> String {
+    time(NOON + minutes * MINUTE).expect("a time")
+}
+
+#[test]
+fn whether_a_meeting_is_near_is_a_unit_of_its_own() {
+    assert_eq!(wanted(NEAR, "work"), Some(Wanted::Near));
+    assert_eq!(wanted("calendar/home-near", "work"), None);
+    assert_eq!(wanted("calendar/work-near/ABC", "work"), None);
+    assert_eq!(wanted("calendar/work-nearly", "work"), None);
+    assert_eq!(wanted("calendar/work/near", "work"), None);
+}
+
+#[test]
+fn a_meeting_is_near_from_ten_minutes_before_it_starts_until_it_ends() {
+    assert_eq!(
+        near_of(&[by_minutes("a", 11, 40)]),
+        json!({"near": "no"}),
+        "eleven minutes off is not near, and nothing has turned yet"
+    );
+    assert_eq!(
+        near_of(&[by_minutes("a", 10, 40)]),
+        json!({"near": "yes", "since": NOON_SAID}),
+        "ten minutes off it turns near"
+    );
+    assert_eq!(
+        near_of(&[by_minutes("a", -20, 5)]),
+        json!({"near": "yes", "since": said_at(-30)}),
+        "one that is on has been near since ten minutes before it started"
+    );
+    assert_eq!(
+        near_of(&[by_minutes("a", -60, 0)]),
+        json!({"near": "no", "since": NOON_SAID}),
+        "as it ends, none is near, since then"
+    );
+}
+
+#[test]
+fn meetings_that_run_together_are_near_since_the_first_of_them() {
+    let together = [
+        by_minutes("a", -90, -60),
+        by_minutes("b", -40, -15),
+        by_minutes("c", -20, -5),
+        by_minutes("d", 4, 30),
+    ];
+    assert_eq!(
+        near_of(&together),
+        json!({"near": "yes", "since": said_at(-50)}),
+        "the second, third and fourth touch, the fourth by its ten minutes, and the first stands apart"
+    );
+    assert_eq!(
+        near_of(&together[..3]),
+        json!({"near": "no", "since": said_at(-5)}),
+        "with the fourth not there, none is near since the third ended"
+    );
+}
+
+#[test]
+fn a_meeting_he_declined_or_a_day_long_one_is_never_near() {
+    let declined = Event {
+        answer: Some(Answer::No),
+        ..by_minutes("a", -5, 30)
+    };
+    let day = Event {
+        all_day: true,
+        ..by_minutes("b", -5, 30)
+    };
+    assert_eq!(near_of(&[declined, day]), json!({"near": "no"}));
+}
+
+#[test]
+fn whether_one_is_near_says_no_count_id_or_other_time() {
+    let events = [by_minutes("abc123", 5, 30), by_minutes("def456", 200, 230)];
+    let said = near_read(&events, &mut Marks::default());
+    assert_eq!(
+        said,
+        [json!({
+            "unit": NEAR,
+            "fields": {"near": "yes", "since": said_at(-5)},
+        })],
+        "the unit, whether one is near and since when, and nothing else"
+    );
+}
+
+#[test]
+fn a_round_asked_only_whether_one_is_near_leaves_the_marks_as_they_were() {
+    let events = [meeting("a", 2, 3)];
+    let mut marks = Marks::default();
+    read(&events, &["events", "events/A"], &mut marks);
+    let kept = marks.clone();
+    assert_eq!(kept.said.len(), 1, "the meeting said is marked");
+    near_read(&events, &mut marks);
+    near_read(&[], &mut marks);
+    assert_eq!(
+        marks, kept,
+        "so the round that reads the calendar still knows what it said"
+    );
+    let both = lines(
+        &events,
+        &[NEAR.to_owned(), "calendar/work/events".to_owned()],
+        "work",
+        NOON + HOUR,
+        NOON + HOUR,
+        &mut marks,
+    );
+    assert_eq!(both.len(), 2, "asked with the calendar, both are said");
+    assert_eq!(
+        marks.at,
+        Some(NOON + HOUR),
+        "and the marks are kept as that round read"
+    );
+}
+
 #[test]
 fn a_unit_nothing_here_reads_is_left_unsaid() {
     let mut marks = Marks::default();

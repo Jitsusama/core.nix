@@ -185,8 +185,12 @@ onLinux {
       realmless = home { google = declared; };
       grammar = builtins.fromJSON (builtins.readFile ./senses.json);
       said = {
-        units = map (shape: [ [ "work" ] ] ++ shape) grammar.units;
+        units = map (shape: [ [ "work" ] ] ++ shape) grammar.units ++ [ [ [ "work-near" ] ] ];
         inherit (grammar) fields;
+      };
+      nearAlone = home {
+        mycelium = opening [ "calendar/work-near" ];
+        google = declared;
       };
       round = (services sensing).sense-reader-calendar;
       started = lib.splitString " " (toString round.Service.ExecStart);
@@ -238,6 +242,8 @@ onLinux {
           map (lib.hasInfix "senseAccount is work, and this machine says no jitsusama.mycelium.realm") (
             warned realmless
           ) == [ true ];
+        "one opening only whether a meeting is near has no reader, or is warned" =
+          reads nearAlone && warned nearAlone == [ ] && source nearAlone == said;
       };
       wrong = lib.attrNames (lib.filterAttrs (_: holding: !holding) held);
     in
@@ -249,7 +255,8 @@ onLinux {
   # to the node of the mycelium locked here, started on it, with each
   # line as google-senses hands one (the calendar's counts and when it
   # moved, a meeting's times, how it stands, its people and Joel's
-  # answer, a meeting of a series, and one gone; src/sense.rs) and a line
+  # answer, a meeting of a series, one gone, and whether a meeting is
+  # near; src/sense.rs) and a line
   # of every shape with every field senses.json says, plain and at the
   # longest id and stamp and the largest count written here. The
   # reader's own cases hold it to those bounds, and its stand-in for the
@@ -309,7 +316,19 @@ onLinux {
         (said "events/ABC123DEJ/20261216.0" (meeting "coming" "maybe"))
         (said "events/ABC123DEK/20261216.150000" (meeting "on" "no"))
         (said "events/ABC123DEL" { state = "gone"; })
+        (nearSaid {
+          near = "yes";
+          since = plain.time;
+        })
+        (nearSaid { near = "no"; })
       ];
+      # Whether a meeting is near, under the word of its own.
+      nearSaid =
+        fields:
+        builtins.toJSON {
+          inherit fields;
+          unit = "calendar/work-near";
+        };
       sound = handed ++ whole;
       one = said "events/ABC123DEF";
       # Lines no reader may hand on, each alone.
@@ -319,6 +338,16 @@ onLinux {
         (one { state = "planted"; })
         (one { answer = "planted words"; })
         (one { guests = "many"; })
+        (nearSaid { near = "planted"; })
+        (nearSaid { since = "planted words"; })
+        (builtins.toJSON {
+          unit = "calendar/work-near/ABC123DEF";
+          fields.near = "yes";
+        })
+        (builtins.toJSON {
+          unit = "calendar/work-nearly";
+          fields.near = "yes";
+        })
         (builtins.toJSON {
           unit = "calendar/work/people/ABC123DEF";
           fields.guests = 1;

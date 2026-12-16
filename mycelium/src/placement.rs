@@ -869,7 +869,7 @@ pub type Loads = BTreeMap<String, Load>;
 /// holding memory, kept in memory only: each is load on its machine
 /// until that machine says its room [`A_START_SHOWS_AFTER`] it or
 /// later, as its room then shows it (a run's cores later still where
-/// its machine shows only what they use, [`taken::placed_at`]), or
+/// its machine shows only what they use, [`taken::shows_after`]), or
 /// for [`STARTS_COUNT_FOR`] at most, and is then forgotten. A run ended
 /// is forgotten at once ([`Starts::ended`]): it counts while it holds.
 #[derive(Debug, Default)]
@@ -944,20 +944,19 @@ impl Starts {
             .iter()
             .map(|one| (one.name.as_str(), said_at(one)))
             .collect();
-        let counts = |machine: &str, at: jiff::Timestamp| {
-            let shown = said
-                .get(machine)
-                .copied()
-                .flatten()
-                // By this node's clock at the latest, so a machine whose
-                // clock leads shows no start the moment it is placed.
-                .is_some_and(|said| said.min(now).duration_since(at) >= A_START_SHOWS_AFTER);
+        let counts = |machine: &str, at: jiff::Timestamp, after: jiff::SignedDuration| {
+            let said = said.get(machine).copied().flatten();
+            // By this node's clock at the latest, so a machine whose
+            // clock leads shows no start the moment it is placed.
+            let shown = said.is_some_and(|said| said.min(now).duration_since(at) >= after);
             !shown && now.duration_since(at) < STARTS_COUNT_FOR
         };
-        self.placed.retain(|(machine, at)| counts(machine, *at));
+        let soon = A_START_SHOWS_AFTER;
+        let after = |machine: &str| taken::shows_after(machines, machine, now);
+        self.placed.retain(|(name, at)| counts(name, *at, soon));
         self.ran
-            .retain(|(machine, _, at)| counts(machine, taken::placed_at(machines, machine, *at)));
-        self.held.retain(|(machine, _, at)| counts(machine, *at));
+            .retain(|(name, _, at)| counts(name, *at, after(name)));
+        self.held.retain(|(name, _, at)| counts(name, *at, soon));
         let mut loads: Loads = machines
             .iter()
             .map(|one| (one.name.clone(), Load::default()))

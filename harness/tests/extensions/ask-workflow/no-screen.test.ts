@@ -8,10 +8,7 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-	createEventBus,
-	type ExtensionAPI,
-} from "@earendil-works/pi-coding-agent";
+import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ask from "../../../extensions/ask-workflow/index.ts";
 import { resetAway } from "../../../lib/internal/away/state.ts";
@@ -23,22 +20,12 @@ import {
 import {
 	answerWant,
 	forgetWants,
-	onWants,
-	sessionWants,
 	type WantEvent,
 	wantId,
 } from "../../../lib/internal/session/wants.ts";
 import { closeEveryPanel } from "../../../lib/ui/panel/panel-registry.ts";
-
-interface Tool {
-	execute: (
-		id: string,
-		params: unknown,
-		signal: undefined,
-		onUpdate: undefined,
-		ctx: unknown,
-	) => Promise<{ content: { type: string; text: string }[] }>;
-}
+import type { CalledTool } from "../../support/fake-pi.ts";
+import { hearWants } from "../../support/heard-wants.ts";
 
 const SCOPE = {
 	id: "scope",
@@ -70,10 +57,10 @@ let scratch: string;
 
 /** What `ask` answers its caller for `questions`, in a session with no interface. */
 function asked(questions: unknown[]): Promise<string> {
-	let tool: Tool | undefined;
+	let tool: CalledTool | undefined;
 	const pi = {
 		on: () => undefined,
-		registerTool: (definition: Tool) => {
+		registerTool: (definition: CalledTool) => {
 			tool = definition;
 		},
 	};
@@ -104,12 +91,7 @@ beforeEach(() => {
 	vi.stubEnv("XDG_STATE_HOME", join(scratch, "state"));
 	resetAway();
 	forgetNoPerson();
-	forgetWants();
-	forgetNoScreen();
-	const bus = createEventBus();
-	heard = [];
-	onWants(bus, (want) => heard.push(want));
-	sessionWants().bind(bus);
+	heard = hearWants();
 });
 
 afterEach(() => {

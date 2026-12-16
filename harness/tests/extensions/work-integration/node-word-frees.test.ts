@@ -249,7 +249,7 @@ describe("whether a node's word may free a tree, on a machine that lays no worke
 			freesNothingFor(
 				askedAtOwn({
 					sockets: [OWN, "/runtime/a-node/personal.sock"],
-					platform: "darwin",
+					platform: "freebsd",
 				}),
 			),
 		).toBe(
@@ -297,7 +297,7 @@ describe("whether a node's word may free a tree, on a machine that lays no worke
 	});
 
 	it("may not on a system whose fence isn't known to keep a command off the node's folder", () => {
-		expect(freesNothingFor(askedAtOwn({ platform: "darwin" }))).toBe(
+		expect(freesNothingFor(askedAtOwn({ platform: "freebsd" }))).toBe(
 			"this machine lays no worker socket, and nothing shows its fence keeps a command from serving a socket in a node's place",
 		);
 	});

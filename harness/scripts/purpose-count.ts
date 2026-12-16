@@ -23,11 +23,14 @@
  * address and nothing of its work, so it is counted apart as unread
  * rather than as a cell with no quest and no purpose, which it could
  * never mend. A presence outlasts its session until the mesh sweeps
- * it, and on Joel's laptop on 16 December those were 21 of the 37 the
- * count took as live, so a session that is gone, by the one answer the
- * mesh gives of who is there (liveness.ts), is left out and said as
- * left. One that can't be judged, as a session elsewhere while no node
- * answers, is taken as there, as the mesh takes it. A machine nobody
+ * it, so a session that is gone, by the one answer the mesh gives of
+ * who is there (liveness.ts), is left out and said as left. One that
+ * can't be judged, as a session elsewhere while no node answers, is
+ * taken as there, as the mesh takes it. A parked cell is there by
+ * that answer and is no live cell: it is put down until something
+ * wakes it, and on Joel's laptop on 16 December 20 of the 38
+ * sessions kept there were parked, where its node listed 17 not
+ * ended. They are counted apart. A machine nobody
  * types at holds no line of his, which the section says rather than a
  * nought. What could not be read is said as that and never as none.
  *
@@ -91,6 +94,8 @@ export interface PurposeCount {
 	readonly unlisted: number;
 	/** The sessions left out as gone, though a presence of theirs is kept. */
 	readonly left: number;
+	/** The cells that are parked: there, put down, and in no row. */
+	readonly parked: number;
 	/** The lines the person typed here in the last day that ask a cell what it is for. */
 	readonly asked: AskedCounted;
 }
@@ -108,6 +113,8 @@ interface Cell {
 	readonly machine: string;
 	/** Known only through another machine's link, its work unread. */
 	readonly stub: boolean;
+	/** Put down until something wakes it. */
+	readonly parked: boolean;
 	readonly quest?: string;
 	readonly mission?: Mission;
 	readonly addresses: readonly string[];
@@ -136,6 +143,7 @@ function cellOf(value: unknown, here: string): Cell | undefined {
 					? machine
 					: ELSEWHERE,
 		stub: relayedFrom !== undefined,
+		parked: presence.state === "parked",
 		...(quest !== undefined && isQuestId(quest) ? { quest } : {}),
 		...(mission === undefined ? {} : { mission }),
 		addresses: presence.addresses,
@@ -180,7 +188,8 @@ function questsStating(cells: readonly Cell[]): Map<string, Set<string>> {
  * Count `presences`, each as its file's JSON gives it, for the machine
  * `here`, with `asked` the lines counted beside them, as read at `now`
  * from mesh folders of which `unlisted` could not be listed. The
- * sessions of `gone` are left out, and counted as left.
+ * sessions of `gone` are left out, and counted as left; a parked cell
+ * is counted apart from the live.
  */
 export function purposeCount(
 	presences: readonly unknown[],
@@ -191,7 +200,8 @@ export function purposeCount(
 	gone: ReadonlySet<string> = new Set(),
 ): PurposeCount {
 	const kept = cellsOf(presences, here);
-	const every = kept.filter((cell) => !gone.has(cell.session));
+	const there = kept.filter((cell) => !gone.has(cell.session));
+	const every = there.filter((cell) => !cell.parked);
 	const cells = every.filter((cell) => !cell.stub);
 	const known = new Set(
 		cells.flatMap((cell) => cell.addresses.map((one) => one.toUpperCase())),
@@ -237,7 +247,8 @@ export function purposeCount(
 		),
 		unread: every.length - cells.length,
 		unlisted,
-		left: kept.length - every.length,
+		left: kept.length - there.length,
+		parked: there.length - every.length,
 		asked,
 	};
 }
@@ -265,6 +276,11 @@ function askedSaid(asked: AskedCounted): string {
 /** What the section says of the cells it could not count, or nothing. */
 function uncountedSaid(report: PurposeCount): string {
 	const said: string[] = [];
+	if (report.parked > 0) {
+		said.push(
+			`${count(report.parked, "more cell")} ${verb(report.parked, "is", "are")} parked, put down to be woken, and counted apart.`,
+		);
+	}
 	if (report.left > 0) {
 		said.push(
 			`${count(report.left, "presence")} of ${noun(report.left, "a session", "sessions")} that ${verb(report.left, "is", "are")} gone ${verb(report.left, "is", "are")} left out.`,

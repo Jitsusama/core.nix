@@ -1,10 +1,11 @@
 /**
  * What the journal says of a window's attach that waits, on a clock the
  * test drives: the whole attach's bound, each step after it, and how the
- * attach ended.
+ * attach ended. And which conversation an attach is refused before any
+ * wait: one its roster holds as started with no screen of pi's.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachWaits } from "../../../host/service/attach-waits.ts";
+import { attachWaits, shownByPi } from "../../../host/service/attach-waits.ts";
 
 const BOUND_MS = 100;
 const WHO = "00000001 (a0000000-0000-4000-8000-000000000001)";
@@ -14,6 +15,41 @@ beforeEach(() => {
 });
 afterEach(() => {
 	vi.useRealTimers();
+});
+
+describe("the conversation an attach may show", () => {
+	const ID = "a0000000-0000-4000-8000-000000000001";
+	const held = {
+		sessionId: ID,
+		file: "/logs/a.jsonl",
+		cwd: "/work",
+		attended: false,
+		since: "2026-12-16T14:00:00.000Z",
+	};
+
+	it("is one with pi's screen, held or not yet", () => {
+		expect(shownByPi([], ID)).toBe(ID);
+		expect(shownByPi([held], ID)).toBe(ID);
+		expect(shownByPi([{ ...held, launch: { PI_SANDBOX: "fence" } }], ID)).toBe(
+			ID,
+		);
+		// Only `none` says so: another word leaves pi its screen.
+		expect(shownByPi([{ ...held, launch: { PI_SCREEN: "pi" } }], ID)).toBe(ID);
+	});
+
+	it("is never one held with no screen of pi's, which is told what shows it", () => {
+		const entries = [
+			{ ...held, sessionId: "b0000000-0000-4000-8000-000000000002" },
+			{ ...held, launch: { PI_SCREEN: "none" } },
+		];
+
+		expect(() => shownByPi(entries, ID)).toThrow(
+			`(${ID}) has no screen of pi's to attach to: it was started with PI_SCREEN=none, so the window that reads its machine's node shows it and answers what it asks. It runs on as it was.`,
+		);
+		expect(shownByPi(entries, "b0000000-0000-4000-8000-000000000002")).toBe(
+			"b0000000-0000-4000-8000-000000000002",
+		);
+	});
 });
 
 describe("an attach's waits", () => {

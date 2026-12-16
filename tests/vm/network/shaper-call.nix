@@ -1,5 +1,5 @@
 # Runs the shaper's one-way controller on a client whose router shares a
-# 90 Mbit/s download and a 15 Mbit/s upload flow by flow under fq_codel,
+# 45 Mbit/s download and a 15 Mbit/s upload flow by flow under fq_codel,
 # as the eero does, and fills both: the account's jobs download and upload
 # without end, and an app downloads beside them, as a page does. Meanwhile
 # an app holds two calls both ways, one to a media server's port, which the
@@ -88,7 +88,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
       self.nixosModules.shaper
     ];
     virtualisation.vlans = [ 1 ];
-    # A full connection both ways is a hundred Mbit/s through CAKE, an IFB
+    # A full connection both ways is sixty Mbit/s through CAKE, an IFB
     # and nftables: on one core the machine falls behind and drops what
     # arrives before any queue sees it, which a laptop never does.
     virtualisation.cores = 4;
@@ -99,17 +99,22 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     };
     jitsusama.shaper.controller = "one-way";
     # The line's download, under which a call is given room, declared at
-    # its slowest busy hour as the option asks, under the router's 90
-    # Mbit/s: a builder starved of CPU carried 76 at best on 24 November,
-    # short of nine tenths of 90, so the shaper rightly gave the call no
-    # room (#4228). The room, nine tenths of 75, sits a quarter under the
+    # its slowest busy hour as the option asks, under the router's 45
+    # Mbit/s. The room, nine tenths of 37.5, sits a quarter under the
     # router's line, so this test proves the room's wiring, not that nine
     # tenths is far enough under a true line to keep its queue empty: no
     # test proves that margin, which rests on ROOM's reasoning in room.rs
     # (call fills round 1's F3, F9 and F12, and round 2's F1).
-    # The upload is left undeclared, as before, so the controller finds
-    # it.
-    jitsusama.shaper.networks.${routerMac}.down = 75000;
+    # The download was 90 Mbit/s, declared 75, until 16 December: a
+    # builder starved of CPU carried 76 at best on 24 November (#4228),
+    # and 64 of the room's 67.5 on 12 December, so the loads never filled
+    # the room and no call was made. Halved, the room asks 33.75 of a
+    # builder that carried 64. The calls stay at their own rates, so two
+    # take a ninth of the download where they took an eighteenth: the
+    # room is proven at that share, and the claim, a hundredth lost at
+    # most, is unchanged. The upload stays 15 Mbit/s, which no starved
+    # run fell short of, and undeclared, so the controller finds it.
+    jitsusama.shaper.networks.${routerMac}.down = 37500;
     systemd.services.shaper.environment.SHAPER_HOSTS = server;
     systemd.services.calls-heard = callsHeard;
     systemd.services.shaper-record.environment.SHAPER_REFLECTORS = server;
@@ -138,7 +143,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
     networking.nftables.tables.path = path;
     networking.interfaces.eth2.ipv4 = public router;
     networking.interfaces.eth1.macAddress = routerMac;
-    # The connection: 90 Mbit/s down to the client on eth1, 15 up to the
+    # The connection: 45 Mbit/s down to the client on eth1, 15 up to the
     # server on eth2, each shared flow by flow.
     systemd.services.connection = {
       wantedBy = [ "multi-user.target" ];
@@ -153,7 +158,7 @@ import ../../lib/pytest-vm-test.nix { inherit pkgs; } {
           tc class replace dev "$1" parent 1: classid 1:1 htb rate "$2"
           tc qdisc replace dev "$1" parent 1:1 handle 10: fq_codel
         }
-        line eth1 90mbit
+        line eth1 45mbit
         line eth2 15mbit
       '';
     };

@@ -2,7 +2,7 @@
 // one the shell runs it in. The `for-you-weighs-what-needs-joel` check copies
 // modules/quickshell/launcher/ForYou.js, ForYouAsks.js, ForYouDrawers.js, ForYouGone.js,
 // ForYouKeys.js,
-// LookForm.js, Looks.js and Order.js beside this file and runs
+// LookForm.js, Looks.js, NotPresenting.js and Order.js beside this file and runs
 // `qml -platform offscreen for-you.qml`. Each case is one of the design's
 // rules (VKCF3Z, 2026-11-08): what blocks a session
 // counts most, then what's due, what he can do now, its kind and how long it
@@ -17,7 +17,10 @@
 // what waits and what's done, and weighed beside the rest; one of those he
 // took out stays out while it says what it did; and Later's
 // drawer says what each waits for and how long, and History's how many each
-// source keeps. How each stands under its cell is for-you-cells.qml's.
+// source keeps; and a session its node says stands not presenting is
+// listed only where its record's weight says others wait on it or its
+// quest is driven, named by since when it has stood.
+// How each stands under its cell is for-you-cells.qml's.
 // Long because a look's cases, its
 // second form's and its answers' among them, read the same records the
 // weighing cases build, in the one run of the files its check copies;
@@ -31,6 +34,7 @@ import "ForYouGone.js" as Gone
 import "ForYouKeys.js" as Keys
 import "LookForm.js" as LookForm
 import "Looks.js" as Looks
+import "NotPresenting.js" as NotPresenting
 
 QtObject {
     // A test that throws ends as a failure, rather than leaving qml running.
@@ -138,6 +142,91 @@ QtObject {
                 toLook in ended.gone],
             [[anew, "look:b", "look:want:A:approval"], { "look:b": 1000 }, true, [], true,
                 { "look:b": 1000 }, false]);
+    }
+
+    // A session its node says stands not presenting is listed where its
+    // record's own weight says something hangs on it, and only there: a
+    // session others wait on, or one whose quest is the one being driven,
+    // as mycelium's node counts them (its record/stuck.rs, `bears`). The
+    // record is another program's writing, so a word out of shape lists
+    // nothing. It's named by its session and since when, so one that
+    // presents and stands again is another, which one he put off is back by.
+    function standsHold(expect) {
+        const stuck = more => Object.assign({ by: "node", why: "not-presenting",
+            of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+            since: 1797419765907,
+            weight: { started: 2, orchestrates: 0, first: ["hw2l3m", "NMKI2S"] } }, more);
+        const session = (address, title, said) => Object.assign({ address, title },
+            said === undefined ? {} : { stuck: said });
+        const listed = sessions => NotPresenting.stood(sessions)
+            .map(one => [one.address, one.blocks, one.driving]);
+        expect("one standing not presenting that others wait on is listed, counted as its "
+            + "record's weight counts them",
+            NotPresenting.stood([session("veaswg", "The Lead", stuck({}))]),
+            [{ since: 1797419765907, blocks: 2, driving: false, first: ["HW2L3M", "NMKI2S"],
+                of: "the hold 7a0c68f0 has run a program 45 s with nothing presenting",
+                address: "VEASWG", title: "The Lead", key: "on:waiting:stands:VEASWG" }]);
+        expect("those it started and those it orchestrates both wait on it, and a driven "
+            + "quest counts with nobody waiting",
+            listed([session("A1", "", stuck({ weight: { started: 1, orchestrates: 3 } })),
+                session("B2", "", stuck({ weight: { started: 0, orchestrates: 0,
+                    quest: "driving" } }))]),
+            [["A1", 4, false], ["B2", 0, true]]);
+        expect("one nothing hangs on, one stuck another way, one whose word weighs nothing "
+            + "or says no moment, one saying none and one with no address are not listed",
+            listed([session("C3", "", stuck({ weight: { started: 0, orchestrates: 0,
+                quest: "steady" } })),
+                session("D4", "", stuck({ why: "gone" })),
+                session("E5", "", stuck({ weight: undefined })),
+                session("F6", "", stuck({ weight: "2" })),
+                session("G7", "", stuck({ since: "11:16" })),
+                session("H8", "", stuck({ weight: { started: "2", orchestrates: -1 } })),
+                session("I9", ""), session("no address", "", stuck({})),
+                { title: "", stuck: stuck({}) }]), []);
+        const early = stuck({ since: 1000 });
+        expect("the one that has stood longest leads, one listed twice is listed once, and "
+            + "one with no title goes by its address",
+            NotPresenting.stood([session("late", "Late", stuck({})),
+                session("early", "", early), session("LATE", "Late Again", stuck({}))])
+                .map(one => [one.address, one.title]),
+            [["EARLY", "EARLY"], ["LATE", "Late"]]);
+        const [one] = NotPresenting.stood([session("veaswg", "The Lead", stuck({}))]);
+        const [again] = NotPresenting.stood([session("veaswg", "The Lead",
+            stuck({ since: 1797419999000 }))]);
+        expect("it's named by its session and since when, so one standing anew is another",
+            [NotPresenting.named(one), NotPresenting.named(again)],
+            ["stands:VEASWG:1797419765907", "stands:VEASWG:1797419999000"]);
+        const out = Gone.taken({}, NotPresenting.kept(one));
+        expect("put off, it stays out while it has stood since the same moment, and is "
+            + "back once it stands anew",
+            [Gone.isGone(out, NotPresenting.kept(one)),
+                Gone.isGone(out, NotPresenting.kept(again)),
+                Gone.isGone({}, NotPresenting.kept(one))],
+            [true, false, false]);
+        expect("a list that says the same is said the same, and one whose title or weight "
+            + "moved isn't",
+            [NotPresenting.said([one]) === NotPresenting.said(NotPresenting.stood(
+                [session("VEASWG", "The Lead", stuck({}))])),
+                NotPresenting.said([one]) === NotPresenting.said(NotPresenting.stood(
+                    [session("VEASWG", "The Lead, Renamed", stuck({}))])),
+                NotPresenting.said([one]) === NotPresenting.said([again])],
+            [true, false, false]);
+        const words = { name: "Find Out Why It Isn't Answering",
+            said: { atHome: "{name} isn't answering", session: "{count} session",
+                sessions: "{count} sessions" },
+            tells: { why: "Why.", go: "Go.", clears: "Clears." } };
+        expect("as a thing to do it says what he's to do, whose it is where it stands "
+            + "alone, why, what to press, how many it holds up and its session's address",
+            NotPresenting.toDo(one, words),
+            { title: "Find Out Why It Isn't Answering", atHome: "The Lead isn't answering",
+                why: "Why.", steps: ["Go.", "Clears."], holds: "2 sessions", from: "VEASWG" });
+        const [alone] = NotPresenting.stood([session("B2", "Driven", stuck({ weight: {
+            started: 0, orchestrates: 0, quest: "driving" } }))]);
+        const [single] = NotPresenting.stood([session("A1", "One", stuck({ weight: {
+            started: 1, orchestrates: 0 } }))]);
+        expect("one nobody waits on says no count, and one session is said as one",
+            [NotPresenting.toDo(alone, words).holds, NotPresenting.toDo(single, words).holds],
+            [undefined, "1 session"]);
     }
 
     function run() {
@@ -1818,6 +1907,7 @@ QtObject {
             ["item:Say Yes", "want:A:question:1", "want:A:question:1 item:Say Yes", "look:d",
                 "look:x", "", "", 0]);
         stampsHold(expect);
+        standsHold(expect);
 
         if (failures.length > 0) {
             for (const failure of failures)
