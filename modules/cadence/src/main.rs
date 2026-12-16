@@ -300,9 +300,16 @@ fn day_told(mut args: impl Iterator<Item = String>) -> Result<daily::Told, Strin
 /// names neither. Cadence's own folder is [`OWN`] in it, and git is told
 /// to look no higher than that ([`unasked::git`]), so the two read the
 /// environment the one way.
+///
+/// An `XDG_STATE_HOME` that is empty or no absolute path is read as not
+/// set, as the XDG base directory specification has it. Taken as given,
+/// it put cadence's folder under wherever cadence was started, inside
+/// whatever repository that was, and named a folder git can't be held
+/// below, as a ceiling is an absolute path.
 fn state_home_by(var: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
     var("XDG_STATE_HOME")
         .map(PathBuf::from)
+        .filter(|named| named.is_absolute())
         .or_else(|| var("HOME").map(|home| PathBuf::from(home).join(".local/state")))
 }
 
@@ -376,27 +383,21 @@ fn run(args: &Args) -> io::Result<()> {
     {
         eprintln!("cadence: telling of reverts: {err}");
     }
-    // Core's clone is swept and fetched before anything in the tick reads
-    // it. The tell of the prebuild read main there ahead of the sweep, in
-    // the clone's own folder, so whatever a session had laid in the clone
-    // since the last tick was obeyed by that read. A clone that can't be
-    // kept ends the tick below as it did, once the tell has gone with no
-    // main known.
-    let core = Core::fetched(&folder);
-    if let Some(watcher) = &args.watcher
-        && let Err(err) = tell_prebuild(
-            &mesh,
-            &state_home,
-            &folder,
-            core.as_ref().ok(),
-            switcher(args).as_deref(),
-            watcher,
-            now,
-        )
-    {
-        eprintln!("cadence: telling of the prebuild: {err}");
-    }
-    let mut snapshot = gather(&core?, &state_home, &mesh, args, &machines, &journals, now)?;
+    // A clone that can't be kept ends the tick here as it did, once the
+    // tell has gone with no main known. The fetch waits until the tell has
+    // gone: a prebuild failing is told with no main at all, and a link to
+    // core that stalls mustn't hold that back.
+    let core = kept_and_told(
+        &mesh,
+        &state_home,
+        &folder,
+        CORE,
+        switcher(args).as_deref(),
+        args.watcher.as_deref(),
+        now,
+    )?;
+    core.fetch(CORE);
+    let mut snapshot = gather(&core, &state_home, &mesh, args, &machines, &journals, now)?;
     let card = card::card(&snapshot, clock);
     write_whole(&folder.join("card.txt"), &card)?;
 
@@ -495,13 +496,50 @@ fn tell_reverted(
     failed.map_or(Ok(()), Err)
 }
 
+/// Keeps core's clone in `folder` cadence's own ([`Core::kept_from`], made
+/// from `origin` where none stands) and only then tells the `watcher`'s
+/// side of the prebuild from it ([`tell_prebuild`]), giving the clone, or
+/// why it couldn't be kept. The order is the point: the tell once read
+/// main in the clone's folder ahead of the tick's sweep, so that read
+/// obeyed whatever a session had laid in the clone since the last tick.
+/// A tell that fails is said to the journal and doesn't stop the tick.
+///
+/// The clone is swept unless another holds its lock past the wait, when
+/// it is read as it stands ([`clone::kept`]); the tell reads that one too.
+fn kept_and_told(
+    mesh: &Mesh,
+    state_home: &Path,
+    folder: &Path,
+    origin: &str,
+    switcher: Option<&str>,
+    watcher: Option<&str>,
+    now: i64,
+) -> io::Result<Core> {
+    let core = Core::kept_from(folder, origin);
+    if let Some(watcher) = watcher
+        && let Err(err) = tell_prebuild(
+            mesh,
+            state_home,
+            folder,
+            core.as_ref().ok(),
+            switcher,
+            watcher,
+            now,
+        )
+    {
+        eprintln!("cadence: telling of the prebuild: {err}");
+    }
+    core
+}
+
 /// Tells whoever switches the machine, as a finding, of a spell of
 /// prebuilds failing, or asks the watcher to pass it on when no one is
 /// named, remembering in [`prebuild::TOLD`] which spells were told. No record
 /// written is no prebuild loop, so nothing to tell. Main is read from
-/// `core`, the clone as this tick kept it; with none, as where the clone
-/// couldn't be kept, main isn't known, and the clone standing in `folder`
-/// is left unread, as nothing swept it.
+/// `core`, the clone as this tick kept it ([`kept_and_told`]) and the
+/// last tick fetched it; with none, as where the clone couldn't be kept,
+/// main isn't known, and the clone standing in `folder` is left unread,
+/// as nothing swept it.
 fn tell_prebuild(
     mesh: &Mesh,
     state_home: &Path,
@@ -560,12 +598,12 @@ fn tell_prebuild(
     sent
 }
 
-/// Core's main as `core`, cadence's own clone, holds it, fetched this
-/// tick or kept as it was where the fetch failed, once it stands past
-/// `built`, the tip the newest build was of: none while main is that tip,
-/// or the clone doesn't hold it as main's ancestor, as when it lags the
-/// loop, can't fetch, or is given a tip it doesn't know. Its time is when
-/// main first moved past the build, the oldest commit on main's
+/// Core's main as `core`, cadence's own clone, last fetched it, a tick
+/// ago at most, once it stands past `built`, the tip the newest build was
+/// of: none while main is that tip, or the clone doesn't hold it as
+/// main's ancestor, as when it lags the loop, can't fetch, or is given a
+/// tip it doesn't know. Its time is when main first moved past the
+/// build, the oldest commit on main's
 /// first-parent line the build lacks, so merges landing after it don't
 /// put the clock back.
 ///
@@ -665,33 +703,41 @@ struct Core {
 }
 
 impl Core {
-    fn fetched(folder: &Path) -> io::Result<Self> {
-        Self::fetched_from(folder, CORE)
-    }
-
-    /// [`Self::fetched`], its clone made from `origin`. The clone is kept
-    /// cadence's own first ([`clone::kept`]), as the hour keeps it:
-    /// whatever git would obey there is removed before git is asked
-    /// anything, and where no clone stands one is made inside the folder,
-    /// over whatever a clone killed part way left. A fence that names the
-    /// place read-only leaves an empty folder there on a machine with no
-    /// clone yet, and nothing renames over that folder or removes it,
-    /// which would take the fence's hold off it for the sessions running.
-    /// The fetch names `origin` by its address: the clone's config names
-    /// it only for a cadence from before the sweep, switched back to.
-    fn fetched_from(folder: &Path, origin: &str) -> io::Result<Self> {
+    /// The clone in `folder`, made from `origin` where none stands, kept
+    /// cadence's own ([`clone::kept`]) as the hour keeps it: whatever git
+    /// would obey there is removed before git is asked anything, and
+    /// where no clone stands one is made inside the folder, over whatever
+    /// a clone killed part way left. A fence that names the place
+    /// read-only leaves an empty folder there on a machine with no clone
+    /// yet, and nothing renames over that folder or removes it, which
+    /// would take the fence's hold off it for the sessions running.
+    fn kept_from(folder: &Path, origin: &str) -> io::Result<Self> {
         let dir = folder.join("core.git");
         clone::kept(&dir, origin)?;
-        let core = Self { dir };
+        Ok(Self { dir })
+    }
+
+    /// Fetches core's main from `origin` into the clone, or keeps the
+    /// history it has ([`fetch_or_keep`]). The fetch names `origin` by its
+    /// address: the clone's config names it only for a cadence from
+    /// before the sweep, switched back to. A link that stalls gives up in
+    /// half a minute, as the hour's fetch does: with no limit a stalled
+    /// one held the tick, its card with it, until the unit's own end.
+    fn fetch(&self, origin: &str) {
+        let fetch = [
+            "-c",
+            "http.lowSpeedLimit=1000",
+            "-c",
+            "http.lowSpeedTime=30",
+            "fetch",
+            "--quiet",
+            origin,
+            "+refs/heads/main:refs/heads/main",
+        ];
         fetch_or_keep(|| {
-            core.git(&[
-                "fetch",
-                "--quiet",
-                origin,
-                "+refs/heads/main:refs/heads/main",
-            ])
+            let out = clone::git(&self.dir).args(fetch).output()?;
+            printed("git", &["fetch"], &out)
         });
-        Ok(core)
     }
 
     /// Git on the clone, named as the repository itself as the hour
@@ -1309,6 +1355,14 @@ mod tests {
         String::from_utf8_lossy(&out.stdout).trim().to_owned()
     }
 
+    /// Core's clone in `folder` as the tick has it once its tells have
+    /// gone: kept, then fetched from `origin`.
+    fn fetched_from(folder: &Path, origin: &str) -> io::Result<Core> {
+        let core = Core::kept_from(folder, origin)?;
+        core.fetch(origin);
+        Ok(core)
+    }
+
     // A fence that names the clone's place read-only makes it an empty
     // folder on a machine with no clone yet. The tick clones into the
     // folder as it stands: taken for a clone because it is there, every
@@ -1328,8 +1382,7 @@ mod tests {
         let dir = folder.join("core.git");
         fs::create_dir_all(&dir).expect("the clone's empty folder");
         let stood = fs::metadata(&dir).expect("the folder stands").ino();
-        let core =
-            Core::fetched_from(&folder, &origin.to_string_lossy()).expect("the tick reads core");
+        let core = fetched_from(&folder, &origin.to_string_lossy()).expect("the tick reads core");
         let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
         assert_eq!(
             main.as_deref().map(str::trim),
@@ -1348,7 +1401,7 @@ mod tests {
         let other = root.path().join("other");
         let nowhere = root.path().join("nowhere");
         assert!(
-            Core::fetched_from(&other, &nowhere.to_string_lossy()).is_err(),
+            fetched_from(&other, &nowhere.to_string_lossy()).is_err(),
             "a clone of nothing was taken as made"
         );
         assert!(
@@ -1362,7 +1415,7 @@ mod tests {
         fs::write(dir.join("left"), "").expect("a stray file");
         git_at(&origin, when, &commit);
         let tip = git_at(&origin, when, &["rev-parse", "HEAD"]);
-        let core = Core::fetched_from(&folder, &origin.to_string_lossy())
+        let core = fetched_from(&folder, &origin.to_string_lossy())
             .expect("the tick mends a clone left part made");
         let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
         assert_eq!(
@@ -1379,7 +1432,7 @@ mod tests {
         // What a session left in a clone that stands goes at the tick's
         // own start, before its fetch.
         fs::write(dir.join("left"), "").expect("a stray file");
-        let core = Core::fetched_from(&folder, &origin.to_string_lossy())
+        let core = fetched_from(&folder, &origin.to_string_lossy())
             .expect("the tick reads a clone that stands");
         let main = core.git(&["rev-parse", "refs/heads/main"]).ok();
         assert_eq!(
@@ -1518,45 +1571,70 @@ mod tests {
         }
     }
 
-    // Through the tick: a build the clone lags is no news, and one main
-    // has stood past for 90 minutes is told to who switches, though a
-    // merge landed since.
-    #[test]
-    fn the_prebuild_s_tell_reads_main_from_the_clone_the_tick_kept_and_no_other() {
-        let root = tempfile::tempdir().expect("a scratch folder");
-        let folder = root.path().join("cadence");
-        let (core, [built, ..]) = core_past_a_build(root.path(), &folder);
-        let state = root.path().join("state");
+    /// The prebuild loop's state folder under `root`, and a mesh to tell.
+    fn a_loop_and_a_mesh(root: &Path) -> (PathBuf, Mesh) {
+        let state = root.join("state");
         fs::create_dir_all(state.join("integration")).expect("the loop's folder");
         let mesh = Mesh {
-            root: root.path().join("pi"),
+            root: root.join("pi"),
         };
         fs::create_dir_all(mesh.root.join("mesh-workflow/messages")).expect("the mesh");
-        let now = 1_700_000_600 + 90 * 60;
-        // A tick that couldn't keep the clone swept nothing in it, so the
-        // clone standing in cadence's folder is left unread and main isn't
-        // known: the tell once read it there whatever the sweep had done.
-        for (at, of, kept) in [
-            ("2023-11-14T22:00:00Z", UNKNOWN, Some(&core)),
-            ("2023-11-14T22:13:20Z", built.as_str(), None),
+        (state, mesh)
+    }
+
+    /// Writes the loop's record in `state` of a build of `tip` that passed
+    /// at `at`.
+    fn a_build_passed(state: &Path, tip: &str, at: &str) {
+        let record = serde_json::json!({"tip": tip, "rc": 0, "at": at, "failingSince": null});
+        fs::write(state.join(prebuild::FILE), record.to_string()).expect("a build");
+    }
+
+    /// When main in [`core_past_a_build`] has stood past the build for 90
+    /// minutes, long enough to be told.
+    const STALE: i64 = 1_700_000_600 + 90 * 60;
+
+    // Through the tell: a build the clone lags is no news, and one main
+    // has stood past for 90 minutes is told to who switches, though a
+    // merge landed since. The clone it reads is the one it is handed,
+    // which the tick kept: it once read whichever stood in cadence's
+    // folder, whatever the sweep had done.
+    #[test]
+    fn the_prebuild_s_tell_reads_main_from_the_clone_it_is_handed_and_no_other() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let (bare, holding) = (root.path().join("cadence"), root.path().join("holding"));
+        fs::create_dir_all(&bare).expect("cadence's folder, no clone in it");
+        let (core, [built, ..]) = core_past_a_build(root.path(), &holding);
+        let (state, mesh) = a_loop_and_a_mesh(root.path());
+        for (at, of, folder, handed, why) in [
+            (
+                "2023-11-14T22:00:00Z",
+                UNKNOWN,
+                &bare,
+                Some(&core),
+                "a build the clone lags was news",
+            ),
+            (
+                "2023-11-14T22:13:20Z",
+                built.as_str(),
+                &holding,
+                None,
+                "handed no clone, the tell read the one in the folder, which nothing swept",
+            ),
         ] {
-            let record = serde_json::json!({"tip": of, "rc": 0, "at": at, "failingSince": null});
-            fs::write(state.join(prebuild::FILE), record.to_string()).expect("a build");
-            tell_prebuild(&mesh, &state, &folder, kept, Some("SWITCHER"), "W", now).expect("read");
+            a_build_passed(&state, of, at);
+            tell_prebuild(&mesh, &state, folder, handed, Some("SWITCHER"), "W", STALE)
+                .expect("read");
+            let sent = mesh.sent_by(FROM);
+            assert!(sent.is_empty(), "{why}: {sent:?}");
         }
-        let early = mesh.sent_by(FROM);
-        assert!(
-            early.is_empty(),
-            "a build the clone lags was news, or a clone the tick didn't keep was read: {early:?}"
-        );
         tell_prebuild(
             &mesh,
             &state,
-            &folder,
+            &bare,
             Some(&core),
             Some("SWITCHER"),
             "W",
-            now,
+            STALE,
         )
         .expect("read");
         let sent = mesh.sent_by(FROM);
@@ -1566,7 +1644,49 @@ mod tests {
                 && sent[0]
                     .text
                     .contains(&format!("is of core {}", &built[..12])),
-            "the build main stood past wasn't told alone: {sent:?}"
+            "the build main stood past in the clone handed wasn't told alone, as when the \
+             tell reads the folder's own clone, of which there is none here: {sent:?}"
+        );
+    }
+
+    // The tick's own step. A session can write into the clone between
+    // ticks, and the tell read main there before the tick swept it. Here
+    // the clone holds a config git refuses the whole repository under: a
+    // read ahead of the sweep knows no main and tells nothing, and so does
+    // a tell handed no clone.
+    #[test]
+    fn the_tick_sweeps_core_s_clone_before_the_prebuild_s_tell_reads_it() {
+        let root = tempfile::tempdir().expect("a scratch folder");
+        let folder = root.path().join("cadence");
+        let (core, [built, ..]) = core_past_a_build(root.path(), &folder);
+        let laid = "[core]\n\trepositoryformatversion = 99\n";
+        fs::write(core.dir.join("config"), laid).expect("a config laid in the clone");
+        assert_eq!(
+            core_main(&core, &built),
+            None,
+            "git still reads the clone under the config laid in it, so the case shows nothing"
+        );
+        let (state, mesh) = a_loop_and_a_mesh(root.path());
+        a_build_passed(&state, &built, "2023-11-14T22:13:20Z");
+        let origin = root.path().join("origin");
+        let kept = kept_and_told(
+            &mesh,
+            &state,
+            &folder,
+            &origin.to_string_lossy(),
+            Some("SWITCHER"),
+            Some("W"),
+            STALE,
+        )
+        .expect("the clone is kept");
+        let sent = mesh.sent_by(FROM);
+        assert!(
+            sent.len() == 1 && sent[0].text.contains("its loop looks stopped"),
+            "the tell read the clone ahead of its sweep, or wasn't handed the clone kept: {sent:?}"
+        );
+        assert_eq!(
+            kept.dir, core.dir,
+            "the clone given back for the tick's reads isn't the one kept in cadence's folder"
         );
     }
 
