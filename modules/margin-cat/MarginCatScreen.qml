@@ -867,14 +867,19 @@ PanelWindow {
     // turn she sets off for another window and anew each time her way there is planned
     // again, so her puppy can land by her as she sits; null while she sits or plays, and on
     // a workspace's slide until niri has said her new column. Set after her clock is, never
-    // by a binding, which would read that clock every frame.
+    // by a binding, which would read that clock every frame. With it go that seat's tile
+    // (`column`, as her own is said) and the tops her walk crosses (`tops`, Shown.tops, as
+    // her plan had them; null on a workspace's move), for a puppy that follows her in sight.
     property var bound: null
+    property var crossed: null
     function binds(): void {
-        if (moving !== null)
-            bound = movingTo === null ? null : Shown.bound(moving, mover.elapsedTime * 1000);
-        else
-            bound = going === null || going.kind !== undefined || goingTo === sat ? null
+        const walks = moving === null;
+        const said = !walks ? (movingTo === null ? null
+            : Shown.bound(moving, mover.elapsedTime * 1000))
+            : going === null || going.kind !== undefined || goingTo === sat ? null
                 : Shown.bound(going, walker.elapsedTime * 1000);
+        bound = said === null ? null : Object.assign(said, {
+            column: tile(walks ? goingTo : movingTo), tops: walks ? crossed : null });
     }
     // What rides off drawn where the slide has it `t` ms into the move.
     function rodeTo(t: real): void {
@@ -1168,6 +1173,7 @@ PanelWindow {
         // that had it drawn, as its plan does.
         unride();
         going = plan;
+        crossed = Shown.tops(plan, Paths.columns(tiles, 0), { wide: size, tall: size, air });
         if (fresh)
             begunAt = window.FramePresentation.framesBegun;
         goes(walker);

@@ -54,6 +54,28 @@ function bound(route, t) {
         ? { x: route.to.x, y: route.to.y, left: Math.round(left) } : null;
 }
 
+// The tops her plan `route` crosses in order, each a tile's { left, top, width }, her own
+// first and her seat's last, over `cols` (MarginCatPaths.js's columns()) for a cat `at`
+// { wide, tall, air }: what her puppy goes along and jumps between as he follows her in
+// sight (Joel, 2026-12-16 16:33Z: "the puppy, when moving across windows, needs to jump
+// like the kitty instead of disappearing and reappearing"). Null where her way is anything
+// but walks along level tops and leaps over the gaps between them: a climb, a fall, a ride,
+// a top at another height, or a stand over no column's top, as on a floating window.
+const LEVEL = ["goes", "leaps", "holds"];
+function tops(route, cols, at) {
+    const under = spot => (cols ?? []).find(one => spot.x + at.wide / 2 >= one.left
+        && spot.x + at.wide / 2 <= one.right
+        && Math.abs(spot.y - (one.top - at.tall - at.air)) < 1) ?? null;
+    const beats = route?.beats ?? [];
+    const stood = beats.map(beat => [beat.from, beat.to])
+        .reduce((all, ends) => all.concat(ends), []).map(under);
+    const level = beats.every(beat => LEVEL.includes(beat.kind)) && !stood.includes(null)
+        && stood.every(one => Math.abs(one.top - stood[0].top) < 1);
+    return !level || stood.length === 0 ? null
+        : stood.filter((one, i) => one !== stood[i - 1])
+            .map(one => ({ left: one.left, top: one.top, width: one.right - one.left }));
+}
+
 // How a walk reached the screen, as the journal says it once it sits:
 // `shown`, when niri presented each of its frames, in monotonic ms, so
 // the gaps between them say whether it moved at the screen's rate;

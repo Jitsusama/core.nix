@@ -341,8 +341,14 @@ milliseconds till she sits on it (`doing.bound`, from
 planned anew. It's null while she sits or plays, and on a workspace's
 slide until niri has said her new column. Under the launcher's card her
 clock is held and the time isn't said again, so she sits later than
-told by as long as the card was up. What the puppy makes of it is the
-ledge's.
+told by as long as the card was up. With them go that seat's tile
+(`bound.column`) and, for a walk, the tops her plan crosses in order
+(`bound.tops`, from `tops()`), her own first and her seat's last: null
+where her way is anything but walks along level tops and leaps over the
+gaps between, so a climb, a fall, a top at another height or a floating
+window says none, and so does a workspace's move. They're as her plan
+had them, the tiles where niri will bring them to rest. What the puppy
+makes of them is the ledge's.
 
 ## Her Yarn
 
