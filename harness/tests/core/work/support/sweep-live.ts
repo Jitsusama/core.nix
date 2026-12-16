@@ -35,8 +35,8 @@ import {
 	PUSHED_SETTLE_MS,
 	sweepEndedTrees,
 } from "../../../../lib/core/work/sweep.ts";
-import { treeIdentity } from "../../../../lib/core/work/tree.ts";
 import { disposeRepo, freshRepo, git } from "../../../support/git-fixture.ts";
+import { snapshotAt } from "./emptied-snapshot.ts";
 
 /** An exec over real processes, shaped the way the library expects. */
 export const exec = (command: string, args: readonly string[]) =>
@@ -330,15 +330,8 @@ export async function pinnedWhereNoRefHolds(
 	await git(main, "checkout", "-q", "main");
 	await git(main, "branch", "-q", "-D", "before-rebase");
 	await git(main, "worktree", "add", "-q", "--detach", path, commit);
-	// The identity the broker gives a snapshot, so the pin is read back
-	// from the key it really writes.
 	memory.remember({
-		identity: treeIdentity({
-			intent: "snapshot",
-			repo: { key: "local:repo" },
-			purpose: "review",
-			commit,
-		}),
+		identity: snapshotAt(commit),
 		path,
 		providerId: "git-worktree",
 		owners: [...owners],

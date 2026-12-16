@@ -1,46 +1,60 @@
 /**
- * The quest workflow's slash commands, for a person at the prompt:
- * `/quest` to see the loaded quest or list them, and `/quest-resume`
- * to carry on one of its sessions.
+ * The workflow's slash commands, for a person at the prompt: `/hypha`
+ * to see the hypha this session extends or list them, and
+ * `/hypha-regrow` to carry on one of its sessions. Each still runs by
+ * the name it had, `/quest` and `/quest-resume`, which says where it
+ * went.
  */
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import { saidId, saidPriority } from "../../../lib/core/quest/said.ts";
 import { listAllQuests } from "../lifecycle.ts";
 import { formatQuestList } from "../render.ts";
 import { resumeQuestSession } from "../resume.ts";
 import type { QuestState } from "../state.ts";
 
-/** Register `/quest` and `/quest-resume` over the given state. */
+/** Register `/hypha` and `/hypha-regrow`, and the names they had. */
 export function registerQuestCommands(
 	pi: ExtensionAPI,
 	state: QuestState,
 ): void {
-	pi.registerCommand("quest", {
+	const shown: Parameters<ExtensionAPI["registerCommand"]>[1] = {
 		description:
-			"Show the loaded quest, or `/quest list` to discover quests under the questsRoot.",
+			"Show the hypha this session extends, or `/hypha list` for every hypha of the mycelium here.",
 		handler: async (args, ctx) => {
 			if (args?.trim() === "list") {
 				const entries = listAllQuests(state);
 				ctx.ui.notify(
 					entries.length > 0
 						? formatQuestList(entries)
-						: `No quests under ${state.questsRoot}.`,
+						: `No hyphae under ${state.questsRoot}.`,
 					"info",
 				);
 				return;
 			}
+			const tag = saidId(state.questId ?? "");
 			ctx.ui.notify(
 				state.questId
-					? `Quest ${state.questId} (${state.questStatus}/${state.questPriority}) → ${state.questDir}`
-					: "No quest loaded.",
+					? `Hypha ${tag} (${state.questStatus}, ${saidPriority(state.questPriority ?? "active")}) → ${state.questDir}`
+					: "This session extends no hypha.",
 				"info",
 			);
 		},
-	});
-
-	pi.registerCommand("quest-resume", {
+	};
+	const regrown: Parameters<ExtensionAPI["registerCommand"]>[1] = {
 		description:
-			"Carry on a session attached to the loaded quest: switch pi to it, or in a host, have the host adopt it. Usage: `/quest-resume <session-id>`",
+			"Carry on a session of the hypha this one extends: switch pi to it, or in a host, have the host adopt it. Usage: `/hypha-regrow <session-id>`",
 		handler: (args, ctx) => resumeQuestSession(pi, state, args, ctx),
+	};
+	pi.registerCommand("hypha", shown);
+	pi.registerCommand("hypha-regrow", regrown);
+	// The names they had, for a hand that still types them.
+	pi.registerCommand("quest", {
+		...shown,
+		description: "Once the name of `/hypha`, which it runs.",
+	});
+	pi.registerCommand("quest-resume", {
+		...regrown,
+		description: "Once the name of `/hypha-regrow`, which it runs.",
 	});
 }

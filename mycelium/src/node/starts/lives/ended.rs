@@ -139,7 +139,7 @@ pub(in crate::node::starts) struct EndedOn {
 /// Whether `start` is said to have ended, where its hold did: it
 /// began one, as a start refused didn't, no session named that hold,
 /// and it says no end yet.
-fn takes(start: &Kept) -> bool {
+pub(super) fn takes(start: &Kept) -> bool {
     start.refused.is_none() && start.session.is_empty() && start.ended.is_none()
 }
 
@@ -224,7 +224,7 @@ impl Starts {
     pub(in crate::node) fn ended(&self, machine: &str, held: &str, ended: Ended) {
         let named = (machine.to_owned(), held.to_owned());
         let mut book = self.lock();
-        let Some(start) = book.newest_of(&named) else {
+        if book.newest_of(&named).is_none() {
             if !book.going.is_empty() {
                 let early = &mut book.past.ends.early;
                 if early.len() >= EARLY_MOST {
@@ -233,13 +233,19 @@ impl Starts {
                 early.push((named, ended));
             }
             return;
-        };
-        if !takes(start) {
-            return;
         }
+        self.says_ended(&mut book, named, ended);
+    }
+
+    /// Has the newest start `book` holds of `hold` say `ended`, where
+    /// it keeps no session and says no end yet, and tells the file
+    /// by one line. Nothing where no start says anything new; else
+    /// whether the file took the line.
+    pub(super) fn says_ended(&self, book: &mut Book, hold: Hold, ended: Ended) -> Option<bool> {
+        let start = book.newest_of(&hold).filter(|start| takes(start))?;
         start.ended = Some(ended);
         book.past.told.tell();
-        self.write_ended(&mut book, named, ended);
+        Some(self.write_ended(book, hold, ended))
     }
 
     /// Appends a line for the end of `hold` to the book's file, in one
@@ -247,7 +253,8 @@ impl Starts {
     /// told of the first the file can't be told, and of how many more
     /// once the file takes one again: holds may end as fast as a
     /// session begins them, and the log is no place for that pace.
-    fn write_ended(&self, book: &mut Book, (machine, held): Hold, ended: Ended) {
+    /// Whether the file took the line.
+    fn write_ended(&self, book: &mut Book, (machine, held): Hold, ended: Ended) -> bool {
         let on = EndedOn {
             machine,
             held,
@@ -275,6 +282,7 @@ impl Starts {
                         self.file.display()
                     );
                 }
+                true
             }
             Err(error) => {
                 if *unwritten == 0 {
@@ -287,6 +295,7 @@ impl Starts {
                     );
                 }
                 *unwritten = unwritten.saturating_add(1);
+                false
             }
         }
     }

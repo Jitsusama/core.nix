@@ -68,8 +68,9 @@ folder for each thing asked.
   place, or that no ask of its asker's does it and whom they tell.
 - `running.rs`: the running of what another machine asks. The runs
   and lends an end carries, a run handed to this machine's node,
-  what lets a room beside this one run here, what a run says sent
-  back, and what a node's asks are told of a machine that knows no
+  what lets a room beside this one run here, how a run a worker this
+  machine dialled asks is handed on strictly fenced, what a run says
+  sent back, and what a node's asks are told of a machine that knows no
   run.
 - `senses.rs`: what a room asks to be told of an outside source its
   maker's machine reads, as the machine that reads it answers. The
