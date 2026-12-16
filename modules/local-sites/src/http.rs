@@ -156,12 +156,14 @@ pub fn answer(server: &Server, stream: TcpStream) {
 const PROVEN: &str = "/proven";
 
 /// What a browser shows once it is proven: one line, in the tab the
-/// prover opened, which the tab he came from needs nothing of.
+/// prover opened, which the tab he came from needs nothing of. Its one
+/// rule opens on the width, since one opening on a name and a number
+/// reads to the commands' check as a column padded by hand.
 const PROVEN_PAGE: &str = "<!doctype html>\n<html lang=\"en-CA\">\n<meta charset=\"utf-8\">\n\
     <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
     <meta name=\"color-scheme\" content=\"dark light\">\n<title>This Browser Is Yours</title>\n\
-    <style>body{font:1.125rem/1.6 ui-serif,Georgia,serif;max-width:34rem;\
-    margin:22vh auto 0;padding:0 1.5rem}</style>\n\
+    <style>body{max-width:34rem;margin:22vh auto 0;padding:0 1.5rem;\
+    font:1.125rem/1.6 ui-serif,Georgia,serif}</style>\n\
     <p>This browser is proven as yours. Close this tab: the map you came from acts now.</p>\n\
     </html>\n";
 
