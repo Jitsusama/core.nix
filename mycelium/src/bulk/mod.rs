@@ -15,10 +15,14 @@
 //! taken only where a done file this machine already holds names it
 //! so. `protocol/the-bulk-road.md` says the whole.
 
+pub mod dialled;
 pub mod ground;
 pub mod landing;
 pub mod lines;
 pub mod refusals;
+pub mod resumed;
+pub mod sending;
+pub mod unsent;
 
 #[cfg(test)]
 mod tests;
@@ -43,6 +47,14 @@ pub const WHOLE_PAST: u64 = 63;
 /// machine pass, so a disk that filled since the first part was
 /// judged still takes no part past it.
 pub const PART_PAST: u64 = 70;
+
+/// How many times a chunk the landing end left out by its sum is
+/// sent before its part is given up.
+pub const CHUNK_TRIES: u32 = 3;
+
+/// How many streams running may end with no more of a part staged
+/// before the part is given up.
+pub const ENDED_MOST: u32 = 5;
 
 /// How many bulk streams a machine lands at once, from every machine
 /// together; from any one it lands one.
