@@ -1102,6 +1102,8 @@ mod tests {
     #[tokio::test(start_paused = true)]
     async fn ctrl_c_while_waiting_ends_the_join() {
         let mut joining = Scripted::ending(&[(DROPPED, 0), (0, 0)]);
+        // Ctrl+C is pressed half a second on, inside the first wait of a
+        // second.
         let pressed = tokio::time::sleep(Duration::from_millis(500));
 
         let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
@@ -1405,6 +1407,8 @@ mod tests {
             keys: Some(VecDeque::new()),
             ..Scripted::ending(&[(7, 0)])
         };
+        // Ctrl+C is pressed a minute on by the stopped clock: the window
+        // stays until then.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
@@ -1428,6 +1432,7 @@ mod tests {
             keys: Some(VecDeque::new()),
             ..Scripted::ending(&[(7, 0)])
         };
+        // Ctrl+C is pressed a second on, while the node is still asked.
         let pressed = tokio::time::sleep(Duration::from_secs(1));
 
         let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
@@ -1583,6 +1588,7 @@ mod tests {
             unlisted_from: Some(6),
             ..Scripted::ending(&[(7, 0)])
         };
+        // The window is left a minute before Ctrl+C, to outlast the node.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
@@ -1619,6 +1625,7 @@ mod tests {
             listed_again_from: Some(8),
             ..Scripted::ending(&[(7, 0)])
         };
+        // A minute before Ctrl+C gives the node time to list it again.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         let ended = rejoin("skiff", &mut joining, Waits::default(), pressed).await;
@@ -1648,6 +1655,7 @@ mod tests {
             titled: Some("Harbour\" has ended. Press Return. \""),
             ..Scripted::ending(&[(7, 0)])
         };
+        // Ctrl+C a minute on: the window has said its lines by then.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         rejoin("skiff", &mut joining, Waits::default(), pressed)
@@ -1674,6 +1682,7 @@ mod tests {
             unlisted_from: Some(6),
             ..Scripted::ending(&[(137, 0)])
         };
+        // Ctrl+C a minute on, once the window has named its keys.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         rejoin("skiff", &mut joining, Waits::default(), pressed)
@@ -1711,6 +1720,7 @@ mod tests {
             unlisted_from: Some(6),
             ..Scripted::ending(&[(137, 0)])
         };
+        // Ctrl+C a minute on, after each line a person reads is said.
         let pressed = tokio::time::sleep(Duration::from_secs(60));
 
         rejoin(
@@ -2464,6 +2474,7 @@ mod tests {
         kept.resize(kept.len() + 65536, 0xff);
         kept.push(b'\n');
         writing.write_all(&kept).await.expect("the word is kept");
+        // The node keeps the word 46 s, a second past how long a try holds.
         tokio::time::sleep(Duration::from_secs(46)).await;
         let gone = Instant::now();
         drop(writing);
@@ -2971,6 +2982,8 @@ mod tests {
         let again = Duration::from_secs(30);
         windows.session = Some(SessionListed::of("0e50", "Harbour work".to_owned()));
         windows.learns(&node, "skiff", &target, again);
+        // Two and a half of those waits pass: every try in them finds the
+        // name taken.
         tokio::time::sleep(again * 5 / 2).await;
         assert!(!seat.exists(), "the seat couldn't be written");
 
@@ -2978,8 +2991,10 @@ mod tests {
         std::fs::remove_dir(&writing).expect("the name is free again");
         windows.learns(&node, "skiff", &target, again);
         let due = again + spread(again);
+        // To a millisecond short of when the newer is due to be written.
         tokio::time::sleep(due.saturating_sub(Duration::from_millis(1))).await;
         assert!(!seat.exists(), "the older session is written by nothing");
+        // And a millisecond past it: the try that writes the newer has run.
         tokio::time::sleep(Duration::from_millis(2)).await;
 
         let kept = std::fs::read_to_string(&seat);
@@ -3040,6 +3055,8 @@ mod tests {
             // The node's end of the watch, open until the words' wait ended.
             let (_kept, stopped) = ended.expect("the session is kept and the wait ends");
             tokio::time::pause();
+            // Three hours pass on the stopped clock, past when the older one
+            // was to be written.
             tokio::time::sleep(hour * 3).await;
             stopped
         });
@@ -3119,6 +3136,8 @@ mod tests {
             std::fs::remove_dir_all(&seat).expect("the seat's name is free again");
             windows.learns(&node, "skiff", &target, hour);
             tokio::time::pause();
+            // Three hours pass on the stopped clock, past when the try after
+            // writes the session heard.
             tokio::time::sleep(hour * 3).await;
             stopped
         });
