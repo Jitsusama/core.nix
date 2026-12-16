@@ -468,6 +468,65 @@
         && alone == [ (builtins.head shared) ]
       );
 
+  # The marks the guard reads as a carry's are the two mycelium's carry
+  # writes, and a machine's folder of handovers goes by the name its
+  # writers give it: a session by what the node recorded, else its
+  # hostname's first label, and the node by its hostname's first label.
+  # The guard repeats each, in another language than one writer and
+  # another crate than the other, so a changed ending or naming on either
+  # side would leave it holding nothing for a carried quest, whose scratch
+  # then goes by age, and no test of either side would see it, each being
+  # right alone. The sources are read by their lines, which is what the
+  # words name: a writer that came to say the same another way fails
+  # here, and is then read anew. That it can fail is seen on an ending
+  # mycelium gives to no mark the guard reads, and on a name it gives to
+  # nothing.
+  disk-guard-reads-the-marks-a-carry-writes =
+    let
+      lines = file: lib.splitString "\n" (builtins.readFile file);
+      carried = lines ./src/carried.rs;
+      through = lines ../../mycelium/src/carry/through.rs;
+      records = lines ../../mycelium/src/place/records.rs;
+      session = lines ../../harness/lib/internal/machine/machine.ts;
+      # What mycelium's carry gives its constant `name`, where it gives
+      # one, on one line.
+      given =
+        name:
+        let
+          head = "pub const ${name}: &str = \"";
+          found = builtins.filter (lib.hasPrefix head) through;
+        in
+        if builtins.length found != 1 then
+          null
+        else
+          lib.removeSuffix "\";" (lib.removePrefix head (builtins.head found));
+      marks = builtins.filter (lib.hasPrefix "const MARKS: [&str; 2] = ") carried;
+      read = ending: ending != null && builtins.any (lib.hasInfix "\"${ending}\"") marks;
+      says = text: builtins.any (lib.hasInfix text);
+      # Whether the line after the one that opens `function` is `next`.
+      opens =
+        function: next: source:
+        let
+          at = lib.lists.findFirstIndex (lib.hasInfix function) null source;
+        in
+        at != null && lib.hasInfix next (builtins.elemAt source (at + 1));
+    in
+    holds "disk-guard-reads-the-marks-a-carry-writes"
+      "The disk guard's two marks of a carry (MARKS in modules/disk-guard/src/carried.rs) aren't the endings mycelium's carry gives its going mark and its done file (GOING and DONE in mycelium/src/carry/through.rs), or a machine's folder of handovers is no longer named as the guard reads it: by the first label of what the node recorded in its state's machine file or of the hostname (thisMachine in harness/lib/internal/machine/machine.ts, short_host in mycelium/src/carry/through.rs, machine_record in mycelium/src/place/records.rs, label in modules/disk-guard/src/carried.rs). Read the side that changed and make the other say the same, then these words."
+      (
+        builtins.length marks == 1
+        && read (given "GOING")
+        && read (given "DONE")
+        && given "STARTED" != null
+        && !(read (given "STARTED"))
+        && given "NOWHERE" == null
+        && says ''return kept ?? (system.split(".")[0] || system);'' session
+        && opens "fn short_host(host: &str) -> &str {" "host.split('.')" through
+        && opens "fn machine_record(state: &Path) -> PathBuf {" ''state.join("machine")'' records
+        && opens "fn label(name: &str) -> Option<String> {" "let whole = name.trim();" carried
+        && says "let first = whole.split('.').next().unwrap_or(whole);" carried
+      );
+
   # The account's GitHub predicate calls a checkout finished only when a
   # merged pull request's head is exactly its own, built as home.nix builds
   # it but over a stand-in gh (tests/disk-guard-asks-github-what-merged.sh).

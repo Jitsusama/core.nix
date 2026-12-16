@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 /// quest where no session ran: the mark the node leaves as it takes a
 /// session to a machine, and the done file the session writes as it
 /// hands over, before it ends. They are `GOING` and `DONE` of
-/// `mycelium/src/carry/through.rs`, tied to them by these words alone.
+/// `mycelium/src/carry/through.rs`, held to them by the check
+/// `disk-guard-reads-the-marks-a-carry-writes`, which reads this line.
 const MARKS: [&str; 2] = [".going", ".done.json"];
 
 /// The most a record of a machine's name holds, in bytes: the longest

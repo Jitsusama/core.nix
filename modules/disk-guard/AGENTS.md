@@ -502,7 +502,9 @@ or launchd, and [`home.nix`][2] the account's.
   machine's in it that won't list, and a mark listed that can't be
   looked at.
   `src/carried.rs` holds the reading, and repeats the two endings
-  mycelium's carry gives its marks, which no check ties together.
+  mycelium's carry gives its marks and how its writers name a
+  machine's folder; the check `disk-guard-reads-the-marks-a-carry-writes`
+  reads both sides' sources and fails when either changes alone.
   Known and left: nothing takes a mark away when its session comes
   home or ends elsewhere,
   so a quest once carried is held until its mark goes, and one is
