@@ -59,7 +59,9 @@
 # began on and of main as it is by then, so a landing between the two
 # leaves none unrun; after a landing later than that it stays unrun
 # until a later run owes test:host. A head made again on main and run
-# whole meets both. No merged run is weighed where both moved a path,
+# whole meets both, and so does a kept run told MAIN_SHA, which runs
+# the whole gate at what git makes of the head and the main it
+# names, for that main. No merged run is weighed where both moved a path,
 # and that head is made again on main, nor where main holds the
 # package as the head left it, where none is owed.
 

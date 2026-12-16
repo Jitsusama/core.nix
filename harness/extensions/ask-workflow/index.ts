@@ -19,6 +19,12 @@
  * minutes, or asked while the screen is locked or the person is away
  * from it, it parks on their look list and the session carries on
  * (see parking.ts), until the session takes up new work.
+ *
+ * In a session whose host bound it with no screen, one question is
+ * still asked: it is said whole with its want, for the window that
+ * reads the session from its node to draw, and answered by the want's
+ * id (lib/ui/panel/panel-said.ts). Several questions are not said yet,
+ * and the agent is told to ask them one at a time.
  */
 
 import { join } from "node:path";
@@ -34,6 +40,7 @@ import {
 	noPersonHere,
 	noPersonSaid,
 } from "../../lib/internal/session/no-person.ts";
+import { drawsNothing } from "../../lib/internal/session/no-screen.ts";
 import type { WantAsk } from "../../lib/internal/session/wants.ts";
 import { renderMarkdown } from "../../lib/ui/content-renderer.ts";
 import { count } from "../../lib/ui/count.ts";
@@ -92,6 +99,15 @@ interface AskResult {
 
 /** What a parked question's record and result say, past its mark. */
 const PARKED_SAID = "parked on the look list, unanswered";
+
+/**
+ * What several questions answer in a session with no screen of pi's,
+ * where only one is said: what to do, since one alone reaches the
+ * person and an error saying no interface is there would have the
+ * agent decide for them.
+ */
+const ONE_AT_A_TIME =
+	"Error: this session has no screen of pi's, and the window that draws its questions takes one at a time. Ask each question in a call of its own.";
 
 /** What begins a run a host carries on, which pi's runForHost names it. */
 const CARRIED_ON = "continue";
@@ -384,7 +400,13 @@ export default function ask(pi: ExtensionAPI) {
 					details: { questions, answers: [], cancelled: false },
 				};
 			}
-			if (!ctx.hasUI) {
+			// With no interface a question is asked only where a window
+			// that is not pi's draws it, and only the one a prompt says whole.
+			const saying = !ctx.hasUI && drawsNothing(ctx);
+			if (saying && params.questions.length > 1) {
+				return errorResult(ONE_AT_A_TIME);
+			}
+			if (!ctx.hasUI && !saying) {
 				return errorResult(
 					"Error: UI not available (running in non-interactive mode)",
 				);

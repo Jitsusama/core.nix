@@ -10,9 +10,15 @@
 //! the person's node, and that node holds every session of the realm.
 //!
 //! Asked for workers linked beside each other too, each worker's node
-//! keeps a way of its own to the workers named next after it, as
-//! machines made beside each other link, and what two so linked say
-//! to each other no longer has to cross the person's node.
+//! dials the workers named next after it, as machines made beside
+//! each other do, and what two so linked say to each other no longer
+//! has to cross the person's node. They dial as a fleet's workers do
+//! ([`By::Lines`]): each by the lines of a file of SSH links, with a
+//! stand-in for `ssh` that runs the far worker's end, so neither holds
+//! the other as a worker of its own and the later-named of a pair
+//! rests on the other's dial. Given each other as a maker is given
+//! its workers ([`By::Program`]), which no machine of a fleet is,
+//! each holds the other as its own and the pair never rests.
 
 use std::fs;
 use std::io::{self, Read, Seek, SeekFrom};
@@ -41,6 +47,17 @@ const LOG_KEPT: u64 = 4 * 1024 * 1024;
 /// links went first.
 const WORKERS_KEPT: usize = 3;
 
+/// How a worker's node is given the workers it dials beside it.
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum By {
+    /// As lines of a file of SSH links (`--ssh-file`), which is how
+    /// machines made beside each other are given one another.
+    Lines,
+    /// As a provider's program (`--via`), which is how a maker is
+    /// given the machines it made, and no worker another.
+    Program,
+}
+
 /// The person's node, and a worker's node for each machine of cells.
 pub struct Spread {
     home: Home,
@@ -52,15 +69,15 @@ pub struct Spread {
 impl Spread {
     /// Starts `machines` workers' nodes, each in a home of its own
     /// beneath `within`, then the person's node with a way to each.
-    /// Each worker's node is given a way of its own to the `beside`
-    /// workers named next after it, the last going round to the
-    /// first, so with one fewer than there are machines every worker
-    /// links every other.
+    /// Each worker's node is given, `by` lines or a program, the
+    /// `beside` workers named next after it, the last going round to
+    /// the first, so with one fewer than there are machines every
+    /// worker links every other.
     pub fn started(
         within: Option<&Path>,
         mycelium: &Path,
         machines: usize,
-        beside: usize,
+        (beside, by): (usize, By),
     ) -> io::Result<(Self, Vec<Measure>)> {
         let begun = Instant::now();
         let home = Home::laid(within)?;
@@ -80,6 +97,7 @@ impl Spread {
             vias.push(format!("{}:{name}", way.display()));
             homes.push((far, name));
         }
+        let names: Vec<String> = homes.iter().map(|(_, name)| name.clone()).collect();
         let mut workers = Vec::with_capacity(machines);
         for (machine, (far, name)) in homes.into_iter().enumerate() {
             let mut words = vec![
@@ -90,19 +108,37 @@ impl Spread {
                 account.clone(),
             ];
             let next = (1..=beside.min(machines.saturating_sub(1)))
-                .filter_map(|step| vias.get((machine + step) % machines));
-            words.extend(next.flat_map(|via| ["--via".to_owned(), via.clone()]));
+                .map(|step| (machine + step) % machines);
+            match by {
+                By::Program => {
+                    let next = next.filter_map(|at| vias.get(at));
+                    words.extend(next.flat_map(|via| ["--via".to_owned(), via.clone()]));
+                }
+                By::Lines if beside == 0 => {}
+                By::Lines => {
+                    let next = next.filter_map(|at| names.get(at));
+                    let lines = lined(&far, &ways, next)?;
+                    words.extend(["--ssh-file".to_owned(), lines.display().to_string()]);
+                }
+            }
             let node = Node::started(&far, mycelium, &name, &words, 0)?;
             workers.push((far, node));
         }
         let started = begun.elapsed();
         let vias: Vec<String> = (vias.into_iter())
             .flat_map(|via| ["--via".to_owned(), via])
+            .chain(home.serves()?)
             .collect();
         let person = Node::started(&home, mycelium, MACHINE, &vias, 0)?;
         let measures = vec![
             Measure::said("rig", "workers' nodes started", started.as_secs_f64(), "s").noted(
-                format!("{machines} machines, each with a way to the {beside} named next"),
+                format!(
+                    "{machines} machines, each given the {beside} named next {}",
+                    match by {
+                        By::Lines => "as lines of a file of SSH links",
+                        By::Program => "as a provider's program, each so a worker of its own",
+                    }
+                ),
             ),
             person.took_to_answer(),
         ];
@@ -215,9 +251,11 @@ impl Spread {
     /// How many times the workers' nodes say a newer link with a
     /// machine took over the link they held with it, all summed. Two
     /// workers that dial each other each arrive at the other as a
-    /// newer link, so each takes the other's over and is dialled
-    /// again (`src/link/takeover.rs`). It has no bound: the code
-    /// names none.
+    /// newer link, so each takes the other's over
+    /// (`src/link/takeover.rs`): given each other as lines, the
+    /// later-named then rests on the other's dial and the pair
+    /// settles; given each other as a program, neither rests and
+    /// they go on. It has no bound: the code names none.
     pub fn took_over(&self) -> Measure {
         let taken: usize = (self.workers.iter())
             .map(|(home, _)| {
@@ -413,6 +451,41 @@ fn way_to(far: &Home, mycelium: &Path, installed: &Path, name: &str) -> String {
         installed.display(),
         mycelium.display(),
     )
+}
+
+/// Gives the node in `far` the workers `next` to dial as a fleet's
+/// worker is given the machines beside it: a file of SSH links, a
+/// line each with the name its writer gives the machine it reaches,
+/// and a stand-in for `ssh` first on the node's search path, which
+/// runs the way to the machine a dial names as a login there would
+/// run its `mycelium link`. Says where the file is.
+fn lined<'a>(
+    far: &Home,
+    ways: &Path,
+    next: impl Iterator<Item = &'a String>,
+) -> io::Result<PathBuf> {
+    let lines: Vec<String> = next
+        .map(|name| format!("{name}\n# {name} is named {name}\n"))
+        .collect();
+    let lines = lines.concat();
+    let file = far.root().join("beside");
+    fs::write(&file, lines)?;
+    // A node takes no file of links another account may write.
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o600))?;
+    let searched = far.searched_first();
+    fs::create_dir_all(&searched)?;
+    let ssh = searched.join("ssh");
+    // A dial says its options, `--`, the destination, the command,
+    // `link`, `--realm` and the realm (`src/link/dial.rs`); a way is
+    // asked `link`, the place and the realm.
+    let stands_in = format!(
+        "#!/bin/sh\nwhile [ \"$#\" -gt 0 ] && [ \"$1\" != -- ]; do shift; done\n\
+         [ \"$#\" -ge 6 ] || exit 64\nexec '{}'/\"$2\" link \"$2\" \"$6\"\n",
+        ways.display()
+    );
+    fs::write(&ssh, stands_in)?;
+    fs::set_permissions(&ssh, fs::Permissions::from_mode(0o700))?;
+    Ok(file)
 }
 
 /// The processes `parent` started that still run.

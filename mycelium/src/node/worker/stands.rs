@@ -19,7 +19,8 @@
 //! one whose connection closed until the program its hold wakes
 //! takes it over or the hold ends ([`Present::keeps`]). The node
 //! marks which it kept beside the hold, so a node started after it
-//! takes the presence up again ([`Holdings::take_up_kept`]).
+//! takes the presence up again ([`Holdings::take_up_kept`]), as it
+//! does one left in a hold that presents nothing ([`Holdings::take_up_left`]).
 //!
 //! A program below a hold decides how often it connects, presents and
 //! hangs up, so what the log says of a presence that stands, and of
@@ -343,6 +344,7 @@ impl Holdings {
         let looking = self.looking();
         let _one = looking.lock().unwrap_or_else(PoisonError::into_inner);
         self.take_up_kept(shared, None);
+        self.take_up_left(shared);
         self.tell_held_back(shared);
         self.settle_ends(shared);
         self.sees_unnamed(shared);
@@ -489,6 +491,7 @@ impl Holdings {
                 connection.holding = Some(holding);
                 connection.wake = Some(wake);
                 connection.stands = true;
+                connection.closed = Some(Closed::unseen(None));
             }
             said!(
                 "a worker's presence of {session}, kept while the hold it ran in is parked, \

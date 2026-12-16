@@ -69,7 +69,6 @@ extensions/quest-workflow/verbs/budget-sweep.ts 3
 extensions/quest-workflow/verbs/budget.ts 13
 extensions/quest-workflow/verbs/conclude.ts 1
 extensions/quest-workflow/verbs/config.ts 13
-extensions/quest-workflow/verbs/create-parent.ts 2
 extensions/quest-workflow/verbs/document.ts 1
 extensions/quest-workflow/verbs/far.ts 4
 extensions/quest-workflow/verbs/mission.ts 2
