@@ -583,3 +583,26 @@ async fn an_end_apart_says_no_word_its_nodes_record_holds_of_a_session_that_runs
         "none of the one the record says runs elsewhere, beside the one that runs here"
     );
 }
+
+// A session says its own body, and a key of that body is the
+// session's word. One named `stuck` there is no node's word: it
+// stays a field of the body, and no end reads the session stuck by
+// it, since only a node says so.
+#[tokio::test(start_paused = true)]
+async fn a_key_named_stuck_in_a_sessions_own_body_is_never_read_as_its_nodes_word() {
+    let (skiff, kestrel) = (Memory::default(), Memory::default());
+    let mut body = lane("kest01", "waits");
+    body["stuck"] = word("what the session says of itself");
+    kestrel.start_here("kest01", body, true);
+    kestrel.start_here("kest02", lane("kest02", "waits"), true);
+    let _link = linked(&skiff, &kestrel, 1 << 16);
+    // A link says the sessions in the order of their ids.
+    until(&skiff, |store| holds(store, "kest02")).await;
+
+    assert!(holds(&skiff, "kest01"), "the session crossed");
+    assert_eq!(
+        (stuck_read(&kestrel, "kest01"), stuck_read(&skiff, "kest01")),
+        (None, None),
+        "what each machine reads it stuck on, its node having said nothing"
+    );
+}
