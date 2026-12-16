@@ -551,6 +551,32 @@ fn needles(realm: &Realm, n: usize) -> Vec<Vec<u8>> {
         .collect()
 }
 
+/// Asks `asked` of the node at `socket` and gives `each` every line
+/// it answers with, as far as one is kept, with its whole length,
+/// until the node hangs up or `each` says false. Nothing is given
+/// where the node can't be asked.
+async fn answered(socket: &Path, asked: &str, mut each: impl FnMut(&[u8], u64) -> bool) {
+    let opened = async {
+        let mut stream = UnixStream::connect(socket).await?;
+        stream.write_all(format!("{asked}\n").as_bytes()).await?;
+        io::Result::Ok(stream)
+    };
+    let Ok(mut stream) = opened.await else {
+        return;
+    };
+    let mut buffer = vec![0_u8; 1 << 16];
+    let mut lines = Lines::default();
+    loop {
+        let read = match stream.read(&mut buffer).await {
+            Ok(read) if read > 0 => read,
+            _ => break,
+        };
+        if !lines.take(&buffer[..read], &mut each) {
+            break;
+        }
+    }
+}
+
 /// One cell's watch, read until the node hangs up.
 async fn watched(
     socket: PathBuf,
@@ -562,44 +588,25 @@ async fn watched(
     gate: Arc<Semaphore>,
 ) {
     let mut turn = gate.acquire_owned().await.ok();
-    let opened = async {
-        let mut stream = UnixStream::connect(&socket).await?;
-        stream.write_all(format!("{asked}\n").as_bytes()).await?;
-        io::Result::Ok(stream)
-    };
-    let Ok(mut stream) = opened.await else {
-        tally.ended.fetch_add(1, Ordering::Relaxed);
-        return;
-    };
-    let mut buffer = vec![0_u8; 1 << 16];
-    let mut lines = Lines::default();
     let mut open = false;
-    loop {
-        let read = match stream.read(&mut buffer).await {
-            Ok(read) if read > 0 => read,
-            _ => break,
-        };
-        let more = lines.take(&buffer[..read], |kept, bytes| {
-            if open {
-                heard_in(kept, bytes, &needles, &tally, &heard, start);
-            } else if kept.starts_with(b"{\"Err\"") {
-                return false;
-            } else {
-                tally.first_bytes.fetch_add(bytes, Ordering::Relaxed);
-                tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
-                // The latest messages close a watch's first state.
-                if kept.starts_with(b"{\"MessagesChanged\"") {
-                    open = true;
-                    tally.opened.fetch_add(1, Ordering::Relaxed);
-                    turn.take();
-                }
+    answered(&socket, &asked, |kept, bytes| {
+        if open {
+            heard_in(kept, bytes, &needles, &tally, &heard, start);
+        } else if kept.starts_with(b"{\"Err\"") {
+            return false;
+        } else {
+            tally.first_bytes.fetch_add(bytes, Ordering::Relaxed);
+            tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
+            // The latest messages close a watch's first state.
+            if kept.starts_with(b"{\"MessagesChanged\"") {
+                open = true;
+                tally.opened.fetch_add(1, Ordering::Relaxed);
+                turn.take();
             }
-            true
-        });
-        if !more {
-            break;
         }
-    }
+        true
+    })
+    .await;
     tally.ended.fetch_add(1, Ordering::Relaxed);
 }
 
@@ -609,39 +616,20 @@ async fn watched(
 /// watch (harness/lib/mesh/node-watch.ts).
 async fn fed(socket: PathBuf, asked: String, tally: Arc<Tally>, gate: Arc<Semaphore>) {
     let mut turn = gate.acquire_owned().await.ok();
-    let opened = async {
-        let mut stream = UnixStream::connect(&socket).await?;
-        stream.write_all(format!("{asked}\n").as_bytes()).await?;
-        io::Result::Ok(stream)
-    };
-    let Ok(mut stream) = opened.await else {
-        tally.feeds_ended.fetch_add(1, Ordering::Relaxed);
-        return;
-    };
-    let mut buffer = vec![0_u8; 1 << 16];
-    let mut lines = Lines::default();
     let mut open = false;
-    loop {
-        let read = match stream.read(&mut buffer).await {
-            Ok(read) if read > 0 => read,
-            _ => break,
-        };
-        let more = lines.take(&buffer[..read], |kept, bytes| {
-            if open {
-                tally.feed_bytes.fetch_add(bytes, Ordering::Relaxed);
-            } else if kept.starts_with(b"{\"SessionsChanged\"") {
-                open = true;
-                tally.fed.fetch_add(1, Ordering::Relaxed);
-                tally.feed_first_bytes.fetch_add(bytes, Ordering::Relaxed);
-                tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
-                turn.take();
-            }
-            !kept.starts_with(b"{\"Err\"")
-        });
-        if !more {
-            break;
+    answered(&socket, &asked, |kept, bytes| {
+        if open {
+            tally.feed_bytes.fetch_add(bytes, Ordering::Relaxed);
+        } else if kept.starts_with(b"{\"SessionsChanged\"") {
+            open = true;
+            tally.fed.fetch_add(1, Ordering::Relaxed);
+            tally.feed_first_bytes.fetch_add(bytes, Ordering::Relaxed);
+            tally.first_longest.fetch_max(bytes, Ordering::Relaxed);
+            turn.take();
         }
-    }
+        !kept.starts_with(b"{\"Err\"")
+    })
+    .await;
     tally.feeds_ended.fetch_add(1, Ordering::Relaxed);
 }
 
