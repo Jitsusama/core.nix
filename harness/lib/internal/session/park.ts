@@ -86,10 +86,12 @@ import {
 	type JudgedBy,
 	markerAt,
 	markerIn,
+	outlived,
 	type Parked,
 	parkedPath,
 	parkFolder,
 	standsThisBoot,
+	writtenThisBoot,
 } from "./park-marker.ts";
 import { restartProgram } from "./restart-program.ts";
 
@@ -916,11 +918,13 @@ export function parkedWithQuest(
  * one naming a boot while this boot's token won't read, or naming none
  * where the machine won't say when it booted. A marker a gone process
  * left set aside is put back first (recoverSetAside), and judged with
- * the rest.
+ * the rest. `went` is told each session as its marker goes, with the
+ * other boot's token the marker named, where it named one.
  */
 export function clearOutlivedParks(
 	folder: string = parkFolder(),
 	by: JudgedBy = machineBooted,
+	went?: (session: string, boot?: string) => void,
 ): string[] {
 	let names: string[];
 	try {
@@ -938,7 +942,8 @@ export function clearOutlivedParks(
 		if (!name.endsWith(".json")) continue;
 		const session = name.slice(0, -".json".length);
 		const path = parkedPath(session, folder);
-		if (standsThisBoot(path, by)) continue;
+		const before = outlived(path, by);
+		if (before === undefined) continue;
 		try {
 			// It may have gone between the listing and now; gone is the aim.
 			rmSync(path, { force: true });
@@ -948,6 +953,7 @@ export function clearOutlivedParks(
 			continue;
 		}
 		cleared.push(session);
+		went?.(session, before.boot);
 	}
 	return cleared;
 }
@@ -1020,7 +1026,7 @@ export function clearOutlivedAwake(
 		if (!name.endsWith(".json")) continue;
 		const session = name.slice(0, -".json".length);
 		const path = awakePath(session, folder);
-		const pid = standsThisBoot(path, booted) ? pidOf(path, space) : 0;
+		const pid = writtenThisBoot(path, booted) ? pidOf(path, space) : 0;
 		if (pid === undefined || (pid > 0 && runs(pid))) continue;
 		try {
 			// It may have gone between the listing and now; gone is the aim.

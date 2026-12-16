@@ -46,6 +46,9 @@ const token = (): string => TOKEN;
 /** That boot, as a clearing's line is told of it. */
 const BOOT = { token: TOKEN, at: BOOTED };
 
+/** The session of 17 November whose marker named no boot, as a clearing took it. */
+const NOV_17 = [{ session: "s-nov-17" }];
+
 let folder: string;
 let written: string[];
 
@@ -115,8 +118,21 @@ describe("clearing what a boot outlived", () => {
 			kept: keptLines(),
 		}).toEqual({
 			stand: ["s-live-before", "s-live-since"],
-			kept: [clearedSaid(["s-dead-before", "s-dead-since"], BOOT)],
+			kept: [
+				"park: cleared 2 park markers made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-dead-before (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77), s-dead-since (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77)",
+			],
 		});
+	});
+
+	it("says which went for another boot's token and which by its file's time", () => {
+		parkedAt("s-dead-since", BOOTED + 60_000, EARLIER);
+		parkedAt("s-nov-17", Date.parse("2026-11-17T05:50:43Z"));
+
+		sweepOutlived(folder, { booted, token });
+
+		expect(keptLines().map((line) => line.split("They are: ")[1])).toEqual([
+			"s-dead-since (named boot 0B5A7C7E-3C1D-4A52-9E0B-6F2E1D9C8A77), s-nov-17",
+		]);
 	});
 
 	it("takes none that names a token while this boot's can't be read", () => {
@@ -185,7 +201,7 @@ describe("clearing what a boot outlived", () => {
 			screen: [
 				`park: cleared 1 park marker made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D, begun 2026-12-05T03:49:19.000Z). Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are named in ${clearedLog(folder)}.`,
 			],
-			kept: [clearedSaid(["s-nov-17"], BOOT)],
+			kept: [clearedSaid(NOV_17, BOOT)],
 			logged: [],
 		});
 	});
@@ -207,7 +223,7 @@ describe("clearing what a boot outlived", () => {
 
 		expect({ screens: screen.length, logged: written }).toEqual({
 			screens: 1,
-			logged: [`${clearedSaid(["s-nov-17"], BOOT)}\n`],
+			logged: [`${clearedSaid(NOV_17, BOOT)}\n`],
 		});
 	});
 
@@ -223,7 +239,7 @@ describe("clearing what a boot outlived", () => {
 			screen: (line) => screen.push(line),
 		});
 
-		expect(screen).toEqual([clearedSaid(["s-nov-17"], BOOT)]);
+		expect(screen).toEqual([clearedSaid(NOV_17, BOOT)]);
 	});
 
 	it("logs it on standard error where the session has no screen", () => {
@@ -231,7 +247,7 @@ describe("clearing what a boot outlived", () => {
 
 		sweepOutlived(folder, { booted, token });
 
-		expect(written).toEqual([`${clearedSaid(["s-nov-17"], BOOT)}\n`]);
+		expect(written).toEqual([`${clearedSaid(NOV_17, BOOT)}\n`]);
 	});
 });
 
@@ -274,8 +290,13 @@ describe("a session's start", () => {
 
 describe("the line a clearing says", () => {
 	it("names no boot where none is said, and never a name's odd characters raw", () => {
-		expect(clearedSaid(["s-1", "s\n2\u001b[31m"])).toBe(
-			"park: cleared 2 park markers made before this boot. Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-1, s?2??31m",
+		expect(
+			clearedSaid([
+				{ session: "s-1" },
+				{ session: "s\n2\u001b[31m", boot: "b\u001b[31m" },
+			]),
+		).toBe(
+			"park: cleared 2 park markers made before this boot. Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. They are: s-1, s?2??31m (named boot b??31m)",
 		);
 	});
 
@@ -283,8 +304,8 @@ describe("the line a clearing says", () => {
 		const opening = (line: string) => line.split(". Their sessions")[0];
 
 		expect([
-			opening(clearedSaid(["s-1"], { token: TOKEN })),
-			opening(clearedSaid(["s-1"], { at: BOOTED })),
+			opening(clearedSaid([{ session: "s-1" }], { token: TOKEN })),
+			opening(clearedSaid([{ session: "s-1" }], { at: BOOTED })),
 		]).toEqual([
 			"park: cleared 1 park marker made before this boot (1B2C3D4E-5F60-4A1B-8C2D-3E4F5A6B7C8D)",
 			"park: cleared 1 park marker made before this boot (begun 2026-12-05T03:49:19.000Z)",

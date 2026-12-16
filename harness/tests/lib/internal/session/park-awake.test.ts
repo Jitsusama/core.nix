@@ -81,6 +81,17 @@ describe("clearing awake notes that outlived what wrote them", () => {
 		expect(existsSync(live), "the live process's note kept").toBe(true);
 	});
 
+	it("judges a note by its file's time though it says a boot, as a park's marker does and a note doesn't", () => {
+		mkdirSync(join(folder, "awake"), { recursive: true });
+		const said = awakePath("said", folder);
+		const boot = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
+		writeFileSync(said, JSON.stringify({ session: "said", pid: LIVE, boot }));
+		utimesSync(said, (BOOT + 60_000) / 1000, (BOOT + 60_000) / 1000);
+
+		expect(clearOutlivedAwake(folder, booted, runs)).toEqual([]);
+		expect(existsSync(said), "the note of this boot's time kept").toBe(true);
+	});
+
 	it("keeps a note from this boot that names no process, as an older harness wrote", () => {
 		const unsigned = note("unsigned", BOOT + 60_000);
 

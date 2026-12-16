@@ -13,7 +13,11 @@
  * A marker goes for naming another boot's token, or, naming none, for
  * being written before this boot began
  * (`lib/internal/session/park-marker.ts`); the line names this boot by
- * both, as far as each reads.
+ * both, as far as each reads, and beside each session the other boot's
+ * token its marker named. A session with none beside it went by its
+ * file's time. So a token that moved under live parks, as a Mac's might
+ * at a wake nobody has read, shows as markers of one boot cleared by
+ * another with no reboot between.
  */
 
 import { appendFileSync } from "node:fs";
@@ -53,6 +57,13 @@ export interface JudgedBoot {
 	readonly at?: number;
 }
 
+/** A session whose marker a clearing took. */
+export interface Cleared {
+	readonly session: string;
+	/** The other boot's token its marker named, where it named one. */
+	readonly boot?: string;
+}
+
 /** The file in the park `folder` that keeps each clearing's line. */
 export function clearedLog(folder: string = parkFolder()): string {
 	return join(folder, "cleared.log");
@@ -74,11 +85,11 @@ function named(session: string): string {
  * token and by when it began, as far as each was read, so a time later
  * than the machine's real boot, as a clock stepped forward gives,
  * shows in the line itself; that time judged only a marker naming no
- * token. It ends by naming each session, or where `keptIn` is given,
- * the file that does.
+ * token. It ends by naming each session, with the boot its marker named
+ * where it named one, or where `keptIn` is given, the file that does.
  */
 export function clearedSaid(
-	sessions: readonly string[],
+	sessions: readonly Cleared[],
 	boot: JudgedBoot = {},
 	keptIn?: string,
 ): string {
@@ -91,9 +102,16 @@ export function clearedSaid(
 	const began = by.length === 0 ? "" : ` (${by.join(", ")})`;
 	const which =
 		keptIn === undefined
-			? `They are: ${sessions.map(named).join(", ")}`
+			? `They are: ${sessions.map(clearedNamed).join(", ")}`
 			: `They are named in ${keptIn}.`;
 	return `park: cleared ${count(sessions.length, "park marker")} made before this boot${began}. Their sessions are parked no more; each resumes from its log, and its park keeps no tree from the sweep. ${which}`;
+}
+
+/** One cleared session as the line names it. */
+function clearedNamed({ session, boot }: Cleared): string {
+	return boot === undefined
+		? named(session)
+		: `${named(session)} (named boot ${named(boot)})`;
 }
 
 /** Keeps `line` in the folder's file, answering the file, or nothing. */
@@ -124,7 +142,10 @@ export function sweepOutlived(
 	const booted = asks.booted ?? machineBooted;
 	const token = asks.token ?? currentBootToken;
 	clearOutlivedAwake(folder, booted);
-	const cleared = clearOutlivedParks(folder, { token, booted });
+	const cleared: Cleared[] = [];
+	clearOutlivedParks(folder, { token, booted }, (session, boot) =>
+		cleared.push(boot === undefined ? { session } : { session, boot }),
+	);
 	if (cleared.length === 0) return;
 	const boot = { token: token(), at: booted() };
 	const line = clearedSaid(cleared, boot);

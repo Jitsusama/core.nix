@@ -9,12 +9,17 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus, type EventBus } from "@earendil-works/pi-coding-agent";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-	type Parkable,
-	watch,
-} from "../../../extensions/park-workflow/watch.ts";
-import { currentBootToken } from "../../../lib/internal/boot-token.ts";
+	afterAll,
+	afterEach,
+	beforeAll,
+	beforeEach,
+	describe,
+	expect,
+	it,
+	vi,
+} from "vitest";
+import type { Parkable } from "../../../extensions/park-workflow/watch.ts";
 import {
 	PARK_NOW_ASK,
 	PARKED_EXIT,
@@ -23,6 +28,34 @@ import {
 } from "../../../lib/internal/session/park.ts";
 import type { Desk } from "../../../lib/internal/session/park-desktop.ts";
 import { parkedPath } from "../../../lib/internal/session/park-marker.ts";
+
+/**
+ * The boot the machine says it runs, in the token's place: no machine's
+ * own, so a marker naming none fails here wherever the cases run, a
+ * machine that offers no token included.
+ */
+const BOOT = "0f1e2d3c-4b5a-4697-8887-766554433221";
+
+const TOKEN_MODULE = "../../../lib/internal/boot-token.ts";
+
+/** Parking's watch, loaded anew over a machine that says {@link BOOT}. */
+let watch: typeof import("../../../extensions/park-workflow/watch.ts").watch;
+
+beforeAll(async () => {
+	// The suite's setup has loaded the token's module already, so what
+	// reads it is loaded again over the stand-in.
+	vi.resetModules();
+	vi.doMock(TOKEN_MODULE, async (original) => ({
+		...(await original<typeof import("../../../lib/internal/boot-token.ts")>()),
+		currentBootToken: () => BOOT,
+	}));
+	({ watch } = await import("../../../extensions/park-workflow/watch.ts"));
+});
+
+afterAll(() => {
+	vi.doUnmock(TOKEN_MODULE);
+	vi.resetModules();
+});
 
 const SESSION = "01a1af3c-26bc-7b80-990f-37848859ff67";
 /** The process the holder's record says it runs. */
@@ -89,11 +122,7 @@ describe("a session that parks", () => {
 		parkNow();
 
 		expect(exits).toEqual([PARKED_EXIT]);
-		expect(marker().boot).toBe(currentBootToken());
-		// Where the machine has a token at all, the marker must say it.
-		expect(typeof marker().boot).toBe(
-			process.platform === "linux" ? "string" : typeof currentBootToken(),
-		);
+		expect(marker().boot).toBe(BOOT);
 	});
 
 	it("names it still in the marker written once its windows were looked to", () => {
@@ -142,6 +171,6 @@ describe("a session that parks", () => {
 		expect(marker()).toMatchObject({
 			windows: { closed: [], open: "its window is on a workspace in sight" },
 		});
-		expect(marker().boot).toBe(currentBootToken());
+		expect(marker().boot).toBe(BOOT);
 	});
 });

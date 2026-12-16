@@ -6,7 +6,7 @@
  * its child crashed mid-turn loses that marker, so the next start
  * resumes it (F139).
  */
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, utimes } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,6 @@ import {
 } from "../../../host/engine/park-presence.ts";
 import { parking } from "../../../host/engine/parking.ts";
 import type { RosterEntry } from "../../../lib/core/session/roster.ts";
-import { currentBootToken } from "../../../lib/internal/boot-token.ts";
 import {
 	askWake,
 	parkedPath,
@@ -33,6 +32,10 @@ import { type Presence, presenceFileName } from "../../../lib/mesh/presence.ts";
 import { until } from "../../support/until.ts";
 
 const A = "a0000000-0000-4000-8000-000000000001";
+
+/** Two boots' tokens, neither any machine's own. */
+const THIS_BOOT = "0f1e2d3c-4b5a-4697-8887-766554433221";
+const EARLIER_BOOT = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
 
 let dir: string;
 beforeEach(async () => {
@@ -154,9 +157,6 @@ describe("a given-up child's conversation, as its presence says", () => {
 });
 
 describe("the marker a host that starts rests a conversation on", () => {
-	// Two boots' tokens, neither any machine's own.
-	const THIS_BOOT = "0f1e2d3c-4b5a-4697-8887-766554433221";
-	const EARLIER_BOOT = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d";
 	const WAKE = "/state/engine/a/wake";
 	const WRITTEN = new Date("2026-12-16T09:00:00.000Z");
 
@@ -200,15 +200,34 @@ describe("the marker a host that starts rests a conversation on", () => {
 
 	it("is none whose boot can't be judged now, which a moment on may read as an earlier boot's", async () => {
 		const named = await marked(EARLIER_BOOT);
-		expect(restsOn(A, WAKE, named, boot(undefined, 1))).toBe(false);
+		expect(restsOn(A, WAKE, named, boot(undefined, 1), vi.fn())).toBe(false);
 
 		const plain = await marked();
 		expect(
-			restsOn(A, WAKE, plain, {
-				token: () => THIS_BOOT,
-				booted: () => undefined,
-			}),
+			restsOn(
+				A,
+				WAKE,
+				plain,
+				{ token: () => THIS_BOOT, booted: () => undefined },
+				vi.fn(),
+			),
 		).toBe(false);
+	});
+
+	it("says why it resumes one whose boot can't be judged, and nothing of one it can judge", async () => {
+		const say = vi.fn();
+		const parks = await marked(EARLIER_BOOT);
+
+		restsOn(A, WAKE, parks, boot(THIS_BOOT, 1), say);
+		restsOn(A, "/elsewhere/wake", parks, boot(undefined, 1), say);
+		expect(say, "another boot's, or another holder's").not.toHaveBeenCalled();
+
+		restsOn(A, WAKE, parks, boot(undefined, 1), say);
+		expect(say.mock.calls).toEqual([
+			[
+				`host: the boot of ${A}'s park marker can't be judged now, as while this boot's token won't read, so it is resumed rather than rested. Said once, though others may follow.`,
+			],
+		]);
 	});
 
 	it("is one naming no token that was written since the boot began, and none written before", async () => {
@@ -229,14 +248,107 @@ describe("the marker a host that starts rests a conversation on", () => {
 describe("a given-up child's conversation", () => {
 	it("rests under a marker naming the boot it is rested in, as a park's does", () => {
 		const host = hostParking();
+		const place = {
+			...host.place,
+			booted: { token: () => THIS_BOOT, booted: () => 1000 },
+		};
 
-		expect(restGivenUp(entry(), host.place), "rested").toBeUndefined();
+		expect(restGivenUp(entry(), place), "rested").toBeUndefined();
 
 		const written: { boot?: string } = JSON.parse(
 			readFileSync(parkedPath(A, host.parks), "utf8"),
 		);
-		expect(written.boot).toBe(currentBootToken());
+		expect(written.boot).toBe(THIS_BOOT);
 		host.parked.unwatch(A);
+	});
+
+	describe("whose marker names this host's wake and a boot that can't be judged now", () => {
+		/** That marker, as its pi's park wrote it in some boot. */
+		const untold = (host: ReturnType<typeof hostParking>, named?: string) => {
+			const before = {
+				session: A,
+				sessionFile: entry().file,
+				cwd: dir,
+				addresses: ["A1B2C3"],
+				parkedAt: "2026-11-23T01:00:00.000Z",
+				pid: 4242,
+				wake: host.parked.wakeFile(A),
+			};
+			writeParked(
+				named === undefined ? before : { ...before, boot: named },
+				host.parks,
+			);
+			return before;
+		};
+		const written = (host: ReturnType<typeof hostParking>): unknown =>
+			JSON.parse(readFileSync(parkedPath(A, host.parks), "utf8"));
+
+		it("is written again naming the boot it is rested in, keeping what its park said", () => {
+			const host = hostParking();
+			const before = untold(host);
+			const place = {
+				...host.place,
+				booted: { token: () => THIS_BOOT, booted: () => undefined },
+			};
+
+			expect(restGivenUp(entry(), place), "rested").toBeUndefined();
+
+			expect(written(host)).toEqual({ ...before, boot: THIS_BOOT });
+			expect(host.takenOn).toEqual([A]);
+			host.parked.unwatch(A);
+		});
+
+		it("names no boot where this boot's token won't read, so its new file's time judges it", () => {
+			const host = hostParking();
+			const before = untold(host, EARLIER_BOOT);
+			const place = {
+				...host.place,
+				booted: { token: () => undefined, booted: () => 1000 },
+			};
+
+			expect(restGivenUp(entry(), place), "rested").toBeUndefined();
+
+			expect(written(host), "the earlier boot's token gone").toEqual(before);
+			expect(restsOn(A, before.wake, host.parks, place.booted)).toBe(true);
+			host.parked.unwatch(A);
+		});
+
+		it("is taken back when taking it on fails, as any marker a rest wrote", () => {
+			const host = hostParking();
+			untold(host, EARLIER_BOOT);
+			const place = {
+				...host.place,
+				booted: { token: () => undefined, booted: () => 1000 },
+				takeOn: () => {
+					throw new Error("no watch");
+				},
+			};
+
+			expect(() => restGivenUp(entry(), place)).toThrow("no watch");
+
+			expect(existsSync(parkedPath(A, host.parks)), "no marker left").toBe(
+				false,
+			);
+		});
+
+		it("is left, refused, where it names another holder's wake", () => {
+			const host = hostParking();
+			const elsewhere = {
+				...untold(host),
+				wake: join(dir, "other-host", A, "wake"),
+				boot: EARLIER_BOOT,
+			};
+			writeParked(elsewhere, host.parks);
+			const place = {
+				...host.place,
+				booted: { token: () => undefined, booted: () => 1000 },
+			};
+
+			expect(restGivenUp(entry(), place)).toBe(
+				`its marker names another holder's wake, ${elsewhere.wake}`,
+			);
+			expect(written(host)).toEqual(elsewhere);
+		});
 	});
 
 	it("rests with a park marker naming this host's wake file, and wakes at a sender's wake", async () => {

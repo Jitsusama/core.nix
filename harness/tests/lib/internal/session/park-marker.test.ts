@@ -4,12 +4,14 @@
  * however the boot's time reads, and one of another token is no park.
  */
 
+import { execFileSync } from "node:child_process";
 import {
 	existsSync,
 	mkdirSync,
 	mkdtempSync,
 	readFileSync,
 	rmSync,
+	symlinkSync,
 	utimesSync,
 	writeFileSync,
 } from "node:fs";
@@ -25,6 +27,8 @@ import {
 	readParked,
 } from "../../../../lib/internal/session/park.ts";
 import {
+	bootNamedIn,
+	MARKER_BYTES,
 	MARKERS_REMEMBERED,
 	madeIn,
 	markerRead,
@@ -161,6 +165,22 @@ describe("a marker naming another boot's token", () => {
 		expect(existsSync(live), `${live}, of this boot, stays`).toBe(true);
 	});
 
+	it("goes with its token said, and one that went by its time with none", () => {
+		parked("s-old", EARLIER_BOOT);
+		parked("s-plain");
+		parked("s-live", THIS_BOOT);
+		const went: [string, string | undefined][] = [];
+
+		clearOutlivedParks(folder, stepped(), (session, boot) =>
+			went.push([session, boot]),
+		);
+
+		expect(went).toEqual([
+			["s-old", EARLIER_BOOT],
+			["s-plain", undefined],
+		]);
+	});
+
 	it("is left alone by a holder that would clear its own, as no park of this boot", () => {
 		const path = parked("s-old", EARLIER_BOOT);
 		const wake = join(folder, "s-old.wake");
@@ -237,6 +257,43 @@ describe("a marker naming no token, as one made before markers named one", () =>
 		expect(madeIn(path, steady())).toBe("this");
 		expect(madeIn(path, stepped())).toBe("another");
 	});
+
+	it.each<[string, (path: string) => void]>([
+		[
+			"a pipe, which a read would wait on for good",
+			(path) => {
+				execFileSync("mkfifo", [path]);
+				utimesSync(path, WRITTEN, WRITTEN);
+			},
+		],
+		[
+			"a link to a marker of this boot's token",
+			(path) => symlinkSync(parked("s-linked", THIS_BOOT), path),
+		],
+		[
+			"a file past a marker's length, though it names this boot's token",
+			(path) => {
+				const long = {
+					...marker("s-not", THIS_BOOT),
+					cwd: "x".repeat(MARKER_BYTES),
+				};
+				writeFileSync(path, JSON.stringify(long));
+				utimesSync(path, WRITTEN, WRITTEN);
+			},
+		],
+	])(
+		"is %s at a marker's name, read for no token and held by none",
+		(_what, put) => {
+			const path = parkedPath("s-not", folder);
+			mkdirSync(join(folder, "parked"), { recursive: true });
+			put(path);
+
+			expect(madeIn(path, steady())).toBe("this");
+			expect(madeIn(path, stepped())).toBe("another");
+			expect(markerRead(path, steady()), "and is no marker").toBeUndefined();
+			expect(readParked("s-not", folder, steady())).toBeUndefined();
+		},
+	);
 });
 
 describe("a marker that isn't there", () => {
@@ -318,15 +375,47 @@ describe("the token a marker names, remembered", () => {
 		return { read, names: namedBootReader(read) };
 	};
 
-	it("costs one read of a marker however often it is asked of", () => {
+	it("costs one read of a marker however often it is asked of, whether it names a boot or none", () => {
 		const path = parked("s-live", THIS_BOOT);
+		const plain = parked("s-plain");
 		const { read, names } = reading();
 
+		// Asked of in turn, as a host asks of each parked peer of a message.
 		for (let asked = 0; asked < 5; asked++) {
 			expect(madeIn(path, stepped(), names)).toBe("this");
+			expect(madeIn(plain, steady(), names)).toBe("this");
 		}
 
-		expect(read).toHaveBeenCalledTimes(1);
+		expect(read).toHaveBeenCalledTimes(2);
+	});
+
+	it("is not read as naming none where a fault of the moment stopped the read", () => {
+		const path = parked("s-live", THIS_BOOT);
+		const failing = (code: string) => () => {
+			throw Object.assign(new Error(code), { code });
+		};
+
+		expect(bootNamedIn(path)).toBe(THIS_BOOT);
+		expect(() => bootNamedIn(path, failing("EMFILE"))).toThrow("EMFILE");
+		expect(bootNamedIn(path, failing("ENOENT")), "gone names none").toBe(
+			undefined,
+		);
+		expect(bootNamedIn(path, failing("ELOOP")), "a link names none").toBe(
+			undefined,
+		);
+	});
+
+	it("keeps nothing of a read a passing fault stopped, and reads again at the next ask", () => {
+		const path = parked("s-live", THIS_BOOT);
+		const { read, names } = reading();
+		read.mockImplementationOnce(() => {
+			throw Object.assign(new Error("too many open files"), { code: "EMFILE" });
+		});
+
+		expect(madeIn(path, stepped(), names), "judged by nothing").toBe("untold");
+		expect(madeIn(path, stepped(), names), "read again").toBe("this");
+		expect(madeIn(path, stepped(), names)).toBe("this");
+		expect(read).toHaveBeenCalledTimes(2);
 	});
 
 	it("is read again once the marker is written anew", () => {
@@ -348,9 +437,10 @@ describe("the token a marker names, remembered", () => {
 		rmSync(path);
 		expect(madeIn(path, steady(), names)).toBeUndefined();
 
-		parked("s-back", EARLIER_BOOT);
+		// Parked again in this boot, its file's time the present.
+		writeParked(marker("s-back", THIS_BOOT), folder);
 
-		expect(madeIn(path, steady(), names)).toBe("another");
+		expect(madeIn(path, steady(), names)).toBe("this");
 		expect(read).toHaveBeenCalledTimes(2);
 	});
 

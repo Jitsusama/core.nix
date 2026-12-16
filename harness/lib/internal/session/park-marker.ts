@@ -5,8 +5,9 @@
  * A park lasts only as long as the boot it was made in (park.ts), so
  * every reader of a marker asks which boot that was. A marker names
  * it, as `boot`, by the token the machine mints as it boots
- * (`../boot-token.ts`), which no clock and no sleep moves, and a
- * marker that names one is judged by it alone. Until 16 December 2026
+ * (`../boot-token.ts`), which no clock moves, and a marker that names
+ * one is judged by it alone. Whether a Mac's sleep leaves its token as
+ * it was nobody has read (`../machine/README.md`). Until 16 December 2026
  * the only sign was the marker's file's time set against the boot's,
  * and the boot's time is the wall clock less the time since boot: a
  * clock stepped forward by more than a park's age past the boot read a
@@ -16,8 +17,10 @@
  *
  * A marker that names no token, as one made before that day or by a pi
  * still on an older harness, is judged by its file's time as it was.
- * Once every pi running names its boot, a week or so after this is on
- * every machine, no such marker is left and the time rule can go.
+ * The time rule stays past the last of those, for what never names a
+ * boot: a marker made while the token can't be read, which on a
+ * machine that offers none is every marker, and an awake note
+ * ({@link writtenThisBoot}).
  *
  * Every process that shares the markers' folder must read one token,
  * as they must to share the queue (`../boot-token.ts`): a reader with
@@ -26,14 +29,16 @@
 
 import {
 	closeSync,
+	constants,
 	fstatSync,
 	openSync,
 	readFileSync,
+	type Stats,
 	statSync,
 } from "node:fs";
 import { join } from "node:path";
 import { currentBootToken } from "../boot-token.ts";
-import { isGone } from "../files/errno.ts";
+import { isGone, isPassingFault } from "../files/errno.ts";
 import { type Booted, machineBooted } from "../machine/booted.ts";
 import { stateDir } from "../paths.ts";
 import { isRecord } from "../record.ts";
@@ -177,13 +182,62 @@ function bootNamedBy(said: unknown): string | undefined {
 	return typeof boot === "string" && boot.length > 0 ? boot : undefined;
 }
 
-/** The boot the marker in `path` names, or none where it reads as naming none. */
-function bootNamedIn(path: string): string | undefined {
+/**
+ * The most of a marker's file that is read. A marker is a few hundred
+ * bytes, so a file longer than this is none.
+ */
+export const MARKER_BYTES = 65_536;
+
+/**
+ * How a marker's file is opened: waiting on nothing and following no
+ * link, so a pipe or a link put at a marker's name holds no reader. A
+ * start asks of every name in the folder, and a host of each parked
+ * peer of each message heard.
+ */
+const OPENED = constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW;
+
+/**
+ * What the file at `path` says and what one look at it says, through
+ * one descriptor, so both are one writing's. It throws where nothing
+ * is there, or what is there is no plain file of a marker's length.
+ */
+function saidAt(path: string): { readonly text: string; readonly at: Stats } {
+	const file = openSync(path, OPENED);
 	try {
-		return bootNamedBy(JSON.parse(readFileSync(path, "utf8")));
+		const at = fstatSync(file);
+		if (!at.isFile() || at.size > MARKER_BYTES)
+			throw new Error(`${path} is no marker's file`);
+		return { text: readFileSync(file, "utf8"), at };
+	} finally {
+		closeSync(file);
+	}
+}
+
+/**
+ * The boot the marker in `path` names, or none where it reads as
+ * naming none. It throws where a fault of the moment kept it from
+ * being read, as in a process out of file handles: that says nothing
+ * of the marker, so whoever remembers answers keeps none of it. The
+ * file is read through `said`, this module's own unless given.
+ */
+export function bootNamedIn(
+	path: string,
+	said: (path: string) => { readonly text: string } = saidAt,
+): string | undefined {
+	let text: string;
+	try {
+		text = said(path).text;
+	} catch (error) {
+		if (isPassingFault(error)) throw error;
+		// Gone, a link, a pipe or no file of a marker's length: it names no
+		// boot, and its time judges it, as it judged every marker before
+		// one named a boot.
+		return undefined;
+	}
+	try {
+		return bootNamedBy(JSON.parse(text));
 	} catch {
-		// Gone, half written or no file: it names no boot, and its time
-		// judges it, as it judged every marker before one named a boot.
+		// What reads as no marker names no boot.
 		return undefined;
 	}
 }
@@ -208,7 +262,10 @@ export type NamedBoot = (path: string, at: Written) => string | undefined;
 
 /**
  * A reader of the boot each marker names, through `read`, which keeps
- * each answer until the marker's file is written anew, so asking
+ * each answer until the marker's file is written anew, and keeps
+ * nothing of a read that throws, which the next ask makes again: a
+ * marker remembered as naming no boot would be judged by time for the
+ * process's life. So asking
  * whether a session is parked costs the one look at its file that it
  * cost before markers named a boot: a host asks for each parked peer
  * of each message heard, and on 26 November 2026 one look each was
@@ -248,16 +305,18 @@ export function namedBootReader(
 /** The boot each marker names, remembered for this process's life. */
 const namedBoot = namedBootReader();
 
-/**
- * The boot the marker at `path` was made in, judged `by` this boot,
- * or nothing where no marker is there. It throws where the marker
- * can't be looked at, which is not the marker being gone.
- */
-export function madeIn(
+/** The boot a marker was made in, and the token it names for it, if any. */
+interface Judged {
+	readonly made: MadeIn;
+	readonly boot?: string;
+}
+
+/** The marker at `path` judged `by` this boot, as {@link madeIn} says. */
+function judgedAt(
 	path: string,
-	by: JudgedBy = machineBooted,
-	names: NamedBoot = namedBoot,
-): MadeIn | undefined {
+	by: JudgedBy,
+	names: NamedBoot,
+): Judged | undefined {
 	let at: Written;
 	try {
 		at = statSync(path);
@@ -265,7 +324,52 @@ export function madeIn(
 		if (isGone(error)) return undefined;
 		throw error;
 	}
-	return judged(names(path, at), at.mtimeMs, by);
+	let boot: string | undefined;
+	try {
+		boot = names(path, at);
+	} catch {
+		// What it names couldn't be read this once: nothing judges it now,
+		// by token or by time, and the next ask reads it again.
+		return { made: "untold" };
+	}
+	const made = judged(boot, at.mtimeMs, by);
+	return boot === undefined ? { made } : { made, boot };
+}
+
+/**
+ * The boot the marker at `path` was made in, judged `by` this boot,
+ * or nothing where no marker is there. Untold too where a fault of
+ * the moment kept what it names from being read. It throws where the
+ * marker can't be looked at, which is not the marker being gone.
+ */
+export function madeIn(
+	path: string,
+	by: JudgedBy = machineBooted,
+	names: NamedBoot = namedBoot,
+): MadeIn | undefined {
+	return judgedAt(path, by, names)?.made;
+}
+
+/**
+ * What the marker at `path` outlived, where it doesn't stand as this
+ * boot's ({@link standsThisBoot}): the other boot's token it names, or
+ * no token where it names none, isn't there or can't be looked at.
+ * Nothing where it stands.
+ */
+export function outlived(
+	path: string,
+	by: JudgedBy = machineBooted,
+	names: NamedBoot = namedBoot,
+): { readonly boot?: string } | undefined {
+	try {
+		const judged = judgedAt(path, by, names);
+		if (judged === undefined) return {};
+		if (judged.made !== "another") return undefined;
+		return judged.boot === undefined ? {} : { boot: judged.boot };
+	} catch {
+		// One that can't be looked at is no park, as before.
+		return {};
+	}
 }
 
 /**
@@ -276,22 +380,31 @@ export function madeIn(
 export function standsThisBoot(
 	path: string,
 	by: JudgedBy = machineBooted,
+	names: NamedBoot = namedBoot,
 ): boolean {
-	try {
-		return (madeIn(path, by) ?? "another") !== "another";
-	} catch {
-		// One that can't be looked at is no park, as before.
-		return false;
-	}
+	return outlived(path, by, names) === undefined;
+}
+
+/**
+ * Whether the file at `path` was written in this boot by its time
+ * alone, whatever it says: an awake note names no boot, and is no
+ * marker to be read for one. It stands too where the machine won't say
+ * when it booted.
+ */
+export function writtenThisBoot(
+	path: string,
+	booted: Booted = machineBooted,
+): boolean {
+	return standsThisBoot(path, booted, () => undefined);
 }
 
 /** The marker a file holds, whenever written, or none. */
 export function markerIn(path: string): Parked | undefined {
 	try {
-		const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+		const value: unknown = JSON.parse(saidAt(path).text);
 		return isParkedMarker(value) ? value : undefined;
 	} catch {
-		// None there, or one half written, is no marker.
+		// None there, or what reads as no marker, is no marker.
 		return undefined;
 	}
 }
@@ -305,23 +418,14 @@ export function markerRead(
 	path: string,
 	by: JudgedBy = machineBooted,
 ): { readonly marker: Parked; readonly made: MadeIn } | undefined {
-	let file: number;
 	try {
-		file = openSync(path, "r");
-	} catch {
-		// No marker is a session not parked.
-		return undefined;
-	}
-	try {
-		const marker: unknown = JSON.parse(readFileSync(file, "utf8"));
+		const { text, at } = saidAt(path);
+		const marker: unknown = JSON.parse(text);
 		if (!isParkedMarker(marker)) return undefined;
-		const made = judged(bootNamedBy(marker), fstatSync(file).mtimeMs, by);
-		return { marker, made };
+		return { marker, made: judged(bootNamedBy(marker), at.mtimeMs, by) };
 	} catch {
-		// One half written, or no file, is a session not parked.
+		// None there, or what reads as no marker, is a session not parked.
 		return undefined;
-	} finally {
-		closeSync(file);
 	}
 }
 
