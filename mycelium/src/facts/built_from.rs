@@ -73,13 +73,16 @@ impl SystemFiles {
 /// in far fewer. No more of one is taken than tells it holds more.
 const MOST: u64 = 4096;
 
-/// How many lines an hour tell the log of a file here that is not
-/// read: more than the ways one file can be so at once, and few
+/// How many lines an hour tell the log of a system's file here that
+/// is not read: more than the ways one file can be so at once, and few
 /// enough that a file rewritten wrong each minute fills no log.
 const FAULTS_SAID: usize = 8;
 
 /// How many lines an hour tell the log of a harness's file that is
-/// not read, on a list of that file's own ([`says_harness_fault`]).
+/// not read, on a list of that file's own ([`says_harness_fault`]):
+/// as many as a system's files have. Its kinds of fault end in the
+/// system's own words of an error, so they have no count to size a
+/// list by, and a kind past the eighth waits for the hour to turn.
 const HARNESS_FAULTS_SAID: usize = 8;
 
 impl BuiltFrom {
