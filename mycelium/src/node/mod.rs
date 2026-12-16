@@ -7979,6 +7979,9 @@ struct Seen<'a> {
     held: &'a [hold::Held],
     /// The sessions carried away lately or waiting for their turn.
     coming_back: &'a HashSet<String>,
+    /// The sessions asked that the record of every end keeps as
+    /// ended here ([`Shared::ended_by_record`]).
+    ended: HashSet<String>,
     /// The park markers and the holders' folders, read once for the
     /// judgement ([`Shared::looked`]), so a park a presence names is
     /// judged from the same look as a marker's ([`Shared::parked_here`]).
@@ -10192,7 +10195,7 @@ impl<S: Store> Shared<S> {
             // Beside the carries too, its realm's own in the machine's state.
             formed: Arc::new(Formed::beside(&carries, &hello.realm)),
             biddings: bidding::kept_beside(&carries, &hello.realm, &asks),
-            arrangements: Arc::new(arrangements::Arrangements::beside(&carries, &hello.realm)),
+            arrangements: arrangements::kept_beside(&carries, &hello.realm, &asks),
             let_gone: Arc::default(),
             // Beside the carries too, as `mycelium timings` reads them.
             timings: Arc::new(crate::timings::Log::at(
@@ -14850,7 +14853,7 @@ impl<S: Store> Shared<S> {
             Request::Free { .. } => Err("freeing a quest is answered by `frees`".to_owned()),
             Request::Starts { .. } => Err("starts are answered by `starts_asked`".to_owned()),
             Request::Bid(_) | Request::Arrange(_) => Err(bidding::ANSWERED_BY.into()),
-            Request::Bidden(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
+            Request::Bidden(_) | Request::Arranged(_) => Err(bidding::HEARD_ANSWERED_BY.into()),
             Request::Rooms { .. } => Err("rooms are answered by `machines_asked`".to_owned()),
             Request::AgentMachines(_) | Request::MadeSaid(_) => Err(made_said::ANSWERED_BY.into()),
             Request::Spawned { .. } => Err("a spawner is answered by `spawned`".to_owned()),
@@ -17677,53 +17680,6 @@ impl<S: Store> Shared<S> {
         self.looks.answered("who asks", look).await
     }
 
-    /// Refuses a reopening of `session` relayed here unless it ended on
-    /// this machine and nothing here brings it back already: an asking
-    /// node lets an agent's reopening through without its asker's fence
-    /// ([`reopening`]), so this node, which alone keeps its own ended
-    /// sessions, must find it one of them, or an agent could start a
-    /// fresh session on looser ground. One still live, parked with a
-    /// holder a steer would wake ([`Self::parked_here`]), held by a holder
-    /// here, carried away or waiting for its turn is coming back by
-    /// itself, and a second pi on it would write over the first, so each
-    /// is refused too, with why. A park whose holder has gone is not: it
-    /// has nothing left to wake it, whatever its marker says. One that
-    /// never ended here is held or coming back by that very id where a
-    /// holder resumes it, as a carry's holder does before its pi writes
-    /// its presence, or it was carried away from here or waits its turn
-    /// here, and refused so; any other is said never to have ended
-    /// here, which an asker past room reads as nothing begun and no log
-    /// here ([`began_nothing_here`]). Ids it begins, and holders' words
-    /// beginning it, are judged only of one that ended here, as pi opens
-    /// that one by its id, and the never-ended refusal keeps pi from the
-    /// rest.
-    fn reopened_here(
-        &self,
-        session: &str,
-        sessions: &[Session],
-        seen: &Seen<'_>,
-    ) -> Result<(), String> {
-        let machine = &self.machine;
-        if sessions
-            .iter()
-            .any(|one| one.id == session && one.machine == *machine)
-        {
-            self.unclaimed_here(session, sessions, seen)
-        } else if seen.held.iter().any(|held| {
-            hold::turn::resumes(&held.command, session)
-                && !moved_on(held, session, sessions, machine)
-        }) {
-            Err(held_already(session, machine))
-        } else if seen.coming_back.contains(session) {
-            Err(coming_back_here(session, machine))
-        } else {
-            Err(format!(
-                "no session {} ended on {machine}{NOTHING_REOPENED}",
-                session.escape_debug()
-            ))
-        }
-    }
-
     /// Refuses a start of `session` here where something brings it back
     /// already, as [`Self::reopened_here`] says, so no second pi writes
     /// over the first: it is still live, parked with a holder a steer
@@ -20183,6 +20139,7 @@ impl<S: Store> Shared<S> {
             made_by: None,
             asked: None,
             starter: None,
+            arrival_kept: false.into(),
             unattended: self.runs_unattended(source).into(),
             behind: false.into(),
         };
@@ -20808,6 +20765,7 @@ impl<S: Store> Shared<S> {
         // name, which keeps no line of its own, reads no carry to
         // name a starter and says nothing of one it missed.
         let (left_started_by, unstarted, unmatched) = self.starter_carried(by, &mut asked, relayed);
+        let arrival_kept = self.arrival_kept_said(by, &mut asked, relayed);
         // Apart from this future, which every start's holds.
         asked.none_joined = Box::pin(self.none_joined_carried(&asked, relayed)).await;
         if relayed.is_none() {
@@ -20829,6 +20787,7 @@ impl<S: Store> Shared<S> {
             left_started_by,
             left_with_no_starter: unstarted,
             arrival_matched_no_carry: unmatched,
+            arrival: arrival_kept,
             once,
             again: again.is_some(),
             relayed_from: relayed.map(|(from, _)| from.to_owned()),
@@ -20882,15 +20841,19 @@ impl<S: Store> Shared<S> {
             lead.ends(jiff::Timestamp::now().as_millisecond(), &started)
         });
         self.kept_ended(admitted, &started, unbegun_here, joined);
-        if let Ok(started) = &started {
-            // Its session may be judged already, its presence written
-            // before its holder answered, so it is judged again now its
-            // book's line names its starter, by the node's loop, so no
-            // older judgement lands after it.
-            self.rejudge.notify_one();
-            self.looks_for_it_elsewhere(started, sought);
-        }
+        let started = started.inspect(|started| self.judged_as_begun(started, sought));
         started.map(Box::new).map(Response::Started)
+    }
+
+    /// Has `started`, a start this node counted that began, judged
+    /// again and looked for elsewhere where it was `sought`
+    /// ([`Self::looks_for_it_elsewhere`]). Its session may be judged
+    /// already, its presence written before its holder answered, so
+    /// it is judged again now its book's line names its starter, by
+    /// the node's loop, so no older judgement lands after it.
+    fn judged_as_begun(&self, started: &Started, sought: Option<(Option<String>, Duration)>) {
+        self.rejudge.notify_one();
+        self.looks_for_it_elsewhere(started, sought);
     }
 
     /// The hold here whose session sprouted the start this node asks
@@ -21844,49 +21807,23 @@ impl<S: Store> Shared<S> {
         }
     }
 
-    /// The cell `from`'s node `said` the session `asked` carries left
-    /// it started by ([`Start::starter`]), where this node keeps
-    /// that word: `ends` says a link's key proved the relay and the
-    /// end holding this node's claim on `from` asked it, where
-    /// sessions run apart from the node ([`Self::relays_as_end_of`]),
-    /// and `asked` is, word for word, the arrival of a session a
-    /// carry brings from `from` ([`Self::carried_back`]), which the
-    /// quest's own trees are not. Whatever reads the book takes the
-    /// word as that session's starter here, so any other asker,
-    /// which could say it of any session, is heard of none.
-    fn starter_relayed(
-        (from, ends): (&str, bool),
-        said: Option<crate::wire::Maker>,
-        asked: &Start,
-    ) -> Option<String> {
-        let Some(crate::wire::Maker::Cell(cell)) = said else {
-            return None;
-        };
-        let arrives = Self::carried_back(from, asked).is_some()
-            && crate::carry::arrives(&asked.command).is_some();
-        (ends && arrives).then_some(cell)
-    }
-
     /// The starter `asked`, relayed from `from` and taken as the
     /// person's, says its session left with, taken off it and kept
-    /// as [`Self::starter_relayed`] keeps one: of a relay a link's
-    /// key `proven` proved, asked by the end holding this node's
-    /// claim on `from`, as an agent's relay is held to
-    /// ([`Self::relayed_as_an_agents`]). The claim is read only
-    /// where the start says a starter. One said with no such proof
+    /// as [`Self::starter_relayed`] keeps one, by the proof of a
+    /// relay so taken ([`Self::persons_relay_ends`]). The claim is
+    /// read only where the start says a starter. One said with no
+    /// such proof
     /// is kept where this node's own carry of that session says the
     /// same ([`Self::left_here_as_said`]).
     async fn persons_relay_left_with(
         &self,
-        (from, proven): (&str, bool),
+        relay: (&str, bool),
         claims: &[String],
         asked: &mut Start,
     ) -> Option<String> {
         let said = asked.starter.take()?;
-        let (client, began) = (self.client, self.client_started);
-        let speaks =
-            link_end::no_links_end_because(client, began, claims, &self.processes).is_none();
-        if proven && speaks && self.relays_as_end_of(from, claims).await {
+        let from = relay.0;
+        if self.persons_relay_ends(relay, claims).await {
             return Self::starter_relayed((from, true), Some(said), asked);
         }
         self.left_here_as_said(from, &said, asked)
@@ -22890,10 +22827,15 @@ impl<S: Store> Shared<S> {
         // holders' records outside the lock, so neither is older than
         // what it is judged with: a holder that parks between two reads
         // is seen parked (followup 477).
-        let (known, coming_back) = {
+        let (known, coming_back, ended) = {
             let inner = self.lock();
             let known = inner.state.sessions();
-            (known, ended::coming_back(away, inner.turns.waiting()))
+            let ended = self.ended_by_record(sessions, &inner.turns, &known);
+            (
+                known,
+                ended::coming_back(away, inner.turns.waiting()),
+                ended,
+            )
         };
         // Only the sessions judged are looked for: each asked, and each an
         // asked id begins ([`Self::begun_by`]), so a park's holders' folder
@@ -22911,6 +22853,7 @@ impl<S: Store> Shared<S> {
         let seen = Seen {
             held: looked.held(&self.held),
             coming_back: &coming_back,
+            ended,
             looked: &looked,
         };
         let judged = sessions.iter().try_for_each(|session| {
@@ -22955,6 +22898,7 @@ impl<S: Store> Shared<S> {
             let seen = Seen {
                 held: &held,
                 coming_back: &coming_back,
+                ended: HashSet::new(),
                 looked: &unread,
             };
             let now = std::time::Instant::now();
@@ -23316,6 +23260,9 @@ impl<S: Store> Shared<S> {
         let left_started_by = self
             .persons_relay_left_with(relay, &claims, &mut asked)
             .await;
+        let arrival_kept = self
+            .persons_relay_arrival_kept(relay, &claims, &mut asked)
+            .await;
         let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
         asked.none_joined = Box::pin(none_joined).await.into();
         // Booked as relayed from `from` only where its end says it proven,
@@ -23336,6 +23283,7 @@ impl<S: Store> Shared<S> {
                 asked: said_asked
                     .filter(|_| taken == Taken::ItsMakers && self.keeps_who_asked(from, &claims)),
                 left_started_by,
+                arrival: arrival_kept,
                 ..starts::Kept::asked(now, By::Person, &asked)
             })
         });
@@ -25183,7 +25131,7 @@ async fn answered<S: Store>(shared: &Shared<S>, request: Result<Request, String>
         Ok(Request::Free { quest }) => shared.frees(quest).await.into(),
         Ok(Request::Starts { act }) => shared.starts_asked(act).await.into(),
         Ok(of @ (Request::Bid(_) | Request::Arrange(_))) => shared.of_a_surface(of).await.into(),
-        Ok(Request::Bidden(heard)) => shared.bidden_asked(heard).await.into(),
+        Ok(of @ (Request::Bidden(_) | Request::Arranged(_))) => shared.of_a_link(of).await.into(),
         Ok(Request::Rooms { act, machine }) => shared.machines_asked(act, machine).await.into(),
         Ok(Request::AgentMachines(asked)) => shared.machines_asked_later(asked).await.into(),
         Ok(Request::MadeSaid(asked)) => shared.made_said(asked).await.into(),
@@ -26749,6 +26697,8 @@ mod tests {
     mod every_end;
     // And what that record can't know, held where a fault lived.
     mod every_end_known;
+    // And that one that record keeps as ended is reopened here.
+    mod ended_reopens;
     // And how the hold each ended in ended, said with its end.
     mod end_how;
     // And the sessions a link let go, listed as gone.
@@ -26789,6 +26739,8 @@ mod tests {
     mod no_starter;
     // And the starter a carried session left with, said and kept.
     mod starter_said;
+    // And that a relaying node kept an arrival's carry, said and kept.
+    mod arrival_kept;
     // And a quest's own trees arriving where all the sessions are held.
     mod trees_laid;
     // And those trees where no start their carry asked before began.
@@ -27369,6 +27321,7 @@ mod tests {
             made_by: None,
             asked: None,
             starter: None,
+            arrival_kept: false.into(),
             unattended: crate::wire::Unattended::Unsaid,
         }
     }

@@ -69,9 +69,10 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"Orchestrates": {"heads", "quests"}}` | `"Orchestrated"`, recorded (A Carry an Orchestrator Orders) |
 | `{"Free": {"quest"}}` | `"Orchestrated"`, freed, from the person's own login |
 | `{"Starts": {"act"}}` | `{"Starts": {"stopped", "newest", "rooms"?}}`, `stop`, `resume` or `list` from the person's own login |
-| `{"Bid": {"change", "mode", "by", "surface"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
+| `{"Bid": {"change", "mode", "by", "surface", "showing"}}`, `showing` left out where the press names none | `{"Bidding": {"change", "person", "mode", "by", "surface", "at", "showing"}}`, what the person bids of a post in their name on `change`, as the node keeps it, asked by a surface it proves ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Bidden": {"from", "bidding"}}` | `{"Bidding": {"change", "person", "mode", "by", "surface", "at"}}`, the bidding the node then holds for that change and person, asked by a link's end in the node's own process of one the machine at its other end told it ([Biddings](the-socket/biddings.md#biddings)) |
 | `{"Arrange": {"host", "author", "repository", "paths", "mode", "state", "by", "surface"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at"}}`, what the person arranges with `author` for `repository` on `host`, as the node keeps it, asked by a surface it proves ([Arrangements](the-socket/arrangements.md#arrangements)) |
+| `{"Arranged": {"from", "arrangement"}}` | `{"Arrangement": {"person", "host", "author", "repository", "paths", "mode", "state", "by", "surface", "at", "from"}}`, the arrangement the node then holds for that author and repository, `from` only on one a link brought, asked by a link's end in the node's own process of one the machine at its other end told it ([Arrangements](the-socket/arrangements.md#arrangements)) |
 | `{"StartsOf": {"machine", "act", "from"?}}` | `{"StartsOf": {"machine", "ended"}}`, how stopping, resuming or listing the starts agents ask of `machine`'s node ended: `ended` is `{"stopped": {"newest"}}` or `{"allowed": {"newest"}}`, how they stand there after it, or one of `unreached`, `unknown`, `refused`, `unasked`, `not-its-maker` and `too-old` as `{WORD: {"why"}}` (below) |
 | `{"Rooms": {"act", "machine"}}` | `{"Rooms": {"rooms"}}`, after `add` or `remove` names `machine` a room or takes it out, or `list`, as the rooms below say |
 | `{"AgentMachines": {"act", "machine"}}` | `{"AgentMachines": {"machines"}}`, the request above by the word it is to have: judged the same, and answered in the word it was asked in, so a node takes both and a command says this one only once no node runs that knows `Rooms` alone |
@@ -738,11 +739,14 @@ characters; the `ask` it may be answered by, in the harness's names:
 `choices`, 16 at most, each a `value` of at most 200 characters and,
 where it says them, a `label` and a `description`, each cut to 200,
 and what picking it bids of a post in the person's name, a `bid` of
-exactly a `change`, held as a bidding's is, and a `mode`, `post`,
+exactly a `change`, held as a bidding's is, a `mode`, `post`,
 `show` or `decline` ([Biddings](the-socket/biddings.md#biddings)),
+and, where the choice is offered on one, the `showing` a pick bids
+on, 64 lowercase hex letters as a bidding's is,
 kept whole or left out with its choice standing, which the node
 carries and bids nothing by (from 16 December 2026; a node from
-before leaves it out);
+before leaves it out, and one from before `showing` leaves out a
+`bid` that names one);
 then the value it `recommended`, whether it takes the person's own
 words as `allowOther`, and `raised`, the count of its raising, from 1
 to 2^53 - 1, an ask that offers more choices, or a choice that says
@@ -4654,7 +4658,11 @@ node knows it ended, so a start relayed from another machine's node in
 that shape, whether or not it says it carries, is taken only for a
 session that ended on this machine, and otherwise refused as `no
 session <id> ended on <machine>, so nothing is reopened here`, whoever
-asked. Nor is one taken for a session that comes back by itself: one
+asked. A session ended on this machine where one of its sessions has
+that id, or where the node's record of every end keeps it as ended
+there: a node that speaks for its sessions lets a presence go as its
+hold ends, so of a session whose hold is over that record alone says
+it, from the look that noted the end. Nor is one taken for a session that comes back by itself: one
 still live (`<id> is still live on <machine>`), parked with a holder
 there to wake it, as a running holder's park or a park marker of this
 boot names one, the marker where the presence says parked or the
@@ -5583,7 +5591,8 @@ JSON line, `{"at", "by", "started_by", "folder", "program",
 "resumes", "reopens", "carried", "left_started_by",
 "left_with_no_starter", "arrival_matched_no_carry", "arrives",
 "machine", "held",
-"relayed_from", "relay_proven", "failed", "refused", "title",
+"relayed_from", "relay_proven", "arrival_kept", "failed", "refused",
+"title",
 "owner", "quest",
 "sprouted_from", "made_by", "asked", "unattended", "session",
 "ended"}`:
@@ -5607,7 +5616,10 @@ link relayed an agent's start counted here, which alone may end it
 for its starter, `relay_proven` true where that link's key proved
 the relay and the end holding the node's claim on that machine
 asked, said of an agent's start alone, since the person's relay
-counts toward no number, `resumes` the id of the session it brings back
+counts toward no number, `arrival_kept` true where the node that
+relayed it said it kept the carry the start is the arrival of, kept
+as a start's `arrival_kept` below says and left out of every other
+line, `resumes` the id of the session it brings back
 uncounted,
 `reopens` the id of the session it brings back, counted or not,
 `carried` the id of the session a carry takes uncounted, as below,
@@ -6373,6 +6385,29 @@ cell that could be an address is read as none,
 as a `made_by` is, costing the start this word alone, and one left
 out says nothing: a node older than `starter` relays an arrival
 without it and passes over it on one relayed to it.
+
+A start a node relays for a carry's arrival may say `"arrival_kept":
+true`: that node kept the carry the start is the arrival of, from
+its own machine to the one machine the start needs, as it reads a
+`starter` off that carry's line. It is never an asker's word: the
+node that counts a start drops whatever `arrival_kept` a client or a
+worker's session handed it and says its own, and says it only where
+it is so. The node a start is relayed to keeps the word on its own
+line by the proof it keeps a `starter` by, and with no such proof
+keeps none: the start is, word for word, the arrival of a session a
+carry brings from the machine that relayed it, a link's key proved
+that machine, and the asker that relayed it is the end holding this
+node's claim on that machine. Whoever asks a start chooses its
+command, so the shape of an arrival says nothing of the machine it
+names; this word alone says that machine gave the session up, and by
+it alone a node lets go of what that machine is still heard to say
+of the session as its arrival presents (The Worker Socket). One
+left out says nothing: an arrival a node older than `arrival_kept`
+relays is held to that machine's word as it was. So between a node
+that says it and one that doesn't, either way round, an arrival is
+refused each name that machine's presence of the session answers to
+for as long as that presence is heard to live, and holds them once
+its session says them again after.
 
 A start a node relays for a carry's arrival may say `"none_joined":
 true`: no terminal ever joined the session it brings. It is never

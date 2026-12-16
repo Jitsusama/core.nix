@@ -479,6 +479,11 @@ areas sharing one would hide one from a reader:
   ends no seat the node sees in a hold that lives here or running in
   none, one kept as ended that runs again in any living hold is
   forgotten, and a host's hold's end ends no conversation it ran.
+- `ended_reopens.rs`: a session that record keeps as ended is
+  reopened here, though the node let its presence go as its hold
+  ended and none of its sessions says it ended. One that went on to
+  another machine, and one that never stood here, is refused as
+  never ended here.
 - `end_how.rs`: how the hold a session ended in ended, said with its
   end. An end says whether its hold was ended as asked, exited and
   with what code, was killed and by what signal, or ended before its
@@ -815,6 +820,13 @@ areas sharing one would hide one from a reader:
   agent's start worded as the arrival of a session the node carried,
   and matching no carry it kept, names no starter, and is said in
   the log only where its line is kept.
+- `arrival_kept.rs`: the word a node says on a carry's arrival it
+  relays, that it kept the carry. What a node says afar is what its
+  own record of carries reads, never what the ask said. The node an
+  arrival is relayed to keeps it on its book's line only of a
+  carry's arrival from the machine relaying it, asked by the end
+  holding its claim on that machine over a link a key proved. On the
+  wire it is said only where it is so.
 - `named.rs`: who a link's end says asked for a quest. The node's log
   names that machine and session beside the end only where the asker
   is a link's end, never a session, each cut to one line, on thirty
@@ -1188,7 +1200,12 @@ areas sharing one would hide one from a reader:
   an agent's, and one whose name, word or path an arrangement can't
   hold are each refused saying why, a path by its place, and nothing
   is kept; and one the node's file can't take is refused, the
-  arrangement it held standing.
+  arrangement it held standing. In its `arrange_asked/heard.rs`, an
+  arrangement a link's end hands the node: one from its own process
+  or the end of its link with the machine that made it is kept with
+  the machine that told it where it takes the place of the one
+  held, and any other, one in a name that is no machine's and one
+  that reads as no arrangement are each refused saying why.
 - `bid_asked/`: what a node keeps of a bid a surface asks at its
   socket. One asked at a surface the node proves is kept and answered
   as kept, the node writing who bids and when, and a list of the kind

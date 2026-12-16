@@ -1,10 +1,13 @@
 //! How an armed node starts a machine where its watch would start
-//! one. A reading knows no machine that is stopped, so the node
-//! starts only what it stopped itself by a look: each such machine
-//! is kept, a name a line, in a file of the folder its looks are
-//! kept in ([`STOPPED`]), and is asked started, the last stopped
-//! first, where the arming file names it still and it doesn't say
-//! itself now.
+//! one. Its watch names no machine to start, so the node starts one
+//! the arming file names that is stopped: first what it stopped
+//! itself by a look, each such machine kept, a name a line, in a
+//! file of the folder its looks are kept in ([`STOPPED`]) and asked
+//! started, the last stopped first, where it doesn't say itself
+//! now; then what another stopped ([`to_start`]), a machine whose
+//! record reads stopped on its provider's word for twenty minutes
+//! or more, so a node that stopped nothing, or that forgot what it
+//! stopped, starts a machine too.
 //!
 //! A start is one of the node's askings ([`Acting`]): one at a time
 //! with those to stop, and none of a machine inside twenty minutes
@@ -26,7 +29,7 @@ use tokio::time::Instant;
 
 use super::super::demand::names_a_machine;
 use super::super::{Shared, still_asked};
-use super::acts::{self, Acting};
+use super::acts::{self, ASKED_AGAIN_AFTER, Acting};
 use super::armed::{ARMED, May, Outside};
 use super::{Line, keep_as};
 use crate::balance::Act;
@@ -165,6 +168,47 @@ pub(super) fn due_start(
         .cloned()
 }
 
+/// On whose word a machine a look asks started is stopped.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum By {
+    /// The node's own: it stopped the machine by a look, and keeps
+    /// it in its file.
+    Look,
+    /// Its provider's, as the node's way in to it said: another
+    /// stopped it.
+    Provider,
+}
+
+/// The machines a look may ask started, the one to ask first last
+/// ([`due_start`]): each the node `may` act on that reads stopped
+/// among `others` on its provider's word, said for
+/// [`ASKED_AGAIN_AFTER`] or more as of `now`, the first stopped
+/// first and by name within a second, and after them those the node
+/// stopped itself, `kept`, as its file holds them. So no machine is
+/// started inside twenty minutes of its stop, whoever stopped it.
+/// One that reads stopped and runs still, its link at rest or
+/// holding the node off, is none to start.
+pub(super) fn to_start(
+    may: &May,
+    others: &[facts::Machine],
+    kept: &[String],
+    now: Timestamp,
+) -> Vec<String> {
+    let long = i64::try_from(ASKED_AGAIN_AFTER.as_secs()).unwrap_or(i64::MAX);
+    let mut elsewhere: Vec<(i64, &str)> = (others.iter())
+        .filter(|one| one.state == Readiness::Stopped && may.contains_key(&one.name))
+        .filter(|one| !kept.contains(&one.name))
+        .filter_map(|one| Some((one.stopped.as_ref()?, one.name.as_str())))
+        .filter(|(said, _)| !said.runs_still())
+        .filter(|(said, _)| now.as_second().saturating_sub(said.since) >= long)
+        .map(|(said, name)| (said.since, name))
+        .collect();
+    elsewhere.sort_unstable();
+    (elsewhere.into_iter().map(|(_, name)| name.to_owned()))
+        .chain(kept.iter().cloned())
+        .collect()
+}
+
 /// When an armed node's last start ended well, in memory alone.
 #[derive(Debug, Default, Clone)]
 pub(super) struct Started(Arc<Mutex<Option<Instant>>>);
@@ -239,8 +283,8 @@ impl Begun {
     pub(super) fn said(&self, machine: &str) -> String {
         match self {
             Self::Started => format!(
-                "started {machine} by its look: its watch held one more, it had stopped the \
-                 machine itself, and its provider started it"
+                "started {machine} by its look: its watch held one more, the machine was \
+                 stopped and root armed it for it, and its provider started it"
             ),
             Self::NotOurs(why) => format!(
                 "left {machine} stopped, which its look would start: it isn't this node's \
@@ -276,11 +320,12 @@ impl<S: Store> Shared<S> {
     /// a machine it `may`: where its watch would start one and no
     /// start ended well inside [`SETTLES_WITHIN`], the last machine
     /// it stopped that the arming file names still and that doesn't
-    /// say itself now is asked started, as one of its askings
-    /// (`asking`). A machine it stopped that says itself now was
-    /// started by another and is kept as stopped no longer. The
-    /// asking is begun here and ends by itself, its line kept in
-    /// `folder`.
+    /// say itself now is asked started, or, where none of those may
+    /// be asked, the last another stopped ([`to_start`]), as one of
+    /// its askings (`asking`). A machine it stopped that says itself
+    /// now was started by another and is kept as stopped no longer.
+    /// The asking is begun here and ends by itself, its line kept
+    /// in `folder`.
     pub(super) async fn starts_by(
         &self,
         line: &Line,
@@ -327,11 +372,21 @@ impl<S: Store> Shared<S> {
             }
         }
         let begins = |one: &str| asking.begin(one, now);
-        let Some(machine) = due_start(line, may, &names, &up, begins) else {
+        let all = to_start(may, &others, &names, said_at);
+        let Some(machine) = due_start(line, may, &all, &up, begins) else {
             return;
         };
-        said!("asks to start {machine}, which it stopped by a look and root armed it for");
-        let asked = (machine.clone(), may.get(&machine).cloned().flatten());
+        let by = if names.contains(&machine) {
+            said!("asks to start {machine}, which it stopped by a look and root armed it for");
+            By::Look
+        } else {
+            said!(
+                "asks to start {machine}, which its provider says is stopped and root armed \
+                 it for"
+            );
+            By::Provider
+        };
+        let asked = (machine.clone(), may.get(&machine).cloned().flatten(), by);
         let held = (asking.clone(), starting.started.clone());
         tokio::spawn((self.clone()).asks_start(asked, held, folder.to_owned()));
     }
@@ -341,13 +396,16 @@ impl<S: Store> Shared<S> {
     /// standing says, where its time isn't up, the node still asks
     /// its provider and its record reads ready no more: for its
     /// asker. Where the book holds none, what the arming file says
-    /// of it does, `outside`, by the one provider the node asks:
-    /// that the machine says this node made it was judged as it was
-    /// stopped, and a machine that is stopped says nothing now.
+    /// of it does, `outside`, by the one provider the node asks.
+    /// For one the node stopped itself (`by`), that the machine
+    /// says this node made it was judged as it was stopped; for one
+    /// another stopped, the record the node keeps of it must say
+    /// so, as it must for a stop.
     async fn how_to_start(
         &self,
         machine: &str,
         outside: Option<&Outside>,
+        by: By,
     ) -> Result<ToStart, String> {
         let book = self.book.clone();
         let standing = tokio::task::spawn_blocking(move || book.standing())
@@ -391,6 +449,16 @@ impl<S: Store> Shared<S> {
                 self.providers.len()
             ));
         };
+        let made_here = |one: &facts::Machine| {
+            one.name == machine && one.made_by.as_deref() == Some(self.machine.as_str())
+        };
+        if by == By::Provider && !self.others().iter().any(made_here) {
+            return Err(
+                "its book holds no make of it standing, another stopped it, and its record \
+                 doesn't say this node made it"
+                    .to_owned(),
+            );
+        }
         Ok(ToStart::Outside(
             provider.clone(),
             outside.place.clone(),
@@ -400,11 +468,12 @@ impl<S: Store> Shared<S> {
 
     /// Asks `machine`'s provider to start it again where it is this
     /// node's to start, `outside` being what the arming file says
-    /// of one its book doesn't hold. A make of the book is started
-    /// by the asking every start of it shares
-    /// ([`Self::started_again`]), so the node dials it once it runs.
-    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>) -> Begun {
-        let how = match self.how_to_start(machine, outside).await {
+    /// of one its book doesn't hold and `by` on whose word it is
+    /// stopped. A make of the book is started by the asking every
+    /// start of it shares ([`Self::started_again`]), so the node
+    /// dials it once it runs.
+    pub(super) async fn starts(&self, machine: &str, outside: Option<&Outside>, by: By) -> Begun {
+        let how = match self.how_to_start(machine, outside, by).await {
             Ok(how) => how,
             Err(why) => return Begun::NotOurs(why),
         };
@@ -434,11 +503,11 @@ impl<S: Store> Shared<S> {
     /// as stopped no longer.
     pub(super) async fn asks_start(
         self,
-        (machine, outside): (String, Option<Outside>),
+        (machine, outside, by): (String, Option<Outside>, By),
         (asking, started): (Acting, Started),
         folder: PathBuf,
     ) {
-        let ended = self.starts(&machine, outside.as_ref()).await;
+        let ended = self.starts(&machine, outside.as_ref(), by).await;
         let now = Instant::now();
         asking.end(&machine, now);
         said!("{}", ended.said(&machine));
