@@ -167,6 +167,10 @@ fn a_quote_is_asked_whether_its_still_to_come_only_once_its_borne_out() {
     };
     let summary = summarize(&mut ask, "Review", None, CALL).unwrap();
     assert_eq!(under_each(&summary), [1], "{summary}");
+    assert!(
+        summary.contains("tell the team"),
+        "the quote both verdicts bore out is lost: {summary}"
+    );
     assert_eq!(
         asked.len(),
         1,
@@ -194,7 +198,8 @@ fn a_quote_that_names_nothing_it_is_about_isnt_asked_about_as_what_comes() {
     };
     let mut verdicts = 0;
     let mut ask = |prompt: &str, _: usize| {
-        verdicts += usize::from(prompt.contains("Quoted from it"));
+        let verdict = prompt.contains("Quoted from it") || prompt.contains(TO_COME_ASKED);
+        verdicts += usize::from(verdict);
         Ok(model.ask(prompt))
     };
     let summary = summarize(&mut ask, "Review", None, call).unwrap();
@@ -205,6 +210,54 @@ fn a_quote_that_names_nothing_it_is_about_isnt_asked_about_as_what_comes() {
     assert_eq!(
         verdicts, 0,
         "a verdict was asked on words code can tell name nothing"
+    );
+}
+
+#[test]
+fn a_quote_that_names_nothing_can_still_stand_with_the_rest() {
+    let call = "# Transcript\n\n**Joel**, 0:01: Should we move the review to Thursday?\n\n\
+         **Others**, 0:10: Okay, yeah, then we will just do that, I think.\n";
+    let copy = "then we will just do that";
+    let mut model = Deciding {
+        comes: "L1",
+        borne: "do that",
+        model: Model {
+            picks: "L1",
+            quotes: vec![copy, copy],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    assert_eq!(
+        model.summed(call),
+        format!("# Review\n\n{HOW_MADE}\n\n- Others, to Joel: \"{copy}\" [0:10]"),
+        "a line the pick chose is lost for naming nothing, or stands as what was decided"
+    );
+}
+
+#[test]
+fn a_model_that_fails_at_the_second_verdict_fails_the_summary() {
+    let mut model = Deciding {
+        comes: "L2",
+        borne: "tell the team",
+        model: Model {
+            picks: "NONE",
+            quotes: vec!["I will tell the team that the review moves to Thursday morning"],
+            verdict: "YES",
+            asked: Vec::new(),
+        },
+    };
+    let mut ask = |prompt: &str, _: usize| {
+        if prompt.contains(TO_COME_ASKED) {
+            Err("the model died".to_owned())
+        } else {
+            Ok(model.ask(prompt))
+        }
+    };
+    assert_eq!(
+        summarize(&mut ask, "Review", None, CALL),
+        Err("the model died".to_owned()),
+        "a quote no second verdict judged is kept, or the failure is hidden"
     );
 }
 

@@ -9,16 +9,16 @@
 //! were such agreements, each passed by a verdict told to refuse a
 //! that with nothing it points to; and asked nothing but whether the
 //! words name their thing, Gemma 4 E4B said no to 52 of 53 quotes, the
-//! plainest decisions among them. Counting words is something code
+//! plainest decisions among them. Looking words up is something code
 //! does: such a quote is made of the words every sentence is made of,
-//! so one with fewer than two words from outside them names nothing.
+//! so one with no word from outside them names nothing. One such word
+//! is enough to pass, since a decision is often said with one (so
+//! let's go with Postgres then) and what passes is still judged twice
+//! by the model: every agreement known to have stood first wrongly had
+//! none, and of 20 decisions and tasks written as calls are spoken
+//! none was without one.
 
 use super::plain_words;
-
-/// How many words that could name something a quote holds at the
-/// least: a verb alone (I'll send it) names no more than a pronoun
-/// does, where a verb and what it's done to, or when, is a task.
-const FEWEST_NAMING: usize = 2;
 
 /// The words that name nothing by themselves, as [`plain_words`] spells
 /// them, a space between each. A word left out only lets a quote by to
@@ -51,13 +51,9 @@ const AGREEING: &str = "yeah yes yep no nope not okay ok sure right alright fine
     probably kind sort really actually basically also too very pretty way again still even \
     only";
 
-/// Whether `words` hold enough that could name what they're about.
+/// Whether `words` hold a word that could name what they're about.
 pub(super) fn its_thing(words: &str) -> bool {
-    let naming = plain_words(words)
-        .iter()
-        .filter(|word| !unnaming(word))
-        .count();
-    naming >= FEWEST_NAMING
+    plain_words(words).iter().any(|word| !unnaming(word))
 }
 
 /// Whether `word` is one of those that name nothing.
@@ -79,7 +75,8 @@ mod tests {
             "sure, yeah, let's go with that one then",
             "right, so I'll take care of it and get back to you",
             "so that's what we should do for now I think",
-            "I\u{2019}ll send it to you",
+            "and then what we would want to do with that is sort of",
+            "I\u{2019}ll do it",
         ] {
             assert!(!its_thing(words), "read as naming what it's about: {words}");
         }
@@ -88,7 +85,10 @@ mod tests {
     #[test]
     fn a_task_or_a_decision_said_in_its_own_words_names_its_thing() {
         for words in [
-            "I'll send it to you tomorrow",
+            "I'll send it to you",
+            "so let's go with Postgres then",
+            "I'll take care of the invoices",
+            "can you take the notes and put them in the folder",
             "we're just gonna keep it simple and it'll just control the T_V",
             "I think we include mute, but apart from that ... we'll go for the simpleness",
             "you're gonna own the rollout and I'll handle the comms",

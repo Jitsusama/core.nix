@@ -92,9 +92,9 @@ const MOST_COMES: usize = 3;
 /// How many of the lines a part's answer names are asked about for
 /// those, so a model that names every line costs a part no more than
 /// this many lines copied, twice where a copy isn't the line's, and
-/// judged. A line too short to quote is never asked about and isn't
-/// counted: agreement is often a few words, named before the
-/// sentence that says what was agreed.
+/// judged, twice where the first verdict is yes. A line too short to
+/// quote is never asked about and isn't counted: agreement is often
+/// a few words, named before the sentence that says what was agreed.
 const MOST_COMES_TRIED: usize = 5;
 
 /// How many of a line's words a quote may skip between two it keeps, as
@@ -145,7 +145,8 @@ const NONE_KEPT: &str = "- No line was picked as worth reading.";
 
 /// What stands over the quotes that say what comes of the call, where
 /// there are some. It says they were said, not that it is so: one
-/// speaker's words and a model's yes are all that put a line here.
+/// speaker's words and a model's yes, said twice, are all that put a
+/// line here.
 const WHAT_COMES: &str = "Said about what was decided, or who is to do what:";
 
 /// What stands over the other quotes then.
@@ -608,13 +609,16 @@ impl Call<'_> {
 
     /// Whether a quote the verdict before bore out is of something
     /// still to come, asked of the quote by itself in other words, so
-    /// the two err apart. Of 53 quotes read by hand (a public
+    /// the two err apart. Of 62 quotes read by hand (a public
     /// meeting's and ones written as calls are spoken, 2026-12-16),
-    /// 14 said a decision, a task or what happens next and 33 didn't:
-    /// that verdict alone kept all 14 and let 10 of the 33 by, and
-    /// both kept all 14 and let 7 by, five of them agreements that
-    /// name nothing, which code drops. This one alone let 17 by, so
-    /// it's asked second, and only of what the first passed.
+    /// 20 said a decision, a task or what happens next, 36 didn't and
+    /// 6 could be read either way. That verdict alone kept 18 of the
+    /// 20 and let 10 of the 36 by; with this one the same 18 are kept
+    /// and 7 let by, 5 of them agreements that name nothing, which
+    /// code drops before either is asked. This one alone let 18 by,
+    /// so it's asked second, and only of what the first passed. Its
+    /// ask refuses a question and not a request: of 4 tasks asked of
+    /// someone as a question it kept all 4.
     fn to_come_prompt(&self, index: usize, quote: &str) -> String {
         format!(
             "On a call, {} said: \"{quote}\"\n\nAnswer YES only if these words are about \
