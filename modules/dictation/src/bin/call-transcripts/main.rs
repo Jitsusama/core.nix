@@ -99,6 +99,7 @@ mod filed;
 mod follow;
 mod freed;
 mod hear;
+mod left;
 mod mark;
 mod meet;
 mod meeting;
@@ -417,6 +418,23 @@ impl Settings {
     }
 }
 
+/// Removes what a smaller model compiled, where the service names a
+/// folder for it and is given no smaller model to read it (left.rs).
+fn forget_the_smaller() {
+    let Some(cache) = std::env::var_os("SUMMARIZER_SMALLER_CACHE") else {
+        return;
+    };
+    match left::forget(Path::new(&cache)) {
+        Ok(true) => eprintln!(
+            "call-transcripts: no smaller model is named, so what one compiled is removed"
+        ),
+        Ok(false) => {}
+        Err(why) => {
+            eprintln!("call-transcripts: what a smaller model compiled isn't removed: {why}");
+        }
+    }
+}
+
 fn serve(
     socket: &Path,
     model: PathBuf,
@@ -424,6 +442,9 @@ fn serve(
     calls: &Path,
 ) -> Result<(), String> {
     let settings = Settings::read(model);
+    if smaller.is_none() {
+        forget_the_smaller();
+    }
     private::keep_private(calls);
     let book = Arc::new(book::Shared::new(book::Book::read(calls)));
     let listener = dictation::daemon::listen(socket)?;
