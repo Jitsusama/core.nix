@@ -1,0 +1,348 @@
+//! What cells sense of the calendar: the lines google-senses
+//! (bin/google-senses.rs) hands the calendar's reader for the units the
+//! realm's cells want, made from the meetings the daemon already holds,
+//! so Google is asked nothing more and no cell holds a sign-in. A cell
+//! waiting on a meeting is told when it starts, moves, is cancelled or
+//! gains a person, and reads the meeting itself once told.
+//!
+//! A unit is `calendar/WORD/events`, the calendar whole over the seven
+//! days to come, which `calendar/WORD` alone names too: `events`, how
+//! many meetings are on or still to come in them, all-day ones and those
+//! Joel declined aside, `underway`, how many of those are on now (a
+//! sense's own word `on` names no field), and `moved`, when the reader
+//! last found any
+//! meeting of them added, gone or changed in its times, its people or
+//! his answer. Or it is one meeting, `calendar/WORD/events/ID`, and for
+//! one of a series `calendar/WORD/events/ID/STAMP` ([`tail`] says how
+//! Google's id is spelt as those): `starts` and `ends`, `state`, which
+//! is `coming`, `on` or `over` by the clock and `gone` once a meeting
+//! said before is held no longer though its end hadn't come, `guests`,
+//! how many besides Joel are on it, and `answer`, his own. WORD is the
+//! one word the machine gives the account (home.nix's `senseAccount`);
+//! a unit of any other word or shape is read by nothing here.
+//!
+//! Only times, counts, those words and the units' own ids leave: a line
+//! is built from a meeting's id, its two times, its count of people and
+//! his answer alone ([`Event`] reads nothing else of one), so no title,
+//! person, place, link or word of a description is ever a field, a line
+//! for the node, a word in the journal or a mark kept on disk.
+//!
+//! What moved is found against marks the reader keeps between rounds
+//! ([`Marks`]): each meeting's times, people and answer as last read.
+//! The daemon holds eight days from today's start, so a meeting first
+//! seen past what the round before could see has only come into view
+//! and moved nothing, and one last seen already over has only aged out.
+//! Known, and the price of asking Google nothing: a meeting made more
+//! than seven days out is no move when it is made, and a round is told
+//! of a change no sooner than the daemon's own look, a minute or so.
+
+use std::collections::BTreeMap;
+
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+
+use crate::calendar::Answer;
+
+/// The source, as its units open.
+pub const SOURCE: &str = "calendar";
+
+/// The seven days to come, in the state's milliseconds: what the
+/// calendar's own unit counts, and how far the round before could see.
+const WEEK: i64 = 7 * 24 * 3_600_000;
+
+/// The longest an id of a unit may be, as mycelium takes one.
+const LONGEST_ID: usize = 32;
+
+/// One meeting as the daemon's record tells it, of which only this is
+/// read: nothing a person wrote.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct Event {
+    pub id: String,
+    /// When it starts and ends, in milliseconds since the epoch.
+    pub start: i64,
+    pub end: i64,
+    #[serde(default, rename = "allDay")]
+    pub all_day: bool,
+    /// How Joel answered, or none where he wasn't asked.
+    #[serde(default)]
+    pub answer: Option<Answer>,
+    /// How many besides Joel are on it.
+    #[serde(default, rename = "guestsCounted")]
+    pub guests: u64,
+}
+
+/// A meeting as the marks keep it: what a move is told by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Kept {
+    pub start: i64,
+    pub end: i64,
+    pub guests: u64,
+    pub answer: Option<Answer>,
+}
+
+impl Kept {
+    fn of(event: &Event) -> Self {
+        Self {
+            start: event.start,
+            end: event.end,
+            guests: event.guests,
+            answer: event.answer,
+        }
+    }
+}
+
+/// What the reader keeps between rounds, in its own folder: times,
+/// counts, answers and Google's ids, never a word of a meeting.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Marks {
+    /// When the round before read, in milliseconds, or none before the
+    /// first.
+    #[serde(default)]
+    pub at: Option<i64>,
+    /// Each meeting of the seven days the round before could see, and
+    /// those held lately, by Google's id.
+    #[serde(default)]
+    pub held: BTreeMap<String, Kept>,
+    /// When a meeting was last found moved, in milliseconds.
+    #[serde(default)]
+    pub moved: Option<i64>,
+    /// Each meeting's unit a cell wants that was said as held, by its
+    /// path after `events`, with when it ends, so one gone since is
+    /// told from one that was never there.
+    #[serde(default)]
+    pub said: BTreeMap<String, i64>,
+}
+
+/// What a wanted unit names.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Wanted {
+    /// The calendar whole.
+    Calendar,
+    /// One meeting, by its unit's path after `events`.
+    Event(String),
+}
+
+/// What `unit` names of the calendar the machine calls `word`, or none
+/// where nothing here reads it.
+pub fn wanted(unit: &str, word: &str) -> Option<Wanted> {
+    let of_word = unit
+        .strip_prefix(SOURCE)?
+        .strip_prefix('/')?
+        .strip_prefix(word)?;
+    if of_word.is_empty() {
+        return Some(Wanted::Calendar);
+    }
+    let rest = of_word.strip_prefix("/events")?;
+    match rest.strip_prefix('/') {
+        None if rest.is_empty() => Some(Wanted::Calendar),
+        Some(tail) if is_tail(tail) => Some(Wanted::Event(tail.to_owned())),
+        _ => None,
+    }
+}
+
+/// Whether `tail` is an id, or an id and a stamp, as a unit holds them.
+fn is_tail(tail: &str) -> bool {
+    let (id, stamp) = tail
+        .split_once('/')
+        .map_or((tail, None), |(id, stamp)| (id, Some(stamp)));
+    is_id(id)
+        && stamp.is_none_or(|stamp| {
+            stamp
+                .split_once('.')
+                .is_some_and(|(day, time)| digits(day) && digits(time))
+        })
+}
+
+/// Whether `id` is one mycelium takes: capitals and digits, 32 at most.
+fn is_id(id: &str) -> bool {
+    (1..=LONGEST_ID).contains(&id.len())
+        && id
+            .bytes()
+            .all(|each| each.is_ascii_uppercase() || each.is_ascii_digit())
+}
+
+fn digits(said: &str) -> bool {
+    !said.is_empty() && said.bytes().all(|each| each.is_ascii_digit())
+}
+
+/// Google's id for a meeting as a unit's path after `events`, or none
+/// where a unit can't hold it. Google's own ids are lowercase letters
+/// and digits, said here in capitals, which is all an id of mycelium's
+/// holds; one of a series is its series' id, `_` and when it first
+/// stood, `20261216T150000Z` or for a day's `20261216`, said as the id,
+/// then the stamp `20261216.150000` or `20261216.0`. So a cell turns a
+/// unit back into Google's id letter for letter. An id from elsewhere
+/// that holds a capital, a mark or more than 32 letters names no unit,
+/// and its meeting is told only in the calendar's own counts.
+pub fn tail(id: &str) -> Option<String> {
+    let (series, first) = id
+        .split_once('_')
+        .map_or((id, None), |(series, first)| (series, Some(first)));
+    let plain = (1..=LONGEST_ID).contains(&series.len())
+        && series
+            .bytes()
+            .all(|each| each.is_ascii_lowercase() || each.is_ascii_digit());
+    if !plain {
+        return None;
+    }
+    let series = series.to_ascii_uppercase();
+    let Some(first) = first else {
+        return Some(series);
+    };
+    let stamp = match first.len() {
+        8 if digits(first) => format!("{first}.0"),
+        16 => {
+            let (day, time) = (&first[..8], &first[9..15]);
+            let shaped = digits(day) && digits(time) && &first[8..9] == "T" && first.ends_with('Z');
+            shaped.then(|| format!("{day}.{time}"))?
+        }
+        _ => return None,
+    };
+    Some(format!("{series}/{stamp}"))
+}
+
+/// `at`, in milliseconds, as a field of time holds one: to the second.
+fn time(at: i64) -> Option<String> {
+    let at = jiff::Timestamp::from_second(at.div_euclid(1000)).ok()?;
+    Some(at.to_string())
+}
+
+/// How a meeting stands by the clock.
+fn state(event: &Kept, now: i64) -> &'static str {
+    if now < event.start {
+        "coming"
+    } else if now < event.end {
+        "on"
+    } else {
+        "over"
+    }
+}
+
+/// His answer as a field says it.
+fn answer(answer: Option<Answer>) -> &'static str {
+    match answer {
+        Some(Answer::Yes) => "yes",
+        Some(Answer::Maybe) => "maybe",
+        Some(Answer::No) => "no",
+        Some(Answer::Waiting) => "waiting",
+        None => "none",
+    }
+}
+
+/// Whether what is held now differs from what the round before held,
+/// by anything but time passing.
+fn moved(was: &Marks, held: &BTreeMap<String, Kept>, now: i64) -> bool {
+    let Some(at) = was.at else {
+        return true;
+    };
+    // What the round before could have seen: anything starting later
+    // has only come into view.
+    let seen = at + WEEK;
+    held.iter().any(|(id, kept)| match was.held.get(id) {
+        Some(before) => before != kept,
+        None => kept.start < seen,
+    }) || was
+        .held
+        .iter()
+        .any(|(id, before)| !held.contains_key(id) && before.end > now)
+}
+
+/// The line of each wanted unit this reads, for the reader to hand the
+/// node: `events` is every meeting the daemon holds, to come and held
+/// lately, as read at `heard`, and `marks` what the round before kept,
+/// left as this round keeps it. A unit nothing here reads, and a
+/// meeting that was never held, is left unsaid.
+pub fn lines(
+    events: &[Event],
+    units: &[String],
+    word: &str,
+    now: i64,
+    heard: i64,
+    marks: &mut Marks,
+) -> Vec<Value> {
+    let held: BTreeMap<String, Kept> = events
+        .iter()
+        .filter(|event| event.start < now + WEEK)
+        .map(|event| (event.id.clone(), Kept::of(event)))
+        .collect();
+    if moved(marks, &held, now) {
+        marks.moved = Some(heard);
+    }
+    let by_tail: BTreeMap<String, &Event> = events
+        .iter()
+        .filter_map(|event| Some((tail(&event.id)?, event)))
+        .collect();
+    let mut said = BTreeMap::new();
+    let mut lines = Vec::new();
+    // The calendar is said once, by its own unit, however it was named.
+    let whole = format!("{SOURCE}/{word}/events");
+    let mut counted = false;
+    for unit in units {
+        let fields = match wanted(unit, word) {
+            Some(Wanted::Calendar) => {
+                if !counted {
+                    let fields = calendar(events, now, marks.moved);
+                    lines.push(json!({"unit": whole, "fields": fields}));
+                }
+                counted = true;
+                None
+            }
+            Some(Wanted::Event(tail)) => match (by_tail.get(&tail), marks.said.get(&tail)) {
+                (Some(event), _) => {
+                    said.insert(tail, event.end);
+                    Some(event_fields(&Kept::of(event), now))
+                }
+                // Said before and held no longer: over where its end had
+                // come, as one aged out of what is held, and otherwise
+                // gone.
+                (None, Some(&end)) => {
+                    said.insert(tail, end);
+                    Some(json!({"state": if end > now { "gone" } else { "over" }}))
+                }
+                (None, None) => None,
+            },
+            None => None,
+        };
+        if let Some(fields) = fields {
+            lines.push(json!({"unit": unit, "fields": fields}));
+        }
+    }
+    marks.at = Some(now);
+    marks.held = held;
+    marks.said = said;
+    lines
+}
+
+/// The calendar's own fields: the meetings of the seven days to come
+/// that are on or still to come, all-day ones and those Joel declined
+/// aside, as the receptor counts a day's.
+fn calendar(events: &[Event], now: i64, moved: Option<i64>) -> Value {
+    let counted: Vec<&Event> = events
+        .iter()
+        .filter(|event| !event.all_day && event.answer != Some(Answer::No))
+        .filter(|event| event.end > now && event.start < now + WEEK)
+        .collect();
+    let underway = counted.iter().filter(|event| event.start <= now).count();
+    let mut fields = json!({"events": counted.len(), "underway": underway});
+    if let Some(moved) = moved.and_then(time) {
+        fields["moved"] = json!(moved);
+    }
+    fields
+}
+
+/// One meeting's fields.
+fn event_fields(event: &Kept, now: i64) -> Value {
+    let mut fields = json!({
+        "state": state(event, now),
+        "guests": event.guests.min(999_999_999),
+        "answer": answer(event.answer),
+    });
+    if let (Some(starts), Some(ends)) = (time(event.start), time(event.end)) {
+        fields["starts"] = json!(starts);
+        fields["ends"] = json!(ends);
+    }
+    fields
+}
+
+#[cfg(test)]
+mod tests;
