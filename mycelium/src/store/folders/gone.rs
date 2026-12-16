@@ -11,6 +11,12 @@ use serde_json::Value;
 use super::{Folders, GONE, GONE_KEPT, GONE_TOLD, Gone, gone_told, now, read, safe, write_whole};
 use crate::store::{LetGo, Presence};
 
+#[cfg(test)]
+thread_local! {
+    /// How many files of sessions gone this thread opened to read.
+    static OPENED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 impl Folders {
     /// Each session kept among those gone and let go in the last
     /// [`GONE_KEPT`], with the time its file keeps of that, by the file
@@ -25,6 +31,8 @@ impl Folders {
             .filter_map(Result::ok)
             .filter_map(|entry| {
                 let machine = entry.file_name().to_str()?.strip_suffix(GONE)?.to_owned();
+                #[cfg(test)]
+                OPENED.set(OPENED.get() + 1);
                 Some((machine, read::<BTreeMap<String, Gone>>(&entry.path())?))
             })
             .flat_map(|(machine, gone)| {
@@ -66,4 +74,18 @@ impl Folders {
         }
         Ok(())
     }
+}
+
+#[cfg(test)]
+impl Folders {
+    /// How often this store opened a file of sessions gone to read it.
+    fn gone_opened(&self) -> u64 {
+        let _ = self;
+        OPENED.get()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    mod kept;
 }
