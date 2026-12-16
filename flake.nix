@@ -531,15 +531,13 @@
       # one, the image of the stick it runs on, and the harness whole as a
       # machine with no checkout takes it. A machine builds its own kernel
       # from the same file, for its CPU. The harness says the commit and the
-      # time this flake was read at, so a machine given a path and a commit
-      # can ask this output at that commit which path it gives; read from a
-      # tree with changes, which is no one commit, it says a commit of zeros.
+      # time this flake was read at; read from a tree with changes, which is
+      # no one commit, it says neither.
       packages.x86_64-linux = {
         guide = nixpkgs.legacyPackages.x86_64-linux.callPackage ./modules/guide/package.nix { };
-        harness = import ./modules/pi/harness-whole/package.nix {
-          pkgs = nixpkgs.legacyPackages.x86_64-linux;
-          commit = self.rev or "0000000000000000000000000000000000000000";
-          committed = self.lastModified or 0;
+        harness = self.lib.harnessAt {
+          commit = self.rev or null;
+          committed = if self ? rev then self.lastModified else null;
         };
         stick = stick.config.system.build.image;
         kernel = import ./modules/kernel/package.nix nixpkgs.legacyPackages.x86_64-linux {
@@ -555,6 +553,19 @@
       packages.aarch64-darwin.guide =
         nixpkgs.legacyPackages.aarch64-darwin.callPackage ./modules/guide/package.nix
           { };
+
+      # The harness whole as this flake's harness folder and recipe build it,
+      # said to be of the commit and the time given. A machine handed a
+      # harness's path with a commit and a time asks this of a main it read
+      # for itself, and takes the path only where this gives the same one
+      # (modules/pi/harness-whole/README.md): the folder and the recipe are
+      # then that main's, whatever the one who handed it over holds.
+      lib.harnessAt =
+        { commit, committed }:
+        import ./modules/pi/harness-whole/package.nix {
+          pkgs = nixpkgs.legacyPackages.x86_64-linux;
+          inherit commit committed;
+        };
 
       # A machine's guide, for its own repository to offer as `nix run
       # .#guide`: the stick's image and the machine's payload built in, so

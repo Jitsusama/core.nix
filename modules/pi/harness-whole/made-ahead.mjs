@@ -14,7 +14,9 @@
 // made for another path or source, or by a jiti of another such number,
 // is passed over and pi turns that file as it did, and a jiti of another
 // release that keeps the number takes it as it takes its own from an
-// earlier start. So a file this can't turn is said and left to pi.
+// earlier start. jiti keeps nothing of a file it can't turn, and gives
+// back code that says the error where pi would run it, so such a file
+// is said here and left to pi.
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
@@ -22,6 +24,8 @@ const TYPESCRIPT = /\.m?ts$/u;
 const DECLARATION = /\.d\.m?ts$/u;
 // The folders it reads past: the dependencies', and its own.
 const PASSED = new Set(["node_modules", ".jiti"]);
+// What jiti writes into the code it gives back of a file it can't turn.
+const NOT_TURNED = "__JITI_ERROR__";
 // What a command ends with when it was given the wrong words.
 const WRONG_WORDS = 64;
 
@@ -54,12 +58,15 @@ walk(root);
 
 for (const filename of files) {
   try {
-    jiti.transform({
+    const turned = jiti.transform({
       source: readFileSync(filename, "utf8"),
       filename,
       ts: true,
       async: true,
     });
+    if (String(turned).includes(NOT_TURNED)) {
+      says(`${filename} is left to pi: jiti could not turn it`);
+    }
   } catch (error) {
     says(`${filename} is left to pi: ${String(error).split("\n")[0]}`);
   }

@@ -3,23 +3,24 @@
 # from its own pnpm-lock.yaml, the commit and the time it was read at said
 # inside it, and what pi's loader would keep of it made ahead. It is for a
 # machine that takes its harness as a built path rather than from a
-# checkout: such a machine, given a path and a commit by somebody else,
-# can work out the path this file gives at that commit with nothing built
-# (`nix eval` of the flake's `packages.x86_64-linux.harness.outPath`) and
-# take only a path that is the same. A recipe kept anywhere else, or one
-# given a hash at build time, gives a path no machine can check from this
-# repository alone.
+# checkout: such a machine, given a path, a commit and its time by
+# somebody else, can work out from a main it reads for itself the path
+# this file gives for them, with nothing built (the flake's
+# `lib.harnessAt`, README.md), and take only a path that is the same. A
+# recipe kept anywhere else, or one given a hash at build time, gives a
+# path no machine can check from this repository alone.
 #
 # Only sqlite3 runs a build: its native module, against the node pi runs,
 # from the SQLite source it carries. Every other install script stays
 # off, as the harness's pnpm-workspace.yaml says.
 {
   pkgs,
-  # The commit of this repository the flake was read at, forty letters,
-  # which a machine's node reads from the build to say what its sessions
-  # start under.
+  # The commit of this repository the harness is said to be of, forty
+  # letters, which a machine's node reads from the build to say what its
+  # sessions start under; or null, and the build says none.
   commit,
-  # That commit's time in seconds, which a node holds a build's age by.
+  # That commit's time in seconds, which a node holds a build's age by;
+  # or null, and the build says none.
   committed,
 }:
 let
@@ -44,39 +45,54 @@ let
     "pnpm-lock.yaml"
     "pnpm-workspace.yaml"
   ];
-  # Those files and the pnpm that reads them, in the dependencies' name.
-  # Nix asks for a fetch's hash only where no path of its name and hash is
-  # in the store, so under one name a lockfile could move and the build
-  # would go on with the packages of the lockfile before. Named for what
-  # it was fetched by, a moved lockfile is a fetch whose hash must match.
-  chosen = builtins.substring 0 8 (
-    builtins.hashString "sha256" (lib.concatMapStrings builtins.readFile chosenBy + pnpm.version)
-  );
   installFlags = [ "--prod" ];
+  fetcherVersion = 5;
+  # All the fetch is decided by, in the dependencies' name: those files,
+  # the pnpm that reads them, how it is asked and the nixpkgs whose
+  # fetcher asks. Nix asks for a fetch's hash only where no path of its
+  # name and hash is in the store, so under one name a lockfile could
+  # move and the build would go on with the packages of the lockfile
+  # before. Named for what it was fetched by, a move of any of them is a
+  # fetch whose hash must match. The whole of package.json is among
+  # them, though most of its lines choose no package: a fetch too many
+  # costs a minute, and a line left out would be the stale path again.
+  chosen = builtins.substring 0 8 (
+    builtins.hashString "sha256" (
+      lib.concatMapStrings builtins.readFile chosenBy
+      + pnpm.version
+      + toString installFlags
+      + toString fetcherVersion
+      + lib.version
+    )
+  );
 
   # What a machine with no person's sign-ins leaves out of the harness:
-  # its own tests and tooling, and the skills and the tool that would
-  # have a session look for a sign-in of its own to Slack or Google,
-  # which such a machine reaches through its gateway alone. pi loads the
-  # folder by `-e`, which takes no package filter, so they are left out
-  # of the folder.
+  # its own tests, and the skills and the tool that would have a session
+  # look for a sign-in of its own to Slack or Google, which such a
+  # machine reaches through its gateway alone. pi loads the folder by
+  # `-e`, which takes no package filter, so they are left out of the
+  # folder, and out of the source, so a change to the tests alone builds
+  # nothing here. One of them renamed stops the evaluation, by its name.
   leftOut = [
     "tests"
-    ".github"
     "skills/slack-guide"
     "extensions/google-workspace-integration"
     "skills/google-workspace-guide"
   ];
+  named = commit != null;
 in
 pkgs.stdenv.mkDerivation (_finalAttrs: {
   pname = "agentic-harness-pi";
-  version = "0.1.0-${builtins.substring 0 8 commit}";
+  version = "0.1.0-${if named then builtins.substring 0 8 commit else "unnamed"}";
 
-  # The harness's folder alone, by its content, so the build moves with
-  # the harness and the commit and with nothing else of the repository.
-  src = builtins.path {
-    path = harness;
-    name = "agentic-harness-source";
+  # The harness's folder alone, less what is left out, by its content,
+  # so the build moves with the harness, the commit and its time and
+  # with nothing else of the repository.
+  src = lib.fileset.toSource {
+    root = harness;
+    fileset = lib.fileset.difference harness (
+      lib.fileset.unions (map (name: harness + "/${name}") leftOut)
+    );
   };
 
   pnpmInstallFlags = installFlags;
@@ -89,10 +105,9 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
       fileset = lib.fileset.unions chosenBy;
     };
     pnpmInstallFlags = installFlags;
-    inherit pnpm;
-    fetcherVersion = 5;
-    # Follows the three files above and pnpm, not the commit. A build
-    # that fails on it says the hash it got, which goes here.
+    inherit pnpm fetcherVersion;
+    # Follows what the fetch is named for above, not the commit. A
+    # build that fails on it says the hash it got, which goes here.
     hash = "sha256-6HLevjjYb7L5VdTZtJL2CYLTOz7wUT3cJEd9frLZKuk=";
   };
 
@@ -131,11 +146,14 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   # what Nix gives them.
   installPhase = ''
     runHook preInstall
-    rm -rf ${lib.escapeShellArgs leftOut}
     cp -r . "$out"
     mkdir -p "$out/share/agentic-harness"
-    printf '%s\n' ${lib.escapeShellArg commit} >"$out/share/agentic-harness/commit"
-    printf '%s\n' ${toString committed} >"$out/share/agentic-harness/revision"
+    ${lib.optionalString named ''
+      printf '%s\n' ${lib.escapeShellArg commit} >"$out/share/agentic-harness/commit"
+    ''}
+    ${lib.optionalString (committed != null) ''
+      printf '%s\n' ${toString committed} >"$out/share/agentic-harness/revision"
+    ''}
     ${lib.getExe nodejs} ${./made-ahead.mjs} ${pi}/${jiti} "$out" "$out/.jiti"
     runHook postInstall
   '';
@@ -143,32 +161,45 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
   passthru = { inherit nodejs pi; };
 
   # Proves, before any machine takes the path, what a session there would
-  # otherwise find out: that the build names a whole commit and a time,
-  # that the native module loads under pi's node, that nothing left out
-  # is still there, and that what was made ahead is what pi looks for.
-  # For the last, the control comes first: started with this harness and
-  # an empty temporary folder, pi keeps there what it turns, so a pi that
+  # otherwise find out: that the build names a whole commit and a time
+  # where it was given them, that the native module loads under pi's
+  # node, that nothing left out is there, that pi loads every extension
+  # of it, and that what was made ahead is what pi looks for. For the
+  # last, the control comes first: started with this harness and an
+  # empty temporary folder, pi keeps there what it turns, so a pi that
   # loads no harness for these words, or keeps what it turns elsewhere,
-  # fails here rather than passing by writing nothing. Then, started on a
-  # copy of what was made ahead with every file of it dated long ago, pi
-  # writes no file there, so a jiti that names or marks its files another
-  # way fails this build rather than every start turning the harness
-  # again, unsaid. Each pi is bounded: one a harness holds open ends the
-  # build.
+  # fails here rather than passing by writing nothing. Then, started on
+  # a copy of what was made ahead with every file of it dated long ago,
+  # pi writes no file there, so a jiti that names or marks its files
+  # another way fails this build rather than every start turning the
+  # harness again, unsaid. pi ends 0 with an extension it could not load
+  # and says so, which is read from what it said. Each pi is bounded:
+  # one a harness holds open ends the build, saying so.
+  #
+  # It refuses a .gitattributes anywhere in the harness as well. A
+  # machine and the builder read a commit as the archive its host makes
+  # of it, which leaves out what such a file marks `export-ignore` and
+  # rewrites what it marks `export-subst`, while a gate reads the
+  # checkout, which does neither: with one, an extension could pass
+  # every gate and be missing from what the machines run.
   doInstallCheck = true;
   # Kept in Nix because it's the build's own install check, run in its
   # phases against $out with the build's node and pi.
   installCheckPhase = ''
     runHook preInstallCheck
     said=$out/share/agentic-harness
-    if ! grep -qxE '[0-9a-f]{40}' "$said/commit" || [ "$(wc -l <"$said/commit")" != 1 ]; then
-      echo "the harness names no commit it was built from" >&2
-      exit 1
-    fi
-    if ! grep -qxE '[0-9]+' "$said/revision" || [ "$(wc -l <"$said/revision")" != 1 ]; then
-      echo "the harness names no time of the commit it was built from" >&2
-      exit 1
-    fi
+    ${lib.optionalString named ''
+      if ! grep -qxE '[0-9a-f]{40}' "$said/commit" || [ "$(wc -l <"$said/commit")" != 1 ]; then
+        echo "the harness names no commit it was built from" >&2
+        exit 1
+      fi
+    ''}
+    ${lib.optionalString (committed != null) ''
+      if ! grep -qxE '[0-9]+' "$said/revision" || [ "$(wc -l <"$said/revision")" != 1 ]; then
+        echo "the harness names no time of the commit it was built from" >&2
+        exit 1
+      fi
+    ''}
     ${lib.getExe nodejs} -e "require('$out/node_modules/sqlite3')"
     for gone in ${lib.escapeShellArgs leftOut}; do
       if [ -e "$out/$gone" ]; then
@@ -176,17 +207,38 @@ pkgs.stdenv.mkDerivation (_finalAttrs: {
         exit 1
       fi
     done
+    marked=$(find "$out" -name node_modules -prune -o -name .gitattributes -print)
+    if [ -n "$marked" ]; then
+      echo "the harness holds a .gitattributes, by which a commit's archive and its checkout can differ:" >&2
+      echo "$marked" >&2
+      exit 1
+    fi
+    # starts WHICH: pi on the harness with WHICH's home and temporary
+    # folder, bounded, failing where it ends badly or loaded less than
+    # all of it.
+    starts() {
+      local ended=0
+      HOME=$PWD/$1/home TMPDIR=$PWD/$1/tmp PI_SKIP_VERSION_CHECK=1 \
+        timeout -k 10 300 ${pi}/bin/pi --offline -e "$out" --help >"$1/said" 2>"$1/errors" || ended=$?
+      if [ "$ended" != 0 ]; then
+        echo "pi, started $1 with the harness, ended $ended (124 is five minutes passed), saying:" >&2
+        tail -n 20 "$1/errors" >&2
+        exit 1
+      fi
+      if grep -F 'Failed to load extension' "$1/errors" >&2; then
+        echo "pi, started $1 with the harness, could not load all of it" >&2
+        exit 1
+      fi
+    }
     mkdir -p cold/home cold/tmp warm/home warm/tmp
-    HOME=$PWD/cold/home TMPDIR=$PWD/cold/tmp PI_SKIP_VERSION_CHECK=1 \
-      timeout -k 10 300 ${pi}/bin/pi --offline -e "$out" --help >/dev/null
+    starts cold
     if [ -z "$(ls -A cold/tmp/jiti 2>/dev/null)" ]; then
       echo "pi, started with the harness and an empty temporary folder, kept nothing in its jiti folder, so nothing here can tell whether it reads what was made ahead" >&2
       exit 1
     fi
     cp -rT --no-preserve=mode "$out/.jiti" warm/tmp/jiti
     find warm/tmp/jiti -exec touch -d 1980-01-01 {} +
-    HOME=$PWD/warm/home TMPDIR=$PWD/warm/tmp PI_SKIP_VERSION_CHECK=1 \
-      timeout -k 10 300 ${pi}/bin/pi --offline -e "$out" --help >/dev/null
+    starts warm
     written=$(find warm/tmp/jiti -type f -newermt 1981-01-01)
     if [ -n "$written" ]; then
       echo "pi wrote these files though what was made ahead for its loader lay in its jiti folder, each one not made ahead or made as its loader doesn't take:" >&2
