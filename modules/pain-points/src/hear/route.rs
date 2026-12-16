@@ -264,6 +264,15 @@ impl Routes {
         self.from.is_some() && !self.never.is_empty()
     }
 
+    /// Whether routes.json is there and yet nothing may be sent: such
+    /// routes may have lost the cells they keep apart, so a run under
+    /// them can't say which pains the keeper may hear.
+    pub fn mute(&self, state: &Path) -> bool {
+        let gone = fs::metadata(state.join("routes.json"))
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        !self.sends() && !gone
+    }
+
     /// The routes file in the listener's state, or none named.
     pub fn read(state: &Path) -> Self {
         fs::read(state.join("routes.json"))
@@ -530,7 +539,7 @@ fn clock(at: i64, offset_s: i64) -> String {
 /// 6 December an owner asked of 13:25 couldn't tell its own of the two
 /// there. A stall, or what he said in the void, has no line to name, so
 /// it keeps his time of day.
-fn when(pain: &Heard, offset_s: i64) -> String {
+pub(super) fn when(pain: &Heard, offset_s: i64) -> String {
     if super::stalled::is(pain) || pain.void {
         clock(pain.at, offset_s)
     } else {
@@ -541,12 +550,12 @@ fn when(pain: &Heard, offset_s: i64) -> String {
 /// What a session's log named, as a send can carry it: a control
 /// character, which no send's arguments can hold and which would fail the
 /// whole finding with every other pain in it, said as a space.
-fn flat(named: &str) -> String {
+pub(super) fn flat(named: &str) -> String {
     named.replace(char::is_control, " ")
 }
 
 /// Where a pain was heard, as a link into the mycelium where it can be.
-fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
+pub(super) fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
     let (session, entry) = (flat(&pain.session), flat(&pain.entry));
     match cells.get(&pain.session) {
         _ if pain.void => format!("in the void (mycelium:session/{session}#{entry})"),
@@ -563,7 +572,7 @@ fn place(pain: &Heard, cells: &BTreeMap<String, Cell>) -> String {
 const TITLE_AT_MOST: usize = 80;
 
 /// His words, cut short where they run long.
-fn quoted(words: &str) -> String {
+pub(super) fn quoted(words: &str) -> String {
     // His words can't close their own quote and speak outside it, as a
     // window's title can't, nor carry a control character, which a send's
     // arguments can't hold.

@@ -1619,9 +1619,15 @@ Scope {
                 if (!seen.has(id)) {
                     seen.add(id);
                     out.push(Catalogue.entry(row, id, names, onlyHis(row)));
+                    // A row that only regroups what the row above it listed in
+                    // one run, as For You's menus do (Now.qml's madeMenuRow),
+                    // counts no step of its own, so a walk reaches what it
+                    // reached before them: a session's answers under Agents,
+                    // a look's acts under To Look At.
                     if (Catalogue.descends(row, depth, above))
                         walk(catalogueHolds(row, above === null || collects({ row: above })),
-                            row, path, names.concat([row.name]), depth + 1);
+                            row, path, names.concat([row.name]),
+                            depth + (row.regroups === true ? 0 : 1));
                 }
             }
         };
@@ -13369,6 +13375,20 @@ Scope {
         landingOn(wanted, normal);
         if (asked)
             askDone();
+    }
+    // Says the place just opened was opened by no key of his, as the next
+    // letter is once the one he stood on leaves (LetterPile's followed).
+    // A landing put from outside is taken as one he chose (into), so a
+    // Return meant for what left would act on what took its place (Joel,
+    // 2026-11-04, of a list that changed under his Return: "it is quite
+    // dangerous how in insert mode i can type in a name of a wifi network
+    // and then hitting enter disconnects from it"). So the Return pressed
+    // next is held once, the foot saying why, as after a step that left
+    // by itself (Held.landedAfter, Held.returnUnder); any other key first
+    // lets it act.
+    function unchosen() {
+        guessed = Held.landedAfter(Held.unguessed(), null, "",
+            { keys: prompt.keysTaken, open, depth: held.length, byKey: false });
     }
     function landingOn(wanted, normal) {
         if (normal === true)

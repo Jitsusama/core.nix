@@ -16,8 +16,9 @@
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
 //! with room or over, and past its ceiling after every heard one. Within a
-//! tier, machines are ranked by the preferences each meets,
-//! then by their [`headroom`], where each taint that would rather not is
+//! tier, machines are ranked by which preferences each meets, earliest
+//! most, then by how new its kit is as the work weighs it, then by
+//! their [`headroom`], where each taint that would rather not is
 //! only a weight, and one of those near the best is chosen at random. A
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
@@ -63,6 +64,7 @@ mod lends;
 mod newest;
 mod said;
 mod saturation;
+mod unkept;
 pub use asked::{asked_on, emptied_for};
 use fill::{fills, tightest};
 use lends::cores_of;
@@ -70,6 +72,7 @@ use newest::kits_weighed;
 use said::LACK_SAID;
 pub use said::{ending_to, reasons_to, said, said_to};
 pub use saturation::Saturation;
+pub use unkept::Unkept;
 
 /// The key a worker's refusal carries: a machine lent or paid for takes
 /// only work that names it.
@@ -1066,9 +1069,17 @@ pub struct Judgement {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
-    /// the work needs being one more, met where the machine had them
-    /// free of the runs counted there too ([`Load::cores`]).
+    /// or of memory the work needs being one more, met where the
+    /// machine had them free of the runs counted there too
+    /// ([`Load::cores`]).
     pub preferred: usize,
+    /// Which of them it met, in the order placing weighs them,
+    /// earliest most: each count the work needs first, as the work
+    /// names them, then each preference in the work's order. Left out
+    /// where there are none. Records kept before it was kept read as
+    /// none, and are judged by the count.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<bool>,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
     /// The chance it was the one chosen: one in as many as the draw was
@@ -1083,6 +1094,16 @@ pub struct Judgement {
     /// read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub filled: bool,
+}
+
+impl Judgement {
+    /// Whether this machine met the work's preferences as well as
+    /// `chosen` did, as placing ranks them: by which each met,
+    /// earliest most, and by how many where neither says which.
+    #[must_use]
+    pub fn met_as_well_as(&self, chosen: &Self) -> bool {
+        (&self.met, self.preferred) >= (&chosen.met, chosen.preferred)
+    }
 }
 
 /// Places `work` among `machines`, each carrying its `loads`.
@@ -1306,33 +1327,6 @@ impl Kits {
                     .map_or(Newness::Unheard, |at| Newness::Heard(*at)),
             },
             None => Newness::Unheard,
-        }
-    }
-}
-
-/// Kits newly heard, to be kept in the file their [`Kits`] reads.
-#[derive(Debug)]
-#[must_use]
-pub struct Unkept {
-    file: std::path::PathBuf,
-    lines: String,
-}
-
-impl Unkept {
-    /// Appends them to their file. One it can't keep there is said, and
-    /// heard while the node runs.
-    pub fn keep(self) {
-        use std::io::Write as _;
-        let kept = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&self.file)
-            .and_then(|mut kept| kept.write_all(self.lines.as_bytes()));
-        if let Err(error) = kept {
-            said!(
-                "the kits this node heard aren't kept past it in {}: {error}",
-                self.file.display()
-            );
         }
     }
 }
@@ -1664,6 +1658,7 @@ fn decide_at(
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
+            met: one.preferred.clone(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
             filled: near.contains(&at) && passed.is_some_and(|roomier| roomier > one.headroom),
@@ -2652,6 +2647,7 @@ fn reaches(
 #[cfg(test)]
 pub(crate) mod tests {
     mod emptied;
+    mod judged;
     mod kits_with_space;
     mod lends;
     use super::*;

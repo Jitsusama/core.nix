@@ -12,7 +12,9 @@
 //! sounds is then what it would have sounded were its card shown, so
 //! taking the card away takes no bell with it. Each is judged one of
 //! Joel's four kinds too, which For You's menus place it by: what it is,
-//! whatever of it was shown or sounded. Long because nearly two thirds
+//! whatever of it was shown or sounded; a meeting's by what its notice
+//! says of the meeting, and one telling that the people in it are
+//! waiting on him knocks as a message to him does. Long because nearly two thirds
 //! of it is its cases, a row for each sender, urgency and standing a
 //! notice is judged by, beside the one judging they hold to.
 
@@ -20,6 +22,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::Deserialize;
+use serde_json::Value;
 
 use crate::addressed::{Addressed, Asked, To};
 use crate::notice::{Kind, Notice, Urgency};
@@ -40,6 +43,34 @@ const FAILED: &str = ".error";
 /// The category the safe word's daemon (modules/pineapple) sends its
 /// stops, alerts and asks to resume in.
 const SAFE_WORD: &str = "pineapple.stop";
+
+/// The hints a meeting's notice says how the meeting stands by, each a
+/// yes or a no, as the shell's does of one about to start
+/// (modules/google/Starting.qml): whether Joel is in it with others,
+/// and whether it has begun.
+const WITH_OTHERS: &str = "x-meeting-others";
+const BEGUN: &str = "x-meeting-begun";
+
+/// Which of his four kinds a meeting's notice is, where it says how the
+/// meeting stands: one he's in with others that has begun needs him,
+/// since they're waiting on him; any other told of is important, a
+/// reminder before its start, an invitation he hasn't answered and one
+/// he holds alone, since nobody is stuck but he asked to be reminded.
+/// None where it says neither as a yes or a no, so one whose hints
+/// came in another shape is placed as before, never as what needs him.
+fn meeting(notice: &Notice) -> Option<Kind> {
+    let says = |name: &str| notice.hints.get(name).and_then(Value::as_bool);
+    let (others, begun) = (says(WITH_OTHERS), says(BEGUN));
+    if others.is_none() && begun.is_none() {
+        return None;
+    }
+    let awaited = others == Some(true) && begun == Some(true);
+    Some(if awaited {
+        Kind::Needs
+    } else {
+        Kind::Important
+    })
+}
 
 /// The level a notice gets: what it asks for, a card or, critical, an
 /// urgent one, but never past its sender's level. A sender with no level,
@@ -95,11 +126,15 @@ pub struct Senders {
     #[serde(default)]
     pub stopping: BTreeSet<String>,
     /// Those whose notices the daemon can't tell the kind of, so it says
-    /// none and the shell places them as it did: the calendar's, whose
-    /// notice doesn't say whether others are in the meeting or whether
-    /// it has begun.
+    /// none and the shell places them as it did: a call's, which says
+    /// neither that it rings nor that it was missed.
     #[serde(default)]
     pub unsaid: BTreeSet<String>,
+    /// Those whose notice is a meeting's, judged by what it says of how
+    /// the meeting stands and by nothing else, so no other sender
+    /// becomes what needs him by saying the same: the calendar's.
+    #[serde(default)]
+    pub meetings: BTreeSet<String>,
 }
 
 /// What every arrival is judged by.
@@ -153,12 +188,15 @@ impl Judge {
     /// sounds it. A reply in a thread he follows reaches as far as one to
     /// him and is `followed` where that one would chime, so it lies for
     /// him the same way, and never chimes: nobody is stuck until he reads
-    /// it. One the safe word sends, critical, `alarms`, so the shell
-    /// sounds it even while notices are held or a call is on. Where the
-    /// machine keeps every sender to a level, the notice is held and
-    /// counted by that level, and sounds as it would have without it. One
-    /// saying it failed (a category ending `.error`) waits to be seen even
-    /// from a sender that only answers, since that's no answer he expects.
+    /// it. The calendar's telling that a meeting he's in with others has
+    /// begun `chimes` where shown too, since the people in it are
+    /// waiting on him. One the safe word sends, critical, `alarms`, so
+    /// the shell sounds it even while notices are held or a call is on.
+    /// Where the machine keeps every sender to a level, the notice is
+    /// held and counted by that level, and sounds as it would have
+    /// without it. One saying it failed (a category ending `.error`)
+    /// waits to be seen even from a sender that only answers, since
+    /// that's no answer he expects.
     pub fn judge(&self, notice: &mut Notice, quiet: bool) {
         let to = self.to(notice);
         self.judge_as(notice, quiet, to);
@@ -193,11 +231,15 @@ impl Judge {
     /// mail's kind is the Google daemon's to say of its own rows. None
     /// is said for those the shell places itself: its own that For You
     /// lists as what they ask, and a sender's the daemon can't tell the
-    /// kind of (`unsaid`).
+    /// kind of (`unsaid`). A meeting's is the kind its own hints make it
+    /// ([`meeting`]), and none where it says none.
     fn kind_as(&self, notice: &Notice, to: Option<To>) -> Option<Kind> {
         let name = notice.app.to_lowercase();
         if notice.listed() || self.senders.unsaid.contains(&name) {
             return None;
+        }
+        if self.senders.meetings.contains(&name) {
+            return meeting(notice);
         }
         let critical = notice.urgency == Urgency::Critical;
         let stops = self.senders.stopping.contains(&name) || notice.category == SAFE_WORD;
@@ -261,7 +303,37 @@ impl Judge {
         addressed.asks(&notice.summary, &notice.body)
     }
 
-    fn judge_as(&self, notice: &mut Notice, quiet: bool, to: Option<To>) {
+    /// Whether a meeting's notice tells that the people in it are
+    /// waiting on him: the calendar's, of one he's in with others that
+    /// has begun, which is the one telling of a meeting that needs him.
+    fn awaited(&self, notice: &Notice) -> bool {
+        self.of_meetings(notice) && meeting(notice) == Some(Kind::Needs)
+    }
+
+    /// Whether its sender is one whose notices tell of meetings, as
+    /// senders.json says them.
+    pub fn of_meetings(&self, notice: &Notice) -> bool {
+        self.senders.meetings.contains(&notice.app.to_lowercase())
+    }
+
+    /// Whether a meeting's notice said again in place knocks as it's
+    /// raised: where it now tells that the people in it are waiting on
+    /// him and its card would show, so a reminder still open knocks at
+    /// the meeting's start and the next meeting's reminder said over it
+    /// doesn't; that a start knocks once is the daemon's to hold
+    /// (daemon.rs's `once`). None for any other sender's, whose judging
+    /// stays as it was.
+    pub fn knocks(&self, notice: &Notice, quiet: bool) -> Option<bool> {
+        if !self.of_meetings(notice) {
+            return None;
+        }
+        let asked = self.asked(notice, None);
+        Some(self.awaited(notice) && reach(asked).shows(quiet))
+    }
+
+    /// The level a notice asks for and its sender is let reach, as it
+    /// stands `to` Joel, before what the machine keeps every sender to.
+    fn asked(&self, notice: &Notice, to: Option<To>) -> &'static str {
         let name = notice.app.to_lowercase();
         let kept = self.levels.get(&name).map(String::as_str);
         let kept = if to == Some(To::Batched) {
@@ -269,7 +341,12 @@ impl Judge {
         } else {
             kept
         };
-        let asked = reached(kept, notice.urgency == Urgency::Critical);
+        reached(kept, notice.urgency == Urgency::Critical)
+    }
+
+    fn judge_as(&self, notice: &mut Notice, quiet: bool, to: Option<To>) {
+        let name = notice.app.to_lowercase();
+        let asked = self.asked(notice, to);
         // Whether its card shows where the machine keeps no sender back:
         // what it sounds follows this, so a machine that draws no card
         // rings as one that does.
@@ -282,7 +359,9 @@ impl Judge {
         level.clone_into(&mut notice.level);
         notice.urgent = reach.urgent;
         notice.held = !reach.shows(quiet);
-        notice.chimes = to == Some(To::Him) && shown;
+        // A meeting he's in with others knocks as it starts, as a
+        // message to him does: the people in it are waiting on him.
+        notice.chimes = (to == Some(To::Him) || self.awaited(notice)) && shown;
         notice.followed = to == Some(To::Followed) && shown;
         notice.notice_kind = self.kind_as(notice, to);
         // Someone stopping Joel's agents with his safe word is heard
@@ -332,7 +411,6 @@ pub fn kept_quiet(file: &Path, now: i64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::Value;
 
     /// A notice's hints holding only `name`, as one saying it answers.
     fn hinted(name: &str) -> serde_json::Map<String, Value> {
@@ -437,11 +515,86 @@ mod tests {
         // The shell's own that For You lists as what they ask.
         assert_eq!(kind_of("pi", Urgency::Critical, ""), None);
         assert_eq!(kind_of("waiting", Urgency::Normal, ""), None);
-        // A meeting's notice, which can't say who's in it or that it began.
+        // A meeting's notice that says neither who's in it nor that it began.
         assert_eq!(kind_of("Calendar", Urgency::Normal, ""), None);
         assert_eq!(kind_of("Calendar", Urgency::Critical, ""), None);
         // A call's, ringing or missed, which says neither which it is.
         assert_eq!(kind_of("Tuple", Urgency::Normal, ""), None);
+    }
+
+    /// A notice from `app` that says of a meeting whether Joel is in it
+    /// with `others` and whether it has `begun`, where it says each, by
+    /// the names the shell's piece says them.
+    fn saying(app: &str, others: Option<Value>, begun: Option<Value>) -> Notice {
+        let mut one = from(app, Urgency::Normal);
+        for (name, said) in [("x-meeting-others", others), ("x-meeting-begun", begun)] {
+            one.hints.extend(said.map(|said| (name.to_owned(), said)));
+        }
+        one
+    }
+
+    /// The kind such a notice is judged.
+    fn kind_saying(app: &str, others: Option<Value>, begun: Option<Value>) -> Option<Kind> {
+        let mut one = saying(app, others, begun);
+        addressing().judge(&mut one, false);
+        one.notice_kind
+    }
+
+    /// The kind the calendar's notice is judged, saying each as a yes or
+    /// a no where it says it.
+    fn kind_of_meeting(others: Option<bool>, begun: Option<bool>) -> Option<Kind> {
+        kind_saying("Calendar", others.map(Value::Bool), begun.map(Value::Bool))
+    }
+
+    #[test]
+    fn a_meeting_needs_him_only_where_hes_in_it_with_others_and_it_began() {
+        let (yes, no) = (Some(true), Some(false));
+        assert_eq!(kind_of_meeting(yes, yes), Some(Kind::Needs));
+        let important = Some(Kind::Important);
+        assert_eq!(kind_of_meeting(yes, no), important, "a reminder");
+        assert_eq!(kind_of_meeting(no, yes), important, "none waits in it");
+        assert_eq!(kind_of_meeting(no, no), important, "one he was asked to");
+        assert_eq!(kind_of_meeting(None, yes), important, "who's in it unsaid");
+        assert_eq!(kind_of_meeting(None, None), None, "how it stands unsaid");
+        // Said in any other shape, neither is a yes: it's placed as before.
+        let word = || Some(Value::String("true".into()));
+        assert_eq!(kind_saying("Calendar", word(), word()), None, "as words");
+        // No other sender becomes what needs him by saying the same.
+        let says = || Some(Value::Bool(true));
+        let passes = Some(Kind::NoReaction);
+        assert_eq!(kind_saying("mail", says(), says()), passes, "any other's");
+        assert_eq!(kind_saying("Tuple", says(), says()), None, "a call's");
+    }
+
+    #[test]
+    fn a_meeting_knocks_only_as_it_starts_with_others_and_its_card_would_show() {
+        let yes = || Some(Value::Bool(true));
+        let no = || Some(Value::Bool(false));
+        let chimes = |judge: &Judge, mut one: Notice, quiet: bool| {
+            let knocks = judge.knocks(&one, quiet);
+            judge.judge(&mut one, quiet);
+            (one.chimes, knocks)
+        };
+        let judge = addressing();
+        let begun = || saying("Calendar", yes(), yes());
+        assert_eq!(chimes(&judge, begun(), false), (true, Some(true)));
+        // A reminder, and one nobody waits in, knock for nothing.
+        let reminder = saying("Calendar", yes(), no());
+        assert_eq!(chimes(&judge, reminder, false), (false, Some(false)));
+        let alone = saying("Calendar", no(), yes());
+        assert_eq!(chimes(&judge, alone, false), (false, Some(false)));
+        // Held by Quiet, or by the level its sender is kept to, it's silent.
+        assert_eq!(chimes(&judge, begun(), true), (false, Some(false)));
+        let mut counted = addressing();
+        counted.levels.insert("calendar".into(), "count".into());
+        assert_eq!(chimes(&counted, begun(), false), (false, Some(false)));
+        // Where the machine draws no card, it knocks as one that does.
+        let mut cardless = addressing();
+        cardless.most = Some("count".into());
+        assert_eq!(chimes(&cardless, begun(), false), (true, Some(true)));
+        // No other sender knocks by saying the same, nor is judged again.
+        let other = saying("mail", yes(), yes());
+        assert_eq!(chimes(&judge, other, false), (false, None));
     }
 
     #[test]

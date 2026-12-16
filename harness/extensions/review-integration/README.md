@@ -978,17 +978,36 @@ of it, and its words are kept in place of the line. Where the host
 names no commit, none is kept and the answer says the reply must
 tell it. A queued change keeps its line, its kind and any such
 words with its note, and the person is told when the queue lands
-it, not when it is asked. The note is its session's own, so a
-queued change whose session has ended before it lands is said
-landed by nobody.
+it, not when it is asked. The note is its session's own, so where
+that session has ended before the change lands, a session still
+running on its quest says the landing with the line the note kept
+(`lib/mesh/looks/untold.ts`).
 
 A merge typed in the shell says no landing, so on github.com, the
 one host `review_offer` reaches through `gh`, it is refused and
 sent here (the
 [GitHub CLI interceptor](../github-cli-interceptor/README.md)).
-Where `review_offer` itself is broken, that leaves a session no
-way to merge there: the person lets the shell's merge through for
-that session with `/guards github-cli off`.
+A merge made by any other road, as a push, a comment a queue
+reads or the host's own page, is heard by the read of what the
+quest proposed, and said landed as one that told the person
+nothing (the mesh workflow's `peer/own-landed.ts`).
+
+Where the merge fails as its host is asked for it, a fault and not
+a refusal, the session is not left with a finished change and no
+way to land it, nor the person with a guard to type off. By then
+the head, the line for the person, the repository's gate and the
+person's own say have all passed, so the merge says the fault on
+the bus (`lib/internal/session/merge-faults.ts`) and its answer
+gives one command: `gh pr merge` of the change by its page, held
+to that head with `--match-head-commit`. The shell lets that
+command through for that session, once and within five minutes of
+the fault, since the shell holds a merge to its head and not to the
+base the gate read, and the tool refuses a merge whose base has
+moved. The landing is then said untold with `byFault`, so a tool
+that fails often is counted as the tool's to mend. A refusal opens nothing: not the tool's, and
+not the host's own no (an `HTTP 4xx` answer), which a merge in the
+shell would be given too. Nor does a merge held to no whole head,
+or one on a host the shell's rule doesn't hold.
 
 ### Who a Round Asks
 

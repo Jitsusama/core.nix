@@ -162,9 +162,13 @@ refused finding-key-renamed "$collection" \
 refused measure-reads-another-hold-finding "$listed" \
   's/^const HELD: &str = "held";$/const HELD: &str = "hold";/' "$gone: const HELD"
 # The measure's own reads of the findings and of a finding's key, and
-# the struct a finding is written from (round 000541, F11, F18).
-refused measure-reads-other-findings "$listed" 's/read\.get("findings")/read.get("found")/' \
-  "$gone:     let findings = read.get"
+# the struct a finding is written from (round 000541, F11, F18). The
+# first changes the hold's read alone, on its own line, and is caught by
+# that line's words: unanchored, it changed the pass's read of the
+# findings too, whose guard said enough to pass it (round 000585, F6).
+refused measure-reads-other-findings "$listed" \
+  '/\.and_then(Value::as_array);$/s/read\.get("findings")/read.get("found")/' \
+  "$gone:     let findings = read.get(\"findings\").and_then"
 refused measure-reads-another-finding-key "$listed" 's/one\.get("key")/one.get("id")/' \
   "$gone:     let finding = |one"
 # Each derive is found by the struct it stands two lines above, the

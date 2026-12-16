@@ -14,7 +14,6 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
-	type AuthoringCapabilities,
 	type Change,
 	clearReviewProviders,
 	clearTargetBindings,
@@ -26,7 +25,12 @@ import {
 } from "../../../../lib/guardian/policy.ts";
 import { GUARDS } from "../../../../lib/internal/guardian/guards.ts";
 import { packageConfigPath } from "../../../../lib/internal/paths.ts";
-import { signedInAs, stubProvider } from "../../../support/stub-provider.ts";
+import {
+	MERGES_ONLY,
+	signedInAs,
+	stubProvider,
+	unused,
+} from "../../../support/stub-provider.ts";
 import {
 	activate,
 	HEADLESS,
@@ -48,26 +52,6 @@ const UNDONE = `What undoes it, to tell the person with what changed: ${UNDO}.`;
 /** What a queued merge's answer says of the telling. */
 const TOLD_LATER =
 	"The person is told when it lands, with your line and what undoes it.";
-
-const CAN_MERGE: AuthoringCapabilities = {
-	propose: false,
-	proposeStack: false,
-	reviewersAt: "never",
-	retarget: "never",
-	setDraft: false,
-	close: false,
-	reopen: false,
-	merge: true,
-	labels: false,
-	assignees: false,
-	identifies: "login",
-	rerunChecks: false,
-	refusesWhileEnqueued: false,
-};
-
-const unused = (method: string) => async (): Promise<never> => {
-	throw new Error(`this test never asks a provider to ${method}`);
-};
 
 const proposal: Change = {
 	ref: {
@@ -100,7 +84,7 @@ function backend(ending: "merged" | "enqueued") {
 			id: input,
 			label: `quay/world#${input}`,
 		}),
-		capabilities: { authoring: CAN_MERGE },
+		capabilities: { authoring: MERGES_ONLY },
 		facets: {
 			conversation: signedInAs("Jitsusama"),
 			changes: {

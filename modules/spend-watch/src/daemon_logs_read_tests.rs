@@ -27,32 +27,157 @@ fn passed(dir: &std::path::Path, mut kept: Kept) {
     pass(&History::memory(), &config, told, &mut kept, NOW, steps).expect("the pass ends");
 }
 
-// A pass writes, as `logsReadAt`, when the last whole read of the logs
-// began, as the loop kept it: an instant a reader can hold a session's
-// start against. With none kept yet the key is left out, so a reader
-// never takes a watch that has read nothing whole for one that has.
+// The collection bears no stamp of when the logs were last read whole:
+// it is written only when its text differs, and the stamp had it
+// written again at every whole pass, the idle ones too, waking each
+// reader of the file. Its reader takes the status's.
 #[test]
-fn a_pass_says_when_the_logs_were_last_read_whole() {
+fn a_pass_stamps_no_read_of_the_logs_in_its_collection() {
     let dir = tempfile::tempdir().expect("a folder is made");
-    let written = |read: Option<f64>| -> Option<Value> {
-        let mut kept = Kept::default();
-        if let Some(at) = read {
-            read_kept(&mut kept, Some(0), at);
-        }
-        passed(dir.path(), kept);
-        file_written(dir.path(), "collection.json")
-            .get("logsReadAt")
-            .cloned()
-    };
+    let mut kept = Kept::default();
+    read_kept(&mut kept, Some(0), NOW - 90.0);
+    passed(dir.path(), kept);
     assert_eq!(
-        written(None),
+        file_written(dir.path(), "collection.json").get("logsReadAt"),
         None,
-        "a pass with no whole read of the logs behind it said when one was"
+        "a pass stamped its collection with when the logs were last read whole"
     );
     assert_eq!(
-        written(Some(NOW - 90.0)),
-        Some(json!("2026-10-14T14:28:30Z")),
-        "a pass didn't say when the last whole read of the logs began, as an instant"
+        file_written(dir.path(), "status.json").get("logsReadAt"),
+        Some(&json!("2026-10-14T14:28:30Z")),
+        "the status didn't say what the collection no longer does"
+    );
+}
+
+/// A link at `at` that leads to itself: nothing can list it or look
+/// through it, whoever runs the test, where a folder barred by its
+/// mode opens to root.
+fn looped(at: &std::path::Path) {
+    let name = at.file_name().expect("the link has a name");
+    std::os::unix::fs::symlink(name, at).expect("the link is made");
+}
+
+/// A log at `at` holding a session's header and nothing more.
+fn log_at(at: &std::path::Path) {
+    let header = r#"{"type":"session","id":"s1","timestamp":"2026-10-14T10:00:00Z","cwd":"/x"}"#;
+    std::fs::write(at, format!("{header}\n")).expect("the log is written");
+}
+
+// A project's folder the walk can't list may hold a session's log, and
+// so may a log the read can't look at: each is passed over and counted,
+// so the read is not whole and the last whole one's instant stands.
+// Taken as holding nothing, a watch out of file handles or refused its
+// folders said every log read, and its reader took each session there
+// as having spent nothing. A file among the projects, and a log gone
+// since the walk, hold nothing to read and are not counted.
+#[test]
+fn a_folder_that_cant_be_listed_and_a_log_that_cant_be_looked_at_are_passed_over() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let config = config_at(dir.path(), Value::Null);
+    let sessions = dir.path().join("sessions");
+    let project = sessions.join("project");
+    std::fs::create_dir_all(&project).expect("the project's folder is made");
+    log_at(&project.join("2026_a.jsonl"));
+    std::fs::write(sessions.join("note.txt"), "x").expect("a file among the projects");
+    let gone = project.join("2026_gone.jsonl");
+    std::os::unix::fs::symlink("nowhere", &gone).expect("a log that leads nowhere");
+    let history = History::memory();
+    let mut kept = Kept::default();
+    // One walker through every read, as the loop's: what one walk
+    // couldn't list is not held against the next.
+    let mut walks = Walks::default();
+    let mut read = |now: f64| {
+        read_stamped(&history, &config, &mut walks, None, &mut kept, || now);
+        (kept.logs_unread, kept.logs_read)
+    };
+    assert_eq!(
+        read(NOW),
+        (Some(0), Some(NOW)),
+        "a file among the projects, or a log gone since the walk, was counted as passed over"
+    );
+    let barred = sessions.join("barred");
+    looped(&barred);
+    assert_eq!(
+        read(NOW + 30.0),
+        (Some(1), Some(NOW)),
+        "a read whose walk couldn't list a project's folder was said whole"
+    );
+    let unseen = project.join("2026_b.jsonl");
+    looped(&unseen);
+    assert_eq!(
+        read(NOW + 60.0),
+        (Some(2), Some(NOW)),
+        "a read that couldn't look at a log wasn't counted with the folder unlisted"
+    );
+    std::fs::remove_file(&barred).expect("the folder's link is removed");
+    std::fs::remove_file(&unseen).expect("the log's link is removed");
+    assert_eq!(
+        read(NOW + 90.0),
+        (Some(0), Some(NOW + 90.0)),
+        "a whole read after the folder and the log were mended didn't take its place"
+    );
+}
+
+// An agents' pattern's folder that can't be listed, and another
+// machine's sessions brought here that can't be, are each a folder
+// passed over. This machine's own sessions that can't be listed are
+// the read itself: it says no count at all, and the last whole read's
+// instant stands.
+#[test]
+fn the_walk_of_every_root_counts_what_it_cant_list() {
+    let dir = tempfile::tempdir().expect("a folder is made");
+    let mut config = config_at(dir.path(), Value::Null);
+    let sessions = dir.path().join("sessions");
+    std::fs::create_dir_all(sessions.join("project")).expect("the project's folder is made");
+    let run = dir.path().join("runs/r1");
+    std::fs::create_dir_all(&run).expect("a run's folder is made");
+    let pattern = format!("{}/runs/*/logs/*.jsonl", dir.path().display());
+    let rooted = format!("{}/held/*/*.jsonl", dir.path().display());
+    config.agents = serde_json::from_value(json!([
+        {"pattern": pattern, "kind": "council"},
+        {"pattern": rooted, "kind": "fleet"},
+    ]))
+    .expect("the agents' patterns read");
+    let brought = dir.path().join("brought");
+    config.machines = serde_json::from_value(json!([{"name": "other", "sessions": brought}]))
+        .expect("the brought machine reads");
+    let history = History::memory();
+    let mut kept = Kept::default();
+    let mut walks = Walks::default();
+    let mut read = |now: f64| {
+        read_stamped(&history, &config, &mut walks, None, &mut kept, || now);
+        (kept.logs_unread, kept.logs_read)
+    };
+    assert_eq!(
+        read(NOW),
+        (Some(0), Some(NOW)),
+        "a run with no logs' folder, a pattern with no root, or a machine with nothing \
+         brought, was counted"
+    );
+    looped(&run.join("logs"));
+    assert_eq!(
+        read(NOW + 30.0),
+        (Some(1), Some(NOW)),
+        "a read whose walk couldn't list an agents' folder was said whole"
+    );
+    looped(&brought);
+    assert_eq!(
+        read(NOW + 60.0),
+        (Some(2), Some(NOW)),
+        "another machine's sessions that couldn't be listed weren't counted as a folder"
+    );
+    looped(&dir.path().join("held"));
+    assert_eq!(
+        read(NOW + 75.0),
+        (Some(3), Some(NOW)),
+        "a pattern whose root couldn't be reached wasn't counted as a folder"
+    );
+    std::fs::rename(&sessions, dir.path().join("aside")).expect("the sessions are set aside");
+    looped(&sessions);
+    assert_eq!(
+        read(NOW + 90.0),
+        (None, Some(NOW)),
+        "a read that couldn't list this machine's own sessions said a count, or was whole"
     );
 }
 
@@ -89,6 +214,33 @@ fn a_pass_says_in_its_status_when_the_logs_were_last_read_whole() {
         passed_over.get("logsUnread"),
         Some(&json!(2)),
         "a status didn't say how many logs the last read passed over"
+    );
+    // Each key is said by what the loop kept of it alone: a whole read
+    // says none passed over, a first read that wasn't whole says its
+    // count with no instant, and a read that was no read leaves the
+    // count out under the last whole one's instant.
+    let keys = |read: Option<f64>, unread: Option<u64>| {
+        let said = written(read, unread);
+        (
+            said.get("logsReadAt").cloned(),
+            said.get("logsUnread").cloned(),
+        )
+    };
+    let instant = Some(json!("2026-10-14T14:28:30Z"));
+    assert_eq!(
+        keys(Some(NOW - 90.0), Some(0)),
+        (instant.clone(), Some(json!(0))),
+        "a whole read's status didn't say it passed over none"
+    );
+    assert_eq!(
+        keys(None, Some(1)),
+        (None, Some(json!(1))),
+        "a first read that wasn't whole said an instant, or left out its count"
+    );
+    assert_eq!(
+        keys(Some(NOW - 90.0), None),
+        (instant, None),
+        "a read that was no read said a count, or let go the last whole one's instant"
     );
 }
 
@@ -145,6 +297,14 @@ fn a_stamp_ahead_of_the_clock_is_let_go_by_a_read_that_is_not_whole() {
         (kept.logs_read, kept.logs_unread),
         (Some(NOW - 60.0), None),
         "a read that failed whole took the last whole read's place, or said what it passed over"
+    );
+    // A read that was no read lets go a stamp ahead of its clock too.
+    kept.logs_read = Some(NOW + 3600.0);
+    read_kept(&mut kept, None, NOW);
+    assert_eq!(
+        (kept.logs_read, kept.logs_unread),
+        (None, None),
+        "a stamp an hour ahead of the clock stood through a read that was no read"
     );
 }
 

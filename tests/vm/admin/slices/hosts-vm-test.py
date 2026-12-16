@@ -300,13 +300,18 @@ def test_the_battery_holds_agents_work_to_one_processor_till_the_charger_is_back
         placed = "--slice=jobs-work.slice --unit=an-agents-job"
         up.succeed(f"systemd-run -M alice@ --user {placed} {sleep} 1047")
         held_to(up, {WORK: f"max {PERIOD}"})
-        jobs = read(up, f"{JOBS}/cpu.max")
+        sorter = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
+        others = {path: read(up, f"{path}/cpu.max") for path in (JOBS, AGENTS, BUILDS)}
         up.succeed(f"echo off > {CHARGER}")
         held_to(up, {WORK: f"{PERIOD} {PERIOD}"}, within=HOLDING)
-        above = read(up, f"{JOBS}/cpu.max")
-        assert above == jobs, f"jobs.slice, holding Joel's own work, went from {jobs} to {above}"
+        for path, stood in others.items():
+            now = read(up, f"{path}/cpu.max")
+            assert now == stood, f"{path}, not agents' work, went from {stood} to {now}"
         up.succeed(f"echo on > {CHARGER}")
         held_to(up, {WORK: f"max {PERIOD}"}, within=HOLDING)
+        # The sorter that held let go itself, not by ending and having its stop clear the slice.
+        still = up.succeed(user("show -P InvocationID jobs-sorter.service")).strip()
+        assert still == sorter, f"the sorter was started again mid-test: {sorter} then {still}"
     finally:
         up.execute(f"echo on > {CHARGER}")
         up.execute(user("stop an-agents-job.service"))

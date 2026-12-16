@@ -5,8 +5,10 @@ use crate::pause::SAID_MOST;
 
 const ASKED_AGAIN: &str = "so no copy is given it from here, and nothing here asks it the \
                            stop, no press's record that stands being kept here to ask it \
-                           by: once one is kept the press's own road asks it, and until \
-                           then its node is asked again in an hour while the stop stands";
+                           by: a look keeps one afresh only for a stop said on this \
+                           machine with nothing kept of what it paused, and only once one \
+                           is kept does the press's own road ask it; until one is, its \
+                           node is asked again in an hour while the stop stands";
 const NO_FOLDER: &str = "its node, asked first, said mycelium: no-folder";
 
 fn left(machine: &str, gift: Gift, said: Option<&str>) -> LeftOut {

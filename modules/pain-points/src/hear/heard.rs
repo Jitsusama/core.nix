@@ -32,8 +32,9 @@ pub struct Landing {
     pub by_entry: bool,
 }
 
-/// One pain heard.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One pain heard. One made with nothing said of it was sent to no one,
+/// taken up by none and closed by nothing.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Heard {
     /// The session's id and the log entry's, which name it once.
     pub key: String,
@@ -128,6 +129,13 @@ pub struct Heard {
     /// closes it as its word it was none would.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fixed: Option<String>,
+    /// The cell told that its closing didn't hold, where this pain says
+    /// again one that went there and was told mended (closer.rs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub closer_told: Option<String>,
+    /// How many sends of that word the node never took.
+    #[serde(default)]
+    pub closer_tries: u32,
 }
 
 impl Heard {
@@ -299,29 +307,8 @@ mod tests {
             void: false,
             words: words.into(),
             kinds: vec!["corrected".into()],
-            looking_at: None,
-            tools: Vec::new(),
-            failed: Vec::new(),
             hits: 1,
-            carried: false,
-            apart_at: None,
-            apart_in: None,
-            given_up_at: None,
-            to: None,
-            routed_at: None,
-            tries: 0,
-            tried_at: None,
-            sends_failed_at: Vec::new(),
-            sent_late_at: None,
-            taken_by: None,
-            answered_at: None,
-            closed_by: None,
-            closed_at: None,
-            none: None,
-            fixed: None,
-            thread: Vec::new(),
-            shared: false,
-            landed: Vec::new(),
+            ..Heard::default()
         }
     }
 

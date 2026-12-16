@@ -21,6 +21,7 @@ pub(super) fn line(world: &mut World, at: f64) -> Line {
         reads: std::mem::take(&mut world.reads),
         unread: std::mem::take(&mut world.unread),
         parked: std::mem::take(&mut world.parked),
+        carried: std::mem::take(&mut world.carried),
         unkept: None,
     }
 }
@@ -39,6 +40,9 @@ pub(super) struct Said {
     pub(super) sessions: SessionsKept,
     /// Of the sessions' records that won't list, each change of them.
     pub(super) records: Unlisted,
+    /// Of the quests a carry's marks hold, each change of what they
+    /// come to.
+    pub(super) carried: Option<crate::carried::Held>,
 }
 
 impl Said {
@@ -277,7 +281,11 @@ impl Guard {
     /// explanation's and a status's say nothing. One that walked no root
     /// and read nothing it can tell of has nothing to say, unless a
     /// marker of a parked session told less than it should: that is said
-    /// whatever was walked, since nothing else says it. So is what a
+    /// whatever was walked, since nothing else says it. So is a carry's
+    /// mark over fourteen days old or one that can't be read, when it
+    /// isn't what was last said. Beside it goes a line of what the
+    /// quests a carry's mark holds come to, when that isn't what was
+    /// last said. So is what a
     /// guard's first whole survey counted of sizes the guard before it
     /// never kept, none among them.
     pub(super) fn say_survey(&mut self) {
@@ -287,17 +295,38 @@ impl Guard {
         if let Line::Survey { unkept, .. } = &mut said {
             *unkept = self.sizes.unkept_walked();
         }
-        if let Line::Survey {
+        let Line::Survey {
+            at,
             walked,
             reads,
             parked,
+            carried,
             unkept,
             ..
         } = &said
-            && (*walked > 0 || !reads.none() || !parked.1.is_empty() || unkept.is_some())
-            && let Err(error) = self.journal.write(&said)
-        {
-            say!("disk-guard: journalling a survey: {error}");
+        else {
+            return;
+        };
+        // What marks hold stands for as long as they do, and a survey
+        // comes many times a day: it's said when it isn't what was last
+        // said, none held included, once some were.
+        let changed = match &self.said.carried {
+            Some(last) => last != carried,
+            None => *carried != crate::carried::Held::default(),
+        };
+        let told = *walked > 0
+            || !reads.none()
+            || !parked.1.is_empty()
+            || (changed && carried.named())
+            || unkept.is_some();
+        let held = changed.then(|| Line::carried(*at, carried));
+        if changed {
+            self.said.carried = Some(carried.clone());
+        }
+        for line in told.then_some(&said).into_iter().chain(&held) {
+            if let Err(error) = self.journal.write(line) {
+                say!("disk-guard: journalling a survey: {error}");
+            }
         }
     }
 

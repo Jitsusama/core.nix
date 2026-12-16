@@ -112,8 +112,16 @@ Singleton {
     function awaited(cards) {
         return Said.anyAwaited(root.uncalled, now, cards);
     }
+    // Whether they wait on him in this one meeting, which its letter
+    // speaks for (Starting.qml).
+    function awaitedIn(meeting, cards) {
+        return meeting !== null && Said.awaited(meeting, now, cards);
+    }
     // What its notice tells by now: its last reminder come, or its start.
     readonly property string telling: Said.telling(wanting, now)
+    // What its notice says of how it stands, by hint (Calendar.js's
+    // stands): whether he's in it with others, and whether it has begun.
+    readonly property var stands: Said.stands(wanting, now)
 
     // A meeting's row where the google daemon serves none, as between its
     // meetings and its rows arriving, or for a meeting held that Calendar's
@@ -153,6 +161,13 @@ Singleton {
     // when it was held (Meet.js's heldSide), in `said`'s words.
     function calledSide(meeting, said) {
         return Calls.heldSide(meeting, now, said);
+    }
+
+    // Who a meeting is with, in the words a call's side says it in
+    // (Meet.js's withWhom), as its opened letter says who is in it
+    // (Starting.qml).
+    function withWhom(meeting) {
+        return Calls.withWhom(meeting, Words.of("meet:held").said ?? {});
     }
 
     // Its details, as the launcher's drawer shows them beside its row, one

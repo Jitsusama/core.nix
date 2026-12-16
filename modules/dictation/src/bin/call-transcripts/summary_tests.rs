@@ -556,13 +556,106 @@ fn a_copy_of_too_few_words_isnt_a_quote() {
 
 #[test]
 fn a_long_copy_is_cut_short_and_marked() {
-    let text: Vec<String> = (0..40).map(|n| format!("w{n}")).collect();
+    // One word past those kept, so the mark is held to the very next.
+    let text: Vec<String> = (0..31).map(|n| format!("w{n}")).collect();
     let text = text.join(" ");
     let quote = words(&text, &text).unwrap();
     assert!(
         quote.ends_with("w29 ..."),
         "not cut at 30 words and marked: {quote}"
     );
+}
+
+#[test]
+fn a_quote_picked_as_worth_reading_is_kept_to_thirty_words() {
+    let line: Vec<String> = (0..50).map(|n| format!("w{n}")).collect();
+    let line: &'static str = Box::leak(line.join(" ").into_boxed_str());
+    let call = format!("# Transcript\n\n**Others**, 0:05: {line}\n");
+    let mut model = Model {
+        picks: "L0",
+        quotes: vec![line],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summarize(&mut |p, _| Ok(model.ask(p)), "Review", None, &call).unwrap();
+    assert!(
+        summary.ends_with("w29 ...\" [0:05]"),
+        "not cut at 30 words and marked: {summary}"
+    );
+}
+
+#[test]
+fn a_refusal_with_its_reason_after_isnt_asked_for_again_as_a_failed_copy() {
+    let mut model = Model {
+        picks: "L1",
+        quotes: vec![
+            "None, it's small talk",
+            "we should move the review to Thursday",
+        ],
+        verdict: "YES",
+        asked: Vec::new(),
+    };
+    let summary = summed(&mut model);
+    assert!(
+        summary.ends_with(NONE_KEPT),
+        "a line the model found no point in was quoted: {summary}"
+    );
+    assert_eq!(model.asked.len(), 2, "a refusal was asked for again");
+}
+
+#[test]
+fn a_copy_that_ran_on_until_it_was_cut_inside_a_word_is_kept_by_its_first_words() {
+    let text: Vec<String> = (0..50).map(|n| format!("word{n}")).collect();
+    let text = text.join(" ");
+    // The room ended four letters into the forty-sixth word.
+    let copy = &text[..text.find(" word45").unwrap() + 5];
+    let quote = words(&text, copy).expect("a copy right for thirty words was dropped whole");
+    assert!(
+        quote.ends_with("word29 ..."),
+        "not cut at 30 words and marked: {quote}"
+    );
+}
+
+#[test]
+fn a_copy_that_runs_past_its_lines_end_isnt_marked_as_cut_short() {
+    let text: Vec<String> = (0..30).map(|n| format!("w{n}")).collect();
+    let text = text.join(" ");
+    let copy = format!("{text} and then some more");
+    assert_eq!(
+        words(&text, &copy).as_deref(),
+        Some(text.as_str()),
+        "a line quoted whole reads as going on"
+    );
+}
+
+#[test]
+fn an_answer_that_opens_on_the_word_none_says_a_line_makes_no_point() {
+    for answer in [
+        "",
+        "NONE",
+        "None.",
+        "**NONE**",
+        "**None**.",
+        "\"NONE\"",
+        "NONE, it's small talk",
+        "None, it's small talk",
+        "None. The line makes no clear point",
+    ] {
+        assert!(
+            none(answer),
+            "{answer:?} was read as a copy to ask for again"
+        );
+    }
+    for copy in [
+        "Nonetheless we will move the review",
+        "NONETHELESS WE MOVE IT",
+        "No, we will not move it",
+    ] {
+        assert!(
+            !none(copy),
+            "{copy:?} was read as the model finding no point"
+        );
+    }
 }
 
 #[test]

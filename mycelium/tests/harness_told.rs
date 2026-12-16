@@ -184,11 +184,19 @@ const NOT_A_LINK: &str = "and what stands there is no link, so kestrel says noth
                           leads to the harness's build, by --harness-link or \
                           MYCELIUM_HARNESS_LINK in its unit";
 
-/// What it says after that, and after why, where its account may
-/// not look at the place.
+/// What it says after that where the link there leads to nothing
+/// that stands.
+const LEADS_NOWHERE: &str = "and the link leads to nothing that stands, so kestrel says nothing \
+                             of what its sessions start under until it does; point the link at \
+                             the harness's build, or tell the node another by --harness-link \
+                             or MYCELIUM_HARNESS_LINK in its unit";
+
+/// What it says after that, and after why, where it is let look at
+/// the place by nothing.
 const SHUT_OUT: &str = "so kestrel says nothing of what its sessions start under until it \
-                        can; let the node's account search the folders above the link, or tell \
-                        the node another by --harness-link or MYCELIUM_HARNESS_LINK in its unit";
+                        can; let the node, as its unit runs it, reach the folders above the \
+                        link, or tell the node another by --harness-link or \
+                        MYCELIUM_HARNESS_LINK in its unit";
 
 /// What it says after that, and after why, where it can't look at
 /// the place for any other reason.
@@ -235,19 +243,24 @@ fn a_unit_says_the_link_its_sessions_harness_stands_at_and_the_machine_says_its_
 }
 
 // A link said with a slash after it names the link still, never the
-// folder it leads to: the node says it took the link, named with no
-// slash, and its machine says the commit the link's target is named
-// by, since the link's own time.
+// folder it leads to, and a part that is one dot names nothing: the
+// node says it took the link, named with neither, and its machine
+// says the commit the link's target is named by, since the link's
+// own time.
 #[test]
 fn a_link_said_with_a_slash_after_it_is_read_as_the_link_it_names() {
     let home = tempfile::tempdir().expect("a home");
     let home = home.path();
     let link = link_to(home, "current", COMMIT);
-    let slashed = format!("{link}/");
+    let slashed = format!("{link}/./");
     let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", &slashed)));
     let taken = format!("kestrel's node is told {link} {LINK_TAKEN}");
     assert_eq!(said(home, &taken), 1, "the link named with no slash, once");
-    assert_eq!(said(home, &slashed), 0, "and with the slash nowhere");
+    assert_eq!(
+        said(home, &format!("{link}/")),
+        0,
+        "and with a slash or a dot after it nowhere"
+    );
     let says = starts_under(home);
     assert_eq!(
         says["commit"], COMMIT,
@@ -312,8 +325,8 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
     let under = under.to_str().expect("a path of plain words");
     let node = started_with(third, &[], Some(("MYCELIUM_HARNESS_LINK", under)));
     let unseen = format!(
-        "mycelium: kestrel's node is told {under} {LINK_TAKEN}, which its node can't look at: \
-         Not a directory (os error 20), {UNSEEN}"
+        "mycelium: kestrel's node is told {under} {LINK_TAKEN}, which it can't look at: Not a \
+         directory (os error 20), {UNSEEN}"
     );
     assert_eq!(
         said(third, &unseen),
@@ -327,6 +340,39 @@ fn a_node_told_a_link_that_stands_nowhere_says_so_once_and_reads_it_once_laid() 
         "a place that can't be looked at says nothing"
     );
     assert_eq!(said(third, under), 1, "and no measure says more of it");
+    drop(node);
+}
+
+// A node told a link that stands and leads to nothing that stands
+// says so once as it starts, in words of its own and with what its
+// keeper can do, serves, and says nothing of what its sessions
+// start under; no measure tells the journal more of it. A build
+// laid where the link leads is read at the next measure, with no
+// start between.
+#[test]
+fn a_node_told_a_link_that_leads_to_nothing_says_so_once_and_reads_its_build_once_laid() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let link = home.join("current");
+    std::os::unix::fs::symlink(home.join(COMMIT), &link).expect("a link to nothing laid");
+    let link = link.to_str().expect("a path of plain words");
+    let node = started_with(home, &[], Some(("MYCELIUM_HARNESS_LINK", link)));
+    let nowhere = format!("mycelium: kestrel's node is told {link} {LINK_TAKEN}, {LEADS_NOWHERE}");
+    assert_eq!(ended(home, &nowhere), 1, "said once, whole");
+    let says = starts_under(home);
+    assert_eq!(
+        says,
+        Value::Null,
+        "a link that leads to nothing says nothing"
+    );
+    assert_eq!(said(home, link), 1, "and no measure says more of it");
+    fs::create_dir(home.join(COMMIT)).expect("the build laid where the link leads");
+    let says = starts_under(home);
+    assert_eq!(
+        says["commit"], COMMIT,
+        "the build laid there is read: {says}"
+    );
+    assert_eq!(said(home, link), 1, "and nothing more is said of the link");
     drop(node);
 }
 
@@ -380,7 +426,7 @@ fn a_node_told_a_link_it_cant_look_at_says_so_with_the_errors_own_words() {
     drop(node);
     drop(shut);
     let unseen = format!(
-        "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which its node can't look at: \
+        "mycelium: kestrel's node is told {link} {LINK_TAKEN}, which it can't look at: \
          Permission denied (os error 13), {SHUT_OUT}"
     );
     assert_eq!(said(home, &unseen), 1, "said once, whole");

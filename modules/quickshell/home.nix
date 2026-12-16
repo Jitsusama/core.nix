@@ -492,13 +492,15 @@ let
         glyph = actionGlyph b.run;
         chord = map face' (lib.splitString "+" b.chord);
         # Super+N opens the notices (launcher/Now.qml's leadsTo): those on
-        # screen while any are up, else Now's Desktop, which its row
-        # steps into here, since none are on screen while the launcher is.
+        # screen while any are up, else the next thing that needs Joel,
+        # or Now's Desktop on a machine set to the list (`notices.opens`),
+        # which its row steps into here, since none are on screen while
+        # the launcher is.
         opens =
           if opensCollection b.run then
             lib.last b.run
           else if b.run == takesNotices then
-            "notices"
+            if config.jitsusama.quickshell.notices.opens == "next" then "next" else "notices"
           else
             "";
       })
@@ -1086,6 +1088,24 @@ in
     '';
   };
 
+  options.jitsusama.quickshell.notices.opens = lib.mkOption {
+    type = lib.types.enum [
+      "next"
+      "list"
+    ];
+    default = "next";
+    description = ''
+      What Super+N opens while no notice is on screen. As `next`, the next
+      thing that needs Joel, by itself, as a letter saying what it is, what
+      led to it and what it holds up above what ends it (Joel, 2026-12-14:
+      "i love the ability for me to actually go through that backlog going
+      one at a time. i think Super+n might be better than Super+o for
+      that"): what waits on his answer first, the oldest leading, then what
+      only he can do; with nothing waiting, For You. As `list`, the list
+      of notices unread and then read, as it opened before.
+    '';
+  };
+
   options.jitsusama.quickshell.notices.reach = lib.mkOption {
     type = lib.types.enum [
       "history"
@@ -1241,7 +1261,10 @@ in
     description = ''
       The sound a message to Joel himself makes as its card shows: one the
       notices daemon says chimes, from a chat program the machine says who
-      he is in (`notices.senders.<name>.addressed`). Quieter and shorter
+      he is in (`notices.senders.<name>.addressed`). The calendar's notice
+      makes it too as a meeting he's in with others starts, the daemon
+      saying it chimes then, since the people in it are waiting on him.
+      Quieter and shorter
       than the want bell, so it's never taken for it; never while notices
       are held, nor while a call is on, nor while Joel is away, his screen
       is locked or his keys have been still an hour, as the want bell is
@@ -2401,7 +2424,7 @@ in
               // own file (modules/notices), not from here.
               readonly property var notices: ${
                 object {
-                  inherit (config.jitsusama.quickshell.notices) away;
+                  inherit (config.jitsusama.quickshell.notices) away opens;
                   # Whether the arrival line shows anything: the notices
                   # daemon holds each notice back by the reach itself.
                   cards = lib.elem config.jitsusama.quickshell.notices.reach [

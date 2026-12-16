@@ -482,10 +482,11 @@ pub(super) fn journal(
                     format!("{} ago", span(now - began)),
                     whose.to_owned(),
                     // A walk or a survey is of no one disk, so it has no
-                    // band to say, nor has a place a walk sized.
+                    // band to say, nor has a place a walk sized or what
+                    // a survey counted a carry's marks as holding.
                     match (entry["band"].as_str(), entry["event"].as_str()) {
                         (Some(band), _) => band.to_owned(),
-                        (None, Some("walk" | "survey" | "sized")) => String::new(),
+                        (None, Some("walk" | "survey" | "sized" | "carried")) => String::new(),
                         (None, _) => "?".to_owned(),
                     },
                 ];

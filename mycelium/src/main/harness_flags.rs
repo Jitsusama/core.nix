@@ -51,13 +51,13 @@ impl HarnessFlags {
     /// named by its parts, so a slash after it names the link still
     /// and never the folder it leads to; a part that is one dot is
     /// dropped so too, and one of two dots is kept as said. The log
-    /// is told of it, and where no link stands there now which of
-    /// three that is: nothing there, what is no link, or a place
-    /// the node can't look at, with why and, by why, what mends
-    /// it. Of one not named whole it
-    /// is told that, and it is none. Each line is said once, as the
-    /// node starts, which is the one time this is asked, and never
-    /// at a measure, so none needs a pace.
+    /// is told of it, and where no link to something stands there
+    /// now which of four that is: nothing there, what is no link, a
+    /// link that leads to nothing that stands, or a place the node
+    /// can't look at, with why and, by why, what mends it. Of one
+    /// not named whole it is told that, and it is none. Each line
+    /// is said once, as the node starts, which is the one time this
+    /// is asked, and never at a measure, so none needs a pace.
     pub(super) fn link(&self, machine: &str) -> Option<PathBuf> {
         let link = self.harness_link.as_ref()?;
         if !link.is_absolute() {
@@ -78,7 +78,18 @@ impl HarnessFlags {
         let another = format!("by --harness-link or {HARNESS_LINK_SAID} in its unit");
         let nothing = format!("so {machine} says nothing of what its sessions start under");
         match link.symlink_metadata() {
-            Ok(found) if found.file_type().is_symlink() => tell!("{told}"),
+            Ok(found) if found.file_type().is_symlink() => {
+                let leads = link.metadata();
+                if leads.is_err_and(|error| error.kind() == std::io::ErrorKind::NotFound) {
+                    tell!(
+                        "{told}, and the link leads to nothing that stands, {nothing} until \
+                         it does; point the link at the harness's build, or tell the node \
+                         another {another}"
+                    );
+                } else {
+                    tell!("{told}");
+                }
+            }
             Ok(_) => tell!(
                 "{told}, and what stands there is no link, {nothing} while it stands; tell \
                  the node the link that leads to the harness's build, {another}"
@@ -88,13 +99,13 @@ impl HarnessFlags {
                  or tell the node another {another}"
             ),
             Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => tell!(
-                "{told}, which its node can't look at: {error}, {nothing} until it can; let \
-                 the node's account search the folders above the link, or tell the node \
-                 another {another}"
+                "{told}, which it can't look at: {error}, {nothing} until it can; let the \
+                 node, as its unit runs it, reach the folders above the link, or tell the \
+                 node another {another}"
             ),
             Err(error) => tell!(
-                "{told}, which its node can't look at: {error}, {nothing} until it can; mend \
-                 the way to the link, or tell the node another {another}"
+                "{told}, which it can't look at: {error}, {nothing} until it can; mend the \
+                 way to the link, or tell the node another {another}"
             ),
         }
         Some(link)

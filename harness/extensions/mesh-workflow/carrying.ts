@@ -89,10 +89,6 @@ import {
 import { fenceKindOf } from "../../lib/internal/carry/fence.ts";
 import { handoverOf, readHandover } from "../../lib/internal/carry/handover.ts";
 import { tellOfBehind } from "../../lib/internal/carry/left-behind.ts";
-import {
-	type StandsFrom,
-	standsAlong,
-} from "../../lib/internal/carry/looks-along.ts";
 import { messageOf } from "../../lib/internal/carry/message.ts";
 import {
 	type CarriedNote,
@@ -137,6 +133,12 @@ import {
 	type HoldTiming,
 	holdForCarry,
 } from "../../lib/internal/carry/under-way.ts";
+import {
+	checksStaying,
+	type StandsFrom,
+	standsAlong,
+	waitingAlong,
+} from "../../lib/internal/carry/waiting-along.ts";
 import { neverLeft } from "../../lib/internal/carry/went.ts";
 import { woundDown } from "../../lib/internal/carry/wind-down.ts";
 import { packageRoot } from "../../lib/internal/fence/installed-only.ts";
@@ -634,6 +636,8 @@ async function carriedOnceTold(
 ): Promise<string> {
 	const { id, quest } = gathered;
 	await tellOfLeft(gathered.left, places.note);
+	const staying = checksStaying(waitingAlong(id, quest, places.waitingFrom));
+	if (staying !== undefined) await places.note?.(staying);
 	await tellAboveLeft(gathered.aboveLeft, to, places.note);
 	// The repositories under its folders that none of the above names.
 	await tellOfUnnamedBy(
@@ -778,7 +782,7 @@ async function carryWatched(
 		notes,
 		above,
 		harness,
-		...standsAlong(id, places),
+		...standsAlong(id, quest, places),
 		// The node closes this session once its done file is written, so a
 		// refused tree it holds throws first and the carry is refused,
 		// saying why.

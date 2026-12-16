@@ -136,19 +136,20 @@ function mergesByGh(gh: SimpleCommand): boolean {
 }
 
 /**
- * The hosts a `gh` command names for itself: `GH_HOST` set on the
- * command, else in `env`; `--hostname`; a `--repo` written as
- * HOST/OWNER/REPO; and a URL among its words.
+ * The hosts a `gh` command names for itself, those among its words
+ * first: `--hostname`; a `--repo` written as HOST/OWNER/REPO; and a
+ * URL. Last, the one `GH_HOST` sets, on the command or else in `env`,
+ * which `gh` goes by only where its words name none.
  */
 function hostsNamed(
 	gh: SimpleCommand,
 	env: { readonly GH_HOST?: string | undefined },
-): string[] {
+): { readonly worded: string[]; readonly set: string | undefined } {
 	const words = gh.argv.map((word) => word.text);
 	const set = gh.assignments
 		.map((word) => /^GH_HOST=(.*)$/.exec(word.text)?.[1])
 		.find((host) => host !== undefined);
-	const hosts = [set ?? env.GH_HOST];
+	const hosts: (string | undefined)[] = [];
 	words.forEach((word, at) => {
 		const valued = /^(--hostname|--repo|-R)(?:=(.*))?$/.exec(word);
 		if (valued) {
@@ -159,7 +160,134 @@ function hostsNamed(
 		}
 		hosts.push(/^https?:\/\/(?:[^@/]+@)?([^/:]+)/.exec(word)?.[1]);
 	});
-	return hosts.filter((host): host is string => !!host);
+	return {
+		worded: hosts.filter((host): host is string => !!host),
+		set: (set ?? env.GH_HOST) || undefined,
+	};
+}
+
+/**
+ * Whether a `gh` command reaches a host other than github.com. Its
+ * words say first, as they do to `gh`: one that names github.com
+ * among them reaches it whatever `GH_HOST` says, so a merge there
+ * isn't let through for naming another host beside it.
+ */
+function reachesAnotherHost(
+	gh: SimpleCommand,
+	env: { readonly GH_HOST?: string | undefined },
+): boolean {
+	const { worded, set } = hostsNamed(gh, env);
+	if (worded.includes(GITHUB_HOST)) return false;
+	if (worded.length > 0) return true;
+	return set !== undefined && set !== GITHUB_HOST;
+}
+
+/**
+ * A merge `review_offer merge` was making, of a pull request on
+ * github.com, that failed in the tool: after the head it was held to,
+ * its line for the person, the repository's merge gate and the
+ * person's own say had all passed, and not by the host's refusal.
+ */
+export interface FaultedMerge {
+	readonly owner: string;
+	readonly repo: string;
+	readonly number: number;
+	/** The head the merge was held to, whole. */
+	readonly head: string;
+}
+
+/**
+ * How long after the tool said a merge failed the shell lets it
+ * through. The shell holds a merge to its head and not to its base,
+ * which the tool's gate read and the tool refuses a move of, so a
+ * fault left standing would merge that head hours later on a base
+ * nothing judged: long enough for the turn that types it, and no
+ * longer.
+ */
+export const FAULT_ROAD_MS = 5 * 60_000;
+
+/** {@link FAULT_ROAD_MS}, as the tool's answer and a refusal say it. */
+export const FAULT_ROAD_WITHIN = `within ${FAULT_ROAD_MS / 60_000} minutes`;
+
+/** The one way of merging a `gh pr merge` on the fault road may name. */
+const MERGE_METHOD = /^(?:--merge|--squash|--rebase|-m|-s|-r)$/;
+
+/** A pull request's page on github.com, as a merge on the fault road names it. */
+const GITHUB_PULL = /^https:\/\/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)\/?$/;
+
+/**
+ * The command that merges `fault` in the shell, the one form the
+ * fault road lets through: the pull request by its page, so nothing
+ * is read from the folder it is typed in, and held to the head the
+ * tool's merge was held to.
+ */
+export function faultRoadCommand(
+	fault: FaultedMerge,
+	method = "merge",
+): string {
+	return `gh pr merge https://github.com/${fault.owner}/${fault.repo}/pull/${fault.number} --${method} --match-head-commit ${fault.head}`;
+}
+
+/** What a `gh pr merge` names, where it is written as the fault road asks. */
+function roadNamed(
+	gh: SimpleCommand,
+):
+	| (Omit<FaultedMerge, "head"> & { readonly head: string | undefined })
+	| undefined {
+	const words = gh.argv.map((word) => word.text);
+	if (words[1] !== "pr" || words[2] !== "merge") return undefined;
+	let pull: RegExpExecArray | undefined;
+	let head: string | undefined;
+	let methods = 0;
+	for (let at = 3; at < words.length; at++) {
+		const word = words[at] ?? "";
+		const held = /^--match-head-commit(?:=(.*))?$/.exec(word);
+		const page = GITHUB_PULL.exec(word);
+		if (held) {
+			if (head !== undefined) return undefined;
+			head = held[1] ?? words[++at] ?? "";
+		} else if (MERGE_METHOD.test(word)) methods++;
+		else if (page && pull === undefined) pull = page;
+		// Anything else, as --admin or --auto, is not the road.
+		else return undefined;
+	}
+	if (!pull || methods > 1) return undefined;
+	return {
+		owner: pull[1] ?? "",
+		repo: pull[2] ?? "",
+		number: Number(pull[3]),
+		head,
+	};
+}
+
+/**
+ * The merge among `faults` that `command` makes by the fault road, or
+ * none: its one merging `gh` command is `gh pr merge` of that pull
+ * request by its page, held by `--match-head-commit` to the head the
+ * tool's merge was held to, with at most a way of merging beside.
+ * Any other flag takes it off the road, `--admin` and `--auto` among
+ * them, so what goes through passes what the host asks of any merge
+ * and lands the head the repository's gate judged.
+ */
+export function mergeByFaultRoad(
+	command: string,
+	faults: readonly FaultedMerge[],
+): FaultedMerge | undefined {
+	if (faults.length === 0) return undefined;
+	const merging = tokenize(command).commands.filter(
+		(one) => one.argv[0]?.text === "gh" && mergesByGh(one),
+	);
+	const [only] = merging;
+	if (merging.length !== 1 || only === undefined) return undefined;
+	const named = roadNamed(only);
+	if (!named) return undefined;
+	return faults.find(
+		(fault) =>
+			fault.number === named.number &&
+			fault.owner.toLowerCase() === named.owner.toLowerCase() &&
+			fault.repo.toLowerCase() === named.repo.toLowerCase() &&
+			fault.head.toLowerCase() === named.head?.toLowerCase(),
+	);
 }
 
 /**
@@ -171,25 +299,53 @@ function hostsNamed(
  * for them and what undoes it. A `gh pr merge` here says no landing,
  * and passes the repository's merge gate and the head guard besides,
  * so the rule held on one road only. A fenced command is already
- * refused this by the door it reaches GitHub through, in the words
- * this opens with.
+ * refused this where it reaches GitHub, in the words this opens
+ * with.
  *
  * Only on github.com, which is every repository `review_offer`
  * reaches through `gh`: a command that names another host for itself
  * goes through, so no session is left with a finished change and no
- * door. `env` is where `GH_HOST` is read when the command sets none.
+ * way to land it. `env` is where `GH_HOST` is read when the command
+ * sets none.
+ *
+ * Nor is a session left so where the tool itself breaks: a merge
+ * among `faults`, which `review_offer merge` was making when it
+ * failed, goes through typed as {@link faultRoadCommand} writes it,
+ * and the refusal of any other merge names that command while one
+ * stands. The person once had to type a guard off for this (Joel, 10
+ * December: "we can't have things waiting on me that i can't
+ * interact with"). One of `lapsed`, which failed longer ago than
+ * {@link FAULT_ROAD_MS}, is refused in words that send it back to
+ * the tool.
  */
 export function detectMergeOutsideReview(
 	command: string,
 	env: { readonly GH_HOST?: string | undefined } = process.env,
+	faults: readonly FaultedMerge[] = [],
+	lapsed: readonly FaultedMerge[] = [],
 ): string | null {
 	const merging = tokenize(command).commands.find(
 		(one) => one.argv[0]?.text === "gh" && mergesByGh(one),
 	);
 	if (!merging) return null;
-	if (hostsNamed(merging, env).some((host) => host !== GITHUB_HOST)) {
-		return null;
-	}
+	if (reachesAnotherHost(merging, env)) return null;
+	if (mergeByFaultRoad(command, faults)) return null;
+	const road = faults.length
+		? "\n\nreview_offer merge failed in this session, as a fault and not a " +
+			`refusal, and what it was merging goes through here once, ${FAULT_ROAD_WITHIN} of that failure, typed ` +
+			"exactly so and alone, with --squash or --rebase in place of " +
+			`--merge where the repository takes no merge commit:\n${faults.map((fault) => faultRoadCommand(fault)).join("\n")}\n` +
+			"The person is then told of it as a merge that told them nothing, " +
+			"so say in the reply that ends the run what it changes for them " +
+			"and that you revert it at their word."
+		: "";
+	const late = mergeByFaultRoad(command, lapsed)
+		? "\n\nreview_offer merge of that change failed in this session more " +
+			`than ${FAULT_ROAD_MS / 60_000} minutes ago, too long ago for its merge to go ` +
+			"through here: the shell holds a merge to its head and not to the " +
+			"base the tool's gate read, which may have moved since. Call " +
+			"review_offer merge again."
+		: "";
 
 	return (
 		"Blocked: merge with review_offer merge. It holds the merge to the " +
@@ -202,7 +358,9 @@ export function detectMergeOutsideReview(
 		"them.\n\n" +
 		"A repository on a host other than github.com, which review_offer " +
 		"doesn't reach, merges here: name the host on the command itself, " +
-		"as GH_HOST=HOST before gh, or --repo HOST/OWNER/REPO."
+		"as GH_HOST=HOST before gh, or --repo HOST/OWNER/REPO." +
+		road +
+		late
 	);
 }
 
@@ -273,11 +431,15 @@ export function detectUnsafeHeredoc(
  * `detect*` functions stay exported for adapters that want finer
  * control.
  */
-export function checkGithubCli(command: string): string | null {
+export function checkGithubCli(
+	command: string,
+	faults: readonly FaultedMerge[] = [],
+	lapsed: readonly FaultedMerge[] = [],
+): string | null {
 	const stripped = stripShellData(stripHeredocBodies(command));
 	return (
 		detectInlineBody(command) ??
-		detectMergeOutsideReview(command) ??
+		detectMergeOutsideReview(command, process.env, faults, lapsed) ??
 		detectDeleteBranchOnMerge(stripped) ??
 		detectMissingHeredoc(stripped, command) ??
 		detectUnsafeHeredoc(stripped, command) ??

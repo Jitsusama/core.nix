@@ -1107,6 +1107,15 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
                 self.previous_row()
         self.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == name)
 
+    def step_into(self, name: str) -> None:
+        """Wait until a row is named so, select it and step into it by Return.
+
+        One level of a walk down the launcher's places, as into one of For You's menus.
+        """
+        self.launcher_until(lambda shown: name in shown["rows"])
+        self.down_to(name)
+        self.step_in()
+
     def in_agents(self) -> None:
         """Open the launcher on Agents, once it lists its top as the agents daemon serves it.
 
@@ -1385,8 +1394,10 @@ class Desktop:  # The helpers every area shares, as one machine's desktop.
         """Replace a session's presence with this, by rename, as pi does, with its process."""
         name = address.lower()
         whole = {**self.pi_record(address), **said}
+        # By printf and quoted whole: the account's echo turns a string's \n into a line's end,
+        # which nothing reads as JSON, so a want of two paragraphs left no session at all.
         self.as_account(
-            f"echo '{json.dumps(whole)}' > {PI_PRESENCE}/.{name}"
+            f"printf '%s\\n' {shlex.quote(json.dumps(whole))} > {PI_PRESENCE}/.{name}"
             f" && mv {PI_PRESENCE}/.{name} {PI_PRESENCE}/{name}.json"
         )
 
