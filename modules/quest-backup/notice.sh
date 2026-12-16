@@ -136,7 +136,8 @@ waiting=$2/waiting-notice
 quiet_for=$((2 * 60 * 60))
 # What the backup last pushed, which every bundle that lands moves, or
 # nothing before its first push or from a repository git can't read.
-pushed=$(git --git-dir="${3:?notice.sh: say which repository the backup keeps}" rev-parse --quiet --verify refs/age/pushed) || pushed=""
+repository=${3:?notice.sh: say which repository the backup keeps}
+pushed=$(git --git-dir="${repository}" rev-parse --quiet --verify refs/age/pushed) || pushed=""
 # Whether this run finds bundles pushed since the last: what was pushed
 # is read, and differs from what the last run kept. Nothing read is no
 # news of a landing, so what was kept stays for the run that can read.

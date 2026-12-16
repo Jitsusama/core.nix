@@ -281,6 +281,7 @@ pub(super) fn rested(file: &Path) -> Result<Option<Held>, String> {
             said: at,
             moved: 0,
             lanes_alone: false,
+            here: None,
         };
         Some((said.unit, kept))
     };

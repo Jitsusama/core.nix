@@ -27,6 +27,7 @@ import {
 } from "../../../lib/internal/session/queued-notes.ts";
 import { loadedQuest } from "../../../lib/mesh/address.ts";
 import { landingKept } from "../../../lib/mesh/landing-history.ts";
+import { cameBy } from "../../../lib/mesh/looks/carried.ts";
 import { takeTurnToAsk } from "../../../lib/mesh/looks/github.ts";
 import {
 	ownChangesBeside,
@@ -295,6 +296,7 @@ async function judgeLanded(
 		{
 			said: await landingKept(pass.history, change.url, refOf(change, label)),
 			byFault: wentByFault(change.file),
+			...cameBy(change.file),
 			...(label === undefined ? {} : { label }),
 			...(note === undefined ? {} : { note }),
 		},

@@ -165,6 +165,19 @@ describe("a command handed to the background", () => {
 		expect(events).toEqual([]);
 	});
 
+	it("claims nothing for a sleep until a clock time, whose sum on names the wider reader refuses", () => {
+		const { events, calls, waiting } = tracked();
+		calls.called(
+			"1",
+			'now=$(date -u +%s); target=$(date -u -d "08:08" +%s); sleep $((target-now)); date -u',
+		);
+
+		calls.answered("1", text(BACKGROUND));
+
+		expect(events).toEqual([]);
+		expect([...waiting]).toEqual([["1", "j7"]]);
+	});
+
 	it("keeps a long wait by its job until it ends, so a carry names it though its label is cut", () => {
 		const { events, calls, waiting } = tracked();
 		calls.called(

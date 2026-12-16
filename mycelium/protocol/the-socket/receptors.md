@@ -1720,7 +1720,7 @@ counted apart from changes and from the sources a table says, so a
 busy network takes no place a change is kept in. A worker machine's
 node says what it lists itself, and asks the machine that made it,
 over the link, of the units its maker keeps (`cells/MAKER`,
-`machines/MAKER`), as it asks of any source no receptor here reads; a
+`machines/MAKER`), as it asks of any unit no receptor here reads; a
 unit of another node is told nothing yet.
 
 A place that is no cell, as the page that shows the person his agents,

@@ -35,6 +35,10 @@ its path, since the crate's own modules sit beside `../main.rs`.
   with the rest of the sentence under it.
 - `sharing.rs`: what `mycelium share` and `mycelium unshare` take, and
   how a share gives its quest.
+- `sprout_drawn.rs`: how `mycelium sprout` says its lines, each after
+  the command's name where a program reads them and, at a terminal,
+  where it started under the done mark with what opens it under that,
+  the line to type alone.
 - `sprouting.rs`: what `mycelium sprout` takes.
 - `starts_asked.rs`: `mycelium starts MACHINE`, this machine's node
   asked to have a machine it made stop, resume or list its agents'
