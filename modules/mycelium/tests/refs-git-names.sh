@@ -16,7 +16,7 @@
 set -euo pipefail
 
 refs=$1
-url=https://git.example/someone/library.git
+library=https://git.example/someone/library.git
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export STATE_DIRECTORY=$work/state
@@ -49,7 +49,7 @@ asked() {
 	ended=0
 	for unit in "$@"; do
 		printf '{"unit":"%s","fields":{}}\n' "$unit"
-	done | bash "$refs" read "$url" >"$work/said" 2>"$work/why" || ended=$?
+	done | bash "$refs" read "$library" >"$work/said" 2>"$work/why" || ended=$?
 	said=$(<"$work/said")
 	called=""
 	if [ -e "$work/calls" ]; then called=$(<"$work/calls"); fi
@@ -78,7 +78,7 @@ $one	refs/judged/main
 asked refs/library/main refs/library/heads/someone/a-branch refs/library/judged/main
 [ "$ended" -eq 0 ] || fail "a read of a named branch ended $ended: $(<"$work/why")"
 [ "$calls" -eq 1 ] || fail "the repository was asked $calls times, not once: $called"
-want="ls-remote -- $url refs/heads/main refs/heads/someone/a-branch refs/judged/main"
+want="ls-remote -- $library refs/heads/main refs/heads/someone/a-branch refs/judged/main"
 [ "$called" = "$want" ] || fail "the repository wasn't asked for each ref by its name: $called"
 says refs/library/main "$one" refs/library/heads/someone/a-branch "$two" \
 	refs/library/judged/main "$one"
@@ -113,7 +113,7 @@ asked refs/library/heads
 [ "$calls" -eq 0 ] || fail "what is above every branch asked git: $called"
 [ -z "$said" ] || fail "what is above every branch was said: $said"
 asked refs/library/heads refs/library/heads/a
-[ "$called" = "ls-remote -- $url refs/heads/a" ] ||
+[ "$called" = "ls-remote -- $library refs/heads/a" ] ||
 	fail "beside a branch, what is above every branch was asked for: $called"
 says refs/library/heads/a "$none"
 [ "$said" = "$want" ] ||
