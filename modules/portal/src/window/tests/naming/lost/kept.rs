@@ -210,6 +210,56 @@ fn what_is_typed_past_what_a_wait_keeps_is_said_to_go_nowhere() {
 
 /// What the journal is told of the wait for the rooms once he
 /// has left it with two bytes kept.
+/// What the clipboard's thread says it held for the rooms: words.
+fn held_for_the_rooms(opened: &mut Opened, words: &str) {
+    let held = Ok(clipboard::Held::Words(words.to_owned()));
+    let address = "ROOMS1".to_owned();
+    let read = Told::Pasted(clipboard::Read { address, held });
+    opened.window.hear(read).expect("it hears");
+}
+
+// What he puts or pastes in that wait is his words as what he
+// types is, and was said to go nowhere, no clipboard read for it.
+// The clipboard is read as over a session that runs, and what it
+// held is kept behind what he typed before it came.
+#[test]
+fn what_is_put_while_an_end_is_waited_out_is_kept_behind_what_he_typed() {
+    let (heard, journal, folder) = crate::journal::tests::listening("put");
+    let mut opened = on_rooms_that_end_with(3);
+    opened.window.journal = journal;
+    opened.window.clipboard.with = Some("reads-it");
+    its_join_ends(&mut opened);
+    opened.type_in("p");
+    assert_eq!(put(&opened), [1], "a put in a wait asked the clipboard");
+    opened.type_in("i");
+    opened.type_in("on");
+    held_for_the_rooms(&mut opened, "e\n");
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+    let asks = woken_at(&mut opened, Instant::now() + Duration::from_secs(1));
+    assert_eq!(asks, None, "the wait ended the window");
+    let script = "echo rooms begun; read -r word; echo heard $word; sleep 30";
+    opened.hears_joined("ROOMS1", script);
+    opened.until("heard one");
+    let said: Vec<String> = (0..2).map(|_| journalled(&heard)).collect();
+    assert!(
+        said[1].contains(" its join was sent 4 bytes typed in its wait\n"),
+        "what was typed, put and sent was journalled as {said:?}"
+    );
+    crate::journal::tests::gone(&folder);
+}
+
+// A join made again that shows nothing was pasted into, ahead of
+// what he typed and its wait kept: a paste is kept there as a key
+// is, the line saying so.
+#[test]
+fn what_is_pasted_over_a_join_that_shows_nothing_is_kept() {
+    let mut opened = on_rooms_that_end_with(0);
+    its_join_ends(&mut opened);
+    joined_by_a_way_that_shows_nothing(&mut opened, "ROOMS1");
+    held_for_the_rooms(&mut opened, "stray");
+    notes(&opened, &[KEPT, "Rooms Link to Rooms ended", WAITING]);
+}
+
 const LEFT: &str = "MESSAGE=over ROOMS1 (Rooms Link to Rooms) its join was sent none of 2 bytes";
 
 /// Types two bytes to the rooms as they are waited for, and goes
