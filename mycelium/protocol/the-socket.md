@@ -5,14 +5,20 @@ reachable only by its account. The runtime folder is `$AGENTS_RUNTIME_DIR`
 where that is set, else `$XDG_RUNTIME_DIR`, and on macOS, which has neither,
 the account's cache folder as `getconf DARWIN_USER_CACHE_DIR` names it. The
 harness's machine queue keeps its record there too. Off macOS, where
-neither is set, it is the temporary folder, `$TMPDIR` else `/tmp`: a
-command run with no login's runtime folder, as a unit's or root's hand
-is, looks for its node there and finds none, so it names the socket
-with `--socket` or is given the account's runtime folder. With no
-`$TMPDIR` named that folder is one every account of the machine
-shares, so what answers there may be another account's: `holds kept`
+neither is set, it is the temporary folder `$TMPDIR` names, as a
+fenced command's does, and a command run so looks for its node there.
+Under a `$TMPDIR` every account may write, another account may make
+that folder first, so what answers there may be another's: `holds kept`
 asks nothing of such an end (A Held Session), and most other
-commands still ask whatever answers, which is known.
+commands still ask whatever answers, which is known. Where `$TMPDIR`
+names none either, or a variable says no letters, the login has no
+folder and the one left is shared by every account of the machine: a
+node serves no socket and ends refused (77), told to set
+`$XDG_RUNTIME_DIR` to a folder only its account enters, and a command
+looks for no node and ends so too, told to set it to the folder its
+node serves in or to name the socket with `--socket`. A command that
+names its socket asks that one, and the sessions held are then still
+looked for under the shared folder, which is known.
 
 On macOS the runtime folder was the account's temporary folder, `getconf
 DARWIN_USER_TEMP_DIR`, until a fenced command's `TMPDIR` hid it. For one
