@@ -10,6 +10,37 @@ fn brought(bid: &Bidding, from: &str) -> Value {
     laid
 }
 
+/// The machine `kept`'s record for `change` says told it, none where
+/// it says none.
+fn told_by(kept: &Biddings, change: &str, now: Timestamp) -> Option<Value> {
+    let listed = kept.records(now).into_values();
+    let fields = listed.map(|record| record.value());
+    let mut of_change = fields.filter(|fields| fields["change"] == change);
+    let fields = of_change.next().expect("the change has a record");
+    fields.get("from").cloned()
+}
+
+// A session that reads a bidding is owed where the person bid it: one
+// a link brought is another machine's word, and its `at` that
+// machine's clock. The file has said so since 15 December; a reader
+// of the node's records could not tell.
+#[test]
+fn a_record_names_the_machine_that_told_its_bidding_and_none_for_one_bid_here() {
+    let dir = tempfile::tempdir().expect("a folder");
+    let now = at("2026-12-14T15:00:00Z");
+    let kept = biddings(dir.path());
+    let tide = bid(TIDE, Mode::Show, now);
+    assert_eq!(kept.bid(tide.clone(), "tern", now), Ok(tide));
+    kept.bid_here(bid(OARS, Mode::Post, now), now)
+        .expect("one bid here");
+    assert_eq!(
+        told_by(&kept, TIDE, now),
+        Some(json!("tern")),
+        "one a link brought names no machine"
+    );
+    assert_eq!(told_by(&kept, OARS, now), None, "one bid here names one");
+}
+
 // One a link brought is another machine's word of what the person
 // bid: it is kept and read here, with the machine that told it, and
 // handed to no link, as it is kept and when the node starts again.

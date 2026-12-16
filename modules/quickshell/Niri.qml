@@ -145,10 +145,19 @@ Singleton {
     // draws tiles or sits over one, and never by a niri begun before it
     // knew the word.
     signal viewDragged(var drag)
+    // A gesture dragged a screen's workspaces up or down, or let them go:
+    // niri says a workspace in front only once a gesture lets go onto it,
+    // so `drag.by` is how far below its rest the one in front as the
+    // gesture began is drawn.
+    signal switchDragged(var drag)
     function dragsTold(records: var): void {
         for (const record of records) {
             const drag = NiriRecords.dragOf(record);
-            if (drag !== null)
+            if (drag === null)
+                continue;
+            if (record.switch === true)
+                switchDragged(drag);
+            else
                 viewDragged(drag);
         }
     }
@@ -369,6 +378,10 @@ Singleton {
     function hear(event: var): void {
         if (event.WorkspaceViewDragged) {
             dragsTold([event.WorkspaceViewDragged]);
+            return;
+        }
+        if (event.WorkspaceSwitchDragged) {
+            dragsTold([Object.assign({ switch: true }, event.WorkspaceSwitchDragged)]);
             return;
         }
         if (event.OverviewOpenedOrClosed) {

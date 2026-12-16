@@ -329,6 +329,7 @@ FIELDS = frozenset(
         "end_reason",
         "ended_by",
         "last_reading",
+        "own_end",
         "earlier",
         "turns",
         "eaten_usd",

@@ -22,6 +22,8 @@ use crate::facts::Attended;
 use crate::store::memory::Memory;
 use crate::wire::Ran;
 
+mod maker;
+
 /// How long a test waits on an answer before failing.
 const PATIENCE: Duration = Duration::from_secs(30);
 

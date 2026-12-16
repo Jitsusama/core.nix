@@ -31,6 +31,8 @@ What a session does with the hold it runs in:
   host that asks, who is joined to a conversation it holds
   (`own/joined.rs`).
 - `stands.rs`: a session standing through its program's start-again.
+- `standing.rs`: how sessions stand here, as a worker asks it by
+  their ids.
 - `went.rs`: how the hold such a session stood for went, by its id,
   as the log says it where a look lets the session's presence go.
 - `unheld.rs`: the parks a harness marked whose holder runs no
@@ -42,7 +44,8 @@ What a session does with the hold it runs in:
   file of the node's realm, and which kind a machine named and
   refused is.
 - `unsaid.rs`, `unsaid/`: a seat whose program hung up and that
-  nothing said again, told once to whoever leads it.
+  nothing said again, judged not presenting inside a minute, said
+  in its record and told once to its own web.
 - `rouse.rs`, `rouse/`: a room's parked seat woken for a line that
   lands on its room.
 

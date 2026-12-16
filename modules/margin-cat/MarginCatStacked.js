@@ -236,6 +236,17 @@ function moves(from, to, at) {
     return route === null ? Paths.moves(from, to, at) : Object.assign(route, told);
 }
 
+// How far down the screen niri's slide has carried the workspace a move
+// left, `t` ms in, in pixels: up, under nought, on a move down. What lay
+// or stood beside it there rides off that far with its window rather than
+// staying on the glass (Joel, 2026-12-16: "same with the dog & mail
+// &etc"). Null once the slide's done and all of it is out of sight.
+function leftBy(route, t, at) {
+    const spring = Object.assign({}, at.spring, { slowdown: at.slowdown ?? 1 });
+    const slid = MarginCat.slid(t + (route.ahead ?? 0), spring);
+    return slid >= 1 - spring.epsilon ? null : -Math.sign(route.way) * apart(at) * slid;
+}
+
 // The quickest way down or up from `from` to `to`, each foot it can drop
 // off, or head it can leap up off, and each catch across the gap tried:
 // null where there's none, where its seat's on a floating window, or

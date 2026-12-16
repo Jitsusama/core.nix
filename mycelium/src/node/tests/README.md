@@ -573,7 +573,7 @@ areas sharing one would hide one from a reader:
   program on the machine that made both asks of that machine's node,
   with a reason: one frame to the room the seat runs on, naming the
   unit and never the person's mark; only between rooms made for
-  agents; a reason that holds; one session of a quest at a time and
+  agents; a reason that holds; a quest's sessions in one turn and
   four quests' between a pair of machines, a fifth refused by the
   oldest turn's quest and asked once one goes, a refusal letting the
   turn go; a machine not given the quest to write, refused with whose
