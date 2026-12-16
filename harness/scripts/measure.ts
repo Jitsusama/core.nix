@@ -40,6 +40,10 @@
  * machine runs, as they stand when the measure is made, after the
  * one-call turns (`behind-green.ts`).
  *
+ * Either measure also holds, before what the void cost, the asks
+ * that reached the person over the last seven days, day by day, by
+ * what he did with each (ask-sensor.ts).
+ *
  * The report goes to the `measure` folder of the package's state
  * directory, named for the day it ends (`-week` added for a week),
  * unless `--out` names a file. The path is printed.
@@ -70,6 +74,7 @@ import {
 	openTurnStore,
 } from "../lib/core/observability/index.ts";
 import { stateDir } from "../lib/internal/paths.ts";
+import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
@@ -190,6 +195,12 @@ export async function measure(opts: {
 	} finally {
 		await reader.close();
 	}
+	// The asks that reached the person, a row a day, so a change to how a
+	// session asks shows the day after it lands on the machine.
+	const asked = renderAsks(senseAsks(opts.now, SENSED_DAYS).days).replace(
+		/^#/gm,
+		"##",
+	);
 	// A week senses the audit's seven days to the minute; a day senses
 	// the seven days before it, day by day.
 	const sensedFrom =
@@ -221,6 +232,8 @@ export async function measure(opts: {
 		"",
 		...(behind === undefined ? [] : [behind.trimEnd(), ""]),
 		declared.trimEnd(),
+		"",
+		asked.trimEnd(),
 		"",
 		theVoid.trimEnd(),
 		"",
