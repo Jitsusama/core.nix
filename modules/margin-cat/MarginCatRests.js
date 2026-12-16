@@ -68,11 +68,15 @@ const DRAWN = {
 // gap before a second; a breath in, from its least by as much more as a
 // roll says, which is a rest of its own with no frame drawn (rests());
 // its head's turn after her, held that long before it may turn again;
-// an ear's twitch, up, down and up again; each drawing of its slide
-// down, the second longer as its weight settles, and back up the other
-// way about; and its lids as they droop into a doze and as they open.
+// an ear's twitch, up, and one time in three down and up again; each
+// drawing of its slide down, the second longer as its weight settles,
+// and back up the other way about; its lids half down as a doze comes
+// on and as it stirs of its own, each a rest of its own as a breath
+// is, since lids that droop in a blink's time are a blink; and its
+// lids and its open eyes as it's called from a doze.
 const HELD = { lids: 3, shuts: 3, opens: 9, breath: [40, 20], heeds: 6, flicks: [3, 5, 2],
-    sinks: [5, 7], droops: 12, wakes: 6 };
+    sinks: [5, 7], droops: [48, 24], stirs: [24, 12], wakes: 6 };
+const TWICE = 1 / 3;
 // How far out each drawing of its slide is, between its seat and where
 // it lies: its fore paws stay off the bag as its rump goes back, never
 // over two pixels a drawing.
@@ -97,9 +101,12 @@ const SPREAD = 0.2;
 // held for its own short while, and let out as its next; and `calm`
 // after a larger thing, its rest is from the longer half.
 function rests(roll, slowdown, stands, calm) {
-    const ms = stands?.puppy?.pose === DRAWN.breathes
-        ? (HELD.breath[0] + roll * HELD.breath[1]) * Trots.TICK
-        : RESTS.least + (calm ? (1 + roll) / 2 : roll) * (RESTS.most - RESTS.least);
+    const { pose, wakes: stirring } = stands?.puppy ?? {};
+    const held = pose === DRAWN.breathes ? HELD.breath
+        : pose !== DRAWN.dozes[0] ? null : stirring ? HELD.stirs : HELD.droops;
+    const ms = held === null
+        ? RESTS.least + (calm ? (1 + roll) / 2 : roll) * (RESTS.most - RESTS.least)
+        : (held[0] + roll * held[1]) * Trots.TICK;
     return ms * (slowdown ?? 1);
 }
 
@@ -162,11 +169,12 @@ function wags(to, times) {
     }
 }
 
-// An ear's twitch where it sits: up at its root, down, and up again
-// for less, as a dog's does at a sound.
-function flicks(to) {
+// An ear's twitch where it sits, as a dog's goes at a sound: up at its
+// root and back, and `twice` down and up again for less, since an ear
+// doesn't always go twice.
+function flicks(to, twice) {
     const open = to.now.puppy.pose;
-    for (const [nth, frames] of HELD.flicks.entries()) {
+    for (const [nth, frames] of HELD.flicks.slice(0, twice ? 3 : 1).entries()) {
         Mail.show(to, frames, "flicks", seated(to, nth === 1 ? open : DRAWN.flicks));
     }
     Mail.show(to, 1, "flicks", seated(to, open));
@@ -183,33 +191,44 @@ function lies(to) {
         { puppy: Mail.posed(Mail.DRAWN.lies, Mail.LIES, "lying") });
 }
 
-// Lain, its lids droop and shut: a doze, the one drawing kept until
-// something has it open its eyes (wakes()).
-function dozes(to) {
-    const lain = pose => ({ puppy: Mail.posed(pose, Mail.LIES, "lying") });
-    Mail.show(to, HELD.droops, "dozes", lain(DRAWN.dozes[0]));
-    Mail.show(to, 1, "dozes", lain(DRAWN.dozes[1]));
+// It lying in `pose`, its eyes open, half shut or shut.
+function lain(pose) {
+    return { puppy: Mail.posed(pose, Mail.LIES, "lying") };
 }
 
-// Dozing, its eyes open before anything else it does, on a `beat`.
+// Dozing, its eyes open before anything else it's called to, on a
+// `beat`: at once, as one woken is.
 function wakes(to, beat) {
-    const lain = pose => ({ puppy: Mail.posed(pose, Mail.LIES, "lying") });
     if (DRAWN.dozes.indexOf(to.now.puppy?.pose) >= 0) {
         Mail.show(to, HELD.wakes, beat, lain(DRAWN.dozes[0]));
         Mail.show(to, HELD.wakes, beat, lain(Mail.DRAWN.lies));
     }
 }
 
-// Lain, it's up and sat again of its own: its eyes open, and back up
-// through its slide the other way about, onto its seat.
-function rights(to) {
-    wakes(to, "sits");
-    for (const nth of [1, 0]) {
-        Mail.show(to, HELD.sinks[1 - nth], "sits",
-            { puppy: Mail.posed(DRAWN.sinks[nth], SINKS[nth]) });
+// What it does next as it lies, one drawing at each of its rests: its
+// lids half down as a doze comes on, held a rest of their own
+// (rests()), and shut, the drawing kept; and by a `roll` once it has
+// lain long enough (rouses()), its lids half up as it stirs, held so,
+// then its eyes open and it's up through its slide the other way
+// about and sat again.
+function dozes(to, roll, at) {
+    const { pose, wakes: stirring } = to.now.puppy;
+    const [lids, shut] = DRAWN.dozes;
+    if (pose === Mail.DRAWN.lies) {
+        Mail.show(to, 1, "dozes", lain(lids));
+    } else if (pose === lids && !stirring) {
+        Mail.show(to, 1, "dozes", lain(shut));
+    } else if (pose === shut && rouses(to, roll, at)) {
+        Mail.show(to, 1, "dozes", { puppy: Object.assign(lain(lids).puppy, { wakes: true }) });
+    } else if (pose === lids) {
+        Mail.show(to, HELD.wakes, "sits", lain(Mail.DRAWN.lies));
+        for (const nth of [1, 0]) {
+            Mail.show(to, HELD.sinks[1 - nth], "sits",
+                { puppy: Mail.posed(DRAWN.sinks[nth], SINKS[nth]) });
+        }
+        Mail.show(to, Mail.HELD.wags, "sits",
+            { puppy: Mail.posed(Mail.DRAWN.sits, Letters.SEAT, "sat") });
     }
-    Mail.show(to, Mail.HELD.wags, "sits",
-        { puppy: Mail.posed(Mail.DRAWN.sits, Letters.SEAT, "sat") });
 }
 
 // A scratch behind its ear: its hind leg up, three strokes, and down.
@@ -256,7 +275,7 @@ function eases(to, roll, at) {
     if (ease === "blinks" || ease === "winks") {
         blinks(to, ease === "winks" ? 2 : 1);
     } else if (ease === "flicks") {
-        flicks(to);
+        flicks(to, shared(roll, 1) < TWICE);
     } else if (ease === "breathes") {
         breathes(to);
     } else if (ease === "wags") {

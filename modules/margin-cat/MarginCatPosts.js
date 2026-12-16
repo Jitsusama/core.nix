@@ -399,17 +399,15 @@ function seats(to) {
 // What it does next where it sits, by a `roll` in [0, 1), as a showing
 // (shows()): one of its own at ease or holding a letter out
 // (Rests.eases), a small one where it's `at.calm` after a larger;
-// lying, it dozes off at its first rest and lies on for half a minute
-// or so (Rests.rouses), and then is up and sat again. Null where
-// there's nothing to play: it's neither sat nor lying, dozes on, or
-// looks up at her.
+// lying, it dozes off and lies on for half a minute or so, and then
+// stirs and is up and sat again (Rests.dozes). Null where there's
+// nothing to play: it's neither sat nor lying, dozes on, or looks up
+// at her.
 function idles(from, roll, at) {
     const to = Mail.script(from, at);
     const set = to.now.puppy?.set;
-    if (set === "lying" && Rests.rouses(to, roll, at)) {
-        Rests.rights(to);
-    } else if (set === "lying" && to.now.puppy.pose === Mail.DRAWN.lies) {
-        Rests.dozes(to);
+    if (set === "lying") {
+        Rests.dozes(to, roll, at);
     } else if (set === "sat" || set === "offering") {
         Rests.eases(to, roll, at);
     }
