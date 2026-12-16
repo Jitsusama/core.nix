@@ -46,6 +46,7 @@ import { isQuestAction, suggestAction } from "./actions.ts";
 import { refuseIgnoredDryRun, refuseUndoElsewhere } from "./dry-run.ts";
 import { logOf } from "./lifecycle.ts";
 import type { QuestState } from "./state.ts";
+import { tie, untie } from "./ties/tie.ts";
 import { addressOf } from "./verbs/address.ts";
 import { aliasAdd, aliasRemove } from "./verbs/alias.ts";
 import { budget } from "./verbs/budget.ts";
@@ -115,7 +116,6 @@ import {
 import { sharedOnceMade } from "./verbs/shared-where-made.ts";
 import { stageTransition } from "./verbs/stage.ts";
 import { reparent, undo } from "./verbs/structural.ts";
-import { tie, untie } from "./verbs/tie.ts";
 import {
 	treeAdd,
 	treeAdopt,

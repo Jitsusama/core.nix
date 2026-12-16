@@ -63,7 +63,7 @@ shipped and tested.
   it is tied to, each by its cause (`fuses`, `nourishes` or
   `draws`), `untie` takes one off, and `tie` with no `ref`
   reads the web around a quest from both ends
-  (`verbs/tie.ts`).
+  (`ties/tie.ts`).
 - **The machine's queue**: `queue-first` marks the quest `id`
   names with `queue: first`, so its sessions' builds and checks go
   ahead of other agents' bulk work; `queue-normal` takes it off.

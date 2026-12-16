@@ -31,13 +31,13 @@ import {
 } from "../../../lib/internal/quest/fields/ties.ts";
 import type { QuestFrontMatter } from "../../../lib/quest/types.ts";
 import type { QuestState } from "../state.ts";
-import { addressOf } from "./address.ts";
+import { addressOf } from "../verbs/address.ts";
 import {
 	ok,
 	type QuestResult,
 	type QuestToolParams,
 	refuse,
-} from "./shared.ts";
+} from "../verbs/shared.ts";
 
 /** How a tie is asked for, as a refusal says it. */
 const USAGE = `Name each tie in \`ref\` as \`cause:ID\`, the cause one of ${TIE_CAUSES} and the ID a hypha's tag or long id (\`nourishes:F0BKO3\`); separate several with commas.`;

@@ -116,6 +116,7 @@ import {
 	renderRowBrief,
 } from "../render-rows.ts";
 import type { QuestState } from "../state.ts";
+import { tiesSaid } from "../ties/tie.ts";
 import { subdirForDocumentId } from "./queries.ts";
 import {
 	currentSessionId,
@@ -127,7 +128,6 @@ import {
 	refuse,
 	sessionLogOf,
 } from "./shared.ts";
-import { tiesSaid } from "./tie.ts";
 
 /**
  * Look up the quest that owns the given cwd. Walks the
