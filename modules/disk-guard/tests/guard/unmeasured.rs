@@ -345,7 +345,12 @@ pub(crate) fn all_said_through(named: &str, does: &[Does]) -> Option<String> {
         }
         return None;
     }
-    Some(crate::said_in(named, SAYING, named))
+    let said = crate::said_in(named, SAYING, named);
+    assert!(
+        !said.contains(" ended without a word, "),
+        "a measure wasn't seen ended before the step after it, which took it as failed: {said}"
+    );
+    Some(said)
 }
 
 /// Of each line in `said` that tells of a measure: whether it warns
