@@ -3,7 +3,10 @@
 
 use std::collections::BTreeSet;
 
-use super::{Arrived, Crossed, Hands, Watched, owed_said, parked, runs, session_id, unheld};
+use super::{
+    Arrived, BACK_HERE, Crossed, Hands, Watched, named, of_sessions, owed_said, parked, runs,
+    session_id,
+};
 use crate::link::dial::quoted;
 use crate::record::{Session, State};
 
@@ -145,6 +148,59 @@ pub(super) fn answered(
             ));
         }
     }
+}
+
+/// What is said, in the carry's line and as a log line too, of the done
+/// files among `done` that `to`, asked each start first, hasn't said it
+/// holds as a wait for its starts ends, for the starts still `silent`
+/// alone: which, that an arrival on `to` may have nothing whole to begin
+/// from, and how a person takes up again on `here` one of `sessions`, which
+/// this carry told, once it has ended there. What `to` holds is the
+/// ledger's word as last kept, which a start seen to run there has outrun,
+/// so one that runs is offered no way back, which would run it on two
+/// machines; and of the rest it is no proof, so it is said as what may be.
+/// The quest's own work is no session's and its start is never seen to run,
+/// so its done file is named wherever it is owed. Where what `to` holds
+/// can't be told, that is said, with why. Nothing where it holds each. Led
+/// by `; `, to follow why the wait failed.
+pub(super) fn unheld(
+    hands: &mut impl Hands,
+    (quest, here, to): (&str, &str, &str),
+    watched: Option<Watched<'_>>,
+    silent: &[&Arrived],
+) -> String {
+    let Some((done, sessions)) = watched else {
+        return String::new();
+    };
+    let still = |id: &String| id == quest || silent.iter().any(|one| one.session == *id);
+    let each = || done.iter().map(|one| one.session.clone()).collect();
+    let (owed, untold): (Vec<String>, _) = match hands.done_owed(quest, to, done) {
+        Ok(owed) => (owed, None),
+        Err(why) => (each(), Some(why)),
+    };
+    let owed: Vec<String> = owed.into_iter().filter(still).collect();
+    if owed.is_empty() {
+        return String::new();
+    }
+    let names = named(&owed, quest, sessions);
+    let ids = of_sessions(owed.iter(), sessions);
+    let back = if ids.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "; should it never run, take up again where it ended a session that has ended \
+             on {here}, with {BACK_HERE}, by its id: {ids}"
+        )
+    };
+    let why = match untold {
+        Some(why) => format!("whether {to} holds the done file of {names} can't be told ({why})"),
+        None => {
+            format!("{to} hasn't said it holds the done file of {names} as it stands on {here}")
+        }
+    };
+    let said = format!("{why}, so its arrival on {to} may have nothing whole to begin from{back}");
+    hands.note(&said);
+    format!("; {said}")
 }
 
 /// How the no of a machine's node ends, asked whether an arrival began
