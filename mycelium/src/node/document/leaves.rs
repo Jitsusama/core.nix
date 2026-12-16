@@ -121,6 +121,14 @@ impl Stays {
 }
 
 impl<S: Store> Shared<S> {
+    /// A stand-in: the node says no record yet of what its judge
+    /// answered of a message.
+    pub(in crate::node) fn leaves_records(
+        &self,
+    ) -> std::collections::BTreeMap<String, serde_json::Value> {
+        std::collections::BTreeMap::new()
+    }
+
     /// Whether what `session` wrote may be sent to another machine
     /// by `road`: this node's record lists it on a quest whose
     /// README names this node's realm and whose documents this

@@ -20,6 +20,10 @@ What `../folders.rs` keeps apart from itself, each a module of it:
   that says no more than a worker's session may. What is refused is
   remembered up to a bound, and the copies go with their messages.
   Its own parts are in `laid/`, whose note says each.
+- `leaves.rs`: the answer the node's judge of what leaves a machine
+  gave for a message, kept in memory and in no file, and told to
+  every reader of the store's changes as the message's own file
+  changing is, so a link that held the message here reads it again.
 - `links.rs`: how each machine's links fared, read from the claims
   folder: when each ended, from the machine's `.ended` file, and when
   the refusal its `.refused` file keeps was written, which is the
