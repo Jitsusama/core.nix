@@ -178,6 +178,7 @@ pub mod take;
 pub mod timings;
 pub mod unanswered;
 pub mod unlike;
+pub mod unlisted;
 pub mod update;
 pub mod viewed;
 pub mod vita;

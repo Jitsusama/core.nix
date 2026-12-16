@@ -97,7 +97,7 @@ import type { Share } from "./presence-shares.ts";
 import { type Strip, stripToSay } from "./presence-strip.ts";
 import { type SaidToDo, toDosNow, toDosToSay } from "./presence-to-dos.ts";
 import { waitsToSay } from "./presence-waits.ts";
-import { heldTreesOf } from "./scope.ts";
+import { heldTreesOf, sharedRepositories } from "./scope.ts";
 import { type Sense, sensesIn } from "./sense.ts";
 import { type StepDetail, stepName } from "./step.ts";
 import type { Stop } from "./stop.ts";
@@ -1090,6 +1090,7 @@ export function localPeer(at: Surroundings): Peer {
 			addresses,
 			worksOn: work.worksOn,
 			owns: ownsWith(work.owns, kept),
+			shared: sharedRepositories(work.owns, scopes),
 			...(work.hears ? { hears: work.hears } : {}),
 		};
 		// By the address it holds, so one signing as itself for a node's
