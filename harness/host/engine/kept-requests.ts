@@ -46,7 +46,15 @@ import type { ModelRuntime, PiSessions } from "./pi-session.ts";
 import type { AssistantMessage } from "./pi-types.ts";
 import { sessionEnvironment } from "./session-host.ts";
 
-/** An answer the gateway gave a key it would not take. */
+/**
+ * An answer the gateway gave a key it would not take, as a provider
+ * says it: the status, ahead of what the gateway wrote. The gateway
+ * answers a bearer that is no key at all the same way it answers one
+ * grown old (read on 16 December 2026: one plain word sent as the
+ * bearer came back 401, its body naming no status), so what a command
+ * named wrongly printed is let go by this as an old key is, and no
+ * 400 or 403 need be read for it.
+ */
 const REFUSED_KEY = /\b401\b/;
 
 /** What its extensions registered of its providers, kept beside its store as it parks. */
@@ -88,6 +96,10 @@ export function keptRequests(options: {
 	const providers = new Map<string, KeptProviders>();
 	const providersFile = (sessionId: string) =>
 		join(engine.stateDir, sessionId, PROVIDERS_FILE);
+	// The host's key each conversation's last request went with. A
+	// refusal is of that key, which another conversation's request may
+	// have had resolved again before the refusal came.
+	const sentKeys = new Map<string, string>();
 
 	async function requestEnv(
 		sessionId: string,
@@ -107,8 +119,9 @@ export function keptRequests(options: {
 			const header = laidKeys(values)[AUTH_HEADER_VARIABLE];
 			if (header) values[AUTH_HEADER_VARIABLE] = header;
 			else delete values[AUTH_HEADER_VARIABLE];
-			const key =
-				budgetKey(values, keyVariables) ?? (await engine.key.current());
+			const laid = budgetKey(values, keyVariables);
+			const key = laid ?? (await engine.key.current());
+			if (laid === undefined) sentKeys.set(sessionId, key);
 			for (const name of keyVariables) values[name] = key;
 		}
 		return values;
@@ -200,7 +213,11 @@ export function keptRequests(options: {
 				return false;
 			// A refused budget key is the budget's to mend; the host's renewal sends the same one.
 			if (sessionId !== undefined && onBudgetKey(sessionId)) return false;
-			key.refused();
+			// Named, so a refusal of a key resolved again since lets go of
+			// nothing: the request goes once more on the one held by now.
+			key.refused(
+				sessionId === undefined ? undefined : sentKeys.get(sessionId),
+			);
 			return true;
 		},
 
@@ -242,6 +259,7 @@ export function keptRequests(options: {
 			agentDirs.delete(sessionId);
 			environments.delete(sessionId);
 			providers.delete(sessionId);
+			sentKeys.delete(sessionId);
 			toldUnlisted.delete(sessionId);
 			rmSync(providersFile(sessionId), { force: true });
 		},

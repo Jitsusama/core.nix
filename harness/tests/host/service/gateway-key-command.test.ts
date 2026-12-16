@@ -695,7 +695,7 @@ describe("the host's key, resolved by the launcher's command", () => {
 		);
 		expect(late).not.toContain("word for word");
 		expect(refused).toBe(
-			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key. A request still out with an older key may say this once more, where a command was kept again before its own refusal comes.`,
+			`A request's error named a 401, which the host reads as the gateway refusing the key the launcher's command ${path} names printed. The host started told none, so it lets that command go and reads ${path} again at its next request: a command named wrongly is mended there with no restart, and one named rightly is kept again once it prints a key.`,
 		);
 		expect(said.join("\n")).not.toMatch(/print-|tern-key/u);
 		// Eleven commands are started, each a node of its own.
