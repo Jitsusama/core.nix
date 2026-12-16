@@ -232,7 +232,7 @@ def holds_what_its_row_did(rows: list[str]) -> None:
     assert {"Go To", "Talk", "Pause", "Stop"} <= set(rows), rows
     # The groups it hears and its quest are parts of its page, its address, its quest's id
     # and its folder too, which its drawer's eyebrow said.
-    assert {"Work", "Networks", "AI Spend", "Address", "Quest Id", "Folder"} <= set(rows), rows
+    assert {"Work", "Networks", "AI Spend", "Address", "Hypha Id", "Folder"} <= set(rows), rows
 
 
 def an_orchestrator(desktop: Desktop) -> None:
@@ -448,7 +448,7 @@ def test_the_launcher_finds_pis_quests_going_to_the_session_on_one_and_opening_p
     desktop.launcher_ready()
     # Agents' one word for them finds them.
     desktop.type_in("quests")
-    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Quests")
+    desktop.launcher_until(lambda shown: (shown["selected"] or {}).get("name") == "Hyphae")
     machine.send_key("ret")
     # The one driving first, naming the session that has it loaded.
     desktop.launcher_until(
@@ -577,8 +577,8 @@ def onto_a_quest(desktop: Desktop) -> None:
     """
     desktop.down_to("Start New Work")
     desktop.step_in()
-    desktop.launcher_until(lambda shown: "On a Quest" in shown["rows"])
-    desktop.down_to("On a Quest")
+    desktop.launcher_until(lambda shown: "On a Hypha" in shown["rows"])
+    desktop.down_to("On a Hypha")
     desktop.step_in()
     desktop.launcher_until(lambda shown: LIGHTHOUSE in shown["rows"])
     desktop.down_to(LIGHTHOUSE)

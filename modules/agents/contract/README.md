@@ -802,8 +802,8 @@ On a cell's page as the daemon makes it today:
   moment: today, the week from Monday and the month, each where Joel
   is, and its last hour from the start of the clock hour before this
   one, since it sums by the clock hour.
-- Among its identifying facts the quest's id is named Quest Id
-  (`quest-id`), so no page says Quest twice.
+- Among its identifying facts the quest's id is named Hypha Id
+  (`quest-id`), so no page says Hypha twice.
 - Standing's bar, and Context's, is the share of its context that is
   full, from nothing to one, and warns from four fifths, whatever the
   cell's standing wears.
@@ -1861,7 +1861,7 @@ on the left, a test presses it from its new home.
 | Networks, a network, Peek, its short name | Networks, the second part |
 | Carried, Carry Back | Health › Carried, and by typing |
 | Landed, a landing and its four acts | Landed, the seventh part, unchanged |
-| Start a Session | Start New Work › On a Quest |
+| Start a Session | Start New Work › On a Hypha |
 | Start New Work | the eighth row, unchanged |
 | Quests and a quest's acts | by typing, and from a cell's Work |
 | Queue | Health › Queue, Footprint › Queue, and by typing |

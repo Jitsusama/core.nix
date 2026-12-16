@@ -2306,7 +2306,7 @@ Provider {
     }
 
     // Start New Work (Joel, 16 November: starting new work was too hard to
-    // do at all): From a Link, With No Repository, On a Quest, then one row
+    // do at all): From a Link, With No Repository, On a Hypha, then one row
     // for each repository the open quests work in, each asking for a link or
     // a few words and asking the agents daemon to sprout them (Sprouting.js), a
     // quest of its own whose session starts held, its window opened for him

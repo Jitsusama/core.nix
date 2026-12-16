@@ -2926,7 +2926,7 @@ mod tests {
         let presence = json!({"addresses": ["A"],
             "questInfo": {"id": "QEST-1", "title": "A Quest", "status": "paused"}});
         let drawn = alone(&presence);
-        assert_eq!(folded(&drawn), "Quest=QEST-1 \u{b7} paused; Machine=skiff");
+        assert_eq!(folded(&drawn), "Hypha=QEST-1 \u{b7} paused; Machine=skiff");
     }
 
     #[test]

@@ -212,7 +212,7 @@
         "shape:group": "group",
         "shape:orchestration": "orchestration",
         "shape:outside": "outside",
-        "shape:quest": "quest",
+        "shape:quest": "hypha",
         "shape:repository": "repository",
         "shape:ties": "working together",
         "shape:tree": "tree",
@@ -235,7 +235,7 @@
     {
       "id": "agents:quests",
       "in": "agents",
-      "name": "Quests"
+      "name": "Hyphae"
     },
     {
       "id": "agents:groups",
@@ -438,8 +438,8 @@
     {
       "id": "agents:task",
       "in": "agents",
-      "name": "Quest",
-      "term": "Agents/quest"
+      "name": "Hypha",
+      "term": "Agents/hypha"
     },
     {
       "glyph": "done",
@@ -1088,7 +1088,7 @@
     {
       "id": "agents:quest-id",
       "in": "agents",
-      "name": "Quest Id"
+      "name": "Hypha Id"
     },
     {
       "id": "agents:starts-in",

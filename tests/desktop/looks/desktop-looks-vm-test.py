@@ -953,7 +953,7 @@ def figures_in_the_drawer(desktop: Desktop, title: str, shot: str) -> None:
     # with no sessions of its own, it stops at four, what its quest is about the prose under
     # them (a2101591). The rest is folded under z a.
     glance = ["Doing", "Last Turn", "Spent Today", "Context"]
-    folded = ["Model", "Session", "Context Rebuilt", "Quest", "Machine"]
+    folded = ["Model", "Session", "Context Rebuilt", "Hypha", "Machine"]
     desktop.launcher_until(
         lambda shown: (
             shown["drawer"]["shown"]
@@ -1148,9 +1148,9 @@ def a_quest_offers_to_orchestrate(desktop: Desktop, shot: str) -> None:
     desktop.down_to("Start New Work")
     desktop.step_in()
     desktop.launcher_until(
-        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Quest"]
+        lambda shown: shown["rows"] == ["From a Link", "With No Repository", "On a Hypha"]
     )
-    desktop.down_to("On a Quest")
+    desktop.down_to("On a Hypha")
     desktop.step_in()
     desktop.launcher_until(lambda shown: UNSTARTED in shown["rows"])
     desktop.down_to(UNSTARTED)
@@ -1675,7 +1675,7 @@ def test_the_budgets_stand_behind_one_row_at_each_scale(
                 "Ends Near",
                 "Read From",
                 "Rebuilding Context",
-                "Most by Quest",
+                "Most by Hypha",
                 "Most by Model",
             ], facts
             desktop.step_in()

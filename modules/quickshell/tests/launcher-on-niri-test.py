@@ -6405,10 +6405,10 @@ def quests_shown(shell: Shell) -> int:
     """
     shell.as_account(shell.ipc("toggle"))
     shell.launcher_ready()
-    shell.type_in("quests", selecting="Quests")
+    shell.type_in("quests", selecting="Hyphae")
     shell.step_in()
     shell.launcher_until(
-        lambda shown: shown["path"][-1:] == ["Quests"] and shown["rows"] == ["Kestrel 0"]
+        lambda shown: shown["path"][-1:] == ["Hyphae"] and shown["rows"] == ["Kestrel 0"]
     )
     return len(json.loads(shell.as_account(shell.ipc("updatesPresented"))))
 

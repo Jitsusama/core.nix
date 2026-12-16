@@ -194,7 +194,7 @@ QtObject {
         // row standing for it shows too, as a to-do's act for its quest: shown while the
         // quest's words say more than the act's name and side, and not where it has none.
         const questSaid = { key: "quest:QEST-E", name: "Quest E", reads: "What it is about." };
-        const questAct = { name: "Open Its Quest", side: "Quest E" };
+        const questAct = { name: "Open Its Hypha", side: "Quest E" };
         expect("a drawer made of a row is its name, whole words and picture",
             Showing.composed(questSaid),
             { title: "Quest E", body: "What it is about.", picture: "", across: 0, down: 0 });
@@ -207,8 +207,8 @@ QtObject {
         // still opens on its quest and machine under z a; a fold of no value doesn't.
         expect("a fold the row doesn't say opens it", [
             Showing.adds({ title: "drafts", facts: [],
-                nerd: [{ label: "Quest", value: "QEST-1" }] }, folder),
-            Showing.adds({ title: "drafts", facts: [], nerd: [{ label: "Quest", value: "" }] },
+                nerd: [{ label: "Hypha", value: "QEST-1" }] }, folder),
+            Showing.adds({ title: "drafts", facts: [], nerd: [{ label: "Hypha", value: "" }] },
                 folder)
         ], [true, false]);
         // A drawer borrowed by another row leaves out what that row says.
@@ -432,8 +432,8 @@ QtObject {
             ["    property var searchedThrough: null\n",
                 "        return searchedThrough?.searchState() ?? null;\n"].filter(line =>
                 !Beside.text(Qt.resolvedUrl("source-Provider.txt")).includes(line)), []);
-        const searching = ["Applications", "Capture", "Code", "Emoji", "Quests", "Tabs"];
-        expect("Programs, Taken, Code, Emoji, Quests and Tabs each name the rows they search by",
+        const searching = ["Applications", "Capture", "Code", "Emoji", "Hyphae", "Tabs"];
+        expect("Programs, Taken, Code, Emoji, Hyphae and Tabs each name the rows they search by",
             searching.filter(name => {
                 const source = Beside.text(Qt.resolvedUrl(`source-${name}.txt`));
                 return !source.includes("ready.search(")
@@ -469,7 +469,7 @@ QtObject {
             source("capture", { collection: { title: "Capture", searched: false },
                 gathers: () => [] }),
             source("screen-text", { findingFor: "Capture" }),
-            source("quests", { collection: { title: "Quests" } }, false),
+            source("quests", { collection: { title: "Hyphae" } }, false),
             source("people", {}),
             { settings: { name: "clocks" }, collection: { title: "Clocks" } },
             source("late", { collection: { title: "Late" } }, "yes")
