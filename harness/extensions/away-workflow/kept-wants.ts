@@ -355,7 +355,11 @@ function sameAsk(one: string, other: string): boolean {
 /** The log entry that says an ask was taken for the one its session took back. */
 export const ASKED_AGAIN_ENTRY = "away-ask-asked-again";
 
-/** What {@link ASKED_AGAIN_ENTRY} says: the ask, and the one it was taken for. */
+/**
+ * What {@link ASKED_AGAIN_ENTRY} says: the ask, and the one it was
+ * taken for, which its session took back unless its `by` says a word
+ * of its person's ended it.
+ */
 export interface AskedAgain {
 	/** The line asked now. */
 	readonly asked: string;
@@ -568,7 +572,8 @@ export function keptWants(wants: OwnWants, store: KeptStore): KeptWants {
 		},
 		settle(kind) {
 			session();
-			// Their word, or their look, ended it: asked again, it is new.
+			// Their look ended it, or a run that left nothing for them: asked
+			// again, it is new. Their word ends it by `endedByWord`.
 			const forgot = kind === "question" && forget();
 			if (end(kind) || forgot) save();
 		},
