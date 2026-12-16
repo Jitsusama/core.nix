@@ -59,7 +59,7 @@ use std::io::Write;
 use std::time::{Duration, Instant};
 
 use alacritty_terminal::term::TermMode;
-use crossterm::event::{Event, MouseEvent, MouseEventKind};
+use crossterm::event::{Event, KeyEventKind, MouseEvent, MouseEventKind};
 
 use super::{Told, Window};
 use crate::modes::Mode;
@@ -243,12 +243,15 @@ impl<Out: Write> Window<Out> {
             }
             _ => {}
         }
-        // Whether he looks at it: at once by what his hands did,
-        // which the pointer crossing the window isn't, and else
+        // Whether he looks at it: at once by what his hands did
+        // there, which the pointer crossing the window isn't, nor
+        // a key let go, which reaches a window that takes the
+        // focus as another shuts over a key he holds; and else
         // once the focus has stood, which the window is woken at.
         let crossing = MouseEventKind::Moved;
         match told {
             Told::Terminal(Event::Mouse(MouseEvent { kind, .. }), _) if *kind == crossing => {}
+            Told::Terminal(Event::Key(key), _) if key.kind == KeyEventKind::Release => {}
             Told::Terminal(Event::Key(_) | Event::Mouse(_) | Event::Paste(_), at) => {
                 self.focus.acted();
                 self.touched(*at);
