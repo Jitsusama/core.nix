@@ -4774,14 +4774,14 @@ mod tests {
     /// named by its parent alone kept a new child from it for a day.
     #[test]
     fn a_parents_children_are_asked_of_it_as_new_ones_join_and_not_as_they_leave() {
-        let two = "2 children of PARENT active with no cell: AAAAAA driving, BBBBBB";
+        let two = "2 children of PARENT growing with no cell: AAAAAA apical, BBBBBB";
         assert_eq!(
             names_of(UNTAKEN, two),
             ["AAAAAA of PARENT", "BBBBBB of PARENT"],
             "a parent's children weren't each named under their parent"
         );
-        let alone = "AAAAAA driving, no cell the node knows";
-        let odd = "1 child of some parent active with no cell: AAAAAA";
+        let alone = "AAAAAA apical, no cell the node knows";
+        let odd = "1 child of some parent growing with no cell: AAAAAA";
         for (key, line) in [
             (UNTAKEN, alone),
             ("quests-cells-ended", two),
@@ -4804,7 +4804,7 @@ mod tests {
         let asked = |ledger: &mut Vec<Entry>, lines: &[&str], at: i64| {
             file(ledger, &[untaken(lines)], "2026-12-05", at)
         };
-        let other = "1 child of OTHERP active with no cell: XXXXXX";
+        let other = "1 child of OTHERP growing with no cell: XXXXXX";
         let mut ledger = Vec::new();
         let told = asked(&mut ledger, &[two, other], 1000);
         assert_eq!(told.len(), 1, "the owner wasn't asked once of both lines");
@@ -4812,8 +4812,8 @@ mod tests {
             told[0].0 == "OWNER" && told[0].1.contains("these of its hyphae are yours"),
             "the owner wasn't asked, or its hyphae were called cells: {told:?}"
         );
-        let fewer = "1 child of PARENT active with no cell: BBBBBB";
-        let joined = "2 children of OTHERP active with no cell: XXXXXX, YYYYYY";
+        let fewer = "1 child of PARENT growing with no cell: BBBBBB";
+        let joined = "2 children of OTHERP growing with no cell: XXXXXX, YYYYYY";
         assert!(
             asked(&mut ledger, &[fewer, joined], 4600).is_empty(),
             "the owner was asked again while its ask stood open"
@@ -4830,7 +4830,7 @@ mod tests {
             asked(&mut ledger, &[fewer, other], 11_800).is_empty(),
             "the owner was asked again within the day of children it had heard of"
         );
-        let more = "2 children of PARENT active with no cell: BBBBBB, CCCCCC";
+        let more = "2 children of PARENT growing with no cell: BBBBBB, CCCCCC";
         assert_eq!(
             asked(&mut ledger, &[more, other], 15_400).len(),
             1,
@@ -4879,11 +4879,11 @@ mod tests {
         );
         let ended = of(
             "quests-cells-ended",
-            &["IIIIII driving, every cell ended · IIIII2"],
+            &["IIIIII apical, every cell ended · IIIII2"],
         );
         let parked = of(
             "quests-parked-past-start",
-            &["HHHHHH driving, parked past its start · HHHHHH"],
+            &["HHHHHH apical, parked past its start · HHHHHH"],
         );
         let all = [idle, ended, parked];
         let mut ledger = Vec::new();

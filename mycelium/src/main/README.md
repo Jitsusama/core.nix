@@ -73,8 +73,9 @@ its path, since the crate's own modules sit beside `../main.rs`.
 - `tabled.rs`: what `mycelium sessions`, `mycelium messages` and
   `mycelium health` draw for a person at a terminal, a table, a list
   and a table, in place of the line of JSON a pipe still gets, and the
-  writing of that line; and the table any other list draws for a
-  person.
+  writing of that line; the table any other list draws for a
+  person; and the person a list of several parts is set for, read
+  once, who draws each table and says each line beside them.
 - `taken.rs`: what a worker socket takes of each of the command's
   acts, and the words that refuse one it doesn't where the node on
   the machine runs as another account.

@@ -595,7 +595,7 @@ const SEPARATED = new RegExp(String.raw`(\n|;|&&|\|\|?|${BACKGROUND})`);
  * A git command that only reads the history, past options such as
  * `-C <dir>` and `--no-pager`: `git grep -n 'changed-checks' origin/main`
  * waited 51 s for a turn as an evaluation of every check. Each option
- * reads one way only, as in world-walk.ts's `GIT_WALK`: `-c` and `-C`
+ * reads one way only, as in walk-steps.ts's `GIT_WALK`: `-c` and `-C`
  * take the word after them and no other option is read as either, so a
  * long run of options before a subcommand that isn't a read fails at
  * once rather than trying every way to split them.
