@@ -977,6 +977,13 @@ while it waits its turn leaves without running.
   moved before then, and a started session that makes no quest
   of its own leave no `split-told`; and a lead's word is told
   from no record, so a start a lead asked for counts.
+
+  Only the first: a `split-said` entry of the session's log keeps
+  that it was said, written once the quest is, so a quest made
+  once that one was let go counts the start no second time and a
+  create that was refused leaves the next quest the first. On a machine with both a seed
+  and a worker socket the node's word is written as the quest is
+  made, and the seed's cell is kept only where the node named none.
 - The hypha a sprout's start made from its seed is retired when
   its session quits with nothing written under it
   (`sessions/seeded-hypha-end.ts`): no tree, no other session, no
@@ -1060,8 +1067,7 @@ while it waits its turn leaves without running.
   another, is left running. Concluding or retiring a quest wakes each
   session parked with it loaded, which then ends itself the same way,
   and a session whose quest has ended may not park again first.
-  `mesh_end` on a parked session wakes it rather than signalling
-  nothing. Before it ends, the session is asked once to write its
+  Before it ends, the session is asked once to write its
   necromass line, `necromass: {"learnt": [...], "undone": [...]}`
   alone on a line of its reply, for the next cell on its quest,
   unless its log already ends on one. The ask starts a turn, and
