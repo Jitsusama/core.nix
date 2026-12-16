@@ -26,7 +26,7 @@
  * (tools/say.ts): what they asked for is the session's to read, as
  * it reads everything else they say, and no line of theirs is read
  * here for a phrase. Where nobody is, the session is held to the list
- * and told to say so to its orchestrator; it is never told to have
+ * and told to say so to the cell that asked for its work; it is never told to have
  * the person type. What goes is written down for them
  * (lib/core/review/posting/posted.ts).
  */
@@ -128,7 +128,7 @@ export interface Asking {
  * for good.
  */
 const NOBODY_BEHIND =
-	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell your orchestrator, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
+	"Nobody is behind this session, by what its log holds and what its node says of its start, so it posts only where the list allows. Ask the person for no word: tell the cell that asked for this work, or the session that started this one, what you would post and where, so a session they are behind posts it, and carry on with what doesn't wait on it. Where the person reads this session themselves, say it in your reply: it posts once they have said anything here.";
 
 /** How each act is said to the person where it waits on their word. */
 const HELD: Record<Act, string> = {
