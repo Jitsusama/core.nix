@@ -713,7 +713,7 @@ function logsOf(
 	const unseen: Unseen[] = [];
 	const own = fileAt(beside);
 	const named = `_${id}${SESSION_LOG}`;
-	/** What a log's name ends with in `folder`: any log's, beside the placed one. */
+	/** How a log's name ends in `folder`: any log's, beside the placed one. */
 	const endingIn = (folder: string) =>
 		fileAt(folder) === own ? SESSION_LOG : named;
 	const take = (path: string, name: string) => {
