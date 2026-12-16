@@ -196,8 +196,14 @@ fn said(look: &Look, on: On, room: usize) -> Vec<Row> {
     let rest = stood.map(|line| Row::Said(Tone::Text, inset, line));
     side.rows.extend(rest);
     side.part();
+    // An empty line is the break its writer left between two
+    // parts, as a panel's body has them.
     for told in &look.offers.told {
-        side.say(Tone::Text, 0, told);
+        if told.is_empty() {
+            side.part();
+        } else {
+            side.say(Tone::Text, 0, told);
+        }
     }
     side.part();
     if let Some(does) = returns(look, on) {
