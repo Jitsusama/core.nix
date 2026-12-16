@@ -1464,10 +1464,8 @@ def options_said(shown: Json) -> None:
     question, never under three; and where they're cut, whole at the question's side.
     """
     head, laid = shown["letter"], shown["letterLaid"]
-    assert (
-        "cover. I stopped at the first of them, so the other 140 wait. Options: file it"
-        in (head["led"])
-    ), head
+    assert "so the other 140 wait.\nOptions: file it under the first trip" in head["led"], head
+    assert "nobody ate on it.\nI'd choose: split it by the days" in head["led"], head
     assert head["lines"] == laid["lines"], (head, laid)
     assert head["lines"] >= min(LEAST, head["whole"]), head
     assert head["cut"] == (head["lines"] < head["whole"]), head
@@ -1483,8 +1481,9 @@ def test_super_n_keeps_a_letters_words_and_answers_on_the_glass(desktop: Desktop
     An ask of three answers, then of four, each led to by more than three lines: all of what
     led to it, its question, every answer and its other rows are on the glass at once, the
     card taller for the fourth answer and still as the cursor goes down it. Then an ask that
-    serves no answers and lists its options in a line of 600 letters: they're said under
-    what led to it, as far as the card holds them.
+    serves no answers and lists its options in a line of 600 letters: they and the one it
+    would choose are said under what led to it, each begun on its own line, as far as the
+    card holds them.
     """
     desktop.pi_session()
     desktop.as_account(f"mkdir -p {INBOX} && find {INBOX} -name '*.json' -delete")

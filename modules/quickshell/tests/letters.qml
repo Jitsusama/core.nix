@@ -275,15 +275,25 @@ QtObject {
         const labels = { options: "Options: {part}.", chooses: "I'd choose: {part}." };
         const apart = { options: "the first trip; both trips", recommended: "the first trip" };
         check(failures, "an ask that serves no answers says the options its session listed "
-            + "and the one it would choose under what led to it, each a paragraph ended as "
-            + "a sentence, one that ends its own keeping its end",
-            [Letters.ledWith("Eleven name two trips.", apart, labels),
-                Letters.ledWith("", { options: " keep it; drop it? " }, labels),
-                Letters.ledWith("Eleven name two trips.", null, labels),
-                Letters.ledWith("Eleven name two trips.", {}, labels)],
-            ["Eleven name two trips.\n\nOptions: the first trip; both trips.\n\n"
-                + "I'd choose: the first trip.", "Options: keep it; drop it?",
-                "Eleven name two trips.", "Eleven name two trips."]);
+            + "and the one it would choose, each under its label and ended as a sentence, "
+            + "one that ends its own keeping its end",
+            [Letters.labelled(apart, labels),
+                Letters.labelled({ options: " keep it; drop it? " }, labels),
+                Letters.labelled(null, labels), Letters.labelled({}, labels)],
+            [["Options: the first trip; both trips.", "I'd choose: the first trip."],
+                ["Options: keep it; drop it?"], [], []]);
+        const asks = { led: "Eleven name\n\ntwo trips. ",
+            labelled: Letters.labelled(apart, labels) };
+        check(failures, "its head says each on a line of its own under what led to it, "
+            + "whose own lines are the head's to break; whole, they're its paragraphs",
+            [Letters.headSaid(asks, {}, "").led, Letters.ledWhole(asks),
+                Letters.headSaid({ labelled: asks.labelled }, {}, "").led,
+                Letters.ledWhole({ led: " Eleven. " })],
+            ["Eleven name two trips.\nOptions: the first trip; both trips.\n"
+                + "I'd choose: the first trip.",
+                "Eleven name\n\ntwo trips.\n\nOptions: the first trip; both trips.\n\n"
+                + "I'd choose: the first trip.",
+                "Options: the first trip; both trips.\nI'd choose: the first trip.", "Eleven."]);
     }
 
     // How a letter's card is laid (Letters.laid), in the sizes Joel's card has: a row's

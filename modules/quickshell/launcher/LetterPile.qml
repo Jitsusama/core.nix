@@ -157,7 +157,7 @@ QtObject {
     // whole question does past its own line (Letters.ledBy), holding up
     // its session. The options its parts list, and the one it would
     // choose, are said under what led to it only where it serves no
-    // answers, which are its rows (Letters.ledWith). A piece says
+    // answers, which are its rows (Letters.labelled). A piece says
     // what its letter holds past its notice (Piece.qml's letter): what
     // he's to do and what happens otherwise, or when it began and who is
     // in it, and nothing where it has neither.
@@ -169,7 +169,8 @@ QtObject {
             const led = parts.ledTo || Letters.ledBy(asked.line, TalkAnswers.whole(asked.want));
             return { triggered: asked.title, is: asked.line,
                 holds: String(parts.holdsUp || asked.title),
-                led: Letters.ledWith(led, served ? null : parts, tells), since: thing.since };
+                led, labelled: Letters.labelled(served ? null : parts, tells),
+                since: thing.since };
         }
         if (thing.from === "todo") {
             const each = thing.item.toDo;
@@ -281,7 +282,7 @@ QtObject {
             unnumbered: true,
             thing: true,
             drawer: () => pile.cut
-                ? { title: says.is, body: String(says.led ?? "").trim(), prose: true } : null,
+                ? { title: says.is, body: Letters.ledWhole(says), prose: true } : null,
             name: says.is,
             glyph: stood.glyph,
             hue: stood.hue,

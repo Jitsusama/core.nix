@@ -258,12 +258,17 @@ function standsSaid(letter, said) {
 // while he moves over its answers (Joel, 2026-12-14: "it is also super
 // important if I am given a choice dialog that I have the context needed
 // to handle it in that dialog"): what `led` to it, its lines the head's
-// to break; where its source left that out, that it did (`left`); how it
-// `stands`; and `when`, the time it has waited since with how long ago,
-// which what began says it began. `since` is that time said as the
-// launcher says one (sinceSaid), "" with none.
+// to break, and under it what its session `labelled` apart, each begun
+// on a line of its own so the one it would choose is found at a line's
+// start and not inside fourteen lines run together; where its source
+// left that out, that it did (`left`); how it `stands`; and `when`, the
+// time it has waited since with how long ago, which what began says it
+// began. `since` is that time said as the launcher says one (sinceSaid),
+// "" with none.
 function headSaid(letter, said, since) {
-    const led = String(letter.led ?? "").replace(BLANKS, " ").trim();
+    const led = [letter.led].concat(letter.labelled ?? [])
+        .map(part => String(part ?? "").replace(BLANKS, " ").trim())
+        .filter(part => part !== "").join("\n");
     const began = letter.began === true && since !== "";
     return {
         led,
@@ -284,19 +289,26 @@ function headSays(head) {
 // own sentence makes of the words that end it for one that doesn't.
 const ENDED_TWICE = /([.!?\u2026])\.$/;
 
-// What led to an ask with, under it, the options its session listed and
-// the one it would choose, each a paragraph under the label its session
-// wrote it by (`tells`), a sentence each so the head reads them on in
-// one run. They're `apart` only for an ask that serves no answers to
-// choose among: one that does says them as its rows, where each is his
-// to press.
-function ledWith(led, apart, tells) {
-    const labelled = (words, part) => {
+// The options an ask's session listed and the one it would choose, each
+// under the label its session wrote it by (`tells`) and ended as a
+// sentence, for the letter to say under what led to it. They're `apart`
+// only for an ask that serves no answers to choose among: one that does
+// says them as its rows, where each is his to press.
+function labelled(apart, tells) {
+    const under = (words, part) => {
         const told = String(part ?? "").trim();
         return told === "" ? "" : filled(words, { part: told }).replace(ENDED_TWICE, "$1");
     };
-    return [String(led ?? "").trim(), labelled(tells.options, apart?.options),
-        labelled(tells.chooses, apart?.recommended)].filter(part => part !== "").join("\n\n");
+    return [under(tells.options, apart?.options), under(tells.chooses, apart?.recommended)]
+        .filter(part => part !== "");
+}
+
+// What led to a letter whole, with what its session labelled apart under
+// it, in paragraphs, as the drawer of the row saying what it is says
+// them where the head had to cut them.
+function ledWhole(letter) {
+    return [String(letter.led ?? "").trim()].concat(letter.labelled ?? [])
+        .filter(part => part !== "").join("\n\n");
 }
 
 // How a letter's card is laid: how `tall` its room stands under the

@@ -3039,7 +3039,9 @@ launcher's own.
   more, as the card cuts what led to it, and is in its drawer once he's
   on it, whole and nothing else, while what led to them stays above. Where
   a session serves no answers but lists its options, those and the one
-  it would choose are said under what led to it, as it labelled them.
+  it would choose are said under what led to it, as it labelled them,
+  each begun on a line of its own, so the one it would choose is found
+  at a line's start.
   The one row that is the way in isn't listed, being the first row's own
   Return, nor is the door to its cell's page, which is one more way in.
   While one stands after it the foot names the key that opens it,

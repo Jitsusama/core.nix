@@ -7654,10 +7654,11 @@ ShellRoot {
         const served = place.letter().led;
         agents.wants = { WANTG: { parts: listed } };
         same("an ask serving no answers says its options and the one it would choose under "
-            + "what led to it; one serving them says them as its rows alone",
+            + "what led to it, each on a line of its own; one serving them says them as its "
+            + "rows alone",
             [served, place.letter().led],
-            ["Eleven name two trips.", "Eleven name two trips. Options: the first trip; both "
-                + "trips. I'd choose: the first trip."]);
+            ["Eleven name two trips.", "Eleven name two trips.\nOptions: the first trip; both "
+                + "trips.\nI'd choose: the first trip."]);
         agents.wants = whole;
         second[0].returns.run();
         same("Return on what it is answers nothing, though an answer is recommended",
