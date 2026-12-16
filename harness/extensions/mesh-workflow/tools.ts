@@ -111,7 +111,12 @@ import {
 } from "./tools/sense.ts";
 import { SENSE_SAYS } from "./tools/sense-words.ts";
 import { raisedShared } from "./tools/shared-look.ts";
-import { type SproutParams, seatOf, sproutFrom } from "./tools/sprout.ts";
+import {
+	SPROUT_TOOL,
+	type SproutParams,
+	seatOf,
+	sproutFrom,
+} from "./tools/sprout.ts";
 import { stop } from "./tools/stop.ts";
 import { sayToDos, waitOnPerson } from "./wait.ts";
 
@@ -627,36 +632,7 @@ export function registerTools(
 	});
 
 	pi.registerTool({
-		name: "mesh_sprout",
-		// New: loaded on demand until sessions are seen to call it.
-		exposure: "deferred",
-		label: "Mesh",
-		description:
-			"Start new work as a cell of its own, in one step: words or a link (a PR, an issue, a Slack thread) go to the node, which starts a new pi session in the work's repository, on the machine named or, naming none, on a cloud machine the node chooses (this machine or another where none takes it, which the answer says). That session makes its own top-level quest, which records that it split from this cell; or it joins a live quest already holding the work beside whoever works there, which doesn't. It takes no quest to work on: for a session on a quest that already exists, use quest spawn with that quest's id and a machine or needs, which shares the quest with that machine before the session starts. From a cloud room, where quest spawn starts nothing, sprout all the same and name the quest in the words. Where this session holds a line of the person's own, or they asked its start themselves, the start says they are behind it, so the session it starts may post in their name as this one may; that goes one start and no further, so a session started on such a word says nothing with a start of its own, and the one it starts posts by their list alone. The answer says so where this machine's mycelium or its node is from before the word. A strict session's start says nothing of who is behind it, whoever is; the answer to a start that began, or may have, says that too. Use it when the person says to start, branch out or hand off a piece of work rather than do it here. Nothing opens on their screen: the answer says how to reach it.",
-		parameters: Type.Object({
-			words: Type.String({
-				description:
-					"The work: a link alone, or the person's words for it, which the new session reads first",
-			}),
-			folder: Type.Optional(
-				Type.String({
-					description:
-						"The folder it works in: a repository's, or one within it such as a World zone's, which it starts in as named; left out, the link's repository under ~/src, else this session's folder when it is a repository. Never home. From a cloud room's session naming a room beside it, the zone alone, as a path within that room's checkout, never an absolute folder",
-				}),
-			),
-			machine: Type.Optional(
-				Type.String({
-					description:
-						"The machine it starts on, by its mycelium node's name; left out, a cloud machine the node chooses, so name this one to keep the work here",
-				}),
-			),
-			name: Type.Optional(
-				Type.String({
-					description:
-						"Only when asking again: the name an earlier answer said to ask again under, with the same words, folder and machine, which joins the start if it began and begins no second. Left out on a first ask",
-				}),
-			),
-		}),
+		...SPROUT_TOOL,
 		execute: async (_id, params: SproutParams, signal, _onUpdate, ctx) => {
 			// Refreshed first, as every mesh tool is, so --from names this
 			// session as it stands now.

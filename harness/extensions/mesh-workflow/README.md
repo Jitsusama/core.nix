@@ -196,7 +196,10 @@ Pieces, so a change to one piece touches that piece's note.
   it once the turn that asked ends (`selfEndTarget`). Loaded on
   demand.
 - `mesh_sprout`: start new work as a cell of its own, in one
-  step, from words or a link (`lib/mesh/sprout.ts`). It runs
+  step, from words or a link (`lib/mesh/sprout.ts`). A session is
+  shown it from its first turn and told, in its words and among
+  its rules, to start a cell by its own judgement for a piece of
+  work with an outcome of its own, asking nobody. It runs
   `mycelium sprout` from the session's folder, as the launcher's
   Start New Work and a terminal do, rather than asking the node's
   socket itself: the program judges the folder on this disk first,
