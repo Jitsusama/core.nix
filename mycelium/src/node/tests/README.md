@@ -2056,7 +2056,10 @@ areas sharing one would hide one from a reader:
   cells, the networks, the networks of ties and the carries), the
   cells' forages, the book's word of who started a hold, whether
   this machine holds work and where each session runs are each read
-  of the sessions the node holds, with no session copied.
+  of the sessions the node holds, with no session copied. The
+  carries' records lay down where a session runs only for the
+  sessions and the quests their carries name, and for none where
+  no carry is shown.
 - `forages_made.rs`: the cells a node makes for its forages, asked
   for again and again. They are the very cells made before while
   nothing they are made of moved. Each thing they are made of,

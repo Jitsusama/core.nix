@@ -42,6 +42,25 @@ impl<S: Store> Shared<S> {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// How many sightings this thread laid down for judging carries:
+    /// a session where it runs, one where it ended, one of a quest.
+    /// For the tests that hold the carries' records to the sessions
+    /// and the quests their carries name.
+    pub(super) static LAID: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// How many sightings `sightings` holds, each machine a session ended
+/// on and each session of a quest counted.
+#[cfg(test)]
+fn laid(sightings: &kept::Sightings) -> usize {
+    let ended = sightings.ended_on.values();
+    let ended: usize = ended.map(std::collections::BTreeSet::len).sum();
+    let quests: usize = sightings.quest_on.values().map(Vec::len).sum();
+    sightings.runs_on.len() + ended + quests
+}
+
 /// Where `sessions`, and the sessions other machines ran that were let go
 /// here as `gone`, are seen, for judging carries: each running or parked,
 /// by its pi session's id where its presence names one, on its machine;
@@ -95,6 +114,8 @@ pub(super) fn sightings_of(
         }
         sightings.runs_on.insert(id, session.machine.clone());
     }
+    #[cfg(test)]
+    LAID.set(LAID.get() + laid(&sightings));
     let running = &sightings.runs_on;
     sightings.ended_on.retain(|id, _| !running.contains_key(id));
     sightings
