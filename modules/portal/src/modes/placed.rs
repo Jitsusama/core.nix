@@ -266,22 +266,22 @@ mod tests {
     fn a_place_found_is_written_where_the_word_stood_and_the_work_stays() {
         let mut modes = typing("Sprout //re mend it", 8);
         tab(&mut modes);
-        let places = ["//system/reef", "~/src/reef", "/srv/reef"];
+        let places = ["//strait/reef", "~/src/reef", "/srv/reef"];
         modes.places_found("//re", false, found(&places));
         // A zone and a folder of his home are written as the line
         // reads one said first; any other place after `++in=`,
         // which is what has the line take it for one.
-        assert_eq!(line(&modes), "Sprout //system/reef mend it");
+        assert_eq!(line(&modes), "Sprout //strait/reef mend it");
         assert_eq!(noted(&modes), ["1 of 3"]);
         // The menu lists each as it would be written, over where
         // his word begins.
-        let written = ["//system/reef", "~/src/reef", "++in=/srv/reef"];
+        let written = ["//strait/reef", "~/src/reef", "++in=/srv/reef"];
         let over = (written.map(str::to_owned).to_vec(), 7, "//re".to_owned());
         assert_eq!(listed(&modes), over);
         let steps = [
             (key(KeyCode::Tab, NONE), "~/src/reef", "2 of 3"),
             (key(KeyCode::Char('n'), CONTROL), "++in=/srv/reef", "3 of 3"),
-            (key(KeyCode::Tab, NONE), "//system/reef", "1 of 3"),
+            (key(KeyCode::Tab, NONE), "//strait/reef", "1 of 3"),
             (key(KeyCode::BackTab, NONE), "++in=/srv/reef", "3 of 3"),
             (key(KeyCode::Char('p'), CONTROL), "~/src/reef", "2 of 3"),
         ];
@@ -308,14 +308,14 @@ mod tests {
         // the `++in=` that has the line take it for one; and so
         // does any place where he typed `++in=` himself.
         let writes = [
-            ("//system/reef", true, "//system/reef"),
+            ("//strait/reef", true, "//strait/reef"),
             ("~/src/reef", true, "~/src/reef"),
             ("~", true, "++in=~"),
             ("~/", true, "++in=~/"),
             ("~tern/src", true, "++in=~tern/src"),
             ("/srv/reef", true, "++in=/srv/reef"),
             ("~/src/reef", false, "++in=~/src/reef"),
-            ("//system/reef", false, "++in=//system/reef"),
+            ("//strait/reef", false, "++in=//strait/reef"),
         ];
         for (place, bare, line) in writes {
             let wrote = super::written(place.to_owned(), bare);
@@ -327,20 +327,20 @@ mod tests {
     fn a_word_he_opened_with_in_keeps_it_and_the_last_is_first_where_he_went_back() {
         let mut modes = typing("Sprout ++in=re", 0);
         pressed(&mut modes, &[key(KeyCode::BackTab, NONE)]);
-        modes.places_found("re", true, found(&["//system/reef", "~/src/reef"]));
+        modes.places_found("re", true, found(&["//strait/reef", "~/src/reef"]));
         assert_eq!(line(&modes), "Sprout ++in=~/src/reef");
         assert_eq!(noted(&modes), ["2 of 2"]);
         // Every one written has the `++in=` he typed, so the menu
         // lists the places alone, over where his own begins.
-        let places = ["//system/reef", "~/src/reef"];
+        let places = ["//strait/reef", "~/src/reef"];
         let over = (places.map(str::to_owned).to_vec(), 12, "re".to_owned());
         assert_eq!(listed(&modes), over);
         tab(&mut modes);
-        assert_eq!(line(&modes), "Sprout ++in=//system/reef");
+        assert_eq!(line(&modes), "Sprout ++in=//strait/reef");
         // A key typed takes the one written as typed, and Tab after
         // a `/` asks for what's below it.
         pressed(&mut modes, &typed("/"));
-        let typed = "//system/reef/".to_owned();
+        let typed = "//strait/reef/".to_owned();
         assert_eq!(tab(&mut modes), [Does::Places { typed, back: false }]);
     }
 
@@ -360,9 +360,9 @@ mod tests {
         assert_eq!(modes.suggested(), None, "listed before any were said");
         // Each is listed as Tab would write it, and one whose name
         // holds a space, which Tab wouldn't write, isn't.
-        let places = ["//system/reef", "~/src/reef", "~/src/reef two"];
+        let places = ["//strait/reef", "~/src/reef", "~/src/reef two"];
         modes.places_fit("//re", found(&places));
-        let both = ["//system/reef", "~/src/reef"];
+        let both = ["//strait/reef", "~/src/reef"];
         assert_eq!(listed(&modes), over(&both, 7, "//re"));
         assert_eq!(line(&modes), "Sprout //re", "listing them wrote one");
         assert_eq!(noted(&modes), [""; 0]);
@@ -391,14 +391,14 @@ mod tests {
             typed: "re".to_owned(),
         }];
         assert_eq!(pressed(&mut modes, &[letter('e')]), asked);
-        let places = ["//system/reef", "~/src/reef"];
+        let places = ["//strait/reef", "~/src/reef"];
         modes.places_fit("re", found(&places));
         assert_eq!(listed(&modes), over(&places, 13, "re"));
         // Tab asks for them again and writes the first; once the
         // work's words follow, nothing is asked for or listed.
         tab(&mut modes);
         modes.places_found("re", false, found(&places));
-        assert_eq!(line(&modes), "Sprout! ++in=//system/reef");
+        assert_eq!(line(&modes), "Sprout! ++in=//strait/reef");
         assert_eq!(pressed(&mut modes, &typed(" mend")), []);
         assert_eq!(modes.suggested(), None, "listed over the work's words");
         // Nothing typed of a place asks for none and lists none,
@@ -430,14 +430,14 @@ mod tests {
         // Tab and then Shift+Tab before any places come ask twice.
         // The first answer writes one, here the word as he typed
         // it; the second finds it written and moves nothing.
-        let mut modes = typing("Sprout //system/reef", 0);
+        let mut modes = typing("Sprout //strait/reef", 0);
         tab(&mut modes);
         pressed(&mut modes, &[key(KeyCode::BackTab, NONE)]);
-        let places = ["//system/reef", "//system/reef-build"];
-        modes.places_found("//system/reef", false, found(&places));
+        let places = ["//strait/reef", "//strait/reef-build"];
+        modes.places_found("//strait/reef", false, found(&places));
         assert_eq!(noted(&modes), ["1 of 2"]);
-        modes.places_found("//system/reef", true, found(&places));
-        assert_eq!(line(&modes), "Sprout //system/reef");
+        modes.places_found("//strait/reef", true, found(&places));
+        assert_eq!(line(&modes), "Sprout //strait/reef");
         assert_eq!(noted(&modes), ["1 of 2"]);
     }
 
@@ -448,7 +448,7 @@ mod tests {
         // Places for a word that reads otherwise now are of
         // something he no longer asks.
         pressed(&mut modes, &typed("e"));
-        modes.places_found("//re", false, found(&["//system/reef"]));
+        modes.places_found("//re", false, found(&["//strait/reef"]));
         assert_eq!(line(&modes), "Sprout //ree");
         assert_eq!(noted(&modes), [""; 0]);
         // None that fit, and none that could be read, say so.

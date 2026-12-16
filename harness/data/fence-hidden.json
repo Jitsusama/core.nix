@@ -33,6 +33,7 @@
 		".local/state/gnome-keyring/login.cred",
 		".local/state/eero/session.cred",
 		".local/state/pi/agentic-harness.pi/host-service/heap-snapshots/.raw/",
+		".local/state/pi/agentic-harness.pi/web-sealed/",
 		"agents/credentials/",
 		".zsh_history",
 		".zsh_sessions/",

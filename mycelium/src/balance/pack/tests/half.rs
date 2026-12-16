@@ -64,7 +64,7 @@ fn runs_that_asked_much_and_use_little_fill_their_machine_by_what_they_use() {
     assert_eq!(
         (at_work["cores_taken"].clone(), at_work["verdict"].clone()),
         (json!(21.0), json!("one_fewer")),
-        "runs that said every core of skiff and use twenty of them take twenty"
+        "runs that said every core of skiff and use twenty take twenty, beside tern's one"
     );
     let asleep = pack(&asked_all(0));
     assert_eq!(

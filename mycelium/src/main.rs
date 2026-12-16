@@ -309,6 +309,10 @@ enum Action {
         /// itself for `--why`.
         #[arg(long, requires = "why")]
         itself: bool,
+        /// Carries its sessions though nothing shows them to be the
+        /// realm's work, which only the person's own login may say.
+        #[arg(long, conflicts_with = "why")]
+        though_unshown: bool,
     },
     /// Prints every session the node knows of.
     ///
@@ -4108,6 +4112,7 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             to,
             why,
             itself,
+            though_unshown,
         } => {
             // A session on a worker machine has no node socket and may open
             // none of its node's state, so the carry it asks of
@@ -4131,20 +4136,8 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
             let carrying = (quest.as_str(), membership.machine.as_str(), to.as_str());
             let session = std::env::var("PI_SESSION_ID").ok();
-            let asked = match (why.as_deref(), itself) {
-                (None, _) => carry::Asked::Person,
-                (Some(why), false) => carry::Asked::Ordered(why),
-                (Some(why), true) => carry::Asked::Itself {
-                    session: session.as_deref().ok_or_else(|| {
-                        io::Error::new(
-                            io::ErrorKind::InvalidInput,
-                            "a session carries itself from its own pi, which names it in \
-                             PI_SESSION_ID",
-                        )
-                    })?,
-                    why,
-                },
-            };
+            let said = (why.as_deref(), itself, though_unshown);
+            let asked = carry::Asked::said(said, session.as_deref())?;
             carry(&socket, (shares, &timings), carrying, asked)
         }
         Action::Sessions(Lines) => tabled::read(reads, &Request::Sessions),
@@ -8305,7 +8298,7 @@ fn sprout(
     use std::io::IsTerminal as _;
     // A quest named is held to a quest's id here, and the taints it
     // tolerates to what a sprout may name, before either socket is asked.
-    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0) {
+    if let Some(refused) = sprouting::asked_wrongly(&asked, by.0, below.is_some()) {
         return quest_refused(&asked.output, refused);
     }
     // A worker's session can't open the node's own socket, so it asks the
@@ -8321,28 +8314,14 @@ fn sprout(
     let cwd = std::env::current_dir()?;
     let folder = match asked
         .folder
+        .clone()
         .map(|named| folder_named(tilde_as_home(named), &cwd))
         .transpose()?
     {
         Some(Err(twice)) => return refusing(&asked.output, twice),
         named => named.and_then(Result::ok),
     };
-    let mut sprouting = Sprout {
-        words: asked.words,
-        folder,
-        from: asked.from,
-        on: asked.on,
-        needs: asked.needs,
-        tolerates: asked.tolerates.clone(),
-        cwd: Some(cwd.clone()),
-        model: asked.model,
-        typed: sprouting::typed_as_fits(asked.typed.as_deref()),
-        behind: asked.behind,
-        quest: asked.quest,
-        unattended: asked.unattended.into(),
-        once: None,
-        surface: None,
-    };
+    let mut sprouting = asked.asks(folder, &cwd);
     // Judged first here, where this process stands and sees the disk as
     // the node will judge it, so a sprout it would refuse is refused at
     // once, with no node needed; the node judges it again for itself.

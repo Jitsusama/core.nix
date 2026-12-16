@@ -105,15 +105,14 @@ impl MadeFrom {
     fn says_own_anew(&self, other: &Self) -> Option<Vec<usize>> {
         let teams =
             || Arc::ptr_eq(&self.teams, &other.teams) || same_but_heard(&self.teams, &other.teams);
-        if self.standing != other.standing
-            || self.sessions.len() != other.sessions.len()
-            || !teams()
-        {
+        // One entry a session, so one come or gone stands otherwise.
+        if self.standing != other.standing || !teams() {
             return None;
         }
         let mut anew = Vec::new();
         for (at, (one, now)) in self.sessions.iter().zip(&other.sessions).enumerate() {
-            if network::reads_the_same(one, now) {
+            // The very session held says the same, with none of it read.
+            if Arc::ptr_eq(one, now) || network::reads_the_same(one, now) {
                 continue;
             }
             if !network::reads_the_same_but_own(one, now) {
@@ -123,7 +122,7 @@ impl MadeFrom {
         }
         let alone = |at: &usize| {
             let address = &other.sessions[*at].address;
-            let goes_by = |session: &&crate::record::Session| session.address == *address;
+            let goes_by = |session: &&Arc<crate::record::Session>| session.address == *address;
             other.sessions.iter().filter(goes_by).count() == 1
         };
         anew.iter().all(alone).then_some(anew)
