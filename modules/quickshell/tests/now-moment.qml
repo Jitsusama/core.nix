@@ -7534,9 +7534,9 @@ ShellRoot {
             [place.name, place.standing(), theLauncher.said],
             ["Session I", "5 of 5", [["nothing waits after this", ""]]]);
         // A thing come while the last is open is the one after it. One that opens where
-        // it came from, as a look its session waits on him for does, opens in For You on
-        // its row, and Super+N goes on from there to a letter come after it, so it never
-        // ends the walk.
+        // it came from, as a look its session waits on him for does, opens on its row
+        // where For You holds it, inside Needs You, and Super+N goes on from there to a
+        // letter come after it, so it never ends the walk.
         now.lookTexts = { "n.json": JSON.stringify({ v: 1, id: "n", kind: "page",
             at: root.lookedAt, target: "https://example.com", title: "Read N",
             why: "Because.", state: "waiting", session: "s-WANTI",
@@ -7544,16 +7544,21 @@ ShellRoot {
         const came = [place.standing(), pile.things().filter(thing => thing.from === "look")
             .map(thing => thing.kind)];
         pile.next();
-        theLauncher.held = [{ row: now.waiting }];
-        const inForYou = [theLauncher.ledOn.slice(-1), pile.goesOn()];
+        const needs = now.waitingRows()[0];
+        theLauncher.held = [{ row: now.waiting }, { row: needs }];
+        const inForYou = [theLauncher.ledOn.slice(-1),
+            (now.leadsTo("needsYou") ?? []).map(row => row.key),
+            needs.verbs().filter(row => theLauncher.landsOn(row)).map(row => row.name),
+            pile.goesOn()];
         Sessions.wanting = Sessions.wanting.concat([wants("WANTJ", "Session J",
             "2026-11-12T05:00:00Z", "Then?")]);
         pile.next();
         theLauncher.held = [{ row: place }];
         same("one come while the last is open is the next; a thing that's no letter opens "
-            + "in For You, and Super+N goes on from it to the letter after",
+            + "on its row inside Needs You, and Super+N goes on from it to the letter after",
             [came, inForYou, theLauncher.ledOn.slice(-1), place.name, place.standing()],
-            [["5 of 5 \u00b7 Super+N next", ["answer"]], [[["forYou", true]], true],
+            [["5 of 5 \u00b7 Super+N next", ["answer"]], [[["needsYou", true]],
+                [now.waiting.key, "on:waitingOnYou:menu:needs"], ["Read N"], true],
                 [["next", true]], "Session J", "7 of 7"]);
         // Past the last, Super+N opens For You and says so, and there it closes.
         theLauncher.said = [];
@@ -9051,12 +9056,12 @@ ShellRoot {
                 && now.leadsTo("onScreen")[0].key === "on:waiting:screen",
             JSON.stringify(now.leadsTo("onScreen").map(row => row.key)));
         // The names it leads into, which the chords' places read without
-        // making a row, are For You, the notices, what's on screen and the
-        // next letter, and a name it doesn't list leads nowhere.
-        expect("Now leads into For You, the notices, what's on screen and the next letter, "
-            + "and nothing else",
+        // making a row, are For You, the notices, what's on screen, the next
+        // letter and Needs You, and a name it doesn't list leads nowhere.
+        expect("Now leads into For You, the notices, what's on screen, the next letter and "
+            + "Needs You, and nothing else",
             JSON.stringify(now.leadsInto)
-                === JSON.stringify(["forYou", "notices", "onScreen", "next"])
+                === JSON.stringify(["forYou", "notices", "onScreen", "next", "needsYou"])
                 && now.leadsTo("weather") === null,
             JSON.stringify([now.leadsInto, now.leadsTo("weather")]));
         now.openedAt = wasOpenedAt;
