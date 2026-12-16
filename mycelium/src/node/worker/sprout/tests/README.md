@@ -228,6 +228,15 @@ to an area, each a module of `tests.rs` that shares its helpers:
   works past its judgement only once it stands still; refused,
   once, of a session that ended itself and of a hold that holds
   its session no longer.
+- `regrows_refused.rs`: what such a regrow is refused in and what
+  a refusal leaves. The refusal of a hold still counted is one
+  line under 240 characters where its session's name is 128
+  letters, said by its two ends. A hold whose session the node
+  before this one left is ended for no regrow until thirty seconds
+  past its judgement, and for the first asked from then. And where
+  a regrow ended a hold and its begin was then refused, the look
+  after keeps the line and lays it aside two minutes on, and the
+  regrow asked again goes by it.
 - `shown.rs`: which sessions such a lane shows as its own, by what
   each presence says of itself. One busy by its flag is counted as
   any that lives is, and one parked is passed over wherever it is

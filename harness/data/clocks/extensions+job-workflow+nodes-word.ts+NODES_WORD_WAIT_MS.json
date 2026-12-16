@@ -1,0 +1,7 @@
+{
+	"name": "NODES_WORD_WAIT_MS",
+	"where": "extensions/job-workflow/nodes-word.ts",
+	"number": 15,
+	"unit": "s",
+	"why": "How long a cut-off notice on a worker machine waits to hear that the session's steer inboxes were first read, so a node's word that it regrew the session is said first. The steerer takes the inboxes three seconds into a start and reads each off the thread; five times that allows for a loaded machine's disk. It bounds only a start whose mesh never says the read: past it the notice is said alone, as it was before, so a session is never left untold of what was cut off."
+}

@@ -478,6 +478,19 @@ describe("a delivered hypha that is not delivery's to conclude", () => {
 		expect(status(byNobody)).toBe("active");
 	});
 
+	it("stays open where its record names no asker and only the cell it split from", async () => {
+		const bySplit = seedQuest(questState(), "Calm Water", {
+			id: HYPHA,
+			_extra: { "split-from": ASKER },
+		});
+		landed(HYPHA, 1);
+		const { turn } = passing(kestrel(NOON));
+
+		await turn();
+
+		expect(status(bySplit)).toBe("active");
+	});
+
 	it("is never concluded by delivery a second time once it was opened again", async () => {
 		const made = merged();
 		const { turn, builtNow } = passing(kestrel(NOON));

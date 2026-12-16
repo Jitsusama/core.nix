@@ -110,8 +110,10 @@ pub fn said(reading: &Reading, realm: &str, width: usize, colour: bool) -> Strin
         })
         .count();
     let mut header = format!("  {:named$}  {:STANDS$}", "", "");
+    // A head is in capitals, as every table's is; the line naming what
+    // was left out is a sentence, and says each as it is named.
     for (column, wide) in COLUMNS.iter().zip(&wides).take(shown) {
-        let _ = write!(header, "  {column:>wide$}");
+        let _ = write!(header, "  {:>wide$}", column.to_ascii_uppercase());
     }
     // With no column fitting, the header would be a blank line.
     if shown > 0 {

@@ -363,7 +363,7 @@
   # modules/quickshell/tests/waiting-on-you.qml holds Waiting.js and Rides.js to the agents'
   # own files, as the mycelium node serves them. What he put off, and what
   # the bell rings for, modules/quickshell/tests/wants-left.qml holds
-  # WantsLeft.js to.
+  # WantsLeft.js to, with the WantSums.js it tells one sum from another by.
   needs-you-is-true =
     let
       qt = pkgs.qt6.qtdeclarative;
@@ -374,6 +374,7 @@
       ${copied [
         "Rides.js"
         "Waiting.js"
+        "WantSums.js"
         "WantsLeft.js"
       ]}
       cp ${../launcher/NeedsYou.js} NeedsYou.js

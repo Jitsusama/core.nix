@@ -1562,7 +1562,25 @@ The second counts from a look's end so that a look which runs long
 still leaves the link that second to hear and to send in. It is a
 second of
 time and no measure of work: hearing one share that takes as long
-spends it. A look walks a quest's
+spends it. A look that finds nothing moved rests: it asks nothing
+of the disk and says nothing. Each machine keeps, for its state
+folder, what moved of the quests it shares, in order: each ledger
+and each mark of who was given what as any program writes it,
+heard by one watch of the folders that hold them. Where that
+watch can't hear them all, no look rests and the log says so
+once. A look rests where its link's last whole
+look said nothing, nothing was heard on the link since, nothing it
+asked, owes or put off is left, no ledger is held back unwritten,
+both that watch and the watch of the quests' files hear, the
+machines the node's links reach are the same, and nothing moved
+since that the link minds: a link with a worker minds any mark
+and the ledgers of the quests it said to that worker or passed
+over, those given to it and those it began; a link with another
+machine minds every ledger. A
+whole look comes a minute after the last whole one all the same,
+and where it finds something to say that a rest would have kept
+back, the log says so once a link, since something moved that
+told nothing. A look that does not rest walks a quest's
 record, or a named scratch folder, only when a watch heard it change,
 when it is first looked at or newly named, or when it can't be watched;
 a watch that fails or overflows has every record and folder walked.
