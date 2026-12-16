@@ -688,6 +688,12 @@ QtObject {
         expect("a swipe let go back where it began is no move: the row goes on as it lay",
             Letters.lays(up, Letters.slid({ on: true, moved: false }, doing())),
             { laid: home, drawn: home, here: true });
+        // Her screen says the slide over while she still reads as moving.
+        const back = Letters.slid({ on: true, moved: true },
+            doing({ back: true, moving: true, departing: true }));
+        expect("moved and back before the slide was done, the row that rode home goes on as it lay",
+            [Letters.lays(up, back), Letters.grounded(back), back.departing],
+            [{ laid: home, drawn: home, here: true }, true, false]);
     }
 
     // Play stays whole (Joel, 2026-12-14: "i don't want to disable the

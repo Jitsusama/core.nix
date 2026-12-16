@@ -21,6 +21,8 @@
 //!   memory: its own to tell of, and the minute of each the limits
 //!   paced again.
 //! - `back.rs`: a session brought back here after its carry failed.
+//! - `arrival_said.rs`: what a node says on a carry's arrival it
+//!   relays, and what the node it is relayed to keeps of that.
 //! - `paced.rs`: the count of failed carries each session ran here
 //!   again after, which paces an agent's next carry of it.
 //! - `whys.rs`: why a session whose carry failed isn't started again,
@@ -30,6 +32,7 @@
 //! - `counted.rs`: how long that record is, said in the node's log
 //!   once as it starts.
 
+mod arrival_said;
 mod back;
 pub(super) mod counted;
 mod dated_before;

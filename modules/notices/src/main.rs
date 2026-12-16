@@ -22,7 +22,7 @@ use daemon_serve::asks::Domain;
 use daemon_serve::serve::{self, Own, Shared};
 use notices::addressed::Asked;
 use notices::bus::{self, Server, now_ms};
-use notices::daemon::State;
+use notices::daemon::{Ruled, State};
 use notices::front;
 use notices::held::Holding;
 use notices::judged::Judge;
@@ -64,6 +64,9 @@ const FLAGS: [&str; 9] = [
 
 /// How many of `FLAGS` it can't start without.
 const NEEDED: usize = 7;
+
+/// A minute, in the milliseconds notices are dated by.
+const MINUTE: i64 = 60_000;
 
 /// Where it serves, keeps and reads.
 struct Args {
@@ -458,17 +461,17 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
     // notice the shell has been told of is already kept.
     while let Ok(()) = heard.recv() {
         let _ = heard.try_iter().count();
-        let (told, owed, asking, from_bots) = {
+        let (told, owed, asking, silent) = {
             let mut held = state.lock().unwrap_or_else(PoisonError::into_inner);
             if let Err(why) = store::write(&kept, &held.holding) {
                 eprintln!("notices: can't write {}: {why}", kept.display());
             }
             let owed = std::mem::take(&mut held.owed);
             let asking = std::mem::take(&mut held.asking);
-            let from_bots = std::mem::take(&mut held.from_bots);
-            (records(&mut held), owed, asking, from_bots)
+            let silent = held.silent();
+            (records(&mut held), owed, asking, silent)
         };
-        counted(&from_bots);
+        counted(&silent.0, &silent.1);
         shared.change(told, json!({}));
         for (id, asked, at) in asking {
             ask(Arc::clone(&state), asker.clone(), id, asked, at);
@@ -483,13 +486,31 @@ fn serve_notices(args: &Args) -> Result<(), Failure> {
 }
 
 /// Says each direct message from a bot in the journal, so a day's shows
-/// how many were counted with no sound: by its notice's id, as the
-/// journal holds no word of a sender's.
-fn counted(from_bots: &[u32]) {
+/// how many were counted with no sound, and what the rule of one knock
+/// made of each whose conversation had knocked and lies unread
+/// (`ruled`, with how long since that knock, in milliseconds), so a
+/// day's shows how long letters lay unread while messages came in
+/// silence, and how many knocks the rule's lapse let through: by its
+/// notice's id, as the journal holds no word of a sender's.
+fn counted(from_bots: &[u32], ruled: &[(u32, Ruled)]) {
     for id in from_bots {
         eprintln!(
             "notices: notice {id} was a direct message from a bot, so it's counted with no sound"
         );
+    }
+    for (id, ruled) in ruled {
+        match ruled {
+            Ruled::Quiet(since) => eprintln!(
+                "notices: notice {id} made no sound, since its conversation knocked {} minutes \
+                 before and that lies unread",
+                since / MINUTE
+            ),
+            Ruled::Lapsed(since) => eprintln!(
+                "notices: notice {id} knocks though its conversation lies unread, since that \
+                 knocked {} minutes before",
+                since / MINUTE
+            ),
+        }
     }
 }
 

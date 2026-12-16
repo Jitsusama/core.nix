@@ -1076,8 +1076,8 @@ reason, and `othersStood` on the line says how many. On 10 December
 a run's whole share went on one tree's status running out its
 minute, which the next run to reach it would have read again. Only
 a keep is remembered, so a tree since spent waits out the day or
-its next move; a quick judging, and one that threw, is asked every
-run. A branch trunk holds, settled, can go one run
+its next move; a quick judging, one that threw, and one whose keep
+its provider says only waits its turn, is asked every run. A branch trunk holds, settled, can go one run
 sooner where the other providers' tree that had it out went first.
 A provider's call that hangs in a leading share costs the ended
 worktrees that run, where it cost them nothing before; `ledBy`,
@@ -1525,7 +1525,13 @@ finishes the removal and cuts it afresh, and the run takes no more of
 them. One its provider keeps is logged with why and remembered in
 `provided-kept.json`, beside the lock, at the use it was judged at; a
 later run passes it over unasked while that reads the same, for a week
-at most, and `idleProvidedStood` says how many. They go last, oldest
+at most, and `idleProvidedStood` says how many. A keep its provider
+says only waits its turn to be judged (`waitsItsTurn`, a provider's
+own word of a reason its `whyKept` gave) is logged the same and
+remembered by nothing, so the next run asks of the tree again
+(`keep-waits.ts`): a provider that reads a few trees a run answers
+the rest so, and on 11 December 24 snapshots told once to wait were
+never asked of again. They go last, oldest
 first, with a share of their own as large as the others' together,
 and `idleProvidedLeft` says how many a run left.
 
