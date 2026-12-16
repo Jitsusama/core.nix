@@ -234,9 +234,10 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
             // By its sender's word, whatever its step says.
             handed(line("nix build .#a", 100), Some("yonder"), false),
             // Believed by the queue, its sender silent.
-            handed(line("mycelium run -- pnpm test", 700), None, true),
-            // The queue believed it ran here, though its words send it.
-            handed(line("mycelium run -- x", 70), None, false),
+            handed(line("nix-offload there . y", 700), None, true),
+            // Believed by the queue to run here, its sender silent or
+            // naming no machine.
+            handed(line("pnpm test", 70), None, false),
             handed(line("nix build .#b", 70), Some(""), false),
             // One of another session, and one of the hour before.
             handed(
@@ -255,10 +256,10 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
     assert_eq!(
         read.behind,
         [
-            "AAAAAA ran mycelium run -- x for 1 min to 08:26 · AAAAAA",
+            "AAAAAA ran pnpm test for 1 min to 08:26 · AAAAAA",
             "AAAAAA ran nix build .#b for 1 min to 08:26 · AAAAAA",
             "AAAAAA had 2 left out as sent elsewhere, 1 by its sender's word and 1 only \
-             believed to go, which may have run here; the longest mycelium run -- pnpm test \
+             believed to go, which may have run here; the longest nix-offload there . y \
              for 11 min",
             "BBBBBB had 1 left out as sent elsewhere by its sender's word; the longest \
              nix-offload there . x for 2 min",
@@ -275,25 +276,42 @@ fn a_run_the_record_says_left_is_left_out_and_listed_by_its_cell() {
     );
 }
 
-/// A line an older harness wrote says nothing of where its run went.
-/// Its step's words prove nothing of that, whatever program they name,
-/// so it is counted as run here.
+/// Only the record's own words say a run left. A line an older harness
+/// wrote has neither, and its step's words prove nothing of where it
+/// ran, though they name a program, since removed, that sent its work
+/// away; a word of another type says nothing either. Each is counted
+/// as run here, and a cell whose only run left out is one the queue
+/// believed would go is told so.
 #[test]
-fn a_line_with_no_word_of_the_queues_is_counted_as_run_here() {
+fn a_line_with_no_word_of_where_its_run_went_is_counted_as_run_here() {
+    let line = |what: &str| outcome("build", "id-a", what, 70, 10);
+    // As the queue wrote one on 5 December.
+    let old = "(elsewhere run check -- pnpm typecheck";
+    let mut mistyped = line("pnpm test");
+    mistyped["sent"] = json!(7);
+    mistyped["believedSent"] = json!("true");
     let read = read(
-        &[outcome(
-            "build",
-            "id-a",
-            "mycelium run -- pnpm test",
-            70,
-            10,
-        )],
-        &[("id-a", "AAAAAA")],
+        &[
+            line(old),
+            mistyped,
+            handed(
+                outcome("build", "id-b", "nix build .#c", 130, 10),
+                None,
+                true,
+            ),
+        ],
+        &[("id-a", "AAAAAA"), ("id-b", "BBBBBB")],
     );
     assert_eq!(
         read.behind,
-        ["AAAAAA ran mycelium run -- pnpm test for 1 min to 08:26 · AAAAAA"],
-        "a run the record doesn't say left was left out of the count"
+        [
+            format!("AAAAAA ran {old} for 1 min to 08:26 · AAAAAA"),
+            "AAAAAA ran pnpm test for 1 min to 08:26 · AAAAAA".to_owned(),
+            "BBBBBB had 1 left out as sent elsewhere, only believed to go, which may have run \
+             here; the longest nix build .#c for 2 min"
+                .to_owned(),
+        ],
+        "a run with no word of leaving was left out, or one only believed to go wasn't said so"
     );
 }
 
