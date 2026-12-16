@@ -1465,12 +1465,12 @@ it, and her yarn lying where it comes to lie fades.
   letter in his jaws throughout"
 - Held by `margin-cat-letters.qml`: "once he's in, it's held out inside 2.5 seconds, however
   many more are in his bag"
+- Held by `margin-cat-letters.qml`: "the nine drawings between are each its own"
 - Owed since 2026-12-15: known wrong, a change to another window still takes the pile off
   the ledge while it packs, goes out, comes in and lays out again, some ten seconds.
 - Owed since 2026-12-16: "natural flow of what it does" is not whole. Letters come
   out of the bag under a head that holds one drawing, no tug on them; the spill and the
-  whisk-in have no paw or tug on them; nine drawings between are stood in for
-  (`Mail.DRAWN`); it hides its bag as it packs.
+  whisk-in have no paw or tug on them; it hides its bag as it packs.
 - Owed since 2026-12-16: a case of the view's wiring that her seat moved along its top
   draws the ledge at her new seat in the turn the puppy is counted from it, so nothing is
   seen to jump (`settle()`), and that a slide's end clears the row in its own turn
