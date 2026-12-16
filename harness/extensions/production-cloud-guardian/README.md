@@ -151,7 +151,29 @@ back ask first, and records the rest without stopping the work.
   names gcloud, gsutil, bq, kubectl, helm, terraform, tofu or
   pulumi and production is named or pointed at, it is recorded,
   and asked about where the words after the program's name, read
-  as a call, are what this guard asks about at a prompt. The panel
+  as a call, are what this guard asks about at a prompt. A python
+  or javascript file, known by its name's ending (`.py`; `.js`,
+  `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`) or with
+  none by its first line, is first read into code, comments and
+  strings, and a cloud program's name counts only where the file
+  may run it: as a word of its code, or as the command word of a
+  string, which is its first word or the first past a `;`, `&`,
+  `|`, a line's start, a `$(`, a backtick or a quote inside it,
+  with nothing before it there but `NAME=value`, flags and
+  wrappers such as `sudo`, `env` and `timeout`. The first word
+  of an argument list is the first of its own string, so a list
+  counts whether it is written in the runner's brackets or kept
+  in a variable first. A name in a comment, a docstring, a
+  string handed straight to `print`, `sys.stdout.write`,
+  `logging`, `console` or `process.stdout.write`, or in the
+  middle of a sentence counts for nothing, and a file that names
+  a cloud program nowhere else runs unasked and unrecorded: a
+  program that only writes out a page naming a delete was held
+  on 14 December, and is not now. The words after a name that
+  counts are read with comments and printed strings blanked.
+  Any other language's file, and one not read for sure, as
+  where a quote is left open at a line's end, counts every
+  name wherever it stands, as before. The panel
   and the refusal name the files read, those that hold what is
   asked about first, and the panel those left unread past a limit.
   Where files went unread and nothing read reaches production, the
@@ -1031,6 +1053,29 @@ gets past. It also misses:
 - **A program's script that keeps a grave word apart** from its
   cloud program's name, as in a list built over several
   statements, is recorded and not asked about.
+- **A program's script that only builds a call** is asked about
+  as one that runs it, since text can't tell the two apart: a
+  string that opens with a cloud program, a list that does, a
+  line of a page kept in a string that does, a call quoted
+  inside a sentence, a string printed by a call inside
+  `print`'s own, as `print(json.dumps(...))`, or past a word of
+  code there, and a printed string that opens with the call
+  where a python `f` string or a javascript template fills it
+  in.
+- **A python or javascript script that runs a cloud program
+  where its name isn't counted** runs unasked: in one string
+  behind a program not known as a wrapper, as
+  `"ssh host gcloud ... delete"` or
+  `"docker run image gcloud ..."`, though the same call as a
+  list of words counts; in a string printed and run both, or
+  handed to a runner of the script's own named as what prints
+  is; in a string that stands alone as a statement and is run
+  all the same, as a file that reads its own text does; behind
+  a javascript pattern or a template inside a template whose
+  `//` is taken for a comment's; and in a file whose name says
+  python or javascript and whose text is another language's.
+  A line's end written `\n` before the name hid it before this
+  and still does.
 - **Client libraries:** a program that reaches the cloud without
   running a cloud program, as python's `google.cloud` does.
 - **A program's script that only reads** is still recorded where
