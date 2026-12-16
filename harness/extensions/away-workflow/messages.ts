@@ -6,6 +6,7 @@
  */
 
 import { titleSaid } from "../../lib/guardian/unanswered.ts";
+import type { HeldAct, TakenBack } from "../../lib/guardian/wanted.ts";
 import type { HeldCall, Return } from "../../lib/internal/away/state.ts";
 
 /**
@@ -20,17 +21,54 @@ export function takenBackSaid(
 ): string {
 	if (!taken) {
 		const still =
-			held.length > 0
-				? `Held: ${held.map((one) => `#${one.id} (${titleSaid(one.title)})`).join(", ")}.`
-				: "Nothing is held.";
+			held.length > 0 ? `Held: ${callsSaid(held)}.` : "Nothing is held.";
 		return `⊘ No held call goes by #${id}. ${still}`;
 	}
 	return `Took back #${taken.id} (${titleSaid(taken.title)}): it waits on the user no longer, and the call was not made. They are still told of it when they are back.`;
 }
 
+/** The held calls of an absence, each by its number, as a list says them. */
+const callsSaid = (held: readonly HeldCall[]): string =>
+	held.map((one) => `#${one.id} (${titleSaid(one.title)})`).join(", ");
+
+/**
+ * What the model is told of an act held for the person's word that it
+ * asked to take back by `name`: that its row is gone and the act
+ * stays undone and unasked; that they left it, where they did, and
+ * nothing changed; or, where none went by the name, what is `held`,
+ * and which `calls` an absence holds, since those go by number. One
+ * whose file still holds it is said so: a start would raise it again.
+ */
+export function actTakenBackSaid(
+	name: string,
+	taken: TakenBack | undefined,
+	held: readonly HeldAct[],
+	calls: readonly HeldCall[],
+): string {
+	if (!taken) {
+		const acts = held.filter((one) => !one.left);
+		const still =
+			acts.length > 0
+				? `Held for their word: ${acts.map((one) => `"${one.key}" (${one.what})`).join(", ")}.`
+				: "Nothing is held for their word.";
+		const numbered =
+			calls.length > 0
+				? ` Calls held while they are away go by number: ${callsSaid(calls)}.`
+				: "";
+		return `⊘ Nothing this session holds for the user's word goes by "${name}", and nothing was changed. ${still}${numbered}`;
+	}
+	if (taken.left) {
+		return `⊘ The user left ${taken.what} undone on its row: no row stands, nothing asks them and nothing was changed. Don't try it again or ask them another way.`;
+	}
+	const gone = taken.kept
+		? "so nothing asks the user for it, but this session's file of rows could not be rewritten, so a start of the session may raise it again: take it back again then"
+		: "so nothing asks the user for it, and no start of this session raises it again";
+	return `Took back "${taken.key}" (${taken.what}): its row is gone, ${gone}. It was not done and nothing was closed: it stays undone and unasked. If it is wanted again, make the call again and they are asked anew.`;
+}
+
 /** What the model is told when a take-back is asked beside something else. */
 export const TAKE_BACK_ALONE =
-	"⊘ withdraw takes back one held call and does nothing else: call away with withdraw alone, then again for the rest. Nothing was changed.";
+	"⊘ withdraw takes back one thing held and does nothing else: call away with withdraw alone, then again for the rest. Nothing was changed.";
 
 /** Said on a room where the person's leave is said for their own machine. */
 const SAID_HOME =

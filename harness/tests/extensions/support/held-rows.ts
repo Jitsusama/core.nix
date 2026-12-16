@@ -1,7 +1,7 @@
 /**
  * What the cases of a row a session raises share: a home of their
- * own for each case, and the rows heard as the person's launcher
- * hears them.
+ * own for each case, the rows heard as the person's launcher hears
+ * them, and the name a refusal quotes for taking its act back.
  */
 
 import { mkdtempSync, realpathSync, rmSync } from "node:fs";
@@ -42,6 +42,16 @@ export function aHomeEachCase(prefix: string): void {
 		forgetWants();
 		rmSync(home, { recursive: true, force: true });
 	});
+}
+
+/**
+ * The name a refusal quotes for the door that takes its held act
+ * back, as a session reads it there, or nothing where it names none.
+ */
+export function doorIn(refused: string): string | undefined {
+	return /take it back with the away tool \(withdraw: "([^"]+)", sent alone\)/u.exec(
+		refused,
+	)?.[1];
 }
 
 /**

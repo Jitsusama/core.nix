@@ -11,6 +11,7 @@ import { createQuestState } from "../../../../extensions/quest-workflow/state.ts
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import {
 	raiseKeptRows,
+	takeBackWanted,
 	tellHeldThrough,
 } from "../../../../lib/guardian/wanted.ts";
 import { fakePi } from "../../../support/fake-pi.ts";
@@ -26,7 +27,8 @@ export type Asked = Parameters<typeof handle>[3];
  * raised, the picks made of it and what the session heard of them.
  * `startsAgain` ends its process and starts another on the same
  * session, as a new harness laid on its machine does, answering the
- * row and the picks of the process that follows.
+ * row and the picks of the process that follows. `takesBack` is the
+ * session taking back an act it holds for their word, by its name.
  */
 export function theirSession(
 	root: string,
@@ -58,5 +60,6 @@ export function theirSession(
 		raiseKeptRows(ctx);
 		return next;
 	};
-	return { state, act, row, picks, heard, startsAgain };
+	const takesBack = (name: string) => takeBackWanted(ctx, name);
+	return { state, act, row, picks, heard, startsAgain, takesBack };
 }
