@@ -88,6 +88,7 @@ import { sparseOf } from "./sparse.ts";
 import { handoverMade, type Stage, staged } from "./stage.ts";
 import { goneCheckoutOf, headOf, standing } from "./stays-here.ts";
 import { type Stopwatch, stopwatch } from "./timings.ts";
+import { treesLeftBy } from "./trees-left.ts";
 import {
 	type StandingCarried,
 	type StandingHandover,
@@ -302,6 +303,7 @@ async function carryAll(
 		...(carrying.harness === undefined ? {} : { harness: carrying.harness }),
 		...standingSaid(carrying),
 		...(scratch === undefined ? {} : { scratch: scratch.said }),
+		...(await treesLeftBy(exec, trees, home)),
 		// Sized where they are staged, before placing moves them.
 		...sizesIn(stage.folder, [
 			...(sessionFile === undefined ? [] : [sessionFile]),
