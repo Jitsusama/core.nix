@@ -69,6 +69,7 @@ import {
 	type Stayed,
 	type StayedSaid,
 	saidOf,
+	staysByFolder,
 	staysByName,
 	WHY,
 } from "./scratch-goes.ts";
@@ -490,6 +491,7 @@ async function walked(
 	const kept = walk.keep.holds(path);
 	const why =
 		staysByName(entry.name, under === "", kept, packing) ??
+		staysByFolder(under, entry.name) ??
 		(await staysAs(entry, { at, path, kept }, bounds));
 	if (typeof why === "string") {
 		const made = isMadeAgain(

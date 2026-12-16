@@ -31,8 +31,9 @@
  *   its own folder stays wherever it lies ({@link isGits});
  * - a file named for a secret, by the names a node refuses to hand a
  *   worker and the hidden names that commonly hold a sign-in
- *   ({@link namesASecret}): an archive shows a node one name, its
- *   own, so what it holds is judged here;
+ *   ({@link namesASecret}), or by the folder a tool keeps its
+ *   sign-in in ({@link staysByFolder}): an archive shows a node one
+ *   name, its own, so what it holds is judged here;
  * - a link, a pipe, a socket or a device, which in the quest's
  *   temporary folder is a run's leaving and not needed
  *   ({@link isTmpLeaving});
@@ -277,6 +278,8 @@ const SIGN_INS = [
 	".boto",
 	".s3cfg",
 	".terraformrc",
+	".sentryclirc",
+	".databrickscfg",
 	".aws",
 	".azure",
 	".ssh",
@@ -284,6 +287,32 @@ const SIGN_INS = [
 	".kube",
 	".gnupg",
 ];
+
+/** The plain names a tool keeps a sign-in under, wherever they lie. */
+const SIGN_IN_FILES = ["auth.json", "rclone.conf"];
+
+/**
+ * The files a tool keeps its sign-in in under a name that says
+ * nothing alone, by the name of the folder it keeps them in.
+ */
+const SIGNED_IN = new Map<string, readonly string[]>([
+	["gh", ["hosts.yml", "config.yml"]],
+	["hub", ["hosts.yml", "config.yml"]],
+	["glab-cli", ["hosts.yml", "config.yml"]],
+	[".m2", ["settings.xml"]],
+]);
+
+/**
+ * Why an entry named `name` stays by the folder it lies in, `under`
+ * that folder's path: a tool's sign-in, as GitHub's program keeps
+ * one in `gh/hosts.yml`. Nothing where the two names say none; the
+ * same name in another folder is a tree's own and goes.
+ */
+export function staysByFolder(under: string, name: string): string | undefined {
+	const folder = under.slice(under.lastIndexOf("/") + 1).toLowerCase();
+	const held = SIGNED_IN.get(folder)?.includes(name.toLowerCase());
+	return held === true ? WHY.secret : undefined;
+}
 
 /** A file of a program's environment, whatever follows its name. */
 const ENV_FILE = /^\.env([._-].*)?$/;
@@ -307,7 +336,7 @@ export function namesASecret(name: string): boolean {
 	return (
 		privateKey ||
 		KEY_ENDS.some(ends) ||
-		lower === "auth.json" ||
+		SIGN_IN_FILES.includes(lower) ||
 		SIGN_INS.includes(lower) ||
 		ENV_FILE.test(lower) ||
 		(worded && !CARRIED_ENDS.some(ends))
@@ -389,7 +418,9 @@ export function whyNotLaid(
 		if (part === "." || part === "..") return "a path that climbs";
 		if (at === 0 && isHarnessOwn(part)) return WHY.kept;
 		if (at === 1 && isTmpOwn(`${parts[0]}/${part}`)) return WHY.kept;
-		const stays = staysByName(part, at === 0, kept, lays);
+		const stays =
+			staysByName(part, at === 0, kept, lays) ??
+			staysByFolder(parts[at - 1] ?? "", part);
 		if (stays !== undefined) return stays;
 	}
 	return undefined;

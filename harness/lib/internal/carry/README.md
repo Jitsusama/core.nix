@@ -40,8 +40,8 @@ folder too, taking an archive's entries only once all that is not
 hidden has its own, and staying where its bytes run out after that
 folder's files and before any other; one right in the scratch, what
 git reads as its own folder in any spelling and a name that commonly
-holds a sign-in (`.env`, `.npmrc`, `.aws`) stay whichever machine
-it goes to,
+holds a sign-in (`.env`, `.npmrc`, `.aws`, or `hosts.yml` in a
+folder named `gh`) stay whichever machine it goes to,
 `scratch-parts.ts` for the parts a scratch past one archive's
 bounds goes in, as its done file names them (`scratch.parts`, each
 a name, its bytes and their SHA-256; they lie under
