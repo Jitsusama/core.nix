@@ -1631,10 +1631,25 @@ host runs may be read what another session of that host started.
 An asker the node proves no session for is refused as
 `this asker, judged a strictly fenced agent, can't read a session's
 entries: the person's own login reads any session's, a session reads
-those of a session it started, and no session is proved to ask here:
-WHY`, the fence as the node judged it, and WHY what kept a session
-from being proved. A session is answered the entries of a session it
-started, and of no other. One the record shows on no other machine
+any this node keeps, or only those it started where it is strictly
+fenced, and no session is proved to ask here: WHY`, the fence as the
+node judged it, and WHY what kept a session from being proved. What
+a session is answered goes by the fence the node judges it to run in,
+as it judges who asks a run. A session judged unfenced or in the
+agent fence is answered the entries of any session this node keeps:
+one its record lists, running or ended, or one its record of holds
+saw begin here, whoever started it, the person among them, and its
+own. The person's sessions of a realm are one network's, and a cell
+that reads no other's talk can judge none of its work. Nothing is
+read of the book of starts or of which hold a session began in, so
+it is so too where sessions run as the node's own account, and of a
+session not a minute old. A reader reads a log by its id alone,
+whatever realm wrote it, so an id this node keeps no session of is
+refused as `session ASKER reads none of session SESSION's entries:
+MACHINE's node keeps no session of that id; ask its quest for them`.
+A session judged strictly fenced, as one whose fence the node can't
+tell is, is answered the entries of a session it started, and of no
+other. One the record shows on no other machine
 is judged as an `EntriesAs` is judged, written below, with this
 node's own sockets for the machine that asks: the book must say
 that session asked the start here, and it is refused in the same

@@ -331,7 +331,7 @@ function catches(x, now, at) {
         for (const side of [-1, 1]) {
             const corner = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.rows[0].top - at.tall, row: 0, how: "grabs" };
-            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.onScreen(corner.x, at)
+            if (Math.abs(corner.x - x) <= REACHES * at.wide && Routes.hangs(column, side, at)
                 && Falls.within(corner, now, at) === null) {
                 corners.push(corner);
             }
@@ -363,7 +363,7 @@ function sides(now, at) {
         for (const side of [-1, 1]) {
             const foot = { kind: "side", c, side, x: Routes.sideX(column, side, at),
                 y: column.bottom - at.tall, row: column.rows.length - 1, how: "grabs" };
-            if (Routes.onScreen(foot.x, at) && Falls.within(foot, now, at) === null) {
+            if (Routes.hangs(column, side, at) && Falls.within(foot, now, at) === null) {
                 feet.push(foot);
             }
         }
