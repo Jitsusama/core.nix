@@ -2484,6 +2484,7 @@ mod tests {
     mod kept_twice;
     mod named_again;
     mod resumes;
+    mod unattended;
     mod viewers;
 
     use std::cell::RefCell;

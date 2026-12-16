@@ -18,6 +18,11 @@ area, each a module of its `tests` that shares its helpers:
   cases read them: every day's file the folder holds, oldest first,
   so a case that runs as the day turns reads what its holder kept
   the day before; and a case that two days' resumes read as one.
+- `unattended.rs`: whether a held program is told that nobody is
+  sure to watch its start. A start the node began, which runs through
+  the node's login shell, is told so in `PI_STARTS_UNATTENDED`; one a
+  terminal began is never told so, though the person's environment
+  holds the word.
 - `viewers.rs`: what a hold's record says its viewers say. The key is
   there from the holder's start, saying none. A terminal names what
   its viewer draws in a frame before its size, and the record says
