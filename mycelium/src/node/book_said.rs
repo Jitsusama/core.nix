@@ -16,8 +16,9 @@ impl<S: Store> Shared<S> {
     /// shared starts left to whoever claims them; a hold it says no
     /// starter of is left out.
     pub(super) fn started_by(&self, held: Vec<String>) -> Response {
-        let sessions = self.lock().state.sessions();
-        let starters = self.starts.starters().but_shared(claims(&sessions));
+        let sessions = self.lock().state.shared_sessions();
+        let claimed = claims(sessions.iter().map(AsRef::as_ref));
+        let starters = self.starts.starters().but_shared(claimed);
         let by = |held: String| {
             let by = starters.of(&self.machine, &held)?.to_owned();
             Some((held, by))

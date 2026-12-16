@@ -158,10 +158,9 @@ fn with(mut held: Held, kind: &str, records: Value) -> Held {
     held
 }
 
-// Joel, 17 November 2026: «I want to be able to at a glance see the
-// health of the swarm.» Nothing said it as one count: `health` says
-// links, `cells` never says stuck, and deaths, receptors and what
-// waits each lay in a record of its own.
+// The swarm's health is one count, since no other command says it as
+// one: `health` says links, `cells` never says stuck, and deaths,
+// receptors and what waits each lie in a record of their own.
 #[test]
 fn every_number_of_the_count_is_read_from_the_nodes_records() {
     let (home, socket) = home();
@@ -236,10 +235,9 @@ fn every_number_of_the_count_is_read_from_the_nodes_records() {
     );
 }
 
-// «a number that can't be read says so rather than showing zero»
-// (FTKJBV's brief of 16 December, on his words of 29 November: «we
-// need to be able to monitor the system so we can probably tend to
-// it»). No record anywhere says a need was taken or what a cell heard.
+// A number that can't be read says so rather than showing zero, since
+// whoever tends the swarm by it would read «none» as «well». No record
+// a node holds says a need was taken or what a cell heard.
 #[test]
 fn what_no_record_says_is_unread_and_never_none() {
     let (home, socket) = home();
@@ -252,7 +250,11 @@ fn what_no_record_says_is_unread_and_never_none() {
         ("overloaded", &["n"][..]),
     ] {
         assert!(
-            count[group]["unread"]
+            count
+                .get(group)
+                .unwrap_or_else(|| panic!("the count holds {group}: {count}"))
+                .get("unread")
+                .unwrap_or_else(|| panic!("{group} holds whether it was read: {count}"))
                 .as_str()
                 .is_some_and(|why| !why.is_empty()),
             "{group} says why it isn't read: {count}"
@@ -263,9 +265,9 @@ fn what_no_record_says_is_unread_and_never_none() {
     }
 }
 
-// A worker machine's socket serves no `end`, `landing` or `waiting`
-// (read on one, 16 December 2026), and an older node none of the
-// newer kinds: each is unread there, in the node's own words.
+// A worker machine's socket serves no `end`, `landing` or `waiting`,
+// and an older node none of the newer kinds: each is unread there, in
+// the node's own words.
 #[test]
 fn a_kind_the_node_doesnt_serve_is_unread_in_its_words() {
     let (home, socket) = home();
@@ -344,8 +346,8 @@ fn the_swarm_is_well_where_nothing_that_can_be_wrong_is() {
     assert_eq!(count["wrong"], json!([]));
     assert_eq!(
         count["ended"]["killed"], 1,
-        "an end is said and makes no day not well: home's node kept 41 ends on \
-         16 December, 32 with no how, none by a signal"
+        "an end is said and makes no day not well: a node keeps tens of ends a day, \
+         most with no how"
     );
 }
 
@@ -549,5 +551,12 @@ fn no_node_is_said_as_that_and_ends_as_a_failure() {
     assert!(!ran.status.success(), "nothing was read: {ran:?}");
     assert!(printed.is_empty(), "and nothing is said as a count");
     let said = String::from_utf8_lossy(&ran.stderr);
-    assert!(said.contains("no node answers at"), "{said}");
+    assert_eq!(
+        said.trim_end(),
+        format!(
+            "mycelium: no node answers at {}: No such file or directory (os error 2)",
+            socket.display()
+        ),
+        "it says which socket no node answers at, and why"
+    );
 }

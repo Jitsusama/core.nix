@@ -191,7 +191,18 @@ def short_of(found: Record, kept: Listed, away: int) -> list[str]:
     unread = f"{counted(kept.unread, 'quest')} unread" if kept.unread else ""
     cut_short = f"{counted(kept.cut_short, 'document')} cut short" if kept.cut_short else ""
     more = f"{counted(kept.more, 'ended quest')} it had no room for" if kept.more else ""
-    left_out = ", ".join(word for word in (unread, cut_short, more) if word)
+    # Of what the person said: without these the asks' figure reads short with no word of it.
+    said = (
+        f"{counted(kept.said_left_out, 'line')} the person said it had no room for"
+        if kept.said_left_out
+        else ""
+    )
+    days = (
+        f"{counted(kept.said_unread, 'file')} of the person's lines unread"
+        if kept.said_unread
+        else ""
+    )
+    left_out = ", ".join(word for word in (unread, cut_short, more, said, days) if word)
     return [
         f"The list left {left_out}, so this record is short of them." if left_out else "",
         (
@@ -290,7 +301,8 @@ def asks_part(found: Record, titles: dict[str, str]) -> list[str]:
     for line in found.asks[-MOST_ASKS_SHOWN:]:
         try:
             at = dt.datetime.fromisoformat(plain(line.get("at"))).astimezone(dt.UTC)
-        except ValueError:
+        except ValueError, OverflowError:
+            # A time at the calendar's edge can't be turned to this clock's.
             at = None
         said = at.strftime("%a %-d %b %H:%M UTC") if at else "At no time the list tells"
         title = titles.get(line["quest"]) or "a quest whose title is kept home"

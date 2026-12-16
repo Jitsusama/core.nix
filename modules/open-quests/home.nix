@@ -236,9 +236,12 @@ let
       Timer = {
         # Forty past: half an hour after the list at ten past, and before
         # the page's pass at fifty-two past. Who is live moves within the
-        # hour, and a pass a node refused is made again. An hour slept
-        # through is not caught up on: the list's own pass at the wake
-        # starts one that reads the list of that hour.
+        # hour, and a pass a node refused is made again. An hour the
+        # machine was off is not caught up on: the list's own pass at the
+        # start runs one that reads the list of that hour. A timer that
+        # came due in a sleep fires once at the wake all the same, before
+        # the list is new: that pass reads the old list, or fails on one
+        # over two hours old, and the list's success runs it again.
         OnCalendar = "*:40";
       };
       Install.WantedBy = [ "timers.target" ];

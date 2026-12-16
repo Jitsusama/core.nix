@@ -50,7 +50,7 @@ reads one reply, `{"Ok": ...}` or `{"Err": "why"}`.
 | `{"PlaceToStart": work}` | `{"Placement": placement}`, as `"Place"` for a start, counted here as one |
 | `{"Start": {"work", "folder", "strict", "command", "may_cost", "once", "title", "owner", "made_by"}}` | `{"Started": {"machine", "held", "folder", "attach", "launched"?, "tree"?, "no_starter"?}}` |
 | `{"Takes": {"starts", "ordered", "proven", "told"}}` | `{"Placement": placement}`, the last start's, placed as `"Start"` would, or a refusal; starts nothing |
-| `{"Sprout": {"words", "folder", "from", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
+| `{"Sprout": {"words", "folder", "from", "asker", "on", "cwd", "needs", "tolerates", "model", "typed", "behind", "quest", "unattended", "once", "surface"}}` | `{"Started": {"machine", "held", "folder", "attach", "address"?, "launched"?, "tree"?}}`, as for `"Start"` and with the address its session is present as, or `{"Refused": {"code", "why"}}` |
 | `{"Places": {}}` | `{"Places": [{"folder", "name", "kind", "out", "checkOut", "origin"}]}`, where work can begin, as the asker sees the disk |
 | `{"Keeps": {}}` | `{"Keeps": {"steers", "waiting", "parked", "held", "mesh", "state", "shares", "holds", "copies", "copies_in"}}`, the folders the node was started with, and the names it is told the machine that keeps copies says |
 | `{"Guarded": {}}` | `{"Guarded": [network]}`, the networks the node was started to guard, in the order given, an empty list where it was given none |
@@ -3673,29 +3673,29 @@ The runs in hand are a record's word: as old as its harness's last
 write and the link that carried it, and for a record a node is told
 of, as old as its heartbeat whatever the room's `said_at`. Nothing
 holds the cores between the placing and the run, so the node that
-places a run counts its cores against its machine while the run goes
-on and the machine's room doesn't yet show it (the `cores` of its
-`loads`, below). The count begins as the run is placed. It ends as
-the run ends, as its asker stops waiting, or as it fails to begin; or
-once the machine's room is said half a minute or more after the
-placing, as a start placed is counted; or after five minutes at most.
-Counted are the most cores the run needs, else the most it prefers
-that its machine was read to have free, so a run sent where the cores
-it prefers weren't counts none. Two runs placed on one machine at one
-instant are forgotten together, as either ends. Where a machine
-declares the share of its cores it lends to runs while it holds
-sessions (`lends_with_sessions`), the rest of its cores, the share
-rounded down, are read as taken too while a session runs there, in
-two places: where the machine is ranked for a run that names cores,
-and where such a run sent there is counted, which counts the cores
-it prefers only if they were free of those as well. That only ranks
-the machine: a run that needs cores is never refused for them. A
-session parked there is not counted, so a machine whose sessions
-are all parked is ranked as lending all. The GiB of memory a
-run names are counted against its machine the same way and for as
-long (the `memory` of its `loads`), by the same rule: the most it
-needs, else the most it prefers that its machine was read to have
-free.
+places a run, and no other, counts its cores against its machine
+while the run goes on and its room doesn't yet show it (its `loads`'
+`cores`, below), from the placing. It ends as the run ends, as its
+asker stops waiting, or as it fails to begin; once the room is said
+half a minute after the placing, or three minutes where the machine
+is counted by its cores busy, which show only what a run uses; or
+after five minutes. Counted are the most cores the run needs, else
+the most it prefers that its machine was read to have free, so a run
+sent where the cores it prefers weren't counts none. Two runs placed
+on one machine at one instant are forgotten together, as either
+ends. Where a machine declares the share of its cores it lends to
+runs while it holds sessions (`lends_with_sessions`), the rest of its
+cores, the share rounded down, are read as taken too while a session
+runs there, in two places: where the machine is ranked for a run that
+names cores, and where such a run sent there is counted, which counts
+the cores it prefers only if they were free of those as well. That
+only ranks the machine: a run that needs cores is never refused for
+them. A session parked there is not counted, so a machine whose
+sessions are all parked is ranked as lending all. The GiB of memory a
+run names are counted against its machine the same way, for as long
+as on a machine counted by what its runs said (the `memory` of its
+`loads`), by the same rule: the most it needs, else the most it
+prefers that its machine was read to have free.
 
 The count ranks and never refuses. A run that needs cores is kept
 only off a machine whose room, by its own word, hasn't them free. Of
@@ -7267,6 +7267,25 @@ its surface, and a worker's sprout (The Worker Socket) names none. A
 node from before `surface` refuses a sprout that says it, as any
 field it doesn't know, naming the field, and begins nothing, so an
 asker that says it asks again without it.
+`asker` is the cell that asks it, by its address, where its asker
+says a cell asks and not the person, as a need no cell holds does
+for the cell it starts: its session is then told what a worker
+socket's lane is (The Worker Socket), `The cell ADDRESS sprouted
+this session from its words`, to be weighed as a peer's ask, and
+its seed names that cell as the one it came from where it names no
+`from`. This socket proves no asker, so the word is its asker's
+alone: the node keeps nothing of it, trusts nothing by it and
+counts the start as it does any other, and the word only lowers
+what the words may ask. It is 1 to 32 letters and digits and is
+never said back; one that isn't, one said beside `typed` or
+`behind`, and one whose `words` are a link alone are each refused
+by the code `not_a_cell` in one line that ends on a way, and
+nothing is begun. `mycelium sprout --asker ADDRESS` says it, and
+refuses it itself from a worker's session. A node from before
+`asker` refuses a sprout that says it, as any field it doesn't
+know, naming the field, and begins nothing; its asker asks no
+start in its stead, since the same sprout without it tells its
+session the person asked.
 The person's sprout
 needing `cloud`, which names no fence, declares the agent fence,
 `{"kind": "fence", "from": "spawn"}`. A worker machine takes the start
