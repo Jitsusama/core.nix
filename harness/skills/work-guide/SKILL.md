@@ -58,28 +58,28 @@ command is blocked outright.
 Two tools can get you a worktree and they are not competing.
 The rule is who is going to remember it.
 
-**A quest is loaded: use `quest tree-add`.** The quest records
-the tree in its own frontmatter, prunes it on conclude, and
-that record is what makes the tree findable next week. `work
-tree` records it against this session instead, which is the
-wrong lifetime for work a quest owns.
+**The session extends a hypha: use `hypha tree-add`.** The
+hypha records the tree in its own frontmatter, releases it when
+it is autolysed, and that record is what makes the tree
+findable next week. `work tree` records it against this session
+instead, which is the wrong lifetime for work a hypha owns.
 
-**No quest owns the work: use `work tree`.** Reviewing
+**No hypha owns the work: use `work tree`.** Reviewing
 somebody else's change, a one-off errand, anything that ends
 when the session does.
 
 **Reading rather than editing: use `work snapshot`,** whichever
-is true. Quest has no equivalent, because a snapshot is pinned
+is true. Hypha has no equivalent, because a snapshot is pinned
 to a commit and shared between readers rather than owned.
 
 After that the distinction stops mattering. `branch`, `record`,
 `push`, `rebase` and every stack verb work on a tree however it
-was cut, and quest has none of them. Quest gets you the tree;
-this moves the work along inside it. Name a quest's tree by its
+was cut, and hypha has none of them. Hypha gets you the tree;
+this moves the work along inside it. Name a hypha's tree by its
 path, or any path inside it, as `tree:`; the work tool asks who
 holds it rather than keeping a record of its own. The one thing
-it will not do there is `release`: the quest gives its trees
-back with `quest tree-release`.
+it will not do there is `release`: the hypha gives its trees
+back with `hypha tree-release`.
 
 **Holding one tree means you can stop naming it.** Every action
 but `tree`, `snapshot` and `trees` works on a held tree, and
@@ -191,9 +191,9 @@ refused, `work carry tree:NAME` instead:
 
 - It bundles the tree's commits that no remote has, beside a
   note of their branch, and copies this session's file beside a
-  note of what Restore needs, into the loaded quest's scratch at
-  `handover/<this machine>/`.
-- The share carries that folder home wherever the quest is
+  note of what Restore needs, into the scratch folder of the
+  hypha this session extends, at `handover/<this machine>/`.
+- The share carries that folder home wherever the hypha is
   shared with `handover` named, as
   `mycelium share QEST-... --scratch handover`.
 - A bundle holds only commits, so `record` first: files not
@@ -203,7 +203,7 @@ refused, `work carry tree:NAME` instead:
   writing down what's next, and then stop.
 
 At home, fetch the remote branches the note's `needs` names, then
-the branch from the bundle into the quest's tree,
+the branch from the bundle into the hypha's tree,
 `git fetch <bundle> <branch>:<branch>`.
 
 ## Replaying One Branch

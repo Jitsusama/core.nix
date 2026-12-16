@@ -1,7 +1,7 @@
 """How much of a call is lost while the jobs and a page fill the connection both ways.
 
 shaper-call.nix, beside this, runs this through pytest inside the driver (tests/lib/vm_pytest.py),
-and its opening comment says what the test proves. The router is the connection, 90 Mbit/s down
+and its opening comment says what the test proves. The router is the connection, 45 Mbit/s down
 and 15 up, each shared flow by flow under fq_codel. iperf3 stands in for the calls: each sends
 datagrams of a video call's size and rate both ways. Every machine on a call's path counts its
 datagrams as it meets them (shaper-call-path.nft), so what a call lost is placed: between the
@@ -114,7 +114,7 @@ CALL_TINS = slice(TINS.index("video"), None)
 UNANSWERED = "unable to read from stream socket: "
 # What the client takes in before the calls start: a few seconds of the line, so every
 # flow is past its slow start.
-FULL_BYTES = 50_000_000
+FULL_BYTES = 25_000_000
 # The client's count of what its link to the router took in, as the shaper's recorder reads it.
 RX_BYTES = "/sys/class/net/eth1/statistics/rx_bytes"
 # How long the client may take to boot to its first queues, and the loads to take that in.
@@ -130,9 +130,9 @@ STANDS = 5
 # The file the client's stand-in calls-heard reads: a call is on while it's there.
 CALL_FLAG = "/run/call-is-on"
 # What the shaper's journal says as it holds the download for a call: nine tenths of the
-# line's declared 75 Mbit/s (ROOM in src/room.rs), which the download must carry first.
-ROOM_HELD = "held to 67500 kbit/s, where its own queue puts the call first"
-ROOM_KBIT = 67_500
+# line's declared 37.5 Mbit/s (ROOM in src/room.rs), which the download must carry first.
+ROOM_HELD = "held to 33750 kbit/s, where its own queue puts the call first"
+ROOM_KBIT = 33_750
 # Where the client notes, once a second while the calls run, whether the download is held
 # for them (Rig.watch).
 WATCHED = "/run/room-watched"
@@ -677,7 +677,8 @@ class Filling:
     starved for either fails saying so, with its best second, rather than as a hold that never
     came (#4228; call fills round 1's F1, F5, F13 and F17). A second is sampled only while
     neither has come, as each sample takes one (call fills round 1's F7 and F18, and round 2's
-    F3, F5 and F11).
+    F3, F5 and F11). Met with room, it says its best second against the room, so a passing
+    run says how far from starved its builder was.
     """
 
     rig: Rig
@@ -693,6 +694,9 @@ class Filling:
         given = given or self.best >= ROOM_KBIT
         now = int(self.rig.client.succeed(f"cat {RX_BYTES}")) - self.first >= FULL_BYTES
         short = f", carrying {self.best} kbit/s at best of the {ROOM_KBIT} its room needs"
+        if now and given and self.room:
+            first = "" if self.best >= ROOM_KBIT else ", the shaper holding the room first"
+            print(f"the loads filled the line{short}{first}")
         return met(
             self.rig,
             now=now and given,
@@ -969,7 +973,7 @@ def test_a_call_loses_little(rig: Rig) -> None:
     of the builder's CPU does, is only printed. Every queue of the shaper's is before the hook.
 
     A call is on, as Joel's would be, so the shaper holds the download under the line's
-    declared 75 Mbit/s and its queue stands in the IFB's CAKE, which puts the calls first.
+    declared 37.5 Mbit/s and its queue stands in the IFB's CAKE, which puts the calls first.
     Left straight in, the download queued in the router's fq_codel, and on 23 November the
     media call lost 332 of 5,213 datagrams there, as one shares a bulk flow's queue about
     one run in fifty.

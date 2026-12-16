@@ -16,11 +16,18 @@
 			"why": "How long a session's end, or a reload, waits on lines still on their road, so a line still out then leaves its count and its note, and an end is held no longer than this."
 		},
 		{
-			"name": "READ_MS",
-			"where": "extensions/review-integration/repo-gate.ts",
+			"name": "GH_WAIT_MS",
+			"where": "extensions/standing-widget/reading.ts",
 			"number": 30,
 			"unit": "s",
-			"why": "How long each read of a checkout may take while a merge looks for the gate its repository names: git reading its own objects, at most one small file fetched where a clone keeps none, and the look for a program of a wanted status's name. A read past it ends, and the merge says the gate file couldn't be read in that time."
+			"why": "How long one ask of a change's host may take to say which point of a trunk a machine's build holds. It is asked after a session's own reading is said and nothing waits on it, so a host that hasn't answered by then is asked again at a later reading, and the landings it would have placed read as not known until one answers."
+		},
+		{
+			"name": "SPENT_WINDOW_MS",
+			"where": "extensions/standing-widget/reading.ts",
+			"number": 7,
+			"unit": "d",
+			"why": "How far back a session's own reading counts what its quest spent: the seven days its sentence names, the span the spend report's missions hold a quest's spend against what it landed."
 		},
 		{
 			"name": "COPY_LEFT_MS",

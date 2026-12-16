@@ -5006,7 +5006,7 @@ fn told_of(ledger: &Ledger, (readme_alone, reads): (bool, bool), ended: bool) ->
     let clones = if readme_alone || reads {
         BTreeMap::new()
     } else {
-        ledger.clones.clone()
+        (*ledger.clones).clone()
     };
     Told {
         folders,
@@ -8020,8 +8020,8 @@ impl Exchange {
                 clones.entry(path.clone()).or_insert_with(|| clone.clone());
             }
         }
-        let clones_changed = clones != held.ledger.clones;
-        held.ledger.clones = clones;
+        let clones_changed = clones != *held.ledger.clones;
+        held.ledger.clones = clones.into();
         // A file deleted here drops out of what the other end holds.
         let dropped = scan.is_new && held.ledger.bound_theirs();
         // A file read and found as it was is kept as seen too, or every
@@ -43946,7 +43946,7 @@ mod tests {
         let written: BTreeMap<String, u64> =
             serde_json::from_value(written.clone()).expect("bytes by path");
         crate::stand_in::ledgers::kept_by_another(&skiff.places.state, QUEST, |ledger| {
-            ledger.written = BTreeMap::from([("tern".to_owned(), written)]);
+            ledger.written = BTreeMap::from([("tern".to_owned(), written)]).into();
         });
     }
 
