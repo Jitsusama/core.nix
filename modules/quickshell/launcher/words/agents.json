@@ -991,8 +991,8 @@
         "unread": "{count} proposed and not read from their host yet",
         "asOf": "the last seven days, as of {day}",
         "noMeasure": "no daily measure of today or yesterday was read",
-        "unnamed": "the daily measure says nothing of this quest",
-        "notOwn": "counted only for a cell on its own quest",
+        "unnamed": "the daily measure says nothing of this hypha",
+        "notOwn": "counted only for a cell on its own hypha",
         "notCounted": "not counted"
       }
     },

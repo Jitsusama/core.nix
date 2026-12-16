@@ -258,11 +258,11 @@ fn a_row_with_no_count_says_unread_or_not_counted_and_its_drawer_says_why() {
             unread.clone(),
             says(
                 "not counted",
-                "the daily measure says nothing of this quest"
+                "the daily measure says nothing of this hypha"
             ),
             unread.clone(),
             unread,
-            says("not counted", "counted only for a cell on its own quest"),
+            says("not counted", "counted only for a cell on its own hypha"),
         ],
         "yesterday's file is read; one two days old, one of the first version, one whose \
          moment is text and none at all are a figure unread; a file that leaves the \

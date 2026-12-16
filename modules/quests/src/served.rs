@@ -62,13 +62,16 @@ fn row(
     let open = quest.open();
     let touched = quest::moment(quest.updated());
     let said = |words: &str| (!words.is_empty()).then(|| json!({ "said": words }));
+    // Its kind and priority are said in the hypha tool's words, as the
+    // vocabulary gives them; what the row holds keeps the record's own.
+    let kind_said = inputs.words.word("kind", quest.kind());
     let kind = (quest.kind() != "quest")
-        .then_some(quest.kind())
+        .then_some(kind_said)
         .and_then(said);
     // An open quest says its priority; one ended, the day it was last
     // touched, as the shell's calendar says it.
     let when = if open {
-        said(quest.priority())
+        said(inputs.words.word("priority", quest.priority()))
     } else {
         touched.map(|ms| time::at(ms, Form::Day))
     };
@@ -82,7 +85,7 @@ fn row(
         "id": quest.id(), "kind": quest.kind(), "status": quest.status(),
         "priority": quest.priority(), "updated": quest.updated(), "touched": touched,
         "folder": quest.folder(inputs.home), "open": open,
-        "also": format!("{} {}", quest.id(), quest.kind()),
+        "also": format!("{} {} {kind_said}", quest.id(), quest.kind()),
         "session": session, "parent": parent,
     });
     json!({
@@ -204,11 +207,13 @@ mod tests {
         let sessions = [json!({"key": "session:S", "standing": "parked",
             "presence": {"addresses": ["S"], "owns": ["B"]}})];
         let (rows, said) = making(&open, &[], &sessions);
-        assert_eq!(said, "2 open, 1 driving");
+        assert_eq!(said, "2 open, 1 apical");
         let b = &rows[1];
         assert_eq!(b["key"], "row:quests:B");
         assert_eq!(b["thing"], "quest:B");
-        assert_eq!(b["side"], json!([{"said": "subquest"}, {"said": "queued"}]));
+        assert_eq!(b["side"], json!([{"said": "ramus"}, {"said": "primordial"}]));
+        assert_eq!(b["held"]["kind"], "subquest", "held as the record keeps it");
+        assert_eq!(b["held"]["also"], "B subquest ramus", "found by either word");
         assert_eq!(b["held"]["parent"], json!({"id": "A", "name": "Title A"}));
         assert_eq!(b["held"]["folder"], "/w");
         assert_eq!(
@@ -236,7 +241,7 @@ mod tests {
             "presence": {"addresses": ["S"], "owns": ["QEST-A"], "quest": "QEST-A"}})];
         let (rows, said) = making(&open, &ended, &sessions);
         assert_eq!(said, "1 open");
-        assert_eq!(rows[0]["side"], json!([{"said": "bench"}, {"said": "S"}]));
+        assert_eq!(rows[0]["side"], json!([{"said": "sclerotial"}, {"said": "S"}]));
         assert_eq!(
             rows[0]["held"]["session"],
             json!({"address": "S", "parked": false})
