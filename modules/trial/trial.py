@@ -121,11 +121,11 @@ def new(asked: says.Asked) -> int:
     if into.exists():
         says.fail(says.FAILED, f"{into} is already there", "a trial is laid in a folder of its own")
     shutil.copytree(NEW, into)
-    (into / ".gitignore").write_text(IGNORED)
-    laid = sorted(str(path.relative_to(into)) for path in into.rglob("*") if path.is_file())
-    # What is copied out of a store is read-only, and these are to be filled in.
+    # What is copied out of a store is read-only, and these are to be filled in and added to.
     for path in (into, *into.rglob("*")):
         path.chmod(0o755 if path.is_dir() else 0o644)
+    (into / ".gitignore").write_text(IGNORED)
+    laid = sorted(str(path.relative_to(into)) for path in into.rglob("*") if path.is_file())
     for name in laid:
         says.note(f"laid {into / name}")
     says.note(f"\n{len(laid)} files laid in {into}; fill them in, then run trial check {into}")
