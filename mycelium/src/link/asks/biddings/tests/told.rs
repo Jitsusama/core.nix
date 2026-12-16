@@ -18,26 +18,33 @@ async fn said_next(skiff: &mut Skiff) -> Frame {
 }
 
 /// The next bidding skiff's end tells tern, whatever else it says
-/// before it.
+/// before it, within the case's patience however much that is.
 async fn told_next(skiff: &mut Skiff) -> Value {
-    loop {
-        if let Frame::Bidding { bidding } = said_next(skiff).await {
-            return bidding;
+    let told = async {
+        loop {
+            if let Frame::Bidding { bidding } = said_next(skiff).await {
+                break bidding;
+            }
         }
-    }
+    };
+    (tokio::time::timeout(PATIENCE, told).await).expect("skiff's end tells a bidding in time")
 }
 
-/// Waits until skiff's end said its machine as the link opened, its
-/// person here: so a machine it says after as one its person is away
-/// from is one its node woke it to say.
+/// Waits, no longer than the case's patience, until skiff's end said
+/// its machine as the link opened, its person here: so a machine it
+/// says after as one its person is away from is one its node woke it
+/// to say.
 async fn opened(skiff: &mut Skiff) {
-    loop {
-        if let Frame::Machine(machine) = said_next(skiff).await {
-            let mark = machine.here_mark.as_ref().map(|mark| mark.mark);
-            assert_eq!(mark, Some(Here::Here), "the mark said as the link opened");
-            return;
+    let said = async {
+        loop {
+            if let Frame::Machine(machine) = said_next(skiff).await {
+                break machine.here_mark.as_ref().map(|mark| mark.mark);
+            }
         }
-    }
+    };
+    let mark = tokio::time::timeout(PATIENCE, said).await;
+    let mark = mark.expect("skiff's end says its machine in time");
+    assert_eq!(mark, Some(Here::Here), "the mark said as the link opened");
 }
 
 /// Each bidding skiff's end, open already ([`opened`]), tells tern
@@ -49,17 +56,22 @@ async fn told_before_it_says_away(skiff: &mut Skiff) -> Vec<Value> {
     skiff.away.store(true, Ordering::SeqCst);
     skiff.asks.machine_moved(Some(Here::Away));
     let mut told = Vec::new();
-    loop {
-        match said_next(skiff).await {
-            Frame::Bidding { bidding } => told.push(bidding),
-            Frame::Machine(machine)
-                if (machine.here_mark.as_ref()).is_some_and(|mark| mark.mark == Here::Away) =>
-            {
-                return told;
+    let away = async {
+        loop {
+            match said_next(skiff).await {
+                Frame::Bidding { bidding } => told.push(bidding),
+                Frame::Machine(machine)
+                    if (machine.here_mark.as_ref()).is_some_and(|mark| mark.mark == Here::Away) =>
+                {
+                    break;
+                }
+                _ => {}
             }
-            _ => {}
         }
-    }
+    };
+    let away = tokio::time::timeout(PATIENCE, away).await;
+    away.expect("skiff's end says its person away in time");
+    told
 }
 
 /// The bidding on `change` as it stands once the person declined it.
