@@ -2449,7 +2449,25 @@ The lines are:
     beside it is, with no `maker` field, by which nothing
     arrives. It tells as the end that made a machine does all the
     same, only as what it tells changes, so what was kept of it is
-    let go as its link next opens too. Each end
+    let go as its link next opens too.
+    And one way back: the machine told tells the end it keeps as
+    having made it of the carries its own node tells of that left
+    its machine, each whole as any is told, and only where they
+    differ from what it last told over that link. That end keeps
+    them under the machine's name, in place of what it kept of it
+    before, only where the link's way in is a worker's and a make
+    of its own node booked that name: no hello chooses whose
+    carries they are. Each is an object whose `from` is that
+    machine's name; one that names another, or none, is refused
+    with all told beside it, as more than cross at once are, and
+    what it kept stays. It lets go of all told under a worker's
+    name as a link to that worker next opens, since a machine it
+    made tells again at once: what stands under the name of a
+    worker, while its link does, is only what a made machine told
+    over that link. By them its node gives a made machine a quest
+    (see Carrying a Quest). What any other worker tells of carries is
+    dropped, and a node from before this drops what a machine it
+    made tells it, its log saying so once a telling. Each end
     sends only its own node's: one it was told it never passes on, and
     none is taken as an order. A carry told with a `maker` field,
     whatever it is set to, is refused with all told beside it, and
@@ -5519,7 +5537,8 @@ Three seams shape a link:
   longest ago is forgotten for each new one and said again at its
   next presence, within those 64 a minute.
   Nor is a reply to an ask it wasn't
-  sent, nor what it tells of carries. It is said and served only the
+  sent, nor what it tells of carries, but those that left a machine
+  this node made, as the frame says above. It is said and served only the
   quests it was given, each by a `mycelium share --to` naming it,
   which gives that quest alone and none above it, but to one given
   it to write or as a seat the README of each quest above it, as the
