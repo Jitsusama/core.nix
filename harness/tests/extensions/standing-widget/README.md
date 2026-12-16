@@ -29,4 +29,5 @@ client's words over RPC and compaction of the answer that held it.
 outgrown it through pi's events: told after a `standing` call's
 answer once a sign holds, again only after a compaction or a new
 sign, kept as a line of the machine's record and an entry of the
-session's log, and each cell the session starts kept beside it.
+session's log, said once on pi's bus for the mesh to hold in its
+presence, and each cell the session starts kept beside it.
