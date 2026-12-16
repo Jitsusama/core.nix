@@ -292,3 +292,36 @@ fn a_provider_that_fails_ends_the_read_and_leaves_what_was_kept() {
         "and writes nothing over what was kept"
     );
 }
+
+// What a program writes is held in the command's memory as it is
+// read, and a program gone wrong writes without end: one that writes
+// past the most a list may be is read no further and has failed, each
+// of its lines a machine or not.
+#[test]
+fn a_provider_that_lists_past_the_most_a_list_may_be_ends_the_read() {
+    let home = tempfile::tempdir().expect("a home");
+    let home = home.path();
+    let program = home.join("cell");
+    fs::write(
+        &program,
+        "#!/bin/sh\nyes '{\"machine\":\"kestrel\",\"state\":\"running\"}' | head -n 120000\n",
+    )
+    .expect("the program is written");
+    fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("it may run");
+    let socket = node(home, &[]);
+
+    let ran = balance(
+        home,
+        &socket,
+        &["--provider", program.to_str().expect("a path in words")],
+    );
+    let why = String::from_utf8_lossy(&ran.stderr);
+    assert!(
+        !ran.status.success() && why.contains("list wrote more than 4194304 bytes"),
+        "it fails saying how much a list may be: {ran:?}"
+    );
+    assert!(
+        !home.join("balance/unlisted.json").exists(),
+        "and keeps nothing of it"
+    );
+}

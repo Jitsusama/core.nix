@@ -369,6 +369,103 @@ fn a_machine_on_no_list_for_two_hours_is_a_finding_and_one_for_an_hour_is_not() 
     );
 }
 
+// A provider lists every machine under its name's opening, and some do
+// another's work: a hand made them for it and the node was never to
+// give them any. So the finding says a machine takes no work of this
+// node's, which is all the node can know, never that it takes none.
+#[test]
+fn a_finding_says_the_machine_takes_no_work_of_this_node_s() {
+    let found = Unlisted {
+        at: now().to_string(),
+        running_on_no_list: vec![Stray {
+            machine: "osprey".to_owned(),
+            since: ago(2),
+            asker: None,
+        }],
+        ..Unlisted::default()
+    };
+    let due = findings(&found, "home", now());
+    assert!(
+        due[0]
+            .said
+            .contains("so it takes no work of this node's and is paid for."),
+        "the work it lacks is this node's: {}",
+        due[0].said
+    );
+}
+
+// A machine's name is whatever its cloud holds for it, written by
+// whoever may make one there. One that is no machine's name is none
+// the node could hold, so the program is read as having failed, in
+// words that hold the name's length and none of its bytes.
+#[test]
+fn a_line_whose_name_is_no_machine_s_fails_the_whole_list() {
+    let long = "k".repeat(65);
+    for name in [long.as_str(), "kes trel", "kes/trel", "kes\\u001btrel"] {
+        let line = format!(r#"{{"machine":"{name}","state":"running"}}"#);
+        let refused = read("/bin/cell", &line).expect_err("no machine's name");
+        assert!(
+            refused.contains("/bin/cell listed a machine whose name")
+                && refused.contains("is no machine's name"),
+            "{name} is refused as no machine's name: {refused}"
+        );
+        assert!(
+            refused.len() < 200 && !refused.contains('\u{1b}'),
+            "in few words, none of them the name's own: {refused}"
+        );
+    }
+    let longest = "k".repeat(64);
+    let line = format!(r#"{{"machine":"{longest}","state":"running"}}"#);
+    assert_eq!(
+        read("/bin/cell", &line).expect("a name of 64 bytes reads")[0].machine,
+        longest,
+        "the longest name a machine may bear is read"
+    );
+}
+
+// An asker is a label whoever made the machine wrote. It is only said,
+// so one longer than a name may be is cut where it is read and said as
+// cut, and the machine is still read.
+#[test]
+fn an_asker_longer_than_a_name_may_be_is_cut_where_it_is_read() {
+    let line = format!(
+        r#"{{"machine":"osprey","state":"running","asker":"{}é{}"}}"#,
+        "a".repeat(63),
+        "b".repeat(40)
+    );
+    let read = read("/bin/cell", &line).expect("the machine reads");
+    assert_eq!(
+        read[0].asker.as_deref(),
+        Some(format!("{}…", "a".repeat(63)).as_str()),
+        "cut at 64 bytes, before the letter that would straddle them"
+    );
+    let fits = format!(
+        r#"{{"machine":"osprey","state":"running","asker":"{}"}}"#,
+        "a".repeat(64)
+    );
+    assert_eq!(
+        super::read("/bin/cell", &fits).expect("it reads")[0]
+            .asker
+            .as_deref(),
+        Some("a".repeat(64).as_str()),
+        "one of 64 bytes is said whole"
+    );
+}
+
+// A line that doesn't read is said in the refusal, and it is as long
+// as its writer made it: the refusal says its opening alone, with no
+// byte that would move a terminal.
+#[test]
+fn a_line_that_does_not_read_is_said_by_its_opening_alone() {
+    let line = format!("kestrel\u{1b}[2J {}", "x".repeat(5000));
+    let refused = read("/bin/cell", &line).expect_err("no JSON");
+    assert!(
+        refused.len() < 400 && !refused.contains('\u{1b}') && refused.contains("kestrel"),
+        "the opening, escaped, and no more: {} bytes",
+        refused.len()
+    );
+}
+
 // What a provider's program writes: a JSON line a machine, with keys of
 // its own beside the three read here. Every state but `stopped` rents
 // its cores, and a name standing in two places runs where either does.
