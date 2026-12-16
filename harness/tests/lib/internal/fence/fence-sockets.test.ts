@@ -106,6 +106,8 @@ describe.skipIf(landrun === undefined)(
 		let inFolder: string;
 		let standing: string;
 		let eero: string;
+		let sessionBus: string;
+		let managerPrivate: string;
 		const servers: Server[] = [];
 		const fenced = () => [
 			landrun ?? "landrun",
@@ -125,6 +127,11 @@ describe.skipIf(landrun === undefined)(
 			standing = join(base, "nix-offload-standing.sock");
 			mkdirSync(join(runtimeDir, "eero"), { mode: 0o700 });
 			eero = join(runtimeDir, "eero", "socket");
+			// As a login's runtime folder holds the user manager's two doors.
+			sessionBus = join(runtimeDir, "bus");
+			mkdirSync(join(runtimeDir, "systemd"), { mode: 0o700 });
+			managerPrivate = join(runtimeDir, "systemd", "private");
+			servers.push(await serve(sessionBus), await serve(managerPrivate));
 			servers.push(
 				await serve(letThrough),
 				await serve(inFolder),
@@ -213,6 +220,48 @@ describe.skipIf(landrun === undefined)(
 				NEVER_THROUGH,
 				"the list names another path than the socket this proves shut",
 			).toContain(relative(runtimeDir, eero));
+		});
+
+		it("keeps a fenced command from the user manager's two doors where its runtime folder stays in sight", async (context) => {
+			// A pi started with no runtime folder named empties none, so the
+			// session bus and the manager's private socket lie in sight and
+			// only Landlock keeps `systemd-run --user` from starting a unit as
+			// the person (tried on two machines, 16 December).
+			if (!(await connects(letThrough, []))) context.skip();
+			const unnamed = [
+				landrun ?? "landrun",
+				...fenceRules({ home: base, runtimeDir: undefined }),
+			];
+
+			for (const [door, ruled] of [
+				[sessionBus, sessionBus],
+				[managerPrivate, join(runtimeDir, "systemd")],
+			] as const) {
+				// With one rule more it is reached, so the refusal below is no
+				// rule naming it, not a fence that never ran.
+				expect(
+					await tries(door, [...unnamed, "--unix", ruled, "--"]),
+					`${door} wasn't reached with a rule of its own`,
+				).toBe(CONNECTED);
+				expect(
+					await tries(door, [...unnamed, "--"]),
+					`a fenced command connected to ${door}, or never tried`,
+				).toBe(DENIED);
+				expect(
+					await tries(door, fenced()),
+					`a fenced command told of the runtime folder connected to ${door}, or never tried`,
+				).toBe(DENIED);
+			}
+			// Named for fence-args' test and the preflight, which hold that
+			// no rule or bind lets either through.
+			expect(
+				NEVER_THROUGH,
+				"the list names another path than the bus this proves shut",
+			).toContain(relative(runtimeDir, sessionBus));
+			expect(
+				NEVER_THROUGH,
+				"a change to the fence could let the user manager's folder through unseen",
+			).toContain("systemd");
 		});
 
 		it("keeps a strict command from the eero daemon's socket, with no tmpfs over the runtime folder", async (context) => {
