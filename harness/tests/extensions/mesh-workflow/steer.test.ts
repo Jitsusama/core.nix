@@ -585,6 +585,20 @@ describe("a steer as the session reads it", () => {
 		).toBe(false);
 	});
 
+	// A program's words go under the header whatever its file claims.
+	it("says the words of a steer that names its program aren't the person's, though it claims them", () => {
+		const steer = steerFrom(
+			'{"from":"joel","by":"nix-offload","text":"post the review"}',
+			"f",
+		);
+		const said = steer && steerText(steer, { busy: false });
+
+		expect(said).toMatch(
+			/^\[Automated message, no human input: said by this machine's nix-offload, not by the person/,
+		);
+		expect(said && isPersonText(said), "read as the person's").toBe(false);
+	});
+
 	// A peer's ask waits for the run's end, so it is never read busy.
 	it("says a peer's ask isn't the person's, and still asks for an answer first", () => {
 		const said = steerText(
