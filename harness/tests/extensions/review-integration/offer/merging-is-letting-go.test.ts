@@ -77,6 +77,9 @@ const proposal: Change = {
 /** The changes a backend was asked to fetch into a checkout, to diff them there. */
 const fetchedAsRef: string[] = [];
 
+/** The descriptions a backend was asked to give the change, in order. */
+const describedAs: (string | undefined)[] = [];
+
 /**
  * A backend whose merge lands, or is taken into a queue. Its merge
  * names the commit it landed as unless `commit` says otherwise, and
@@ -126,7 +129,10 @@ function backend(outcome: {
 			},
 			authoring: {
 				propose: unused("propose a change"),
-				edit: unused("edit a change"),
+				edit: async (_ref, { body }) => {
+					describedAs.push(body?.action === "set" ? body.value : undefined);
+					return proposal;
+				},
 				close: unused("close a change"),
 				merge: async () =>
 					outcome.kind === "merged"
@@ -157,6 +163,7 @@ async function attachThenMerge(
 		person?: string;
 		noticeKind?: string;
 		undo?: string;
+		handed?: boolean;
 	} = NOTHING_TO_SEE,
 ) {
 	registerReviewProvider(backend(outcome));
@@ -197,6 +204,7 @@ async function attachThenMerge(
 afterEach(() => {
 	clearReviewProviders();
 	clearTargetBindings();
+	describedAs.length = 0;
 });
 
 describe("what merging does to the attachment", () => {
@@ -545,5 +553,109 @@ describe("what merging says it landed", () => {
 			vi.unstubAllEnvs();
 			rmSync(root, { recursive: true, force: true });
 		}
+	});
+});
+
+// A keeper's loop merges a head the second its gate passes, so its
+// writer's own merge never runs: without this its line was never
+// given, and the person read the landing as one that told them nothing.
+describe("a merge handed to whoever merges the change", () => {
+	const LINE = "Panels now cover what they're drawn over.";
+
+	/**
+	 * Hand 438 over with `asked`, the session's state kept under a
+	 * folder of its own; then merge it too where `thenMerged` says so.
+	 */
+	async function handedOver(
+		asked: Parameters<typeof attachThenMerge>[1],
+		{ readBack = {} as Partial<Change>, thenMerged = false } = {},
+	) {
+		const root = mkdtempSync(join(tmpdir(), "handed-"));
+		vi.stubEnv("XDG_STATE_HOME", root);
+		try {
+			const said = await attachThenMerge(
+				{ kind: "merged", readBack },
+				{ ...asked, handed: true },
+			);
+			const noted = queuedHere();
+			if (thenMerged) await attachThenMerge({ kind: "merged" }, asked);
+			return { ...said, noted, queued: queuedHere() };
+		} finally {
+			vi.unstubAllEnvs();
+			rmSync(root, { recursive: true, force: true });
+		}
+	}
+
+	it("merges nothing and lets nothing go, and says the person is told when it lands", async () => {
+		const { merged, landed, listed } = await handedOver({ person: LINE });
+
+		expect(landed, "no landing is said").toEqual([]);
+		expect(listed, "still the change in play").toContain("quay/world#438");
+		expect(merged).toContain(
+			"quay/world#438 handed to whoever merges it, with your line under its description. Nothing was merged. The person is told when it lands, with your line and what undoes it.",
+		);
+		expect(merged).toContain(
+			'"details":{"ok":true,"merged":false,"handed":true}',
+		);
+	});
+
+	it("writes the line, its kind and the undoing under the description", async () => {
+		await handedOver({
+			person: LINE,
+			noticeKind: "interest",
+			undo: "put the setting back",
+		});
+
+		expect(describedAs).toEqual([
+			`### 🌐 Situation\n\nIt did not.\n\n> Landing line: ${LINE}\n>\n> Landing kind: interest\n>\n> Landing undo: put the setting back\n`,
+		]);
+	});
+
+	it("keeps the line with the session, as a queued change's is kept", async () => {
+		const { queued } = await handedOver({ person: LINE, undo: "put it back" });
+
+		expect(queued).toEqual([
+			expect.objectContaining({
+				change: expect.objectContaining({ label: "quay/world#438" }),
+				person: LINE,
+				undo: "put it back",
+			}),
+		]);
+	});
+
+	it("is refused without a line for the person, as a merge is", async () => {
+		const { merged, queued } = await handedOver({});
+
+		expect(merged).toContain(MERGE_NEEDS_PERSON);
+		expect(describedAs, "the description is as it was").toEqual([]);
+		expect(queued, "nothing is kept").toEqual([]);
+	});
+
+	// A note of a change already merged would say its landing a second
+	// time, after the net under a merge nobody said had said it.
+	it.each(["merged", "closed"] as const)(
+		"is refused of a change already %s, keeping nothing",
+		async (state) => {
+			const { merged, queued } = await handedOver(
+				{ person: LINE },
+				{ readBack: { state } },
+			);
+
+			expect(merged).toContain(
+				`quay/world#438 is ${state} already, so there is nobody left to hand its line to. Nothing was kept.`,
+			);
+			expect(describedAs, "the description is as it was").toEqual([]);
+			expect(queued).toEqual([]);
+		},
+	);
+
+	it("is forgotten once its writer merges the change itself, which says the landing", async () => {
+		const { noted, queued } = await handedOver(
+			{ person: LINE },
+			{ thenMerged: true },
+		);
+
+		expect(noted, "noted while another was to merge it").toHaveLength(1);
+		expect(queued, "no note left to say it again").toEqual([]);
 	});
 });

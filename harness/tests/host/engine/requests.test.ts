@@ -26,6 +26,16 @@ describe("a conversation's launch hints", () => {
 		});
 	});
 
+	// 16 December: a sprout started with no screen is opened in a host,
+	// which until then had no way to be handed the seed plain pi reads.
+	it("say a sprout's seed as the open hands it on, unread", () => {
+		const seed = '{"v":1,"words":"mend the harbour","from":"AB12CD"}';
+
+		expect(
+			hintsFor({ ...open, first: "mend the harbour", sprout: seed }),
+		).toEqual({ firstWords: "mend the harbour", sprout: seed });
+	});
+
 	it("say nothing of orchestrating otherwise, nor of words it wasn't told", () => {
 		expect(hintsFor({ ...open, quest: QUEST })).toEqual({ questId: QUEST });
 		expect(hintsFor(undefined)).toEqual({});

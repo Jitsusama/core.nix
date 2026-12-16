@@ -65,10 +65,10 @@ left Landed naming the change before.
   things the quest holds open as the seal counts them (its plan's
   unchecked items, the quests under it still live, its open changes
   and what it has waiting on the person), how many of its own changes
-  that record says are on trunk since its mission was stated, the
-  mission, and the questions put to the session and unanswered
-  (`lib/mesh/own-record.ts` counts them, `lib/mesh/own-reading.ts`
-  words them).
+  that record says are on trunk since its mission was stated, what
+  the quest spent in seven days, the mission, and the questions put
+  to the session and unanswered (`lib/mesh/own-record.ts` counts
+  them, `lib/mesh/own-reading.ts` words them).
   - It is a mirror: no sentence asks, advises or names a way out, no
     model writes it and no word the session read goes in it. Nothing
     acts on it.
@@ -81,6 +81,14 @@ left Landed naming the change before.
     written, or where it isn't counted within two seconds: the call
     is answered all the same, and what is counted after that is
     neither said nor kept.
+  - What the quest spent is asked of whoever keeps the machine's
+    ledger, over pi's bus (`lib/internal/session/quest-spent.ts`),
+    once a count has moved, and waited on for at most four tenths of
+    those two seconds. It is the ledger as its last pass left it, so
+    it trails the newest turns. Where no ledger answers in time the
+    sentence is left out and the line keeps no amount: no spend is
+    never said for spend not known. What was spent is no count the
+    saying is compared by, since it moves with every turn.
   - Each saying is one line of this machine's record of readings, a
     file a UTC day under the state folder's `readings/`, which a
     measure reads, and one `own-reading` entry of the session's log,
@@ -481,11 +489,23 @@ be tested; the dock mounts only where pi draws to a terminal.
 
 The reading is said at a landing only. The same counts said after a
 quiet stretch wait on the question a node asks an idle session having
-a mark the harness can key on. No landing is ever counted as reached,
-since nothing says which commit a machine runs, so each reads "not
-known as reached" and a quest of the person's never reads as
-delivered. A landing is counted from the record of the quest's own
-changes, which may not hold a merge yet at the call that says it. No
-case yet shows the reading on four roads: a pi host's held log, a
-client's words over RPC, the compaction of a tool answer that holds
-it, and a Mac.
+a mark the harness can key on. A landing is counted from the record
+of the quest's own changes, which may not hold a merge yet at the call
+that says it.
+
+A landing is said as reached only against the machines the person
+works at, which are the ones whose node says what they are built
+from: once the build furthest behind holds the merge. Where no node
+answers within three tenths of the reading's two seconds, where no
+machine says its build, or where one of them has no kept point for
+the landing's trunk, it reads "not known as reached", never "not
+reached". The point a build holds is asked of the change's host
+after the reading, without the call waiting, and kept, so the first
+reading on a machine that keeps none says not known and the next one
+says what was found. A merge that a later merge undid still reads as
+reached, and a machine's system holding a merge is not every session
+on it running it.
+
+Four roads have a case of the library's and no live session yet: a pi
+host's held log, a client's words over RPC, the compaction of a tool
+answer that holds it, and a Mac.

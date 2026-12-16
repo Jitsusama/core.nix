@@ -44,6 +44,9 @@ const TURNED: Duration = ALLOWED
 /// How often a standby waiting for a turn tries for it again.
 const RETURNED: Duration = Duration::from_millis(200);
 
+/// What a box at a TV's address answered where its page isn't a TV's.
+pub(crate) const NOT_A_TVS: &str = "it answered a page that isn't a TV's";
+
 /// The power a TV is set to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Power {
@@ -75,8 +78,9 @@ pub(crate) enum Stands {
     Silent(String),
     /// This machine couldn't ask: why, which says nothing of the TV.
     Unsent(String),
-    /// The box isn't the TV: what it answered, where that wasn't a page,
-    /// or none, where its page doesn't give the TV's hardware address.
+    /// The box isn't the TV: what it answered, where that wasn't a page
+    /// or not a TV's, or none, where its page is a TV's but doesn't give
+    /// the TV's hardware address, as the TV on a cable doesn't.
     Stranger(Option<String>),
     /// Its own page gives no power, or one that's neither.
     Unpowered,
@@ -97,6 +101,13 @@ pub(crate) fn standing(mac: &str, ask: &mut impl FnMut() -> Paged) -> Stands {
         Paged::Unsent(why) => return Stands::Unsent(why),
         Paged::Otherwise(what) => return Stands::Stranger(Some(what)),
     };
+    // A page that isn't a TV's is what a gateway or a printer answers on
+    // the port, and says what it is; one that is a TV's but gives another
+    // hardware address may be the TV on a cable, which gives only its
+    // Wi-Fi one.
+    if !samsung::from_a_tv(&text) {
+        return Stands::Stranger(Some(NOT_A_TVS.to_owned()));
+    }
     if !samsung::answered_by(&text, mac) {
         return Stands::Stranger(None);
     }

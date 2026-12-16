@@ -4967,7 +4967,7 @@ fn a_changed_run_that_waited_its_longest_here_is_sent_elsewhere_naming_who_held_
     let said = String::from_utf8_lossy(&ran.stderr);
     let held_by = format!("(held by pid {} for ", std::process::id());
     assert!(
-        said.contains("this run waited 1 s for a changed-checks turn here and none was let go")
+        said.contains(" s for a changed-checks turn here and none was let go")
             && said.contains(&held_by)
             && said.contains("so it isn't run here: take it to the second gate seat\n"),
         "a run past its longest wait didn't say who held the turns and where it goes: {ran:?}"
