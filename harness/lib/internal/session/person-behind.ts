@@ -77,6 +77,7 @@ import {
 	type SaidBehind,
 	STARTED_GOING_MS,
 } from "../../mesh/started-own.ts";
+import { RESUMED_TEXT } from "../../mesh/steer.ts";
 import { workerSocket } from "../../mesh/worker-socket.ts";
 import { isRecord } from "../record.ts";
 import { isPersonsOwnText, userTextOf } from "./driven.ts";
@@ -304,6 +305,12 @@ export function startHandedFor(
  * none of theirs, nor is one an earlier start wrote down as handed.
  * With `doubted`, said where a node can be asked of the start, a log
  * that keeps no start has its first line left out.
+ *
+ * The sentence the harness writes for a resume with no words is none
+ * of theirs either, as the lines they said leave it out
+ * (said-line.ts): it stands under no header, and any process of the
+ * account can lay a pause and a resume in a session's inbox, so a
+ * session they never typed in would read as theirs by it.
  */
 function personsLines(
 	branch: readonly unknown[],
@@ -316,6 +323,7 @@ function personsLines(
 	return branch.flatMap((entry) => {
 		const text = userTextOf(entry);
 		if (text === undefined || !isPersonsOwnText(text)) return [];
+		if (text === RESUMED_TEXT) return [];
 		const first = unread;
 		unread = false;
 		return first ||
