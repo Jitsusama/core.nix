@@ -1601,12 +1601,15 @@ brings the work back. So each taking is a line of the runner's
 journal and of `sweep.log` (`keptWork`), naming the ref with its
 repository and its whole commit, or the folder with its files and
 size, and a line says how many stand, how many are past their
-days and why each that stays does. A machine's first run of the
-rule takes nothing: it names each thing that would go, the first
-five in the journal and up to two hundred in `sweep.log`
-(`keptWork.listed`), leaves a mark beside the notes saying when,
-and the run after takes them. Every run whose reading of living
-hyphae was whole writes that mark anew, and one that finds it
+days and why each that stays does. A machine takes nothing until
+a run of it has named a thing that would go: that run names each,
+the first five in the journal and up to two hundred in `sweep.log`
+(`keptWork.listed`), takes none and leaves a mark beside the notes
+saying when, and the run after takes them. A run that finds
+nothing past its days leaves no mark, so the first taking never
+follows a listing of nothing. Once the mark stands, every run
+whose reading of living hyphae was whole writes it anew, and one
+that finds it
 older than the week a session counts as living lists again and
 takes none: a machine off that long reads every hypha as left
 until its sessions are back. A repository's refs have a first run

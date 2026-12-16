@@ -497,13 +497,13 @@ export async function sweepOutside({
 	const hadItsTurn = end === "ran" || end === "partly";
 	// Work kept for ended sessions goes once past its days, paced as an
 	// idle take is and under the same watch for a call, which stops
-	// only after it (sweep-kept-work.ts). It never rejects.
+	// only after it (sweep-kept-work.ts), however it ends.
 	const kept = hadItsTurn
 		? await takeKeptWorkAndLog({
 				living: () => livingHyphae(questsRoot),
 				between: () => pauseBetweenIdleTakes(ioPressure),
 				standsDownFor: () => standsDownNow(call, env),
-			})
+			}).finally(() => call.stop())
 		: [];
 	call.stop();
 	for (const line of kept) tell(line);

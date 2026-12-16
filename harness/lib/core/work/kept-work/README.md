@@ -14,9 +14,10 @@ where that can't be read whole. Nothing taken here can be put back:
 a ref's commit stands in its repository only until git's own
 collection prunes it. So each taking is said in the sweep's log and
 its runner's journal by name, with the commit or the size it had,
-and a machine's first run takes nothing: it names what would go,
-and the run after takes it. So does its first run after a week
-with none, and so does the first run to read a repository's refs.
+and a machine takes nothing until a run of it has named a thing
+that would go: that run takes none, and the run after takes it.
+So does its first run after a week with none, and so does the
+first run to read a repository's refs.
 
 - `goes.ts`: the rule: which things are past their days, what keeps
   one all the same, how many a run takes, and what it says of each.

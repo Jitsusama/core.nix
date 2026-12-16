@@ -13,11 +13,16 @@
  * its size where it has that: once it is gone the line is the only
  * word left of it.
  *
- * A machine's first run of it takes nothing. It names each thing
- * that would go, the first few in the journal and each in the log,
- * and leaves a mark beside the notes saying when; the run after
- * takes them. Each run whose reading of living hyphae was whole
- * writes the mark anew, and a run that finds it older than the week
+ * A machine takes nothing until a run of it has named a thing that
+ * would go. That run names each, the first few in the journal and
+ * each in the log, takes none and leaves a mark beside the notes
+ * saying when; the run after takes them. A run that finds nothing
+ * past its days leaves no mark, however many came before it: the
+ * kept work is younger than its days on every machine the rule is
+ * first laid on, and a mark made over nothing would let the first
+ * real taking follow no listing. Once the mark stands, each run
+ * whose reading of living hyphae was whole writes it anew, and a
+ * run that finds it older than the week
  * a session counts as living lists again and takes none: a machine
  * off that long reads every hypha as left until its sessions are
  * back, and the run after has them. A mark that can't be written
@@ -99,19 +104,20 @@ const MIB = 1024 * 1024;
 
 /**
  * The file, beside the notes, that says when a run last judged the
- * kept work with its reading whole; none before a machine's first.
+ * kept work with its reading whole; none until a run of the machine
+ * has named a thing that would go.
  */
 const LISTED = ".listed";
 
 /** How far ahead of the clock a mark may say and still stand. */
 const AHEAD_MS = 60_000;
 
-/** Why a run only lists: the machine's first, or its first in over a week. */
+/** Why a run only lists: none before it named a thing, or none did in over a week. */
 type Lists = "first" | "gap";
 
 /**
  * Why the run at `now` only lists, by the mark at `mark`, or nothing
- * where it may take: no mark that says a moment is a first run, and
+ * where it may take: no mark that says a moment is no run known, and
  * one from over a week ago, or from ahead of the clock, is a gap.
  */
 function listsBy(mark: string, now: number): Lists | undefined {
@@ -177,7 +183,7 @@ function listedOne(one: TookKept): string {
 /** Why the things a run listed were not taken, as its line opens them. */
 function listedBecause(lists: Lists | undefined): string {
 	if (lists === "first") {
-		return "this machine's first run of the rule takes none and names what would go";
+		return "no run here has named kept work that would go, so this one takes none and names what would go";
 	}
 	if (lists === "gap") {
 		return `no run judged kept work here for over ${SWEEP_NUMBERS.sessionlessHyphaDays} days, so this one takes none and names what would go`;
@@ -297,6 +303,12 @@ export async function takeKeptWorkAndLog(run: KeptWorkRun): Promise<string[]> {
 		// unjudged, so it is no run a taking may follow.
 		if (said.unread === undefined) {
 			refs.named();
+		}
+		// And of a machine no run has marked, only one that named a
+		// thing that would go: the removing path meets real work dry
+		// once before it takes any.
+		const namedOne = (said.listed?.length ?? 0) > 0;
+		if (said.unread === undefined && (lists !== "first" || namedOne)) {
 			try {
 				mkdirSync(notes, { recursive: true });
 				writeWhole(mark, `${now}\n`);

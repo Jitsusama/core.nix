@@ -30,8 +30,8 @@
  *   before the run's pause and again after it, so last before it goes.
  *
  * A run told it only lists takes nothing: it names each thing that
- * would go, so a machine's first run of the rule says what it is
- * about to lose a run before any of it goes. Each taking is told to
+ * would go, so a machine says what it is about to lose a run
+ * before any of it goes. Each taking is told to
  * `taking` before it is made, so a run that dies in one leaves a
  * word of it.
  *
