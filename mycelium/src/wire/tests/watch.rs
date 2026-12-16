@@ -4,10 +4,7 @@ use crate::wire::Request;
 
 #[test]
 fn a_watch_naming_no_groups_hears_only_sessions() {
-    let sessions_only = Request::Watch {
-        groups: None,
-        recent: 0,
-    };
+    let sessions_only = Request::Watch(crate::wire::Watch::of(None, 0));
     for said in [
         r#"{"Watch":{}}"#,
         r#"{"Watch":{"groups":null}}"#,

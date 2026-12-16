@@ -1,19 +1,146 @@
-//! A watch held at the node's socket: the whole state, then each
-//! change, for as long as its client stays.
+//! The watches a node keeps and what each is sent: the whole state,
+//! then each change, for as long as its client stays, and no session
+//! where it asked for messages alone.
 
 use tokio::io::BufReader;
+use tokio::sync::mpsc;
 
-use super::{Shared, WATCH_PATIENCE, write};
+use super::{Inner, Shared, WATCH_BACKLOG, WATCH_PATIENCE, write};
 use crate::group::Pattern;
+use crate::record::Message;
+use crate::state::State;
 use crate::store::Store;
-use crate::wire::{Reply, Response};
+use crate::wire::{Event, Reply, Response, Watch};
 
-/// Send a watch's client the whole state, then each change, until it
-/// says anything more, hangs up or falls too far behind.
+/// A watch as the node keeps it: where what it is sent goes, and
+/// whether it asked for messages alone, so that no session is sent
+/// it.
+pub(super) struct Kept {
+    sender: mpsc::Sender<Event>,
+    messages_only: bool,
+}
+
+/// Whether `event` is of the sessions and not of the messages: every
+/// one of them, one that came or changed, or one that went.
+fn of_sessions(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::SessionsChanged { .. }
+            | Event::SessionChanged { .. }
+            | Event::SessionForgotten { .. }
+    )
+}
+
+/// The latest `recent` messages `state` holds to the groups `groups`
+/// hears, oldest first, and none where it names none.
+fn latest(state: &State, groups: Option<&Pattern>, recent: usize) -> Vec<Message> {
+    groups.map_or_else(Vec::new, |groups| state.recent(groups, recent))
+}
+
+impl<S: Store> Shared<S> {
+    /// Starts a watch of `groups`' messages and of every session: its
+    /// first events are the whole state, taken under the same lock as
+    /// every later change, so none is missed or doubled.
+    pub(super) fn watch(
+        &self,
+        groups: Option<&Pattern>,
+        recent: usize,
+    ) -> (u64, mpsc::Receiver<Event>) {
+        self.watch_from(groups, false, |state| latest(state, groups, recent))
+    }
+
+    /// Starts a watch of `groups` whose first messages are those
+    /// `first` takes of the state, read under the lock as
+    /// [`Self::watch`]'s are. `first` holds that lock, so it reads no
+    /// file: a worker's watch takes every message shared there and
+    /// none as its first, then walks them for the latest within its
+    /// own reach once the node is let go. One of `messages_only` is
+    /// sent no session, first or later, and the sessions are not
+    /// gathered for it: among thousands of them that is megabytes a
+    /// watch, made under the lock every other ask waits on.
+    pub(super) fn watch_from(
+        &self,
+        groups: Option<&Pattern>,
+        messages_only: bool,
+        first: impl FnOnce(&State) -> Vec<Message>,
+    ) -> (u64, mpsc::Receiver<Event>) {
+        let mut inner = self.lock();
+        let (sender, receiver) = mpsc::channel(WATCH_BACKLOG);
+        let sessions = (!messages_only).then(|| Event::SessionsChanged {
+            sessions: inner.state.sessions(),
+        });
+        let messages = Event::MessagesChanged {
+            messages: first(&inner.state),
+        };
+        for event in sessions.into_iter().chain([messages]) {
+            // The channel is new and holds more than two, so this can't fail.
+            let _ = sender.try_send(event);
+        }
+        let id = inner.next_watch;
+        inner.next_watch += 1;
+        let kept = Kept {
+            sender,
+            messages_only,
+        };
+        inner.watches.insert(id, kept);
+        if let Some(groups) = groups {
+            inner.routes.insert(groups, id);
+        }
+        (id, receiver)
+    }
+
+    pub(super) fn unwatch(&self, id: u64) {
+        let mut inner = self.lock();
+        inner.watches.remove(&id);
+        inner.routes.remove(&id);
+    }
+}
+
+impl Inner {
+    pub(super) fn send_message(&mut self, message: Message) {
+        let heard = self.routes.listeners(&message.groups);
+        let event = Event::Message {
+            message: Box::new(message),
+        };
+        for id in heard {
+            self.send(id, &event);
+        }
+    }
+
+    /// Sends `event` to every watch it is for: one of the sessions to
+    /// none that asked for messages alone.
+    pub(super) fn send_all(&mut self, event: &Event) {
+        let sessions = of_sessions(event);
+        let hears = |kept: &Kept| !(sessions && kept.messages_only);
+        let watches = self.watches.iter();
+        let ids: Vec<u64> = watches
+            .filter(|(_, kept)| hears(kept))
+            .map(|(id, _)| *id)
+            .collect();
+        for id in ids {
+            self.send(id, event);
+        }
+    }
+
+    /// Sends `event` to one watch, letting it go if it has fallen too far
+    /// behind or left.
+    fn send(&mut self, id: u64, event: &Event) {
+        let Some(kept) = self.watches.get(&id) else {
+            return;
+        };
+        if kept.sender.try_send(event.clone()).is_err() {
+            self.watches.remove(&id);
+            self.routes.remove(&id);
+        }
+    }
+}
+
+/// Send a watch's client what it `asks` for, the whole state and then
+/// each change, until it says anything more, hangs up or falls too far
+/// behind.
 pub(super) async fn keep_watching<S: Store>(
     shared: &Shared<S>,
-    groups: Option<&Pattern>,
-    recent: usize,
+    asks: &Watch,
     mut lines: tokio::io::Lines<BufReader<tokio::net::unix::OwnedReadHalf>>,
     mut writing: tokio::net::unix::OwnedWriteHalf,
 ) {
@@ -23,7 +150,10 @@ pub(super) async fn keep_watching<S: Store>(
     {
         return;
     }
-    let (id, mut events) = shared.watch(groups, recent);
+    let groups = asks.groups.as_ref();
+    let (id, mut events) = shared.watch_from(groups, asks.messages_only, |state| {
+        latest(state, groups, asks.recent)
+    });
     loop {
         tokio::select! {
             event = events.recv() => {
