@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { whyGitKeeps } from "../../../lib/core/work/sweep-take.ts";
 import { disposeRepo, git } from "../../support/git-fixture.ts";
 import { emptiedSnapshot as emptiedIn } from "./support/emptied-snapshot.ts";
+import { monitorWatch } from "./support/monitor-off.ts";
 import { exec } from "./support/sweep-live.ts";
 
 const made: string[] = [];
@@ -28,24 +29,17 @@ describe("why git would keep a snapshot holding only files deleted and not stage
 		expect(await whyGitKeeps(exec, tree, commit)).toBeUndefined();
 	});
 
-	it("asks its status with git's file monitor off", async () => {
+	it("reads its index with git's file monitor off, the listing and the status alike", async () => {
 		const { tree, commit } = await emptiedSnapshot();
-		const statuses: string[] = [];
+		const { read, leftOn, watched } = monitorWatch(exec);
 
-		await whyGitKeeps(
-			(command, args) => {
-				if (args.includes("status")) {
-					statuses.push(args.slice(0, args.indexOf("status")).join(" "));
-				}
-				return exec(command, args);
-			},
-			tree,
-			commit,
-		);
+		await whyGitKeeps(watched, tree, commit);
 
-		expect(statuses).toEqual([
-			`-C ${tree} -c core.fsmonitor=false --no-optional-locks`,
+		expect(read, "the reads of its index").toEqual([
+			{ command: "ls-files", tree },
+			{ command: "status", tree },
 		]);
+		expect(leftOn, "the reads that left the monitor on").toEqual([]);
 	});
 
 	it("keeps it where no pin was given, as git's own remove would", async () => {

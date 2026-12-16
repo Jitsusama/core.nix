@@ -24,15 +24,27 @@ const IDLE = IDLE_HELD_MS + 60_000;
 const HOUR = 60 * 60 * 1000;
 
 /**
+ * What git was asked by `args`, past the options before its command:
+ * the tree, the settings and the locks it is told to leave. That each
+ * read goes with the file monitor off is the live cases' to prove.
+ */
+function wordsTo(args: readonly string[]): string {
+	let at = 0;
+	while (args[at]?.startsWith("-")) {
+		at += args[at] === "-C" || args[at] === "-c" ? 2 : 1;
+	}
+	return args.slice(at).join(" ");
+}
+
+/**
  * What git is made to answer of a snapshot clean at `commit`, by what
- * it is asked after the tree and the locks it is told to leave. The
- * status is asked with git's file monitor off, or no answer is its.
+ * it is asked past its options, as {@link wordsTo} reads them.
  */
 const cleanAt = (commit: string): Record<string, string> => ({
 	"rev-parse HEAD": commit,
 	"reflog --format=%H HEAD": commit,
 	"rev-parse --absolute-git-dir": "/nowhere/.git",
-	"-c core.fsmonitor=false status --porcelain=v1 --untracked-files=all": "",
+	"status --porcelain=v1 --untracked-files=all": "",
 });
 
 /**
@@ -59,7 +71,7 @@ function idleFakes(count: number) {
 			if (where !== undefined) judgedIn.add(where);
 			return {
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			};
 		},
@@ -125,7 +137,7 @@ describe("choosing the snapshots to take", () => {
 		const chosen = await idleSnapshots([...busy, ...free], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],
@@ -298,7 +310,7 @@ describe("choosing the snapshots to take", () => {
 		const chosen = await idleSnapshots([undated, dated], {
 			exec: async (_command, args) => ({
 				code: 0,
-				stdout: answers[args.slice(3).join(" ")] ?? "unasked",
+				stdout: answers[wordsTo(args)] ?? "unasked",
 				stderr: "",
 			}),
 			claims: [],

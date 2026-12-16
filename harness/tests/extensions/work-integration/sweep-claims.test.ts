@@ -46,7 +46,7 @@ import {
 	registerTreeProvider,
 } from "../../../lib/core/work/register.ts";
 import type { SweepClaims } from "../../../lib/core/work/sweep.ts";
-import { providerJudging } from "../../core/work/support/sweep-live.ts";
+import { providerJudging } from "../../core/work/support/judging-provider.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** The claims each sweep was given. */

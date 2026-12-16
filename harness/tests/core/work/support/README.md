@@ -6,7 +6,10 @@ stand-in process facts the sweep's live tests stand on, the worktrees
 a live session left alone that the idle worktree cases take, the
 snapshots one pinned and left alone that the idle snapshot cases take, the
 snapshot holding only a file deleted and not staged that the reclaim
-and last-look cases take, with a snapshot record's identity, and the
+and last-look cases take, with a snapshot record's identity, the
 store and the tree borrowing its objects that the borrowed-tree
 bundling cases stand on, with a git that can be stopped at one
-question.
+question, the judge of whether git's words turn its file monitor off,
+with an exec that notes each read of an index that left it on, and a
+stand-in provider of trees that imports nothing that runs, for cases on
+fake timers.

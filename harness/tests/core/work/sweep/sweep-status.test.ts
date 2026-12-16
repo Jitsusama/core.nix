@@ -17,9 +17,11 @@ import {
 	sweepWhileOpen,
 	IDLE as WORKTREE_IDLE,
 } from "../support/idle-worktree.ts";
+import { monitorWatch } from "../support/monitor-off.ts";
 import {
 	disposeAll,
 	exec,
+	leftWithWork,
 	machine,
 	RUNNING,
 	setUp,
@@ -82,34 +84,46 @@ describe("what a sweep asks git's status of", () => {
 		expect(most(), "how many statuses ran at once").toBe(1);
 	});
 
-	it("turns git's file monitor off at every status it asks, the idle rules' included", async () => {
-		// Where a repository sets the monitor on, a status that leaves it
-		// on starts a daemon a tree, which never exits. The guard on pi's
-		// git turns it off too; a read says so itself, as the listing's does.
+	it("turns git's file monitor off at every read of a tree's index, the idle rules' and the paced take's included", async () => {
+		// Where a repository sets the monitor on, any read of an index
+		// that bears its mark asks the daemon and starts one a tree, which
+		// never exits. The guard on pi's git turns it off too; a read says
+		// so itself, as the listing's does.
 		const setup = await setUp();
 		const ended = await setup.cut("ended", ["-b", "ended", "@", "main"]);
 		const pinned = await leftAlone(setup, "left", SNAPSHOT_IDLE);
 		const pushed = await pushedAndLeft(setup, "pushed", WORKTREE_IDLE);
-		const statuses: string[][] = [];
-		const watched: Exec = (command, args) => {
-			if (command === "git" && args.includes("status")) {
-				statuses.push([...args]);
-			}
-			return exec(command, args);
-		};
+		const worked = await leftWithWork(setup.cut, "left-with-work");
+		const { read, leftOn, watched } = monitorWatch(exec);
 
-		await sweepWhileOpen(setup, { exec: watched });
+		const outcome = await sweepWhileOpen(setup, {
+			exec: watched,
+			betweenIdleTakes: async () => {},
+		});
 
-		const asked = statuses.map((args) => args[args.indexOf("-C") + 1]);
 		expect(
-			[ended, pinned.tree, pushed.tree].filter((tree) => !asked.includes(tree)),
+			outcome.taken.map((tree) => tree.path).sort(),
+			"the trees taken, the one put aside among them",
+		).toEqual([ended, pinned.tree, pushed.tree, worked].sort());
+		const by = (command: string) =>
+			new Set(
+				read.filter((one) => one.command === command).map((one) => one.tree),
+			);
+		expect(
+			[ended, pinned.tree, pushed.tree, worked].filter(
+				(tree) => !by("status").has(tree),
+			),
 			"the trees whose status wasn't asked",
 		).toEqual([]);
+		// Staged where it was moved to, a name beside its own.
 		expect(
-			statuses
-				.map((args) => args.slice(0, args.indexOf("status")).join(" "))
-				.filter((before) => !before.includes("-c core.fsmonitor=false")),
-			"the statuses asked with the monitor left as the repository sets it",
+			[...by("add")].map((tree) => tree.replace(/\.going-[^/]*$/, "")),
+			"the trees staged whole to be put aside",
+		).toEqual([worked]);
+		expect(by("ls-files").has(pushed.tree), "its index was listed").toBe(true);
+		expect(
+			leftOn,
+			"the reads asked with the monitor left as the repository sets it",
 		).toEqual([]);
 	});
 

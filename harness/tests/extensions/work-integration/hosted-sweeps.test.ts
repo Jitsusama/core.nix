@@ -29,7 +29,7 @@ import {
 	markSweptOutside,
 } from "../../../lib/core/work/sweep-rest.ts";
 import { stateDir } from "../../../lib/internal/paths.ts";
-import { providerJudging } from "../../core/work/support/sweep-live.ts";
+import { providerJudging } from "../../core/work/support/judging-provider.ts";
 import { installTestHost } from "../../support/session-host.ts";
 
 /** Which conversation each sweep ran as. */

@@ -15,7 +15,7 @@ function kept(root: string, ...folder: string[]): string {
 	return at;
 }
 
-/** What a record says of its session, beyond when it opened. */
+/** What a record says of its session. */
 export interface RecordLeft {
 	sessionId: string;
 	/** The folder the session worked in. */
@@ -48,8 +48,8 @@ export function recordLeft(
 		file,
 		JSON.stringify({
 			instanceId: "instance",
-			openedAt: new Date(opened).toISOString(),
 			...record,
+			openedAt: record.openedAt ?? new Date(opened).toISOString(),
 		}),
 	);
 	if (written !== undefined) {

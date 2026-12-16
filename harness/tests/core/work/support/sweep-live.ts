@@ -101,21 +101,6 @@ export function elsewhere(
 	};
 }
 
-/**
- * A provider other than git's by the name `id`, which says whether
- * its trees are spent and calls each so, cutting and removing nothing.
- */
-export function providerJudging(id: string): TreeProvider {
-	return {
-		id,
-		specificity: 10,
-		appliesTo: () => false,
-		ensure: async () => ({ path: "" }),
-		release: async () => {},
-		whyKept: async () => undefined,
-	};
-}
-
 /** Why an ended tree holding a change is kept. */
 export const UNCOMMITTED_KEPT =
 	"it has uncommitted changes, which exist nowhere else";

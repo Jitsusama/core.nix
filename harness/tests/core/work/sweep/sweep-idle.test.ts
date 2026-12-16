@@ -25,15 +25,10 @@ import { sweepEndedTrees } from "../../../../lib/core/work/sweep.ts";
 import { IDLE_TAKES_PER_SWEEP } from "../../../../lib/core/work/sweep-idle.ts";
 import { GIT_REFUSED } from "../../../../lib/internal/sandbox/tree-git.ts";
 import { git } from "../../../support/git-fixture.ts";
-import {
-	find,
-	IDLE,
-	leftAlone,
-	movedByGit,
-	rewrite,
-} from "../support/idle-snapshot.ts";
+import { find, IDLE, leftAlone, rewrite } from "../support/idle-snapshot.ts";
 import {
 	HOUR,
+	movedByGit,
 	OPEN_SESSION,
 	type Setup,
 	sweepWhileOpen,
