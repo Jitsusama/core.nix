@@ -11,7 +11,7 @@ reader finds the file before reading any.
 - `node/`: the node, one per machine and realm, and all it serves.
 - `wire.rs`, `wire/`: the requests and replies of the node's local
   socket.
-- `state.rs`: what a node holds in memory for its clients.
+- `state.rs`, `state/`: what a node holds in memory for its clients.
 - `idle_bounds.rs`: seven numbers the page of ending an idle cell says
   by hand, under one name for a test outside the crate.
 - `record.rs`, `record/`: messages and sessions as clients read them.

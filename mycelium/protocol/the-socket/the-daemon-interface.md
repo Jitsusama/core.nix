@@ -78,7 +78,9 @@ how it stands, as the carry's own record says it, and it stands
 over `gone`. `not-presenting` waits on no minute's look: it is a
 session of the node's own machine whose connection to the node
 closed while the hold it ran in runs a program in which no session
-presents, said 45 seconds after that program was seen running so,
+presents, or one the node before this one left in such a hold that
+has not come back to this one, said 45 seconds after the node that
+says it first saw that program running so,
 by a look the node times for that judgement, and taken back the
 moment a process in that hold presents or the hold parks or ends. A
 parked hold counts nothing, nor does one whose holder waits for its

@@ -1111,6 +1111,9 @@ impl Pinner {
             if let Some(first) = self.pinning.found(end, &read, from) {
                 eprintln!("{}", pin::let_go(first, pin::UNJUDGED));
             }
+            if let Some(line) = pin::unchosen(&read).filter(|_| self.pinning.pinned.is_none()) {
+                eprintln!("{line}");
+            }
             self.last = read;
         }
         if let Some(moved) = self.pinning.take_hold(now) {
@@ -1148,6 +1151,7 @@ impl Pinner {
             if let Some(ends) = listed.ok().as_deref().and_then(pin::ends) {
                 self.pinning.flows(&ends, now);
                 if let Some(end) = self.pinning.ask(&ends, calling, now) {
+                    eprintln!("{}", pin::asking(end));
                     let (link, held) = (link.to_string(), self.pinning.held());
                     let (send, to) = (self.send.clone(), SocketAddrV4::new(end.to, end.port));
                     thread::spawn(move || send.send((end, hops::round(&link, to, &held))));

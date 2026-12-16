@@ -3,6 +3,7 @@
 
 use serde_json::{Value, json};
 
+use crate::record::{Message, Session};
 use crate::wire::Event;
 
 /// What this build reads `said` as, written back, from its text and
@@ -47,7 +48,67 @@ fn an_event_of_a_kind_this_build_knows_is_read_as_that_kind() {
         json!({"MessagesChanged": {"messages": []}}),
     ] {
         let same = Some(known.clone());
-        assert_eq!(read(&known), [same.clone(), same], "{known}");
+        assert_eq!(
+            read(&known),
+            [same.clone(), same],
+            "wanted a kind it knows read as that kind and written back the same: {known}"
+        );
+    }
+}
+
+/// What this build writes of `said` once it has read it as the record
+/// an event holds, so the event is said as a node writes it.
+fn kept<Record>(said: Value) -> Value
+where
+    Record: serde::de::DeserializeOwned + serde::Serialize,
+{
+    let read: Record = serde_json::from_value(said).expect("the record is read");
+    serde_json::to_value(read).expect("the record is written")
+}
+
+// The two kinds that hold one record each are read with all the
+// record says, a field this build has no name for among a
+// message's, and written back the same.
+#[test]
+fn an_event_of_one_session_or_one_message_is_read_whole_and_written_back_the_same() {
+    let session = kept::<Session>(json!({
+        "id": "0e50",
+        "address": "HERON",
+        "machine": "skiff",
+        "title": "Harbour work",
+        "groups": [],
+        "state": "idle",
+        "held": "5e55",
+        "at": "2026-11-16T10:00:00Z",
+    }));
+    let message = kept::<Message>(json!({
+        "id": "m-0e50",
+        "at": "2026-11-16T10:00:00Z",
+        "from": "HERON",
+        "groups": [],
+        "text": "the tide turns",
+        "starts": "2026-11-16T11:00:00Z",
+    }));
+    for (known, holds) in [
+        (
+            json!({"SessionChanged": {"session": session}}),
+            "Harbour work",
+        ),
+        (
+            json!({"Message": {"message": message}}),
+            "2026-11-16T11:00:00Z",
+        ),
+    ] {
+        assert!(
+            known.to_string().contains(holds),
+            "wanted the record to say {holds} as it is written: {known}"
+        );
+        let same = Some(known.clone());
+        assert_eq!(
+            read(&known),
+            [same.clone(), same],
+            "wanted it read whole and written back the same: {known}"
+        );
     }
 }
 

@@ -1,6 +1,7 @@
 //! What a join asks of its machine's node and reads of what answers.
 
 use super::*;
+use crate::rejoin::listed::{Leaves, keeps_none_yet, leaves};
 
 #[test]
 fn a_session_has_ended_only_when_the_node_lists_it_ended_and_unparked() {
@@ -292,5 +293,116 @@ fn the_part_more_a_join_waits_to_watch_again_is_less_than_the_wait() {
         spread(Duration::from_secs(30)).subsec_nanos(),
         0,
         "whole seconds of thirty"
+    );
+}
+
+/// How long a case here waits for a watch to end by what its node
+/// said: far longer than a read of one socket takes, so only a
+/// watch that ends by nothing is cut by it.
+const WITHIN: Duration = Duration::from_secs(30);
+
+/// An event of a kind this build doesn't know, as a node of a later
+/// build might say it to a watch.
+fn of_a_later_kind() -> String {
+    let later = serde_json::json!({"StartEnded": {
+        "held": "5e55",
+        "machine": "skiff",
+        "after_ms": 4000,
+    }});
+    later.to_string()
+}
+
+/// A stand-in node at `dir`'s `work.sock` that takes one watch,
+/// answers it and says `says`, a line each, all in one write. Its
+/// end of the watch is handed on still open, to be kept for as long
+/// as the case runs, so the watch ends by nothing but what was said.
+fn node_saying(
+    dir: &Path,
+    says: &[String],
+) -> std::sync::mpsc::Receiver<std::os::unix::net::UnixStream> {
+    use std::io::{BufRead as _, BufReader, Write as _};
+    let listens = std::os::unix::net::UnixListener::bind(dir.join("work.sock"));
+    let listens = listens.expect("a node's socket");
+    let mut said = serde_json::json!({"Ok": "Watching"}).to_string();
+    for line in says {
+        said.push('\n');
+        said.push_str(line);
+    }
+    said.push('\n');
+    let (hands, kept) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let (watching, _) = listens.accept().expect("the watch arrives");
+        let mut ask = String::new();
+        let read = BufReader::new(&watching).read_line(&mut ask);
+        read.expect("the ask is read");
+        let answered = (&watching).write_all(said.as_bytes());
+        answered.expect("the watch is answered");
+        let _ = hands.send(watching);
+    });
+    kept
+}
+
+// A node of a later build may say to a watch a kind of event this
+// build doesn't know. A watch for a hold's session passes it over,
+// as it does a message, and learns the session from what the node
+// says next. Taken for the watch's end, it would be a node that
+// went: watched again, and the session learnt a wait later or not
+// at all.
+#[tokio::test]
+async fn a_watch_for_a_session_passes_over_an_event_of_a_later_kind() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = [of_a_later_kind(), listing_it_as("idle")];
+    let _kept = node_saying(dir.path(), &says);
+    let node = dir.path().join("work.sock");
+    let target = Target::Held("5e55".to_owned());
+
+    let learnt = tokio::time::timeout(WITHIN, listed_in(&node, "skiff", &target)).await;
+
+    let session = match learnt {
+        Ok(Learnt::Session(session)) => Some(session),
+        Ok(Learnt::Went | Learnt::Unserved) | Err(_) => None,
+    };
+    assert_eq!(
+        session.as_deref(),
+        Some("0e50"),
+        "wanted the session the node listed after the kind this build doesn't know"
+    );
+}
+
+// The same of a join that waits on its session: the node lists it
+// in its hold, says an event of a later kind, and lists it ended.
+// The join hears the end. Taken for the watch's end, the later kind
+// would have the node watched again after the wait, and the end
+// said into a watch nobody reads.
+#[tokio::test]
+async fn a_join_that_waits_on_its_session_passes_over_an_event_of_a_later_kind() {
+    let dir = tempfile::tempdir().expect("a temporary folder");
+    let says = [
+        listing_it_as("idle"),
+        of_a_later_kind(),
+        listing_it_as("ended"),
+    ];
+    let _kept = node_saying(dir.path(), &says);
+    let node = dir.path().join("work.sock");
+    let target = Target::Held("5e55".to_owned());
+    let mut session = None;
+    let waits = (Duration::from_secs(3600), LEFT_AFTER);
+
+    let watching = leaves(&node, "skiff", &target, &mut session, waits, keeps_none_yet);
+    let left = tokio::time::timeout(WITHIN, watching).await;
+
+    let said = match left {
+        Ok(Leaves::Left(said)) => Some(said),
+        Ok(Leaves::Moved(..)) | Err(_) => None,
+    };
+    assert_eq!(
+        said.as_deref(),
+        Some("Harbour work has ended."),
+        "wanted the end the node said after the kind this build doesn't know"
+    );
+    assert_eq!(
+        session.map(|seen| seen.id),
+        Some("0e50".to_owned()),
+        "wanted the session it saw in its hold first kept as the one seen"
     );
 }
