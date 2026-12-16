@@ -25,7 +25,10 @@
  * A line of the person's in the log of the session that closes holds
  * a cell's quest as theirs only where that session is one of the
  * quest's own, as its record lists it: one that put the quest down
- * is, and one that only names it in a list is not.
+ * is, and one that only names it in a list is not. A line of theirs
+ * in the log of a session the record does list holds it from either,
+ * as does one of those logs this machine can't read
+ * (lib/internal/quest/sessions/wrote-in-another.ts).
  *
  * The quest the session has loaded is read before the sweep, with
  * the rest of what its own close reads (../transitions.ts). What

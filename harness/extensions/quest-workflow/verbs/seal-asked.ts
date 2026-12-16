@@ -255,14 +255,18 @@ function askedByPerson(questsRoot: string, id: string): boolean {
  * or one of those sessions has no log this machine can read, which
  * may hold one. Nothing where every session on it can be read and
  * none holds a line of theirs. The other sessions' logs are read
- * only where its own holds none.
+ * only where its own holds none. Where `onIt` is false the session
+ * is none of the hypha's own, as one that closes it by id is
+ * (../endings/held-by-id.ts): its log is then no log of the hypha's
+ * and is read only where the hypha's record lists it, with the rest.
  */
 function theirsByWriting(
 	state: QuestState,
 	quest: string,
 	session: ExtensionContext,
+	onIt: boolean,
 ): (typeof HELD_AS_THEIRS)["wrote" | "unread"] | undefined {
-	if (personSpokeIn(logOf(session))) return HELD_AS_THEIRS.wrote;
+	if (onIt && personSpokeIn(logOf(session))) return HELD_AS_THEIRS.wrote;
 	if (!state.questDir) return undefined;
 	const listed =
 		discoverQuests(state.questsRoot).index.quests.get(quest)?.doc.frontMatter
@@ -270,7 +274,7 @@ function theirsByWriting(
 	const another = wroteInAnother(
 		state.questDir,
 		listed,
-		currentSessionId(session, undefined),
+		onIt ? currentSessionId(session, undefined) : undefined,
 	);
 	return another === undefined ? undefined : HELD_AS_THEIRS[another];
 }
@@ -546,7 +550,8 @@ export function saidWithSeal(
  * where the caller asked ({@link startTheirsAtSeal}). `onIt` says
  * the session is one of the hypha's own, as one that has it loaded
  * is: a line of theirs in the log of a session that only names the
- * hypha by id (../endings/held-by-id.ts) is no line in its session.
+ * hypha by id (../endings/held-by-id.ts) is no line in its session,
+ * and the logs of the sessions its record lists are read either way.
  */
 export function sealHeld(
 	state: QuestState,
@@ -601,9 +606,7 @@ export function sealHeld(
 		? HELD_AS_THEIRS.asked
 		: startTheirs
 			? HELD_AS_THEIRS.start
-			: onIt
-				? theirsByWriting(state, quest, session)
-				: undefined;
+			: theirsByWriting(state, quest, session, onIt);
 	if (why === undefined) return goesOn();
 	if (yesTo(session, key, Date.now()) !== undefined) return goesOn();
 	// A record that is not whole refuses the conclude by itself, and
