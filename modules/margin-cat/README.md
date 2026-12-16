@@ -205,12 +205,26 @@ jumps each gap where she jumped it, in her shape and time: off the
 ground as its drawing comes over the further top's end, down as it's
 whole on the nearer, rising, tucked for a fifth of it about the top and
 reaching down, ten pixels up and 64 over the ground in 19 frames from
-its trot, flatter and sooner from its gallop, then its landing. While
-she walks it trots, her walk's pace, and by what her plan said it's
-never within 62 pixels of her and stops no sooner than a quarter of a
-second after she sits; where that needs it, it stands and watches her
-go first, its tail wagging now and then. Once she has sat it gallops to
-64 pixels short of its stop, no pile lying there yet. Her plan is only
+its trot, flatter and sooner from its gallop, then its landing. The
+three are drawn low in their square, legs folded flat and the bag
+pressed to its back, ten rows clear over each as her leap's have: on
+his laptop a top window's top is one of its squares under the screen's,
+and it rises all the same. It leaves five pixels up, its bag where its
+trot had it, and climbs half her arc more (`Follows.LEAPS`), so its
+paws clear what hers do and its bag comes to the screen's edge at the
+tuck and is never cut off by it. While
+she walks it trails her at her walk's pace (`Trots.hers`): two of its
+pixels a frame on his laptop's screen and three on his desk's, where a
+pixel of its is two thirds of one, its trot's drawings turning by the
+ground so no foot skates. Where she's more than 240 pixels ahead as she
+walks it gallops first, to close, and is down to its trot by 240
+(`Follows.trails`). By what her plan said it's never within 62 pixels of
+her and stops no sooner than a quarter of a second after she sits;
+where that needs it, it stands and watches her go first, its tail
+wagging now and then. Once she has sat it gallops to 64 pixels short of
+its stop, no pile lying there yet. It gallops once in a run: of closing
+first and of trotting till she sits, it takes the way that's there
+sooner. Her plan is only
 a plan, so the view holds it in the drawing it's in, never in the air,
 wherever its next would be nearer her than the bag's place
 (`MarginCatLedge.qml`'s `crowds()`). The pile lies on the side it comes
@@ -414,7 +428,12 @@ every tile of her workspace that's whole on the glass (`bound.tiles`,
 from `glass()`), from the left and down each stack, so where her way is
 a climb the puppy can still go by other tops, leap by leap. All are as
 her plan had them, the tiles where niri will bring them to rest. What
-the puppy makes of them is the ledge's.
+the puppy makes of them is the ledge's. The same list is said beside
+`bound` whatever she does (`doing.tiles`), sat too and never null, an
+empty list where no tile is whole on the glass: the puppy's first
+coming goes along those tops from the screen's edge (Joel, 2026-12-16
+19:24Z: "the puppy is not racing across the screen, he jumps up and
+down from the top").
 
 ## Her Yarn
 

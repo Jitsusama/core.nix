@@ -181,10 +181,10 @@ src/swarm/mod.rs room the width a row has left
 src/swarm/tests.rs room the width a row has left
 src/within.rs Room how much more a machine can take
 src/within.rs room how much more a machine can take
+tests/as_a_node/mod.rs room how much more a machine can take
 tests/asked.rs room an old form of a machine's name, written so a case refuses it in help
 tests/asked.rs rooms a form a case refuses in help, and the word the command is typed by
 tests/featured.rs ROOMY of a folder's path: short enough for a socket's
-tests/followed.rs room how much more a machine can take
 tests/gone.rs ROOMY of a folder's path: short enough for a socket's
 tests/held.rs ROOMY of a folder's path: short enough for a socket's
 tests/joined.rs ROOMY of a folder's path: short enough for a socket's

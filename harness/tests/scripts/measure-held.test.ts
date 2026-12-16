@@ -161,6 +161,7 @@ describe("a measure beside a pass holding the ledger", () => {
 
 			const report = readFileSync(out, "utf8");
 			expect(report).not.toContain("didn't index");
+			expect(report).toContain("\n## Pains This Machine Read on Itself\n");
 			expect(report).toContain("\n## Waits on One Named Cell or Machine\n");
 			expect(report).not.toContain("Not counted this time");
 			expect(readStamp(stateDir("observability"))).toMatchObject({

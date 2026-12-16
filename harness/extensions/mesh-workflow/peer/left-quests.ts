@@ -32,7 +32,7 @@ import {
 	takeLeftTurn,
 } from "../../../lib/mesh/looks/left-quests.ts";
 import { ownChangesBeside } from "../../../lib/mesh/looks/own-changes.ts";
-import { ownChanges } from "../../../lib/mesh/looks/own-landed.ts";
+import { changesKeptHere } from "../../../lib/mesh/looks/own-landed.ts";
 import {
 	judge,
 	keepJudged,
@@ -232,7 +232,7 @@ export async function takeLeftQuests(
 			if (still.quests.has(one.quest)) continue;
 			try {
 				const changes = asked.includes(one.quest)
-					? ownChanges(turn.dir, one.quest)
+					? changesKeptHere(turn.dir, one.quest)
 					: one.changes;
 				answered ||= changes.some((change) => change.stands?.readAt === now);
 				for (const change of toJudge(changes, now)) {

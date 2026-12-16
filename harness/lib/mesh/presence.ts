@@ -104,6 +104,7 @@ import { type Spoke, saidOfPerson } from "./presence-person.ts";
 import { type Roles, rolesSaid } from "./presence-roles.ts";
 import { type CarriesOn, rolledFromSaid } from "./presence-rolled-from.ts";
 import { type QuestRead, refusesRoomsSaid } from "./presence-rooms.ts";
+import { type Run, runSaid } from "./presence-run.ts";
 import { type ScreenFocus, screenSaid } from "./presence-screen.ts";
 import { questShared, type Share, sharesSaid } from "./presence-shares.ts";
 import { type Strip, stripSaid } from "./presence-strip.ts";
@@ -148,7 +149,7 @@ function landingsFrom(value: unknown): Landing[] {
 }
 
 /** One peer, as it is seen on the mesh, with the roles it says. */
-export interface Presence extends Roles, Spoke, CarriesOn {
+export interface Presence extends Roles, Spoke, CarriesOn, Run {
 	/** The pi session id, which outlives the process. */
 	readonly session: string;
 	/** The addresses it answers to, the one it signs with first. */
@@ -207,13 +208,6 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	 * lift.
 	 */
 	readonly pausedBy?: string;
-	/**
-	 * When its session ended for good, as an ISO time: put down, or
-	 * switched away from, rather than parked, reloaded or killed. Its
-	 * presence stays a day so senders hear it ended, and this tells that
-	 * from a crash, which leaves none (health's agents that died).
-	 */
-	readonly ended?: string;
 	/** When the run in progress began, as an ISO time, while busy. */
 	readonly since?: string;
 	/**
@@ -1374,9 +1368,7 @@ function presenceRead(value: unknown): Presence | undefined {
 		...(typeof one.boot === "string" && one.boot !== ""
 			? { boot: one.boot }
 			: {}),
-		...(typeof one.ended === "string" && one.ended !== ""
-			? { ended: one.ended }
-			: {}),
+		...runSaid(one),
 		...(typeof one.repo === "string" ? { repo: one.repo } : {}),
 		...(standingFrom(one.wanting).length > 0
 			? { wanting: standingFrom(one.wanting) }

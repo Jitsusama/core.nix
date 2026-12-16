@@ -10,6 +10,8 @@
  * each tool declared against whether it was called that day, what
  * each line said into the void cost to route, what each quest spent
  * in seven days against what it landed that is live (missions.ts),
+ * on a day's measure the context found through the network against
+ * the context questions put to a hub (context-count.ts),
  * and what this machine's idle cells and their wakes cost on the UTC
  * day before. Its
  * sensor counts the refusals, guard blocks and habits that recurred
@@ -50,6 +52,11 @@
  * Either measure also holds, before what the void cost, the asks
  * that reached the person over the last seven days, day by day, by
  * what he did with each (ask-sensor.ts).
+ *
+ * Before what the void cost, either measure says the calls this
+ * machine's sessions had refused or failed over the seven whole days
+ * before, a row a day, with how many went sore and how many of those
+ * a session put to the network (`own-pain.ts`).
  *
  * Just before the idle cells a day's measure says what each
  * receptor of this machine's mycelium nodes fed its cells: how many
@@ -95,12 +102,14 @@ import { stateDir } from "../lib/internal/paths.ts";
 import { renderReport as renderAsks, senseAsks } from "./ask-sensor.ts";
 import { type Ask, ask, section as behindGreen } from "./behind-green.ts";
 import { loadSection } from "./cell-load.ts";
+import { contextSection } from "./context-count.ts";
 import { shareCounts } from "./counts-shared.ts";
 import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { missionsSection } from "./missions.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { painsSection } from "./own-pain.ts";
 import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { receptorsSection } from "./receptors-fed.ts";
 import { runsOfDay } from "./runs-by-pair.ts";
@@ -257,11 +266,16 @@ export async function measure(opts: {
 		"",
 		asked.trimEnd(),
 		"",
+		(await painsSection(opts.now, SENSED_DAYS)).trimEnd(),
+		"",
 		theVoid.trimEnd(),
 		"",
 		missions.trimEnd(),
 		"",
 		...(opts.span === "day" ? [receptorsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [contextSection(lastWholeDay(opts.now)).trimEnd(), ""]
+			: []),
 		idle.trimEnd(),
 		"",
 		waitsSection(opts.now, SENSED_DAYS).trimEnd(),

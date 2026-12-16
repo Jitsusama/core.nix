@@ -53,6 +53,12 @@ export interface HandedTree {
 	readonly patch?: string;
 	/** The sparse checkout it stood in; absent when it had none, or an older harness carried it. */
 	readonly sparse?: Sparse;
+	/**
+	 * Set where it is a checkout of the session's own, carried by its
+	 * folder (start-placed.ts): an arrival makes it apart from a
+	 * checkout there that has its branch checked out.
+	 */
+	readonly own?: true;
 }
 
 /** A done file: a session's work, carried. */
@@ -291,6 +297,7 @@ function isHandedTree(value: unknown): value is HandedTree {
 		(tree.bundle === undefined || isPlain(tree.bundle)) &&
 		(tree.patch === undefined || isPlain(tree.patch)) &&
 		(tree.sparse === undefined || isSparse(tree.sparse)) &&
+		(tree.own === undefined || tree.own === true) &&
 		Array.isArray(tree.needs) &&
 		tree.needs.every(isNeeded)
 	);

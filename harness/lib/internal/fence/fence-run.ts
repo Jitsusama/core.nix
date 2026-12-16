@@ -75,6 +75,7 @@ import { ARGS_FD } from "./fence-command.ts";
 import { keptConfigHome } from "./fence-config-home.ts";
 import type { Disk } from "./fence-disk.ts";
 import { dockerHoldsCredentials } from "./fence-docker.ts";
+import { gatewayKeyVariables } from "./fence-gateway-key.ts";
 import { offloadHidden } from "./fence-grant-folder.ts";
 import {
 	hiddenHome,
@@ -433,6 +434,7 @@ export function fenceRunText(
 			treesRoot,
 			tree: away.tree,
 			hides,
+			keys: machine.keyVariables,
 		});
 	}
 	// fence-child.ts hands the text to bash in a variable, never as its
@@ -701,6 +703,8 @@ function macFenceText(
 		readonly tree: string | undefined;
 		/** What the fence hides in the home, the machine's own rows with it. */
 		readonly hides: readonly string[];
+		/** The key variables the same reading of the machine's config told. */
+		readonly keys: readonly string[] | undefined;
 	},
 ): FenceRunMade {
 	const { treesRoot, tree, hides } = laid;
@@ -870,6 +874,8 @@ function macFenceText(
 			].join("; "),
 			profile,
 			sandboxExec,
+			// The agent fence alone: strict here hands on what it did.
+			ask.kind === STRICT ? undefined : gatewayKeyVariables(home, laid.keys),
 		),
 	};
 }

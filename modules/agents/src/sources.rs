@@ -441,7 +441,10 @@ impl Inputs {
     /// whose session came back without it, and an answer the node took
     /// for the session that ended is owed again.
     fn keep_wants(&mut self, ms: i64, paths: &Paths) {
-        let live = session::in_order(self.sessions.records().map(|(_, one)| Session(one)), &|_| 0);
+        // One whose presence says it ended asks nothing as a session
+        // that runs, whatever standing the record still says.
+        let running = self.sessions.records().map(|(_, one)| Session(one));
+        let live = session::in_order(running.filter(|one| ended_at(*one).is_none()), &|_| 0);
         let now = u128::try_from(ms).unwrap_or(0);
         let made = wants::records(&live, &JoelCan::default(), (&self.put_off, now));
         let mut heard: HashMap<String, wants::kept::Heard> = HashMap::new();
@@ -470,6 +473,15 @@ impl Inputs {
                 *stands = wants::kept::Heard::Held;
             }
         }
+        // Whether no record of the node's listing, read whole, names an
+        // address at all: more than unheard, which a presence gone says.
+        let named: Vec<String> = self
+            .sessions
+            .records()
+            .flat_map(|(_, one)| Session(one).addresses().map(capitals))
+            .collect();
+        let whole = self.answered.sessions;
+        let unlisted = |address: &str| whole && !named.iter().any(|one| one == address);
         let mut saying: HashMap<String, Vec<String>> = HashMap::new();
         for (key, one) in self.sessions.records() {
             let one = Session(one);
@@ -494,6 +506,15 @@ impl Inputs {
             })
             .map(|(address, _)| address.clone())
             .collect();
+        // A session that said it ended took back what its last word
+        // names no more, where no session heard says a newer one.
+        let heard_now =
+            |address: &str| heard.contains_key(address) || asking.iter().any(|one| one == address);
+        for (address, word) in last_words(&self.sessions, &heard_now) {
+            for line in self.kept_wants.taken_back(&address, &word) {
+                eprintln!("{line}");
+            }
+        }
         let stands = |address: &str| {
             if let Some(parked) = holding.get(address) {
                 return wants::kept::Heard::Holding { parked: *parked };
@@ -502,7 +523,11 @@ impl Inputs {
                 return wants::kept::Heard::Anew;
             }
             let stands = heard.get(address).copied();
-            stands.unwrap_or(wants::kept::Heard::Unheard)
+            stands.unwrap_or(if unlisted(address) {
+                wants::kept::Heard::Unlisted
+            } else {
+                wants::kept::Heard::Unheard
+            })
         };
         for line in self.kept_wants.heard(&made, stands, ms) {
             eprintln!("{line}");
@@ -511,6 +536,7 @@ impl Inputs {
             .into_iter()
             .filter_map(|address| {
                 let said = saying.remove(&address)?;
+                self.kept_wants.said_by(&address, &said);
                 Some((address, said))
             })
             .collect();
@@ -524,7 +550,11 @@ impl Inputs {
     fn kept_want_heard(&mut self, heard: &Heard, paths: &Paths) {
         match heard {
             Heard::KeptAnswer(address, answer, now) => {
-                self.kept_wants.answered(address, answer, *now);
+                if self.kept_wants.answered(address, answer, *now)
+                    && let Some(line) = self.kept_wants.beside_stands(address)
+                {
+                    eprintln!("{line}");
+                }
             }
             Heard::WantGiven(address, gave) => {
                 if let Some(line) = self.kept_wants.given(address, gave) {
@@ -972,6 +1002,76 @@ pub(crate) fn reads(listed: &'static str, answer: &Value) -> Option<bool> {
         eprintln!("agents: the node's {listed} don't each say a key, so that list is unread");
     }
     Some(read)
+}
+
+/// When the session of a record said it ended, where its presence
+/// says so (`ended`, a time): its last word, which the node lists
+/// for a while after (mycelium's src/node/worker).
+fn ended_at(one: Session) -> Option<i64> {
+    clock::ms_of(one.presence()?.get("ended")?)
+}
+
+/// Whether the session of a record says its end was chosen
+/// (`endChosen`): by his keys, a close or its own end of its work,
+/// which the harness says at no other end. One beginning again,
+/// carried or signalled says it ended too, and asks on once it is
+/// back, so its word takes nothing back.
+fn end_chosen(one: Session) -> bool {
+    let chose = one
+        .presence()
+        .and_then(|presence| presence.get("endChosen"));
+    chose == Some(&Value::Bool(true))
+}
+
+/// The newest last word of a chosen end (`end_chosen`) under each
+/// address no session heard now goes by (`heard_now`), by that
+/// address: which session said it, when it said it ended,
+/// and each thing it asks him still by then, its kind and its start:
+/// its presence's `wants`, everything in `wanting`, whoever that is
+/// for, and each ask it names as held for a wake (`heldAsks`, by the
+/// want's id, its kind and start), which a session started again
+/// raises anew. Naming more only keeps more.
+fn last_words(
+    sessions: &Held,
+    heard_now: &dyn Fn(&str) -> bool,
+) -> HashMap<String, wants::kept::LastWord> {
+    let mut words: HashMap<String, wants::kept::LastWord> = HashMap::new();
+    for (key, one) in sessions.records() {
+        let one = Session(one);
+        let address = capitals(one.address());
+        let (Some(ended), Some(presence)) = (ended_at(one), one.presence()) else {
+            continue;
+        };
+        if !end_chosen(one) {
+            continue;
+        }
+        let older = words
+            .get(&address)
+            .is_some_and(|word| word.ended_ms >= ended);
+        if address.is_empty() || heard_now(&address) || older {
+            continue;
+        }
+        let first = presence.get("wants").into_iter();
+        let beside = presence.get("wanting").and_then(Value::as_array);
+        let asked = first
+            .chain(beside.into_iter().flatten())
+            .filter_map(|wants| {
+                let since = clock::ms_of(&wants["since"])?;
+                Some((wants["kind"].as_str().unwrap_or("").to_owned(), since))
+            });
+        let held = presence.get("heldAsks").and_then(Value::as_array);
+        let held = held.into_iter().flatten().filter_map(|name| {
+            let (kind, since) = name["want"].as_str()?.split_once('@')?;
+            Some((kind.to_owned(), clock::ms_of(&Value::from(since))?))
+        });
+        let word = wants::kept::LastWord {
+            session: key.to_owned(),
+            ended_ms: ended,
+            still: asked.chain(held).collect(),
+        };
+        let _ = words.insert(address, word);
+    }
+    words
 }
 
 /// Holds `now` in place of what `held` was, saying whether it reads
@@ -2113,6 +2213,210 @@ pub(crate) mod tests {
             ),
             (&json!(true), &json!(true), true),
             "an ask he put off while its session is unheard doesn't say so, or isn't kept so"
+        );
+    }
+
+    /// SKIFF's session as the node lists one that said it ended, on the
+    /// machine that made a worker machine's: no standing (a change
+    /// takes the one it had away), and the last presence it said,
+    /// whole, ended at `ended` and asking what `still` adds.
+    fn skiff_ended(ended: &str, still: &Value) -> Value {
+        let mut presence = json!({"addresses": ["SKIFF"], "ended": ended, "endChosen": true});
+        for (part, said) in still.as_object().into_iter().flatten() {
+            presence[part] = said.clone();
+        }
+        json!({"key": "session:a", "kind": "session", "here": false, "state": "ended",
+            "standing": null, "presence": presence})
+    }
+
+    /// What is served of SKIFF five seconds after its session, which
+    /// asked at noon, is listed anew as `last` says it: the want's
+    /// kind, whether it says its session unheard, and how many things
+    /// stand beside it; none where nothing is served.
+    fn skiff_after(asking: &Value, last: &[Value]) -> Option<(Value, Value, usize)> {
+        let folder = std::env::temp_dir().join(format!("agents-ended-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let mut inputs = Inputs::default();
+        let said = Heard::Sessions(json!({"records": [asking]}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON);
+        let said = Heard::Sessions(json!({"changed": last}));
+        let _ = heard_at(&mut inputs, &paths, said, NOON + 5_000);
+        let want = skiff_want(&inputs, NOON + 5_000);
+        let _ = fs::remove_dir_all(&folder);
+        want.map(|want| {
+            let beside = want["also"].as_array().map_or(0, Vec::len);
+            (want["wants"].clone(), want["unheard"].clone(), beside)
+        })
+    }
+
+    /// What SKIFF asks is let go once the node lists its session ended
+    /// by a last word that names the ask no more: the session took it
+    /// back as it ended for good, and three such rows stood on his list
+    /// with nobody to take an answer (2026-12-16). One the last word
+    /// still names stands, unheard; so does one asked since that end,
+    /// which is another session's; and one a session running under the
+    /// address says, whose word is the newer; and one the word names
+    /// as held for a wake, which a session started again raises anew.
+    /// A record closed says the same as one of no standing.
+    #[test]
+    fn an_ask_its_session_took_back_as_it_ended_is_let_go() {
+        let after = "2026-12-15T12:00:03.000Z";
+        let asked = skiff_asking()["presence"]["wants"].clone();
+        let naming = json!({"wants": asked});
+        let holding = json!({"heldAsks": [{"want": "question@2026-12-15T12:00:00.000Z",
+            "raised": 1}]});
+        let none = json!({});
+        let mut closed = skiff_ended(after, &none);
+        closed["standing"] = json!("closed");
+        let mut running = skiff_asking();
+        running["key"] = json!("session:b");
+        // An end nobody chose, as a session beginning again says one.
+        let mut unchosen = skiff_ended(after, &none);
+        unchosen["presence"]["endChosen"] = Value::Null;
+        // Its own session heard no more, and another's chosen end.
+        let unheard = json!({"key": "session:a", "standing": "closed", "presence": null});
+        let mut another = skiff_ended(after, &none);
+        another["key"] = json!("session:b");
+        let stands = Some((json!("question"), json!(true), 0));
+        assert_eq!(
+            (
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none)]),
+                skiff_after(&skiff_asking(), &[closed]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &naming)]),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &holding)]),
+                skiff_after(
+                    &skiff_asking(),
+                    &[skiff_ended("2026-12-15T11:59:00.000Z", &none)]
+                ),
+                skiff_after(&skiff_asking(), &[skiff_ended(after, &none), running]),
+                skiff_after(&skiff_asking(), &[unchosen]),
+                skiff_after(&skiff_asking(), &[unheard, another]),
+            ),
+            (
+                None,
+                None,
+                stands.clone(),
+                stands.clone(),
+                stands.clone(),
+                Some((json!("question"), Value::Null, 0)),
+                stands.clone(),
+                stands,
+            ),
+            "what is served of an ask once its session is listed ended, as (kind, unheard, \
+             how many beside), by a last word: naming it no more, the same of a closed \
+             record, naming it still, naming it held for a wake, said before it was \
+             asked, with a session running under the address that says it, saying no \
+             end was chosen, and the word of another session than asked it"
+        );
+    }
+
+    /// A session that ends for good settles what waited on his yes and
+    /// leaves its question in its last word (the harness): the yes is
+    /// taken back and the question stands, served first, unheard, as
+    /// the very ask it was beside.
+    #[test]
+    fn a_question_its_ended_session_still_names_stands_as_its_approval_goes() {
+        let question = json!({"kind": "question", "said": "Which tide?", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "ebb", "label": "Ebb"}]}});
+        let approval = json!({"kind": "approval", "said": "Land it?", "forPerson": true,
+            "since": "2026-12-15T12:00:00.000Z",
+            "ask": {"choices": [{"value": "yes", "label": "Yes"}]}});
+        let asking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, question]}});
+        let both = skiff_after(&asking, &[]);
+        let last = json!({"wants": question, "wanting": [question]});
+        let ended = skiff_ended("2026-12-15T12:00:03.000Z", &last);
+        // A look with choices is the harness's to resolve: no last
+        // word names one, so none is taken back for being unnamed.
+        let look = json!({"kind": "look", "said": "The page", "forPerson": true,
+            "since": "2026-12-15T12:00:01.000Z",
+            "ask": {"choices": [{"value": "keep", "label": "Keep It"}]}});
+        let looking = json!({"key": "session:a", "standing": "running",
+            "presence": {"addresses": ["SKIFF"], "wants": approval,
+                "wanting": [approval, look]}});
+        let emptied = skiff_ended("2026-12-15T12:00:03.000Z", &json!({}));
+        assert_eq!(
+            (
+                both,
+                skiff_after(&asking, &[ended]),
+                skiff_after(&looking, &[emptied])
+            ),
+            (
+                Some((json!("approval"), Value::Null, 1)),
+                Some((json!("question"), json!(true), 0)),
+                Some((json!("look"), json!(true), 0))
+            ),
+            "what is served of a session asking his yes and a question, as (kind, \
+             unheard, how many beside), while it runs and once its last word names the \
+             question alone; and of one asking his yes and a look with choices, once \
+             its last word names nothing"
+        );
+    }
+
+    /// What SKIFF asks says since when no session record has named
+    /// SKIFF, once the node's listing, read whole, has named none for a
+    /// quarter of an hour, and stands on unheard all the same: absence
+    /// alone ends no ask, a machine stopped for a night showing the
+    /// same, but three rows of ended sessions stood on his list saying
+    /// only that their session wasn't heard (2026-12-16). It says
+    /// nothing short of the quarter hour, which a session moving or
+    /// started again comes back inside, nor while the node's watch is
+    /// away, whose last list is no reading of who is left.
+    #[test]
+    fn an_ask_no_whole_listing_names_says_since_when_and_stands_on() {
+        let folder = std::env::temp_dir().join(format!("agents-unlisted-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&folder);
+        let paths = paths_in(&folder);
+        let quarter = 15 * 60_000;
+        let kelp = |heard: i64| {
+            Heard::Sessions(
+                json!({"changed": [{"key": "session:b", "standing": "running",
+                "heard": heard, "presence": {"addresses": ["KELP"]}}]}),
+            )
+        };
+        let since = |inputs: &Inputs, ms: i64| {
+            skiff_want(inputs, ms)
+                .map(|want| (want["unheard"].clone(), want["unlistedSince"].clone()))
+        };
+        let left = |away: bool| {
+            let mut inputs = Inputs::default();
+            let said = Heard::Sessions(json!({"records": [skiff_asking()]}));
+            let _ = heard_at(&mut inputs, &paths, said, NOON);
+            let gone = Heard::Sessions(json!({"gone": ["session:a"]}));
+            let _ = heard_at(&mut inputs, &paths, gone, NOON + 1_000);
+            if away {
+                let hung_up = Stands::Away("ended: the daemon hung up".to_owned());
+                let _ = heard_at(
+                    &mut inputs,
+                    &paths,
+                    Heard::SessionsStand(hung_up),
+                    NOON + 2_000,
+                );
+            }
+            let within = NOON + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(1), within);
+            let short = since(&inputs, within);
+            let past = NOON + 1_000 + quarter;
+            let _ = heard_at(&mut inputs, &paths, kelp(2), past);
+            (short, since(&inputs, past))
+        };
+        let (listed, away) = (left(false), left(true));
+        let _ = fs::remove_dir_all(&folder);
+        let unsaid = Some((json!(true), Value::Null));
+        assert_eq!(
+            (listed, away),
+            (
+                (
+                    unsaid.clone(),
+                    Some((json!(true), json!("2026-12-15T12:00:01.000Z")))
+                ),
+                (unsaid.clone(), unsaid)
+            ),
+            "an ask whose session left a whole listing, as (unheard, unlisted since) a second \
+             short of the quarter hour and at it, then the same with the node's watch away"
         );
     }
 

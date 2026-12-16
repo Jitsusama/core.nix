@@ -208,6 +208,7 @@ import {
 	settledHidden,
 	whyUnhidden,
 } from "../workplace/hidden.ts";
+import { keyVariablesTold } from "./fence-gateway-key.ts";
 import { broadRow, fencesOwn, type OwnPlace } from "./fence-hidden-broad.ts";
 import {
 	type FollowedReader,
@@ -283,9 +284,17 @@ export const FENCE_HIDDEN = readFenceHidden(
  * the one caller that judges by them all the same
  * (`../sandbox/session-file-fence.ts`); a link's refusal carries
  * none, since rows read through such a link may be a command's own.
+ * The same reading tells `keyVariables`, the variables its `host`
+ * section says the model gateway's key goes under, the config home
+ * named elsewhere telling its own beside them, so a fence that hands
+ * on none of them (`fence-gateway-key.ts`) reads no config again.
  */
 export type MachineHidden =
-	| { readonly places: readonly HiddenPlace[]; readonly from: string }
+	| {
+			readonly places: readonly HiddenPlace[];
+			readonly from: string;
+			readonly keyVariables?: readonly string[];
+	  }
 	| { readonly refused: string; readonly read?: readonly HiddenPlace[] };
 
 /** What reads the config at `path` at once, unless `loadPackageConfigSync`. */
@@ -424,8 +433,9 @@ export function machineHidden(
 		};
 	}
 	const elsewhere = otherConfig(home, ask.env ?? process.env);
-	if (elsewhere !== undefined) {
-		const other = settledHidden(load(elsewhere));
+	const beside = elsewhere === undefined ? undefined : load(elsewhere);
+	if (elsewhere !== undefined && beside !== undefined) {
+		const other = settledHidden(beside);
 		const names =
 			other.unread === undefined
 				? other.places.length > 0
@@ -479,7 +489,16 @@ export function machineHidden(
 			read: settled.places,
 		};
 	}
-	return { places: settled.places, from: loaded.path };
+	const keyVariables = [
+		...keyVariablesTold(loaded),
+		...(beside === undefined ? [] : keyVariablesTold(beside)),
+	];
+	return {
+		places: settled.places,
+		from: loaded.path,
+		// Said only where a config tells one, as most tell none.
+		...(keyVariables.length > 0 ? { keyVariables } : {}),
+	};
 }
 
 /**

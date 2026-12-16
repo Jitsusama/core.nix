@@ -69,6 +69,7 @@ import {
 	TO_DO_UNWRITTEN,
 	toDoGone,
 } from "../wait.ts";
+import { takeAgain } from "./again.ts";
 import type { MeshState } from "./mesh.ts";
 
 /**
@@ -540,6 +541,12 @@ export function createSteerer(m: MeshState) {
 				}
 				if (one.act === "answer") {
 					answerFromAway(one, inbox);
+					return;
+				}
+				// An ask to begin again is its seat's follower's to weigh, and
+				// says nothing of whether the person is at the desk.
+				if (one.act === "again") {
+					takeAgain(m, one);
 					return;
 				}
 				// A resume, a talk or typing says the person is at the desk; a

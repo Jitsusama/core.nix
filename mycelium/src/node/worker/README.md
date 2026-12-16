@@ -63,7 +63,8 @@ What a session reads where it can't open the node's own socket:
 - `reads.rs`, `reads/`: the realm, from a hold started looser than
   strict on a room.
 - `hyphae.rs`, `hyphae/`: the quests its node's store holds, and
-  which of them say a need's words.
+  which of them say a need's words, with which of the quests of the
+  machine this node hangs from do.
 - `sensed.rs`: what cells sense, said by a reader and read by a lane.
 - `receptor_said.rs`: how a reader stands as a source's receptor,
   written by the node into its own receptors' folder.

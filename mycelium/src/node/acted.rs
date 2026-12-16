@@ -133,7 +133,9 @@ impl<S: Store> Shared<S> {
     /// pinned it, but for one a worker this node dialled asks of one
     /// other machine, which is handed on to it
     /// ([`Self::act_runs_on`]). It is kept in the record of runs on
-    /// each machine, by its name, with who asked it and from where.
+    /// each machine, by its name, with who asked it and from where,
+    /// and one handed on says which worker it is handed on for
+    /// ([`super::run_dialled::where_asked`]).
     pub(super) async fn act(
         &self,
         mut asked: Run,
@@ -193,6 +195,9 @@ impl<S: Store> Shared<S> {
             "act": name,
             "asker": who(cell.as_deref(), by),
         });
+        // Where the machine it came from says it was asked is kept
+        // beside that machine, and a worker's handed on names it.
+        super::run_dialled::where_asked(&mut asked, dialled, &mut started);
         let said = if on == self.machine {
             let declarers = &self.runs.declarers;
             let declared = acts::asked(&self.declared, &name, declarers, &self.machine)
@@ -211,13 +216,15 @@ impl<S: Store> Shared<S> {
         } else {
             // What crosses the link is made of the name and the machine
             // alone, so nothing a run said beside its act, as a quest,
-            // steers the link either.
+            // steers the link either, but for the worker it is handed
+            // on for, which this node says.
             let mut sent = Act {
                 name: name.clone(),
                 on: on.clone(),
             }
             .run();
             sent.by = Some(by);
+            sent.asked_on = asked.asked_on.take();
             sent.act = Some(Box::new(Acting {
                 name: name.clone(),
                 asker: cell.clone(),

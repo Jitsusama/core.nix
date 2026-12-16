@@ -53,6 +53,14 @@ const FURTHER = 480;
 const QUICKENS = 42;
 const RUNS = Math.round((Runs.PACE * MarginCat.FINE * TICK) / Runs.MS);
 const BOLTS = 10;
+// Her walk's pace in its pixels a frame, each `pixel` that many of the screen's: two
+// on his laptop's own screen and three on his desk's, where a pixel of its is two
+// thirds of one (Joel, 2026-12-15: "follow after the kitty"). It trails her at that,
+// never under its own trot nor over the pace next above it.
+function hers(pixel) {
+    const walks = (Runs.PACE * TICK) / Runs.MS / pixel;
+    return Math.max(STEP, Math.min((RUNS + STEP) / 2, Math.floor(walks + 1e-6)));
+}
 const TURNS = Math.round(Runs.EACH / TICK);
 // How far from a stand it's at its gallop at the nearest where it `hurries` after her
 // with the pile in its bag (Joel, 2026-12-16: "the puppy, when moving across windows,
@@ -129,8 +137,9 @@ function galloped(drawing) {
 // covers, as its visit at play is drawn. Its gait is the one for the ground it trots
 // `over`, this way's unless said: half a way goes at the whole way's. Where it
 // `hurries` it gallops from that near the stand at this end, and at none of its paces
-// past `hurries.most`, the one the other half of its way has where the two meet; and
-// its steps beside the stand are the brisk ones (near()).
+// past `hurries.most`, the one the other half of its way has where the two meet; its
+// steps beside the stand are the brisk ones (near()); and its trot is `hurries.pace`
+// pixels a frame, hers, its drawings turning by the ground so no foot skates.
 function far(from, to, how) {
     const { stops, over, hurries } = how;
     const along = to > from ? 1 : -1;
@@ -138,7 +147,8 @@ function far(from, to, how) {
     const close = Math.min(span, NEAR);
     const trotted = over ?? Math.max(0, Math.min(span, FAR) - NEAR - EASE);
     const gait = Puppy.trot(trotted / MarginCat.FINE);
-    const fast = gait.ms > 0 ? Math.max(1, Math.round((trotted / gait.ms) * TICK)) : 1;
+    const fast = hurries?.pace
+        ?? (gait.ms > 0 ? Math.max(1, Math.round((trotted / gait.ms) * TICK)) : 1);
     // Each pace from the pile out: how far from where it stops the pace goes `to`,
     // a frame's ground at it, and the ground a drawing covers at it.
     const clocked = frame => ({ frame, drawing: frame * TURNS });
@@ -167,7 +177,9 @@ function far(from, to, how) {
     for (const pace of paces) {
         const till = Math.min(span, pace.to);
         while (gone < till) {
-            const size = Math.min(pace.frame, till - gone);
+            // Hurrying, a pace's last frame runs on into the next one's ground, so
+            // none is a short frame's check where two paces meet.
+            const size = Math.min(pace.frame, (hurries ? span : till) - gone);
             if (gallops === null && paces.length > 2 && gone >= runs) {
                 gallops = share > 1e-9 ? drawings + 1 : drawings;
             }
@@ -247,9 +259,11 @@ function between(from, to, hurries) {
     // After her, its trot is her walk's pace however short the way.
     const over = Math.max(0, (hurries ? 2 * FAR : Math.min(span, 2 * FAR)) - 2 * eased);
     const back = far(middle, to, { stops: true, over,
-        hurries: hurries ? { from: runs.back, most: band(meets, runs.out) } : undefined });
+        hurries: hurries ? { from: runs.back, most: band(meets, runs.out), pace: hurries.pace }
+            : undefined });
     const out = far(from, middle, { stops: false, over,
-        hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back) } : undefined });
+        hurries: hurries ? { from: runs.out, most: band(span - meets, runs.back),
+            pace: hurries.pace } : undefined });
     const one = shown(out, true) + shown(back, false) <= MEETS;
     const last = out[out.length - 1];
     const turned = back[0].stride - (one ? 0 : 1) - last.stride;
@@ -270,7 +284,7 @@ function between(from, to, hurries) {
     const steps = counted.concat(back).map(step => whole ? step : trotted(step));
     // Each half ends on what was left of a frame's ground where they meet: hurrying,
     // the two are one frame where that's no drawing lost, so it never checks a frame
-    // mid-gallop.
+    // mid-gallop, and else they share that ground evenly, so neither is a frame's jerk.
     const seam = out.length - 1;
     const size = at => Math.abs(steps[at].x - steps[at - 1].x);
     const drawn = at => `${steps[at].stride} ${steps[at].gallop}`;
@@ -278,6 +292,10 @@ function between(from, to, hurries) {
         && steps[seam].frames + steps[seam + 1].frames === 2
         && size(seam) + size(seam + 1) <= Math.max(size(seam - 1), size(seam + 2))) {
         steps.splice(seam, 1);
+    } else if (hurries && seam > 0 && seam + 1 < steps.length
+        && steps[seam].frames + steps[seam + 1].frames === 2
+        && Math.abs(size(seam) - size(seam + 1)) > 1) {
+        steps[seam].x = steps[seam - 1].x + along * Math.round((size(seam) + size(seam + 1)) / 2);
     }
     return steps;
 }
