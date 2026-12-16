@@ -24,7 +24,7 @@ pub use filled::Crowded;
 
 /// The name of what these measures mean. A new definition gets a new
 /// name, so lines kept under an old one are never read as the new.
-pub const MEASURES: &str = "hindsight/2";
+pub const MEASURES: &str = "hindsight/3";
 
 /// How long after a placement its machine is judged: long enough for
 /// the work to start and its load to show in the balance.
@@ -313,14 +313,13 @@ impl<'a> Placed<'a> {
     }
 
     /// Whether `other` could have taken this work instead: it qualified,
-    /// and met as many of the work's preferences as the machine chosen,
-    /// so a choice made for a preference is never a mistake. A machine
-    /// not judged, as one that joined after, could have.
+    /// and met the work's preferences as well as the machine chosen, as
+    /// placing ranks them ([`Judgement::met_as_well_as`]), so a choice
+    /// made for a preference is never a mistake. A machine not judged,
+    /// as one that joined after, could have.
     fn could_go_to(&self, other: &Judgement) -> bool {
-        let chosen = self
-            .judgement(self.machine)
-            .map_or(0, |chosen| chosen.preferred);
-        other.qualifies && other.preferred >= chosen
+        let chosen = self.judgement(self.machine);
+        other.qualifies && chosen.is_none_or(|chosen| other.met_as_well_as(chosen))
     }
 }
 
@@ -478,6 +477,7 @@ mod tests {
                         kept_lively: false,
                         cordoned: false,
                         preferred: 0,
+                        met: Vec::new(),
                         headroom,
                         chance: 0.0,
                         filled: false,

@@ -16,8 +16,9 @@
 //! saturated, then those whose room hasn't been said lately, with a
 //! machine its configuration keeps lively after every other heard one
 //! with room or over, and past its ceiling after every heard one. Within a
-//! tier, machines are ranked by the preferences each meets,
-//! then by their [`headroom`], where each taint that would rather not is
+//! tier, machines are ranked by which preferences each meets, earliest
+//! most, then by how new its kit is as the work weighs it, then by
+//! their [`headroom`], where each taint that would rather not is
 //! only a weight, and one of those near the best is chosen at random. A
 //! start this node placed counts against its machine
 //! until the machine's room shows it ([`Starts`]), so a burst spreads.
@@ -1068,9 +1069,17 @@ pub struct Judgement {
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub cordoned: bool,
     /// How many of the work's preferences it met, each count of cores
-    /// the work needs being one more, met where the machine had them
-    /// free of the runs counted there too ([`Load::cores`]).
+    /// or of memory the work needs being one more, met where the
+    /// machine had them free of the runs counted there too
+    /// ([`Load::cores`]).
     pub preferred: usize,
+    /// Which of them it met, in the order placing weighs them,
+    /// earliest most: each count the work needs first, as the work
+    /// names them, then each preference in the work's order. Left out
+    /// where there are none. Records kept before it was kept read as
+    /// none, and are judged by the count.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub met: Vec<bool>,
     /// The room it had for more work, as [`headroom`] weighs it.
     pub headroom: f64,
     /// The chance it was the one chosen: one in as many as the draw was
@@ -1085,6 +1094,16 @@ pub struct Judgement {
     /// read as not.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub filled: bool,
+}
+
+impl Judgement {
+    /// Whether this machine met the work's preferences as well as
+    /// `chosen` did, as placing ranks them: by which each met,
+    /// earliest most, and by how many where neither says which.
+    #[must_use]
+    pub fn met_as_well_as(&self, chosen: &Self) -> bool {
+        (&self.met, self.preferred) >= (&chosen.met, chosen.preferred)
+    }
 }
 
 /// Places `work` among `machines`, each carrying its `loads`.
@@ -1639,6 +1658,7 @@ fn decide_at(
             kept_lively: !matches!(one.kept, Kept::Not),
             cordoned: is_cordoned(&one.rather_not),
             preferred: one.preferred.iter().filter(|&&met| met).count(),
+            met: one.preferred.clone(),
             headroom: one.headroom,
             chance: if near.contains(&at) { chance } else { 0.0 },
             filled: near.contains(&at) && passed.is_some_and(|roomier| roomier > one.headroom),
