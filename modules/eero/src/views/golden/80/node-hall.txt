@@ -15,17 +15,17 @@ devices          2 · 2 Wi-Fi · 0 Ethernet
 traffic          150 MB down  ⣀⣀⣇⣀⣀⣀⣀⣀⣀⣀   10.1 MB up  ⣾⣶⣧⣤⣤⣦⣶⣶⣶⣴
 
 radios
-  band        channel   width   power  busy              devices
-  2.4 GHz           6  20 MHz  30 dBm   8 %  ⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀        1
-  5 GHz low        52  80 MHz  22 dBm   5 %  ⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀        0
-  5 GHz high      149  80 MHz  28 dBm  41 %  ⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀        1
+  BAND        CHANNEL  WIDTH MHz  POWER dBm  BUSY %              DEVICES
+  2.4 GHz           6         20         30       8  ⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀        1
+  5 GHz low        52         80         22       5  ⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀        0
+  5 GHz high      149         80         28      41  ⣿⣿⣿⣿⠀⠀⠀⠀⠀⠀        1
 
 ports
-  port  link        speed       best   rx       tx
+  PORT  LINK        SPEED       BEST   RX       TX
   1     linked  1.00 Gb/s  1.00 Gb/s  0 B   153 MB  WAN · backhaul
   2     linked  1.00 Gb/s  1.00 Gb/s  0 B  53.7 kB
 
 devices · 2
-  device     band      signal    SNR         rx        tx      down       up
-  generic 3  2.4 GHz  −48 dBm  59 dB  72.2 Mb/s    –       98.2 b/s  154 b/s
-  phone 1    5 GHz    −52 dBm  55 dB   313 Mb/s  721 Mb/s     0 b/s    0 b/s
+  DEVICE     BAND     SIGNAL dBm  SNR dB         RX        TX      DOWN       UP
+  generic 3  2.4 GHz         −48      59  72.2 Mb/s    –       98.2 b/s  154 b/s
+  phone 1    5 GHz           −52      55   313 Mb/s  721 Mb/s     0 b/s    0 b/s

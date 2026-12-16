@@ -42,11 +42,22 @@ pub(super) fn summed(wants: &Value) -> String {
     if says_nothing(wants) {
         return String::new();
     }
-    let offered = wants["ask"].as_object().map(|ask| {
-        ask.iter()
-            .filter(|(part, _)| *part != "raised")
-            .collect::<Vec<_>>()
-    });
+    // A question that lists no choice and takes his own words sums as
+    // it did before its session said so (wants/own_words.rs): the two
+    // parts that say it are left out, and with them an ask that says
+    // nothing else, so no standing question rings anew or loses its
+    // putting off at the update that has its session say them.
+    let own_words = super::own_words::takes(&wants["ask"]);
+    let unsummed =
+        |part: &str| part == "raised" || (own_words && matches!(part, "choices" | "allowOther"));
+    let offered = wants["ask"]
+        .as_object()
+        .map(|ask| {
+            ask.iter()
+                .filter(|(part, _)| !unsummed(part))
+                .collect::<Vec<_>>()
+        })
+        .filter(|parts| !own_words || !parts.is_empty());
     let said = (&wants["kind"], &wants["said"], &wants["asked"], offered);
     serde_json::to_string(&said).map_or_else(
         |_| String::new(),
@@ -90,7 +101,9 @@ fn says_nothing(wants: &Value) -> bool {
     };
     wordless(&wants["said"])
         && wordless(&wants["asked"])
-        && super::answers(wants).is_null()
+        && super::answers(wants)["choices"]
+            .as_array()
+            .is_none_or(Vec::is_empty)
         && !look
 }
 

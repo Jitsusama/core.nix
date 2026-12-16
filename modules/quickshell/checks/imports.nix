@@ -383,6 +383,7 @@
     "launcher/Here.js"
     "launcher/Keeping.js"
     "launcher/Lately.js"
+    "launcher/Letters.js"
     "launcher/LookCopies.js"
     "launcher/LookForm.js"
     "launcher/LookStands.js"
