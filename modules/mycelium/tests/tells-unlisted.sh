@@ -68,9 +68,25 @@ EOF
 	chmod +x "$work/mycelium"
 }
 
+# Has the stand-in say a read that found each of MACHINES ($1) on no
+# list and each of DUE ($2) two hours so, its `send` answering as
+# standin's does.
+finds() {
+	local said
+	said=$(found "$1" "${2:-}")
+	standin "$said" "${3:-}"
+}
+
+# Fails saying $3 unless the file $1 holds $2, its lines as one.
+holds() {
+	local held
+	held=$(paste -sd' ' "$1")
+	[ "$held" = "$2" ] || fail "$3: $held"
+}
+
 # A machine an hour on no list is printed in what was found and told to
 # nobody: each program is handed to the one read.
-standin "$(found osprey)"
+finds osprey
 said=$("${asked[@]}") || fail "an hour with a machine on no list failed"
 [ "$said" = "the provider reads 1 running, the book names 0" ] || fail "it printed: $said"
 read_as=$(cat "$work/calls")
@@ -80,57 +96,55 @@ read_as=$(cat "$work/calls")
 [ ! -e "$told" ] || fail "a machine an hour on no list was kept as told"
 
 # Two hours on, it is sent as a finding to each group and kept as told.
-standin "$(found osprey osprey)"
+finds osprey osprey
 "${asked[@]}" >/dev/null || fail "a machine two hours on no list failed"
 sent_as=$(sed -n 2p "$work/calls")
 want="11: --realm home send --from BALANCE --intent finding --text - peer.kelp01 quest.reef"
 [ "$sent_as" = "$want" ] || fail "the finding wasn't sent as asked: $sent_as"
-sent=$(cat "$work/sent")
-[ "$sent" = "osprey runs at its provider and is on no list" ] || fail "what was sent read: $sent"
-[ "$(cat "$told")" = osprey ] || fail "the machine told wasn't kept by name"
+holds "$work/sent" "osprey runs at its provider and is on no list" "what was sent read"
+holds "$told" osprey "the machine told wasn't kept by name"
 
 # The hour after tells nobody again; a second machine due is told alone.
-standin "$(found osprey osprey)"
+finds osprey osprey
 "${asked[@]}" >/dev/null || fail "the hour after a finding failed"
 [ ! -e "$work/sent" ] || fail "a finding was told a second hour"
-standin "$(found 'osprey skiff' 'osprey skiff')"
+finds 'osprey skiff' 'osprey skiff'
 "${asked[@]}" >/dev/null || fail "a second machine due failed"
-[ "$(cat "$work/sent")" = "skiff runs at its provider and is on no list" ] ||
-	fail "the second machine wasn't told alone: $(cat "$work/sent")"
-[ "$(paste -sd' ' "$told")" = "osprey skiff" ] || fail "both weren't kept as told"
+holds "$work/sent" "skiff runs at its provider and is on no list" \
+	"the second machine wasn't told alone"
+holds "$told" "osprey skiff" "both weren't kept as told"
 
 # A machine that left the list is let go, so one that comes back is told
 # again.
-standin "$(found skiff skiff)"
+finds skiff skiff
 "${asked[@]}" >/dev/null || fail "an hour with one machine gone failed"
-[ "$(cat "$told")" = skiff ] || fail "the machine gone was still kept as told"
-standin "$(found 'osprey skiff' 'osprey skiff')"
+holds "$told" skiff "the machine gone was still kept as told"
+finds 'osprey skiff' 'osprey skiff'
 "${asked[@]}" >/dev/null || fail "a machine come back failed"
-[ "$(cat "$work/sent")" = "osprey runs at its provider and is on no list" ] ||
-	fail "a machine come back wasn't told again"
-standin "$(found '')"
+holds "$work/sent" "osprey runs at its provider and is on no list" \
+	"a machine come back wasn't told again"
+finds ''
 "${asked[@]}" >/dev/null || fail "an hour with none on no list failed"
 [ ! -e "$told" ] || fail "nothing on no list still kept a machine as told"
 
 # A finding the node didn't send fails, isn't kept as told, and is tried
 # again the next hour.
-standin "$(found osprey osprey)" "$refused"
+finds osprey osprey "$refused"
 if "${asked[@]}" >/dev/null 2>"$work/why"; then
 	fail "a finding the node refused ended well"
 fi
 grep -q "didn't send the finding of osprey" "$work/why" || fail "a refused finding wasn't said"
 [ ! -e "$told" ] || fail "a refused finding was kept as told"
-standin "$(found osprey osprey)"
+finds osprey osprey
 "${asked[@]}" >/dev/null || fail "the hour after a refused finding failed"
 [ -e "$work/sent" ] || fail "a refused finding wasn't tried again"
 rm -f "$told"
 
 # With no group nothing is told, nor kept as told, and it ends well.
-standin "$(found osprey osprey)"
+finds osprey osprey
 said=$("${ungrouped[@]}") || fail "a finding with no group to tell failed"
 [ "$said" = "the provider reads 1 running, the book names 0" ] || fail "no group printed: $said"
-[ "$(cat "$work/calls")" = "7: --realm home balance --provider /bin/cell -o json" ] ||
-	fail "no group asked: $(cat "$work/calls")"
+holds "$work/calls" "7: --realm home balance --provider /bin/cell -o json" "no group asked"
 [ ! -e "$told" ] || fail "a finding told to nobody was kept as told"
 
 # A read that failed ends as mycelium did, telling and keeping nothing.
@@ -138,12 +152,13 @@ standin "" "" 3
 ended=0
 "${asked[@]}" >/dev/null 2>&1 || ended=$?
 [ "$ended" -eq 3 ] || fail "a read that failed ended $ended, not as mycelium did"
-[ "$(wc -l <"$work/calls")" -eq 1 ] || fail "a read that failed still sent"
+calls=$(wc -l <"$work/calls")
+[ "$calls" -eq 1 ] || fail "a read that failed still sent"
 [ ! -e "$told" ] || fail "a read that failed kept a machine as told"
 
 # Asked with fewer words than its usage, or with no program after `--`,
 # it ends 64, having read nothing.
-standin "$(found osprey)"
+finds osprey
 wrongly() {
 	local ended=0
 	"$@" 2>"$work/why" || ended=$?

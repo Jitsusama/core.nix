@@ -105,7 +105,11 @@ told=()
 if [[ -r "$kept" ]]; then
 	mapfile -t told <"$kept"
 fi
-mapfile -t stands < <(jq -r '.running_on_no_list[].machine' <<<"$found")
+standing=$(jq -r '.running_on_no_list[].machine' <<<"$found")
+stands=()
+if [[ -n "$standing" ]]; then
+	mapfile -t stands <<<"$standing"
+fi
 still=()
 for machine in "${told[@]}"; do
 	for one in "${stands[@]}"; do
@@ -117,7 +121,8 @@ for machine in "${told[@]}"; do
 done
 
 failed=0
-if ((${#groups[@]} > 0)); then
+findings=$(jq -c '.findings[]' <<<"$found")
+if ((${#groups[@]} > 0)) && [[ -n "$findings" ]]; then
 	while IFS= read -r finding; do
 		machine=$(jq -r '.machine' <<<"$finding")
 		for one in "${still[@]}"; do
@@ -134,7 +139,7 @@ if ((${#groups[@]} > 0)); then
 			continue
 		fi
 		still+=("$machine")
-	done < <(jq -c '.findings[]' <<<"$found")
+	done <<<"$findings"
 fi
 
 mkdir -p "$state"

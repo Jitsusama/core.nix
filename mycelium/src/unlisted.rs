@@ -637,6 +637,8 @@ pub fn keep(folder: &Path, found: &Unlisted) -> io::Result<()> {
 /// none on a machine that asks no provider.
 #[must_use]
 pub fn kept(folder: &Path) -> Option<Unlisted> {
+    // A machine that asks no provider never wrote the file, and one that
+    // does writes it whole or not at all, so none there is nothing found.
     let bytes = std::fs::read(folder.join(FILE)).ok()?;
     serde_json::from_slice(&bytes).ok()
 }
