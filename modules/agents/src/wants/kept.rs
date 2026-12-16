@@ -806,7 +806,8 @@ fn quoted(text: &str) -> String {
 /// the session at its address, which asks it no more: under the
 /// harness's header, what was asked and when, where the record's
 /// start is a time, in its own line, what he answered, a choice by
-/// its label, and when, and that it answers nothing standing now.
+/// its label, and when, and what the words are for: what he chose
+/// then, to be asked again where it still matters.
 /// What a session or he wrote is quoted as `quoted` has it.
 fn worded(record: &Value, answer: &Value) -> String {
     let line = |field: &str| {
@@ -834,8 +835,9 @@ fn worded(record: &Value, answer: &Value) -> String {
     format!(
         "{HANDED_ON}The person answered what was asked of them from this address {since} \
          (\"{}\"): \"{}\". They answered at {}, while no session was heard at this \
-         address. No session here says that ask now, so their answer is handed on in these \
-         words, which answer nothing that stands now.",
+         address. No session at this address says that ask now, so their answer is handed \
+         on in these words: take it as what they chose then, and ask again if it still \
+         matters.",
         quoted(asked),
         quoted(said),
         clock::text_of(answer["at"].as_i64().unwrap_or(0)),
