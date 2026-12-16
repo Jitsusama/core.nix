@@ -47,6 +47,13 @@ fn lets_go(opened: &mut Opened, addresses: &[&str]) {
     node_says(opened, &[]);
 }
 
+/// Wakes the window once an end it has heard by now has stood as
+/// long as the row holds one from him, a minute, and a second on.
+fn it_has_stood(opened: &mut Opened) {
+    let on = Instant::now() + Duration::from_secs(61);
+    assert_eq!(woken_at(opened, on), None, "a wake ended the window");
+}
+
 /// Hears the node say the sessions at `addresses` ended, days
 /// before any case here runs.
 fn says_ended(opened: &mut Opened, addresses: &[&str]) {
@@ -70,12 +77,13 @@ fn a_buffer_whose_session_ends_while_he_is_on_another_is_said_once_and_journalle
     let (mut opened, heard) = on_the_gate_of_three("buffer-ended");
     let (lanes, rooms) = (("NEARBY", "lanes Are Woven"), ("ROOMS1", "Rooms Link"));
     let ended = "its session ended";
-    // The rooms end while a note of his stands, which stays: the
-    // journal alone is told.
+    // The rooms end while a note of his stands, which stays once
+    // their end has stood: the journal alone is told.
     let his = vec!["a note of his".to_owned()];
     opened.window.modes.note = Some(his.clone());
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended(&mut opened, &["ROOMS1"]);
+    it_has_stood(&mut opened);
     assert_eq!(
         opened.window.modes.note,
         Some(his),
@@ -83,11 +91,13 @@ fn a_buffer_whose_session_ends_while_he_is_on_another_is_said_once_and_journalle
     );
     assert_eq!(told(&heard), [entry(3, rooms, ended)], "the rooms' end");
     // He is on the gate still as the lanes end: the row under the
-    // line says which, and what says more of it. The rooms' end is
-    // an old one by now.
+    // line says which, and what says more of it, once that end
+    // has stood and no sooner. The rooms' end is an old one by now.
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     lets_go(&mut opened, &["NEARBY"]);
     says_ended(&mut opened, &["ROOMS1", "NEARBY"]);
+    assert_eq!(opened.window.modes.note, None, "an end said as it came");
+    it_has_stood(&mut opened);
     notes(&opened, &["lanes Are Woven ended", ":b 2 says what it was"]);
     assert_eq!(told(&heard), [entry(2, lanes, ended)], "the lanes' end");
     // Said again by the node, neither is said again.
@@ -106,6 +116,7 @@ fn buffers_whose_sessions_end_together_are_said_by_how_many() {
     let (mut opened, heard) = on_the_gate_of_three("buffers-ended");
     lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
     says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    it_has_stood(&mut opened);
     notes(&opened, &["2 buffers ended", ":ls lists them"]);
     let (lanes, rooms) = (("NEARBY", "lanes Are Woven"), ("ROOMS1", "Rooms Link"));
     let ended = "its session ended";
@@ -144,6 +155,7 @@ fn a_session_the_node_brings_back_is_no_end_until_the_node_lets_it_go() {
     }
     // The node keeps it no more: now it has ended, and is said so.
     says_returning(&mut opened, "ROOMS1", "let-go");
+    it_has_stood(&mut opened);
     notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
     let ended = [entry(3, rooms, "its session ended")];
     assert_eq!(told(&heard), ended, "the end of one let go");
@@ -473,6 +485,7 @@ fn a_session_that_began_again_late_and_ends_behind_him_is_said_and_counted() {
     // again, and lets it go years after the window turned.
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended_at(&mut opened, &["ROOMS1"], "2099-12-08T11:48:00.000Z");
+    it_has_stood(&mut opened);
     let said = opened.window.modes.note.clone().unwrap_or_default();
     let ended = ["Rooms Link to Rooms ended", ":b 2 says what it was"];
     assert_eq!(said, ended, "an end long after the one he watched");
@@ -587,10 +600,43 @@ fn a_look_at_an_ended_buffer_is_kept_for_the_realms_next_window() {
     assert_eq!(counted(&mut next), "# 1", "a look its first answer lost");
 }
 
-// A session ends and begins again as its harness is loaded anew,
-// and the row said its end and of its coming back nothing: the
-// word of an end stood there over a session that ran, and the
-// journal read as a buffer lost for good.
+// A session ends and begins again each time its harness is loaded
+// anew, four seconds apart on his laptop, and the row said each in
+// turn: an end that was none, and then its taking back. One that
+// begins again before its end has stood is said on no row, then
+// or after, and the journal is told of both as they come.
+#[test]
+fn a_session_that_begins_again_before_its_end_has_stood_is_said_on_no_row() {
+    let (mut opened, heard) = on_the_gate_of_three("buffer-loaded-anew");
+    let rooms = ("ROOMS1", "Rooms Link");
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    assert_eq!(opened.window.modes.note, None, "an end said as it came");
+    let ended = [entry(3, rooms, "its session ended")];
+    assert_eq!(told(&heard), ended, "the rooms' end");
+    // The window is to be woken to say it, within the minute.
+    let wakes = opened.window.wakes();
+    let stands = Instant::now() + Duration::from_secs(60);
+    assert!(
+        wakes.is_some_and(|at| at <= stands),
+        "the window isn't woken to say an end that stood: {wakes:?}"
+    );
+    node_says(&mut opened, &[says("ROOMS1", "Rooms Link", "quiet")]);
+    assert_eq!(opened.window.modes.note, None, "its coming back said");
+    let began = [entry(3, rooms, "its session began again")];
+    assert_eq!(told(&heard), began, "the rooms, back");
+    it_has_stood(&mut opened);
+    assert_eq!(opened.window.modes.note, None, "an end said late");
+    // Its next end is held anew, and said once it has stood.
+    lets_go(&mut opened, &["ROOMS1"]);
+    says_ended(&mut opened, &["ROOMS1"]);
+    it_has_stood(&mut opened);
+    notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
+}
+
+// An end that has stood is one the row said, and the row said of
+// its coming back nothing: the word of an end stood there over a
+// session that ran, and the journal read as a buffer lost for good.
 #[test]
 fn a_buffer_whose_session_begins_again_is_said_so_and_journalled() {
     let (mut opened, heard) = on_the_gate_of_three("buffer-began-again");
@@ -599,6 +645,7 @@ fn a_buffer_whose_session_begins_again_is_said_so_and_journalled() {
     let began = "its session began again";
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended(&mut opened, &["ROOMS1"]);
+    it_has_stood(&mut opened);
     notes(&opened, &["Rooms Link ended", ":b 3 says what it was"]);
     told(&heard);
     // The node holds the rooms again: the word of their end goes.
@@ -613,6 +660,7 @@ fn a_buffer_whose_session_begins_again_is_said_so_and_journalled() {
     // More than one are said by how many, where their ends were.
     lets_go(&mut opened, &["NEARBY", "ROOMS1"]);
     says_ended(&mut opened, &["NEARBY", "ROOMS1"]);
+    it_has_stood(&mut opened);
     notes(&opened, &["2 buffers ended", ":ls lists them"]);
     told(&heard);
     node_says(&mut opened, &[held(lanes), held(rooms)]);
@@ -631,6 +679,7 @@ fn a_buffer_whose_session_begins_again_is_said_so_and_journalled() {
     // With no note on the row it is said there all the same.
     lets_go(&mut opened, &["ROOMS1"]);
     says_ended(&mut opened, &["ROOMS1"]);
+    it_has_stood(&mut opened);
     opened.press(KeyCode::Esc, KeyModifiers::NONE);
     node_says(&mut opened, &[held(rooms)]);
     notes(&opened, &["Rooms Link began again"]);
