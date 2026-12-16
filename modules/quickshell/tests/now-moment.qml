@@ -5689,6 +5689,32 @@ ShellRoot {
             plainGone !== gone
                 && JSON.stringify(actsOf(plainGone)) === '["verb:on:waiting:notNow"]',
             JSON.stringify(actsOf(plainGone ?? { verbs: () => [] })));
+        // One whose answer went with the daemon that held it comes back saying when
+        // he gave it and to answer again, at its side and in its drawer, never as
+        // though he had said nothing (VV0WMB's ruling, 2026-12-16). Its moment is one
+        // of another year, which reads the same whenever this runs.
+        const lostAt = Date.parse("2025-11-13T19:12:00.000Z");
+        const lostSaid = now.forYouSaid(Date.now()).clock(lostAt);
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: lostAt })];
+        const lostGone = goneRow();
+        const lostFacts = (lostGone?.drawer().facts ?? []).map(one => [one.label, one.value]);
+        expect("one whose answer was lost with its daemon says when he gave it, to answer again",
+            lostSaid.includes("2025") && lostGone !== gone
+                && lostGone.side === `answered ${lostSaid} \u00b7 lost before its session got it`
+                    + " \u00b7 answer again"
+                && JSON.stringify(lostFacts.slice(-2)) === JSON.stringify([["Your Answer",
+                    `given ${lostSaid} \u00b7 lost when the agents daemon stopped, before its`
+                        + " session got it \u00b7 answer again"],
+                    ["Session", "its session isn't heard just now"]])
+                && JSON.stringify(actsOf(lostGone)) === JSON.stringify(actsOf(gone)),
+            JSON.stringify([lostSaid, lostGone?.side, lostFacts, actsOf(lostGone)]));
+        // A mark that is no time is no mark: the row reads as one never answered.
+        Sessions.unheardAsks = [Object.assign({}, goneAsk, { answeredAt: "soon" })];
+        const unmarked = goneRow();
+        expect("a mark that is no time says nothing of an answer",
+            unmarked.side === "its session isn't heard just now"
+                && !unmarked.drawer().facts.some(one => one.label === "Your Answer"),
+            JSON.stringify([unmarked.side, unmarked.drawer().facts]));
         Sessions.unheardAsks = [];
         expect("kept no longer, as once the daemon holds his answer, its row and count are gone",
             goneRow() === undefined && ForYouHolds.count === countBefore

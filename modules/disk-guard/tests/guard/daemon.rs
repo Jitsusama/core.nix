@@ -56,6 +56,18 @@ pub(crate) const CALM: Senses = Senses {
     },
 };
 
+/// What a machine senses off the charger with its battery at `charge`
+/// percent, calm otherwise.
+pub(crate) fn on_battery(charge: u8) -> Senses {
+    Senses {
+        power: Power {
+            on_charger: false,
+            battery: Some(charge),
+        },
+        ..CALM
+    }
+}
+
 pub(crate) fn touch(path: &Path, seconds: i64) {
     let at = Timespec {
         tv_sec: seconds,
@@ -96,7 +108,7 @@ impl Home {
         entry
     }
 
-    fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
+    pub(crate) fn trashed(&self, name: &str, deleted: &str) -> PathBuf {
         let trash = self.root.join("Trash");
         fs::create_dir_all(trash.join("files")).unwrap();
         fs::create_dir_all(trash.join("info")).unwrap();
@@ -4969,12 +4981,11 @@ fn a_trees_end_surveys_that_tree_alone_and_leaves_upkeep_when_it_was() {
     );
 }
 
-#[test]
-fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
-    // The trees noted as ended are kept, as the next look finds none newly
-    // ended, and the spacing would keep the build for hours.
-    let home = Home::new();
-    let built = held_tree(&home, 400);
+/// A tree with a build in it whose holder has ended, noted as ended in
+/// the memory a guard of `home` starts from, beside a survey just
+/// made: the build.
+pub(crate) fn ended_tree(home: &Home) -> PathBuf {
+    let built = held_tree(home, 400);
     fs::remove_dir_all(home.root.join("proc/400")).unwrap();
     let memory = disk_guard::state::Memory {
         surveyed: Some((wall(), 3600.0)),
@@ -4982,6 +4993,15 @@ fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
         ..Default::default()
     };
     disk_guard::state::save(&home.root.join("state/memory.json"), &memory).unwrap();
+    built
+}
+
+#[test]
+fn a_guard_restarted_before_an_ended_tree_s_pass_still_takes_its_build() {
+    // The trees noted as ended are kept, as the next look finds none newly
+    // ended, and the spacing would keep the build for hours.
+    let home = Home::new();
+    let built = ended_tree(&home);
     let mut guard = home.guard(owned_trees(&home));
     guard.step(&tick(), &CALM).unwrap();
     assert!(

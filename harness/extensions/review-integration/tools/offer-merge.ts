@@ -20,6 +20,7 @@ import { coAuthorTrailer } from "../../../lib/internal/guardian/commit-trailer.t
 import { stateDir } from "../../../lib/internal/paths.ts";
 import { areasOf } from "../../../lib/internal/session/changed-areas.ts";
 import { sayDid } from "../../../lib/internal/session/events.ts";
+import { undoOf } from "../../../lib/internal/session/landing-undo.ts";
 import { sayLanded } from "../../../lib/internal/session/landings.ts";
 import {
 	ownChangesBeside,
@@ -104,7 +105,10 @@ async function headGuard(
  * launcher to open; `carried` is the line the merge was asked to carry
  * for the person and the kind of notice it said the landing is,
  * and `commit` the one it landed as, on the branch `onto`, by which the
- * launcher tells when a switch has brought it to the machine. The read
+ * launcher tells when a switch has brought it to the machine. What
+ * undoes it goes with it, and is answered for the merge to say too:
+ * the session's own words where it gave some, else what the commit
+ * and how the host made it work out to (landing-undo.ts). The read
  * back runs once, straight after the merge: a host that answers it late
  * or not at all leaves the landing without the commit it would have
  * offered, and the launcher draws no line for it. `areas` are the
@@ -117,11 +121,12 @@ async function sayMerged(
 	bus: EventBus,
 	bound: BoundTarget,
 	change: NonNullable<ReturnType<typeof hostedChange>>,
-	carried: Pick<OfferParams, "person" | "noticeKind">,
-	commit: string | undefined,
+	carried: Pick<OfferParams, "person" | "noticeKind" | "undo">,
+	made: { commit?: string; how?: "merge" | "squash" | "rebase" },
 	readBack: Promise<Change | null>,
-): Promise<void> {
+): Promise<string | undefined> {
 	const { person, noticeKind } = carried;
+	const { commit, how } = made;
 	const pathsRead = changedPaths(bound);
 	const read = await readBack;
 	const areas = areasOf(await pathsRead);
@@ -129,6 +134,8 @@ async function sayMerged(
 	// The merge's own answer first; a host that didn't give one may say
 	// it on the change read back.
 	const landedAs = commit?.trim() || read?.mergeCommit;
+	const undo =
+		carried.undo?.trim() || undoOf({ commit: landedAs, onto: read?.base, how });
 	sayDid(bus, {
 		kind: "merge",
 		where: change.repo.key,
@@ -140,24 +147,41 @@ async function sayMerged(
 		...(read?.url ? { url: read.url } : {}),
 		...(person ? { person } : {}),
 		...(noticeKind ? { noticeKind } : {}),
+		undo,
 		...(landedAs ? { commit: landedAs } : {}),
 		...(read?.base ? { onto: read.base } : {}),
 		...(areas.length > 0 ? { areas } : {}),
 	});
+	return undo;
 }
 
 /**
- * What a merge that says its landing is important without the person's
- * line is refused with. The page's one unknown is whether sessions
- * call too much of their own news important, so the kind costs a
- * sentence of what changes for them.
+ * What a merge that gives no line for the person is refused with. A
+ * session merges what it can undo without asking (Joel, 8 December,
+ * to one holding a merge for his word: "stop blocking on me"), so
+ * whether he is told after can't rest on the session remembering to:
+ * a merge he never hears of is the one that would make him take that
+ * back. Every merge is held to it, his own asks included, so the rule
+ * has no edge to argue, and a change that gives him nothing to see
+ * says so in a sentence.
  */
-export const IMPORTANT_NEEDS_PERSON =
-	"A landing said as important says what changes for the person. Call merge again with person as one sentence of what they will meet today, or with noticeKind as interest or none.";
+export const MERGE_NEEDS_PERSON =
+	"A merge says what changes for the person, kept with the landing so they are told after. Nothing was merged. Call merge again with person as one sentence of what they will meet, or that there is nothing for them to see or try.";
 
-/** Whether a merge says its landing is important and gives no line for the person. */
-function importantUnsaid(params: OfferParams): boolean {
-	return params.noticeKind === "important" && !params.person?.trim();
+/** Whether a merge gives no line for the person. */
+function personUnsaid(params: OfferParams): boolean {
+	return !params.person?.trim();
+}
+
+/**
+ * What the merge's answer says of undoing it, for the reply that ends
+ * the run to tell the person: the line kept with the landing, or that
+ * none could be worked out and the reply must say it.
+ */
+function undoSaid(undo: string | undefined): string {
+	return undo
+		? ` What undoes it, to tell the person with what changed: ${undo}.`
+		: " What undoes it couldn't be worked out, since its host named no commit: work it out from the landed commit and say it in the reply that ends the run.";
 }
 
 /**
@@ -485,10 +509,10 @@ export async function merge(
 	// optional. The head this change is at is already in hand.
 	const guard = await headGuard(bound, change.label, params.expectedHead);
 	if ("refusal" in guard) return refuse(guard.refusal);
-	// Before anything merges, so the landing is never said without it:
-	// nothing reaches the person's important without one sentence, in
-	// their words, of what changes for them.
-	if (importantUnsaid(params)) return refuse(IMPORTANT_NEEDS_PERSON);
+	// Before anything merges, so no landing is ever said without it:
+	// nothing merges unless the person can be told what changed for
+	// them, and so nothing reaches their important without it either.
+	if (personUnsaid(params)) return refuse(MERGE_NEEDS_PERSON);
 	// A blank method asks for none, the same to the gate, the person and
 	// the backend, rather than reading as asked to one and not the other.
 	const method = params.method?.trim() || undefined;
@@ -553,7 +577,7 @@ export async function merge(
 			unnoted = ` It couldn't be noted as queued here (${messageOf(error)}), so nothing here says when it lands: read the change to see.`;
 		}
 		return say(
-			`${GLYPH.queued} ${change.label} enqueued${outcome.detail ? `: ${outcome.detail}` : ""}.${noGateSaid} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.${unnoted}`,
+			`${GLYPH.queued} ${change.label} enqueued${outcome.detail ? `: ${outcome.detail}` : ""}.${noGateSaid} It lands when the queue reaches it, and not at all if its checks fail, so do not prune the branch on the strength of this.${unnoted === "" ? " The person is told when it lands, with your line and what undoes it." : unnoted}`,
 			{
 				ok: true,
 				merged: false,
@@ -587,22 +611,26 @@ export async function merge(
 		stillAttached = ` It is still attached here, since letting go of it failed (${messageOf(error)}): detach it, or later calls take it for the change in play.`;
 	}
 	const readBack = readAgain(bound);
-	if (bus) {
-		await sayMerged(bus, bound, change, params, outcome.commit, readBack);
-	}
+	// With no bus nothing is said landed, so nothing is said of undoing
+	// a landing nobody was told of.
+	const undo = bus
+		? await sayMerged(bus, bound, change, params, outcome, readBack)
+		: undefined;
+	const undone = bus ? undoSaid(undo) : "";
 	// The tool that ends a branch's work takes the branch away as it
 	// does, rather than leave it for a sweep that reads no remote. After
 	// the landing is said, so a slow remote holds only this answer.
 	const ended = await endBranchOf(bound, change, await readBack, gating?.cwd);
 	const endedSaid = ended ? ` ${ended.said}` : "";
 	return say(
-		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
+		`${GLYPH.lands} ${change.label} merged${outcome.commit ? ` at ${outcome.commit.slice(0, 12)}` : ""}.${noGateSaid}${undone}${endedSaid}${letGo ? " Detached, since it is no longer what you are working on." : ""}${stillAttached}`,
 		{
 			ok: true,
 			merged: true,
 			detached: letGo,
 			...(stillAttached === "" ? {} : { stillAttached: true }),
 			...(outcome.commit === undefined ? {} : { commit: outcome.commit }),
+			...(undo === undefined ? {} : { undo }),
 			...(ended === undefined
 				? {}
 				: { branchEnded: { remote: ended.remote, local: ended.local } }),

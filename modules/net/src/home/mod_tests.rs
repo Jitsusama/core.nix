@@ -359,7 +359,7 @@ fn an_empty_house_says_so_and_how_a_device_joins_it_in_lines_that_end() {
         assert!(
             words.contains("No device in the house is known yet.")
                 && words.contains("A thermostat joins once paired, and a TV once it answers.")
-                && words.contains("A game console joins once eero lists it as one.")
+                && words.contains("A game console joins once eero has seen it on the network.")
                 && text.ends_with('\n'),
             "the empty house wasn't said as three whole lines: {text:?}"
         );
@@ -583,19 +583,34 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
         ..gone.clone()
     };
     network.offline.extend([
-        // The console on, by its id, and by a hardware address it holds.
+        // The console on, by its id in another case, though the row was
+        // given an address no device holds.
         off(
-            "mac:02:00:00:00:00:0f",
-            "02:00:00:00:00:0f",
+            "mac:02:00:00:00:00:0F",
+            "02:00:00:00:00:3f",
             Role::GameConsole,
         ),
-        off(
-            "mac:02:00:00:00:00:1f",
-            "02:00:00:00:00:0f",
-            Role::GameConsole,
-        ),
-        // The console away, listed again.
-        gone.clone(),
+        // A console given the console on's address too, as a dock's, but
+        // whose id names its own, which nothing on the network holds.
+        Offline {
+            name: "game console 3".to_owned(),
+            macs: vec![
+                "02:00:00:00:00:1f".to_owned(),
+                "02:00:00:00:00:0f".to_owned(),
+            ],
+            ..off(
+                "mac:02:00:00:00:00:1f",
+                "02:00:00:00:00:1f",
+                Role::GameConsole,
+            )
+        },
+        // The console away, listed again, last on earlier, in another case.
+        Offline {
+            id: "MAC:02:00:00:00:00:18".to_owned(),
+            name: "game console 2, before".to_owned(),
+            since: Some(1),
+            ..gone.clone()
+        },
         // A device off with no console's role.
         off(
             "mac:02:00:00:00:00:2f",
@@ -603,27 +618,74 @@ fn a_console_is_away_once_and_never_while_a_device_on_the_network_holds_it() {
             Role::Television,
         ),
     ]);
-    let listed: Vec<&str> = away(&network)
+    let listed: Vec<(&str, &str, Option<u64>)> = away(&network)
+        .iter()
+        .map(|(place, _)| (place.device, place.name, place.last_on))
+        .collect();
+    assert_eq!(
+        listed,
+        [
+            ("mac:02:00:00:00:00:18", "game console 2", gone.since),
+            ("mac:02:00:00:00:00:1f", "game console 3", gone.since),
+        ],
+        "a console on, the later of one listed twice, one away given a dock's address, \
+         or a device that's no console was listed wrong, or out of the record's order"
+    );
+    let answer = devices_json(&network);
+    let ids: Vec<String> = answer["devices"]
+        .as_array()
+        .expect("the answer lists devices")
+        .iter()
+        .map(|place| place["device"].as_str().unwrap_or("").to_ascii_lowercase())
+        .collect();
+    for id in &ids {
+        assert_eq!(
+            ids.iter().filter(|each| *each == id).count(),
+            1,
+            "a place was answered twice: {ids:?}"
+        );
+    }
+    // A device a source other than eero names by an id that names no
+    // address holds an away row of that id, and one whose id names an
+    // address it holds, each in any case.
+    let mut renamed = self::network();
+    let held = renamed
+        .devices
+        .iter_mut()
+        .find(|device| device.id == "mac:02:00:00:00:00:0f")
+        .expect("the made-up house has its console on");
+    held.id = "homekit:Deck".to_owned();
+    renamed.offline.extend([
+        off("HOMEKIT:deck", "02:00:00:00:00:4f", Role::GameConsole),
+        off(
+            "mac:02:00:00:00:00:0F",
+            "02:00:00:00:00:3f",
+            Role::GameConsole,
+        ),
+    ]);
+    let listed: Vec<&str> = away(&renamed)
         .iter()
         .map(|(place, _)| place.device)
         .collect();
     assert_eq!(
         listed,
         ["mac:02:00:00:00:00:18"],
-        "a console on, one listed twice or a device that's no console was listed away"
+        "a console a device on holds by its id, or the address its id names, was listed away"
     );
+}
+
+#[test]
+fn a_console_away_its_source_never_saw_on_answers_no_time() {
+    let mut network = network();
+    network.offline[0].since = None;
     let answer = devices_json(&network);
-    let ids: Vec<&Value> = answer["devices"]
-        .as_array()
-        .expect("the answer lists devices")
-        .iter()
-        .map(|place| &place["device"])
-        .collect();
     assert_eq!(
-        ids.iter()
-            .filter(|id| **id == "mac:02:00:00:00:00:0f")
-            .count(),
-        1,
-        "the console on was answered twice: {ids:?}"
+        answer["devices"]
+            .as_array()
+            .expect("the answer lists devices")
+            .last()
+            .map(|place| &place["last_on"]),
+        Some(&Value::Null),
+        "a console away with no time answered one"
     );
 }

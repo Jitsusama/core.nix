@@ -244,11 +244,16 @@ opens itself, which never took a proxy.
   network, or one given its address since, is asked nothing; a cabled
   TV that says only its Wi-Fi address isn't looked at. Those on screen
   or running at the last look go first, so a minute showing the same
-  app costs an ask or two. Such a look makes, in what's left of it, the
-  asks a sweep cut short left, and every sixtieth asks the apps it
-  answered as its own too; it asks nothing else. The first look after
-  it wakes and the
-  sixtieth look since ask after every app net knows, which says the
+  app costs an ask or two once nothing is held. Such a look makes, in
+  what's left of it, the asks a sweep cut short left, which after a
+  first sweep cut short can be a hundred or more, until each answers;
+  it asks nothing else. One it makes that fails, or doesn't reach in
+  time, stays held and is made again the next minute, and its failures
+  don't stop the rest, since the TV has just answered the app on its
+  screen; one the TV says it hasn't leaves its apps until the hour's
+  look. The first look after it wakes and the
+  sixtieth look since, whatever is on its screen, ask after every app
+  net knows, which says the
   apps it has, as do the 1st, 2nd, 4th, 8th, 16th and 32nd looks since
   it first says it has none, or while it owns to none and holds only
   asks a sweep left to make again, so a TV that owns to its apps only
@@ -457,9 +462,13 @@ net takes, 5 to 35°C, not yet the accessory's own. A game console, a
 device whose role is `game-console`, declares no control yet: it's on
 while it's among the record's devices, and away while it's among its
 `offline`, where `home::away` finds it, listed after those on the
-network with `away` true, `last_on` when its source last saw it, its
-maker and model as its figures and a null `network`, since the network
-holds no entry for one away. `home devices NAME` of one away is refused
+network with `away` true, `last_on` when its source last saw it (an RFC
+3339 time, or null when it never said), its maker and model as its
+figures and a null `network`, since the network holds no entry for one
+away. `home::away` leaves out one a device on the network holds by its
+id, or by the hardware address its id names, in any case, as the home
+page does, and the later of one listed twice; another address the row
+was given, as a dock's, holds nothing. `home devices NAME` of one away is refused
 as `net devices NAME` is, saying when it was last on.
 
 The daemon serves the house to the launcher's Home place as ready rows
@@ -485,23 +494,26 @@ the change at once and puts it back if refused; a key's asks `{ "ask":
 "home", "do": "press", "device", "key" }`. The daemon answers each on a
 thread of its own (`src/home/act.rs`), finding the device in the house
 it serves now: a thermostat set through its pairing as `home devices
-NAME heat 21` does, and a TV's act run as that very line, `home devices
-ID press KEY` or `power on`, through Home's own commands with no
-terminal, so the row does what the command does. One device's acts are
-made one at a time, each on the house as the act before it left it, and
-another device's don't wait on them. A TV's power set takes the step
+NAME heat 21` does, and a TV's key or app act run as that very line,
+`home devices ID press KEY` or `apps open APP`, through Home's own
+commands with no terminal, so the row does what the command does. One
+device's acts are made one at a time, each starting from the house as
+the act before it left it, and another device's don't wait on them. A TV's power set takes the step
 `home devices ID power` takes, which asks the TV now and presses its
 power key only while it says it's on, since the key turns it either way,
 then reads it until it stops saying so, under a turn per TV; what the
 record says decides nothing. The daemon keeps what the step came to
 itself, since the kit's ending holds no answer a command writes, and
-journals its line, so a standby that pressed nothing is told as one. A
+journals its line, `net: home: ID: LINE`, so a standby that pressed
+nothing is told as one. A
 TV that a power set was heard by, or whose page said it's in standby,
 is served as set and said to answer; one sent a wake with no address to
-hear it at keeps all the round said, its power too, and one that answered nothing is
-served as the round had it. What a done act
-changed is served
-before it's answered (`Served::mended`): a thermostat as it read just
+hear it at keeps all the round said, its power too, and one whose page
+went unanswered when a standby asked, so nothing was pressed, is served
+as not answering with no power or app, rather than as the round had it,
+so its row doesn't go back to on once the launcher stops holding what it
+drew. What a done act changed is served before it's answered
+(`Served::mended`): a thermostat as it read just
 after the write, kept over any round's reading taken before it or in its
 second, answering as each such round found it, kept through a round that
 lists no such device, as one that couldn't read eero's record lists none
@@ -571,9 +583,10 @@ They run from the command, or from the daemon only as a row's act asked
 by a person's Return runs that very line, never on a round of its own,
 since only a person or an agent asked to presses a key. The first key
 it sends waits for Allow on the TV's screen as the command's does, said
-in the daemon's journal rather than at a terminal, as is a failed act's
-whole text, its try line with it, each line opening `net: home:`. A key goes to the TV's first IPv4
-address in the record. They answer `net.pressed/1` (`device`, `key`,
+in the daemon's journal rather than at a terminal, though not marked as
+Home's: only a failed act's whole text is, its try line with it, in one
+write, each line opening `net: home: ID:` with the device's id. A key
+goes to the TV's first IPv4 address in the record. They answer `net.pressed/1` (`device`, `key`,
 `allowed_now`), `net.apps/1` (`device`, `apps` with `id`, `name`,
 `running` and `on_screen`, and `unsaid`, how many of the ids in
 `apps.txt` net didn't learn either way of), `net.opened/1` and

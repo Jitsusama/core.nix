@@ -33,7 +33,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{FailedHere, Shared, held_on};
-use crate::carry::{kept, ordered, settle, through};
+use crate::carry::{HOLD_RUNS, kept, ordered, settle, through};
 use crate::hold;
 use crate::store::Store;
 use crate::wire::{Reply, Response, Unbegun};
@@ -162,7 +162,26 @@ impl Asking {
     }
 }
 
+/// How a no ends that says a hold whose holder is parked is the
+/// arrival's or names its session ([`Shared::began_none`]); of one
+/// whose holder runs it ends as a carry waiting to see its start run
+/// reads it ([`HOLD_RUNS`]).
+const HOLD_PARKED: &str = "parked, is its arrival's or names it";
+
 impl<S: Store> Shared<S> {
+    /// What `to`'s node says no with, asked through this node's link
+    /// with it whether the arrival of `session`, started there in the
+    /// hold `held`, began no session ([`crate::wire::Request::Unbegun`]):
+    /// for a carry this node carries on, whose wait to see that start
+    /// run ran out. Nothing where it said yes, or no link stands, or
+    /// no answer came in time.
+    pub(super) async fn arrival_said(&self, to: &str, session: &str, held: &str) -> Option<String> {
+        match self.asks.unbegun(to, session, Some(held)).await {
+            Ok(Err(no)) => Some(no),
+            Ok(Ok(_)) | Err(_) => None,
+        }
+    }
+
     /// Answers whether the arrival `asked` names began no session on
     /// this machine: [`Response::Noted`] where none did
     /// ([`Self::began_none`]), and otherwise why that can't be said.
@@ -304,11 +323,8 @@ impl<S: Store> Shared<S> {
                 .is_some_and(|arrives| arrives.session == session);
             let names = arrives || hold::turn::resumes(&one.command, session);
             if names || held == Some(one.id.as_str()) {
-                let how = if one.parked { "parked" } else { "running" };
-                let why = format!(
-                    "the hold {} here, {how}, is its arrival's or names it",
-                    one.id.escape_debug()
-                );
+                let how = if one.parked { HOLD_PARKED } else { HOLD_RUNS };
+                let why = format!("the hold {} here, {how}", one.id.escape_debug());
                 return Err(("a hold", why));
             }
         }

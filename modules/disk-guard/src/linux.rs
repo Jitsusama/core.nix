@@ -430,8 +430,11 @@ pub fn pressure(proc_pressure: &Path) -> io::Result<crate::moments::Pressure> {
 /// Where power comes from, by the supplies in `/sys/class/power_supply`.
 /// Supplies scoped to a device, such as a mouse's battery, say nothing
 /// about the machine. A battery's status can read Discharging while the
-/// charger is online, so only the supplies' own online state counts. A
-/// machine with no supplies at all is a desktop, taken as on the charger.
+/// charger is online, so only the supplies' own online state counts: 1,
+/// or the 2 a USB supply reads on a contract whose voltage is
+/// programmed, since routine work waits for a charger and one misread
+/// would leave it waiting for good. A machine with no supplies at all
+/// is a desktop, taken as on the charger.
 pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
     let read = |path: PathBuf| fs::read_to_string(path).map(|text| text.trim().to_owned());
     let (mut sources, mut online, mut charges) = (0, false, Vec::new());
@@ -446,7 +449,7 @@ pub fn power(supplies: &Path) -> io::Result<crate::moments::Power> {
             }
         } else {
             sources += 1;
-            online |= read(supply.join("online")).is_ok_and(|state| state == "1");
+            online |= read(supply.join("online")).is_ok_and(|state| state == "1" || state == "2");
         }
     }
     // The mean of charges each under 256 is under 256 too, so it fits.

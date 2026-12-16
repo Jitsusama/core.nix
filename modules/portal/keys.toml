@@ -936,6 +936,14 @@ when = "while selecting"
 act = "other-end"
 group = "selecting"
 
+# His editor's O is its o where no block is selected, and the portal
+# selects none. It names no act: the key language lists o alone for it.
+[[key]]
+chord = "O"
+does = "To the selection's other end"
+when = "while selecting"
+group = "selecting"
+
 # Vim's own pair, with a selection standing or none: over one being
 # made, that one and the last change places.
 [[key]]

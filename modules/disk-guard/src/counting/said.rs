@@ -9,14 +9,15 @@ use std::path::Path;
 /// Why the guard stands a count under way down: whether a writers' hold
 /// stands (`held`), whether the count may go on by its hours and that
 /// hold (`may`), and whether the machine is `powered`. The first that
-/// holds is the one said, a hold before the hours before power, and a
+/// holds is the one said, a hold before the hours before power, which
+/// is none to spare off the charger or while it's saved, and a
 /// nearly full disk is the one cause left when none of them does.
 #[must_use]
 pub fn stands_down_for(held: bool, may: bool, powered: bool) -> &'static str {
     match (held, may, powered) {
         (true, ..) => "a writers' hold",
         (_, false, _) => "the end of its hours",
-        (.., false) => "low power",
+        (.., false) => "no power to spare",
         _ => "a nearly full disk",
     }
 }

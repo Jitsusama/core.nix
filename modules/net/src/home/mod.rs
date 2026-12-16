@@ -237,11 +237,15 @@ pub fn places(network: &Network) -> Vec<(Place<'_>, &Device)> {
 
 /// Every game console away from the network, in the record's order, each
 /// with when it was last on, so one put away reads as away rather than
-/// gone (src/model/offline.rs). One a device on the network holds, by its
-/// id or a hardware address, is on, whatever eero's list of those off
-/// still says, and one listed twice is away once, as the home page takes
-/// them: each place is one row of one key in the launcher, which would
-/// keep only the last of two.
+/// gone (src/model/offline.rs). One a device on the network holds is on,
+/// whatever eero's list of those off still says: by its id, or by the
+/// hardware address its id names, in any case, as the home page and net's
+/// finder take them, and never by another address the row was given, as
+/// a dock's. The holder needn't be a place, so on a doubt a console is
+/// hidden rather than listed twice. One listed twice is away once, the
+/// first, which the record puts last on first: each place is one row of
+/// one key in the launcher, which would keep only the last of two. The
+/// rest of net reads the record's list as it stands.
 #[must_use]
 pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
     let mut listed: Vec<&str> = Vec::new();
@@ -249,13 +253,9 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
         .offline
         .iter()
         .filter(|off| off.roles.contains(&Role::GameConsole))
+        .filter(|off| !network.devices.iter().any(|device| holds(device, off)))
         .filter(|off| {
-            !network.devices.iter().any(|device| {
-                device.id == off.id || device.macs.iter().any(|mac| off.macs.contains(mac))
-            })
-        })
-        .filter(|off| {
-            let first = !listed.contains(&off.id.as_str());
+            let first = !listed.iter().any(|id| id.eq_ignore_ascii_case(&off.id));
             listed.push(&off.id);
             first
         })
@@ -273,6 +273,23 @@ pub fn away(network: &Network) -> Vec<(Place<'_>, &Offline)> {
             (place, off)
         })
         .collect()
+}
+
+/// Whether `device`, on the network, is the one `off` lists away: by its
+/// id, or by the hardware address that id names, each in any case.
+fn holds(device: &Device, off: &Offline) -> bool {
+    let named = off
+        .id
+        .get(..4)
+        .filter(|kind| kind.eq_ignore_ascii_case("mac:"))
+        .and_then(|_| off.id.get(4..));
+    device.id.eq_ignore_ascii_case(&off.id)
+        || named.is_some_and(|address| {
+            device
+                .macs
+                .iter()
+                .any(|mac| mac.eq_ignore_ascii_case(address))
+        })
 }
 
 /// The line that shows `device`'s place in the house, or none for a

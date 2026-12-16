@@ -15,6 +15,7 @@
 //! nothing.
 
 use std::env;
+use std::fmt::Write as _;
 use std::os::unix::net::UnixDatagram;
 use std::path::{Path, PathBuf};
 
@@ -98,6 +99,30 @@ pub fn asked(ask: &Value, asker: &Asker, answer: &Value) -> String {
         "net: home: {act} asked of {} by {by}{whose}: {ended}",
         field("device")
     )
+}
+
+/// The daemon's line for what a TV's power step came to on `device`, by
+/// its id, `line` as the command says it at a terminal, ending in a
+/// newline or not.
+#[must_use]
+pub fn came(device: &str, line: &str) -> String {
+    format!("net: home: {device}: {}", line.trim_end())
+}
+
+/// The daemon's block for an act of `device` that failed, the kit's
+/// whole `text`, its try line with it: each line that says anything
+/// opening as Home's and the device's, so a reader finds every line of
+/// one failure under the device it was of, each ending in a newline, so
+/// the block is written whole in one call; none where nothing is said.
+#[must_use]
+pub fn failed(device: &str, text: &str) -> String {
+    text.lines()
+        .filter(|line| !line.trim().is_empty())
+        .fold(String::new(), |mut block, line| {
+            // Writing to a String can't fail.
+            let _ = writeln!(block, "net: home: {device}: {line}");
+            block
+        })
 }
 
 /// Tells the journal of an act typed to `home`, as `words` name it, and

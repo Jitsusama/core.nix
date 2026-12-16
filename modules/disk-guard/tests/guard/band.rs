@@ -287,3 +287,31 @@ fn the_stores_disk_measured_short_of_nearly_full_ends_a_rest_for_little_between_
     rest.measured(Some(STORE), STORE, Band::Filling);
     assert!(!rest.unpaid(), "filling kept it");
 }
+
+// A disk's upkeep can't wait for the charger only where its healthy
+// band lets it past 70% used and it's at 68% used or more: a band that
+// ends at 70% used or before answers the disk there itself.
+#[test]
+fn only_a_disk_its_bands_let_past_seventy_percent_used_cant_wait_for_the_charger() {
+    let ending_at = |filling: f64| {
+        let bands = Bands {
+            filling: Size::Percent(filling),
+            ..bands()
+        };
+        Thresholds::new(&bands, TOTAL)
+    };
+    let rows = [
+        (15.0, 320),
+        (15.0, 321),
+        (29.0, 320),
+        (30.0, 320),
+        (40.0, 100),
+    ];
+    assert_eq!(
+        rows.map(|(filling, free)| ending_at(filling).upkeep_cant_wait(&space(free))),
+        [true, false, true, false, false],
+        "by the share free its healthy band ends at and what is free of a thousand: \
+         one at 68% used under a band ending at 85% or at 71% used could wait; or one \
+         at 67.9% used couldn't, or one under a band ending at 70% or at 60% used"
+    );
+}
