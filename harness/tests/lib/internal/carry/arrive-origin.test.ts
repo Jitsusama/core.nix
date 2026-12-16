@@ -55,6 +55,19 @@ function arriveThrough(
 	return arriveAt(home, from, clock, [], {}, through);
 }
 
+/**
+ * A tree carried needing a commit of origin's `topic`, which origin has
+ * since kept under another name only, as a host keeps the head of a
+ * change it closed, its branch set as `branchSet` tells `update-ref`.
+ */
+async function keptUnderAnotherName(home: string, branchSet: string[]) {
+	const sent = await needingOrigin(home);
+	const { topic = "" } = sent.pushed;
+	await git(sent.origin, "update-ref", "refs/changes/1/head", topic);
+	await git(sent.origin, "update-ref", ...branchSet);
+	return { ...sent, topic };
+}
+
 /** What is in `folder`, or nothing where it was never made. */
 const leftIn = (folder: string) =>
 	existsSync(folder) ? readdirSync(folder) : [];
@@ -489,6 +502,39 @@ describe("arriving beside a twin that lacks what a tree needs", () => {
 			did: "refused",
 			why: `It needs ${pushed.topic} from origin/topic, which no remote here gave.`,
 		});
+	});
+
+	it("asks the remote for a needed commit itself where its branch has moved on without it", async () => {
+		const home = folder(made, "arriving");
+		const { from, topic, head } = await keptUnderAnotherName(home, [
+			"refs/heads/topic",
+			"HEAD",
+		]);
+		const { through, fetches } = boundedFetches();
+
+		const { whole } = await arriveThrough(home, from, through);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
+		expect(
+			fetches
+				.filter(({ args }) => fetchesNeed(args))
+				.map(({ args }) => args.at(-1)),
+			"its branch first, then the commit itself",
+		).toEqual(["topic", topic]);
+	});
+
+	it("asks the remote for a needed commit itself where origin no longer has its branch", async () => {
+		const home = folder(made, "arriving");
+		const { from, head } = await keptUnderAnotherName(home, [
+			"-d",
+			"refs/heads/topic",
+		]);
+
+		const { whole } = await arriveThrough(home, from, exec);
+
+		expect(whole, "it arrived whole").toBe(true);
+		expect(await git(join(home, "src", "app"), "rev-parse", "HEAD")).toBe(head);
 	});
 
 	it("shares one hour among every commit a tree needs, naming the one it ran out before", async () => {
