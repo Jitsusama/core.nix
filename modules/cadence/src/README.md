@@ -5,7 +5,7 @@ measures (`hour.rs`), the evening's note (`day.rs`), the ledger of findings
 (`findings.rs`, `owe.rs`), the mesh it reads and writes (`mesh.rs`), the
 units and idle sessions it watches (`units.rs`, `idle.rs`), and the axes Joel
 reads (`axes.rs`). `main.rs` says what each command does and which module
-holds it.
+holds it, and `tests.rs` holds the cases over `main.rs` itself.
 
 Many entries because a module with parts of its own is both a file and a
 folder of one name, so the thirteen that have grown parts take twenty-six

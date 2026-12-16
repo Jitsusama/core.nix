@@ -47,12 +47,19 @@ import {
 import { count } from "../../../lib/ui/count.ts";
 import {
 	CHECKS_POLL_MS,
+	type ChecksFound,
 	type ChecksReading,
 	unsettled,
 	watchChecks,
 } from "../checks-job.ts";
 import { REVIEW_COMMANDS } from "../commands.ts";
-import { decisionDir, findingDir, fixDir, visitDir } from "../engine.ts";
+import {
+	decisionDir,
+	findingDir,
+	fixDir,
+	reviewEngine,
+	visitDir,
+} from "../engine.ts";
 import { saidOnRead } from "../posting.ts";
 import {
 	checksLines,
@@ -88,12 +95,53 @@ export async function checksReading(
 ): Promise<ChecksReading | undefined> {
 	const bound = await boundForTarget(pi, target);
 	if (!bound) return undefined;
-	const unit = unitOf(bound);
 	return {
 		read: () => bound.checks(),
 		render: checksLines,
-		...(unit !== undefined ? { unit } : {}),
+		...namedOf(bound),
 	};
+}
+
+/**
+ * The change a watch from another machine was written down by the
+ * name of, found here from that name alone, and how its checks are
+ * read; nothing where no provider reads the name.
+ */
+export async function checksFound(
+	pi: ExtensionAPI,
+	unit: string,
+): Promise<ChecksFound | undefined> {
+	const { engine } = await reviewEngine(pi);
+	const bound = await engine.ofUnit(unit);
+	if (bound === undefined || bound.target.kind !== "change") return undefined;
+	const { label } = bound.target.change;
+	return {
+		read: () => bound.checks(),
+		render: checksLines,
+		key: `${bound.provider.id}:${label}`,
+		label,
+		target: bound.target,
+		unit,
+		follows: true,
+	};
+}
+
+/**
+ * What a node's receptors name the change bound, and whether that
+ * name alone finds it again: it does where the backend reads the name
+ * back to this same change, by its provider, its repository and its id.
+ */
+function namedOf(bound: BoundTarget): Pick<ChecksReading, "unit" | "follows"> {
+	const unit = unitOf(bound);
+	if (unit === undefined || bound.target.kind !== "change") return {};
+	const { change } = bound.target;
+	const back = bound.provider.changes?.ofUnit?.(unit);
+	const follows =
+		back !== undefined &&
+		back.provider === change.provider &&
+		back.repo.key === change.repo.key &&
+		back.id === change.id;
+	return { unit, ...(follows ? { follows } : {}) };
 }
 
 /** What a node's receptors name the change bound, where its backend says. */
@@ -276,7 +324,6 @@ async function watchFor(
 		bound.target.kind === "change"
 			? bound.target.change.label
 			: `${bound.target.kind} in ${bound.repo.key}`;
-	const unit = unitOf(bound);
 	const watched = watchChecks({
 		bus: pi.events,
 		session: ctx,
@@ -285,7 +332,7 @@ async function watchFor(
 		target: bound.target,
 		read: () => bound.checks(),
 		render: checksLines,
-		...(unit !== undefined ? { unit } : {}),
+		...namedOf(bound),
 	});
 	const after =
 		watched === "no-host"

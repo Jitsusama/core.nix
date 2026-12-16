@@ -94,6 +94,7 @@ mod line_kept;
 mod link_fared;
 pub use kept_told::AfterBoot;
 mod made_again;
+mod made_once;
 mod made_said;
 use made_said::unlinked;
 mod parked_already;
@@ -3027,8 +3028,8 @@ where
     // Watched for as long as the node runs, so a move is in its log
     // and counted for its ways in ([`link::moved`]).
     let _watching_moves = refusals.moved.watch();
-    let (_watching_held, mut held) = watch(&shared.held, "what is held");
-    let (_watching_parks, mut parks) = watch(&shared.parked, "what is parked");
+    let watching = shared.watches_both(&shared.held, &shared.parked);
+    let [(_watching_held, mut held), (_watching_parks, mut parks)] = watching;
     // The quests' record says whose sessions' ends are told, and to whom.
     let mut quests_told = shared.served.told("quest");
     // Sessions are judged before anything can ask, as ever. The messages
@@ -3147,7 +3148,7 @@ where
             }
             // A park's marker says nothing of the session itself, so only
             // how it stands, which records read from the markers, moves.
-            Some(()) = parks.recv() => shared.said.sessions_moved(),
+            Some(()) = parks.recv() => shared.parks_moved(),
             // The slot lives as long as the node, so it never closes.
             Ok(()) = health.changed() => shared.keep_health(health.borrow_and_update().clone()),
             // A holder that ended without letting its session go says
@@ -6755,6 +6756,8 @@ struct Shared<S> {
     held: PathBuf,
     /// Where the harness marks each session it parks here.
     parked: PathBuf,
+    /// Which sessions are parked here, as last read.
+    parks: Arc<worker::parks::Parks>,
     /// The boot this machine runs in, which says which sessions ended
     /// this boot.
     boot: Arc<standing::Boot>,
@@ -7797,7 +7800,7 @@ struct Telling {
     told: [u64; 4],
     /// The sessions parked on this machine as its markers said then,
     /// which no count says: a marker laid or lifted begins another.
-    parked: HashSet<String>,
+    parked: Arc<HashSet<String>>,
     /// Whether something read for it said a time that can't be
     /// read. Such a session is heard as its record is made
     /// ([`millis_at`]), which no count says either, so what was made
@@ -7843,22 +7846,6 @@ impl MadeOf {
     }
 }
 
-impl MadeFrom {
-    /// Whether the model made of `other` is the one made of this: the
-    /// networks read the same of each session
-    /// ([`network::reads_the_same`]), each stands as it did, and the
-    /// teams say the same but for when each was heard. When a session
-    /// or a team was heard is read by no model: it is only the time
-    /// each record says ([`network::heard_of`]).
-    fn makes_the_same(&self, other: &Self) -> bool {
-        let read = |(one, other): (&Session, &Session)| network::reads_the_same(one, other);
-        self.standing == other.standing
-            && self.sessions.len() == other.sessions.len()
-            && self.sessions.iter().zip(&other.sessions).all(read)
-            && (Arc::ptr_eq(&self.teams, &other.teams) || same_but_heard(&self.teams, &other.teams))
-    }
-}
-
 /// Whether the records `one` and `other` say the same but for when
 /// each was heard.
 fn same_but_heard(
@@ -7893,65 +7880,6 @@ struct MadeOnce {
     /// The names each network is heard by, by its record's key, where
     /// the networks' records were made.
     heard_by: Vec<(String, Vec<String>)>,
-}
-
-impl MadeOnce {
-    /// Its records of the cells (`cells`), or of the networks, where
-    /// they say what a making of `of` would: as they are where `of`
-    /// is all this was made of, and each said heard when `of` says
-    /// it was where `of` makes the same model
-    /// ([`MadeFrom::makes_the_same`]), so a presence written again
-    /// that says the same to the networks makes no model. None where
-    /// one must be made, or that kind never was here. A reading
-    /// found the same is kept as the very one where a telling shares
-    /// it (`shared`), so the next kind built of it compares none of
-    /// it; a get's or a list's is its own, which no build brings
-    /// again, so the one kept stays, but where the records were said
-    /// heard again by it: they say then what that reading does, so
-    /// it is the one kept, and the next build compares its own with
-    /// it once.
-    fn still(
-        &mut self,
-        cells: bool,
-        of: &MadeOf,
-        shared: bool,
-    ) -> Option<BTreeMap<String, daemon::Record>> {
-        let asked = if cells { &self.cells } else { &self.networks };
-        if asked.is_none() || !self.of.but_from(of) {
-            return None;
-        }
-        // The very reading says the same, with none of it compared.
-        if !Arc::ptr_eq(&self.of.from, &of.from) {
-            let same = *self.of.from == *of.from;
-            if !same {
-                if !self.of.from.makes_the_same(&of.from) {
-                    return None;
-                }
-                self.heard_again(of);
-            }
-            if shared || !same {
-                self.of.from = Arc::clone(&of.from);
-            }
-        }
-        if cells {
-            self.cells.clone()
-        } else {
-            self.networks.clone()
-        }
-    }
-
-    /// Says each record it holds heard when `of` says its cell, or
-    /// the latest of its network's, was.
-    fn heard_again(&mut self, of: &MadeOf) {
-        let [machines, receptors, _] = &of.records;
-        let heard = network::heard_of(&of.from.teams, machines, receptors, &of.from.sessions);
-        if let Some(cells) = &mut self.cells {
-            cell::heard_again(cells, &heard);
-        }
-        if let Some(networks) = &mut self.networks {
-            network::heard_again(networks, &self.heard_by, &heard);
-        }
-    }
 }
 
 /// The last making of the networks and the cells, kept while all it
@@ -8777,25 +8705,6 @@ impl Admits {
             Self::ForAgents => false,
             Self::Granted => named && the_persons,
             Self::Asker(told) => told != made::UNKNOWN && booked == Some(told.as_str()),
-        }
-    }
-}
-
-/// Watches a folder of records, of what is held or what is parked, or,
-/// when it can't be watched, says so: `what` it holds is then read again
-/// only as a presence changes, so its change waits on the next one.
-fn watch(
-    folder: &Path,
-    what: &str,
-) -> (
-    Option<notify::RecommendedWatcher>,
-    mpsc::UnboundedReceiver<()>,
-) {
-    match hold::watch(folder) {
-        Ok((watcher, changed)) => (Some(watcher), changed),
-        Err(error) => {
-            said!("{what} isn't watched, so is read again only as a presence changes: {error}");
-            (None, mpsc::unbounded_channel().1)
         }
     }
 }
@@ -10411,6 +10320,7 @@ impl<S: Store> Shared<S> {
             to_dial,
             held: held_here,
             parked,
+            parks: Arc::default(),
             boot: Arc::new(standing::Boot::this()),
             steers,
             keeps: Arc::new(keeps),
@@ -10782,6 +10692,7 @@ impl<S: Store> Shared<S> {
         let began = tokio::time::Instant::now();
         self.returns_first();
         let returns = (self.returns_now(), self.held_before.all());
+        self.parks.moved();
         let held = hold::held(&self.held);
         let reading = self.store.reading();
         let last = self.judgements.last();
@@ -12791,7 +12702,7 @@ impl<S: Store> Shared<S> {
             "no end is told, as the park markers in {} ",
             self.parked.display()
         ));
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let parked = self.parks_here();
         // Where the carries can't be read, which ended for one can't be
         // told, so none is.
         let away = match self.carried_away() {
@@ -12845,8 +12756,7 @@ impl<S: Store> Shared<S> {
     /// The swarm's teams as the daemon interface holds them, titled and
     /// named by the quests it serves, where it serves them.
     fn team_records(&self) -> BTreeMap<String, serde_json::Value> {
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
-        self.teams_of(&parked).0
+        self.teams_of(&self.parks_here()).0
     }
 
     /// The teams' records as `telling` shares them: made of what the
@@ -12883,7 +12793,7 @@ impl<S: Store> Shared<S> {
             *self.builders.told().borrow(),
             *self.sensing.told().borrow(),
         ]);
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let parked = self.parks_here();
         let mut last = self
             .telling
             .0
@@ -13180,7 +13090,7 @@ impl<S: Store> Shared<S> {
         // Named as they stand as cells, so each network's first cell is
         // found as the cell records name it and titled as they title it.
         self.arrivals.named(&mut sessions);
-        let parked = worker::stands::parked_here(&self.parked, &self.held);
+        let parked = self.parks_here();
         let read = |session: &Session| {
             let here = session.machine == self.machine;
             let standing = standing::standing(session, here, &parked, &self.boot);
@@ -13238,16 +13148,10 @@ impl<S: Store> Shared<S> {
         let kept = &*self.made_once;
         let asked = if cells { &kept.cells } else { &kept.networks };
         asked.store(true, std::sync::atomic::Ordering::Relaxed);
-        let read;
-        let parked = if let Some(telling) = telling {
-            &telling.parked
-        } else {
-            read = worker::stands::parked_here(&self.parked, &self.held);
-            &read
-        };
+        let parked = telling.map_or_else(|| self.parks_here(), |told| Arc::clone(&told.parked));
         let standing = |session: &Session| {
             let here = session.machine == self.machine;
-            standing::standing(session, here, parked, &self.boot)
+            standing::standing(session, here, &parked, &self.boot)
         };
         let of = self.made_of(weave, &standing, telling);
         let mut last = kept
@@ -13259,7 +13163,7 @@ impl<S: Store> Shared<S> {
             records.clone()
         };
         if let Some(made) = last.as_mut()
-            && let Some(records) = made.still(cells, &of, telling.is_some())
+            && let Some(records) = made.still(cells, &of, telling.is_some(), &self.machine)
         {
             let now = jiff::Timestamp::now().as_millisecond();
             self.formed.saw(&made.holding, now);
@@ -16306,8 +16210,8 @@ impl<S: Store> Shared<S> {
     /// that the person did ([`Self::told_by_its_link`]). Where the node
     /// proved which surface `asked` it, the line it writes into an inbox
     /// here bears who asked ([`Steer::asked_by`]) and the answer names
-    /// the surface. A steer a link takes to another machine bears none,
-    /// since no link carries the word; a park written nowhere names none.
+    /// the surface; a steer a link takes to another machine, or a park,
+    /// bears none. One said typed is laid so or refused ([`Steer::seen`]).
     async fn steer_seen(
         &self,
         address: &str,
@@ -16317,7 +16221,7 @@ impl<S: Store> Shared<S> {
         asked: Option<String>,
     ) -> Reply {
         let mut steer = Steer::new(address, said)?;
-        steer.checked = checked;
+        steer.seen(said, checked)?;
         // The person's words and acts are kept, and go with a talk, so
         // whether they were taken up and answered is its session's own
         // word; a park, which carries nothing else, is kept without one.
@@ -68059,11 +67963,11 @@ esac
     }
 
     /// The lines of a book's file that each say a start, in the file's
-    /// order: a line that opens as a naming's does, `{"names":`, says
-    /// none, wherever the node wrote it among them.
+    /// order: one that opens as a naming's does, `{"names":`, or as a
+    /// first session's, `{"first":`, says none, wherever it stands.
     fn starts_said(book: &str) -> impl Iterator<Item = &str> {
-        book.lines()
-            .filter(|line| !line.starts_with(r#"{"names":"#))
+        let named = |line: &&str| !line.starts_with(r#"{"names":"#);
+        (book.lines().filter(named)).filter(|line| !line.starts_with(r#"{"first":"#))
     }
 
     /// What the node at `socket` answered a start of `arrival`, named

@@ -83,6 +83,7 @@ import {
 	questAddress,
 } from "./address.ts";
 import { groupNamed, hears, isJoinable, MOST_GROUP_CHARS } from "./group.ts";
+import { isSaidLoad, type SaidLoad } from "./load.ts";
 import {
 	type MoveOff,
 	type Moving,
@@ -356,6 +357,12 @@ export interface Presence extends Roles, Spoke, CarriesOn {
 	readonly stepDetail?: StepDetail;
 	/** What its model calls took, today and last (see usage.ts). */
 	readonly usage?: SessionUsage;
+	/**
+	 * What the mesh took of its hour under way and of its day: messages
+	 * handed over in full, those it had not asked for, the runs others
+	 * started (see load.ts). Missing until something is counted.
+	 */
+	readonly load?: SaidLoad;
 	/**
 	 * The jobs it has running, as its running note names them, so a node
 	 * judging whether it is idle, on this machine or across a link, sees
@@ -1366,6 +1373,7 @@ export function presenceFrom(value: unknown): Presence | undefined {
 			: {}),
 		...(isStepDetail(one.stepDetail) ? { stepDetail: one.stepDetail } : {}),
 		...(isUsage(one.usage) ? { usage: one.usage } : {}),
+		...(isSaidLoad(one.load) ? { load: one.load } : {}),
 		...waitsSaid(one.waits),
 		...stripSaid(one.strip),
 		...footerSaid(one.footer),

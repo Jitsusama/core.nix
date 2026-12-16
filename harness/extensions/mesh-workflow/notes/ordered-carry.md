@@ -65,7 +65,9 @@ leaves it in the log as its command and first start, and the
 session's start where it lands runs it again with the sleep it
 had left
 ([shell-workflow](../../shell-workflow/#a-timer-goes-to-another-machine)),
-as a wait for word of a sense is laid again. Another names the git
+as a wait for word of a sense is laid again, a watch for
+word of a change or a Slack thread, and a watch of a change's
+checks. Another names the git
 repositories under the session's folders that the carry names
 nowhere, and the peer that ordered the carry is sent the same
 lines as news in the session's name, as the carry begins and

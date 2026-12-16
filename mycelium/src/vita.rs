@@ -29,7 +29,7 @@ mod followed;
 
 pub use day::{BOUND_MS, DAY_SCHEMA, day, drawn_day};
 pub use drawn::drawn;
-pub use followed::{KIND, NOW_FILE, follow, served, unanswered};
+pub use followed::{DAYS_KEPT, KIND, NOW_FILE, follow, forget, served, unanswered};
 
 /// The count's shape, as its `schema` says it.
 pub const SCHEMA: &str = "mycelium.vita/1";
