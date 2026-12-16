@@ -12,7 +12,7 @@
 //!
 //! Nothing is written or taken away here: the marker and the
 //! presence are the session's account's, and the reading is made
-//! again at each telling.
+//! again whenever the parks are read ([`super::parks`]).
 
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
@@ -26,14 +26,14 @@ use crate::hold::unheld::Listed;
 /// ([`Listed::lost`]). Every other marker keeps its session: one
 /// that names any other file, as a host's, one not read as this
 /// account's own word ([`crate::wake::parked`]), and one whose
-/// folder of holds can't be read. Each folder is listed once
-/// however many markers name it, and none where no marker lies.
-pub(super) fn marked(parked: &Path, held: &Path) -> HashSet<String> {
+/// folder of holds can't be read. Each folder is listed once in
+/// `listed` however many markers name it, and none where no marker
+/// lies.
+pub(super) fn marked(parked: &Path, held: &Path, listed: &mut Listed) -> HashSet<String> {
     let mut ids = crate::node::standing::parked(parked);
     if ids.is_empty() {
         return ids;
     }
-    let mut listed = Listed::default();
     for one in &crate::wake::parked(parked, None) {
         if let Some(id) = listed.lost(&one.wake, held)
             && ids.remove(&one.session)
