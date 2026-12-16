@@ -221,6 +221,15 @@ export function keepAskedOfThem(dir: string, quest: string): void {
 	keptUnstamped(folder, () => writeWhole(join(folder, ASKED), "asked\n"));
 }
 
+/**
+ * Forget that a row was raised to the person for the conclude of
+ * `quest`, as the seal lowering that row unanswered has it
+ * forgotten: nothing was answered, so nothing is read as left.
+ */
+export function forgetAskedOfThem(dir: string, quest: string): void {
+	rmSync(join(ownerFolder(dir, quest), ASKED), { force: true });
+}
+
 /** Whether a row was raised to the person for the conclude of `quest`. */
 export function askedOfThem(dir: string, quest: string): boolean {
 	return existsSync(join(ownerFolder(dir, quest), ASKED));

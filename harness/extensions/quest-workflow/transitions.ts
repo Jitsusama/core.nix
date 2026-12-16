@@ -45,6 +45,7 @@ import { sayLanded, sayUnlanded } from "../../lib/internal/session/landings.ts";
 import { askSigning } from "../../lib/internal/session/signing.ts";
 import {
 	forgetLeftAtSeal,
+	keepAskedAtSeal,
 	keepAwaitedAtSeal,
 	keepLeftAtSeal,
 	sealActKey,
@@ -586,7 +587,8 @@ async function dispatch(
 			);
 			// Their "Keep It Open" is kept before the seal may ask them anew.
 			const row = sealActKey("conclude", state.questId ?? "");
-			keepLeftAtSeal(state, leftOnItsRow(ctx, row) ? "left" : keptRowOf(row));
+			const before = leftOnItsRow(ctx, row) ? "left" : keptRowOf(row);
+			keepLeftAtSeal(state, before);
 			const held = sealHeld(
 				state,
 				ctx,
@@ -596,13 +598,9 @@ async function dispatch(
 				askedAt,
 			);
 			// A conclude held by the merge alone is kept, so delivery gives it.
-			keepAwaitedAtSeal(
-				state,
-				params.action,
-				held,
-				undelivered,
-				(params.reason?.trim() ?? "") !== "",
-			);
+			keepAwaitedAtSeal(state, params.action, held, undelivered);
+			// Whether a row stands for their word is read, not taken from the call.
+			keepAskedAtSeal(state, before, keptRowOf(row));
 			if (held) return held;
 			const sealed = await concludeOrRetire(
 				state,

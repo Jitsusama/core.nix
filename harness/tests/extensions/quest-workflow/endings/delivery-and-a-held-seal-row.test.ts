@@ -1,10 +1,11 @@
 /**
- * What delivery does with a hypha whose conclude a session held on a
- * row for the person's word. One it concludes leaves no row of its
- * conclude or its retire behind: the session that held one has
- * ended, so nothing lowers it, and its next start would raise a row
- * over a hypha that is closed. One whose row they answered "Keep It
- * Open" is passed over, for as long as that is the newest word on it.
+ * What delivery does with a hypha of the person's whose conclude was
+ * held, by what a row said of it. One no row was raised for is
+ * concluded, though its conclude said why. One it concludes leaves
+ * no row of its conclude or its retire behind in any session's kept
+ * rows, so no start raises one over a hypha that is closed. One
+ * whose row they answered "Keep It Open" is passed over, for as long
+ * as that is their newest word on it.
  */
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -17,6 +18,7 @@ import { sessionKeyOf } from "../../../../lib/core/session/index.ts";
 import {
 	keptRowsDir,
 	readKeptRows,
+	writeKeptRows,
 } from "../../../../lib/guardian/kept-rows.ts";
 import { stateDir } from "../../../../lib/internal/paths.ts";
 import type { BuiltFrom } from "../../../../lib/mesh/built-from.ts";
@@ -29,11 +31,7 @@ import {
 import { waitingFolder } from "../../../../lib/mesh/waiting.ts";
 import { SOCKET_ROOT } from "../../../setup/temp-root.ts";
 import { keepStanding } from "../../../support/kept-changes.ts";
-import {
-	aHomeEachCase,
-	processEnds,
-	rowsHeard,
-} from "../../support/held-rows.ts";
+import { aHomeEachCase, processEnds } from "../../support/held-rows.ts";
 import { succeeded } from "../_helpers.ts";
 import { theirSession } from "../support/their-session.ts";
 
@@ -44,16 +42,17 @@ const NEW_BUILD = "0123456789abcdef0123456789abcdef01234567";
 const MERGED_AS = "fedcba9876543210fedcba9876543210fedcba98";
 const WIDGETS = "github.com/acme/widgets";
 const PULL = "https://github.com/acme/widgets/pull/51";
+const OTHER = "https://github.com/acme/widgets/pull/70";
 
-aHomeEachCase("delivery-lowers-row-");
+aHomeEachCase("delivery-and-row-");
 
 let root: string;
 let sockets: string;
 let node: Server | undefined;
 
 beforeEach(() => {
-	root = mkdtempSync(join(tmpdir(), "delivery-lowers-row-quests-"));
-	sockets = mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), "dlr-"));
+	root = mkdtempSync(join(tmpdir(), "delivery-and-row-quests-"));
+	sockets = mkdtempSync(join(process.env[SOCKET_ROOT] ?? tmpdir(), "dar-"));
 	vi.stubEnv("XDG_CACHE_HOME", join(root, "cache"));
 	// No node of the machine's own is asked: each case names the one it has.
 	vi.stubEnv("XDG_RUNTIME_DIR", join(sockets, "none"));
@@ -118,18 +117,19 @@ function deliveryComes(questsRoot: string): Promise<string[]> {
 
 /**
  * A hypha of the person's whose one change is merged and not yet on
- * kestrel, its conclude held on a row for their word by the session
- * that made it: the session, the hypha's id, the conclude asked
- * again, the keys of the rows its session keeps, and whether the
- * hypha is open.
+ * kestrel, made in a session whose rows they are shown: the session,
+ * the hypha's id, its conclude, which says why, another change it
+ * proposed as its host last read it, the keys of the rows its
+ * session keeps, and whether the hypha is open.
  */
-async function heldForTheirWord() {
+async function theirHypha() {
 	await kestrelIsBehind();
 	const session = theirSession(root, ["make it so"], true);
 	const { state, ctx, act } = session;
 	succeeded(await act({ action: "create", title: "Calm Water" }));
 	const id = state.questId ?? "";
-	keepStanding(ownChangesBeside(stateDir("looks")), id, PULL, {
+	const changes = ownChangesBeside(stateDir("looks"));
+	keepStanding(changes, id, PULL, {
 		state: "merged",
 		mergedAt: NOON - MINUTE,
 		onTrunk: true,
@@ -138,38 +138,84 @@ async function heldForTheirWord() {
 		readAt: NOON,
 	});
 	const concludes = () =>
-		act({
-			action: "conclude",
-			id,
-			reason: "what it merged is all that is left",
-		});
-	const held = await concludes();
+		act({ action: "conclude", id, reason: "its merge is all that is left" });
+	const proposed = (stood: "open" | "closed") =>
+		keepStanding(changes, id, OTHER, { state: stood, readAt: NOON });
 	const kept = () => readKeptRows(sessionKeyOf(ctx)).map(({ key }) => key);
 	const open = () =>
 		/^status: active$/m.test(
 			readFileSync(join(state.questDir ?? "", "README.md"), "utf8"),
 		);
-	expect(held).toMatchObject({ ok: false });
-	expect(session.row(), "the held conclude stands on a row").toBeDefined();
-	expect(kept()).toEqual([`seal:conclude:${id}`]);
-	return { ...session, id, concludes, kept, open };
+	return { ...session, id, changes, concludes, proposed, kept, open };
 }
 
-describe("a hypha of theirs whose conclude was held on a row for their word", () => {
-	it("leaves no row to raise once delivery concludes it after its session ended", async () => {
-		const { state, id, kept, startsAgain } = await heldForTheirWord();
+/**
+ * Such a hypha with its conclude held on a row for their word, since
+ * another change it proposed was open beside its merge. `settles`
+ * has that change closed and the conclude asked again, which is then
+ * held by the merge alone: the conclude delivery may give.
+ */
+async function heldOnARow() {
+	const theirs = await theirHypha();
+	theirs.proposed("open");
+	expect(await theirs.concludes()).toMatchObject({ ok: false });
+	expect(theirs.row(), "the held conclude stands on a row").toBeDefined();
+	expect(theirs.kept()).toEqual([`seal:conclude:${theirs.id}`]);
+	const settles = async () => {
+		theirs.proposed("closed");
+		expect(await theirs.concludes()).toMatchObject({ ok: false });
+	};
+	return { ...theirs, settles };
+}
+
+describe("a hypha of theirs whose conclude was held by its merge alone", () => {
+	it("is concluded by delivery where the conclude said why and no row was raised", async () => {
+		const { state, id, concludes, row } = await theirHypha();
+		expect(await concludes()).toMatchObject({ ok: false });
+		expect(row(), "a row was raised over a merge alone").toBeUndefined();
+		processEnds();
+
+		expect(await deliveryComes(state.questsRoot)).toEqual([id]);
+	});
+
+	it("is concluded where a row that stood unanswered was lowered by the seal", async () => {
+		const { state, id, settles, kept } = await heldOnARow();
+		await settles();
+		expect(kept(), "the seal left its row standing").toEqual([]);
+		processEnds();
+
+		expect(await deliveryComes(state.questsRoot)).toEqual([id]);
+	});
+
+	it("leaves no row of it in the kept rows of a session that ended holding one", async () => {
+		const { state, id, settles, row } = await heldOnARow();
+		const stood = row();
+		const gone = (key: string) => ({
+			key,
+			what: stood?.said ?? "concluding it",
+			at: NOON,
+			typed: false,
+			yes: "Conclude It",
+		});
+		writeKeptRows("gone", [
+			gone(`seal:conclude:${id}`),
+			gone(`seal:retire:${id}`),
+		]);
+		await settles();
 		processEnds();
 
 		const concluded = await deliveryComes(state.questsRoot);
 
 		expect(concluded).toEqual([id]);
-		expect(kept(), "its session's file names neither act").toEqual([]);
-		expect(startsAgain().row(), "and a start raises nothing").toBeUndefined();
+		expect(readKeptRows("gone"), "a start of it raises a row").toEqual([]);
 	});
+});
 
-	it("is passed over by delivery where they answered Keep It Open", async () => {
-		const { state, id, picks, kept, open } = await heldForTheirWord();
+describe("a hypha of theirs whose held conclude they answered Keep It Open", () => {
+	it("is passed over by delivery, and their answer is kept", async () => {
+		const { state, id, picks, settles, kept, open } = await heldOnARow();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		await settles();
 		processEnds();
 
 		const concluded = await deliveryComes(state.questsRoot);
@@ -180,8 +226,9 @@ describe("a hypha of theirs whose conclude was held on a row for their word", ()
 	});
 
 	it("stays passed over once the file that kept their answer is swept", async () => {
-		const { state, picks, open } = await heldForTheirWord();
+		const { state, picks, settles, open } = await heldOnARow();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
+		await settles();
 		processEnds();
 		await deliveryComes(state.questsRoot);
 		rmSync(keptRowsDir(), { recursive: true, force: true });
@@ -193,27 +240,26 @@ describe("a hypha of theirs whose conclude was held on a row for their word", ()
 	});
 
 	it("stays passed over where its conclude was asked anew after their answer and not answered", async () => {
-		const { state, id, picks, concludes, row, kept, open } =
-			await heldForTheirWord();
+		const { state, picks, concludes, settles, row, open } = await heldOnARow();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		expect(await concludes()).toMatchObject({ ok: false });
 		expect(row(), "half a day on, it is asked anew").toBeDefined();
+		await settles();
 		processEnds();
 
 		const concluded = await deliveryComes(state.questsRoot);
 
 		expect(concluded).toEqual([]);
 		expect(open(), "it was concluded against their word").toBe(true);
-		expect(kept(), "the newer row is theirs to answer").toEqual([
-			`seal:conclude:${id}`,
-		]);
 	});
 
-	it("is passed over where the row raised for their word stands in no session's kept rows, as after a line they typed", async () => {
-		const { state, picks, open } = await heldForTheirWord();
+	it("stays passed over where their answer went with its row, as after a line they typed", async () => {
+		const { state, picks, settles, open, startsAgain } = await heldOnARow();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
 		rmSync(keptRowsDir(), { recursive: true, force: true });
+		startsAgain();
+		await settles();
 		processEnds();
 
 		const concluded = await deliveryComes(state.questsRoot);
@@ -222,25 +268,8 @@ describe("a hypha of theirs whose conclude was held on a row for their word", ()
 		expect(open(), "it was concluded against their word").toBe(true);
 	});
 
-	it("stays passed over where its conclude is asked anew once their answer went with its row", async () => {
-		const { state, picks, concludes, open } = await heldForTheirWord();
-		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
-		rmSync(keptRowsDir(), { recursive: true, force: true });
-		processEnds();
-		const { row } = rowsHeard(true);
-		expect(await concludes()).toMatchObject({ ok: false });
-		expect(row(), "with their answer gone, it is asked anew").toBeDefined();
-		processEnds();
-
-		const concluded = await deliveryComes(state.questsRoot);
-
-		expect(concluded).toEqual([]);
-		expect(open(), "it was concluded against their word").toBe(true);
-	});
-
-	it("forgets their answer once the hypha is concluded on their yes", async () => {
-		const { id, picks, concludes } = await heldForTheirWord();
-		const changes = ownChangesBeside(stateDir("looks"));
+	it("is forgotten once the hypha is concluded on their yes", async () => {
+		const { id, changes, picks, concludes } = await heldOnARow();
 		expect(picks("Keep It Open"), "the pick was taken").toBe(true);
 		vi.spyOn(Date, "now").mockReturnValue(Date.now() + 13 * 60 * MINUTE);
 		await concludes();
