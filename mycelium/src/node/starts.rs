@@ -1225,20 +1225,7 @@ impl Starts {
     /// A refused start held nothing, so it says nothing.
     #[must_use]
     pub fn sprouted(&self, machine: &str) -> BTreeMap<String, String> {
-        let mut sprouted = BTreeMap::new();
-        for one in self.lock().lines() {
-            let Some(held) = one.held.as_ref().filter(|_| one.refused.is_none()) else {
-                continue;
-            };
-            if one.machine.as_deref() != Some(machine) {
-                continue;
-            }
-            match &one.sprouted_from {
-                Some(parent) => sprouted.insert(held.clone(), parent.clone()),
-                None => sprouted.remove(held),
-            };
-        }
-        sprouted
+        named::sprouted_on(&self.lock(), machine)
     }
 
     /// The machine that relayed the newest start the book keeps as `held`
