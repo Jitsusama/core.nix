@@ -2049,13 +2049,13 @@ it starts and never at a measure; where its build is gone, and
 where its build names no commit by its file or by its name; where
 the file names no commit whole, or its way ends outside the build,
 or at a link that leads nowhere, or it can't be read, which the
-node's log is told as it is of the system's files; from a node
-built before the word; and where a node hears a word that names no
-commit whole. A reader takes its absence as not known. It is the
-machine's own word of itself, as `built_from` is. Where its node
-was told a link, it is the word of whoever may write that link, any
-link on the way from it to the build's file, the build, or a folder
-above one of them.
+node's log is told as it is of the system's files, by eight lines
+an hour that are its own; from a node built before the word; and
+where a node hears a word that names no commit whole. A reader
+takes its absence as not known. It is the machine's own word of
+itself, as `built_from` is. Where its node was told a link, it is
+the word of whoever may write that link, any link on the way from
+it to the build's file, the build, or a folder above one of them.
 
 Its `health` is how the machine stands as its own health daemon says it,
 where its node is given that daemon's socket (`--health-socket`): the
