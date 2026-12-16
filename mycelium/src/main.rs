@@ -3952,6 +3952,13 @@ fn run(realm: Option<String>, socket: Option<PathBuf>, action: Action) -> io::Re
             }
         })?;
     let named = socket;
+    // A login that names no folder leaves the one every account shares,
+    // so nothing is served there and nothing looked for.
+    let node = matches!(action, Action::Node(_));
+    if let Some(why) = place::unplaced(&realm, node, named.is_some()) {
+        tell!("mycelium: {why}");
+        return Ok(ExitCode::from(Exit::Refused.code()));
+    }
     let socket = named.clone().unwrap_or_else(|| place::reach(&realm));
     // A session on a worker machine has no node socket, so what it reads of the
     // realm, and what it reads and says of what cells sense, is asked
