@@ -764,7 +764,27 @@ holder keeps, as one started with `mycelium holds add -- pi` is, says
 `held`: the id `mycelium holds ID attach` takes it up by on its
 machine. It is
 known by the holder's program being the session's own process, which
-only its own machine sees, so a link carries it with the presence. A
+only its own machine sees, so a link carries it with the presence.
+What `held` proves is by who may write a presence on its machine.
+Where a machine's sessions run as another account than its node, as
+a worker machine's do, a presence is said on the worker socket (The
+Worker Socket): the node drops what it says of its own `owner` and
+`wake` and writes `wake` from the hold the kernel shows the
+connection's process in, so `held` there is the kernel's word. Where
+node and sessions are one account, as on the person's own machine, a
+presence is a file any process of that account writes, and `held` is
+the hold whose program the file's own `owner` names as its process,
+or for a parked session the hold its own `wake` names: the
+presence's word and no more. KNOWN WRONG: a process of that account
+that writes a presence naming a hold's program is listed as held
+there until the session's own program writes the file over. A reader
+that takes a session as a hold's by its `held` is sure of it on a
+worker machine and only narrowed on one account, and the harness
+knows the session a start of its own began by the id it named in
+that start's command alone, holding its presence to no `held`. The
+cure is the one owed below for `heldAs` and the four beside it, a
+presence said on a socket there too and kept by the process that
+said it; it is unbuilt. A
 held session says `started_by` where a book of starts names who asked
 for its hold: this node's, for a start asked of it here or relayed to
 another machine, else that machine's node's, as its link carried it.
