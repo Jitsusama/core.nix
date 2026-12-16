@@ -8,7 +8,7 @@
  * maker names it.
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { handle } from "../../../../extensions/quest-workflow/transitions.ts";
 import { parseQuestFrontMatter } from "../../../../lib/internal/quest/documents/frontmatter.ts";
@@ -45,15 +45,34 @@ function askerOf(path: string): unknown {
 		?.asker;
 }
 
+/**
+ * The mark, as a README written before 16 December carries it: no
+ * verb writes one now (verbs/orchestrate.ts).
+ */
+function markByHand(path: string): void {
+	writeFileSync(
+		path,
+		readFileSync(path, "utf8").replace(
+			"\n---\n",
+			"\norchestrator: true\n---\n",
+		),
+	);
+	expect(
+		parseQuestFrontMatter(readFileSync(path, "utf8"))?.frontMatter
+			.orchestrator,
+		"the mark written by hand reads",
+	).toBe(true);
+}
+
 /** A session on a hypha under a marked one, and both ids. */
 async function underAMark() {
 	const { state, run } = session();
-	const { id: marked } = await made(run, {
+	const { id: marked, path: markedAt } = await made(run, {
 		action: "create",
 		kind: "quest",
 		title: "Marked",
 	});
-	await run({ action: "orchestrate" });
+	markByHand(markedAt);
 	const { id: under } = await made(run, {
 		action: "create",
 		kind: "subquest",
@@ -100,8 +119,12 @@ describe("making a hypha from under a marked one", () => {
 
 	it("makes one that branches from none where the session's own carries the mark", async () => {
 		const { run } = session();
-		await made(run, { action: "create", kind: "quest", title: "Marked" });
-		await run({ action: "orchestrate" });
+		const own = await made(run, {
+			action: "create",
+			kind: "quest",
+			title: "Marked",
+		});
+		markByHand(own.path);
 
 		const { path } = await made(run, { action: "create", title: "Its Own" });
 
