@@ -27,6 +27,10 @@ through. Where it is another, or the node serves no worker socket,
 none is told, and any the node's own environment names is taken
 away, since no socket there would answer them.
 
+KNOWN WRONG: the worker socket takes no `Tends` (A Session's
+Tender), so a session a pi host runs on such a machine, tended from
+a hold there, says no `held`.
+
 A connection opens with `{"Presence": {"presence": {...}}}`, the
 presence as the harness writes its file, answered `{"Ok":
 "Present"}`, or `{"Ok": {"Present": {"uncounted"}}}` where it
@@ -2602,6 +2606,29 @@ presence is refused. A node from before it took one answers
 `{"Err": "not an ask of the worker socket: ..."}`, and a reader takes
 any refusal, and an answer that doesn't read so, as its lanes not
 told, never as none.
+
+A connection may open with `{"Regrow": {"session": "<id or
+address>"}}`, as `mycelium regrow <session>` asks from a worker's
+session: another session of this machine, gone, begun again on its
+own conversation under a new hold, as the node's own socket takes it
+(`"Regrow"`, [The Socket](../the-socket.md#the-socket)), on the same
+terms and with the same refusals. It names the session and nothing
+else, and one that names anything more is refused whole. Any hold
+here may ask it of any session here, but one this node says it
+started strictly fenced, or says no fence of: the asker's hold is
+the one the kernel shows the connection's process below, its fence
+is the node's own word of that hold, never the asker's, and such a
+hold is refused `a session that runs strictly fenced regrows none:
+it may read text a stranger wrote, so nothing it asks ends a hold.
+Tell the cell that started you which session is gone, as a finding`.
+The session regrown is told the address of the one session this
+node lists in the asking hold, where it lists one, as the cell that
+asked. The node answers `{"Ok": {"Regrew": {"session", "address",
+"started", "ended"?, "took_ms"}}}` once the session is present, as
+its own socket does, or `{"Err": "<why>"}`. A `Regrow` on a
+connection holding a presence is refused. A node from before it
+took one answers `{"Err": "not an ask of the worker socket: ..."}`,
+and nothing is ended or begun.
 
 A hold sprouted from another ends with it only where that one was
 ended by an act that means what it sprouted too: an end asked of it

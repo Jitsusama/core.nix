@@ -17,10 +17,10 @@ use serde::{Deserialize, Serialize};
 use crate::declared::Kind;
 use crate::facts::Machine;
 use crate::flow::{Crossing, Refusal};
-use crate::group::{Group, Pattern};
+use crate::group::Pattern;
 use crate::offer::Offer;
 use crate::placement::{Need, Placement, Work};
-use crate::record::{Begins, Cause, Intent, Message, Returning, Session};
+use crate::record::{Begins, Cause, Message, Returning, Session};
 
 mod acts;
 pub use acts::{Act, Acting};
@@ -36,6 +36,8 @@ mod business;
 pub use business::{Business, Linked};
 mod chemosense;
 pub use chemosense::{Chemosense, Chemosensed, OneMachine, OneSaid, Row};
+mod draft;
+pub use draft::Draft;
 mod entries;
 pub use entries::{Entered, Entries, EntriesAs, EntriesFor, RecallFor};
 mod event;
@@ -56,6 +58,8 @@ mod ran;
 pub use ran::Ran;
 mod reads_as;
 pub use reads_as::{ReadsAs, ReadsAsHere};
+mod regrow;
+pub use regrow::{Regrew, Regrow};
 pub mod relayed_ended;
 mod saying;
 pub use saying::Saying;
@@ -71,6 +75,8 @@ mod taking;
 pub use taking::Taking;
 mod tell;
 pub use tell::Tell;
+mod tends;
+pub use tends::Tends;
 mod typed;
 pub use typed::Typed;
 mod unattended;
@@ -311,6 +317,13 @@ pub enum Request {
     /// Answered once the new session is present, with
     /// [`Response::Forked`].
     Fork(Fork),
+    /// Begin a session of this machine again on its own conversation
+    /// under a new hold, as `mycelium regrow` says: in the folder,
+    /// tree and fence this node kept of its last hold, a hold of it
+    /// whose program is not presenting ended first. The person, a
+    /// session of this machine not strictly fenced or the node asks
+    /// it. Answered once it is present, with [`Response::Regrew`].
+    Regrow(Regrow),
     /// The places work can begin in on this machine, as the asker sees
     /// its disk: answered with [`Response::Places`].
     Places {},
@@ -734,6 +747,10 @@ pub enum Request {
         /// The session it serves.
         session: String,
     },
+    /// A tender's word that it tends a session a pi host here holds,
+    /// from the hold it runs in, kept while the connection stays open
+    /// ([`Tends`]); see PROTOCOL.md's A Session's Tender.
+    Tends(Tends),
     /// What this node asks of `machine`, handed to the connection one ask
     /// a line for as long as it stays, each answered on a line of its own:
     /// a link `machine` dialled, which runs outside the node, carries them.
@@ -1945,32 +1962,6 @@ pub struct Shares {
     pub home: PathBuf,
 }
 
-/// A message as a client writes it; the node gives it its id and time.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Draft {
-    /// Who sends it: an address, or a person's name.
-    pub from: String,
-    /// The groups it goes to.
-    pub groups: Vec<Group>,
-    /// What it asks of those who hear it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub intent: Option<Intent>,
-    /// What is said.
-    pub text: String,
-    /// The message it answers.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub re: Option<String>,
-    /// The realm it is for, by a flow, if not this one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub realm: Option<String>,
-    /// That it only proposes an answer to what `re` names, for the
-    /// person behind those asked to confirm, so it answers no question
-    /// itself, as the unanswered index reads it. A crossing doesn't carry
-    /// it.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub proposes: bool,
-}
-
 /// How lines fared on a link with `machine`, as its end on this
 /// machine says to its node ([`Request::Fared`]). An end with nothing
 /// to say of any line still says so, naming none, so its node knows
@@ -2124,6 +2115,8 @@ pub enum Response {
     Started(Box<Started>),
     /// The session asked for, forked, and present.
     Forked(Box<Forked>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<Regrew>),
     /// The command asked for is running on `machine`; [`Ran`] lines follow.
     Running {
         /// The machine it runs on.
@@ -2264,6 +2257,8 @@ pub enum Response {
     Joined,
     /// The spawner said, registered for its session.
     Spawned,
+    /// The session is tended until its tender hangs up.
+    Tends,
     /// Asks follow, one per line, each to be answered on a line back.
     Carrying,
     /// How the lines of a link fared is noted ([`Request::Fared`]),
@@ -2647,8 +2642,10 @@ mod tests {
     mod event;
     mod folders;
     mod made_said;
+    mod regrow;
     mod relayed_ended;
     mod senses;
+    mod spawned;
     mod steer;
     mod watch;
 
@@ -3077,25 +3074,6 @@ mod tests {
             read.map_err(|error| error.to_string()),
             Ok(answer.to_owned()),
             "and its answer is the recall's own, whole"
-        );
-    }
-
-    #[test]
-    fn a_spawner_is_said_and_answered_as_the_protocol_writes_it() {
-        let said = r#"{"Spawned":{"pid":82,"started":5,"session":"s-one"}}"#;
-        assert_eq!(
-            serde_json::from_str::<Request>(said).expect("a spawner's word reads"),
-            Request::Spawned {
-                pid: 82,
-                started: 5,
-                session: "s-one".to_owned(),
-            },
-            "{said}"
-        );
-        assert_eq!(
-            serde_json::to_string(&Response::Spawned).expect("its answer writes"),
-            r#""Spawned""#,
-            "the answer is the bare word"
         );
     }
 

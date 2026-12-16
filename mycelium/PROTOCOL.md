@@ -20,6 +20,7 @@ Its pages, one for each subject, read in this order:
   - [A Worker's Gate](protocol/the-socket/a-workers-gate.md)
   - [A Worker's Secret Ask](protocol/the-socket/a-workers-secret-ask.md)
   - [A Hosted Session's Spawner](protocol/the-socket/a-hosted-sessions-spawner.md)
+  - [A Session's Tender](protocol/the-socket/a-sessions-tender.md)
   - [The Daemon Interface](protocol/the-socket/the-daemon-interface.md)
   - [Glimpses](protocol/the-socket/glimpses.md)
   - [Receptors](protocol/the-socket/receptors.md)

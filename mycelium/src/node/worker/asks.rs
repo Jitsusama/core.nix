@@ -153,6 +153,12 @@ pub(super) enum Asked {
     /// How each session named stands here, as the node's own socket
     /// answers it ([`crate::wire::Request::Stands`]), to any asker.
     Stands(Vec<String>),
+    /// A session of this machine begun again on its own conversation
+    /// under a new hold, as the node's own socket takes it
+    /// ([`crate::wire::Request::Regrow`]), as the first and only ask
+    /// of a connection of its own, from a hold here that isn't
+    /// strictly fenced ([`super::regrow`]).
+    Regrow(crate::wire::Regrow),
     /// A short reading of what a daemon this node was given serves,
     /// as the first and only ask of a connection of its own
     /// ([`crate::node::glimpse`]).
@@ -310,6 +316,8 @@ pub(super) enum Said {
     Wanted { units: Vec<String> },
     /// How each session asked of stands here, by its id.
     Stands(BTreeMap<String, crate::wire::Stands>),
+    /// The session asked for, regrown, and present.
+    Regrew(Box<crate::wire::Regrew>),
     /// What a glimpse read of a daemon, as it wrote it.
     Glimpsed(crate::node::glimpse::Glimpsed),
     /// The refusal its harness said is counted, under its kind's name.
