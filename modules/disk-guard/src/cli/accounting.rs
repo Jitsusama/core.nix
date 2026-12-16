@@ -195,6 +195,12 @@ pub(super) fn count(env: &Env, path: &Path) -> Result<(), Failure> {
     }
 }
 
+/// Why a Btrfs disk whose trees can't be reached isn't walked in their
+/// place.
+#[cfg(target_os = "linux")]
+const UNREACHED: &str = "its Btrfs trees can't be reached from here, and a walk in their \
+                         place would count what its subvolumes share in each class";
+
 /// A Btrfs disk counted by its trees, and a disk of another kind, which
 /// keeps none a count could read, by a walk of each class's roots.
 #[cfg(target_os = "linux")]
@@ -215,6 +221,14 @@ fn counted(
     let real = std::fs::canonicalize(path)?;
     match crate::counting::disk(&real, classes, &swaps, &env.system_state, &|| false) {
         Err(error) if crate::counting::said::is_another_kind(&error) => {
+            // A Btrfs disk whose trees can't be reached, as where its
+            // sysfs isn't mounted, is answered as another kind too.
+            if rustix::fs::statfs(&real).is_ok_and(|said| crate::linux::is_btrfs(&said)) {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::Unsupported,
+                    UNREACHED,
+                ));
+            }
             crate::walked::disk(&real, classes, "the machine's guard", &|| false)
         }
         counted => counted,

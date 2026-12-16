@@ -6,6 +6,7 @@
 use super::opened::Folder;
 use super::{Entry, Kind};
 use rustix::fs::{AtFlags, FileType};
+use rustix::io::Errno;
 use std::ffi::OsStr;
 use std::io;
 use std::os::unix::ffi::OsStrExt;
@@ -28,8 +29,11 @@ pub(super) fn device(said: &rustix::fs::Stat) -> u64 {
 const BLOCK: u64 = 512;
 
 /// The entry `name` is, by what the kernel `said` of it, in a folder on
-/// the filesystem `device`.
-fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) -> Entry {
+/// the filesystem `device`: none for a name gone since the folder
+/// listed it, which holds nothing, where one that can't be asked of is
+/// said as unread. A folder's names and what each holds are two asks
+/// here, and a disk in use loses names between them.
+fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) -> Option<Entry> {
     let mut entry = Entry {
         name: name.to_owned(),
         kind: Kind::Other,
@@ -41,9 +45,10 @@ fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) 
     };
     let said = match said {
         Ok(said) => said,
+        Err(Errno::NOENT) => return None,
         Err(error) => {
             entry.kind = Kind::Unread(error.raw_os_error());
-            return entry;
+            return Some(entry);
         }
     };
     entry.kind = match FileType::from_raw_mode(said.st_mode) {
@@ -55,8 +60,10 @@ fn entry(name: &OsStr, said: rustix::io::Result<rustix::fs::Stat>, device: u64) 
     };
     entry.id = said.st_ino;
     entry.links = u32::try_from(said.st_nlink).unwrap_or(u32::MAX);
-    entry.allocated = u64::try_from(said.st_blocks).unwrap_or(0) * BLOCK;
-    entry
+    entry.allocated = u64::try_from(said.st_blocks)
+        .unwrap_or(0)
+        .saturating_mul(BLOCK);
+    Some(entry)
 }
 
 /// Every entry of `folder`.
@@ -69,11 +76,29 @@ pub(super) fn list(folder: &Folder) -> io::Result<Vec<Entry>> {
             continue;
         }
         let said = rustix::fs::statat(&folder.fd, name, AtFlags::SYMLINK_NOFOLLOW);
-        entries.push(entry(
+        entries.extend(entry(
             OsStr::from_bytes(name.to_bytes()),
             said,
             folder.device,
         ));
     }
     Ok(entries)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Kind, entry};
+    use rustix::io::Errno;
+    use std::ffi::OsStr;
+
+    #[test]
+    fn a_name_gone_since_its_folder_listed_it_is_no_entry() {
+        let name = OsStr::new("gone");
+        let kind = |said| entry(name, Err(said), 1).map(|entry| entry.kind);
+        assert_eq!(
+            (kind(Errno::NOENT), kind(Errno::ACCESS)),
+            (None, Some(Kind::Unread(libc::EACCES))),
+            "a name gone since is nothing, and one that can't be asked of is unread"
+        );
+    }
 }

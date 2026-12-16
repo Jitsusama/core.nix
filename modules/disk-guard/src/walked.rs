@@ -465,16 +465,14 @@ const NEITHER: &str = "it is neither a folder nor a file";
 const UNLISTED: &str = "the folder it is in lists no such name, though something is \
                         there: declare it as the disk spells it";
 
-/// Whether a root that isn't there lies on the disk `on`: it lies
-/// where it was declared, on the disk of the nearest folder above it
-/// that is there, so a machine of several disks says a class never
-/// made on one of them alone.
+/// Whether a root that doesn't open as a folder lies on the disk `on`:
+/// it lies where it was declared, on the disk of the nearest folder
+/// above it that opens, so a machine of several disks says a root that
+/// is a link, a file or never made on one of them alone.
 fn declared_on<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<bool> {
     for above in path.ancestors().skip(1) {
-        match folders.root(above) {
-            Ok(folder) => return Ok(folders.disk(&folder)? == on),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => {}
-            Err(error) => return Err(error),
+        if let Ok(folder) = folders.root(above) {
+            return Ok(folders.disk(&folder)? == on);
         }
     }
     Ok(true)
@@ -492,7 +490,7 @@ fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<R
         }
         Err(error) => error,
     };
-    if no_folder.kind() == io::ErrorKind::NotFound && !declared_on(folders, path, on)? {
+    if !declared_on(folders, path, on)? {
         return Ok(None);
     }
     let (Some(parent), Some(name)) = (path.parent(), path.file_name()) else {
@@ -502,9 +500,6 @@ fn root_of<F: Folders>(folders: &F, path: &Path, on: u64) -> io::Result<Option<R
         return Err(no_folder);
     }
     let within = folders.root(parent)?;
-    if folders.disk(&within)? != on {
-        return Ok(None);
-    }
     let found = folders
         .list(&within)?
         .into_iter()

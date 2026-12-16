@@ -16,11 +16,19 @@ fn class(root: &Path) -> Class {
     }
 }
 
-/// A file of 64 KiB at `path`, written out.
+/// A file a byte over 64 KiB at `path`, written out: it takes a whole
+/// block for that byte, so what it takes of the disk isn't its length.
 fn filled(path: &Path) {
     let mut file = fs::File::create(path).unwrap();
-    file.write_all(&vec![7; 1 << 16]).unwrap();
+    file.write_all(&vec![7; (1 << 16) + 1]).unwrap();
     file.sync_all().unwrap();
+}
+
+/// Whether `error` is a walk's refusal of a disk no class has a root
+/// on, and no other failure.
+fn refuses_a_disk_of_no_root(error: &std::io::Error) -> bool {
+    error.kind() == std::io::ErrorKind::Unsupported
+        && error.to_string().contains("no class declares a root")
 }
 
 #[test]
@@ -33,6 +41,8 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
     filled(&first.join("inner/file"));
     filled(&second.join("own"));
     fs::hard_link(first.join("inner/file"), second.join("name")).unwrap();
+    // A second file of two names: told from the first by its number.
+    fs::hard_link(second.join("own"), second.join("own-too")).unwrap();
     let classes = BTreeMap::from([
         ("a".to_owned(), class(&first)),
         ("b".to_owned(), class(&second)),
@@ -46,12 +56,13 @@ fn this_machine_s_walk_counts_a_file_s_second_name_once() {
         .iter()
         .map(|class| (class.name.as_str(), class.own))
         .collect();
-    assert!(whole >= 1 << 16, "the file takes {whole} bytes of the disk");
+    assert!(whole > 1 << 16, "the file takes {whole} bytes of the disk");
     assert_eq!(
         (held, counted.runs, counted.subvolumes, counted.read),
         (vec![("a", whole), ("b", own)], 2, 2, 2),
         "a file wasn't laid what it takes of the disk, to the class whose root it \
-         lies beneath; or its second name was counted again: {:?}",
+         lies beneath; or a second name was counted again, or taken for another \
+         file's: {:?}",
         counted.notes
     );
 }
@@ -68,6 +79,7 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
     let elsewhere = Path::new("/proc/sys/vm");
     let classes = BTreeMap::from([
         ("here".to_owned(), class(&dir)),
+        ("never".to_owned(), class(&elsewhere.join("never/made"))),
         ("proc".to_owned(), class(elsewhere)),
     ]);
     let counted = disk_guard::walked::disk(&dir, &classes, "this case", &|| false);
@@ -90,14 +102,14 @@ fn this_machine_s_walk_says_what_a_stat_can_t_and_leaves_another_disk_s_root() {
             counted.notes.len()
         ),
         (vec!["here"], 1, 1, true, 1),
-        "a root on another filesystem was counted, given or said; or the count \
-         didn't say that files sharing bytes are counted in each: {:?}",
+        "a root on another filesystem, there or never made, was counted, given or \
+         said; or the count didn't say that files sharing bytes are counted in each: {:?}",
         counted.notes
     );
     let other = BTreeMap::from([("here".to_owned(), class(&dir))]);
     let counted = disk_guard::walked::disk(elsewhere, &other, "this case", &|| false);
     assert!(
-        counted.is_err(),
+        counted.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {counted:?}"
     );
 }
@@ -150,7 +162,7 @@ fn this_machine_s_walk_goes_through_no_link() {
     );
     let classless = disk_guard::walked::disk(&dir, &BTreeMap::new(), "this case", &|| false);
     assert!(
-        classless.is_err(),
+        classless.as_ref().is_err_and(refuses_a_disk_of_no_root),
         "a disk no class has a root on was counted: {classless:?}"
     );
 }

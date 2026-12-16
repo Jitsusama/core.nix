@@ -4031,7 +4031,9 @@ a folder at a time and lays every file's bytes to the class whose root is neares
 `src/walked.rs` holds the walk and `src/walked/opened.rs` the machine's own folders, opened
 through no link. A Mac's reading of a folder is in `src/walked/bulk.rs`, parsed by
 `src/walked/records.rs`, and a Linux machine's in `src/walked/stat.rs`. Such a disk is counted
-only when asked: no guard counts one by night.
+only when asked: no guard counts one by night. A walk holds no lock, so two asked at once both
+run and the later is kept; and where the night counts a Btrfs disk beside it, a walked count is
+let go thirty days on, as any disk's not counted since is.
 
 - **What a file takes.** One call to macOS answers for many entries of a folder: what each file
   takes of the disk, what of that it holds alone, and which clone it is a copy of, which no stat
@@ -4040,7 +4042,13 @@ only when asked: no guard counts one by night.
   open, never past a link: a file takes the blocks the kernel says it holds. No stat says which
   files share bytes, so a file of several names is counted once and nothing else is: where the
   filesystem lets two files share bytes, as ext4 doesn't, they are counted in each, and the
-  count's first note says so. What follows of clones is a Mac's alone.
+  count's first note says so. A name gone since its folder listed it holds nothing and isn't
+  said. A folder mounted a second time from its own filesystem is walked wherever it is met, so
+  declare no root above both places; a swap file beneath a root is counted in its class and
+  again as swap files. Such a disk is known by its device's number, which a restart may give
+  another disk: count it again after one. A Btrfs disk whose trees can't be reached, as where
+  `/sys/fs/btrfs` isn't mounted, is refused and never walked in their place. What follows of
+  clones is a Mac's alone.
 - **A clone's bytes once.** What a clone's copies share is laid once, to the class and the item
   whose copy the walk meets first, and grows to the most any copy shares. Classes are walked in
   their names' order and a folder's entries in theirs, so it is the same copy every time. A
@@ -4053,20 +4061,22 @@ only when asked: no guard counts one by night.
   class it is at most.
 - **What the figures mean.** A class holds what the walk met, once. Bytes a file shares with a
   clone under no root are counted too, and what deleting a class would give back isn't said: the
-  count's first note says so every time. Nothing is said as shared, within a class or between
-  classes.
+  count's first note says so every time, and a Linux count's says its own. Nothing is said as
+  shared, within a class or between classes.
 - **What can't be read.** A root the walk can't open or can't list, one that is a link or
   reached through one, one that is neither a folder nor a file, and one its folder lists under
   another spelling than the one declared, is named in a note with why, and a class none of
   whose roots was read is left out, so its bytes stay in what no class counted and never read
   as nothing. What can't be read beneath a root is counted and the first named: its class
   holds more than is said. A file that doesn't say what it takes is such a one, and an answer
-  that ends before what it says it holds fails its whole folder. A root that isn't there holds
-  nothing, on the disk of the nearest folder above it that is there and on no other.
+  that ends before what it says it holds fails its whole folder. A root that doesn't open as a
+  folder, a link, a file or one that isn't there, lies on the disk of the nearest folder above
+  it that opens, and is said or counted on no other; one that isn't there holds nothing.
 - **Which disk.** A root's disk is asked of the folder the walk holds open, never of its path,
   so nothing put in a path's place while the walk runs is counted as this disk's. A class whose
   every root is on another disk is that disk's to count and isn't said here; a disk no class
-  has a root on isn't counted at all, and the command says so.
+  has a root on isn't counted at all, and the command says so. The trees' count of a Btrfs disk
+  still names every declared class, one rooted on another disk at nothing.
 - **Where it stops.** At another class's root, which is walked for its own class; at another
   disk, whose bytes are that disk's; at another volume of this disk, which is said as unread
   with the word to declare it as a root; and 128 folders down, each folder on the way being
