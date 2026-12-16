@@ -3297,8 +3297,7 @@ Provider {
         const all = sessions.reduce((rows, session) => rows.concat(
             ForYouHolds.besideOf(session).map(one => ({ session, one }))), []);
         const said = all.map(each => [each.session.address, each.session.title, each.one.known,
-            each.one.since, each.one.firstSince ?? "", each.one.said, each.one.whole,
-            each.one.seconds,
+            each.one.since, each.one.said, each.one.whole, each.one.seconds,
             JSON.stringify(each.one.answers ?? null)].join(" ")).join("\n");
         if (said !== kept.said) {
             kept.said = said;
