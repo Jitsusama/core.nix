@@ -208,6 +208,23 @@ def test_a_row_of_stops_in_a_bare_block_is_named(desk: Page) -> None:
     assert probed(desk, composed(head=bare)) == [STOPPED]
 
 
+def test_a_row_of_stops_drawn_inside_a_picture_is_named(desk: Page) -> None:
+    """A link drawn in a picture gives its address as an object, where one in the words gives text.
+
+    Read as text it threw, and the probe answered nothing for the whole page.
+    """
+    marks = " ".join(
+        f'<a href="#{part}"><text x="{20 + 200 * at}" y="24">{at + 1:02} {part}</text></a>'
+        for at, part in enumerate(("why", "how", "cost"))
+    )
+    drawn = f'<div class="row"><svg viewBox="0 0 640 44" role="img">{marks}</svg></div>'
+    found = probed(desk, composed(head=drawn))
+    assert len(found) == 1, found
+    assert found[0].startswith(
+        'the row of stops "01 why 02 how 03 cost" stands on the first screen'
+    ), found
+
+
 def test_a_row_of_stops_under_the_first_screen_is_left(desk: Page) -> None:
     """The first screen is what the verdict was on; a long page's closing links aren't it."""
     assert probed(desk, composed(foot=f'<p style="height: 900px">A long part.</p>{STOPS}')) == []

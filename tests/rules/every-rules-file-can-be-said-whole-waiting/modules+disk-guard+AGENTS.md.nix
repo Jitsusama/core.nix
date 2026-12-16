@@ -1,1 +1,1 @@
-{ "modules/disk-guard/AGENTS.md" = 261; }
+{ "modules/disk-guard/AGENTS.md" = 21; }

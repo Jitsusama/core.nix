@@ -1,0 +1,134 @@
+# A Mac's Mycelium Keeps Up
+
+What keeps a Mac's mycelium node at the newest green with nobody asked:
+the Mac builds mycelium's check itself at each green and, where it
+passes, asks its own update for the node at that commit.
+
+| File               | What it holds                                         |
+| ------------------ | ----------------------------------------------------- |
+| `darwin.nix`       | the module: the options and the launchd agent         |
+| `keeps-up.sh`      | one look: read the green, build, record, ask, or wait |
+| `keeps-up-test.sh` | the cases a look is held to, over stand-ins and git   |
+| `checks.nix`       | what a Mac's agent is given, and the script's cases   |
+
+No signed build of mycelium is made for a Mac, so a Mac takes none as
+Linux's machines do: what compiles and passes on Linux can fail on macOS,
+and `checks.<system>.mycelium`, built on the Mac, is the only word that a
+commit's node runs there. That check ran only when a session started it,
+and the Mac's node moved only by a change to its machine repository's
+lock. On 16 December 2026 it stood three days behind every other machine
+before anyone asked why.
+
+## What a Machine Says
+
+A Mac takes it by importing `darwinModules.mycelium-keeps-up` beside
+`darwinModules.update-to-main`, and says three things:
+
+- `jitsusama.mycelium-keeps-up.remote` and `flake`, core's repository as
+  git fetches it and as a flake that takes a commit as its next part;
+- `jitsusama.mycelium-keeps-up.input`, the input of its own flake its
+  node is built from, which it pins for the node alone;
+- `jitsusama.update-to-main.follows.<input>` with `asked = true`, the
+  repository and its signers, and its primary user among `askers`.
+
+The lock's pin of that input is then only the floor. update-to-main
+builds the input at a commit an ask names only where the commit is on its
+main, signed by one of its signers, and no older than the pin or than
+what the Mac last ran, and it keeps the commit while it is ahead of the
+pin ([machines]).
+
+## What a Look Does
+
+`keeps-up.sh` opens with each step. In short: it reads the commit
+`refs/mycelium/green` names; a green it hasn't asked for is built here,
+four jobs of four cores; a pass is asked of update-to-main once nobody
+has touched the Mac for two minutes; a red is built once more at the
+next look, at whatever the green then is, and two reds running are kept,
+with the failed tests' names, and told. An ask update-to-main ends badly
+is asked once more, then kept and told. It builds nothing within six
+hours of its last pass, its last move or its last red kept, on battery,
+with less than 30,720 MiB free under `/nix` or a memory level under 25,
+while a cargo runs or while another build holds its lock.
+
+The jobs and cores are all that bound the build. Nix's daemon runs it,
+at the daemon's own priority, so neither `nice` nor launchd's background
+type would reach it; they reach the look's own reading of the remote and
+of the flake.
+
+It builds only a commit the remote's main holds. The ref is a name
+whoever may push to the remote can set to any commit, and a build runs
+what its commit says, with no sandbox on a Mac that has none. So it
+keeps main's commits, with none of their files, in `main.git` under its
+state and asks whether the green is among them; one that isn't is a
+wait, kept in the record. Commits kept without their files are a partial
+clone, and git fetches by itself a commit such a clone is named and
+lacks, so the look forbids that: a green off main is refused from what
+is kept, and nothing of it is read.
+
+## How a Person Holds It
+
+`touch ~/.local/state/mycelium/keeps-up/held` holds every look until the
+file is removed. `update-to-main pause` does not: the look's ask is a
+person's as update-to-main reads it, and a pause refuses only the
+follower's. A hold on a commit (`update-to-main hold COMMIT`) refuses
+this ask as it does any.
+
+## What It Keeps
+
+Under `~/.local/state/mycelium/keeps-up`, within mycelium's own state,
+which a Mac's fence hides whole from a fenced command, so none can say a
+green passed that didn't or lay a file there that git would run:
+
+- `record.jsonl`, one line of JSON for each `start` and `end` of a build
+  (the commit, when, how it ended, the minutes, the disk and memory it
+  began with and the failed tests' names), each `asked`, each `waits`,
+  once while it is the last, each `red` kept and each ask `refused`
+  twice;
+- `logs/<commit>.<try>.log` and `logs/<commit>.ask.<try>.log`, the
+  build's words and update-to-main's, for thirty days;
+- `asked`, `passed`, `red`, `refused` and `waits`, a line each, which the
+  next look reads;
+- `main.git`, the commits of the remote's main, about 50 MB.
+
+A look that finds the state, or anything one or two deep in it, to be a
+link keeps and builds nothing, since a link in a kept file's place would
+have the look write over whatever it names.
+
+Apart from them, where any builder may write, is the lock,
+`~/.local/state/mycelium-keeps-up/building`: a symbolic link whose
+target reads `PID keeps-up COMMIT` while a build runs. A link is made
+whole or not at all, fails where one stands and is read without opening
+anything, so nothing laid in its place can hang a look. Nothing else in
+this tree takes it yet; a builder on the Mac that would have one cargo
+run at a time takes it the same way:
+
+```sh
+ln -s "$$ who COMMIT" ~/.local/state/mycelium-keeps-up/building
+```
+
+The look takes it from a holder the system says is no process, and from
+any lock older than the three hours a build may run, and removes it only
+while it still holds the look's own words. Two that find one dead
+holder's lock in the same instant can both take it; the look's wait for
+any cargo already running is what stands behind that.
+
+What it says at each look is in `~/Library/Logs/mycelium-keeps-up.log`.
+
+## What It Doesn't Do
+
+It tells nobody that it waits: a Mac on battery for a week, or one a
+fenced command holds by laying a lock or naming a process cargo, says so
+only in its record. It holds no build for a call: update-to-main refuses
+the ask during one, and the build runs beside it. It never asks again
+for a green it asked for, so a node a person moved back by hand stays
+until the green moves. Its ask is a person's as update-to-main reads it,
+so the switch itself doesn't wait for quiet a second time: the two
+minutes are read as the ask is made, and a switch that takes ten minutes
+to build may land under someone who came back. A check that fails for
+the network's sake counts as a red, twice, as a failed test does. It
+moves forward only: a green that passes here and yet breaks the node is
+left only by a newer one. And no
+check here builds mycelium on a Mac or asks an update: the first Mac
+that takes it is where a look is read whole.
+
+[machines]: ../../docs/machines.md

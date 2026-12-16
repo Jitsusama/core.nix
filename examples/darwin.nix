@@ -10,6 +10,7 @@ nix-darwin.lib.darwinSystem {
     core.darwinModules.linux-builder
     # Modules no role brings, so they meet the others here first.
     core.darwinModules.house-report
+    core.darwinModules.mycelium-keeps-up
     core.darwinModules.netconsole
     core.darwinModules.update-to-main
     (
@@ -31,6 +32,20 @@ nix-darwin.lib.darwinSystem {
         jitsusama.update-to-main = {
           repository = "https://github.com/example/machines";
           output = "darwinConfigurations.example.system";
+          # The core its node is built from, pinned for the node alone, moves
+          # only when the Mac asks, which it does once mycelium's check has
+          # passed on it at the newest green.
+          follows.core-for-nodes = {
+            repository = "https://github.com/example/core";
+            asked = true;
+            signers.ssh = [ ''someone namespaces="git" ssh-ed25519 AAAAexample'' ];
+          };
+          askers = [ "joel" ];
+        };
+        jitsusama.mycelium-keeps-up = {
+          remote = "https://github.com/example/core";
+          flake = "github:example/core";
+          input = "core-for-nodes";
         };
 
         system.primaryUser = "joel";

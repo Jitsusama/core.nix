@@ -9,6 +9,11 @@ in its own `tests`, under `tests/`, and:
   the mark that word writes, held to the names and the count that
   word is held to, and taken out where that machine next names it
   not.
+- `begun_listed.rs`: the marks of the quests workers began, read:
+  whether any worker began one quest, asked of the disk for that
+  quest alone, and every worker's marks listed once, for a reader
+  that asks of many quests and answers each by the one listing, one
+  worker's listed again where that reader read its gifts since.
 - `carry_named.rs`: what a carry's done file names beside it, which
   is what a worker the carry goes to is sent of a handover's large
   files: its session's file, each tree's bundle and patch, and the
