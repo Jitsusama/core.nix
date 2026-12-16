@@ -2101,6 +2101,11 @@ The lines are:
     below). Its `made_alike` is dropped as it is heard as well:
     only that end says it, of a sibling machine's run it let on which
     machine made both, and of none it says `proven`. Its
+    `asked_on`, where it says one, is handed on as heard: the
+    asking machine's word of the worker it hands the run on for,
+    which this end proves nothing of and the node keeps beside
+    `from` in its record, steering nothing by it; an end from
+    before the word drops it, and its node keeps `from` alone. Its
     `made` is dropped as it is heard too: the end that
     hands a run to its node says it only of one the machine kept as
     having made this one asked over a link a key proved, by the
@@ -3247,8 +3252,16 @@ The lines are:
     one of a unit whose cell `fences` says runs in `"strict"`, or says
     nothing of, only where its table opens it to every cell, however
     fenced, so a cell that reads strangers' text is told no more on
-    a worker machine than at home; and it names each other unit asked in
-    `shut`, each once. A node built before `fences` reads past it
+    a worker machine than at home. It tells no worker machine of a
+    unit whose source says, under `stays`, the unit's first part
+    after its source, whatever `fences` says of it and whichever list
+    names it
+    (from 16 December 2026): what is read of the person on the
+    machine they sit at stays there, since a worker machine's own
+    table is that machine's sessions' to change and so judges
+    nothing that may leave. And it names each other unit asked in
+    `shut`, each once, one that stays as any other, so the answer
+    says nothing of why. A node built before `fences` reads past it
     and judges every unit at the strictest, and one built after it
     but before this rule judges a unit whose cell runs in `"fence"`
     or `"none"` at that fence, against its own table. A line is `{"unit",
@@ -4955,15 +4968,20 @@ Three seams shape a link:
   would run on <named>, which runs <system>, and <machine> runs what
   a machine it dialled asks on linux machines alone: ask it of a
   machine that runs linux`; any other is placed nowhere for the need,
-  as `<named> hasn't said system linux`. An act a worker asks is
+  as `<named> hasn't said system linux`. One the node hands on to
+  another machine says `asked_on`, the worker, as this machine's
+  link proved it and never as the worker said, so the record of the
+  machine that runs it keeps which worker asked beside `from`, this
+  machine. An act a worker asks is
   held to no system, since it runs its machine's own words and none
   of its asker's: the link's end adds no such need to it, and the
   node takes it as a strictly fenced agent's and counts it among
   that worker's four and the eight, as a run, until it ends. One
   that names this machine, or none, runs the words this machine
   declares. One that names one other machine is handed on over this
-  node's link to that machine, as its name, its machine and the
-  address the worker's node proved of its asker, and runs there as
+  node's link to that machine, as its name, its machine, the
+  address the worker's node proved of its asker and `asked_on`, the
+  worker, and runs there as
   that machine declares it or is refused in that machine's words;
   the record of runs here keeps it `from` the worker, `on` the
   machine named. This is the road through the machine that made a

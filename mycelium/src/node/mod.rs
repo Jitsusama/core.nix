@@ -7454,8 +7454,8 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             hyphae::KIND => return Some(self.hyphae.records()),
             sensing::KIND => Some(self.sensing.records()),
             starts::KIND => Some(self.starts.records()),
-            // Shown but any whose act is done; the node's own judgements
-            // read every record.
+            kinds::LEAVES => Some(self.leaves_records()),
+            // Shown but any whose act is done; the node's own judgements read every record.
             _ => self.served.shown(kind),
         }?;
         // Each held as its bytes as soon as it is made, so the kind is never
@@ -7489,10 +7489,10 @@ impl<S: Store + Clone + Send + Sync + 'static> daemon::Holds for Shared<S> {
             // A cell is a session's, a machine's or a receptor's, so is
             // told as any of them changes, and a machine's shows at once.
             cell::KIND => Some(self.said.cells.subscribe()),
-            // What waits changes as messages come, and a peer's addresses,
-            // which change far more seldom, show with the next message,
-            // as does a question or hold past its two hours.
-            "message" | unanswered::KIND => Some(self.said.messages.subscribe()),
+            // What waits changes as messages come; a peer's addresses and a
+            // question or hold past its two hours show with the next; and
+            // what the judge of what leaves answered of one comes as it is read.
+            "message" | unanswered::KIND | kinds::LEAVES => Some(self.said.messages.subscribe()),
             // The person's words are taken up and answered as their
             // session takes its turn on them, which its presence says, and
             // a word kept tells its watchers too. A carry stands as its
@@ -13876,14 +13876,10 @@ impl<S: Store> Shared<S> {
             |name: &String| shared.contains(name) || until.contains_key(name) || doubt.of(name);
         let mut unnamed = self.run.unnamed(&self.store);
         let tainted = self.demand.tainted();
-        self.store
-            .machines()
-            .into_iter()
-            .filter(|one| {
-                one.name != self.machine
-                    && !one.declared.as_ref().is_some_and(|said| said.has_left(now))
-                    && (booked(&one.name) || !unnamed.leaves_out(&one.name))
-            })
+        // Its own and those that left are the store's to leave out,
+        // which copies no row it doesn't answer.
+        (self.store.machines_staying(&self.machine, now).into_iter())
+            .filter(|one| booked(&one.name) || !unnamed.leaves_out(&one.name))
             .map(|mut one| {
                 // Held as the node names it, set both ways, so a carry
                 // takes a room as placement does and nothing a machine
@@ -23832,12 +23828,8 @@ impl<S: Store> Shared<S> {
             "folder": asked.folder,
             "command": run::kept_command(&asked.command),
         });
-        // Who asked is kept beside how it ran, so the journal tells the
-        // person's run sent to a room from an agent's own, here and on the
-        // room alike.
-        if let Some(person) = asked.asked_by {
-            started["asked_by"] = serde_json::json!(person);
-        }
+        // Who asked is kept beside how it ran, and where it was asked.
+        run_dialled::who_asked(&mut asked, lent.is_some(), &mut started);
         let (input, taken) = run_asked::noted(fed, &mut started);
         // An agent's fence grants the work trees its session holds, and
         // the scratch of the quest it works, so the run is told the
@@ -26608,6 +26600,8 @@ mod tests {
     mod makers;
     // And the machines made for agents, asked of by either word.
     mod agent_machines;
+    // And that reading the others copies no row they leave out.
+    mod others_copied;
     // And a room's hand lent a room beside it.
     mod borrows_beside;
     mod lends_beside;
