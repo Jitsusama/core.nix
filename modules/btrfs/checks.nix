@@ -32,17 +32,33 @@ onLinux {
   # both its roles' are read there: the workstation's holds this grant and
   # the graphical's the slices' refusals of what agents ask, which a grant
   # must pass. The slices' stand-in for polkitd serves here too.
-  # The unit remounts / with the interval its instance names and with
-  # nothing else, so no other option of the mount changes.
+  # Each of the four is a unit of its own that remounts / with its
+  # interval and with nothing else, so no other option of the mount
+  # changes, and there is no template for another name to start.
   an-administrator-sets-how-often-btrfs-commits =
     let
       rules = exampleLaptop.config.environment.etc."polkit-1/rules.d/10-nixos.rules".text;
-      commit = exampleLaptop.config.systemd.services."btrfs-commit@";
+      inherit (exampleLaptop.config.systemd) services;
+      sets =
+        seconds:
+        let
+          commit = services."btrfs-commit@${seconds}".serviceConfig;
+        in
+        commit.Type == "oneshot"
+        && commit.ExecStart == "${pkgs.util-linux}/bin/mount -o remount,commit=${seconds} /";
+      units = lib.filter (lib.hasPrefix "btrfs-commit@") (lib.attrNames services);
     in
-    assert lib.assertMsg (
-      commit.serviceConfig.Type == "oneshot"
-      && commit.serviceConfig.ExecStart == "${pkgs.util-linux}/bin/mount -o remount,commit=%i /"
-    ) "btrfs-commit@ doesn't remount / with its instance's interval and nothing else, once";
+    assert lib.assertMsg
+      (
+        lib.all sets [
+          "30"
+          "60"
+          "120"
+          "300"
+        ]
+        && lib.length units == 4
+      )
+      "A laptop's four btrfs-commit units don't each remount / with their interval and nothing else, once, or there is a fifth, or a template.";
     pkgs.runCommandLocal "an-administrator-sets-how-often-btrfs-commits" { } ''
       ${lib.getExe' pkgs.duktape "duk"} ${../slices/agents-ask-polkit.rules} \
         ${pkgs.polkit.src}/src/polkitbackend/init.js \

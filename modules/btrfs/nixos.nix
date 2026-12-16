@@ -19,9 +19,17 @@
 # The files exist once a filesystem is mounted, and tmpfiles runs after every
 # filesystem the machine mounts at boot, and again whenever a switch changes
 # its rules. One mounted later, such as a stick, keeps the kernel's defaults.
-{ pkgs, ... }:
+{ lib, pkgs, ... }:
 let
   reclaim = kind: setting: "w /sys/fs/btrfs/*/allocation/${kind}/${setting} - - - - 1";
+  # The commit intervals an administrator may try, in seconds, the first
+  # the kernel's own. commit-interval.rules lists the same four.
+  intervals = [
+    "30"
+    "60"
+    "120"
+    "300"
+  ];
 in
 {
   systemd.tmpfiles.rules = [
@@ -48,19 +56,26 @@ in
   #
   # So an administrator starts `btrfs-commit@120` for a trial, with no
   # password, and `btrfs-commit@30` to end it: the unit remounts / with the
-  # interval its instance names, which holds for every mount of that
-  # filesystem, and only the intervals the rules list (commit-interval.rules).
-  # The most one can do is lengthen, to five minutes, how much unsynced work
-  # a crash loses, until it's put back: a program's own fsync is written at
-  # once whatever the interval, and nothing else of the mount changes. A
-  # boot returns it to what the machine declares.
+  # interval it's named for, which holds for every mount of that filesystem,
+  # and only the intervals the rules list (commit-interval.rules). There is
+  # a unit for each of those and no template, so one named for another
+  # interval isn't there for root to start either, and no word of a name
+  # reaches mount. The most one can do is lengthen, to five minutes, how
+  # much unsynced work a crash loses, until it's put back: a program's own
+  # fsync is written at once whatever the interval, and nothing else of the
+  # mount changes. A boot returns it to what the machine declares.
   security.polkit.enable = true;
   security.polkit.extraConfig = builtins.readFile ./commit-interval.rules;
-  systemd.services."btrfs-commit@" = {
-    description = "Have the root filesystem commit every %i seconds";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = "${pkgs.util-linux}/bin/mount -o remount,commit=%i /";
-    };
-  };
+  systemd.services = lib.listToAttrs (
+    map (
+      seconds:
+      lib.nameValuePair "btrfs-commit@${seconds}" {
+        description = "Have the root filesystem commit every ${seconds} seconds";
+        serviceConfig = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.util-linux}/bin/mount -o remount,commit=${seconds} /";
+        };
+      }
+    ) intervals
+  );
 }
