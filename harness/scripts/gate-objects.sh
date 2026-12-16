@@ -543,25 +543,25 @@ gate_next() {
 # nothing its gate judges by main's own copy: neither the list TO
 # keeps of those paths nor a file a line of it names, each line asked
 # of git as the repository's own gate asks it, as a glob from the
-# repository's top. It ends 1 where TO keeps no list or one that names
-# no path, and 3 where a line of it names no file TO holds, since that
-# gate lets no early pass stand by such a main either: a judge may go
-# unread there.
+# repository's top. It ends 1 where origin's main moved one or git
+# couldn't say, and 3 where TO keeps no list, or one that names no
+# path, or one with a line no file TO holds answers or git refuses:
+# that gate lets no early pass stand there, since a judge may go unread.
 judges_unmoved() {
   local from=$1 to=$2 list=$GATE_FOLDER/scripts/judged-by-main.txt text line moved
   local named=(":(top,literal)$list") none held=0
-  text=$(stored cat-file blob "$to:$list" 2> /dev/null) || return 1
   none=$(stored hash-object -t tree /dev/null 2> /dev/null) || return 1
+  text=$(stored cat-file blob "$to:$list" 2> /dev/null) || return 3
   while IFS= read -r line; do
     line=${line#"${line%%[![:space:]]*}"}
     line=${line%"${line##*[![:space:]]}"}
     [[ -n $line && $line != \#* ]] || continue
     held=0
     stored diff --quiet --no-renames "$none" "$to" -- ":(top,glob)$line" 2> /dev/null || held=$?
-    case $held in 1) ;; 0) return 3 ;; *) return 1 ;; esac
+    [[ $held == 1 ]] || return 3
     named+=(":(top,glob)$line")
   done <<< "$text"
-  [[ ${#named[@]} -gt 1 ]] || return 1
+  [[ ${#named[@]} -gt 1 ]] || return 3
   moved=$(stored diff --name-only --no-renames "$from" "$to" -- "${named[@]}" 2> /dev/null) ||
     return 1
   [[ -z $moved ]]
@@ -620,9 +620,10 @@ gate_first() {
 # so only where origin's main moved the folder while the gates ran,
 # and only for a pass the repository's own gate could let stand,
 # which reads it as it reads any made early. It ends 1, saying
-# nothing, unless every one of these holds, and 2 where a pass asked
-# again would be refused there too: a path both moved, no one tree of
-# the two, or a list line no file answers beside a main holding more:
+# nothing, unless every one of these holds, and where a pass asked
+# again would be refused there too it ends 2 for a path both moved, 3
+# for no one tree of the two, and 4 for a dead list beside a main
+# holding more than the head left:
 #
 # - a main was handed down, whole as an id, and origin's main holds
 #   it, and doesn't hold the commit asked, whose folder isn't main's
@@ -682,10 +683,10 @@ judged_from() {
   [[ $landed == 1 && $head_id != "$main_id" ]] || return 1
   moved_apart || return
   merged_of "$asked_main" "$asked_id" > /dev/null 2>&1 || merges=$?
-  case $merges in 0) ;; 1) return 2 ;; *) return 1 ;; esac
+  case $merges in 0) ;; 1) return 3 ;; *) return 1 ;; esac
   judges_unmoved "$began_on" "$asked_main" || judges=$?
   main_as_left || left=$?
-  [[ $judges != 3 || $left != 1 ]] || return 2
+  [[ $judges != 3 || $left != 1 ]] || return 4
   [[ $judges == 0 && $gate_held == nothing ]] || return 1
   cut=$(stored -c core.commitGraph=false merge-base "$began_on" "$asked_id" 2> /dev/null) || return 1
   at_cut=$(folder_of "$cut") || return 1
@@ -742,7 +743,7 @@ judged_from() {
 gate_passed() {
   local gate=$1 log began=${gate_whole%% *} rest=${gate_whole#* }
   local against=${rest%% *} began_on="" base=$asked_main judged unjudged=0
-  local held="not said"
+  local held="not said" why=("" "" "it moved a path of $GATE_FOLDER the commit moved too" "git can't merge the two" "its list of what its gate judges by, $GATE_FOLDER/scripts/judged-by-main.txt, is gone, names no path or has a line that names no file it holds, which is origin's main's to mend")
   if [[ $rest == *" "* ]]; then began_on=${rest#* }; fi
   case $gate_held in
     nothing) held=nothing ;;
@@ -763,8 +764,8 @@ gate_passed() {
     judged=$(judged_from "$against" "$began_on") || unjudged=$?
     if [[ $unjudged != 0 ]]; then
       echo "$gate: $asked_id passed, but origin's main moved under $GATE_FOLDER while the gates ran (the folder as $(printf '%q' "$against" | shown) when the whole gate began, and as $main_id at $asked_main now), so no one main is what it passed against and no pass is written." >&2
-      if [[ $unjudged == 2 ]]; then
-        echo "$gate: no pass of this commit stands beside origin's main as it is: it moved a path of $GATE_FOLDER the commit moved too, git can't merge the two, or its list of what its gate judges by names no file. Rebase the branch on origin/main, push, and ask of the new head." >&2
+      if [[ -n ${why[unjudged]:-} ]]; then
+        echo "$gate: no pass of this commit stands beside origin's main as it is: ${why[unjudged]}. Rebase the branch on origin/main, push, and ask of the new head." >&2
       else
         echo "$gate: ask again, as this run was asked or by: $(gate_pass_again "$asked_id")" >&2
       fi

@@ -489,9 +489,14 @@ so it stands only while main goes on moving nothing the gate judges
 by. A run that misses one of the four ends 1 and writes none, since
 no one main is what the head passed against, and its last line, the
 gate's own as each of them is, says what to do. For a path both
-moved, and for a head git makes no one tree of with main, the
-repository's own gate weighs nothing, and the head is made again on
-main. For the rest asking again is the cure, as for a whole gate
+moved, for a head git makes no one tree of with main, and for a
+main holding more of the package than the head left whose list of
+what its gate judges by is gone, names no path or has a line no
+file answers, no pass asked again stands at the repository's own
+gate: the head is made again on main, and the line says which of
+the three it was. The last is main's to mend, since the rebase
+holds only until main next moves the package beside a head. For
+the rest asking again is the cure, as for a whole gate
 begun on a main that had moved the package past the head where main
 has since put it back: the gate asked again judges beside one main.
 A head behind main as its gates began keeps its pass where main
