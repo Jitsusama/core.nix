@@ -1785,6 +1785,22 @@ def test_a_budgets_cells_open_from_its_row_and_a_cell_there_leads_to_its_page(
         desktop.as_account("rm -f $XDG_RUNTIME_DIR/spend-watch/budgets.json")
 
 
+# The page of the session pi_session makes is named by its quest's title, and how many times
+# Code is opened for a repository made since to be listed, each waited on this long.
+PI_CELL = "A quest of its own & whole"
+OPENINGS = 4
+LISTED_WITHIN = timedelta(seconds=5)
+
+
+def listed_soon(desktop: Desktop, row: str) -> bool:
+    """Say whether the launcher comes to list this row before a short wait is out."""
+    try:
+        desktop.launcher_until(partial(lists, row), timeout=LISTED_WITHIN)
+    except AssertionError:
+        return False
+    return True
+
+
 def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
     desktop: Desktop,
 ) -> None:
@@ -1793,25 +1809,30 @@ def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
     The branch's tree is git's to name and the session's folder the node's, which only a real
     checkout and a real session's record bring together under the shell, as only a real
     programs daemon showed Switch Branch listing no branch. Return on a repository opens its
-    page and on a branch switches to it, so Tab goes into each.
+    page and on a branch switches to it, so Tab goes into each. Switch Branch's branches are
+    asked of git only once it's the row selected, so Return there may come before them: it
+    steps in all the same, and they're listed as they come.
     """
     git = "GIT_CONFIG_GLOBAL=/dev/null git -C ~/src/alpha"
+    # Made well before the branch is stepped into, whose Its Cell is listed of the sessions
+    # the shell knows then.
     desktop.pi_session()
-    desktop.as_account(
-        "GIT_CONFIG_GLOBAL=/dev/null git init -q -b main ~/src/alpha"
-        f" && {git} remote add origin git@github.com:someone/alpha.git"
-        f" && {git} -c user.name=Test -c user.email=test@example.org"
-        " commit -q --allow-empty -m one"
-        f" && {git} worktree add -q -b held ~/my-tree"
-    )
     try:
-        # The launcher lists a repository made since only from the opening after the one that
-        # had the disk read again, so Code is opened and shut once first.
-        desktop.as_account("qs ipc call launcher collection code")
-        desktop.launcher_ready()
-        desktop.close_launcher()
-        desktop.as_account("qs ipc call launcher collection code")
-        desktop.launcher_ready()
+        desktop.as_account(
+            "GIT_CONFIG_GLOBAL=/dev/null git init -q -b main ~/src/alpha"
+            f" && {git} remote add origin git@github.com:someone/alpha.git"
+            f" && {git} -c user.name=Test -c user.email=test@example.org"
+            " commit -q --allow-empty -m one"
+            f" && {git} worktree add -q -b held ~/my-tree"
+        )
+        # The launcher lists a repository made since only from an opening after the one whose
+        # read of the disk found it, so Code is opened until it's listed.
+        for _ in range(OPENINGS):
+            desktop.as_account("qs ipc call launcher collection code")
+            desktop.launcher_ready()
+            if listed_soon(desktop, "alpha"):
+                break
+            desktop.close_launcher()
         for row, key in (("alpha", "tab"), ("Switch Branch", "ret"), ("held", "tab")):
             desktop.launcher_until(partial(lists, row))
             desktop.down_to(row)
@@ -1820,9 +1841,7 @@ def test_a_branch_another_tree_has_out_leads_to_the_cell_at_work_in_that_tree(
         desktop.shoot("launcher-code-branch-its-cell")
         desktop.down_to("Its Cell")
         desktop.machine.send_key("ret")
-        # Its page is named as the node names the session, so it's known by where it stands.
-        *under, _ = desktop.launcher_until(partial(lists, "Standing"))["held"]
-        assert under == ["agents", "Cells"], under
+        desktop.launcher_until(partial(pages, PI_CELL))
     finally:
         desktop.close_launcher()
         desktop.as_account("rm -rf ~/src/alpha ~/my-tree")

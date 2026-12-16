@@ -461,8 +461,8 @@
 # A branch's Its Cell in Code is pressed once Switch Branch lists its
 # branches: the rows are git's and the programs daemon's, served only
 # while the shell asks them ahead, which the Qt case, making a branch's
-# row by hand, never showed: VM tests' lines rose by 38, and what is
-# held by as many, to 49814.
+# row by hand, never showed: VM tests' lines rose by 50, and what is
+# held by as many, to 49826.
 # On 15 December a node keeping a rolled session's senses gave each cell
 # it keeps a field more, which lengthened the tests' refused cells built
 # by hand into repeats; they take one helper now, and a rolled session's
@@ -483,7 +483,7 @@
   held = {
     duplicated-lines = 37726;
     suppressions = 671;
-    vm-test-lines = 49814;
+    vm-test-lines = 49826;
   };
   setOn = {
     duplicated-lines = "2026-12-15";

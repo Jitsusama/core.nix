@@ -23,9 +23,10 @@ pragma ComponentBehavior: Bound
 // no cell, it is gone; and inside AI Spend's Budgets each budget's cells
 // are watched, a budget live cells draw on holding Cells last, which says
 // their line and opens them, and one none draws on holding none; and a
-// repository told of since Code's answer, stepped into, has its files and
-// branches asked ahead, Switch Branch listing the branches served and no
-// row of its own step, the one a tree has out holding Its Cell.
+// repository told of since Code's answer, stepped into, has its files
+// asked ahead and its branches only once Switch Branch is selected or
+// stepped into, which lists the branches served and no row of its own
+// step, the one a tree has out holding Its Cell.
 // Long because its cases run in order over one stand-in launcher and two
 // stand-in daemons, each standing on what the one before it left held.
 // It exits 0 once every case holds, and otherwise 1, saying which didn't.
@@ -231,6 +232,8 @@ ShellRoot {
         property var held: []
         property var tagsBack: []
         property var walked: null
+        // The row the cursor rests on, where a case says one.
+        property var selected: null
         // What the foot was last told to say.
         property var said: null
         property var sources: [theAgents, theCode, doors, theSpend]
@@ -460,6 +463,10 @@ ShellRoot {
             budgetsLeft();
         else if (waiting === "a repository cloned since")
             cloned();
+        else if (waiting === "its files alone")
+            filesAlone();
+        else if (waiting === "its branches passed")
+            branchesPassed();
         else if (waiting === "its branches")
             branches();
         else if (waiting === "its branches let go")
@@ -1049,7 +1056,7 @@ ShellRoot {
     }
 
     // A repository the daemon tells of after its answer joins Code's rows,
-    // and stepped into, its files and its branches are both asked ahead.
+    // and stepped into, its files are asked ahead and its branches not yet.
     function cloned() {
         const row = theCode.everything().find(one => one.servedKey === root.tideRow);
         if (!row)
@@ -1060,18 +1067,44 @@ ShellRoot {
             [root.kelp, root.nets, root.tide].map(key => `row:code:${key}`));
         theLauncher.held = [{ row: { key: "collection:code", from: theCode } },
             { row: { key: row.key, servedKey: root.tideRow } }];
+        wait("its files alone");
+    }
+
+    // The rows inside the repository told of since, by how their keys end.
+    function tideInside(end) {
+        return root.listed(root.tide).find(one => one.servedKey === `${root.tideRow}${end}`);
+    }
+
+    // Inside a repository only its files are asked ahead: its branches
+    // wait for Switch Branch to be the row selected, which until then
+    // lists nothing and says so, and so is stepped into all the same.
+    function filesAlone() {
+        if (thePrograms.ahead.length === 0)
+            return;
+        const into = root.tideInside(":branches");
+        const files = root.tideInside(":files");
+        Expect.same("stepped into a repository, only its files are asked ahead",
+            thePrograms.ahead, [`${root.tideRow}:files`]);
+        Expect.same("its rows stand under a gap after its own acts, each listing nothing "
+            + "of its step and saying what it holds with none",
+            [keys(root.listed(root.tide)), files.gap, into.gap === true,
+                keys(files.verbs()), keys(into.verbs()), files.empty, into.empty],
+            [["verb:code:page", files.key, into.key], true, false, [], [],
+                "No files here yet.", "No branches here yet."]);
+        theLauncher.selected = into;
         wait("its branches");
     }
 
-    // Switch Branch lists the branches the daemon serves while it's ahead,
-    // and no row of its own step; a branch a tree has out holds Its Cell.
+    // Switch Branch lists the branches the daemon serves once it's the
+    // row selected, and no row of its own step; a branch a tree has out
+    // holds Its Cell.
     function branches() {
         const inside = `${root.tideRow}:branches`;
-        const into = root.listed(root.tide).find(one => one.servedKey === inside);
+        const into = root.tideInside(":branches");
         const rows = into?.verbs() ?? [];
         if (rows.length < 2)
             return;
-        Expect.same("stepped into a repository, its files and its branches are asked ahead",
+        Expect.same("with Switch Branch selected, its branches are asked ahead too",
             thePrograms.ahead, [`${root.tideRow}:files`, inside]);
         Expect.same("Switch Branch lists its branches alone, with no row of the step that "
             + "lists them and no gap over the first",
@@ -1084,14 +1117,28 @@ ShellRoot {
             rows.map(one => keys(one.verbs?.() ?? [])),
             [[], ["verb:code:switch", "verb:agent:cell:FIX01"]]);
         Sessions.running = [];
-        Expect.same("Open a File by Name holds no row of its step either",
-            keys(root.listed(root.tide).find(one => one.servedKey === `${root.tideRow}:files`)
-                .verbs?.() ?? ["no step"]), []);
+        theLauncher.selected = root.tideInside(":files");
+        wait("its branches passed");
+    }
+
+    // The cursor gone on to another row, the branches are asked no more;
+    // a step into Switch Branch asks them whatever is selected there.
+    function branchesPassed() {
+        if (thePrograms.ahead.length > 1)
+            return;
+        const inside = `${root.tideRow}:branches`;
+        Expect.same("with another row selected, only the files are asked ahead",
+            thePrograms.ahead, [`${root.tideRow}:files`]);
+        theLauncher.selected = null;
         theLauncher.held = [{ row: { key: "collection:code", from: theCode } },
             { row: { key: `row:code:${root.tide}`, servedKey: root.tideRow } },
-            { row: { key: into.key, servedKey: inside } }];
-        Expect.same("inside Switch Branch they are asked ahead still", theCode.branchesAhead,
-            inside);
+            { row: { key: root.tideInside(":branches").key, servedKey: inside } }];
+        Expect.same("a step into Switch Branch asks them ahead, whatever is selected",
+            [theCode.filesAhead, theCode.branchesAhead], [`${root.tideRow}:files`, inside]);
+        theLauncher.held = theLauncher.held.concat([
+            { row: { key: "a branch", servedKey: `${inside}:files` } }]);
+        Expect.same("and a step into a branch named as the files' row ends moves neither",
+            [theCode.filesAhead, theCode.branchesAhead], [`${root.tideRow}:files`, inside]);
         theLauncher.open = false;
         wait("its branches let go");
     }
