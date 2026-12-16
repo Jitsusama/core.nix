@@ -61,6 +61,9 @@ pub struct Realm {
     cells: Vec<Cell>,
     members: HashMap<String, u32>,
     ways: Ways,
+    /// Whether a cell on a person's machine asks its watch for
+    /// messages alone.
+    alone: bool,
 }
 
 /// How a realm's cells are real to their node.
@@ -101,6 +104,7 @@ impl Realm {
                 mesh: mesh.clone(),
                 socket: home.socket(),
             },
+            alone: false,
         };
         realm.quests_laid(&home.quests(), &mut random)?;
         realm.messages_laid(&mesh, day, &mut random)?;
@@ -137,6 +141,7 @@ impl Realm {
                 sockets,
                 said,
             },
+            alone: false,
         };
         Ok((realm, took))
     }
@@ -166,11 +171,23 @@ impl Realm {
         self.members.get(group).copied().unwrap_or(0)
     }
 
+    /// Has each cell on a person's machine ask its watch for messages
+    /// alone, as a session by itself does once its harness says the
+    /// word, or for every session too, as each did before it.
+    pub fn asks_alone(&mut self, alone: bool) {
+        self.alone = alone;
+    }
+
     /// Where cell `n`'s watch is asked, and the line that asks it: of
     /// every group on a person's machine, as a session there keeps,
     /// and of its own session's on a worker.
     pub fn watch(&self, n: usize, recent: usize) -> (PathBuf, String) {
         match &self.ways {
+            Ways::Files { socket, .. } if self.alone => (
+                socket.clone(),
+                json!({"Watch": {"groups": ">", "recent": recent, "messages_only": true}})
+                    .to_string(),
+            ),
             Ways::Files { socket, .. } => (
                 socket.clone(),
                 json!({"Watch": {"groups": ">", "recent": recent}}).to_string(),

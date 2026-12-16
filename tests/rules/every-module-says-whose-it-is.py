@@ -19,7 +19,8 @@ A module is a folder: a file lying among them is none, and isn't judged. Its
 opening is the comment each of its `openings` begins with, or for one ending
 `.md` its front matter, where that closes, else its title and first
 paragraph. With no name given, or one that matches no words at all, every
-opening would say whose it is, so the rule fails before judging any. The
+opening would say whose it is, so the rule fails before judging any, as it
+does given a name that is no regular expression, saying which. The
 points a module may wait on are `says`, for one whose opening names nothing
 of its owner's, and `holds`, for one a reader found to hold what any machine
 could use whatever its opening names, which no check can see: it waits until
@@ -136,6 +137,17 @@ def modules_of(tree: Path, under: list[str]) -> tuple[list[str], list[str]]:
 def judge(tree: Path, settings: Settings) -> tuple[list[str], str]:
     """Give each failure, and a line counting the modules that wait and that say."""
     whose, waiting = settings.whose, settings.waiting
+    unread = []
+    for name in settings.names:
+        try:
+            re.compile(name)
+        except re.error as wrong:
+            unread.append(
+                f"the name {name} given for {whose}'s things is no regular expression "
+                f"({wrong}): mend it where the check is given its names."
+            )
+    if unread:
+        return unread, "No module was judged."
     named = re.compile("|".join(f"(?:{name})" for name in settings.names))
     if named.search(""):
         idle = (

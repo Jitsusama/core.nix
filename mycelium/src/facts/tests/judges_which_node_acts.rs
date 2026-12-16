@@ -482,3 +482,45 @@ fn a_node_first_by_name_among_the_heard_reads_as_the_one_to_act() {
         "skiff beside tern, heard and later by name"
     );
 }
+
+// A machine that says no such word at look after look stays met as
+// one that dropped it for a single look does: said again as it was,
+// it is one whose word has stood since it was first met.
+#[test]
+fn a_node_that_says_the_word_no_more_for_two_looks_is_met_still() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    looks.see(&[saying("heron", None)], began + LOOK * 2);
+    let over = began + HEARD_WITHIN;
+    looks.see(&[saying("heron", Some(0))], over);
+    assert_eq!(
+        looks.seen(over),
+        stands("heron", Seen::Silent),
+        "three minutes from its first sight, its word as it was after two looks without it"
+    );
+}
+
+// The three minutes of a word that returns as it was run from its
+// first sight and end to the second: a second short of them it is
+// unknown still, and at them silent.
+#[test]
+fn a_word_back_as_it_was_is_unknown_a_second_short_of_three_minutes_from_its_first_sight() {
+    let began = Instant::now();
+    let mut looks = Looks::default();
+    looks.see(&[saying("heron", Some(0))], began);
+    looks.see(&[saying("heron", None)], began + LOOK);
+    looks.see(&[saying("heron", Some(0))], began + LOOK * 2);
+    let short = began + HEARD_WITHIN - Duration::from_secs(1);
+    assert_eq!(
+        looks.seen(short),
+        stands("heron", Seen::Unknown),
+        "a second short of three minutes from its first sight"
+    );
+    assert_eq!(
+        looks.seen(began + HEARD_WITHIN),
+        stands("heron", Seen::Silent),
+        "three minutes from its first sight"
+    );
+}

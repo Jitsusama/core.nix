@@ -9,8 +9,10 @@
 //! session and carries it on, under its own name, as a worker
 //! machine's node does at a program's asking
 //! ([`super::super::asked_carry`]): there is no other node to ask.
+//! Every session of the quest here leaves together, or none does
+//! ([`super::super::carried::together`]).
 //!
-//! The session is judged as one an orchestrator orders carried is:
+//! Each session is judged as one an orchestrator orders carried is:
 //! in the fence it claims, refused where its process shows it
 //! stricter or it was seen stricter, and on ground no looser than it
 //! stands on. What is refused here beside that: a session that says
@@ -23,12 +25,14 @@
 use serde_json::Value;
 
 use super::super::asked_carry::{OnWay, reason};
+use super::super::carried::together::{Going, Partly, carries, told_as};
 use super::super::weighed::Owing;
 use super::super::{ForWhom, Shared, carries_whole};
 use super::{Turns, refusals};
 use crate::carry::easing;
 use crate::declared::Kind;
 use crate::record::Session;
+use crate::share::exchange::Places;
 use crate::store::Store;
 use crate::wire::{Reply, Response};
 
@@ -93,10 +97,10 @@ impl<S: Store> Shared<S> {
             && self.book.agent_machines().contains(to)
     }
 
-    /// Carries the one session of `quest` standing here to `to`, for
-    /// the declared unit `unit` and its reason `why`: told, kept and
-    /// carried on by this node under its own name, or refused with
-    /// the session told nothing. Answers the session as handed to
+    /// Carries every session of `quest` standing here to `to`, for
+    /// the declared unit `unit` and its reason `why`: each told, kept
+    /// and carried on by this node under its own name, or refused
+    /// with none told anything. Answers each session as handed to
     /// this node, as a worker machine's node answers
     /// ([`Self::carry_asked`]). The quest holds a turn of the pair
     /// this machine and `to` are, as one carried between two worker
@@ -126,21 +130,29 @@ impl<S: Store> Shared<S> {
         let taking = self.turns.take(&pair, quest).inspect_err(unmade)?;
         let before = refusals(sessions, (quest, here, to));
         match self.leaves_asked((quest, to), (unit, &whole)).await {
-            Ok(address) => {
+            Ok(addresses) => {
                 said!(
-                    "{address} is told the carry of {} off {here} to {} that {} asks, and \
-                     this node carries it on",
+                    "{} the carry of {} off {here} to {} that {} asks, and this node {}",
+                    told_as(&addresses),
                     quest.escape_debug(),
                     to.escape_debug(),
-                    unit.escape_debug()
+                    unit.escape_debug(),
+                    carries(&addresses)
                 );
                 self.turn_until_seen(pair, taking, (quest, here, to), before);
                 Ok(Response::Carried(serde_json::json!({
                     "step": "handed", "state": "done", "machine": to,
-                    "sessions": [], "handed": [address],
+                    "sessions": [], "handed": addresses,
                 })))
             }
-            Err(why) => {
+            // Some were told before one was not: those go, so the
+            // turn is held for them as for a carry made whole.
+            Err(Partly { told: 1.., why }) => {
+                self.turn_until_seen(pair, taking, (quest, here, to), before);
+                unmade(&why);
+                Err(why)
+            }
+            Err(Partly { why, .. }) => {
                 self.turns.let_go(&pair, taking);
                 unmade(&why);
                 Err(why)
@@ -155,22 +167,23 @@ impl<S: Store> Shared<S> {
         &self,
         quest_to: (&str, &str),
         unit_why: (&str, &str),
-    ) -> Result<String, String> {
+    ) -> Result<Vec<String>, Partly> {
         let mut first = Owing::default();
         let came = self.leaves_judged(quest_to, unit_why, &mut first).await;
-        if !self.asks_first(&mut first).await? {
+        let asked = self.asks_first(&mut first).await;
+        if !asked.map_err(|why| Partly { told: 0, why })? {
             return came;
         }
         self.leaves_judged(quest_to, unit_why, &mut first).await
     }
 
-    /// Tells the one session of `quest` standing here the carry to
+    /// Tells every session of `quest` standing here the carry to
     /// `to` that `unit` asks for `why`, the reason whole, and carries
-    /// it on; answers the address it goes by. Judged once from its
-    /// beginning under the lock carries are made under, and each
-    /// thing refused is refused before the session is told: a quest
-    /// with no session here, or more than one, and a session held
-    /// here in another quest ([`Self::quests_one_here`]); while the
+    /// them on together; answers the address each goes by. Judged
+    /// once from its beginning under the lock carries are made under,
+    /// and each thing refused is refused for them all, before any is
+    /// told: a quest with no session here, and a session held here
+    /// in another quest ([`Self::quests_all_here`]); while the
     /// person's stop of agents' starts stands, since the start that
     /// carries it on is this node's as an agent
     /// ([`Self::own_starts_as_an_agent`]); a session the person
@@ -182,43 +195,79 @@ impl<S: Store> Shared<S> {
     /// session that ran here again after its most failed carries
     /// this hour ([`Self::lands_and_is_paced`]); and ground it
     /// couldn't land on ([`Self::told_and_carried_on`]). The log
-    /// says, once for a
-    /// session, that one carried said no time the person wrote in
-    /// it.
+    /// says, once for a session, that one carried said no time the
+    /// person wrote in it.
     async fn leaves_judged(
         &self,
         (quest, to): (&str, &str),
         (unit, why): (&str, &str),
         first: &mut Owing,
-    ) -> Result<String, String> {
+    ) -> Result<Vec<String>, Partly> {
+        let none = |why: String| Partly { told: 0, why };
         let here = self.machine.as_str();
         let _carrying = self.carrying.lock().await;
         let sessions = self.lock().state.sessions();
-        let (target, address, shares, recorded) = self.quests_one_here(&sessions, quest)?;
-        self.own_starts_as_an_agent(&address)?;
-        let said_none = says_none_written(target, (&address, here), jiff::Timestamp::now())?;
-        self.runs_no_stricter_than_fenced(target, &address).await?;
-        let id = easing::id(target);
-        self.none_on_way(id, &address).map_err(OnWay::said)?;
-        self.lands_and_is_paced(&shares, (quest, to), (id, &address))?;
-        let whole = carries_whole(recorded, (quest, &[id], here), &sessions);
-        self.told_and_carried_on(
-            (target, &address),
-            (quest, to),
-            (shares, whole),
-            ((here, unit), why),
-            None,
-            first,
-        )
-        .await?;
-        if said_none {
-            self.says_once(&format!(
-                "{address} says no time the person wrote in it, so none inside a day, and \
-                 is carried off {here} at {}'s asking",
-                unit.escape_debug()
-            ));
+        let (all, shares, recorded) = self.quests_all_here(&sessions, quest).map_err(none)?;
+        let (mut going, mut said_none) = (Vec::new(), Vec::new());
+        for (target, address) in all {
+            let judged = self
+                .leaves_as_judged(target, &address, (&shares, quest, to))
+                .await;
+            if judged.map_err(none)? {
+                said_none.push(address.clone());
+            }
+            going.push(Going {
+                target,
+                address,
+                started: None,
+            });
         }
-        Ok(address)
+        let ids: Vec<&str> = going.iter().map(|one| easing::id(one.target)).collect();
+        let whole = carries_whole(recorded, (quest, &ids, here), &sessions);
+        let came = self
+            .told_and_carried_on(
+                &going,
+                (quest, to),
+                (shares, whole),
+                ((here, unit), why),
+                first,
+            )
+            .await;
+        let told = match &came {
+            Ok(()) => going.len(),
+            Err(partly) => partly.told,
+        };
+        for one in going.iter().take(told) {
+            if said_none.contains(&one.address) {
+                self.says_once(&format!(
+                    "{} says no time the person wrote in it, so none inside a day, and is \
+                     carried off {here} at {}'s asking",
+                    one.address,
+                    unit.escape_debug()
+                ));
+            }
+        }
+        came.map(|()| going.into_iter().map(|one| one.address).collect())
+    }
+
+    /// Judges whether `target`, a session of `quest` standing here by
+    /// `address`, may leave for `to` at a unit's asking, before any
+    /// session is told, as [`Self::leaves_judged`] says; answers
+    /// whether it says no time the person wrote in it.
+    async fn leaves_as_judged(
+        &self,
+        target: &Session,
+        address: &str,
+        (shares, quest, to): (&Places, &str, &str),
+    ) -> Result<bool, String> {
+        let here = self.machine.as_str();
+        self.own_starts_as_an_agent(address)?;
+        let said_none = says_none_written(target, (address, here), jiff::Timestamp::now())?;
+        self.runs_no_stricter_than_fenced(target, address).await?;
+        let id = easing::id(target);
+        self.none_on_way(id, address).map_err(OnWay::said)?;
+        self.lands_and_is_paced(shares, (quest, to), (id, address))?;
+        Ok(said_none)
     }
 
     /// Refuses the carry off this machine of `target`, standing here

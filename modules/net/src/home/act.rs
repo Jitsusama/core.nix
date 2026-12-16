@@ -29,7 +29,8 @@ use super::{POWER, told};
 use crate::homekit;
 use crate::homekit::heard::Reading;
 use crate::model::{Device, Network, ScreenApp, Television};
-use crate::serve::{Mend, Served};
+use crate::serve::{Mend, Served, Vouched};
+use crate::television::apps::open::{self as app_acts, Patience};
 use crate::television::apps::plain_id;
 use crate::television::power::{self, Set};
 
@@ -301,27 +302,35 @@ impl Heard {
 /// its row doesn't go back to the on the round read once the launcher
 /// stops holding what it drew. One put in standby shows no app and owns
 /// to none, as no round of a TV in standby says either, so it offers no
-/// app to open that the command would refuse as in standby.
-fn set_to(said: &mut Television, to: &str, answered: bool) {
+/// app to open that the command would refuse as in standby. It vouches
+/// for each figure it sets, the app but after a wake, which doesn't say
+/// what the TV shows.
+fn set_to(said: &mut Television, to: &str, answered: bool) -> Vouched {
+    let on = to == "on";
+    let vouched = Vouched {
+        power: true,
+        answering: true,
+        app: !(answered && on),
+    };
     if !answered {
         said.power = None;
         said.answering = false;
         said.app = None;
-        return;
+        return vouched;
     }
-    let on = to == "on";
     said.power = Some(if on { "on" } else { "standby" }.to_owned());
     said.answering = true;
     if !on {
         said.app = None;
         said.apps.clear();
     }
+    vouched
 }
 
 /// Serves the TV `id` as `change` leaves its figures as served when the
 /// act ends: a round served while it ran keeps what it read. It takes the
 /// id alone, so no figures the act found can be put back over that round.
-fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television)) {
+fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television) -> Vouched) {
     served.mended(id, Mend::Television(Box::new(change)));
 }
 
@@ -330,14 +339,20 @@ fn mended(served: &Served, id: &str, change: impl FnOnce(&mut Television)) {
 /// by its id alone: the command resolved the word, so nothing here
 /// matches it again on another list or by another rule. Either says the
 /// TV on and answering, since the command heard it say so on its own
-/// page before it acted, a close as an open.
-fn shown(said: &mut Television, took: &ScreenApp, open: bool) {
+/// page before it acted, a close as an open. It vouches for those, and
+/// for the app where it's the one opened or the one closed off the
+/// screen: a close of another says nothing of what the TV shows.
+fn shown(said: &mut Television, took: &ScreenApp, open: bool) -> Vouched {
     said.power = Some("on".to_owned());
     said.answering = true;
-    if open {
-        said.app = Some(took.clone());
-    } else if said.app.as_ref().is_some_and(|one| one.id == took.id) {
-        said.app = None;
+    let app = open || said.app.as_ref().is_some_and(|one| one.id == took.id);
+    if app {
+        said.app = open.then(|| took.clone());
+    }
+    Vouched {
+        power: true,
+        answering: true,
+        app,
     }
 }
 
@@ -406,9 +421,10 @@ fn ran_app(
     let act = if open { "open" } else { "close" };
     let words = ["devices", &television.id, "apps", act, app];
     ran_with(&television.id, &words, |context| {
-        took = Some(crate::television::apps::open::act(
-            context, network, television, act, app,
-        )?);
+        // Under the TV's turn, so a TV just woken is listed once, not
+        // waited on for a caller that stopped waiting at five seconds.
+        let acted = app_acts::act(context, network, television, (act, app), Patience::Turn);
+        took = Some(acted?);
         Ok(())
     })?;
     took.ok_or_else(|| {

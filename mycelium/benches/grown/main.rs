@@ -69,6 +69,17 @@ enum Past {
     Goes,
 }
 
+/// What a cell on a person's machine asks its watch for.
+#[derive(Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+enum Watches {
+    /// Every session with its messages, as each did before a watch
+    /// could ask for less.
+    Sessions,
+    /// Its messages alone, as a session by itself asks once its
+    /// harness says the word.
+    Messages,
+}
+
 /// What to measure.
 #[derive(Parser)]
 struct Asked {
@@ -103,6 +114,9 @@ struct Asked {
     /// none each keeps its watch alone, as a session by itself does.
     #[arg(long)]
     hosted: bool,
+    /// What each cell on the person's machine asks its watch for.
+    #[arg(long, value_enum, default_value_t = Watches::Sessions)]
+    watches: Watches,
     /// How many threads the cells' watches are read on.
     #[arg(long, default_value_t = 8)]
     readers: usize,
@@ -249,6 +263,7 @@ fn held(
     let (home, cells) = (person.home, realm.len());
     let mut measures = Vec::new();
     let start = Instant::now();
+    realm.asks_alone(asked.watches == Watches::Messages);
     let hearing =
         hearing::Hearing::begun(&home.socket(), realm, asked.readers, asked.hosted, start)?;
     measures.extend(hearing.opened(cells)?);

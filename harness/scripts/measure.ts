@@ -15,9 +15,15 @@
  * a bend in the days after it lands rather than a week later. A
  * day's measure ends with the runs this machine's mycelium node began
  * the UTC day before, by the pair of machines each was asked from and
- * ran on, and each reason one failed or was refused. A
+ * ran on, and each reason one failed or was refused, and last how
+ * many cells a cell started that day, by the hyphae the machine
+ * keeps, and how many of them on the telling that a session's work
+ * had outgrown one cell (splits-on-sign.ts). A
  * week's measure is the audit's week and the sensor over the same
  * seven days, by ISO week.
+ *
+ * Right after the audit either says how many live cells say what
+ * they are for, beside the lines typed asking one (purpose-count.ts).
  *
  * It indexes the session logs into the ledger first, as the tool
  * does before it answers, under the keepers' lease, then reads the
@@ -61,7 +67,9 @@ import { declaredCalled, formatDeclaredCalled } from "./declared-called.ts";
 import { countHere, formatIdleCells } from "./idle-cells.ts";
 import { renderReport, sense } from "./learning-sensor.ts";
 import { formatOneCall, oneCallTurns } from "./one-call.ts";
+import { formatPurposeCount, purposeCountHere } from "./purpose-count.ts";
 import { runsSection } from "./runs-by-pair.ts";
+import { lastWholeDay, splitsSection } from "./splits-on-sign.ts";
 import { formatVoidCost, voidCost } from "./void-cost.ts";
 
 /** How far back a day's sensor looks, so each day reads beside six more. */
@@ -183,6 +191,8 @@ export async function measure(opts: {
 		...(indexed === undefined ? [] : [indexed, ""]),
 		audit.trimEnd(),
 		"",
+		purposeSection(opts.now),
+		"",
 		oneCall.trimEnd(),
 		"",
 		declared.trimEnd(),
@@ -193,7 +203,14 @@ export async function measure(opts: {
 		"",
 		sensed.trimEnd(),
 		"",
-		...(opts.span === "day" ? [runsSection(opts.now).trimEnd(), ""] : []),
+		...(opts.span === "day"
+			? [
+					runsSection(opts.now).trimEnd(),
+					"",
+					splitsSection(lastWholeDay(opts.now)).trimEnd(),
+					"",
+				]
+			: []),
 	].join("\n");
 	const name = opts.span === "week" ? `${to}-week.md` : `${to}.md`;
 	const out = opts.out ?? join(stateDir("measure"), name);
@@ -249,6 +266,21 @@ async function leaseWithin(
  * pass in a session held the ledger, so they stand as the last pass
  * left them.
  */
+/**
+ * The section on what cells are for, of the day before `until` in a
+ * week's report as in a day's; or a sentence where it could not be
+ * counted, since it is read after every other section is made and a
+ * count that throws must not lose them.
+ */
+function purposeSection(until: number): string {
+	try {
+		return formatPurposeCount(purposeCountHere(until)).trimEnd();
+	} catch (error) {
+		const why = error instanceof Error ? error.message : String(error);
+		return `## What Cells Are For\n\nThe cells could not be counted: ${why}`;
+	}
+}
+
 export function unindexedSaid(stamp: ReturnType<typeof readStamp>): string {
 	const last =
 		stamp === undefined

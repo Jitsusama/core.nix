@@ -15067,18 +15067,18 @@ impl<S: Store> Shared<S> {
         self.take_hands(from, hands)
     }
 
-    /// Tells what this machine was handed to lend itself how the
-    /// machine it borrows from is seen, by whether one of this node's
-    /// links reaches it, before anything is lent of it: the first
-    /// telling stands ([`crate::lend::lender::Lender::sees`]). A node
-    /// borrowing from none tells it nothing.
+    /// Tells what this machine was handed to lend itself its realm
+    /// and how the machine it borrows from is seen, by whether one of
+    /// this node's links reaches it, before anything is lent of it:
+    /// the first telling stands ([`crate::lend::lender::Lender::sees`]).
+    /// A node borrowing from none tells it its realm alone.
     fn sees_its_lender(&self) {
-        let Some(lender) = self.lends_from.clone() else {
-            return;
-        };
-        let (asks, from) = (self.asks.clone(), lender.clone());
-        self.handed
-            .sees(&lender, move || asks.there(&from).is_some());
+        self.handed.counted_for(&self.realm);
+        if let Some(lender) = self.lends_from.clone() {
+            let (asks, from) = (self.asks.clone(), lender.clone());
+            self.handed
+                .sees(&lender, move || asks.there(&from).is_some());
+        }
     }
 
     /// Whether the client carrying a link's asks may hand this machine a
@@ -23471,9 +23471,9 @@ impl<S: Store> Shared<S> {
 
     /// Starts what `from` relayed here, once any reopening in it is
     /// judged ([`Self::relayed_marked`]), where `proven` says the link's
-    /// key proved `from`, or, of a sibling room, that this node's own
-    /// dial reached it, and `made` that `from` is the machine that made
-    /// this one ([`Self::judged_relaying`]). Its maker's is started as
+    /// key proved `from`, or that this node's own dial reached it, a
+    /// sibling or a worker that sprouts here, and `made` that `from`
+    /// made this one ([`Self::judged_relaying`]). Its maker's is started as
     /// the person's relay is where a person works: in the fence it
     /// declares, a sprout's as [`Self::relayed_begins_in`] says, one
     /// declaring none as the person's own, and booked as from `from`.
@@ -23537,7 +23537,7 @@ impl<S: Store> Shared<S> {
             .await;
         let none_joined = self.persons_relay_none_joined(relay, &claims, &asked);
         asked.none_joined = Box::pin(none_joined).await.into();
-        // Booked as relayed from `from` only over a link its key proved,
+        // Booked as relayed from `from` only where its end says it proven,
         // so that machine alone may end it for the cell its own book
         // names as an agent starting it ([`Self::end_start`]): where a
         // person works an agent's start sent from afar lands as the
@@ -27091,7 +27091,7 @@ mod tests {
     // And a document past one answer, asked of it a piece an ask.
     mod long_document;
     // And which of those links it says it would let rest.
-    mod rests;
+    pub(super) mod rests;
     mod rests_asked;
     mod rests_more;
     mod rests_weighed;

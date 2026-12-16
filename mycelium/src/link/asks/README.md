@@ -79,6 +79,10 @@ folder for each thing asked.
   folder above sends the ask and waits on its answer, and
   `asking.rs` frames it and holds the asks made of an end too old to
   answer, which the link keeps here beside those it answers.
+- `sprouts.rs`: a lane a worker sprouts on the machine that dialled
+  it. Which of a worker's starts is one, how it is handed to this
+  machine's node said proven, and the words a worker's other starts
+  are refused in, which name it.
 - `starting.rs`: the starting of a session another machine asks.
   Which starts an end answers and how each is let, the arrival of a
   carried session and the mark it is let on, a gate's start, and the

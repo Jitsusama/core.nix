@@ -7,7 +7,8 @@
 # `folder:count`. A folder that says fewer passes with its row as it was:
 # these names stand in hundreds of files that many hands change at once,
 # and a row that had to match would fail each writer who took a line out
-# until the row was lowered too. A folder with no row isn't judged. Every
+# until the row was lowered too. A file under no row may say none, so a
+# new folder starts clean and a row is never a way in. Every
 # file's lines are read, hidden ones, ones an ignore file names and binary
 # ones too, but those of the stands-alone checks' own files, which name
 # the words and the files that say them. Only ripgrep's saying it searched
@@ -27,13 +28,35 @@ if ! kept=$(LC_ALL=C sort "${rows}"); then
 fi
 
 cd "${tree}"
-# How ripgrep is asked for the lines that say a name.
+# How ripgrep is asked for the lines that say a name. The tree is the
+# build's copy, which holds no folder of git's own; a run by hand is
+# given such a copy too, as `git archive` writes one, since a checkout's
+# own folder of git's names where it was cut and lies under no row.
 said=(
-  rg --pcre2 --hidden --no-ignore --text --sort path --file "${patterns}"
+  rg --pcre2 --hidden --no-ignore --text --file "${patterns}"
   --glob '!/tests/repository/stands-alone*'
 )
 
+# The tree is searched once, for each file that says a name and on how
+# many lines: a search a row took minutes over core's tree as its rows
+# grew. ripgrep isn't asked to sort it, which would keep it to one core:
+# the files are sorted here, and the lines printed for a failure by
+# ripgrep. It answers 0 for a match, 1 for none and 2 when it can't
+# search.
+status=0
+counts=$("${said[@]}" --count -- .) || status=$?
+if [[ ${status} != 0 && ${status} != 1 ]]; then
+  echo "stands-alone-holds: ripgrep couldn't search the tree, and answered ${status}."
+  exit 1
+fi
+# Each such file as `path:lines`, its path from the tree's top.
+files=()
+while IFS= read -r count; do
+  files+=("${count#./}")
+done < <(printf '%s' "${counts}" | grep . | LC_ALL=C sort || true)
+
 failed=0
+folders=()
 while IFS= read -r row; do
   if [[ -z ${row} ]]; then
     continue
@@ -45,25 +68,21 @@ while IFS= read -r row; do
   fi
   folder=${BASH_REMATCH[1]}
   held=${BASH_REMATCH[2]}
+  folders+=("${folder}")
   if [[ ! -e ${folder} ]]; then
     echo "stands-alone-holds: ${folder} is gone, so its row goes too."
     failed=1
     continue
   fi
-  # ripgrep answers 0 for a match, 1 for none and 2 when it can't search.
-  status=0
-  counts=$("${said[@]}" --count -- "./${folder}") || status=$?
-  if [[ ${status} != 0 && ${status} != 1 ]]; then
-    echo "stands-alone-holds: ripgrep couldn't search ${folder}, and answered ${status}."
-    failed=1
-    continue
-  fi
   lines=0
-  while IFS= read -r count; do
-    lines=$((lines + ${count##*:}))
-  done < <(printf '%s' "${counts}" | grep . || true)
+  for file in "${files[@]}"; do
+    path=${file%:*}
+    if [[ ${path} == "${folder}" || ${path} == "${folder}"/* ]]; then
+      lines=$((lines + ${file##*:}))
+    fi
+  done
   if ((lines > held)); then
-    "${said[@]}" --line-number --no-heading -- "./${folder}" || true
+    "${said[@]}" --sort path --line-number --no-heading --with-filename -- "./${folder}" || true
     echo "${folder} names what builds on core.nix on ${lines} lines, and its row holds ${held}."
     echo "The lines above are all of them. A name of what builds on core belongs where"
     echo "it is built: say the new line in core's own words, or take it out. A row of"
@@ -71,4 +90,25 @@ while IFS= read -r row; do
     failed=1
   fi
 done <<<"${kept}"
+
+# Every file that says a name, less those under a row, which were judged
+# above.
+unheld=0
+for file in "${files[@]}"; do
+  path=${file%:*}
+  for folder in "${folders[@]}"; do
+    if [[ ${path} == "${folder}" || ${path} == "${folder}"/* ]]; then
+      continue 2
+    fi
+  done
+  "${said[@]}" --line-number --no-heading --with-filename -- "./${path}" || true
+  unheld=1
+done
+if ((unheld == 1)); then
+  echo "The lines above name what builds on core.nix under no row of"
+  echo "tests/repository/stands-alone-holds-waiting/, and a folder with no row may say"
+  echo "none. A name of what builds on core belongs where it is built: say each line"
+  echo "in core's own words, or take it out. A row is never added for a new line."
+  failed=1
+fi
 exit "${failed}"
