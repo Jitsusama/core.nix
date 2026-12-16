@@ -790,8 +790,10 @@ impl Kept {
             if one.unheard && one.answer.is_none() && !asking.contains(&one.address) {
                 let mut record = one.record.clone();
                 record["unheard"] = json!(true);
-                if one.park == (Park::Held { parked: true }) {
-                    record["parked"] = json!(true);
+                // Whether its session is parked now, where a presence
+                // names it held: the record says it as it was made.
+                if let Park::Held { parked } = one.park {
+                    record["parked"] = json!(parked);
                 }
                 if let Some(own) = own_words(&record) {
                     record["answers"] = own;
@@ -1217,7 +1219,7 @@ mod tests {
         let woken = served(&mut kept, &[], waking, NOON + 7_201_000);
         assert_eq!(
             said(&woken),
-            Some([json!(true), Value::Null, json!(false)]),
+            Some([json!(true), json!(false), json!(false)]),
             "an ask held by a session on its way back isn't said unheard, silent and no \
              longer parked"
         );
