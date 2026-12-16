@@ -350,16 +350,30 @@ to a pick is not listed as answering you):
     line came, said on the want and kept in the session's file),
     and the reply to your line settles it. A reply that ends on
     the same `Needs you:` line keeps the want it was, the mark
-    off: the same start, nothing raised anew, so nothing rings.
-    A reply that ends with no ask, on another ask or on
-    `Blocked:` ends it as of your line. A run that is stopped,
-    one that ends with no words and a session that starts again
-    take the mark off and leave the ask as it stood; a reload in
-    place keeps the mark for the run under way to settle. On 16
+    off: the same start, nothing raised anew, and the words that
+    first laid it out, so nothing rings and an ask you put off
+    stays put off. Only the parts that reply says under its mark
+    replace the ones before. A reply that ends with no ask, on
+    another ask, on `Blocked:` or saying nothing is left for you
+    ends it as of your line. A run that is stopped, one that
+    ends with no words and a session that starts again take the
+    mark off and leave the ask as it stood; a reload in place
+    keeps the mark for the run under way to settle. The reply to
+    your words from the launcher while you are away, and one in
+    a session nobody reads, settle it by the same rule. On 16
     December a question with two choices left your list at a
     line asking where things stood, and rang as new twenty-two
     minutes on. A question a look asks, and an answer kept for
     you to read, end at your line as before.
+  - The session is told so with your line, each time one comes
+    while its ask stands (`away-written-to`, `written-to.ts`):
+    the ask's line, that a reply which leaves it unanswered ends
+    on that line again, that one which answers it ends without
+    it, and that another `Needs you:` line is a new ask. A
+    session told by a peer on 16 December to say its line again
+    said only that the choice was still yours, and the choice
+    was off your list for forty minutes. A line of yours that
+    starts no run leaves the note for the next run to read.
   - A rewording of the ask you wrote to is another ask: it is
     raised anew and rings, at most once for each line you write.
     Within the hour and the bounds above it keeps when the ask
@@ -373,15 +387,20 @@ to a pick is not listed as answering you):
     ask that stood through a line of yours is said there too:
     when your line came, when the run it started ended (`kept`)
     and what left the ask standing (`cause`: `reply`, `no words`,
-    `not judged` for a run stopped or one your absence judges,
-    or `start`), so how long such an ask then stood can be
-    counted.
+    `stopped`, or `start`, where `kept` is when the session
+    started again), so how long such an ask then stood can be
+    counted. So is one the reply to your line ended: when that
+    reply ended (`over`) and on what (`cause`: `unmarked`,
+    `other ask`, `blocked` or `nothing left`), so the asks a
+    reply ended that your line had not answered can be read.
   - Words of yours written while nothing stood, and taken after
     the ask was asked again, answer nothing: an ask asked again
     is answered only by what you write after that.
 
   The model is taught, in a line of its own, that an ask stands
-  through replies that end unmarked, to write the line only once
+  through replies to a peer or to background work that end
+  unmarked, that a reply to a line of yours which left it
+  unanswered ends on the ask again, to write the line only once
   that ask no longer needs you, and never while it still does.
   Nothing but that line keeps a model from writing it of an ask
   that still waits, as it may after a compaction dropped the ask

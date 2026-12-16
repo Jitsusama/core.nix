@@ -17,10 +17,12 @@
  * stood, the choice still theirs, and rang as new when its session
  * asked again. Their line marks the question as written to, and the
  * reply to that line settles it: one that ends on the same ask keeps
- * the want it was, with the mark off, and one that ends on another
- * ask, on `Blocked:` or on none ends it as of their line. A run that
- * is stopped, or ends with no words, takes the mark off and leaves
- * the ask as it stood. Words written before a want first
+ * the want it was, with the mark off and the words that first laid
+ * it out, and one that ends on another ask, on `Blocked:` or on none
+ * ends it as of their line. A run that is stopped, or ends with no
+ * words, takes the mark off and leaves the ask as it stood. A reply
+ * their absence judges, or one in a session nobody reads, settles
+ * it by the same rule. Words written before a want first
  * stood answer nothing it asks. A later reply ends a `Blocked:` only
  * by ending `Done:` or `Waiting:`: a reply to a peer's line, ending
  * unmarked or on `Needs you: nothing`, is no word that the block is
@@ -119,6 +121,7 @@ import {
 } from "./answered.ts";
 import { askIn, askPartsIn, needsNothing } from "./asking.ts";
 import { type KeptWants, sweepKept } from "./kept-wants.ts";
+import type { OverCause } from "./written-to.ts";
 
 /** What a `Blocked:` line that names nothing is listed as. */
 const BLOCKED_UNSAID = "Blocked, and it didn't say on what";
@@ -155,8 +158,7 @@ export interface HereWants {
 	 * them here. `answers` is whether it answers a line of theirs, as
 	 * {@link HereWants.passed} said of it: a line typed here ends the
 	 * absence, but their words from the launcher end none, and the
-	 * reply to those is said whatever line it rests on. A question
-	 * their line was written to is over: the reply asks it no more.
+	 * reply to those is said whatever line it rests on.
 	 */
 	restedBlocked(text: string, answers: boolean): void;
 	/**
@@ -164,9 +166,18 @@ export interface HereWants {
 	 * absence judges. Their line before it is answered by it all the
 	 * same, and whether there was one, written within the eight hours
 	 * before `now`, is answered. A question that line was written to
-	 * loses its mark and stands as it did.
+	 * is settled by {@link HereWants.unjudged}, as `ran` ended.
 	 */
-	passed(now?: number): boolean;
+	passed(now?: number, ran?: Ran): boolean;
+	/**
+	 * Settle the question their line was written to as a run ended
+	 * that {@link HereWants.settled} does not judge. With no `ran`, or
+	 * one stopped, no reply settles it: the mark comes off and the ask
+	 * stands as it did, as it does for a reply of no words. A reply
+	 * that ends on the same ask keeps it so too; any other asks it no
+	 * more, and the ask is over as of their line.
+	 */
+	unjudged(ran?: Ran, now?: number): void;
 	/**
 	 * Whether a question to them still stands, however long ago it was
 	 * asked: each carry-on while it does is told how to keep it standing.
@@ -177,6 +188,14 @@ export interface HereWants {
 	present(): void;
 	/** Take up what the session's file says still stands. */
 	restore(): void;
+}
+
+/** How a run ended, as far as settling a line of theirs asks. */
+export interface Ran {
+	/** Whether it was stopped before it ended by itself. */
+	readonly aborted: boolean;
+	/** The last words it said. */
+	readonly lastText: string;
 }
 
 const KEPT_KINDS: readonly KeptKind[] = ["question", "blocked"];
@@ -222,20 +241,39 @@ export function hereWants(
 	/** When the run before this one ended: a look raised since is this run's. */
 	let ended = Date.now();
 	/**
-	 * The question a run that was not judged here left with its mark
-	 * taken off: when it began, and when their line came. A run their
-	 * absence judges may yet rest blocked, which ends that ask.
-	 */
-	let lifted: { since: string; at: string } | undefined;
-	/**
 	 * End the question their line was written to, since the reply to
 	 * that line asks it no more: ended as their word ended one before
 	 * a question stood through their line, and from when the line
 	 * came, so the same ask said again within the hour still says
-	 * when it first stood.
+	 * when it first stood. Nothing where no line was written to it.
 	 */
-	const over = (at: string | undefined) => {
-		if (at !== undefined) wanting.endedByWord("question", new Date(at));
+	const over = (cause: OverCause, now: number) => {
+		const written = wanting.standing("question")?.writtenTo !== undefined;
+		if (written) wanting.takeBack("question", new Date(now), cause);
+	};
+	/** How a reply that keeps no ask of theirs ended, as its log says it. */
+	const overCause = (text: string): OverCause => {
+		if (askIn(text) !== undefined) return "other ask";
+		const ending = endingOf(text);
+		if (ending === "blocked") return "blocked";
+		const nothing = ending !== undefined || needsNothing(text);
+		return nothing ? "nothing left" : "unmarked";
+	};
+	// Settle the question their line was written to as a run ends that
+	// is not judged here, by the rule a judged reply is held to.
+	const unjudged = (ran: Ran | undefined = undefined, now = Date.now()) => {
+		const at = wanting.standing("question")?.writtenTo;
+		if (at === undefined) return;
+		const when = new Date(now);
+		const text = ran === undefined || ran.aborted ? undefined : ran.lastText;
+		if (text === undefined) wanting.unwritten("stopped", when);
+		else if (lastLineOf(text) === "") wanting.unwritten("no words", when);
+		else {
+			const asked = askIn(text);
+			const same = asked !== undefined && wanting.asksOn(asked);
+			if (same) wanting.unwritten("reply", when, askPartsIn(text));
+			else over(overCause(text), now);
+		}
 	};
 	/**
 	 * Whether the session rests, as the last run judged here left it
@@ -326,6 +364,7 @@ export function hereWants(
 			wanting.unwritten("no words", new Date(now));
 			return;
 		}
+		const at = new Date(now);
 		const answers = answersLine(answering, now);
 		const ending = endingOf(text);
 		const standing = wanting.standing("question");
@@ -338,7 +377,7 @@ export function hereWants(
 		if (ending === "done" || ending === "waiting") wanting.settle("blocked");
 		if (ending === "blocked") {
 			if (unread) wanting.settle("question");
-			over(standing?.writtenTo);
+			over("blocked", now);
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
 			wanting.say("blocked", line, undefined, text);
@@ -349,8 +388,15 @@ export function hereWants(
 			// Another ask than the one they wrote to: that one is over,
 			// and this is new, however near its words. The line is the
 			// ask's name, so its parts may differ and it is the same.
-			const other = written && !wanting.says("question", asked, standing);
-			if (other) over(standing?.writtenTo);
+			const other = written && !wanting.asksOn(asked);
+			if (other) over("other ask", now);
+			// The ask they wrote to, said again: the want it was, with the
+			// words that first laid it out, so nothing of it reads as new.
+			// Only the parts this reply says under its mark replace those.
+			else if (written) {
+				wanting.unwritten("reply", at, askPartsIn(text));
+				return;
+			}
 			// A look they can answer, raised in this run, is the ask the
 			// line makes: the question is kept, and said by nothing while
 			// that look asks. Never where the reply answers a line of
@@ -364,9 +410,7 @@ export function hereWants(
 			const parts = askPartsIn(text);
 			const more = parts === undefined ? undefined : { parts };
 			// The line it last said, whole as it was: nothing is said anew.
-			// One they wrote to is said all the same, in place, which
-			// takes its mark off and keeps the want it was.
-			if (!written && saidAlready("question", asked, answers, more)) return;
+			if (saidAlready("question", asked, answers, more)) return;
 			// Its line asks; the launcher shows the whole.
 			wanting.say("question", asked, undefined, text, false, false, more);
 			return;
@@ -376,7 +420,7 @@ export function hereWants(
 		// reply to that line asks it no more, so it is over.
 		if (standing !== undefined && !unread) {
 			if (!written) return;
-			over(standing.writtenTo);
+			over("unmarked", now);
 		}
 		if (ending === undefined && (answers || unread) && unseen(ctx)) {
 			// A reply to no line of theirs that closes on the mark tells
@@ -406,7 +450,6 @@ export function hereWants(
 			const answered = KEPT_KINDS.filter(
 				(kind) => answers(kind) && !anothers(kind),
 			);
-			lifted = undefined;
 			for (const kind of answered) {
 				// Their line closes no question of the session's own: it
 				// stands, marked, and the reply to the line settles it. A
@@ -421,7 +464,6 @@ export function hereWants(
 		settled(ctx, text, now = Date.now()) {
 			const since = ended;
 			ended = now;
-			lifted = undefined;
 			resting = () => rests(ctx);
 			judged(ctx, text, now, since);
 			// A look that left in the run, which neither took its question
@@ -436,35 +478,22 @@ export function hereWants(
 			const other =
 				standing?.writtenTo !== undefined &&
 				asked !== undefined &&
-				!wanting.says("question", asked, standing);
+				!wanting.asksOn(asked);
 			const stands = standing !== undefined && standing.answered !== true;
 			return stands && !other ? undefined : asked;
 		},
 		restedBlocked(text, answers) {
-			// The reply to their line rests blocked and asks no more: the
-			// question that line was written to is over.
-			const stood = wanting.standing("question");
-			if (lifted !== undefined && stood?.since === lifted.since) {
-				over(lifted.at);
-			}
-			lifted = undefined;
 			const line = blockedLine(text) || BLOCKED_UNSAID;
 			if (saidAlready("blocked", line, answers)) return;
 			wanting.say("blocked", line, undefined, text);
 		},
-		passed(now = Date.now()) {
+		passed(now = Date.now(), ran = undefined) {
 			ended = now;
-			// No reply's end is judged here to settle a line of theirs, so
-			// its mark comes off and the ask stands as it did.
-			const stood = wanting.standing("question");
-			const at = stood?.writtenTo;
-			if (stood !== undefined && at !== undefined) {
-				wanting.unwritten("not judged", new Date(now));
-				lifted = { since: stood.since, at };
-			}
+			unjudged(ran, now);
 			unasked();
 			return answersLine(answering, now);
 		},
+		unjudged,
 		asksStill() {
 			const kept = wanting.standing("question");
 			if (kept === undefined || kept.answered === true) return false;

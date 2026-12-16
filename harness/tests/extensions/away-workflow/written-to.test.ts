@@ -15,11 +15,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createEventBus } from "@earendil-works/pi-coding-agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	freshCarryOn,
+	takeBackOnNothingLeft,
+} from "../../../extensions/away-workflow/carry-on.ts";
 import { hereWants } from "../../../extensions/away-workflow/here.ts";
 import {
 	type AskedAgain,
 	keptWants,
 } from "../../../extensions/away-workflow/kept-wants.ts";
+import { writtenToText } from "../../../extensions/away-workflow/written-to.ts";
 import {
 	carriedWants,
 	readKept,
@@ -65,6 +70,7 @@ function session() {
 	const bus = createEventBus();
 	const heard: WantEvent[] = [];
 	const logged: AskedAgain[] = [];
+	const told: string[] = [];
 	onWants(bus, (want) => heard.push(want));
 	const all = createWants(0);
 	all.bind(bus);
@@ -77,6 +83,7 @@ function session() {
 			taken: (one) => readTaken(one, dir),
 			save: (one, kept, taken) => writeKept(one, kept, dir, taken),
 			askedAgain: (one) => logged.push(one),
+			written: (ask) => told.push(ask),
 		});
 		return {
 			wants,
@@ -94,6 +101,8 @@ function session() {
 	return {
 		heard,
 		logged,
+		/** Each ask the session was told a line of theirs came for. */
+		told,
 		question,
 		/** Whether the question was ever said ended. */
 		ended: () =>
@@ -108,6 +117,17 @@ function session() {
 		anew: (text: string) => here.asksAnew(text),
 		/** A run ends that is not judged here: one stopped. */
 		stops: () => here.passed(),
+		/** A run their absence judges ends on `text`. */
+		awayEnds: (text: string) =>
+			here.passed(undefined, { aborted: false, lastText: text }),
+		/** A run ends on `text` in a session nobody reads. */
+		unreadEnds: (text: string) =>
+			here.unjudged({ aborted: false, lastText: text }),
+		/** A run ends on `text`, which says nothing is left for them. */
+		endsDone: (text: string) => {
+			takeBackOnNothingLeft(text, wants, freshCarryOn());
+			here.settled(ctx as never, text);
+		},
 		/** A run their absence judges rests blocked on `text`. */
 		rests: (text: string) => here.restedBlocked(text, true),
 		/** What the session's file holds. */
@@ -128,6 +148,39 @@ function session() {
 		},
 	};
 }
+
+describe("what a session is told with a line of theirs", () => {
+	it("is the ask that stands, each time a line of theirs comes for it", () => {
+		const { told, later, ends, writes } = session();
+		ends(WHOLE);
+		later(5);
+		writes();
+		later(1);
+
+		writes();
+
+		expect(told).toEqual([LINE, LINE]);
+	});
+
+	it("is nothing where no ask of the session's stands", () => {
+		const { told, ends, writes } = session();
+		ends("Nine of ten are merged.");
+		writes();
+		ends("Blocked: on the key only you hold.");
+
+		writes();
+
+		expect(told, "a `Blocked:` ends at their line").toEqual([]);
+	});
+
+	// KP0L6A's words of 16 December 2026, held letter for letter: what
+	// keeps the ask, what ends it, and what another ask does.
+	it("says the ask's line and how the reply keeps it, ends it or asks anew", () => {
+		expect(writtenToText(LINE)).toBe(
+			`Harness note: this line of the user's came while your ask to them stands: "${LINE}". If their line does not answer it, end your reply on that same \`Needs you:\` line, word for word, with the lines under it: the ask stays on their list as it was and rings nothing. If their line answers it, end without that line, and the ask is read as answered. A different \`Needs you:\` line is a new ask, which ends this one and rings.`,
+		);
+	});
+});
 
 describe("a line of theirs to a session that asks", () => {
 	it("marks the question as written to, and leaves it the want it was", () => {
@@ -225,14 +278,23 @@ describe("the reply to a line written to an ask", () => {
 
 		expect(ended(), "never off their list").toBe(false);
 		expect(heard, "the mark's coming and its going").toHaveLength(3);
-		const after = question();
-		expect(after.writtenTo).toBeUndefined();
-		expect(after.since, "the start a launcher knows it by").toBe(before.since);
-		expect(after.ask, "the raising a bell is rung by").toEqual(before.ask);
-		expect(after.said).toBe(before.said);
-		expect(after.parts).toEqual(before.parts);
+		// Its start, its raising and the words that first laid it out:
+		// nothing a launcher keys a bell or a put-off by has moved.
+		expect(question(), "the want it was before their line").toEqual(before);
 		expect(onDisk()?.[0]?.writtenTo).toBeUndefined();
 		expect(onDisk()?.[0]?.since).toBe(before.since);
+	});
+
+	it("keeps the parts that first laid it out where the reply says none under its mark", () => {
+		const { question, later, ends, writes } = session();
+		ends(WHOLE);
+		const before = question();
+		later(1);
+		writes();
+
+		ends(`Here is where we are.\n\n${ASK}`);
+
+		expect(question()).toEqual(before);
 	});
 
 	it("says the parts as the reply says them now, the line being the ask's name", () => {
@@ -245,10 +307,34 @@ describe("the reply to a line written to an ask", () => {
 		ends(`${ASK}\nHolds up: the next update and the release notes.`);
 
 		expect(ended(), "other parts are no other ask").toBe(false);
-		expect(question().since).toBe(before.since);
-		expect(question().parts).toEqual({
-			holdsUp: "the next update and the release notes.",
+		expect(question()).toEqual({
+			...before,
+			parts: { holdsUp: "the next update and the release notes." },
 		});
+	});
+
+	// A reply that says nothing is left for them takes the question
+	// back as the session's own word, which asked again is quiet. One
+	// they wrote to is over by their line, so asked again it rings.
+	it("ends it as of their line where it says nothing is left for them, so asked again it is new", () => {
+		const { question, ended, later, ends, writes, endsDone } = session();
+		ends(WHOLE);
+		const before = question();
+		later(1);
+		writes();
+		later(1);
+		endsDone("Done: enforced on both machines.");
+		expect(ended(), "the ask they answered is over").toBe(true);
+		later(5);
+
+		ends(WHOLE);
+
+		const after = question();
+		expect(after.since, "begun anew").toBe(
+			new Date(T0 + 7 * MINUTE).toISOString(),
+		);
+		expect(after.firstSince).toBe(before.since);
+		expect(after.ask?.raised).not.toBe(before.ask?.raised);
 	});
 
 	it("writes one line to its log each time an ask is kept so: its start, their line and the reply's end", () => {
@@ -275,16 +361,69 @@ describe("the reply to a line written to an ask", () => {
 		]);
 	});
 
-	it("writes no such line where the ask ends, or where nobody wrote", () => {
-		const { logged, later, ends, writes } = session();
+	it("writes no line where nobody wrote", () => {
+		const { logged, ends, endsDone } = session();
 		ends(WHOLE);
 		ends(`A peer wrote.\n\n${WHOLE}`);
+
+		endsDone("Done: enforced on both machines.");
+
+		expect(logged).toEqual([]);
+	});
+
+	// Read by eye after a week, these say how many asks a reply ended
+	// that their line had not in truth answered.
+	it("writes one line each time a reply to their line ends unmarked and so ends the ask", () => {
+		const { logged, later, ends, writes } = session();
+		ends(WHOLE);
+		later(102);
+		writes();
+		later(2);
+
+		ends("Nine of ten are merged; the choice is still yours.");
+
+		expect(logged).toEqual([
+			{
+				asked: LINE,
+				taken: {
+					said: LINE,
+					since: new Date(T0).toISOString(),
+					at: new Date(T0 + 102 * MINUTE).toISOString(),
+					by: "word",
+				},
+				over: new Date(T0 + 104 * MINUTE).toISOString(),
+				cause: "unmarked",
+			},
+		]);
+	});
+
+	it.each([
+		["on another ask", "Needs you: which machine goes first?", "other ask"],
+		["blocked", "Blocked: on the key only you hold.", "blocked"],
+	])("says in that line what the reply ended on: %s", (_how, text, cause) => {
+		const { logged, later, ends, writes } = session();
+		ends(WHOLE);
 		later(1);
 		writes();
 
-		ends("Enforced on both machines, as you said.");
+		ends(text);
 
-		expect(logged).toEqual([]);
+		expect(logged.map((one) => [one.asked, one.cause])).toEqual([
+			[LINE, cause],
+		]);
+	});
+
+	it("says in that line that the reply left nothing for them", () => {
+		const { logged, later, ends, writes, endsDone } = session();
+		ends(WHOLE);
+		later(1);
+		writes();
+
+		endsDone("Done: enforced on both machines, as you said.");
+
+		expect(logged.map((one) => [one.asked, one.cause])).toEqual([
+			[LINE, "nothing left"],
+		]);
 	});
 
 	it("ends the ask where it ends with none", () => {
@@ -437,7 +576,7 @@ describe("a line written to an ask whose run no reply ends", () => {
 			logged.map((one) => [one.taken.at, one.kept, one.cause]),
 			"their line, the run's end and how it ended",
 		).toEqual([
-			[at(1), at(2), "not judged"],
+			[at(1), at(2), "stopped"],
 			[at(3), at(4), "no words"],
 			[at(5), at(6), "start"],
 		]);
@@ -447,29 +586,95 @@ describe("a line written to an ask whose run no reply ends", () => {
 		).toBe(true);
 	});
 
-	it("ends the ask where a run their absence judges rests blocked", () => {
-		const { heard, later, ends, writes, stops, rests } = session();
+	it("leaves it so where a run their absence judges was stopped", () => {
+		const { question, later, ends, writes, wants } = session();
+		ends(WHOLE);
+		const before = question();
+		later(1);
+		writes();
+
+		hereWants(wants(), () => true).passed(undefined, {
+			aborted: true,
+			lastText: "Enforcing on the fir",
+		});
+
+		expect(question()).toEqual(before);
+	});
+});
+
+// While they are away a reply is judged by their absence, and where
+// nobody reads a session by nothing: their words from the launcher
+// still reach it, and its reply settles the ask by the same rule.
+describe("the reply to a line written to an ask, in a run not judged with them here", () => {
+	it("keeps the ask where it ends on it, and says so in its log", () => {
+		const { logged, question, ended, later, ends, writes, awayEnds } =
+			session();
+		ends(WHOLE);
+		const before = question();
+		later(1);
+		writes();
+
+		awayEnds(`Here is where we are.\n\n${WHOLE}`);
+
+		expect(ended(), "kept by the reply").toBe(false);
+		expect(question()).toEqual(before);
+		expect(logged.map((one) => one.cause)).toEqual(["reply"]);
+	});
+
+	it("ends the ask where it ends on none, and writes no line of an ask kept", () => {
+		const { logged, heard, later, ends, writes, awayEnds } = session();
 		ends(WHOLE);
 		later(1);
 		writes();
-		stops();
 
+		awayEnds("Enforced on both machines, as you said.");
+
+		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
+		expect(logged.map((one) => [one.kept, one.cause])).toEqual([
+			[undefined, "unmarked"],
+		]);
+	});
+
+	it("ends the ask where it rests blocked, which is then said", () => {
+		const { logged, heard, later, ends, writes, awayEnds, rests } = session();
+		ends(WHOLE);
+		later(1);
+		writes();
+
+		awayEnds("Blocked: on the key only you hold.");
 		rests("Blocked: on the key only you hold.");
 
 		expect(heard).toContainEqual({ kind: "question", said: null });
 		expect(heard.at(-1)).toMatchObject({ kind: "blocked" });
+		expect(logged.map((one) => [one.kept, one.cause])).toEqual([
+			[undefined, "blocked"],
+		]);
 	});
 
-	it("leaves an ask nobody wrote to standing where such a run rests blocked", () => {
-		const { ended, ends, stops, rests } = session();
+	it("leaves an ask nobody wrote to standing, whatever such a run ends on", () => {
+		const { ended, ends, awayEnds, rests } = session();
 		ends(WHOLE);
-		stops();
 
+		awayEnds("Blocked: on the key only you hold.");
 		rests("Blocked: on the key only you hold.");
+		awayEnds("Carried on with the plan.");
 
 		expect(ended(), "nobody wrote to it").toBe(false);
 	});
 
+	it("settles it so in a session nobody reads", () => {
+		const { heard, later, ends, writes, unreadEnds } = session();
+		ends(WHOLE);
+		later(1);
+		writes();
+
+		unreadEnds("Enforced on both machines, as you said.");
+
+		expect(heard.at(-1)).toEqual({ kind: "question", said: null });
+	});
+});
+
+describe("a line written to an ask whose session starts again", () => {
 	it("takes the mark off as the session starts again, in its file and as it is said", () => {
 		const { heard, question, later, ends, writes, starts, onDisk } = session();
 		ends(WHOLE);

@@ -264,14 +264,19 @@ describe("a run that ends on the ask his line was written to", () => {
 		expect(kept()?.firstSince, "it began once").toBeUndefined();
 	});
 
+	// A start takes the mark off, so the reply of the process a park's
+	// wake starts finds the ask standing as it did before his line.
 	it("keeps it so from the process that woke it after a park", () => {
 		askedAndAnswered();
 		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+		const woken = session();
+		woken.here.restore();
 
-		session().ends(AGAIN);
+		woken.ends(AGAIN);
 
 		expect(kept()?.since).toBe(FIRST);
 		expect(kept()?.writtenTo).toBeUndefined();
+		expect(woken.said, "never ended").not.toContainEqual(["question", null]);
 	});
 
 	it("keeps it so however long the reply to his line took", () => {
@@ -299,13 +304,19 @@ describe("a run that ends on the ask his line was written to", () => {
 		});
 	});
 
-	it("says a rewording so from the process that woke it after a park", () => {
+	it("changes the ask in place where a rewording comes from the process that woke it after a park", () => {
 		askedAndAnswered();
 		vi.setSystemTime(new Date("2026-12-12T06:55:00.000Z"));
+		const woken = session();
+		woken.here.restore();
 
-		session().ends(REWORDED);
+		woken.ends(REWORDED);
 
-		expect(kept()?.firstSince).toBe(FIRST);
+		expect(kept()).toMatchObject({
+			said: "merge it now, or hold it for the release?",
+			since: FIRST,
+		});
+		expect(kept()?.firstSince, "it began once").toBeUndefined();
 	});
 
 	it("says a rewording as new in every way hours after his line", () => {
