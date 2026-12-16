@@ -201,6 +201,20 @@ describe("the runs one machine asked of another", () => {
 		expect(reason("x".repeat(400))).toHaveLength(140);
 	});
 
+	// The laptop's first real count, 16 December 2026, said a quest's
+	// folder as "quest-workspace/MADE-VVNWMB": the date in a quest's id
+	// was read as a made machine's number, so each quest was a reason of
+	// its own under a name no machine has.
+	it("says a quest's id in a reason as a quest, and as no made machine", () => {
+		const lacks = (quest: string) =>
+			`${MADE} refused the run: ${MADE} has no folder /home/gull/quest-workspace/${quest}, which the run names`;
+		const one = reason(lacks("QEST-20261215-VVNWMB"));
+		expect(one).toBe(reason(lacks("QEST-20261106-KP0L6A")));
+		expect(one).toBe(
+			"MADE refused the run: MADE has no folder /home/gull/quest-workspace/QUEST, which the run names",
+		);
+	});
+
 	it("counts the refusals a node's log says, by reason", () => {
 		const log = [
 			"a run is refused: this asks as a strict agent, so it runs here only in that fence: it declares none",
